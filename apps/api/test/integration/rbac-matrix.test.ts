@@ -9,8 +9,8 @@ import { testCopy } from "../helpers/route-fixtures";
 /*
  * The RBAC matrix (DESIGN §E) against every route: Phase 1's auth, users, audit, invites, clients,
  * social accounts, capabilities and health, Phase 2's campaigns, threads, plans, tasks, posts,
- * approvals, budget and the SSE stream, Phase 3's vault and local files, and Phase 4's calendar,
- * publish jobs and Meta OAuth.
+ * approvals, budget and the SSE stream, Phase 3's vault and local files, Phase 4's calendar,
+ * publish jobs and Meta OAuth, and Phase 5's TikTok OAuth.
  *
  * 1. Statically: the access rule each route declares (recorded by plugins/rbac.ts) must equal the
  *    table below, and every registered route must appear in it. A new route (e.g. Phase 6's
@@ -361,6 +361,14 @@ const ROUTES: readonly RouteCase[] = [
     url: "/v1/oauth/meta/selections/matrix-missing-selection-id",
     payload: () => ({ keys: ["FACEBOOK:1"] }),
   },
+  {
+    method: "GET",
+    route: "/v1/oauth/tiktok/start",
+    access: "socialAccounts.manage",
+    url: `/v1/oauth/tiktok/start?clientId=${MISSING}`,
+  },
+  // TikTok redirects the browser here; without a valid state it redirects back with an error.
+  { method: "GET", route: "/v1/oauth/tiktok/callback", access: "public" },
 ];
 
 /*

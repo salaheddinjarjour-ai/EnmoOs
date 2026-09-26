@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  AdapterOutput,
   ApprovalDecisionRequest,
   ApprovalRequestDto,
   ApproveAllRequest,
@@ -162,6 +163,7 @@ describe("agent output schemas are structured-output safe", () => {
     ["VisualDirectOutput", VisualDirectOutput],
     ["VisualReviewOutput", VisualReviewOutput],
     ["PublisherOutput", PublisherOutput],
+    ["AdapterOutput", AdapterOutput],
   ] as const)("%s", (_name, schema) => {
     expect(structuredOutputProblems(schema)).toEqual([]);
   });
@@ -464,6 +466,42 @@ const post = {
       liveUrl: null,
       dryRun: null,
       lastError: null,
+    },
+  ],
+  variants: [
+    {
+      id: "var1",
+      platform: "INSTAGRAM" as const,
+      format: "VERTICAL_9_16" as const,
+      caption: "Cold brew after iftar.",
+      hashtags: ["#iced"],
+      frames: [
+        {
+          assetId: "f1",
+          position: 0,
+          status: "READY" as const,
+          sourceAssetId: "a1",
+          url: "http://localhost:4000/files/c1/f1.jpg",
+          width: 1080,
+          height: 1920,
+          mimeType: "image/jpeg",
+          overlay: {
+            text: "The first sip after iftar",
+            position: "bottom" as const,
+            align: "center" as const,
+            style: "headline" as const,
+            scrim: "soft" as const,
+          },
+        },
+      ],
+      video: {
+        url: "http://localhost:4000/files/c1/a1.png",
+        posterUrl: null,
+        assembler: "noop" as const,
+        durationSec: 4,
+        overlaysBurned: false,
+      },
+      publishStatus: null,
     },
   ],
   currentApproval: {

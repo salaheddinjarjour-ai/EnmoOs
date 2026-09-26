@@ -32,8 +32,16 @@ export class ConfigError extends Error {
 /** Every plan drafts copy and ends in Manager QA, which opens the approval round. */
 export const REQUIRED_PIPELINE_ACTIONS: readonly PipelineAction[] = ["write", "qa"];
 
-/** The per-post actions whose agents exist so far (Phase 3: the Visual Director's direct). */
-export const DEFAULT_PIPELINE_ACTIONS: readonly PipelineAction[] = ["write", "direct", "qa"];
+/**
+ * The per-post actions whose agents exist so far (Phase 5: copy, the Visual Director's masters, the
+ * Adapter's native platform variants, then Manager QA).
+ */
+export const DEFAULT_PIPELINE_ACTIONS: readonly PipelineAction[] = [
+  "write",
+  "direct",
+  "adapt",
+  "qa",
+];
 
 /**
  * Where the API serves STORAGE_DRIVER=local files: unversioned, because the URL is stored on every
@@ -43,6 +51,12 @@ export const LOCAL_FILES_PATH = "/files";
 
 /** Where the API receives Meta's OAuth redirect (routes/oauth-meta.ts serves it). */
 export const META_OAUTH_CALLBACK_PATH = "/v1/oauth/meta/callback";
+
+/** Where the API receives TikTok's OAuth redirect (routes/oauth-tiktok.ts serves it). */
+export const TIKTOK_OAUTH_CALLBACK_PATH = "/v1/oauth/tiktok/callback";
+
+/** sharp's JPEG quality for the Adapter's frames (ADAPT_JPEG_QUALITY's default). */
+export const DEFAULT_ADAPT_JPEG_QUALITY = 90;
 
 /** Public base of the R2 bucket's custom domain (DESIGN §F). */
 export const DEFAULT_R2_PUBLIC_BASE_URL = "https://assets.enmo.marketing";
@@ -191,8 +205,13 @@ const EnvSchema = z.object({
   HIGGSFIELD_BASE_URL: HttpUrl.default("https://api.higgsfield.ai"),
   HIGGSFIELD_IMAGE_MODEL: z.string().trim().min(1).optional(),
   HIGGSFIELD_VIDEO_MODEL: z.string().trim().min(1).optional(),
-  /** Multi-scene video assembly; without it the NoopAssembler keeps the first clip. */
+  /**
+   * The ffmpeg binary for multi-scene video assembly (VideoAssembler "ffmpeg"); without it the
+   * NoopAssembler keeps each video variant's first clip and the overlays stay metadata.
+   */
   FFMPEG_PATH: z.string().trim().min(1).optional(),
+  /** sharp's JPEG quality (1-100) for the Adapter's platform frames. */
+  ADAPT_JPEG_QUALITY: int(1, 100).default(DEFAULT_ADAPT_JPEG_QUALITY),
   /**
    * Weak takes of one shot the Visual Director may regenerate before it escalates. The spec's cost
    * guard is at most 2 (MASTER_PLAN §02), so this may only lower it; the review is told the value.
@@ -258,8 +277,16 @@ const EnvSchema = z.object({
   PUBLISH_MAX_ATTEMPTS: int(1, 10).default(3),
   TIKTOK_CLIENT_KEY: secret.optional(),
   TIKTOK_CLIENT_SECRET: secret.optional(),
-  TIKTOK_API_BASE_URL: HttpUrl.default("https://open.tiktokapis.com"),
-  /** Unaudited TikTok apps may only post SELF_ONLY. */
+  /** The Open API host: OAuth tokens, user info, the Content Posting API. */
+  TIKTOK_BASE_URL: HttpUrl.default("https://open.tiktokapis.com"),
+  /** Host of the consent screen (`/v2/auth/authorize/`), which isn't on the API host. */
+  TIKTOK_AUTH_URL: HttpUrl.default("https://www.tiktok.com"),
+  /**
+   * The callback registered with the TikTok app; defaults to API_PUBLIC_URL/v1/oauth/tiktok/callback.
+   * TikTok compares it byte for byte, so it is used exactly as given.
+   */
+  TIKTOK_REDIRECT_URI: ExactHttpUrl.optional(),
+  /** Until TikTok audits the app, every post goes out SELF_ONLY (only the creator sees it). */
   TIKTOK_APP_AUDITED: bool(false),
 
   // ── Secrets and seed ──
@@ -331,6 +358,9 @@ function publishingProblems(env: Env): string[] {
   const problems: string[] = [];
   if (Boolean(env.META_APP_ID) !== Boolean(env.META_APP_SECRET)) {
     problems.push("Set both META_APP_ID and META_APP_SECRET, or neither");
+  }
+  if (Boolean(env.TIKTOK_CLIENT_KEY) !== Boolean(env.TIKTOK_CLIENT_SECRET)) {
+    problems.push("Set both TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET, or neither");
   }
   if (env.PUBLISH_MODE === "live" && !metaCredentialsSet(env) && !tiktokCredentialsSet(env)) {
     problems.push(
@@ -447,6 +477,7 @@ function resolveConfig(env: Env) {
     API_PUBLIC_URL: apiPublicUrl,
     APP_PUBLIC_URL: appPublicUrl,
     META_REDIRECT_URI: env.META_REDIRECT_URI ?? `${apiPublicUrl}${META_OAUTH_CALLBACK_PATH}`,
+    TIKTOK_REDIRECT_URI: env.TIKTOK_REDIRECT_URI ?? `${apiPublicUrl}${TIKTOK_OAUTH_CALLBACK_PATH}`,
     HIGGSFIELD_KEY_ID: higgsfield.keyId,
     HIGGSFIELD_KEY_SECRET: higgsfield.keySecret,
     PUBLIC_ASSET_BASE_URL: env.PUBLIC_ASSET_BASE_URL ?? `${apiPublicUrl}${LOCAL_FILES_PATH}`,

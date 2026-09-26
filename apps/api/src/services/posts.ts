@@ -9,7 +9,9 @@ import {
   CopywriterOutput,
   inferFailedStage,
   postPlacement,
+  PostVariantOverlay,
   scanForBannedWords,
+  VariantFrameParams,
   type ApprovalSummary,
   type AssetThumbDto,
   type BannedWordsErrorDetails,
@@ -19,7 +21,9 @@ import {
   type PostListQuery,
   type PostPlatformPublishDto,
   type PostStatus,
+  type PostVariantDto,
   type UpdatePostCopyRequest,
+  type VariantFrameDto,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { conflict, notFound, unprocessable, type AppError } from "../lib/errors";
@@ -34,7 +38,7 @@ import {
 import { afterCommit } from "../orchestrator/after-commit";
 import { isoDate, postContextOf } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
-import { plannedGraphOf, routeVisualRevision } from "../orchestrator/feedback";
+import { plannedGraphOf, routeLayoutRevision, routeVisualRevision } from "../orchestrator/feedback";
 import { advance } from "../orchestrator/graph";
 import { lockPost, shareLockCampaign } from "../orchestrator/locks";
 import { postUpdated, requireTransition } from "../orchestrator/post-status";
@@ -42,6 +46,8 @@ import { refNumber } from "../orchestrator/progress";
 import { cancelScheduledForPost } from "../orchestrator/publishing";
 import { shotGaps } from "../orchestrator/takes";
 import { UNFINISHED_STATUSES } from "../orchestrator/tasks";
+import { CURRENT_FRAME_WHERE, frameOrder, frameWordsChanged } from "../orchestrator/variant-frames";
+import { reAdaptForPost } from "../orchestrator/variants";
 import type { ServiceUser } from "./actor";
 
 /*
@@ -80,11 +86,30 @@ export const POST_INCLUDE = {
       durationSec: true,
     },
   },
-  // PostDto.publishing: each platform variant and its publish job.
+  // PostDto.publishing and PostDto.variants: each platform variant, its frames and publish job.
   variants: {
     select: {
       id: true,
       platform: true,
+      format: true,
+      caption: true,
+      hashtags: true,
+      overlay: true,
+      frames: {
+        where: CURRENT_FRAME_WHERE,
+        orderBy: frameOrder(),
+        select: {
+          id: true,
+          position: true,
+          status: true,
+          parentAssetId: true,
+          params: true,
+          url: true,
+          width: true,
+          height: true,
+          mimeType: true,
+        },
+      },
       publishJob: {
         select: {
           id: true,
@@ -105,6 +130,7 @@ export type PostRow = Prisma.PostGetPayload<{ include: typeof POST_INCLUDE }>;
 type ApprovalRow = PostRow["approvalRequests"][number];
 type CurrentAssetRow = PostRow["assets"][number];
 type VariantRow = PostRow["variants"][number];
+type FrameRow = VariantRow["frames"][number];
 
 /** Statuses whose content is already out in the world. */
 const PUBLISHED_STATUSES: ReadonlySet<PostStatus> = new Set(["PUBLISHING", "LIVE", "SCORED"]);
@@ -187,6 +213,55 @@ function publishingOf(
   });
 }
 
+function toVariantFrame(row: FrameRow, index: number): VariantFrameDto {
+  const plan = parseStored(VariantFrameParams, row.params, `Asset ${row.id}.params`);
+  return {
+    assetId: row.id,
+    position: row.position ?? index,
+    status: row.status,
+    sourceAssetId: plan.sourceAssetId,
+    url: row.url,
+    width: row.width,
+    height: row.height,
+    mimeType: row.mimeType,
+    overlay: plan.overlay,
+  };
+}
+
+function toVariantDto(row: VariantRow): PostVariantDto {
+  const stored =
+    row.overlay === null
+      ? null
+      : parseStored(PostVariantOverlay, row.overlay, `PostVariant ${row.id}.overlay`).video;
+  return {
+    id: row.id,
+    platform: row.platform,
+    format: row.format,
+    caption: row.caption,
+    hashtags: row.hashtags,
+    frames: row.frames.map(toVariantFrame),
+    video: stored && {
+      url: stored.url,
+      posterUrl: stored.posterUrl,
+      assembler: stored.assembler,
+      durationSec: stored.durationSec,
+      overlaysBurned: stored.overlaysBurned,
+    },
+    publishStatus: row.publishJob?.status ?? null,
+  };
+}
+
+/** The post's variants in its `platforms` order; a platform without one has no entry. */
+function variantsOf(
+  platforms: readonly PostRow["platforms"][number][],
+  variants: readonly VariantRow[],
+): PostVariantDto[] {
+  return platforms.flatMap((platform) => {
+    const variant = variants.find((candidate) => candidate.platform === platform);
+    return variant ? [toVariantDto(variant)] : [];
+  });
+}
+
 function toAssetThumb(row: CurrentAssetRow): AssetThumbDto {
   const params = parseStored(AssetParams, row.params, `Asset ${row.id}.params`);
   return {
@@ -236,6 +311,7 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     approvedAt: row.approvedAt?.toISOString() ?? null,
     liveAt: row.liveAt?.toISOString() ?? null,
     publishing: publishingOf(row.platforms, row.variants),
+    variants: variantsOf(row.platforms, row.variants),
     currentApproval: latest ? approvalSummary(latest, user) : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -351,6 +427,8 @@ export async function editCopy(
   const now = deps.clock.now();
   const events = new EventBatch();
   const context = { campaignId: post.campaignId, clientId: post.clientId };
+  // A post outside any plan has no revision chain to re-cut its frames; they are re-adapted after.
+  let reAdapt = false;
   const revisedGraphId = await deps.prisma.$transaction(async (tx) => {
     // Campaign, rounds, then the post: the order every other writer locks them in (locks.ts).
     await shareLockCampaign(tx, post.campaignId);
@@ -384,6 +462,25 @@ export async function editCopy(
       return graphId;
     }
 
+    if (await frameWordsChanged(tx, { id: postId, copy: current.copy }, patch.copy)) {
+      const graphId = await plannedGraphOf(tx, postId);
+      if (graphId) {
+        const revision = await routeLayoutRevision(tx, {
+          postId,
+          graphId,
+          enabledActions: deps.config.PIPELINE_ACTIONS,
+          now,
+          events,
+          cancelReason: "copyEdited",
+        });
+        const updated = await tx.post.update({ where: { id: postId }, data: edit });
+        for (const round of revision.cancelled) approvalResolved(events, round, context);
+        postUpdated(events, updated);
+        return graphId;
+      }
+      reAdapt = true;
+    }
+
     const cancelled = await cancelOpenRounds(tx, postId, now);
     let updated = await tx.post.update({ where: { id: postId }, data: edit });
     if (cancelled.length > 0) {
@@ -402,8 +499,13 @@ export async function editCopy(
   });
   await events.publish(deps);
   if (revisedGraphId) {
-    await afterCommit(deps, "starting the visual revision of an edit", () =>
+    await afterCommit(deps, "starting the revision of an edit", () =>
       advance(deps, revisedGraphId),
+    );
+  }
+  if (reAdapt) {
+    await afterCommit(deps, "re-adapting an edited post", () =>
+      reAdaptForPost(deps, postId, "copyEdited"),
     );
   }
   return getPost(deps, user, postId);

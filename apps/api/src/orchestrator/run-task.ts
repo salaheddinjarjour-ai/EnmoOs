@@ -59,16 +59,18 @@ import {
   type TaskWithContext,
 } from "./tasks";
 import { shotGaps, visualCopyOf } from "./takes";
+import { qaVariantsOf } from "./variant-frames";
+import { runAdapt } from "./variants";
 import { planShots, qaVisualsOf } from "./visuals";
 
 /*
  * task.run (DESIGN §D "Graph lifecycle"): one AgentTask of an approved graph. The task goes
  * RUNNING and its post into the action's status, the agent input is built from the database
  * (brief, brand, post, upstream output, revision feedback), the agent runs, and its output is
- * stored before the graph advances. The Visual Director's `direct` lives in visuals.ts: its task
- * waits (WAITING) on the renders it queued, and the visual loop finishes it. Only QUEUED and
- * RUNNING tasks are acted on, so duplicate and stale jobs are no-ops; a RUNNING task is picked up
- * again when BullMQ retries after a transport error.
+ * stored before the graph advances. The Visual Director's `direct` lives in visuals.ts and the
+ * Adapter's `adapt` in variants.ts: each task waits (WAITING) on the renders it queued, and its
+ * loop finishes it. Only QUEUED and RUNNING tasks are acted on, so duplicate and stale jobs are
+ * no-ops; a RUNNING task is picked up again when BullMQ retries after a transport error.
  */
 
 export async function runTask(deps: Deps, job: TaskRunJob, attempt: RunAttempt): Promise<void> {
@@ -97,11 +99,13 @@ export async function runTask(deps: Deps, job: TaskRunJob, attempt: RunAttempt):
       case "direct":
         await planShots(deps, task);
         break;
+      case "adapt":
+        await runAdapt(deps, task);
+        break;
       case "qa":
         await runQa(deps, task);
         break;
       case "strategy":
-      case "adapt":
         await failTask(deps, task.id, {
           reason: "UNSUPPORTED",
           issues: [],
@@ -323,6 +327,7 @@ async function runQa(deps: Deps, task: TaskWithContext): Promise<void> {
     return;
   }
   const visuals = await qaVisualsOf(deps, post.id);
+  const variants = await qaVariantsOf(deps.prisma, post.id);
   const { checks, ...gates } = automatedChecks(copy, { brand, post: postContext }, visuals);
   const input: ManagerQaInput = {
     brief,
@@ -330,7 +335,7 @@ async function runQa(deps: Deps, task: TaskWithContext): Promise<void> {
     post: postContext,
     copy,
     visuals,
-    variants: null,
+    variants,
     automatedChecks: checks,
   };
   await deps.prisma.agentTask.update({ where: { id: task.id }, data: { input } });

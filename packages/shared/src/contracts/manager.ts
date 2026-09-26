@@ -168,6 +168,8 @@ export const QaVariant = z.object({
   caption: z.string(),
   hashtags: z.array(z.string()),
   frameCount: z.int().nonnegative(),
+  /** Each frame's overlay text in frame order; null for a frame without one. */
+  overlays: z.array(z.string().nullable()),
 });
 export type QaVariant = z.infer<typeof QaVariant>;
 

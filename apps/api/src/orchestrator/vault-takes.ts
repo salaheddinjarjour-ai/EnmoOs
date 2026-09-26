@@ -4,6 +4,7 @@ import type { Shot, VisualDirectInput } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueueVisualRegenerate } from "../jobs/queues";
 import type { RunAttempt } from "../jobs/types";
+import { afterCommit } from "./after-commit";
 import { runAgentFor, type RunContext } from "./agent-run";
 import {
   approvalCreated,
@@ -41,6 +42,7 @@ import {
   type TakeParams,
 } from "./takes";
 import type { TaskWithContext } from "./tasks";
+import { reAdaptForPost } from "./variants";
 
 /*
  * The Vault's regenerate (DESIGN §F, services/assets.ts): one QUEUED take waiting for direction
@@ -254,6 +256,8 @@ export async function regenerateVaultTake(
  */
 export async function promoteVaultTake(deps: Deps, takeId: string): Promise<void> {
   const events = new EventBatch();
+  // Outside a plan no adapt task follows, so the post's variants are cut again from the new take.
+  let reAdaptPostId: string | null = null;
   const promoted = await deps.prisma.$transaction(async (tx) => {
     const take = await tx.asset.findUnique({
       where: { id: takeId },
@@ -301,10 +305,18 @@ export async function promoteVaultTake(deps: Deps, takeId: string): Promise<void
     for (const row of [...replaced, current]) assetUpdated(events, row);
     if (!params.taskId && take.postId) {
       await reopenApproval(tx, take.postId, deps, events);
+      reAdaptPostId = take.postId;
     }
     return true;
   });
-  if (promoted) await events.publish(deps);
+  if (!promoted) return;
+  await events.publish(deps);
+  const postId = reAdaptPostId;
+  if (postId) {
+    await afterCommit(deps, "re-adapting a post whose take was replaced", () =>
+      reAdaptForPost(deps, postId, "takeReplaced"),
+    );
+  }
 }
 
 async function reopenApproval(

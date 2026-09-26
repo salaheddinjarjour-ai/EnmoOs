@@ -39,7 +39,7 @@ describe("loadConfig", () => {
       VISUAL_PROVIDER: "mock",
       PUBLISH_MODE: "dry-run",
       STORAGE_DRIVER: "local",
-      PIPELINE_ACTIONS: ["write", "direct", "qa"],
+      PIPELINE_ACTIONS: ["write", "direct", "adapt", "qa"],
       META_GRAPH_VERSION: "v26.0",
       API_PUBLIC_URL: "http://localhost:4000",
       STORAGE_LOCAL_DIR: ".data/assets",
@@ -348,6 +348,9 @@ describe("loadConfig", () => {
     expect(proxied.API_PUBLIC_URL).toBe("https://enmoos.example.workers.dev");
     expect(proxied.PUBLIC_ASSET_BASE_URL).toBe("https://enmoos.example.workers.dev/files");
     expect(proxied.META_REDIRECT_URI).toMatch(/^https:\/\/enmoos\.example\.workers\.dev\/v1\//);
+    expect(proxied.TIKTOK_REDIRECT_URI).toBe(
+      "https://enmoos.example.workers.dev/v1/oauth/tiktok/callback",
+    );
     // An explicit API_PUBLIC_URL still wins, and a short secret is refused.
     expect(
       loadConfig({
@@ -376,7 +379,48 @@ describe("loadConfig", () => {
       PUBLISH_POLL_INTERVAL_SEC: 10,
       PUBLISH_POLL_MAX_MIN: 10,
       PUBLISH_MAX_ATTEMPTS: 3,
+      TIKTOK_BASE_URL: "https://open.tiktokapis.com",
+      TIKTOK_AUTH_URL: "https://www.tiktok.com",
+      TIKTOK_REDIRECT_URI: "https://api.enmo.test/v1/oauth/tiktok/callback",
+      TIKTOK_APP_AUDITED: false,
     });
+  });
+
+  it("takes TikTok's hosts, its exact callback and the audit flag", () => {
+    const config = loadConfig({
+      NODE_ENV: "test",
+      TIKTOK_BASE_URL: "http://127.0.0.1:9998/",
+      TIKTOK_AUTH_URL: "http://127.0.0.1:9998",
+      TIKTOK_REDIRECT_URI: "https://api.enmo.test/v1/oauth/tiktok/callback/",
+      TIKTOK_APP_AUDITED: "true",
+    });
+    expect(config).toMatchObject({
+      TIKTOK_BASE_URL: "http://127.0.0.1:9998",
+      TIKTOK_AUTH_URL: "http://127.0.0.1:9998",
+      TIKTOK_REDIRECT_URI: "https://api.enmo.test/v1/oauth/tiktok/callback/",
+      TIKTOK_APP_AUDITED: true,
+    });
+    expect(() => loadConfig({ NODE_ENV: "test", TIKTOK_AUTH_URL: "ftp://tiktok.test" })).toThrow(
+      /TIKTOK_AUTH_URL/,
+    );
+  });
+
+  it("assembles video with ffmpeg only when FFMPEG_PATH is set, and cuts frames at JPEG quality 90", () => {
+    const defaults = loadConfig({ NODE_ENV: "test" });
+    expect(defaults.FFMPEG_PATH).toBeUndefined();
+    expect(defaults.ADAPT_JPEG_QUALITY).toBe(90);
+    const config = loadConfig({
+      NODE_ENV: "test",
+      FFMPEG_PATH: "/usr/bin/ffmpeg",
+      ADAPT_JPEG_QUALITY: "82",
+    });
+    expect(config).toMatchObject({ FFMPEG_PATH: "/usr/bin/ffmpeg", ADAPT_JPEG_QUALITY: 82 });
+    expect(() => loadConfig({ NODE_ENV: "test", ADAPT_JPEG_QUALITY: "0" })).toThrow(
+      /ADAPT_JPEG_QUALITY/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", ADAPT_JPEG_QUALITY: "101" })).toThrow(
+      /ADAPT_JPEG_QUALITY/,
+    );
   });
 
   it("takes the publishing overrides, keeping the redirect URI exactly as registered", () => {
@@ -409,12 +453,15 @@ describe("loadConfig", () => {
     );
   });
 
-  it("goes live only with a platform's app credentials, and never with half a Meta app", () => {
+  it("goes live only with a platform's app credentials, and never with half an app", () => {
     expect(() => loadConfig({ NODE_ENV: "test", PUBLISH_MODE: "live" })).toThrow(
       /PUBLISH_MODE=live needs a platform's app credentials/,
     );
     expect(() => loadConfig({ NODE_ENV: "test", META_APP_ID: "id" })).toThrow(
       /META_APP_ID and META_APP_SECRET/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", TIKTOK_CLIENT_SECRET: "secret" })).toThrow(
+      /TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET/,
     );
     const live = loadConfig({
       NODE_ENV: "test",
@@ -484,11 +531,13 @@ describe("configuredIntegrations", () => {
       META_APP_ID: "id",
       META_APP_SECRET: "secret",
       TIKTOK_CLIENT_KEY: "key",
+      TIKTOK_CLIENT_SECRET: "secret",
     });
     expect(configuredIntegrations(config)).toMatchObject({
       anthropic: true,
       meta: true,
-      tiktok: false,
+      tiktok: true,
+      higgsfield: false,
     });
   });
 });

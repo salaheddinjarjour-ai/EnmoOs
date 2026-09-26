@@ -42,6 +42,7 @@ import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
 import { createClient, createUser } from "../helpers/factories";
 import {
+  PHASE3_PIPELINE,
   seedProposedPlan,
   startHarness,
   type Harness,
@@ -208,7 +209,11 @@ async function expectEachReviewSawItsTake(
 }
 
 async function startOnePostPlan(options: HarnessOptions, type: "STATIC" | "CAROUSEL" | "REEL") {
-  const h = (harness = await startHarness({ clock: new FakeClock(), ...options }));
+  const h = (harness = await startHarness({
+    clock: new FakeClock(),
+    pipeline: PHASE3_PIPELINE,
+    ...options,
+  }));
   const seeded = await seedProposedPlan(h, { postCount: 1, type });
   const cookie = await sessionCookieFor(seeded.admin, { now: h.clock.now() });
   const api = apiFor(h, cookie);
@@ -274,7 +279,11 @@ function waitForPostStatus(h: Harness, postId: string, status: string, timeoutMs
 describe("phase3.brief-to-visual", () => {
   it("(a) takes a chat brief to 12 approvable posts, each with reviewed placeholder visuals", async () => {
     const llm = new ReviewRecorder();
-    const h = (harness = await startHarness({ clock: new FakeClock(NOW), llm }));
+    const h = (harness = await startHarness({
+      clock: new FakeClock(NOW),
+      llm,
+      pipeline: PHASE3_PIPELINE,
+    }));
     expect(h.deps.config.PIPELINE_ACTIONS).toEqual(["write", "direct", "qa"]);
     expect(h.deps.visual).toBeInstanceOf(MockProvider);
     const db = testDb();

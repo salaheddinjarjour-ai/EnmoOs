@@ -11,6 +11,7 @@ import { FakeClock } from "../../src/lib/clock";
 import type { Logger } from "../../src/lib/logger";
 import type { ApiApp, RouteModule } from "../../src/types";
 import { fakeGraphEnv } from "../fakes/meta-graph";
+import { fakeTikTokEnv } from "../fakes/tiktok";
 import { LOCAL_REDIS_URL } from "./databases";
 import { integrationDatabaseUrl } from "./db";
 
@@ -56,7 +57,7 @@ export function testConfig(overrides: EnvSource = {}): Config {
   return loadConfig(testEnv(overrides));
 }
 
-/** How a test app or harness publishes (both default to dry-run with no Meta app). */
+/** How a test app or harness publishes (both default to dry-run with no Meta or TikTok app). */
 export interface PublishingOptions {
   /** PUBLISH_MODE; `env` may set it too. */
   publishMode?: PublishMode;
@@ -66,6 +67,11 @@ export interface PublishingOptions {
    * are available.
    */
   metaBaseUrl?: string;
+  /**
+   * One base URL for TikTok's API and consent hosts, e.g. a startFakeTikTok() url. Also configures
+   * the fake's TikTok app (fakeTikTokEnv), so live TikTok publishing and OAuth are available.
+   */
+  tiktokBaseUrl?: string;
   /** Replaces the publishers of the platforms listed; the others follow PUBLISH_MODE. */
   publishers?: DepsOverrides["publishers"];
   /** Replaces the OAuth providers listed. */
@@ -77,6 +83,7 @@ export function publishingEnv(options: PublishingOptions): EnvSource {
   return {
     ...(options.publishMode ? { PUBLISH_MODE: options.publishMode } : {}),
     ...(options.metaBaseUrl ? fakeGraphEnv(options.metaBaseUrl) : {}),
+    ...(options.tiktokBaseUrl ? fakeTikTokEnv(options.tiktokBaseUrl) : {}),
   };
 }
 

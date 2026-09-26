@@ -1,15 +1,22 @@
 import type { Asset, DbClient, DbTransaction, Prisma } from "@enmo/db";
 import { DryRunPublisher, type Publisher } from "@enmo/providers";
-import { CopywriterOutput, type AlertKind, type Platform } from "@enmo/shared";
+import {
+  CopywriterOutput,
+  type AlertKind,
+  type Platform,
+  type StoredVariantVideo,
+} from "@enmo/shared";
 import type { Deps } from "../deps";
 import type { EventBatch } from "../orchestrator/events";
 import { createAgentMessage, messageCreated } from "../orchestrator/messages";
+import { currentFramesOf, variantVideoOf } from "../orchestrator/variant-frames";
 import { preparePayload, type PreparedPayload } from "./payload";
 
 /*
- * What every publish step reads about a job (its variant, post, client, campaign thread and the
- * post's current takes), which publisher it goes through, and how the Publisher tells people:
- * a signed note in the campaign thread plus, when someone has to act, an `alert`.
+ * What every publish step reads about a job (its variant with the Adapter's frames and video, the
+ * post, client, campaign thread and the post's current takes), which publisher it goes through,
+ * and how the Publisher tells people: a signed note in the campaign thread plus, when someone has
+ * to act, an `alert`.
  */
 
 type Db = DbClient | DbTransaction;
@@ -34,8 +41,12 @@ export const PUBLISH_JOB_CONTEXT = {
 export type PublishJobWithContext = Prisma.PublishJobGetPayload<{
   include: typeof PUBLISH_JOB_CONTEXT;
 }> & {
-  /** The post's current takes (what it publishes). */
+  /** The post's current takes (what a variant without Adapter frames publishes). */
   takes: Asset[];
+  /** The variant's current Adapter frames in reading order (what it publishes when it has any). */
+  frames: Asset[];
+  /** The variant's assembled video (a video variant's media). */
+  video: StoredVariantVideo | null;
 };
 
 /** The post's current take of each shot. */
@@ -48,7 +59,13 @@ export async function loadPublishJob(db: Db, jobId: string): Promise<PublishJobW
     where: { id: jobId },
     include: PUBLISH_JOB_CONTEXT,
   });
-  return job && { ...job, takes: await currentTakesOf(db, job.variant.postId) };
+  if (!job) return null;
+  return {
+    ...job,
+    takes: await currentTakesOf(db, job.variant.postId),
+    frames: await currentFramesOf(db, job.variantId),
+    video: variantVideoOf(job.variant),
+  };
 }
 
 /** The post's copy, or null when it has none (or it no longer parses). */
@@ -57,7 +74,7 @@ export function copyOf(post: { copy: unknown }): CopywriterOutput | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** The job's payload from the variant and the post's current takes. */
+/** The job's payload from the variant (its frames and video) and the post's current takes. */
 export function payloadOf(
   deps: Pick<Deps, "config" | "storage">,
   job: PublishJobWithContext,
@@ -67,10 +84,13 @@ export function payloadOf(
     platform: variant.platform,
     postType: variant.post.type,
     variantId: variant.id,
+    format: variant.format,
     caption: variant.caption,
     hashtags: variant.hashtags,
     copy: copyOf(variant.post),
     takes: job.takes,
+    frames: job.frames,
+    video: job.video,
     publicBaseUrl: deps.config.PUBLIC_ASSET_BASE_URL,
     storageUrl: (key) => deps.storage.publicUrl(key),
   });

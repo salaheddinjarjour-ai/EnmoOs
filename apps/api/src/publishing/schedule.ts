@@ -3,9 +3,9 @@ import type { DbTransaction } from "@enmo/db";
 import {
   findSlotCandidate,
   PLATFORM_LABEL,
-  platformVariantFormat,
   scanForBannedWords,
   topSlotCandidate,
+  variantFormat,
   type Brief,
   type BriefWindow,
   type CopywriterOutput,
@@ -14,6 +14,7 @@ import {
   type PublisherInput,
   type SlotCandidate,
   type SlotSource,
+  type StoredVariantVideo,
   type VariantFormat,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
@@ -26,17 +27,26 @@ import { EventBatch } from "../orchestrator/events";
 import { lockPost } from "../orchestrator/locks";
 import { postUpdated } from "../orchestrator/post-status";
 import { publishUpdated, syncPostPublishStatus } from "../orchestrator/publishing";
+import { CURRENT_FRAME_WHERE, frameOrder, variantVideoOf } from "../orchestrator/variant-frames";
 import { publishingAccountUnchosen } from "../services/social-accounts";
 import { activeAccountOf, copyOf, currentTakesOf, publisherNote } from "./context";
-import { describeIssues, preparePayload, variantCopyOf, type PayloadTake } from "./payload";
+import {
+  describeIssues,
+  preparePayload,
+  variantCopyOf,
+  type PayloadFrame,
+  type PayloadTake,
+} from "./payload";
 import { addDays, candidates, slotIsFree, type CandidateRequest } from "./slot-optimizer";
 
 /*
  * publisher.schedule (DESIGN §C "Publisher", §F): once a post's final approval committed, one
  * PostVariant per platform that takes its type (caption from the copy's platform caption, the
- * copy's hashtags), the optimizer's top candidates for each, the Publisher's pick among them (its
- * top candidate once the agent fails: slotSource "optimizer", never an escalation), then one
- * SCHEDULED PublishJob per variant and the post SCHEDULED, announced in the thread.
+ * copy's hashtags): the Adapter's variant when it cut one (its frames are what publishes), else
+ * one made here that publishes the post's takes. Then the optimizer's top candidates for each, the
+ * Publisher's pick among them (its top candidate once the agent fails: slotSource "optimizer",
+ * never an escalation), one SCHEDULED PublishJob per variant and the post SCHEDULED, announced in
+ * the thread.
  *
  * Two short transactions around the LLM call, each re-checking that the post is still APPROVED on
  * the round being scheduled (an edit racing it wins, and this becomes a no-op). The second one
@@ -80,6 +90,9 @@ interface PreparedVariant {
   hashtags: string[];
   /** The variant's job when it has one that still counts (not CANCELLED): it keeps it. */
   keeps: boolean;
+  /** The Adapter's current frames, in reading order (none for a variant made here). */
+  frames: PayloadFrame[];
+  video: StoredVariantVideo | null;
 }
 
 interface Problem {
@@ -183,9 +196,15 @@ async function prepareVariants(
       },
     });
     if (!post || !scheduleDue(post, data.round)) return null;
+    // The Adapter's variants (with their frames) are reused as they are; only their text follows
+    // the approved copy, which they already carry unless it was edited since.
+    const variantInclude = {
+      publishJob: { select: { status: true } },
+      frames: { where: CURRENT_FRAME_WHERE, orderBy: frameOrder() },
+    } as const;
     const existingVariants = await tx.postVariant.findMany({
       where: { postId: post.id },
-      include: { publishJob: { select: { status: true } } },
+      include: variantInclude,
     });
     const takes = await currentTakesOf(tx, post.id);
     const round = post.approvalRequests[0]!;
@@ -218,7 +237,7 @@ async function prepareVariants(
     const hashBefore = await currentContentHash(tx, post.id);
     let changed = false;
     for (const platform of post.platforms) {
-      const format = platformVariantFormat(post.type, platform);
+      const format = variantFormat(post.type, platform);
       if (!format) {
         prepared.problems.push({
           platform,
@@ -234,7 +253,7 @@ async function prepareVariants(
       if (!row) {
         row = await tx.postVariant.create({
           data: { postId: post.id, platform, format, ...text },
-          include: { publishJob: { select: { status: true } } },
+          include: variantInclude,
         });
         changed = true;
       } else if (
@@ -247,7 +266,7 @@ async function prepareVariants(
         row = await tx.postVariant.update({
           where: { id: row.id },
           data: { format, ...text },
-          include: { publishJob: { select: { status: true } } },
+          include: variantInclude,
         });
         changed = true;
       }
@@ -258,6 +277,8 @@ async function prepareVariants(
         caption: row.caption,
         hashtags: row.hashtags,
         keeps,
+        frames: row.frames,
+        video: variantVideoOf(row),
       });
     }
     if (changed && hashBefore === round.contentHash) {
@@ -274,10 +295,13 @@ async function prepareVariants(
         platform: variant.platform,
         postType: post.type,
         variantId: variant.id,
+        format: variant.format,
         caption: variant.caption,
         hashtags: variant.hashtags,
         copy,
         takes,
+        frames: variant.frames,
+        video: variant.video,
         bannedWords: post.client.bannedWords,
       });
       if (problem) {
@@ -296,10 +320,14 @@ export interface VariantCheck {
   platform: Platform;
   postType: PostType;
   variantId: string;
+  format: VariantFormat;
   caption: string;
   hashtags: readonly string[];
   copy: CopywriterOutput;
   takes: readonly PayloadTake[];
+  /** The Adapter's frames in reading order; empty for a variant that publishes the takes. */
+  frames: readonly PayloadFrame[];
+  video: StoredVariantVideo | null;
   bannedWords: readonly string[];
 }
 
@@ -315,10 +343,13 @@ export function variantProblem(
     platform: check.platform,
     postType: check.postType,
     variantId: check.variantId,
+    format: check.format,
     caption: check.caption,
     hashtags: check.hashtags,
     copy: check.copy,
     takes: check.takes,
+    frames: check.frames,
+    video: check.video,
     publicBaseUrl: deps.config.PUBLIC_ASSET_BASE_URL,
     storageUrl: (key) => deps.storage.publicUrl(key),
   });

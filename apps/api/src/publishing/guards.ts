@@ -170,6 +170,8 @@ export interface GuardInput {
   copy: unknown;
   bannedWords: readonly string[];
   variant: { platform: Platform; caption: string; hashtags: readonly string[] };
+  /** The overlay text set on the variant's frames, in frame order (burned into what goes out). */
+  frameOverlays: readonly string[];
   job: { dryRun: boolean; socialAccountId: string | null };
   now: Date;
 }
@@ -207,6 +209,7 @@ function publishedText(input: GuardInput) {
   return {
     copy: input.copy,
     variant: { caption: input.variant.caption, hashtags: [...input.variant.hashtags] },
+    frames: [...input.frameOverlays],
   };
 }
 

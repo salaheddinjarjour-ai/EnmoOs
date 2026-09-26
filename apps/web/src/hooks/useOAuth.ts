@@ -21,6 +21,18 @@ export function useStartMetaOAuth() {
   });
 }
 
+/**
+ * GET /oauth/tiktok/start?clientId, then the whole window goes to TikTok's consent screen. TikTok
+ * signs in one creator, so its callback connects that account directly (`outcome=connected`).
+ */
+export function useStartTikTokOAuth() {
+  return useMutation({
+    mutationFn: (clientId: string) =>
+      api("/oauth/tiktok/start", { query: { clientId }, schema: OAuthStartResponse }),
+    onSuccess: ({ authorizeUrl }) => window.location.assign(authorizeUrl),
+  });
+}
+
 /** GET /oauth/meta/selections/:id: what the sign-in reached, and which of it can be picked. */
 export function useOAuthSelection(selectionId: string | null) {
   return useQuery({

@@ -22,6 +22,7 @@ import { testDb } from "../helpers/db";
 import { createAsset, createClient, createUser } from "../helpers/factories";
 import { seedCampaign, testCopy } from "../helpers/route-fixtures";
 import {
+  PHASE3_PIPELINE,
   seedProposedPlan,
   startHarness,
   type Harness,
@@ -98,7 +99,7 @@ function apiFor(h: Harness, cookie: string) {
 }
 
 async function start(options: HarnessOptions, type: "STATIC" | "CAROUSEL" | "REEL" = "STATIC") {
-  const h = (harness = await startHarness(options));
+  const h = (harness = await startHarness({ pipeline: PHASE3_PIPELINE, ...options }));
   const seeded = await seedProposedPlan(h, { postCount: 1, type });
   const api = apiFor(h, await sessionCookieFor(seeded.admin, { now: h.clock.now() }));
   await api<TaskGraphDto>("POST", `/v1/task-graphs/${seeded.graphId}/approve`, {});

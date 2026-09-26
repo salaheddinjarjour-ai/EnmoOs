@@ -1,3 +1,4 @@
+export { validateAdapterOutput } from "./adapter";
 export {
   COPY_BANNED_SCAN_IGNORE,
   COPY_RULES,

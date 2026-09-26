@@ -35,6 +35,7 @@ import {
   publishUpdated,
   syncPostPublishStatus,
 } from "../orchestrator/publishing";
+import { frameOverlaysOf } from "../orchestrator/variant-frames";
 import {
   archivedOf,
   loadPublishJob,
@@ -249,6 +250,7 @@ async function claim(deps: Deps, data: PublishRunJob): Promise<Claim> {
         caption: job.variant.caption,
         hashtags: job.variant.hashtags,
       },
+      frameOverlays: frameOverlaysOf(job.frames),
       job: mode,
       now: deps.clock.now(),
     });

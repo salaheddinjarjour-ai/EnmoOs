@@ -32,7 +32,8 @@ const send = sender(() => t.app);
 const FEEDBACK = "  Lead with the iced oat latte —\n\tkeep the hook under ten words.  ";
 
 beforeAll(async () => {
-  t = await buildTestApp();
+  // seedPipeline plans write → qa per post, so revisions follow that pipeline.
+  t = await buildTestApp({ env: { PIPELINE_ACTIONS: "write,qa" } });
 });
 
 afterAll(async () => {

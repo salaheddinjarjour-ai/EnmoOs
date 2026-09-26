@@ -1,3 +1,4 @@
+import { videoAssemblerNameFor } from "@enmo/providers";
 import type { CapabilitiesResponse } from "@enmo/shared";
 import { configuredIntegrations, type Config } from "../config";
 
@@ -7,6 +8,7 @@ import { configuredIntegrations, type Config } from "../config";
  */
 
 export function describeCapabilities(config: Config): CapabilitiesResponse {
+  const integrations = configuredIntegrations(config);
   return {
     llm: {
       provider: config.LLM_PROVIDER,
@@ -14,10 +16,12 @@ export function describeCapabilities(config: Config): CapabilitiesResponse {
       model: config.LLM_PROVIDER === "anthropic" ? config.ANTHROPIC_MODEL : "mock",
     },
     visual: { provider: config.VISUAL_PROVIDER },
+    videoAssembly: videoAssemblerNameFor({ ffmpegPath: config.FFMPEG_PATH ?? null }),
     publish: { mode: config.PUBLISH_MODE },
+    tiktok: { configured: integrations.tiktok, audited: config.TIKTOK_APP_AUDITED },
     storage: { driver: config.STORAGE_DRIVER },
     pipelineActions: [...config.PIPELINE_ACTIONS],
-    integrations: configuredIntegrations(config),
+    integrations,
     dailyTokenCap: config.DAILY_TOKEN_CAP,
   };
 }

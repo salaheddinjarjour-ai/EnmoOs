@@ -55,4 +55,35 @@ describe("contentHash", () => {
       }),
     ).not.toBe(original);
   });
+
+  it("covers each variant's frames in reading order and its assembled video", () => {
+    const variant = { platform: "INSTAGRAM", caption: "i", hashtags: [] };
+    const bare = contentHash({ copy, variants: [variant], assetIds: ["m1"] });
+    // A variant without frames or video hashes exactly as before the Adapter existed.
+    expect(
+      contentHash({
+        copy,
+        variants: [{ ...variant, frameIds: [], videoKey: null }],
+        assetIds: ["m1"],
+      }),
+    ).toBe(bare);
+
+    const framed = contentHash({
+      copy,
+      variants: [{ ...variant, frameIds: ["f1", "f2"] }],
+      assetIds: ["m1"],
+    });
+    expect(framed).not.toBe(bare);
+    // Frame order is what the carousel shows, so swapping two frames is a change.
+    expect(
+      contentHash({ copy, variants: [{ ...variant, frameIds: ["f2", "f1"] }], assetIds: ["m1"] }),
+    ).not.toBe(framed);
+    expect(
+      contentHash({
+        copy,
+        variants: [{ ...variant, frameIds: ["f1", "f2"], videoKey: "clients/c1/v.mp4" }],
+        assetIds: ["m1"],
+      }),
+    ).not.toBe(framed);
+  });
 });

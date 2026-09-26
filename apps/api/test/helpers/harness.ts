@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
 import type { LlmClient } from "@enmo/agents";
 import type { Client, User } from "@enmo/db";
-import type { Storage, VisualProvider } from "@enmo/providers";
+import type { Storage, VideoAssembler, VisualProvider } from "@enmo/providers";
 import {
   canonicalGraph,
   estimatePlan,
@@ -27,14 +27,17 @@ import {
   type PublishingOptions,
 } from "./app";
 import { testDb } from "./db";
+import { fakeHiggsfieldEnv } from "../fakes/higgsfield";
 import { createClient, createUser } from "./factories";
 
 /*
  * The pipeline e2e harness (DESIGN §H "Pipeline e2e", test/e2e/phaseN.*): the real app listening
  * on a free port, in-process queue workers on a unique BULLMQ_PREFIX, the MockLlm (fault
- * injection through env MOCK_LLM_FAULTS), MockProvider, LocalStorage in a temporary directory,
- * dry-run publishers (or, with `publishMode: "live"` and `metaBaseUrl`, the real Meta publisher
- * against a fake Graph server) and a FakeClock. Scheduler ticks never fire on their own
+ * injection through env MOCK_LLM_FAULTS), MockProvider (or, with `higgsfieldBaseUrl`, the real
+ * HiggsfieldProvider against a fake Higgsfield server), LocalStorage in a temporary directory, the
+ * NoopAssembler (or FfmpegAssembler with `ffmpegPath`), dry-run publishers (or, with
+ * `publishMode: "live"` and `metaBaseUrl` / `tiktokBaseUrl`, the real Meta and TikTok publishers
+ * against fake Graph and TikTok servers) and a FakeClock. Scheduler ticks never fire on their own
  * (SCHEDULERS_ENABLED=false); tests call runTick(). Runs in the vitest "integration" project,
  * whose setup truncates every table before each test.
  */
@@ -53,6 +56,15 @@ export interface HarnessOptions extends PublishingOptions {
   visual?: VisualProvider;
   /** Replaces the Storage STORAGE_DRIVER builds (LocalStorage in `storageDir`). */
   storage?: Storage;
+  /**
+   * Renders with the real HiggsfieldProvider against this base URL, e.g. a startFakeHiggsfield()
+   * url (fakeHiggsfieldEnv: VISUAL_PROVIDER=higgsfield with the fake's key and models).
+   */
+  higgsfieldBaseUrl?: string;
+  /** FFMPEG_PATH: video variants assemble with the FfmpegAssembler instead of the Noop one. */
+  ffmpegPath?: string;
+  /** Replaces the VideoAssembler FFMPEG_PATH selects (e.g. an FfmpegAssembler with a fake spawn). */
+  videoAssembler?: VideoAssembler;
   /** deps.fetch: what the providers call and renders download through (e.g. a fake Higgsfield). */
   fetch?: typeof globalThis.fetch;
   /** PIPELINE_ACTIONS for this harness (the config default otherwise); `env` may also set it. */
@@ -98,6 +110,13 @@ export const DEFAULT_WAIT_FOR_TIMEOUT_MS = 15_000;
  * Visual Director's direct (default since Phase 3) has its own suites.
  */
 export const PHASE2_PIPELINE: readonly PipelineAction[] = ["write", "qa"];
+
+/**
+ * The Phase 3 suites' pipeline: copy, the Visual Director's takes, then Manager QA. Their revision
+ * chains and task lists are the visual loop's own; the Adapter (default since Phase 5) has its own
+ * suites.
+ */
+export const PHASE3_PIPELINE: readonly PipelineAction[] = ["write", "direct", "qa"];
 const POLL_INTERVAL_MS = 50;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -136,6 +155,8 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     config = testConfig({
       STORAGE_LOCAL_DIR: tempDir.path,
       ...(options.pipeline ? { PIPELINE_ACTIONS: options.pipeline.join(",") } : {}),
+      ...(options.higgsfieldBaseUrl ? fakeHiggsfieldEnv(options.higgsfieldBaseUrl) : {}),
+      ...(options.ffmpegPath ? { FFMPEG_PATH: options.ffmpegPath } : {}),
       ...publishingEnv(options),
       ...options.env,
       SCHEDULERS_ENABLED: "false",
@@ -145,6 +166,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
       ...(options.llm ? { llm: options.llm } : {}),
       ...(options.visual ? { visual: options.visual } : {}),
       ...(options.storage ? { storage: options.storage } : {}),
+      ...(options.videoAssembler ? { videoAssembler: options.videoAssembler } : {}),
       ...(options.fetch ? { fetch: options.fetch } : {}),
       ...publishingOverrides(options),
     });

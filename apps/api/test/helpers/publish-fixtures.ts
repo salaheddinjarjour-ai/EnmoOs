@@ -1,7 +1,7 @@
 import type { Client, Post, PostStatus, PostVariant, PublishJob, PublishStatus } from "@enmo/db";
 import {
   defaultApprovalChain,
-  platformVariantFormat,
+  variantFormat,
   type Platform,
   type PostType,
   type SlotSource,
@@ -109,7 +109,7 @@ export async function seedPublishPost(input: SeedPublishedPostInput): Promise<Se
 
   const variants: Record<string, PostVariant> = {};
   for (const platform of platforms) {
-    const format = platformVariantFormat(type, platform);
+    const format = variantFormat(type, platform);
     if (!format) continue;
     variants[platform] = await db.postVariant.create({
       data: { postId: post.id, platform, format, caption: "Cold brew", hashtags: ["#Iced"] },

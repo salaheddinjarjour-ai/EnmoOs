@@ -48,6 +48,7 @@ function post(overrides: Partial<PostDto> = {}): PostDto {
     approvedAt: null,
     liveAt: null,
     publishing: [],
+    variants: [],
     currentApproval: null,
     createdAt: AT,
     updatedAt: AT,

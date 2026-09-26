@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import type { ApprovalRequest, DbClient, DbTransaction } from "@enmo/db";
-import { ApprovalChain, type ApprovalStatus } from "@enmo/shared";
+import { ApprovalChain, PostVariantOverlay, type ApprovalStatus } from "@enmo/shared";
 import { parseStored } from "../lib/stored";
 import type { EventBatch } from "./events";
 import { lockPostRounds } from "./locks";
+import { CURRENT_FRAME_WHERE, frameOrder } from "./variant-frames";
 
 /*
  * Approval rounds (DESIGN §B "ApprovalRequest", §D). A round snapshots the client's chain and
@@ -25,18 +26,39 @@ export function canonicalJson(value: unknown): string {
   });
 }
 
+export interface ApprovedVariant {
+  platform: string;
+  caption: string;
+  hashtags: readonly string[];
+  /** The Adapter's current frames (asset ids) in reading order; empty when it has none. */
+  frameIds?: readonly string[];
+  /** The assembled video's storage key (PostVariantOverlay.video); null when it has none. */
+  videoKey?: string | null;
+}
+
 export interface ApprovedContent {
   copy: unknown;
-  variants: readonly { platform: string; caption: string; hashtags: readonly string[] }[];
+  variants: readonly ApprovedVariant[];
+  /** The post's current master takes. */
   assetIds: readonly string[];
 }
 
-/** sha256 of the copy, the variant captions and the current asset ids (order-independent). */
+/**
+ * sha256 of the copy, the variant captions, each variant's frames in order and its assembled
+ * video, and the current master ids (order-independent). Frames and video only enter a variant's
+ * entry when it has them, so a post the Adapter never touched hashes as it did before Phase 5.
+ */
 export function contentHash(content: ApprovedContent): string {
   const normalized = {
     copy: content.copy ?? null,
     variants: [...content.variants]
-      .map(({ platform, caption, hashtags }) => ({ platform, caption, hashtags: [...hashtags] }))
+      .map(({ platform, caption, hashtags, frameIds = [], videoKey = null }) => ({
+        platform,
+        caption,
+        hashtags: [...hashtags],
+        ...(frameIds.length > 0 ? { frames: [...frameIds] } : {}),
+        ...(videoKey !== null ? { video: videoKey } : {}),
+      }))
       .sort((a, b) => (a.platform < b.platform ? -1 : a.platform > b.platform ? 1 : 0)),
     assetIds: [...content.assetIds].sort(),
   };
@@ -49,15 +71,41 @@ export async function currentContentHash(db: Db, postId: string): Promise<string
     where: { id: postId },
     select: {
       copy: true,
-      variants: { select: { platform: true, caption: true, hashtags: true } },
-      assets: { where: { isCurrent: true }, select: { id: true } },
+      variants: {
+        select: {
+          id: true,
+          platform: true,
+          caption: true,
+          hashtags: true,
+          overlay: true,
+          frames: { where: CURRENT_FRAME_WHERE, orderBy: frameOrder(), select: { id: true } },
+        },
+      },
+      assets: { where: { role: "SHOT", isCurrent: true }, select: { id: true } },
     },
   });
   return contentHash({
     copy: post.copy,
-    variants: post.variants,
+    variants: post.variants.map((variant) => ({
+      platform: variant.platform,
+      caption: variant.caption,
+      hashtags: variant.hashtags,
+      frameIds: variant.frames.map((frame) => frame.id),
+      videoKey: storedVideoKey(variant),
+    })),
     assetIds: post.assets.map((asset) => asset.id),
   });
+}
+
+/**
+ * The assembled video's key. A malformed overlay hashes as its raw JSON instead of throwing: the
+ * round still opens (or the guard still refuses a changed one) and the post DTO reports the row.
+ */
+function storedVideoKey(variant: { overlay: unknown }): string | null {
+  if (variant.overlay === null || variant.overlay === undefined) return null;
+  const parsed = PostVariantOverlay.safeParse(variant.overlay);
+  if (!parsed.success) return canonicalJson(variant.overlay);
+  return parsed.data.video?.storageKey ?? null;
 }
 
 /** Opens round N+1 for the post with a snapshot of the client's current chain. */

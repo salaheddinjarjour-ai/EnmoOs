@@ -1,8 +1,17 @@
-import type { CopywriterOutput } from "@enmo/shared";
+import type { CopywriterOutput, StoredVariantVideo } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { describeIssues, preparePayload, variantCopyOf, type PayloadTake } from "./payload";
+import {
+  describeIssues,
+  preparePayload,
+  variantCopyOf,
+  type PayloadFrame,
+  type PayloadTake,
+} from "./payload";
 
-/* What a variant publishes (DESIGN §F): its text, and the post's current takes by URL. */
+/*
+ * What a variant publishes (DESIGN §F): its text, and its media by URL: the Adapter's frames (or
+ * assembled video) when it has them, else the post's current takes.
+ */
 
 const COPY: CopywriterOutput = {
   caption: "Cold brew, warm evenings.",
@@ -71,12 +80,35 @@ function take(overrides: Partial<PayloadTake> & { slideIndex?: number | null } =
 const base = {
   platform: "INSTAGRAM" as const,
   variantId: "variant_1",
+  format: "PORTRAIT_4_5" as const,
   caption: "Cold brew after iftar.",
   hashtags: ["#Ramadan"],
   copy: COPY,
+  frames: [],
+  video: null,
   publicBaseUrl: "https://api.enmo.test/files",
   storageUrl: (key: string) => `https://files.enmo.test/${key}`,
 };
+
+/** An Adapter frame cut from `source` at `position`: a JPEG at the variant's native size. */
+function frame(
+  source: PayloadTake,
+  position: number,
+  overrides: Partial<PayloadFrame> = {},
+): PayloadFrame {
+  sequence += 1;
+  return {
+    id: `frame_${sequence}`,
+    status: "READY",
+    url: `https://files.enmo.test/clients/c1/frame_${sequence}.jpg`,
+    mimeType: "image/jpeg",
+    width: 1080,
+    height: 1350,
+    position,
+    parentAssetId: source.id,
+    ...overrides,
+  };
+}
 
 /** Where the Instagram rendition of a take's master lives, and what it is. */
 function igRendition(image: PayloadTake, width = 1080, height = 1350) {
@@ -211,5 +243,162 @@ describe("preparePayload", () => {
       takes: [take({ slideIndex: 0 })],
     });
     expect(oneSlide.ok || describeIssues(oneSlide.issues)).toContain("A carousel takes 2 to 10");
+  });
+});
+
+describe("preparePayload with the Adapter's frames", () => {
+  it("publishes a carousel's frames in reading order at their native size, instead of the takes", () => {
+    const slides = [0, 1, 2].map((slideIndex) => take({ slideIndex }));
+    const frames = slides.map((slide, position) => frame(slide, position));
+    const prepared = preparePayload({ ...base, postType: "CAROUSEL", takes: slides, frames });
+    expect(prepared).toMatchObject({ ok: true, renditions: [] });
+    expect(prepared.ok && prepared.payload.media).toEqual(
+      frames.map((cut) => ({
+        kind: "IMAGE",
+        url: cut.url,
+        width: 1080,
+        height: 1350,
+        mimeType: "image/jpeg",
+      })),
+    );
+  });
+
+  it("publishes a single-image variant's one frame: Facebook's square, TikTok's 9:16 photo", () => {
+    const image = take();
+    const square = frame(image, 0, { width: 1080, height: 1080 });
+    const facebook = preparePayload({
+      ...base,
+      platform: "FACEBOOK",
+      format: "SQUARE_1_1",
+      postType: "STATIC",
+      takes: [image],
+      frames: [square],
+    });
+    expect(facebook.ok && facebook.payload.media).toEqual([
+      { kind: "IMAGE", url: square.url, width: 1080, height: 1080, mimeType: "image/jpeg" },
+    ]);
+
+    const vertical = frame(image, 0, { width: 1080, height: 1920 });
+    const tiktok = preparePayload({
+      ...base,
+      platform: "TIKTOK",
+      format: "VERTICAL_9_16",
+      postType: "STATIC",
+      takes: [image],
+      frames: [vertical],
+    });
+    expect(tiktok.ok && tiktok.payload.media.map((media) => media.url)).toEqual([vertical.url]);
+  });
+
+  it("holds the variant back while a frame is still rendering", () => {
+    const image = take();
+    const rendering = frame(image, 0, {
+      status: "RENDERING",
+      url: null,
+      width: null,
+      height: null,
+    });
+    const prepared = preparePayload({
+      ...base,
+      postType: "STATIC",
+      takes: [image],
+      frames: [rendering],
+    });
+    expect(prepared).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: "media",
+          message: "Frame 1 of the Instagram variant isn't ready to publish (RENDERING).",
+        },
+      ],
+    });
+  });
+
+  describe("a video variant", () => {
+    const first = take({
+      kind: "VIDEO",
+      sceneIndex: 0,
+      durationSec: 2.5,
+      mimeType: "video/mp4",
+      posterUrl: "clients/c1/poster.jpg",
+    });
+    const second = take({ kind: "VIDEO", sceneIndex: 1, durationSec: 12.5, mimeType: "video/mp4" });
+    const frames = [first, second].map((clip, position) =>
+      frame(clip, position, { width: 1080, height: 1920 }),
+    );
+    const noop: StoredVariantVideo = {
+      assembler: "noop",
+      storageKey: first.storageKey,
+      url: first.url,
+      posterKey: "clients/c1/poster.jpg",
+      posterUrl: "clients/c1/poster.jpg",
+      durationSec: 2.5,
+      overlaysBurned: false,
+      clipAssetIds: [first.id, second.id],
+    };
+    const reel = {
+      ...base,
+      format: "VERTICAL_9_16" as const,
+      postType: "REEL" as const,
+      takes: [second, first],
+      frames,
+    };
+
+    it("publishes its assembled video at the script's length, its poster as the cover", () => {
+      const prepared = preparePayload({ ...reel, video: noop });
+      expect(prepared.ok).toBe(true);
+      if (!prepared.ok) return;
+      expect(prepared.payload.media).toEqual([
+        {
+          kind: "VIDEO",
+          url: first.url,
+          width: 1080,
+          height: 1920,
+          durationSec: 15,
+          mimeType: "video/mp4",
+        },
+      ]);
+      expect(prepared.payload.coverUrl).toBe("https://api.enmo.test/files/clients/c1/poster.jpg");
+
+      const assembled = preparePayload({
+        ...reel,
+        video: {
+          ...noop,
+          assembler: "ffmpeg",
+          storageKey: "clients/c1/videos/variant_1-v1.mp4",
+          url: "https://files.enmo.test/clients/c1/videos/variant_1-v1.mp4",
+          durationSec: 15,
+          overlaysBurned: true,
+        },
+      });
+      expect(assembled.ok && assembled.payload.media[0]).toMatchObject({
+        kind: "VIDEO",
+        url: "https://files.enmo.test/clients/c1/videos/variant_1-v1.mp4",
+        mimeType: "video/mp4",
+      });
+    });
+
+    it("waits for its video, and refuses one assembled from other takes", () => {
+      const waiting = preparePayload({ ...reel, video: null });
+      expect(waiting.ok || describeIssues(waiting.issues)).toBe(
+        "The Instagram variant's video isn't assembled yet",
+      );
+      const stale = preparePayload({ ...reel, video: { ...noop, clipAssetIds: [first.id] } });
+      expect(stale.ok || describeIssues(stale.issues)).toBe(
+        "The Instagram variant's video was assembled from other takes than its frames show",
+      );
+    });
+
+    it("keeps a still first clip a still, which a reel refuses", () => {
+      const still = take({ kind: "IMAGE", sceneIndex: 0, mimeType: "image/png" });
+      const prepared = preparePayload({
+        ...reel,
+        takes: [still, second],
+        frames: [still, second].map((clip, position) => frame(clip, position)),
+        video: { ...noop, url: still.url, clipAssetIds: [still.id, second.id] },
+      });
+      expect(prepared.ok || describeIssues(prepared.issues)).toContain("A reel takes VIDEO");
+    });
   });
 });

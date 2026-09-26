@@ -17,7 +17,7 @@ import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
 import { createAsset, createClient, createUser } from "../helpers/factories";
 import { seedCampaign } from "../helpers/route-fixtures";
-import { seedProposedPlan, startHarness, type Harness } from "../helpers/harness";
+import { PHASE3_PIPELINE, seedProposedPlan, startHarness, type Harness } from "../helpers/harness";
 
 /*
  * A post's takes follow its copy: one per script scene or carousel slide (DESIGN §C "Visual
@@ -129,7 +129,11 @@ function apiFor(h: Harness, cookie: string) {
 }
 
 async function startPost(llm: LlmClient | undefined, type: "CAROUSEL" | "REEL", env = {}) {
-  const h = (harness = await startHarness({ ...(llm ? { llm } : {}), env }));
+  const h = (harness = await startHarness({
+    pipeline: PHASE3_PIPELINE,
+    ...(llm ? { llm } : {}),
+    env,
+  }));
   const seeded = await seedProposedPlan(h, { postCount: 1, type });
   const api = apiFor(h, await sessionCookieFor(seeded.admin, { now: h.clock.now() }));
   await api<TaskGraphDto>("POST", `/v1/task-graphs/${seeded.graphId}/approve`, {});

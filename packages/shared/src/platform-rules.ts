@@ -4,8 +4,9 @@ import { deepFreeze } from "./internal";
 
 /*
  * Platform rules (DESIGN §F): the master every shot is rendered at, each post type's native frame
- * per platform, the platforms' publishing limits, and the best-time priors plus spacing rules the
- * slot optimizer schedules with. Phase 5 adds TikTok's publishing specifics on top of these.
+ * per platform (variantFormat) and its pixel size (FORMAT_PIXELS), the platforms' publishing limits
+ * (TikTok's Content Posting API rules included), the OAuth scopes and token lifetimes, and the
+ * best-time priors plus spacing rules the slot optimizer schedules with.
  */
 
 export const AspectRatio = z.enum(["9:16", "4:5", "1:1"]);
@@ -51,8 +52,8 @@ export const MASTER_ASPECT_RATIO: AspectRatio = "9:16";
 /**
  * The aspect ratio a post of `postType` is rendered at for `platform`. Every shot is rendered as
  * one master, so every post type and platform gets the master's ratio; each platform's native
- * frame (platformVariantFormat, e.g. a STATIC post is 4:5 on Instagram and 1:1 on Facebook) is
- * cut from it by the Adapter in Phase 5.
+ * frame (variantFormat, e.g. a STATIC post is 4:5 on Instagram and 1:1 on Facebook) is cut from it
+ * by the Adapter.
  */
 export function aspectRatioFor(_postType: PostType, _platform?: Platform): AspectRatio {
   return MASTER_ASPECT_RATIO;
@@ -68,6 +69,16 @@ export function aspectRatioOf(width: number, height: number): AspectRatio | null
 }
 
 /* ─── Native formats (DESIGN §F "Adapter formats") ─────────────────────────────────────────── */
+
+/**
+ * The exact pixel size of every frame the Adapter renders for a variant of each format: 1080 wide,
+ * cut from the 1080×1920 master, so no frame is ever upscaled from one.
+ */
+export const FORMAT_PIXELS: Readonly<Record<VariantFormat, Readonly<PixelSize>>> = deepFreeze({
+  VERTICAL_9_16: { width: 1080, height: 1920 },
+  PORTRAIT_4_5: { width: 1080, height: 1350 },
+  SQUARE_1_1: { width: 1080, height: 1080 },
+});
 
 const VERTICAL_EVERYWHERE = {
   INSTAGRAM: "VERTICAL_9_16",
@@ -89,30 +100,27 @@ const VARIANT_FORMATS: Readonly<
 
 /**
  * The native frame of a `postType` post on `platform` (PostVariant.format), or null when the
- * platform can't take that post type at all. Feed frames (4:5, 1:1) are crops of the 9:16 master
- * that the Adapter cuts in Phase 5; until then every variant publishes the master as it is (see
- * variantNeedsCrop).
+ * platform can't take that post type at all (TikTok has no stories). The one format map the whole
+ * codebase uses: the Adapter's targets, the Publisher's variants, the calendar and the web previews.
+ * Feed frames (4:5, 1:1) are crops of the 9:16 master; 9:16 frames are the master's full frame.
  */
-export function platformVariantFormat(
-  postType: PostType,
-  platform: Platform,
-): VariantFormat | null {
+export function variantFormat(postType: PostType, platform: Platform): VariantFormat | null {
   return VARIANT_FORMATS[postType][platform];
 }
 
 export function platformSupportsPostType(platform: Platform, postType: PostType): boolean {
-  return platformVariantFormat(postType, platform) !== null;
+  return variantFormat(postType, platform) !== null;
 }
 
 /**
- * Whether the variant's native frame is a crop of the master rather than the master itself
- * (STATIC and CAROUSEL on Instagram and Facebook). The Adapter (Phase 5) cuts these around the
- * focus point. Until then Facebook publishes the 9:16 master as is (it takes any photo ratio),
+ * Whether the variant's native frame is a crop of the master rather than the master's full frame
+ * (STATIC and CAROUSEL on Instagram and Facebook). The Adapter cuts these around its focus point. A
+ * post without Adapter frames falls back to the master: Facebook takes it as is (any photo ratio),
  * while Instagram, whose feed only takes 4:5 to 1.91:1 (PLATFORM_LIMITS.INSTAGRAM.feedImageAspect)
- * and only JPEG, gets a centre-cropped JPEG rendition of the master (apps/api publishing/renditions).
+ * and only JPEG, gets a centre-cropped JPEG rendition of it (apps/api publishing/renditions).
  */
 export function variantNeedsCrop(postType: PostType, platform: Platform): boolean {
-  const format = platformVariantFormat(postType, platform);
+  const format = variantFormat(postType, platform);
   return format !== null && VARIANT_FORMAT_ASPECT_RATIO[format] !== MASTER_ASPECT_RATIO;
 }
 
@@ -149,14 +157,33 @@ export interface PlatformPublishLimits {
   postsPer24h: number | null;
   /** A separate cap on API-published reels per 24 hours; null when reels share postsPer24h. */
   reelsPer24h: number | null;
+  /**
+   * A photo post's own short title, where the platform splits one off the caption (TikTok photo
+   * mode: the caption goes out as the description under it); null where posts have no title.
+   */
+  photoTitleMaxChars: number | null;
+  /** Whether videoMaxSec is only a ceiling and each account reports its own (TikTok creator_info). */
+  videoMaxSecPerAccount: boolean;
+  /**
+   * Whether the post must declare AI-generated media as such (TikTok's is_aigc). Every ENMO render
+   * is generated, so publishers for these platforms set the flag on every post.
+   */
+  aiGeneratedDisclosure: boolean;
+  /**
+   * Whether the platform pulls media only from URL prefixes verified for the app (TikTok's
+   * PULL_FROM_URL): the asset domain must be verified in the developer portal before anything
+   * publishes, or every post fails with url_ownership_unverified.
+   */
+  pullFromVerifiedUrlOnly: boolean;
 }
 
 /**
  * What each platform's publishing API accepts, as Meta and TikTok document it (Instagram Content
  * Publishing, Facebook Pages/Reels/Stories publishing, TikTok Content Posting API). Re-check them
  * on every Graph version upgrade. Instagram's cap is the one `content_publishing_limit` reports
- * (a carousel counts once). Instagram fetches images as JPEG only, while the Phase 3 masters are
- * PNG, so an Instagram image publishes as a JPEG rendition of its master.
+ * (a carousel counts once). Instagram fetches images as JPEG only and TikTok's photo mode JPEG or
+ * WebP, while the Phase 3 masters are PNG: the Adapter's frames are JPEG, and a post without them
+ * publishes a JPEG rendition of its master there.
  */
 export const PLATFORM_LIMITS: Readonly<Record<Platform, Readonly<PlatformPublishLimits>>> =
   deepFreeze({
@@ -174,6 +201,10 @@ export const PLATFORM_LIMITS: Readonly<Record<Platform, Readonly<PlatformPublish
       imageMimeTypes: ["image/jpeg"],
       postsPer24h: 100,
       reelsPer24h: null,
+      photoTitleMaxChars: null,
+      videoMaxSecPerAccount: false,
+      aiGeneratedDisclosure: false,
+      pullFromVerifiedUrlOnly: false,
     },
     FACEBOOK: {
       captionMaxChars: 63_206,
@@ -190,25 +221,34 @@ export const PLATFORM_LIMITS: Readonly<Record<Platform, Readonly<PlatformPublish
       imageMimeTypes: null,
       postsPer24h: null,
       reelsPer24h: 30,
+      photoTitleMaxChars: null,
+      videoMaxSecPerAccount: false,
+      aiGeneratedDisclosure: false,
+      pullFromVerifiedUrlOnly: false,
     },
     TIKTOK: {
-      // The video title; photo posts split it into a title (90) and a description (4000).
+      // A video's title is its caption (2200). Photo posts take a 4000-character description
+      // under a short title; holding every TikTok caption to 2200 lets one text serve both.
       captionMaxChars: 2200,
       hashtagsMax: null,
+      // Photo mode: 1 to 35 images, no video.
       carouselMinItems: 1,
       carouselMaxItems: 35,
       carouselVideos: false,
       carouselVideoMaxSec: null,
-      // The real maximum is per creator (creator_info.max_video_post_duration_sec).
       videoMinSec: 3,
+      // The ceiling; each creator's own limit is creator_info.max_video_post_duration_sec.
       videoMaxSec: 600,
       storyVideoMaxSec: null,
       feedImageAspect: null,
-      // Photo mode's own formats (JPEG, WebP) come with TikTok's publisher in Phase 5.
-      imageMimeTypes: null,
+      imageMimeTypes: ["image/jpeg", "image/webp"],
       // Approximate and shared by every app posting for the creator.
       postsPer24h: 15,
       reelsPer24h: null,
+      photoTitleMaxChars: 90,
+      videoMaxSecPerAccount: true,
+      aiGeneratedDisclosure: true,
+      pullFromVerifiedUrlOnly: true,
     },
   });
 
@@ -225,6 +265,51 @@ export const META_OAUTH_SCOPES = [
   "read_insights",
   "business_management",
 ] as const;
+
+/**
+ * What the TikTok consent screen asks for (DESIGN §F "TikTok"): the profile (open_id and
+ * username for the live URL), direct posting and uploads.
+ */
+export const TIKTOK_SCOPES = ["user.info.basic", "video.publish", "video.upload"] as const;
+
+/**
+ * TikTok token lifetimes (DESIGN §F "TikTok OAuth"): the access token lasts 24 hours and the
+ * refresh token 365 days; tick.tokens refreshes an access token once it is within 2 hours of
+ * expiring, so a post never goes out on a token that lapses mid-publish.
+ */
+export const TIKTOK_TOKEN_RULES = {
+  accessTokenTtlSec: 24 * 60 * 60,
+  refreshTokenTtlSec: 365 * 24 * 60 * 60,
+  refreshWithinSec: 2 * 60 * 60,
+} as const;
+
+/** Whether a TikTok access token expiring at `expiresAt` is due a refresh at `now`. */
+export function tiktokTokenDueForRefresh(expiresAt: Date | null, now: Date): boolean {
+  if (expiresAt === null) return false;
+  return expiresAt.getTime() - now.getTime() <= TIKTOK_TOKEN_RULES.refreshWithinSec * 1_000;
+}
+
+/** Who may see a TikTok post (creator_info.privacy_level_options lists the creator's choices). */
+export const TikTokPrivacyLevel = z.enum([
+  "PUBLIC_TO_EVERYONE",
+  "MUTUAL_FOLLOW_FRIENDS",
+  "FOLLOWER_OF_CREATOR",
+  "SELF_ONLY",
+]);
+export type TikTokPrivacyLevel = z.infer<typeof TikTokPrivacyLevel>;
+
+/**
+ * The privacy a TikTok post goes out with. Until TikTok audits the app (TIKTOK_APP_AUDITED) it
+ * may only post SELF_ONLY; after that, public when the creator offers it, else their first option.
+ */
+export function tiktokPrivacyLevel(
+  audited: boolean,
+  options: readonly TikTokPrivacyLevel[],
+): TikTokPrivacyLevel {
+  if (!audited) return "SELF_ONLY";
+  if (options.includes("PUBLIC_TO_EVERYONE")) return "PUBLIC_TO_EVERYONE";
+  return options[0] ?? "SELF_ONLY";
+}
 
 /** The scopes an account's token needs before anything can publish through it. */
 export const PUBLISH_SCOPES: Readonly<Record<Platform, readonly string[]>> = deepFreeze({

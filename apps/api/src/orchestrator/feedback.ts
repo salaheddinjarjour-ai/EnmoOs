@@ -19,43 +19,64 @@ import { cancelScheduledForPost, type PublishCancelReason } from "./publishing";
  * nodeKey "<planned node>.r<N>" (N = the post's new revision), chained, ending in QA, which opens
  * the next approval round. The first task carries the feedback byte-for-byte; the agent input is
  * built from it (AgentTask.feedback → CopywriterInput.revision.feedback). The Visual Director's
- * `direct` carries it too when it isn't first (a BOTH revision): the visual half of the feedback
- * must reach it verbatim as well (AgentTask.feedback → VisualDirectInput.feedback).
+ * `direct` and the Adapter's `adapt` carry it too when they aren't first: a visual note ("the
+ * headline hides the cup") must reach whichever of them acts on it verbatim as well
+ * (AgentTask.feedback → VisualDirectInput.feedback, AdapterInput.feedback).
  *
  * The post's takes follow its copy: one per scene or slide. A COPY revision whose new copy adds or
  * drops one gets a direct.rN spliced in after its write (spliceDirectAfter), and a human copy edit
  * that does the same goes back through the Visual Director (routeVisualRevision), so no round opens
- * on visuals that no longer match the copy.
+ * on visuals that no longer match the copy. Likewise the Adapter's frames carry the copy's words:
+ * an edit that changes them goes back through the Adapter (routeLayoutRevision).
  */
 
-const REDO_BY_TARGET: Readonly<Record<FeedbackTarget, readonly PerPostAction[]>> = {
+/**
+ * What a revision re-runs: a reviewer's target (FeedbackTarget), or LAYOUT for the Adapter alone
+ * (QA issues only it can fix, or a copy edit that changed the words on the frames).
+ */
+export type RevisionTarget = FeedbackTarget | "LAYOUT";
+
+const REDO_BY_TARGET: Readonly<Record<RevisionTarget, readonly PerPostAction[]>> = {
   COPY: ["write", "adapt", "qa"],
   VISUAL: ["direct", "adapt", "qa"],
   BOTH: ["write", "direct", "adapt", "qa"],
+  LAYOUT: ["adapt", "qa"],
 };
+
+/** Specialists that take a revision's feedback wherever they sit in its chain. */
+const FEEDBACK_ACTIONS: ReadonlySet<PerPostAction> = new Set(["direct", "adapt"]);
 
 /**
  * The actions a revision re-runs, limited to the enabled pipeline. A VISUAL change with no Visual
- * Director in the pipeline yet (Phase 2) re-runs the copy chain, so the feedback still reaches an
- * agent and a new approval round.
+ * Director in the pipeline yet (Phase 2), or a LAYOUT change with no Adapter, re-runs the copy
+ * chain, so the feedback still reaches an agent and a new approval round.
  */
 export function revisionActions(
-  target: FeedbackTarget,
+  target: RevisionTarget,
   enabledActions: readonly PipelineAction[],
 ): PerPostAction[] {
   const enabled = new Set(enabledActions);
-  const effective = target === "VISUAL" && !enabled.has("direct") ? "COPY" : target;
+  const effective =
+    (target === "VISUAL" && !enabled.has("direct")) ||
+    (target === "LAYOUT" && !enabled.has("adapt"))
+      ? "COPY"
+      : target;
   const chain = REDO_BY_TARGET[effective].filter((action) => enabled.has(action));
   // Whatever else is disabled, a revision always ends in QA (it opens the next round).
   return chain.at(-1) === "qa" ? chain : [...chain, "qa"];
 }
 
-/** Which specialists a QA verdict sends the post back to. */
-export function qaRevisionTarget(issues: readonly QaIssue[]): FeedbackTarget {
+/**
+ * Which specialists a QA verdict sends the post back to. The copy and visual chains re-run the
+ * Adapter too, so ADAPTER issues ride along with them; alone, they re-run just the Adapter.
+ */
+export function qaRevisionTarget(issues: readonly QaIssue[]): RevisionTarget {
   const copy = issues.some((issue) => issue.target === "COPYWRITER");
   const visual = issues.some((issue) => issue.target === "VISUAL_DIRECTOR");
+  const layout = issues.some((issue) => issue.target === "ADAPTER");
   if (copy && visual) return "BOTH";
-  return visual ? "VISUAL" : "COPY";
+  if (visual) return "VISUAL";
+  return layout && !copy ? "LAYOUT" : "COPY";
 }
 
 /** Banned-word hits in the copy as QA issues for the Copywriter, one per hit. */
@@ -81,7 +102,7 @@ export interface RevisionRequest {
   post: Pick<Post, "id" | "ref">;
   /** The post's new revision number. */
   revision: number;
-  target: FeedbackTarget;
+  target: RevisionTarget;
   /** Null for a Vault regenerate without an instruction. */
   feedback: Feedback | null;
   enabledActions: readonly PipelineAction[];
@@ -125,7 +146,7 @@ export async function appendRevision(
           postId: request.post.id,
           dependsOn: previous ? [previous.id] : [],
           revision: request.revision,
-          ...(request.feedback && (!previous || action === "direct")
+          ...(request.feedback && (!previous || FEEDBACK_ACTIONS.has(action))
             ? { feedback: request.feedback }
             : {}),
         },
@@ -211,7 +232,7 @@ export interface VisualRevision extends Revision {
  */
 async function reopenForRevision(
   tx: DbTransaction,
-  request: RevisionReopen & { target: FeedbackTarget; feedback: Feedback | null },
+  request: RevisionReopen & { target: RevisionTarget; feedback: Feedback | null },
 ): Promise<Revision> {
   const cancelled = await cancelOpenRounds(tx, request.postId, request.now);
   await cancelScheduledForPost(tx, request.events, request.postId, request.cancelReason);
@@ -262,6 +283,24 @@ export async function routeVisualRevision(
   if (!direct)
     throw new Error(`The visual revision of post ${revision.post.id} has no direct task`);
   return { ...revision, direct };
+}
+
+/**
+ * reopenForRevision through the Adapter: a LAYOUT chain (adapt.rN → qa.rN) without feedback, with
+ * the Adapter in it even when the pipeline has dropped it since. For a copy edit that changed the
+ * words the post's frames carry (slide headlines, on-screen text, scene overlays): the frames are
+ * cut again from the new copy before a round opens on them.
+ */
+export function routeLayoutRevision(tx: DbTransaction, request: RevisionReopen): Promise<Revision> {
+  const actions: PipelineAction[] = request.enabledActions.includes("adapt")
+    ? [...request.enabledActions]
+    : [...request.enabledActions, "adapt"];
+  return reopenForRevision(tx, {
+    ...request,
+    target: "LAYOUT",
+    feedback: null,
+    enabledActions: actions,
+  });
 }
 
 export interface CopyRevisionRequest extends RevisionReopen {

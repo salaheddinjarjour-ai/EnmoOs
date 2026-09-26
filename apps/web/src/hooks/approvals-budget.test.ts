@@ -33,6 +33,7 @@ function pending(currentStep: number, stepCount: number): PostDto {
     approvedAt: null,
     liveAt: null,
     publishing: [],
+    variants: [],
     currentApproval: {
       id: "r1",
       round: 1,

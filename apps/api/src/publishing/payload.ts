@@ -3,23 +3,32 @@ import { PublishPayload, validatePublishPayload, type PublishMedia } from "@enmo
 import {
   AssetParams,
   compareShotPosition,
+  FORMAT_PIXELS,
   MASTER_ASPECT_RATIO,
+  PLATFORM_LABEL,
   pixelSizeFor,
   variantTextOf,
   type CopywriterOutput,
   type Issue,
   type Platform,
   type PostType,
+  type StoredVariantVideo,
+  type VariantFormat,
   type VariantText,
 } from "@enmo/shared";
 import { takeFrameOf, type Rendition } from "./renditions";
 
 /*
- * What a variant publishes (DESIGN §F): its caption and hashtags, the copy's alt text, and the
- * post's current takes as absolute public URLs the platform fetches: a carousel its slides in
- * order, anything else its first take (a reel's first scene, as the NoopAssembler would cut it).
- * Until the Adapter (Phase 5) cuts native frames, a take goes out as its 9:16 master, or as a
- * rendition of it where the platform won't fetch the master (Instagram images: renditions.ts).
+ * What a variant publishes (DESIGN §F): its caption and hashtags, the copy's alt text, and its
+ * media as absolute public URLs the platform fetches.
+ *
+ * A variant the Adapter cut publishes its own frames: JPEGs at the platform's native size
+ * (FORMAT_PIXELS), a carousel all of them in order, anything else its one frame; a video variant
+ * (REEL, TIKTOK) its assembled video instead, with the video's poster as the cover. Only a variant
+ * without frames (a pipeline without adapt) falls back to the post's current takes: a carousel its
+ * slides in order, anything else its first take (a reel's first scene, as the NoopAssembler would
+ * cut it), each as its 9:16 master or as a rendition of it where the platform won't fetch the
+ * master (Instagram images: renditions.ts).
  */
 
 /**
@@ -47,16 +56,28 @@ export type PayloadTake = Pick<
   | "storageKey"
 >;
 
+/** A variant's frame as publishing reads it (a VARIANT_FRAME Asset). */
+export type PayloadFrame = Pick<
+  Asset,
+  "id" | "status" | "url" | "mimeType" | "width" | "height" | "position" | "parentAssetId"
+>;
+
 export interface PayloadSource {
   platform: Platform;
   postType: PostType;
   variantId: string;
+  /** The variant's native format (PostVariant.format): the size its frames are cut at. */
+  format: VariantFormat;
   caption: string;
   hashtags: readonly string[];
   /** The post's copy (alt text, the reel's length); null when it has none. */
   copy: CopywriterOutput | null;
   /** The post's current takes, in any order. */
   takes: readonly PayloadTake[];
+  /** The variant's current Adapter frames in reading order; empty when the Adapter hasn't cut it. */
+  frames: readonly PayloadFrame[];
+  /** The variant's assembled video (PostVariantOverlay.video); null for photo variants. */
+  video: StoredVariantVideo | null;
   /** Resolves a stored relative URL (PUBLIC_ASSET_BASE_URL). */
   publicBaseUrl: string;
   /** The public URL of a storage key (deps.storage.publicUrl), where renditions are served. */
@@ -129,7 +150,7 @@ function mediaOf(take: PayloadTake, source: PayloadSource): MediaOf {
     take.kind !== "VIDEO"
       ? undefined
       : isReel(source.postType)
-        ? (source.copy?.script?.totalDurationSec ?? undefined)
+        ? reelLength(source, null)
         : (take.durationSec ?? undefined);
   return {
     media: {
@@ -146,9 +167,128 @@ function mediaOf(take: PayloadTake, source: PayloadSource): MediaOf {
 
 /**
  * The variant's PublishPayload, validated exactly as every publisher validates it, or the rules it
- * breaks (a take that isn't READY counts as one).
+ * breaks (a frame or take that isn't READY, or a video not assembled yet, counts as one).
  */
 export function preparePayload(source: PayloadSource): PreparedPayload {
+  return source.frames.length > 0 ? fromFrames(source) : fromTakes(source);
+}
+
+/** Validates the drafted payload; `issues` are what was found while drafting it. */
+function finish(
+  source: PayloadSource,
+  media: PublishMedia[],
+  issues: Issue[],
+  renditions: Rendition[],
+  coverUrl: string | undefined,
+): PreparedPayload {
+  const altText = source.copy?.altText.trim() ? source.copy.altText : null;
+  const draft = {
+    platform: source.platform,
+    postType: source.postType,
+    variantId: source.variantId,
+    caption: source.caption,
+    altText,
+    hashtags: [...source.hashtags],
+    media,
+    ...(coverUrl ? { coverUrl } : {}),
+  };
+  const rules = validatePublishPayload(draft);
+  // With nothing to publish, the schema's own complaint about an empty media list adds nothing.
+  issues.push(...(media.length === 0 ? rules.filter((issue) => issue.path !== "media") : rules));
+  if (issues.length > 0) return { ok: false, issues };
+  return { ok: true, payload: PublishPayload.parse(draft), renditions };
+}
+
+/** A reel publishes at its script's length, whatever its file runs (as the NoopAssembler cuts it). */
+function reelLength(source: PayloadSource, fallback: number | null): number | undefined {
+  return (source.copy?.script?.totalDurationSec ?? fallback) || undefined;
+}
+
+/* ─── the Adapter's frames ───────────────────────────────────────────────────────────────────── */
+
+function fromFrames(source: PayloadSource): PreparedPayload {
+  const issues: Issue[] = [];
+  const label = PLATFORM_LABEL[source.platform];
+  for (const frame of source.frames) {
+    if (frame.status !== "READY" || !frame.url) {
+      issues.push({
+        path: "media",
+        message: `Frame ${(frame.position ?? 0) + 1} of the ${label} variant isn't ready to publish (${frame.status}).`,
+      });
+    }
+  }
+  if (isReel(source.postType)) {
+    const video = videoMedia(source, label, issues);
+    return finish(source, video ? [video.media] : [], issues, [], video?.coverUrl);
+  }
+  const size = FORMAT_PIXELS[source.format];
+  const shown = source.postType === "CAROUSEL" ? source.frames : source.frames.slice(0, 1);
+  const media = shown
+    .filter((frame) => frame.status === "READY" && frame.url)
+    .map((frame): PublishMedia => ({
+      kind: "IMAGE",
+      url: absolute(frame.url ?? "", source.publicBaseUrl),
+      width: frame.width ?? size.width,
+      height: frame.height ?? size.height,
+      mimeType: frame.mimeType ?? "image/jpeg",
+    }));
+  return finish(source, media, issues, [], undefined);
+}
+
+/**
+ * A video variant's assembled video. The NoopAssembler's is its first clip as the provider made
+ * it, so its kind and type are that take's (a still stays a still, which a reel refuses); the
+ * FfmpegAssembler's is always an MP4.
+ */
+function videoMedia(
+  source: PayloadSource,
+  label: string,
+  issues: Issue[],
+): { media: PublishMedia; coverUrl: string | undefined } | null {
+  const { video } = source;
+  if (!video?.url) {
+    issues.push({ path: "media", message: `The ${label} variant's video isn't assembled yet.` });
+    return null;
+  }
+  const clips = source.frames.map((frame) => frame.parentAssetId);
+  if (!sameIds(video.clipAssetIds, clips)) {
+    issues.push({
+      path: "media",
+      message: `The ${label} variant's video was assembled from other takes than its frames show.`,
+    });
+    return null;
+  }
+  const firstClip =
+    video.assembler === "noop"
+      ? source.takes.find((take) => take.id === video.clipAssetIds[0])
+      : undefined;
+  const size = FORMAT_PIXELS.VERTICAL_9_16;
+  const durationSec = reelLength(source, video.durationSec);
+  const mimeType = video.assembler === "ffmpeg" ? "video/mp4" : firstClip?.mimeType;
+  const coverUrl =
+    video.posterUrl && video.posterUrl !== video.url
+      ? absolute(video.posterUrl, source.publicBaseUrl)
+      : undefined;
+  return {
+    media: {
+      kind: firstClip?.kind ?? "VIDEO",
+      url: absolute(video.url, source.publicBaseUrl),
+      width: size.width,
+      height: size.height,
+      ...(durationSec ? { durationSec } : {}),
+      ...(mimeType ? { mimeType } : {}),
+    },
+    coverUrl,
+  };
+}
+
+function sameIds(a: readonly (string | null)[], b: readonly (string | null)[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
+/* ─── the post's takes (no Adapter frames) ───────────────────────────────────────────────────── */
+
+function fromTakes(source: PayloadSource): PreparedPayload {
   const issues: Issue[] = [];
   const ordered = [...source.takes].sort((a, b) =>
     compareShotPosition(positionOf(a), positionOf(b)),
@@ -174,7 +314,6 @@ export function preparePayload(source: PayloadSource): PreparedPayload {
     cover.posterUrl !== cover.url
       ? absolute(cover.posterUrl, source.publicBaseUrl)
       : undefined;
-  const altText = source.copy?.altText.trim() ? source.copy.altText : null;
   const media: PublishMedia[] = [];
   const renditions: Rendition[] = [];
   for (const take of ready) {
@@ -186,21 +325,7 @@ export function preparePayload(source: PayloadSource): PreparedPayload {
     media.push(item.media);
     if (item.rendition) renditions.push(item.rendition);
   }
-  const draft = {
-    platform: source.platform,
-    postType: source.postType,
-    variantId: source.variantId,
-    caption: source.caption,
-    altText,
-    hashtags: [...source.hashtags],
-    media,
-    ...(coverUrl ? { coverUrl } : {}),
-  };
-  const rules = validatePublishPayload(draft);
-  // With no usable take, the schema's own complaint about an empty media list adds nothing.
-  issues.push(...(media.length === 0 ? rules.filter((issue) => issue.path !== "media") : rules));
-  if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, payload: PublishPayload.parse(draft), renditions };
+  return finish(source, media, issues, renditions, coverUrl);
 }
 
 /** One line for people: the first few broken rules. */

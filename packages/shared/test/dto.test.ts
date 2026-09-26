@@ -247,7 +247,9 @@ describe("response schemas are encodable", () => {
       {
         llm: { provider: "mock", model: "mock" },
         visual: { provider: "mock" },
+        videoAssembly: "noop",
         publish: { mode: "dry-run" },
+        tiktok: { configured: false, audited: false },
         storage: { driver: "local" },
         pipelineActions: [],
         integrations: {

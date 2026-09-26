@@ -15,6 +15,7 @@ import { filesRoutes } from "./files";
 import { healthRoutes } from "./health";
 import { invitesRoutes } from "./invites";
 import { oauthMetaRoutes } from "./oauth-meta";
+import { oauthTikTokRoutes } from "./oauth-tiktok";
 import { postsRoutes } from "./posts";
 import { publishJobsRoutes } from "./publish-jobs";
 import { socialAccountsRoutes } from "./social-accounts";
@@ -46,6 +47,8 @@ export const V1_ROUTES: readonly RouteModule[] = [
   calendarRoutes,
   publishJobsRoutes,
   oauthMetaRoutes,
+  // Phase 5
+  oauthTikTokRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

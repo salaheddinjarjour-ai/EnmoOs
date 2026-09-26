@@ -13,7 +13,7 @@ import { closeRedis, createProducerConnection } from "./connection";
  * runtime.ts consumes.
  *
  *   agents  LLM work (visual.review too)     concurrency AGENT_CONCURRENCY
- *   media   rendering and adapting            concurrency MEDIA_CONCURRENCY
+ *   media   rendering, adapting, video        concurrency MEDIA_CONCURRENCY
  *   ops     publishing, metrics, ticks        concurrency 2
  */
 
@@ -50,6 +50,10 @@ export const JOB = {
   visualReview: "visual.review",
   /** A Vault regenerate: the Visual Director re-plans one shot in its original context. */
   visualRegenerate: "visual.regenerate",
+  /** Render one Adapter frame with sharp: crop the master, resize, overlay, JPEG into Storage. */
+  adaptRender: "adapt.render",
+  /** Join a video variant's scene clips into one 9:16 video (deps.videoAssembler). */
+  videoAssemble: "video.assemble",
   /** After a post's final approval: slot candidates, the Publisher's pick, one PublishJob each. */
   publisherSchedule: "publisher.schedule",
   /** Publish one due PublishJob (or resume its container) through the platform's publisher. */
@@ -84,6 +88,8 @@ export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "render.poll": "media",
   "visual.review": "agents",
   "visual.regenerate": "agents",
+  "adapt.render": "media",
+  "video.assemble": "media",
   "publisher.schedule": "agents",
   "publish.run": "ops",
   "publish.poll": "ops",
@@ -148,6 +154,33 @@ export const VisualRegenerateJob = z.object({ assetId: Id });
 export type VisualRegenerateJob = z.infer<typeof VisualRegenerateJob>;
 
 /**
+ * adapt.render: one frame of a platform variant, as the Adapter planned it (the VARIANT_FRAME Asset
+ * at `position` of `variantId`, version `version`, carries the plan in Asset.params as
+ * VariantFrameParams). The version makes a re-adapt's frame a new job, and lets a late job for a
+ * superseded frame see that it is stale.
+ */
+export const AdaptRenderJob = z.object({
+  /** The ADAPTER adapt task that waits on the frame; null for a re-adapt outside any task. */
+  taskId: Id.nullable(),
+  variantId: Id,
+  position: z.int().nonnegative(),
+  version: z.int().positive(),
+});
+export type AdaptRenderJob = z.infer<typeof AdaptRenderJob>;
+
+/**
+ * video.assemble: a video variant (REEL, TIKTOK) whose frames are rendered: its scene clips joined
+ * into one video, stored on PostVariant.overlay (PostVariantOverlay.video). `version` is the
+ * version of the frames it is assembled for (a re-adapt cuts every frame of a variant again as the
+ * next version), so a re-adapt assembles again.
+ */
+export const VideoAssembleJob = z.object({
+  variantId: Id,
+  version: z.int().positive(),
+});
+export type VideoAssembleJob = z.infer<typeof VideoAssembleJob>;
+
+/**
  * publisher.schedule: the post whose approval round `round` just ended APPROVED. The round makes a
  * re-approval (an edit after approval reopens it) a new job, and lets a late job for an older round
  * see that it is stale.
@@ -197,6 +230,8 @@ export const JOB_PAYLOADS = {
   "render.poll": RenderPollJob,
   "visual.review": VisualReviewJob,
   "visual.regenerate": VisualRegenerateJob,
+  "adapt.render": AdaptRenderJob,
+  "video.assemble": VideoAssembleJob,
   "publisher.schedule": PublisherScheduleJob,
   "publish.run": PublishRunJob,
   "publish.poll": PublishPollJob,
@@ -244,6 +279,12 @@ export const jobIds = {
     `review-${assetId}${requeueSuffix(requeue)}`,
   visualRegenerate: ({ assetId }: VisualRegenerateJob, requeue?: RequeueToken | null) =>
     `regenerate-${assetId}${requeueSuffix(requeue)}`,
+  /** DESIGN's adapt:<variantId>:<position>:v<version>. */
+  adaptRender: ({ variantId, position, version }: AdaptRenderJob, requeue?: RequeueToken | null) =>
+    `adapt-${variantId}-${position}-v${version}${requeueSuffix(requeue)}`,
+  /** DESIGN's video:<variantId>:v<version>. */
+  videoAssemble: ({ variantId, version }: VideoAssembleJob, requeue?: RequeueToken | null) =>
+    `video-${variantId}-v${version}${requeueSuffix(requeue)}`,
   /** A requeue token lets the sweeper schedule a post whose job was lost. */
   publisherSchedule: ({ postId, round }: PublisherScheduleJob, requeue?: RequeueToken | null) =>
     `schedule-${postId}-r${round}${requeueSuffix(requeue)}`,
@@ -510,6 +551,28 @@ export function enqueueVisualRegenerate(
 ): Promise<string> {
   return queues.add(JOB.visualRegenerate, data, {
     jobId: jobIds.visualRegenerate(data, requeue),
+    ...(delayMs ? { delayMs } : {}),
+  });
+}
+
+export function enqueueAdaptRender(
+  queues: JobQueues,
+  data: AdaptRenderJob,
+  { requeue, delayMs }: AssetJobOptions = {},
+): Promise<string> {
+  return queues.add(JOB.adaptRender, data, {
+    jobId: jobIds.adaptRender(data, requeue),
+    ...(delayMs ? { delayMs } : {}),
+  });
+}
+
+export function enqueueVideoAssemble(
+  queues: JobQueues,
+  data: VideoAssembleJob,
+  { requeue, delayMs }: AssetJobOptions = {},
+): Promise<string> {
+  return queues.add(JOB.videoAssemble, data, {
+    jobId: jobIds.videoAssemble(data, requeue),
     ...(delayMs ? { delayMs } : {}),
   });
 }

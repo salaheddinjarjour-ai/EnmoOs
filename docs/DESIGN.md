@@ -472,8 +472,11 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - `render.placeholder` is true for a MockProvider take: the prompt then judges only its frame and palette, since a placeholder shows printed words instead of the subject by design
   - Output: {verdict: accept|regenerate, score, issues[], revisedPrompt|null}
 - **Adapter** (Phase 5):
-  - Input: {brand, post, masters[], copy{slides, onScreenText, overlays}, targets[{platform, format}]}
-  - Output: {variants[{platform, format, frames[{sourceAssetId, crop{focusX 0–1, focusY 0–1, zoom 1–2}, overlay{text ≤90, position, align, style, scrim}|null}]}]}
+  - Input: {brand, post{ref, type, platforms, targetDate|null}, masters[{assetId, kind, width, height, sceneIndex|null, slideIndex|null, shotId|null}], copy{slides|null, onScreenText|null, scenes[{index, overlayText}]|null}, targets[{platform, format, frameCount}], feedback|null, previousVariants|null}
+  - Output: {variants[{platform, format, frames[{position, sourceAssetId, crop{focusX 0–1, focusY 0–1, zoom 1–2}, overlay{text ≤90, position top|center|bottom, align left|center|right, style headline|body|caption, scrim none|soft|strong}|null}]}]}
+  - `adapterTargets(post, copy)` derives the targets from the format map (`variantFormat`): STORY has no TikTok target; frameCount is the slide count for CAROUSEL, the scene count for REEL/TIKTOK, else 1.
+  - Validation (`validateAdapter`): each target exactly once in its format; exactly frameCount frames at positions 0…n-1 in order; every sourceAssetId one of the masters, of a kind the post type takes (clips or stills for scenes, stills otherwise), and for a scene or slide that scene's or slide's master; overlay text non-blank, ≤ 90 characters, no banned words.
+  - Zoom never enlarges a frame beyond the master's own pixels (`cropRect` clamps it), so a 1080-wide master's frames are cut at zoom 1.
 - **Analyst** (Phase 6):
   - Input: {client, weekOf, baselines[], posts[per-variant features + score], priorLearnings[]}
   - Output: {summary, learnings[0–5]{takeaway, metric, direction, claimedLift, evidencePostIds[≥2], appliesTo, recommendation, confidence}, strategistBrief}
@@ -507,7 +510,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 
 **Queues and schedulers:**
 - `agents` (concurrency 4): manager.intake, manager.plan, task.run, visual.review, publisher.schedule, analyst.client
-- `media` (4): render.submit, render.poll (re-enqueued with a 3–10s delay), adapt.render, video.assemble
+- `media` (4): render.submit, render.poll (re-enqueued with a 3–10s delay), adapt.render `{taskId|null, variantId, position, version}` (job id `adapt-<variantId>-<position>-v<version>`), video.assemble `{variantId, version}` (`video-<variantId>-v<version>`); BullMQ refuses `:` in custom ids, so every job id uses `-`
 - `ops` (2): publish.run, publish.poll, metrics.pull
 - Schedulers are registered with `upsertJobScheduler` on worker boot, and are off when `SCHEDULERS_ENABLED=false`, which tests call directly:
 
@@ -553,7 +556,8 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - drive any stale WAITING render polls: only takes someone still waits on (a WAITING direct task's, or an off-plan Vault take on trial), paging past takes whose job is still live; and hand on a WAITING direct task whose take failed while its hand-off was lost (a take's FAILED status and its task's hand-off otherwise commit in one transaction)
 - **Request Changes:**
   - the ApprovalDecision is saved with the verbatim feedback and a target; the post goes to CHANGES_REQUESTED and `revision` goes up by one
-  - a revision subgraph is appended: COPY is `write.rN → [adapt.rN] → qa.rN`, VISUAL is `direct.rN → [adapt] → qa`, BOTH is `write → direct → adapt → qa`
+  - a revision subgraph is appended: COPY is `write.rN → [adapt.rN] → qa.rN`, VISUAL is `direct.rN → [adapt] → qa`, BOTH is `write → direct → adapt → qa`; QA issues only the Adapter can fix (target ADAPTER) append LAYOUT, `adapt.rN → qa.rN`. `direct` and `adapt` carry the feedback verbatim wherever they sit in the chain
+  - the frames follow the copy too: a human copy edit that changes the words the frames carry (slides, on-screen text, scene overlays) appends `adapt.rN → qa.rN` instead of reopening approval directly; outside any plan, and after a Vault take outside any plan is promoted, `reAdaptForPost` re-cuts the variants
   - the takes follow the copy (one per scene or slide): when a COPY revision's rewrite adds or drops a scene or slide, `direct.rN` (no feedback) is spliced in right after `write.rN`; a human copy edit (`PATCH /posts/:id/copy`) that does the same appends `direct.rN → [adapt] → qa.rN` instead of reopening approval directly (409 for a post outside any plan); and QA's automated `shots` check gates the round like banned words: takes that don't fit the copy go back to the Visual Director, or escalate once QA is out of revisions
   - `AgentTask.feedback = {verbatim, source: HUMAN, decisionId}`
   - a new approval round starts once QA finishes
@@ -673,6 +677,8 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - Every variant is cut from the post's 9:16 master (1080×1920, Phase 3): 4:5 and 1:1 frames are crops, 9:16 frames are the master as is, so nothing is upscaled.
 - sharp does the extract and resize around the focus point and zoom, then renders overlay text with the brand fonts over an SVG scrim.
 - Video targets are always 9:16. Multi-scene assembly needs ffmpeg (set `FFMPEG_PATH`); otherwise `NoopAssembler` uses the first clip, and the overlays stay as metadata that CSS draws in the preview.
+- Storage (`apps/api/src/orchestrator/variant-frames.ts`): a frame is an Asset with role `VARIANT_FRAME`, the post's client/campaign/post, `variantId` + `position`, `parentAssetId` = the master it is cut from and `params` = `VariantFrameParams`; a variant's current frames are what it shows and publishes. `PostVariant.overlay` = `PostVariantOverlay {video}` holds a video variant's `StoredVariantVideo`. The Adapter writes each variant's caption and hashtags from `variantTextOf(copy)`, as `publisher.schedule` would, and `publisher.schedule` reuses its variants.
+- The approval `contentHash` covers each variant's current frame ids in order and its video's storage key (a variant without them hashes as before), and the masters (role SHOT). Publishing sends a variant's READY frames (a carousel all of them, otherwise the one frame) or, for REEL/TIKTOK, its assembled video with the poster as cover; only a variant without frames falls back to the post's takes and the Phase 4 renditions. The Vault lists role SHOT unless `role=VARIANT_FRAME` is asked for.
 
 **Meta** (`META_GRAPH_VERSION=v26.0`, base `https://graph.facebook.com/{v}`):
 - **OAuth:**
@@ -875,10 +881,11 @@ Env is loaded with `node --env-file-if-exists=.env`.
   - U3: `routes/{calendar,publish-jobs,oauth-meta}`
   - U4: web calendar, approvals, ConnectedAccounts, `e2e/phase4`
 - **Phase 5:**
-  - U1: `providers/{publish/tiktok,oauth/tiktok}`, `routes/oauth-tiktok`, the TikTok token hook, the fake TikTok server
+  - U1: `providers/{publish/tiktok,oauth/tiktok}`, `routes/oauth-tiktok`, `services/oauth-tiktok`, the TikTok token hook (`publishing/tiktok-tokens`), the fake TikTok server (`test/fakes/tiktok`)
   - U2: `imaging/adapt`, Adapter agent files, `adapt-render`, `orchestrator/variants`
-  - U3: the full `visual/higgsfield`, `VideoAssembler`, the fake Higgsfield server
-  - U4: web variant tabs and carousel, TikTok connect, `e2e/phase5`
+  - U3: the full `visual/higgsfield`, `VideoAssembler` (`video/ffmpeg`), `video-assemble` + `orchestrator/variant-video`, the fake Higgsfield server (`test/fakes/higgsfield`)
+  - U4: web variant tabs and carousel, TikTok connect, capability badges, `e2e/phase5`
+  - Step A keeps the seams: `orchestrator/variant-frames`, `approval-round`, `publishing/{payload,context,schedule}`, `feedback`, `run-task`, `sweeper`, `services/posts`, `jobs/{queues,registry}`, `deps`, `config`
 - **Phase 6:**
   - U1: `providers/metrics/*`, `learning/{metrics,baseline,scoring}`, processors `metrics-pull` and `tick-metrics`
   - U2: Analyst and Strategist agent files, `learning/features`, `orchestrator/strategy`, `analyst-client`, `tick-analyst`

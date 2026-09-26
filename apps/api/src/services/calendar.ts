@@ -4,8 +4,8 @@ import {
   calendarGhostId,
   compareShotPosition,
   Platform,
-  platformVariantFormat,
   SlotSource,
+  variantFormat,
   type CalendarGhostItem,
   type CalendarItemDto,
   type CalendarJobItem,
@@ -159,7 +159,7 @@ function ghostsOf(post: PlannedPost, thumbUrl: string | null): CalendarGhostItem
   if (!post.targetDate) return [];
   const date = isoDate(post.targetDate);
   return post.platforms.flatMap((platform) => {
-    if (platformVariantFormat(post.type, platform) === null) return [];
+    if (variantFormat(post.type, platform) === null) return [];
     const job = post.variants.find((variant) => variant.platform === platform)?.publishJob;
     if (job && job.status !== "CANCELLED") return [];
     return [

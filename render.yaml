@@ -55,9 +55,14 @@ envVarGroups:
         value: claude-sonnet-5
       - key: DAILY_TOKEN_CAP
         value: "2000000"
+      # PIPELINE_ACTIONS is left at its default, write,direct,adapt,qa: copy, the Visual Director's
+      # 9:16 masters, the Adapter's native frames per platform, then Manager QA.
       # Visuals stay mocked until Higgsfield access exists (then: higgsfield + HIGGSFIELD_*).
       - key: VISUAL_PROVIDER
         value: mock
+      # FFMPEG_PATH stays unset: Render's native Node runtime has no ffmpeg, so a reel variant
+      # publishes its first clip and the overlays stay metadata (the NoopAssembler). Frames are
+      # JPEG at ADAPT_JPEG_QUALITY (default 90).
       # Nothing reaches Instagram, Facebook or TikTok until this is flipped to "live".
       - key: PUBLISH_MODE
         value: dry-run
@@ -72,6 +77,8 @@ envVarGroups:
       - key: META_GRAPH_VERSION
         value: v26.0
       # Unaudited TikTok apps may only post SELF_ONLY; set "true" once the audit passes.
+      # TIKTOK_BASE_URL, TIKTOK_AUTH_URL and TIKTOK_REDIRECT_URI keep their defaults; the redirect
+      # (API_PUBLIC_URL/v1/oauth/tiktok/callback) must be registered with the TikTok app as is.
       - key: TIKTOK_APP_AUDITED
         value: "false"
 
