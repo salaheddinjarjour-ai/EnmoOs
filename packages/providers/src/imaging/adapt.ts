@@ -6,12 +6,16 @@ import {
   type PixelSize,
   type VisualStyleTokens,
 } from "@enmo/shared";
+import { layoutOverlay, type RawFrame } from "./adapt-overlay";
+
+export * from "./adapt-overlay";
 
 /*
  * The Adapter's frames (DESIGN §F "Adapter formats"): each platform frame is cut from the post's
  * 9:16 master around the Adapter's focus point and zoom (cropRect), resized to the variant's
- * exact FORMAT_PIXELS size and encoded as JPEG, which every platform fetches (Instagram nothing
- * else). The overlay text is set in the brand fonts over an SVG scrim by Phase 5 U2's renderer.
+ * exact FORMAT_PIXELS size, given its overlay (the words in the brand fonts over an SVG scrim,
+ * adapt-overlay.ts) and encoded as a baseline sRGB JPEG without metadata, which every platform
+ * fetches (Instagram nothing else).
  */
 
 /** Default JPEG quality (ADAPT_JPEG_QUALITY): visually lossless at 1080 wide, far under 8 MB. */
@@ -78,38 +82,68 @@ export function cropRect(masterSize: PixelSize, crop: FrameCrop, target: PixelSi
   };
 }
 
+/** The master's bytes can't be decoded as an image: rendering them again won't help. */
+export class VariantFrameSourceError extends Error {
+  override readonly name = "VariantFrameSourceError";
+}
+
 export interface VariantFrameOptions {
-  /** The master's file (PNG from the Visual Director's providers, or a poster frame). */
+  /** The master's still (PNG from the Visual Director's providers, or a video's poster frame). */
   master: Uint8Array;
-  /** The master's pixel size as stored on its Asset. */
-  masterSize: PixelSize;
   crop: FrameCrop;
   overlay: FrameOverlay | null;
   /** The variant's FORMAT_PIXELS size: the frame comes out exactly this size. */
   target: PixelSize;
   /** The client's typography tokens: headline overlays in `display`, the others in `body`. */
   fonts: VisualStyleTokens["typography"];
-  /** The client's palette: overlay text and scrim colours. */
+  /** The client's palette: the overlay's text and scrim colours, and the ground under alpha. */
   palette: VisualStyleTokens["palette"];
-  /** JPEG quality; default VARIANT_FRAME_JPEG_QUALITY. */
+  /** JPEG quality (ADAPT_JPEG_QUALITY); default VARIANT_FRAME_JPEG_QUALITY. */
   quality?: number;
+}
+
+/**
+ * The master decoded upright (EXIF orientation applied) as 8-bit sRGB pixels, so the crop is
+ * computed against the pixels actually there rather than the size stored on its Asset.
+ */
+async function decodeMaster(master: Uint8Array): Promise<RawFrame> {
+  try {
+    const { data, info } = await sharp(master, { failOn: "error" })
+      .autoOrient()
+      .toColourspace("srgb")
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return { data, info: { width: info.width, height: info.height, channels: info.channels } };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new VariantFrameSourceError(`The master can't be decoded as an image: ${reason}`, {
+      cause: error,
+    });
+  }
 }
 
 /** One platform frame as a baseline sRGB JPEG of exactly `target`, without metadata. */
 export async function renderVariantFrame(options: VariantFrameOptions): Promise<Buffer> {
-  if (options.overlay !== null) {
-    throw new Error("renderVariantFrame: overlay rendering is not implemented yet");
-  }
   const { target } = options;
-  const region = cropRect(options.masterSize, options.crop, target);
-  return (
-    sharp(options.master, { failOn: "error" })
-      .extract(region)
-      .resize({ width: target.width, height: target.height, fit: "fill" })
-      // JPEG has no alpha: transparent pixels land on the brand's background colour.
-      .flatten({ background: options.palette.background })
-      .toColourspace("srgb")
-      .jpeg({ quality: options.quality ?? VARIANT_FRAME_JPEG_QUALITY, mozjpeg: false })
-      .toBuffer()
-  );
+  assertSize(target, "target");
+  const master = await decodeMaster(options.master);
+  const region = cropRect(master.info, options.crop, target);
+  const { data, info } = await sharp(master.data, { raw: master.info })
+    .extract(region)
+    .resize({ width: target.width, height: target.height, fit: "fill" })
+    // JPEG has no alpha: transparent pixels land on the brand's background colour.
+    .flatten({ background: options.palette.background })
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const frame: RawFrame = {
+    data,
+    info: { width: info.width, height: info.height, channels: info.channels },
+  };
+  const placed = options.overlay ? await layoutOverlay(frame, options.overlay, options) : null;
+  return sharp(frame.data, { raw: frame.info })
+    .composite(placed?.composites ?? [])
+    .toColourspace("srgb")
+    .jpeg({ quality: options.quality ?? VARIANT_FRAME_JPEG_QUALITY, mozjpeg: false })
+    .toBuffer();
 }

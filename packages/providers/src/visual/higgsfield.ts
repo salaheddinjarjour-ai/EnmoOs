@@ -16,9 +16,11 @@ import type {
  *   GET  {baseUrl}/requests/{id}/status    → { status: queued | in_progress | completed | failed |
  *                                              nsfw | canceled, images?: [{url}], video?: {url} }
  *   POST {baseUrl}/requests/{id}/cancel    (only while the request is still queued)
- * every call carrying `Authorization: Key KEY_ID:KEY_SECRET`. Model ids come from env. Outputs are
- * Higgsfield's public CDN URLs, which the pipeline downloads into our own Storage. Phase 5 U3
- * checks the model inputs against the fake Higgsfield server.
+ * every call carrying `Authorization: Key KEY_ID:KEY_SECRET` and bounded by a per-request timeout.
+ * Model ids come from env (HIGGSFIELD_IMAGE_MODEL, HIGGSFIELD_VIDEO_MODEL). Outputs are Higgsfield's
+ * public CDN URLs, which the pipeline downloads into our own Storage. Failures are HiggsfieldErrors
+ * that say whether the same call may succeed later (timeouts, network errors, 408/425/429/5xx).
+ * apps/api/test/fakes/higgsfield.ts serves this contract for the contract and pipeline tests.
  */
 
 export interface HiggsfieldConfig {
@@ -78,13 +80,19 @@ export class HiggsfieldProvider implements VisualProvider {
     this.options = options;
   }
 
+  /** What it can render: nothing without credentials, else what its configured models render. */
   capabilities(): VisualCapabilities {
-    const video = this.options.videoModel !== null;
+    const credentials = Boolean(this.options.keyId && this.options.keySecret);
+    const video = credentials && this.options.videoModel !== null;
     return {
-      image: this.options.imageModel !== null,
+      image: credentials && this.options.imageModel !== null,
       video,
-      maxVideoSec: video ? (this.options.maxVideoSec ?? HIGGSFIELD_DEFAULT_MAX_VIDEO_SEC) : 0,
+      maxVideoSec: video ? this.#maxVideoSec() : 0,
     };
+  }
+
+  #maxVideoSec(): number {
+    return this.options.maxVideoSec ?? HIGGSFIELD_DEFAULT_MAX_VIDEO_SEC;
   }
 
   async submit(request: VisualRequest): Promise<VisualSubmitResult> {
@@ -100,7 +108,12 @@ export class HiggsfieldProvider implements VisualProvider {
       .filter((segment) => segment.length > 0)
       .map(encodeURIComponent)
       .join("/");
-    const response = await this.#call("submit", "POST", path, requestBody(request));
+    const response = await this.#call(
+      "submit",
+      "POST",
+      path,
+      requestBody(request, this.#maxVideoSec()),
+    );
     const body = await parseJson(response, SubmitResponse, "submit");
     return { jobId: body.request_id, model };
   }
@@ -171,20 +184,60 @@ export class HiggsfieldProvider implements VisualProvider {
   }
 }
 
-/** The model input: prompt, aspect ratio and the optional seed, clip length and source image. */
-function requestBody(request: VisualRequest): Record<string, unknown> {
+/**
+ * The model input: prompt, aspect ratio and the optional negative prompt, seed, clip length (whole
+ * seconds, within the model's longest clip) and source image. The Visual Director writes the
+ * post's shared look into every prompt; the brand's style keywords and avoid list are added where
+ * a prompt left one out, so every render of the client carries them, whichever shot or Vault
+ * regenerate asked for it.
+ */
+function requestBody(request: VisualRequest, maxVideoSec: number): Record<string, unknown> {
+  const { keywords, avoid } = request.brand.tokens;
+  const negativePrompt = [
+    request.negativePrompt?.trim() ?? "",
+    ...missingTerms(request.negativePrompt ?? "", avoid),
+  ]
+    .filter((part) => part.length > 0)
+    .join(", ");
   return {
-    prompt: request.prompt,
+    prompt: withStyleKeywords(request.prompt, keywords),
     aspect_ratio: request.aspectRatio,
-    ...(request.negativePrompt ? { negative_prompt: request.negativePrompt } : {}),
+    ...(negativePrompt ? { negative_prompt: negativePrompt } : {}),
     ...(request.seed === null ? {} : { seed: request.seed }),
     ...(request.kind === "VIDEO" && request.durationSec !== null
-      ? { duration: Math.ceil(request.durationSec) }
+      ? { duration: clipSeconds(request.durationSec, maxVideoSec) }
       : {}),
     ...(request.referenceImageUrl
       ? { input_images: [{ type: "image_url", image_url: request.referenceImageUrl }] }
       : {}),
   };
+}
+
+/** The prompt, with the brand's style keywords it doesn't already mention appended. */
+function withStyleKeywords(prompt: string, keywords: readonly string[]): string {
+  const base = prompt.trim();
+  const missing = missingTerms(base, keywords);
+  if (missing.length === 0) return base;
+  const joiner = /[.!?]$/.test(base) ? " " : ". ";
+  return `${base}${joiner}Style: ${missing.join(", ")}.`;
+}
+
+/** The terms `text` doesn't contain yet (case-insensitive), without duplicates, in order. */
+function missingTerms(text: string, terms: readonly string[]): string[] {
+  const haystack = text.toLowerCase();
+  const seen = new Set<string>();
+  return terms.flatMap((raw) => {
+    const term = raw.trim();
+    const key = term.toLowerCase();
+    if (!term || seen.has(key) || haystack.includes(key)) return [];
+    seen.add(key);
+    return [term];
+  });
+}
+
+/** Higgsfield takes whole seconds: the scene rounded up, but never past the longest clip. */
+function clipSeconds(durationSec: number, maxVideoSec: number): number {
+  return Math.max(1, Math.min(Math.ceil(durationSec), Math.floor(maxVideoSec) || 1));
 }
 
 function toJobStatus(body: z.output<typeof StatusResponse>): VisualJobStatus {

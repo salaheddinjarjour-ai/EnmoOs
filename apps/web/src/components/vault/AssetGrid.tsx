@@ -5,9 +5,11 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { AssetTile } from "./AssetTile";
+import { FrameGroups } from "./FrameGroups";
 
 /*
- * The Vault grid: uniform 4:5 cells, newest first. The next page loads as the sentinel under the
+ * The Vault grid: uniform 4:5 cells, newest first; the Adapter's frames ("Variants") are grouped
+ * under the master each was cut from (FrameGroups). The next page loads as the sentinel under the
  * grid scrolls into view (well before the end, so scrolling rarely waits); "Load more" does the
  * same for keyboards and for browsers that never report the intersection.
  */
@@ -21,13 +23,16 @@ export const GRID_CLASS = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 
 
 export function AssetGrid({
   assets,
+  frames = false,
   onOpen,
   hasNextPage,
   fetchingNextPage,
   onLoadMore,
 }: {
   assets: readonly AssetDto[];
-  onOpen: (asset: AssetDto) => void;
+  /** The assets are platform frames: group them under their masters. */
+  frames?: boolean;
+  onOpen: (assetId: string) => void;
   hasNextPage: boolean;
   fetchingNextPage: boolean;
   onLoadMore: () => void;
@@ -53,20 +58,27 @@ export function AssetGrid({
 
   return (
     <div className="flex flex-col gap-8">
-      <ul aria-label="Takes" className={GRID_CLASS}>
-        {assets.map((asset, index) => (
-          <li key={asset.id}>
-            <AssetTile asset={asset} onOpen={onOpen} eager={index < EAGER_TILES} />
-          </li>
-        ))}
-        {fetchingNextPage
-          ? Array.from({ length: 5 }, (_, index) => (
-              <li key={`loading-${index}`} aria-hidden>
-                <Skeleton className="aspect-[4/5] w-full rounded-xl" />
-              </li>
-            ))
-          : null}
-      </ul>
+      {frames ? (
+        <FrameGroups frames={assets} onOpen={onOpen} gridClassName={GRID_CLASS} />
+      ) : (
+        <ul aria-label="Takes" className={GRID_CLASS}>
+          {assets.map((asset, index) => (
+            <li key={asset.id}>
+              <AssetTile
+                asset={asset}
+                onOpen={(opened) => onOpen(opened.id)}
+                eager={index < EAGER_TILES}
+              />
+            </li>
+          ))}
+          {fetchingNextPage ? <LoadingTiles /> : null}
+        </ul>
+      )}
+      {frames && fetchingNextPage ? (
+        <ul aria-hidden className={GRID_CLASS}>
+          <LoadingTiles />
+        </ul>
+      ) : null}
       <div ref={sentinel} className="flex min-h-10 items-center justify-center">
         {hasNextPage ? (
           <Button
@@ -80,10 +92,18 @@ export function AssetGrid({
           </Button>
         ) : assets.length > 0 ? (
           <p className="font-mono text-[11px] tracking-[0.16em] text-steel/70 uppercase">
-            Every take is here
+            {frames ? "Every frame is here" : "Every take is here"}
           </p>
         ) : null}
       </div>
     </div>
   );
+}
+
+function LoadingTiles() {
+  return Array.from({ length: 5 }, (_, index) => (
+    <li key={`loading-${index}`} aria-hidden>
+      <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+    </li>
+  ));
 }

@@ -113,6 +113,72 @@ describe("ADAPTER.adapt", () => {
     expect(message).toContain(`<feedback>\n${verbatim}\n</feedback>`);
   });
 
+  it("hands a revision without feedback the variants it revises", () => {
+    const previous = mockAdapt(input("STATIC")).variants;
+    const message = adapterAdapt.userMessage(
+      input("STATIC", { previousVariants: previous }),
+    ) as string;
+    expect(message).toContain("Revise the platform variants of post p4.\n");
+    expect(message).not.toContain("<feedback>");
+    expect(message).toContain(
+      `<previous_variants>\n${JSON.stringify(previous, null, 2)}\n</previous_variants>`,
+    );
+  });
+
+  it("tells the Adapter where the renderer sets text: the safe areas, in the brand's fonts", () => {
+    expect(adapterAdapt.promptVersion).toBe("adapter.adapt.v2");
+    expect(adapterAdapt.systemPrompt).toContain("a 6% margin on feed frames");
+    expect(adapterAdapt.systemPrompt).toContain("the top 12%, the bottom 20% and the right 12%");
+    expect(adapterAdapt.systemPrompt).toMatch(/headline \(the brand's display font, large\)/);
+  });
+
+  it("holds a plan to its targets, masters and frame order", () => {
+    const value = input("CAROUSEL");
+    const plan = mockAdapt(value);
+    const [instagram, facebook] = plan.variants;
+    const broken = {
+      variants: [
+        { ...instagram!, format: "SQUARE_1_1" as const },
+        {
+          ...facebook!,
+          frames: [
+            { ...facebook!.frames[0]!, sourceAssetId: "asset_2" },
+            facebook!.frames[1]!,
+            { ...facebook!.frames[2]!, position: 5 },
+          ],
+        },
+      ],
+    };
+    const issues = validateAdapterOutput(broken, value);
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "variants[0].format",
+      "variants[1].frames[0].sourceAssetId",
+      "variants[1].frames[2].position",
+      "variants",
+    ]);
+    expect(issues[1]?.message).toBe(
+      "Frame 0 shows slide 0, whose master is asset_0; cut it from that master.",
+    );
+    expect(issues.at(-1)?.message).toBe(
+      "Add the TikTok variant: VERTICAL_9_16, 3 frames (one per slide).",
+    );
+  });
+
+  it("retries a plan that breaks the contract, then passes", async () => {
+    const hooks = recordingHooks();
+    const { output, attempts } = await runAgent(adapterAdapt, input("CAROUSEL"), {
+      llm: new MockLlm({ faults: "ADAPTER.adapt:invalid*2" }),
+      ...hooks,
+    });
+    expect(attempts).toBe(3);
+    expect(hooks.runs.map((run) => run.outcome)).toEqual([
+      "INVALID_OUTPUT",
+      "INVALID_OUTPUT",
+      "OK",
+    ]);
+    expect(validateAdapterOutput(output, input("CAROUSEL"))).toEqual([]);
+  });
+
   it.each(["CAROUSEL", "REEL", "TIKTOK", "STATIC", "STORY"] as const)(
     "MockLlm plans a valid, deterministic %s plan through the runner",
     async (type) => {

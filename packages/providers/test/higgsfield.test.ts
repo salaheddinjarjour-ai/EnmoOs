@@ -98,6 +98,17 @@ describe("HiggsfieldProvider.capabilities", () => {
     expect(provider(route, { maxVideoSec: 5 }).higgsfield.capabilities().maxVideoSec).toBe(5);
   });
 
+  it("offers nothing without credentials, since every call would be refused", () => {
+    const route = () => json({});
+    for (const missing of [{ keyId: null }, { keySecret: null }, { keyId: "" }]) {
+      expect(provider(route, missing).higgsfield.capabilities()).toEqual({
+        image: false,
+        video: false,
+        maxVideoSec: 0,
+      });
+    }
+  });
+
   it("is what createVisualProvider builds for VISUAL_PROVIDER=higgsfield, with its fetch", async () => {
     const { fetch, calls } = fakeFetch(() => json({ request_id: "r1", status: "queued" }));
     const higgsfield = createVisualProvider(
@@ -169,6 +180,57 @@ describe("HiggsfieldProvider.submit", () => {
         },
       ],
     });
+  });
+
+  it("carries the brand's style keywords and avoid list where the shot's prompts left them out", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "req-3", status: "queued" }));
+    const tokens = {
+      ...defaultVisualStyle(),
+      keywords: ["Cinematic", "golden hour", "grain", "grain", " "],
+      avoid: ["watermark", "logos", "plastic cups"],
+    };
+    await higgsfield.submit(
+      request({
+        kind: "VIDEO",
+        aspectRatio: "9:16",
+        durationSec: 3.2,
+        brand: { name: "Qahwa House", tokens },
+      }),
+    );
+    expect(calls[0]!.body).toEqual({
+      // "golden hour" is in the prompt already; the rest is appended once, in the brand's order.
+      prompt: "Cold brew on dark marble, golden hour. Style: Cinematic, grain.",
+      aspect_ratio: "9:16",
+      negative_prompt: "text, watermark, logos, plastic cups",
+      seed: 42,
+      duration: 4,
+    });
+
+    // A prompt that already names every keyword goes out as the Visual Director wrote it.
+    await higgsfield.submit(
+      request({
+        prompt: "Grain, cinematic, golden hour light.",
+        negativePrompt: "",
+        brand: { name: "Qahwa House", tokens: { ...tokens, avoid: [] } },
+      }),
+    );
+    expect(calls[1]!.body).toEqual({
+      prompt: "Grain, cinematic, golden hour light.",
+      aspect_ratio: "4:5",
+      seed: 42,
+    });
+  });
+
+  it("asks for whole seconds of video, never past the model's longest clip", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "req-4", status: "queued" }), {
+      maxVideoSec: 5,
+    });
+    for (const durationSec of [0.4, 2, 4.01, 5, 7.5]) {
+      await higgsfield.submit(request({ kind: "VIDEO", durationSec }));
+    }
+    expect(calls.map((call) => (call.body as { duration: number }).duration)).toEqual([
+      1, 2, 5, 5, 5,
+    ]);
   });
 
   it("refuses to call Higgsfield without credentials or a model for the kind", async () => {

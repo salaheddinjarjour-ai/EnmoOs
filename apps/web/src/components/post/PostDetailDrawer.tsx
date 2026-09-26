@@ -5,6 +5,7 @@ import {
   PLATFORM_LABEL,
   type AssetThumbDto,
   type CopywriterOutput,
+  type Platform,
   type PostDto,
 } from "@enmo/shared";
 import Link from "next/link";
@@ -25,10 +26,12 @@ import { PostPreview } from "./PostPreview";
 import { hasPublishing } from "./publishing";
 import { PublishStatusList } from "./PublishStatus";
 import { StatusPill } from "./StatusPill";
+import { VariantTabs } from "./VariantTabs";
 
 /*
- * Everything about one post in a side sheet: the preview, its shots (the current take of each,
- * linked to the Vault), the full copy (captions per platform, script scenes, slides, on-screen
+ * Everything about one post in a side sheet: the preview, each platform's variant (VariantTabs: the
+ * Adapter's cut at the platform's native ratio, its text and its publish state), its shots (the
+ * current take of each, linked to the Vault), the full copy (captions per platform, script scenes, slides, on-screen
  * text), QA notes, where its approval stands and, once scheduled, each platform's publish state
  * (live link, dry run, last error), with the same actions as the card. "Edit" swaps
  * the reading view for the CopyEditor in place. Built on the native <dialog> (focus trap, Escape,
@@ -42,12 +45,15 @@ export function PostDetailDrawer({
   open,
   onClose,
   initialMode = "view",
+  initialPlatform = null,
   showCampaignLink = false,
 }: {
   post: PostDto;
   open: boolean;
   onClose: () => void;
   initialMode?: DrawerMode;
+  /** Open on this platform's variant, brought into view (a cut picked on the card). */
+  initialPlatform?: Platform | null;
   /** Link to the campaign thread (from the kanban; the thread itself doesn't need it). */
   showCampaignLink?: boolean;
 }) {
@@ -84,6 +90,7 @@ export function PostDetailDrawer({
           titleId={titleId}
           onClose={onClose}
           initialMode={initialMode}
+          initialPlatform={initialPlatform}
           showCampaignLink={showCampaignLink}
         />
       ) : null}
@@ -96,15 +103,22 @@ function DrawerBody({
   titleId,
   onClose,
   initialMode,
+  initialPlatform,
   showCampaignLink,
 }: {
   post: PostDto;
   titleId: string;
   onClose: () => void;
   initialMode: DrawerMode;
+  initialPlatform: Platform | null;
   showCampaignLink: boolean;
 }) {
   const client = useClient(post.clientId);
+  const variantsRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (initialPlatform) variantsRef.current?.scrollIntoView({ block: "start" });
+  }, [initialPlatform]);
   const [mode, setMode] = useState<DrawerMode>(
     initialMode === "edit" && canEditPost(post) ? "edit" : "view",
   );
@@ -201,6 +215,16 @@ function DrawerBody({
                 ) : null}
               </div>
             </div>
+            {post.variants.length > 0 || post.currentAssets.length > 0 ? (
+              <section ref={variantsRef} aria-label="Platform variants" className="scroll-mt-4">
+                <VariantTabs
+                  post={post}
+                  visualStyle={client.data?.visualStyle}
+                  timeZone={client.data?.timezone ?? viewerTimeZone()}
+                  initialPlatform={initialPlatform}
+                />
+              </section>
+            ) : null}
             {post.currentAssets.length > 0 ? <ShotsStrip post={post} /> : null}
             {copy ? (
               <CopyDetails copy={copy} />

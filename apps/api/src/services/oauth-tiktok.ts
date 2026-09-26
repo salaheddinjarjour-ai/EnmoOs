@@ -1,25 +1,29 @@
-import { OAuthError } from "@enmo/providers";
+import type { DbTransaction, Prisma } from "@enmo/db";
+import { OAuthError, type OAuthAccount } from "@enmo/providers";
 import {
+  AUDIT_ACTIONS,
   can,
   type OAuthCallbackQuery,
   type OAuthResultQuery,
   type OAuthStartResponse,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
-import { AppError } from "../lib/errors";
-import { requireEditableClient } from "./clients";
+import { AppError, conflict } from "../lib/errors";
+import { auditChange, AUDITED_ENTITY, isPrismaError, requireEditableClient } from "./clients";
 import { oauthResultUrl, type OAuthCallbackResult, type OAuthSessionUser } from "./oauth";
 import { beginOAuthFlow, takeOAuthState, type StoredOAuthState } from "./oauth-state";
+import { lockClientAccounts, settlePrimary, statusFromExpiry } from "./social-accounts";
 
 /*
- * Connecting a TikTok account over OAuth (DESIGN §E "OAuth", §F "TikTok"). Owned by Phase 5 U1;
- * Step A left the route (routes/oauth-tiktok.ts), the start and the state check:
- *   startTikTokOAuth     mints the state and PKCE pair (oauth-state.ts, bound to the admin's
- *                        session and the client) and returns deps.oauth.tiktok's consent URL
- *   completeTikTokOAuth  checks the state against that session (one use only), then
- *                        connectTikTokAccount exchanges the code with the PKCE verifier and stores
- *                        the one account the sign-in names (TikTok's consent is for one creator,
- *                        so there is no pick list) with its encrypted access and refresh tokens
+ * Connecting a TikTok account over OAuth (DESIGN §E "OAuth", §F "TikTok"), behind
+ * routes/oauth-tiktok.ts:
+ *   startTikTokOAuth      mints the state and PKCE pair (oauth-state.ts, bound to the admin's
+ *                         session and the client) and returns deps.oauth.tiktok's consent URL
+ *   completeTikTokOAuth   checks the state against that session (one use only), then
+ *   connectTikTokAccount  exchanges the code with the PKCE verifier, reads the creator's profile
+ *                         and stores them as the client's TikTok SocialAccount (TikTok's consent
+ *                         is for one creator, so there is no pick list) with its access and
+ *                         refresh tokens encrypted; a creator another client has is refused
  * Every outcome of the callback is a redirect back to the client's accounts tab. Codes, states and
  * tokens never reach a log line, a message or the redirect.
  */
@@ -33,6 +37,10 @@ const MESSAGES = {
   notAllowed: "You no longer have permission to connect social accounts.",
   declined: "The TikTok sign-in was cancelled, so nothing was connected.",
   noCode: "TikTok didn't send a sign-in code back; start the connection again.",
+  denied: "TikTok refused the sign-in (it may have expired or been used already); start again.",
+  apiError: "TikTok didn't answer as expected; try connecting again in a minute.",
+  noAccount: "TikTok didn't say which account signed in; start the connection again.",
+  race: "This TikTok account was connected to another client meanwhile; reload and try again.",
   notConfigured:
     "Connecting TikTok accounts isn't set up on this server yet (TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET).",
   unexpected: "Something went wrong while connecting the TikTok account; try again.",
@@ -139,13 +147,137 @@ export async function completeTikTokOAuth(
  * made the client's publishing account when it is its only TikTok account). Returns how many
  * accounts were connected. Throws AppError for a failure people can act on.
  */
-export function connectTikTokAccount(
-  _deps: Deps,
-  _caller: OAuthSessionUser,
-  _stored: StoredOAuthState,
-  _code: string,
+export async function connectTikTokAccount(
+  deps: Deps,
+  caller: OAuthSessionUser,
+  stored: StoredOAuthState,
+  code: string,
 ): Promise<number> {
-  return Promise.reject(
-    new AppError("UNAVAILABLE", "Connecting TikTok accounts isn't available on this server yet."),
+  const account = await signedInAccount(deps, stored, code);
+  const { clientId } = stored;
+  try {
+    await deps.prisma.$transaction(async (tx) => {
+      await requireEditableClient(tx, clientId);
+      await lockClientAccounts(tx, clientId);
+      await upsertAccount(tx, deps, caller, clientId, account);
+      const primary = await settlePrimary(tx, clientId, "TIKTOK");
+      if (primary) {
+        await auditChange(
+          tx,
+          caller,
+          AUDIT_ACTIONS.socialAccountPrimary,
+          { type: AUDITED_ENTITY.socialAccount, id: primary.id },
+          {
+            clientId,
+            platform: "TIKTOK",
+            previousId: null,
+            reason: "the only account on the platform",
+          },
+        );
+      }
+    });
+  } catch (error) {
+    // Lost a race with a concurrent connect of the same creator.
+    if (isPrismaError(error, "P2002")) throw conflict(MESSAGES.race);
+    throw error;
+  }
+  deps.logger.info({ clientId }, "TikTok OAuth: account connected");
+  return 1;
+}
+
+/** The creator the sign-in was for, with their tokens; OAuth failures as messages people can act on. */
+async function signedInAccount(
+  deps: Deps,
+  stored: StoredOAuthState,
+  code: string,
+): Promise<OAuthAccount> {
+  let accounts: OAuthAccount[];
+  try {
+    const tokens = await deps.oauth.tiktok.exchange(code, { codeVerifier: stored.codeVerifier });
+    accounts = await deps.oauth.tiktok.listAccounts(tokens);
+  } catch (error) {
+    if (!(error instanceof OAuthError) || error.code === "NOT_CONFIGURED") throw error;
+    deps.logger.warn(
+      { err: error, clientId: stored.clientId },
+      "TikTok OAuth: the sign-in couldn't be completed",
+    );
+    if (error.code === "DENIED") throw new AppError("UNPROCESSABLE", MESSAGES.denied);
+    throw new AppError("UNAVAILABLE", MESSAGES.apiError);
+  }
+  const account = accounts.find((listed) => listed.platform === "TIKTOK");
+  if (!account) throw new AppError("UNPROCESSABLE", MESSAGES.noAccount);
+  return account;
+}
+
+function handleOf(account: Pick<OAuthAccount, "handle">): string {
+  return account.handle.startsWith("@") ? account.handle : `@${account.handle}`;
+}
+
+/** The creator as the client's SocialAccount, created or refreshed in place; CONFLICT when taken. */
+async function upsertAccount(
+  tx: DbTransaction,
+  deps: Deps,
+  caller: OAuthSessionUser,
+  clientId: string,
+  account: OAuthAccount,
+): Promise<void> {
+  const existing = await tx.socialAccount.findUnique({
+    where: { platform_externalId: { platform: "TIKTOK", externalId: account.externalId } },
+    select: { id: true, clientId: true, client: { select: { name: true } } },
+  });
+  if (existing && existing.clientId !== clientId) {
+    throw conflict(
+      `The TikTok account ${handleOf(account)} is already connected to ${existing.client.name}. Disconnect it there first; nothing was connected.`,
+      { socialAccountId: existing.id, clientId: existing.clientId },
+    );
+  }
+  const now = deps.clock.now();
+  const { tokens } = account;
+  const fields = {
+    handle: account.handle,
+    displayName: account.displayName,
+    accessTokenEnc: deps.tokenCipher.encrypt(tokens.accessToken),
+    refreshTokenEnc:
+      tokens.refreshToken === null ? null : deps.tokenCipher.encrypt(tokens.refreshToken),
+    tokenExpiresAt: tokens.expiresAt,
+    refreshExpiresAt: tokens.refreshExpiresAt,
+    scopes: tokens.scopes,
+    // SocialAccountMeta is plain JSON: strings plus the loose keys the provider added.
+    meta: { ...account.meta, source: "oauth" } as Prisma.InputJsonObject,
+    status: statusFromExpiry(
+      {
+        tokenExpiresAt: tokens.expiresAt,
+        refreshExpiresAt: tokens.refreshExpiresAt,
+        hasRefreshToken: tokens.refreshToken !== null,
+      },
+      now,
+    ),
+    // TikTok just issued the tokens and named the account with them.
+    lastCheckedAt: now,
+    connectedById: caller.id,
+  };
+  const row = existing
+    ? await tx.socialAccount.update({
+        where: { id: existing.id },
+        data: fields,
+        select: { id: true },
+      })
+    : await tx.socialAccount.create({
+        data: { clientId, platform: "TIKTOK", externalId: account.externalId, ...fields },
+        select: { id: true },
+      });
+  await auditChange(
+    tx,
+    caller,
+    AUDIT_ACTIONS.socialAccountConnect,
+    { type: AUDITED_ENTITY.socialAccount, id: row.id },
+    {
+      clientId,
+      platform: "TIKTOK",
+      externalId: account.externalId,
+      handle: account.handle,
+      source: "oauth",
+      reconnected: existing !== null,
+    },
   );
 }

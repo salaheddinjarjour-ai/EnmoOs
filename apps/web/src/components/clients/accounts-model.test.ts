@@ -12,6 +12,7 @@ import {
   selectionBlock,
   selectionDetail,
   selectionName,
+  tiktokTokens,
   tokenExpiry,
   unchosenPlatforms,
   withoutOAuthResult,
@@ -104,6 +105,55 @@ describe("tokenExpiry", () => {
     expect(tokenExpiry(account({ tokenExpiresAt: "2026-09-25T09:00:00.000Z" }), NOW).kind).toBe(
       "expired",
     );
+  });
+});
+
+describe("tiktokTokens", () => {
+  // NOW is 2026-09-25T10:00Z.
+  const tiktok = (tokenExpiresAt: string | null, refreshExpiresAt: string | null) =>
+    account({
+      platform: "TIKTOK",
+      externalId: "open-id-1",
+      meta: { openId: "open-id-1", username: "noor.bakery", source: "oauth" },
+      tokenExpiresAt,
+      refreshExpiresAt,
+    });
+
+  it("reads a day-long access token as routine, and one within two hours as due a refresh", () => {
+    const fresh = tiktokTokens(tiktok("2026-09-26T09:00:00.000Z", "2027-09-25T10:00:00.000Z"), NOW);
+    expect(fresh).toEqual({
+      access: { kind: "valid", at: "2026-09-26T09:00:00.000Z" },
+      refresh: { kind: "valid", at: "2027-09-25T10:00:00.000Z" },
+      reconnect: false,
+    });
+    const due = tiktokTokens(tiktok("2026-09-25T11:30:00.000Z", "2027-09-25T10:00:00.000Z"), NOW);
+    expect(due.access).toEqual({ kind: "refreshDue", at: "2026-09-25T11:30:00.000Z" });
+    const lapsed = tiktokTokens(
+      tiktok("2026-09-25T08:00:00.000Z", "2027-09-25T10:00:00.000Z"),
+      NOW,
+    );
+    expect(lapsed.access.kind).toBe("refreshDue");
+    expect(lapsed.reconnect).toBe(false);
+  });
+
+  it("asks for a new connection once nothing is left to refresh with", () => {
+    const expired = tiktokTokens(
+      tiktok("2026-09-26T09:00:00.000Z", "2026-09-24T10:00:00.000Z"),
+      NOW,
+    );
+    expect(expired.refresh.kind).toBe("expired");
+    expect(expired.reconnect).toBe(true);
+    expect(tiktokTokens(tiktok("2026-09-25T08:00:00.000Z", null), NOW).reconnect).toBe(true);
+    expect(tiktokTokens(tiktok(null, null), NOW)).toEqual({
+      access: { kind: "unknown" },
+      refresh: { kind: "never" },
+      reconnect: false,
+    });
+  });
+
+  it("warns a week before the refresh token runs out", () => {
+    const soon = tiktokTokens(tiktok("2026-09-26T09:00:00.000Z", "2026-09-30T10:00:00.000Z"), NOW);
+    expect(soon.refresh.kind).toBe("soon");
   });
 });
 

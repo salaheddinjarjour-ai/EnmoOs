@@ -2,6 +2,11 @@ import {
   ASSET_SEARCH_MAX_LENGTH,
   AssetKind,
   COPY_LIMITS,
+  PLATFORM_LABEL,
+  VARIANT_FORMAT_ASPECT_RATIO,
+  type Platform,
+  type PostDto,
+  type VariantFormat,
   type AssetDetailDto,
   type AssetDto,
   type AssetListQuery,
@@ -12,8 +17,9 @@ import { isRendering } from "./media";
 
 /*
  * The Vault's view model (DESIGN §E "vault", MASTER_PLAN §03): its filters as GET /assets reads
- * them, the lineage as the drawer draws it, and the optimistic take a Regenerate shows until the
- * API answers. Pure, so it is unit-tested.
+ * them, the Adapter's platform frames grouped under the master take each was cut from, the lineage
+ * as the drawer draws it, and the optimistic take a Regenerate shows until the API answers. Pure,
+ * so it is unit-tested.
  */
 
 /* ── Filters ─────────────────────────────────────────────────────────────────────────────────── */
@@ -30,6 +36,8 @@ export interface VaultFilters {
   kind: AssetKind | null;
   /** Every version of every lineage, not only the current takes. */
   allVersions: boolean;
+  /** The "Variants" chip: the Adapter's platform frames (role VARIANT_FRAME) instead of takes. */
+  variants: boolean;
 }
 
 export const EMPTY_FILTERS: VaultFilters = {
@@ -40,6 +48,7 @@ export const EMPTY_FILTERS: VaultFilters = {
   slideIndex: null,
   kind: null,
   allVersions: false,
+  variants: false,
 };
 
 /** GET /assets filters without the cursor, which the infinite query pages with. */
@@ -57,6 +66,7 @@ export function toAssetListFilters(filters: VaultFilters): AssetListFilters {
       filters.slideIndex !== null && { slideIndex: filters.slideIndex }),
     ...(filters.kind && { kind: filters.kind }),
     ...(filters.allVersions && { allVersions: true }),
+    ...(filters.variants && { role: "VARIANT_FRAME" as const }),
   };
 }
 
@@ -80,6 +90,7 @@ export function filtersFromSearchParams(params: {
       sceneIndex === null ? placeIndex(params.get("slideIndex"), COPY_LIMITS.slidesMax) : null,
     kind: kind.success ? kind.data : null,
     allVersions: params.get("allVersions") === "true",
+    variants: params.get("role") === "VARIANT_FRAME",
   };
 }
 
@@ -151,6 +162,67 @@ export function vaultSearch(filters: VaultFilters, assetId: string | null): stri
 /** Where the post drawer sends a shot: the Vault, with that take's drawer open. */
 export function vaultTakeHref(assetId: string): string {
   return `/vault${vaultSearch(EMPTY_FILTERS, assetId)}`;
+}
+
+/* ── Platform frames ─────────────────────────────────────────────────────────────────────────── */
+
+/** The Adapter's frames cut from one master take, in the order the list gave them. */
+export interface FrameGroup {
+  /** The master (Asset.parentAssetId); null for a frame that lost track of it. */
+  masterId: string | null;
+  frames: AssetDto[];
+}
+
+/** Frames grouped under their master, groups in order of their newest frame. */
+export function groupFramesByMaster(frames: readonly AssetDto[]): FrameGroup[] {
+  const groups = new Map<string | null, FrameGroup>();
+  for (const frame of frames) {
+    const masterId = frame.parentAssetId;
+    const group = groups.get(masterId);
+    if (group) group.frames.push(frame);
+    else groups.set(masterId, { masterId, frames: [frame] });
+  }
+  return [...groups.values()];
+}
+
+/** Where a frame goes, when the post it belongs to is known (its variant's platform). */
+export interface FramePlace {
+  platform: Platform;
+  format: VariantFormat;
+}
+
+/** Each variant of the posts, by id: frames name their variant, not their platform. */
+export function variantPlaces(
+  posts: readonly Pick<PostDto, "variants">[],
+): Map<string, FramePlace> {
+  const places = new Map<string, FramePlace>();
+  for (const post of posts) {
+    for (const variant of post.variants) {
+      places.set(variant.id, { platform: variant.platform, format: variant.format });
+    }
+  }
+  return places;
+}
+
+/** "p2 · Instagram 4:5 · frame 2"; the measured ratio stands in until the post is known. */
+export function framePlaceLabel(
+  frame: Pick<AssetDto, "post" | "position" | "aspectRatio">,
+  place: FramePlace | null,
+): string {
+  const where = place
+    ? `${PLATFORM_LABEL[place.platform]} ${VARIANT_FORMAT_ASPECT_RATIO[place.format]}`
+    : frame.aspectRatio;
+  return [frame.post?.ref, where, frame.position === null ? null : `frame ${frame.position + 1}`]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** "p2 · Instagram 4:5 · frame 2 · v1": one version of one frame. */
+export function frameLabel(
+  frame: Pick<AssetDto, "post" | "position" | "version" | "aspectRatio">,
+  place: FramePlace | null,
+): string {
+  return `${framePlaceLabel(frame, place)} · v${frame.version}`;
 }
 
 /* ── Labels ──────────────────────────────────────────────────────────────────────────────────── */
