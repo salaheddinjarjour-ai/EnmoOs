@@ -134,7 +134,7 @@ async function expectOverlayDrawn(
         ? [safe.top + safe.height - band, safe.top + safe.height]
         : [middle - band / 2, middle + band / 2];
   const label = `${frame.id} (${overlay.position}: "${overlay.text}")`;
-  console.log("SHARE", overlay.position, overlay.scrim, changedShare(drawn, bare, size, top, bottom), overlay.position !== "center" ? changedShare(drawn, bare, size, overlay.position === "top" ? size.height - Math.round(size.height * 0.08) : 0, overlay.position === "top" ? size.height : Math.round(size.height * 0.08)) : null);
+  console.log("SHARE", overlay.position, overlay.scrim, changedShare(drawn, bare, size, top, bottom));
   expect(changedShare(drawn, bare, size, top, bottom), label).toBeGreaterThan(0.01);
   if (overlay.position !== "center") {
     const edge = Math.round(size.height * 0.08);
