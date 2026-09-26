@@ -80,9 +80,15 @@ export interface PublishResume {
   containerId: string | null;
   /**
    * Called as soon as the platform assigns a container, before waiting on it, so the caller can
-   * persist PublishJob.containerId and a crash or retry resumes the same container.
+   * persist PublishJob.containerId and a crash or retry resumes the same container. A publisher
+   * may also record a marker this way before a call that creates the post (TikTok's init).
    */
   onContainer?(containerId: string): Promise<void>;
+  /**
+   * Called when what was last handed to onContainer no longer holds (the platform refused the
+   * marked call outright, so it created nothing): the caller clears PublishJob.containerId.
+   */
+  onContainerCleared?(): Promise<void>;
 }
 
 export type PublishOutcome =
@@ -92,6 +98,11 @@ export type PublishOutcome =
       externalId: string;
       /** The live post (Instagram permalink, Facebook post URL, dry-run URL). */
       liveUrl: string;
+      /**
+       * Why the link isn't the post itself, when it isn't (a SELF_ONLY TikTok post links the
+       * creator's profile); the Publisher tells people.
+       */
+      note?: string | null;
     }
   | {
       /** The platform is still processing the media; call poll() with this id later. */

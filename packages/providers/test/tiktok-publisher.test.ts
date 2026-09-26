@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   PublishError,
   TIKTOK_AUTH_DEFAULT_BASE_URL,
+  TIKTOK_INIT_MARKER,
   TikTokPublisher,
+  hasUnconfirmedPost,
+  withoutPostingMarker,
   validatePublishPayload,
   type DecryptedAccount,
   type PublishMedia,
@@ -153,12 +156,17 @@ async function failure(promise: Promise<unknown>): Promise<PublishError> {
   return error as PublishError;
 }
 
+/** What the publisher hands the job's containerId, in order (null: it was cleared). */
 function resume(containerId: string | null = null) {
-  const saved: string[] = [];
+  const saved: (string | null)[] = [];
   const value: PublishResume = {
     containerId,
     onContainer: (id) => {
       saved.push(id);
+      return Promise.resolve();
+    },
+    onContainerCleared: () => {
+      saved.push(null);
       return Promise.resolve();
     },
   };
@@ -177,7 +185,8 @@ describe("TikTokPublisher.publish", () => {
     const outcome = await publisher(http.fetch).publish(payload(), account, value);
 
     expect(outcome).toEqual({ status: "processing", containerId: "v_pub_url~v2.1" });
-    expect(saved).toEqual(["v_pub_url~v2.1"]);
+    // The marker goes on record before the init, the publish_id as soon as TikTok answers it.
+    expect(saved).toEqual([TIKTOK_INIT_MARKER, "v_pub_url~v2.1"]);
     expect(http.paths()).toEqual([CREATOR_INFO, VIDEO_INIT]);
     for (const call of http.sent) {
       expect(call.headers.authorization).toBe("Bearer act.secret-token");
@@ -351,11 +360,60 @@ describe("TikTokPublisher.publish", () => {
     const unsaved = await failure(
       publisher(stored.fetch).publish(payload(), account, {
         containerId: null,
-        onContainer: () => Promise.reject(new Error("database down")),
+        onContainer: (id) =>
+          id === TIKTOK_INIT_MARKER ? Promise.resolve() : Promise.reject(new Error("database down")),
       }),
     );
     expect(unsaved.code).toBe("UNCONFIRMED");
     expect(unsaved.message).toContain("v_4");
+  });
+
+  it("sends no init while the marker can't be recorded: that failure is simply retried", async () => {
+    const http = scripted(ok(CREATOR));
+    const down = new Error("database down");
+    await expect(
+      publisher(http.fetch).publish(payload(), account, {
+        containerId: null,
+        onContainer: () => Promise.reject(down),
+      }),
+    ).rejects.toBe(down);
+    expect(http.paths()).toEqual([CREATOR_INFO]);
+  });
+
+  it("clears the marker when TikTok refuses the init outright, and keeps it when the answer was lost", async () => {
+    const refusedInit = scripted(ok(CREATOR), refused(429, "rate_limit_exceeded"));
+    const cleared = resume();
+    const error = await failure(
+      publisher(refusedInit.fetch).publish(payload(), account, cleared.value),
+    );
+    expect(error).toMatchObject({ code: "RATE_LIMITED", retryable: true });
+    expect(cleared.saved).toEqual([TIKTOK_INIT_MARKER, null]);
+
+    const lost = scripted(ok(CREATOR), { error: new TypeError("socket hang up") });
+    const kept = resume();
+    expect((await failure(publisher(lost.fetch).publish(payload(), account, kept.value))).code).toBe(
+      "UNCONFIRMED",
+    );
+    expect(kept.saved).toEqual([TIKTOK_INIT_MARKER]);
+  });
+
+  it("stops at a marker left by a worker that died before recording the publish_id", async () => {
+    const http = scripted();
+    const error = await failure(
+      publisher(http.fetch).publish(payload(), account, resume(TIKTOK_INIT_MARKER).value),
+    );
+    expect(error).toMatchObject({ code: "UNCONFIRMED", retryable: false });
+    expect(error.message).toContain("check the creator's TikTok profile");
+    expect(http.sent).toEqual([]);
+    expect(
+      (await failure(publisher(http.fetch).poll(TIKTOK_INIT_MARKER, account, payload()))).code,
+    ).toBe("UNCONFIRMED");
+
+    // The publish service words the stalled job's alert with it; a person's retry clears it.
+    expect(hasUnconfirmedPost(TIKTOK_INIT_MARKER)).toBe(true);
+    expect(withoutPostingMarker(TIKTOK_INIT_MARKER)).toBeNull();
+    expect(hasUnconfirmedPost("v_pub_url~v2.1")).toBe(false);
+    expect(withoutPostingMarker("v_pub_url~v2.1")).toBe("v_pub_url~v2.1");
   });
 });
 

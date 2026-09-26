@@ -1,5 +1,5 @@
 import type { Client, SocialAccount } from "@enmo/db";
-import { TikTokPublisher, type PublishPayload } from "@enmo/providers";
+import { TIKTOK_INIT_MARKER, TikTokPublisher, type PublishPayload } from "@enmo/providers";
 import {
   CopywriterOutput,
   publishedCaption,
@@ -49,7 +49,11 @@ import {
  *   - the publish_id is the job's containerId: a token TikTok refuses mid-processing fails the job
  *     and expires the account, and the retry after reconnecting resumes the status polling
  *     instead of initialising again;
- *   - a rate limit retries by itself; an unverified media domain fails with what to do.
+ *   - a rate limit retries by itself; an unverified media domain fails with what to do;
+ *   - a worker lost between an init and recording its publish_id leaves the init marker: the job
+ *     stops for a person to check TikTok (never a second init on its own), and their retry
+ *     initialises again;
+ *   - a SELF_ONLY post's link opens the creator's profile, and the Publisher says why.
  */
 
 const CREATOR_INFO = "POST /v2/post/publish/creator_info/query/";
@@ -245,6 +249,10 @@ describe("phase5.tiktok-live", () => {
       externalId: post.publishId,
       liveUrl: `https://www.tiktok.com/@${FAKE_TIKTOK_USER.username}`,
     });
+    expect((await publisherNotes(run.seeded.threadId)).slice(-2)).toEqual([
+      "p1 on TikTok: Posted SELF_ONLY (only the creator can see it) until TikTok audits the app, so the link opens the creator's profile.",
+      ["p1 is live.", `TikTok: https://www.tiktok.com/@${FAKE_TIKTOK_USER.username}`].join("\n"),
+    ]);
   }, 120_000);
 
   it("(b) video once the app is audited: PUBLIC_TO_EVERYONE, polled until complete, live under /video/<id>", async () => {
@@ -362,6 +370,37 @@ describe("phase5.tiktok-live", () => {
     expect(await testDb().post.findUniqueOrThrow({ where: { id: posts.p2! } })).toMatchObject({
       status: "FAILED",
       needsAttention: true,
+    });
+  }, 120_000);
+
+  it("(b) an init whose publish_id was never recorded stops for a person; their retry initialises again", async () => {
+    const run = await liveRun(["STATIC"]);
+    const { h, fake, posts } = run;
+    const db = testDb();
+
+    // A worker died after sending the init and before recording TikTok's answer: the job is left
+    // PUBLISHING with the marker the publisher records before every init, and nothing runs it.
+    const job = await tiktokJob(posts.p1!);
+    await db.publishJob.update({
+      where: { id: job.id },
+      data: { status: "PUBLISHING", attempts: 1, containerId: TIKTOK_INIT_MARKER },
+    });
+    await tickAt(h, job.scheduledFor.toISOString());
+    const stalled = await waitForJobs(h, posts.p1!, "FAILED", ["TIKTOK"]);
+    // TikTok may be posting it already: nothing is sent again until a person has looked.
+    expect(fake.calls).toEqual([]);
+    expect(stalled.TIKTOK).toMatchObject({ containerId: TIKTOK_INIT_MARKER });
+    expect(stalled.TIKTOK!.lastError).toContain("may be live already: check TikTok");
+
+    // They checked the creator's profile and retried: the marker goes, and the post is initialised.
+    await apiFor(h, run.seeded.cookie)("POST", `/v1/publish-jobs/${job.id}/retry`, {});
+    await waitForPostStatus(h, posts.p1!, "LIVE");
+    expect(fake.sequence()).toEqual([CREATOR_INFO, CONTENT_INIT, STATUS]);
+    const post = onlyPost(fake);
+    expect((await jobsOf(posts.p1!)).TIKTOK).toMatchObject({
+      status: "PUBLISHED",
+      attempts: 2,
+      containerId: post.publishId,
     });
   }, 120_000);
 });

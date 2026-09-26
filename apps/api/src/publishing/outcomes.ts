@@ -1,6 +1,6 @@
 import { COPY_BANNED_SCAN_IGNORE } from "@enmo/agents";
 import type { AccountStatus, DbTransaction } from "@enmo/db";
-import { PLATFORM_LABEL, scanForBannedWords } from "@enmo/shared";
+import { PLATFORM_LABEL, scanForBannedWords, type Platform } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueuePublishRun } from "../jobs/queues";
 import { afterCommit } from "../orchestrator/after-commit";
@@ -67,11 +67,15 @@ function labelOf(job: PublishJobWithContext): string {
   return variantLabel(job.variant.post.ref, PLATFORM_LABEL[job.platform]);
 }
 
-/** The variant is live: PUBLISHED with its id, URL and time; the post LIVE once all of it is. */
+/**
+ * The variant is live: PUBLISHED with its id, URL and time; the post LIVE once all of it is. When
+ * the link isn't the post itself (`note`: a SELF_ONLY TikTok post links the creator's profile),
+ * the Publisher says why in the thread.
+ */
 export async function recordPublished(
   deps: Deps,
   ref: AttemptRef,
-  published: { externalId: string; liveUrl: string },
+  published: { externalId: string; liveUrl: string; note?: string | null },
 ): Promise<boolean> {
   const events = new EventBatch();
   const done = await deps.prisma.$transaction(async (tx) => {
@@ -88,12 +92,29 @@ export async function recordPublished(
     });
     if (!job) return false;
     publishUpdated(events, job, ref.postId);
+    if (published.note) await linkNote(tx, events, ref.postId, job.platform, published.note);
     const moved = await syncPostPublishStatus(tx, events, ref.postId);
     if (moved?.status === "LIVE") await announceLive(tx, events, ref.postId);
     return true;
   });
   await events.publish(deps);
   return done;
+}
+
+/** "p1 on TikTok: Posted SELF_ONLY …, so the link opens the creator's profile." */
+async function linkNote(
+  tx: DbTransaction,
+  events: EventBatch,
+  postId: string,
+  platform: Platform,
+  note: string,
+): Promise<void> {
+  const post = await tx.post.findUniqueOrThrow({
+    where: { id: postId },
+    select: { ref: true, campaign: { select: { thread: { select: { id: true } } } } },
+  });
+  const label = variantLabel(post.ref, PLATFORM_LABEL[platform]);
+  await publisherNote(tx, events, post.campaign.thread?.id, `${label}: ${clause(note)}.`);
 }
 
 /** The Publisher's "p1 is live." note with each live URL, once the post's last variant is out. */

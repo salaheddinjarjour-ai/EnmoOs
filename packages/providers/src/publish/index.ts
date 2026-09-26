@@ -23,9 +23,10 @@ export {
   type MetaPlatform,
   type MetaPublisherOptions,
 } from "./meta";
-export { hasUnconfirmedPost, withoutPostingMarker } from "./meta-progress";
+export { hasUnconfirmedPost, withoutPostingMarker } from "./unconfirmed";
 export { isPublicHttpsUrl } from "./public-url";
 export { TikTokPublisher, type TikTokPublisherOptions } from "./tiktok";
+export { TIKTOK_INIT_MARKER } from "./tiktok-post";
 export {
   assertPublishable,
   validatePublishPayload,

@@ -445,6 +445,53 @@ describe("GET /v1/oauth/tiktok/callback", () => {
   });
 });
 
+describe("POST /v1/social-accounts/:id/check on a TikTok account", () => {
+  function check(id: string) {
+    return t.app.inject({
+      method: "POST",
+      url: `/v1/social-accounts/${id}/check`,
+      headers: browserHeaders(adminCookie),
+    });
+  }
+
+  it("asks TikTok's user info whether the token still works", async () => {
+    expectConnected(await connect());
+    const [account] = await accountsOf();
+    tiktok.reset();
+
+    const ok = await check(account!.id);
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json<SocialAccountDto>().status).toBe("ACTIVE");
+    expect(tiktok.sequence()).toEqual(["GET /v2/user/info/"]);
+
+    // The creator removed the app: TikTok refuses the token, which was nowhere near expiring.
+    tiktok.state.revoked.add(t.deps.tokenCipher.decrypt(account!.accessTokenEnc));
+    const revoked = await check(account!.id);
+    expect(revoked.json<SocialAccountDto>().status).toBe("REVOKED");
+  });
+
+  it("leaves a lapsed access token to the refresh, and answers 503 when TikTok can't be asked", async () => {
+    expectConnected(await connect());
+    const [account] = await accountsOf();
+    tiktok.reset();
+
+    // Past the 24-hour access token, inside the year of the refresh token: tick.tokens renews it.
+    t.clock.advance(TIKTOK_TOKEN_RULES.accessTokenTtlSec * SECOND_MS + HOUR_MS);
+    adminCookie = await sessionCookieFor(admin, { now: t.clock.now() });
+    const lapsed = await check(account!.id);
+    expect(lapsed.json<SocialAccountDto>().status).toBe("ACTIVE");
+    expect(tiktok.calls).toEqual([]);
+
+    t.clock.set(Date.now());
+    adminCookie = await sessionCookieFor(admin, { now: t.clock.now() });
+    tiktok.failNext({ match: /user\/info/, ...TIKTOK_ERRORS.internalError });
+    const down = await check(account!.id);
+    expect(down.statusCode, down.body).toBe(503);
+    const stored = await testDb().socialAccount.findUniqueOrThrow({ where: { id: account!.id } });
+    expect(stored.status).toBe("ACTIVE");
+  });
+});
+
 describe("tick.tokens refreshing TikTok tokens", () => {
   const REFRESH_TOKEN = "rft.seeded-refresh-token";
 

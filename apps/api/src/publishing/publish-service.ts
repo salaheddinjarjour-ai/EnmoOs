@@ -101,8 +101,15 @@ function refOf(job: Pick<PublishJobWithContext, "id" | "variant">, attempt: numb
   return { jobId: job.id, postId: job.variant.postId, attempt };
 }
 
-/** Persists a container as soon as the platform assigns it, so a retry resumes it. */
-async function saveContainer(deps: Deps, ref: AttemptRef, containerId: string): Promise<void> {
+/**
+ * Persists a container as soon as the platform assigns it, so a retry resumes it (null clears a
+ * marker the publisher recorded before a call the platform then refused outright).
+ */
+async function saveContainer(
+  deps: Deps,
+  ref: AttemptRef,
+  containerId: string | null,
+): Promise<void> {
   await deps.prisma.publishJob.updateMany({
     where: { id: ref.jobId, status: "PUBLISHING", attempts: ref.attempt },
     data: { containerId },
@@ -369,6 +376,7 @@ export async function runPublish(
     outcome = await publisher.publish(payload, account, {
       containerId: job.containerId,
       onContainer: (containerId) => saveContainer(deps, ref, containerId),
+      onContainerCleared: () => saveContainer(deps, ref, null),
     });
   } catch (error) {
     return handleFailure(deps, ref, job.platform, error, run, data.firstAttempt);

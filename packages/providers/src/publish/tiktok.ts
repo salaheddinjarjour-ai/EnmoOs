@@ -9,6 +9,7 @@ import {
   PUBLISH_ID,
   PostStatus,
   PublishInit,
+  TIKTOK_INIT_MARKER,
   creatorIssues,
   photoInitBody,
   postKindOf,
@@ -38,8 +39,11 @@ import { assertPublishable } from "./validate";
  *   3. POST …/status/fetch/ until PUBLISH_COMPLETE; publish_id is the job's containerId, so a
  *      retry resumes the status polling instead of initialising again
  * publish() answers `processing` as soon as the init returns its publish_id (handed to
- * resume.onContainer first); poll() takes it from there. Every failure is a PublishError
- * (tiktok-errors.ts); the post-building rules live in tiktok-post.ts.
+ * resume.onContainer first); poll() takes it from there. The init is the one call that creates a
+ * post, so TIKTOK_INIT_MARKER is recorded before it goes out and replaced by the publish_id (or
+ * cleared when TikTok refuses it outright): a resume that finds the marker stops as UNCONFIRMED.
+ * Every failure is a PublishError (tiktok-errors.ts); the post-building rules live in
+ * tiktok-post.ts.
  */
 
 export interface TikTokPublisherOptions extends TikTokConfig {
@@ -83,6 +87,13 @@ function resumeRefused(containerId: string): PublishError {
   );
 }
 
+function initUnrecorded(): PublishError {
+  return new PublishError(
+    "UNCONFIRMED",
+    "A TikTok init went out but its publish_id was never recorded (the worker stopped first), so TikTok may be posting it already: check the creator's TikTok profile, then retry to post it again or cancel the job",
+  );
+}
+
 function withoutPublicLink(audited: boolean): string {
   return audited
     ? "TikTok hasn't made the post public yet (it may still be in moderation), so the link opens the creator's profile"
@@ -116,7 +127,9 @@ export class TikTokPublisher implements Publisher {
     const creator = await this.#post(TIKTOK_PATHS.creatorInfo, target, {}, CreatorInfo);
     const settings = this.#settings(valid, creator);
     const kind = postKindOf(valid);
-    const publishId = await this.#init(valid, target, kind, settings);
+    // Nothing has gone out yet: if this can't be recorded, the error is simply retried.
+    await resume.onContainer?.(TIKTOK_INIT_MARKER);
+    const publishId = await this.#init(valid, target, kind, settings, resume);
     try {
       await resume.onContainer?.(publishId);
     } catch (error) {
@@ -207,12 +220,16 @@ export class TikTokPublisher implements Publisher {
     return settings;
   }
 
-  /** video/init or content/init; an init that may have gone through is never repeated blindly. */
+  /**
+   * video/init or content/init; an init that may have gone through is never repeated blindly. One
+   * TikTok refused outright created nothing, so the marker recorded before it is cleared again.
+   */
   async #init(
     payload: PublishPayload,
     target: Target,
     kind: TikTokPostKind,
     settings: TikTokPostSettings,
+    resume: PublishResume,
   ): Promise<string> {
     const body =
       kind === "video" ? videoInitBody(payload, settings) : photoInitBody(payload, settings);
@@ -230,12 +247,20 @@ export class TikTokPublisher implements Publisher {
       return publishId;
     } catch (error) {
       const mapped = toPublishError(error);
-      if (!mayHaveTakenEffect(mapped)) throw mapped;
-      throw new PublishError(
-        "UNCONFIRMED",
-        `The ${kind} init went out but its answer was lost (${mapped.message}), so TikTok may be posting it already: check the creator's TikTok profile, then retry to post it again or cancel the job`,
-        { status: mapped.status, cause: error },
-      );
+      if (mapped.code === "UNCONFIRMED") throw mapped;
+      if (mayHaveTakenEffect(mapped)) {
+        throw new PublishError(
+          "UNCONFIRMED",
+          `The ${kind} init went out but its answer was lost (${mapped.message}), so TikTok may be posting it already: check the creator's TikTok profile, then retry to post it again or cancel the job`,
+          { status: mapped.status, cause: error },
+        );
+      }
+      try {
+        await resume.onContainerCleared?.();
+      } catch {
+        // The marker stays, so a retry stops for a person to check: the cautious outcome.
+      }
+      throw mapped;
     }
   }
 
@@ -245,6 +270,7 @@ export class TikTokPublisher implements Publisher {
     target: Target,
     publishId: string,
   ): Promise<TikTokPublishOutcome> {
+    if (publishId === TIKTOK_INIT_MARKER) throw initUnrecorded();
     if (!PUBLISH_ID.test(publishId)) throw resumeRefused(publishId);
     const status = await this.#post(
       TIKTOK_PATHS.statusFetch,

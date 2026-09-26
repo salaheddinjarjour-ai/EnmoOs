@@ -52,6 +52,14 @@ export const PublishInit = z.looseObject({ publish_id: z.string().min(1) });
 /** A publish_id as TikTok hands them out ("v_pub_url~v2.123…", "p_pub_url~v2.123…"). */
 export const PUBLISH_ID = /^[\w.~-]{1,200}$/;
 
+/**
+ * PublishJob.containerId while an init is out and its publish_id not yet recorded. A worker that
+ * dies in that window leaves it behind, and a resume that finds it stops (UNCONFIRMED) rather than
+ * initialise a second post; a person checks the creator's profile and retries, which clears it
+ * (withoutPostingMarker). Never a publish_id: ":" is outside PUBLISH_ID.
+ */
+export const TIKTOK_INIT_MARKER = "TIKTOK:init-sent";
+
 export const TIKTOK_POST_STATUSES = [
   "PROCESSING_UPLOAD",
   "PROCESSING_DOWNLOAD",

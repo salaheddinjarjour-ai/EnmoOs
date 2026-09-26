@@ -1,5 +1,6 @@
 import {
   PublishError,
+  TIKTOK_INIT_MARKER,
   TikTokPublisher,
   createPublisher,
   type DecryptedAccount,
@@ -153,7 +154,8 @@ describe("TikTok video", () => {
       },
       source_info: { source: "PULL_FROM_URL", video_url: video.url },
     });
-    expect(saved).toEqual([post!.publishId]);
+    // The init marker first, then TikTok's publish_id in its place the moment the init answers.
+    expect(saved).toEqual([TIKTOK_INIT_MARKER, post!.publishId]);
     expect(tiktok.calls.slice(2).map((call) => call.body)).toEqual([
       { publish_id: post!.publishId },
       { publish_id: post!.publishId },
