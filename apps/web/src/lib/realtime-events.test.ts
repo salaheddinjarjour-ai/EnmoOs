@@ -127,9 +127,9 @@ describe("effectsOf", () => {
   });
 
   it("refreshes only the score series when scores move", () => {
-    expect(effectsOf({ type: "scores.updated", payload: { clientId: "cl1", variants: 40 } })).toEqual(
-      [{ kind: "invalidate", queryKey: queryKeys.dashboard.growths() }],
-    );
+    expect(
+      effectsOf({ type: "scores.updated", payload: { clientId: "cl1", variants: 40 } }),
+    ).toEqual([{ kind: "invalidate", queryKey: queryKeys.dashboard.growths() }]);
   });
 
   it("stores budget snapshots, raises alerts and resyncs", () => {

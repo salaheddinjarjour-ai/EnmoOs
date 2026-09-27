@@ -77,9 +77,7 @@ export function conditionLabel(
  * never sets what it is about and so never applies it.
  */
 export type LearningStanding =
-  | { kind: "applied" }
-  | { kind: "waiting" }
-  | { kind: "team"; note: string };
+  { kind: "applied" } | { kind: "waiting" } | { kind: "team"; note: string };
 
 export function learningStanding(
   learning: Pick<LearningDto, "applied" | "metric">,
