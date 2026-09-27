@@ -230,7 +230,7 @@ function fromFrames(source: PayloadSource): PreparedPayload {
  * A video variant's assembled video. The NoopAssembler's is its first clip as the provider made
  * it, so its kind and type are that take's (a still stays a still, which a reel refuses) and so is
  * its length (the first scene's, not the script's: the platform's minimum applies to it); the
- * FfmpegAssembler's is always an MP4 of every scene.
+ * FfmpegAssembler's and the RemotionAssembler's are always an MP4 of every scene.
  */
 function videoMedia(
   source: PayloadSource,
@@ -257,7 +257,7 @@ function videoMedia(
   const size = FORMAT_PIXELS.VERTICAL_9_16;
   // StoredVariantVideo.durationSec is what the assembler put out: the first clip alone for Noop.
   const durationSec = video.durationSec > 0 ? video.durationSec : undefined;
-  const mimeType = video.assembler === "ffmpeg" ? "video/mp4" : firstClip?.mimeType;
+  const mimeType = video.assembler === "noop" ? firstClip?.mimeType : "video/mp4";
   const coverUrl =
     video.posterUrl && video.posterUrl !== video.url
       ? absolute(video.posterUrl, source.publicBaseUrl)

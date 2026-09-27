@@ -9,6 +9,7 @@ import {
   MetaPublisher,
   NoopAssembler,
   FfmpegAssembler,
+  RemotionAssembler,
   TIKTOK_API_DEFAULT_BASE_URL,
   TIKTOK_AUTH_DEFAULT_BASE_URL,
   TikTokOAuthProvider,
@@ -172,6 +173,32 @@ describe("createDeps video assembly", () => {
     const ffmpeg = track(depsFor({ FFMPEG_PATH: "/usr/bin/ffmpeg" })).videoAssembler;
     expect(ffmpeg).toBeInstanceOf(FfmpegAssembler);
     expect(ffmpeg.name).toBe("ffmpeg");
+  });
+
+  it("renders with Remotion only when VIDEO_ASSEMBLER=remotion, with its REMOTION_* settings", () => {
+    const remotion = track(
+      depsFor({
+        VIDEO_ASSEMBLER: "remotion",
+        FFMPEG_PATH: "/usr/bin/ffmpeg",
+        REMOTION_BROWSER_EXECUTABLE: "/opt/chrome/headless_shell",
+        REMOTION_CONCURRENCY: "2",
+        REMOTION_TIMEOUT_MS: "90000",
+      }),
+    ).videoAssembler;
+    expect(remotion).toBeInstanceOf(RemotionAssembler);
+    expect(remotion.name).toBe("remotion");
+    expect((remotion as RemotionAssembler).options).toMatchObject({
+      browserExecutable: "/opt/chrome/headless_shell",
+      concurrency: 2,
+      timeoutMs: 90_000,
+      licenseKey: null,
+    });
+    expect(
+      track(depsFor({ VIDEO_ASSEMBLER: "noop", FFMPEG_PATH: "/usr/bin/ffmpeg" })).videoAssembler,
+    ).toBeInstanceOf(NoopAssembler);
+    expect(
+      track(depsFor({ VIDEO_ASSEMBLER: "ffmpeg", FFMPEG_PATH: "/usr/bin/ffmpeg" })).videoAssembler,
+    ).toBeInstanceOf(FfmpegAssembler);
   });
 
   it("takes an assembler override for tests", () => {

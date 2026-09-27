@@ -405,6 +405,54 @@ describe("loadConfig", () => {
     );
   });
 
+  it("picks the video engine with VIDEO_ASSEMBLER, auto by default, and bounds Remotion's renders", () => {
+    const defaults = loadConfig({ NODE_ENV: "test" });
+    expect(defaults).toMatchObject({
+      VIDEO_ASSEMBLER: "auto",
+      REMOTION_CONCURRENCY: 1,
+      REMOTION_TIMEOUT_MS: 180_000,
+    });
+    expect(defaults.REMOTION_BROWSER_EXECUTABLE).toBeUndefined();
+    expect(defaults.REMOTION_LICENSE_KEY).toBeUndefined();
+    const remotion = loadConfig({
+      NODE_ENV: "test",
+      VIDEO_ASSEMBLER: "remotion",
+      REMOTION_BROWSER_EXECUTABLE: "/opt/chrome/headless_shell",
+      REMOTION_CONCURRENCY: "4",
+      REMOTION_TIMEOUT_MS: "600000",
+      REMOTION_LICENSE_KEY: "rm-key",
+    });
+    expect(remotion).toMatchObject({
+      VIDEO_ASSEMBLER: "remotion",
+      REMOTION_BROWSER_EXECUTABLE: "/opt/chrome/headless_shell",
+      REMOTION_CONCURRENCY: 4,
+      REMOTION_TIMEOUT_MS: 600_000,
+      REMOTION_LICENSE_KEY: "rm-key",
+    });
+    for (const choice of ["auto", "noop", "remotion"]) {
+      expect(loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: choice }).VIDEO_ASSEMBLER).toBe(
+        choice,
+      );
+    }
+    expect(
+      loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: "ffmpeg", FFMPEG_PATH: "/usr/bin/ffmpeg" })
+        .VIDEO_ASSEMBLER,
+    ).toBe("ffmpeg");
+    expect(() => loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: "ffmpeg" })).toThrow(
+      "VIDEO_ASSEMBLER=ffmpeg requires FFMPEG_PATH",
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: "gstreamer" })).toThrow(
+      /VIDEO_ASSEMBLER/,
+    );
+    for (const [key, value] of [
+      ["REMOTION_CONCURRENCY", "0"],
+      ["REMOTION_CONCURRENCY", "17"],
+      ["REMOTION_TIMEOUT_MS", "9999"],
+    ] as const) {
+      expect(() => loadConfig({ NODE_ENV: "test", [key]: value })).toThrow(new RegExp(key));
+    }
+  });
+
   it("assembles video with ffmpeg only when FFMPEG_PATH is set, and cuts frames at JPEG quality 90", () => {
     const defaults = loadConfig({ NODE_ENV: "test" });
     expect(defaults.FFMPEG_PATH).toBeUndefined();

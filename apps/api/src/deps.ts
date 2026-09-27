@@ -70,8 +70,9 @@ export interface Deps {
   /** STORAGE_DRIVER's file store (local disk served at /files/*, or R2). */
   readonly storage: Storage;
   /**
-   * Joins a video variant's scene clips (DESIGN §F "Adapter formats"): FfmpegAssembler when
-   * FFMPEG_PATH is set, else the NoopAssembler (first clip, overlays kept as metadata).
+   * Joins a video variant's scene clips (DESIGN §F "Adapter formats"), as VIDEO_ASSEMBLER says:
+   * by default FfmpegAssembler when FFMPEG_PATH is set, else the NoopAssembler (first clip,
+   * overlays kept as metadata); RemotionAssembler (the animated EnmoReel) when chosen.
    */
   readonly videoAssembler: VideoAssembler;
   /**
@@ -184,7 +185,16 @@ export function tiktokConfigFrom(config: Config): TikTokConfig {
 
 /** Everything createVideoAssembler needs, taken from the config. */
 export function videoAssemblerConfigFrom(config: Config): VideoAssemblerConfig {
-  return { ffmpegPath: config.FFMPEG_PATH ?? null };
+  return {
+    assembler: config.VIDEO_ASSEMBLER,
+    ffmpegPath: config.FFMPEG_PATH ?? null,
+    remotion: {
+      browserExecutable: config.REMOTION_BROWSER_EXECUTABLE ?? null,
+      concurrency: config.REMOTION_CONCURRENCY,
+      timeoutMs: config.REMOTION_TIMEOUT_MS,
+      licenseKey: config.REMOTION_LICENSE_KEY ?? null,
+    },
+  };
 }
 
 /** Everything createPublisher needs, taken from the config. */

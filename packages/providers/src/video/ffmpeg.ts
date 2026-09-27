@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { brandFontFile } from "../imaging/fonts";
-import { assertStorageKey } from "../storage/keys";
 import type { Storage } from "../storage/types";
 import {
   OUTPUT_POSTER,
@@ -14,6 +13,7 @@ import {
   type ScratchClip,
 } from "./ffmpeg-args";
 import { measureWithSharp, type TextMeasure } from "./ffmpeg-overlay";
+import { messageOf, readClipBytes, storageKeyOrRefuse } from "./sources";
 import {
   VideoAssemblyError,
   videoPosterKey,
@@ -50,8 +50,6 @@ export interface FfmpegAssemblerOptions {
 }
 
 export const FFMPEG_DEFAULT_TIMEOUT_MS = 10 * 60_000;
-/** A clip download that takes longer than this is abandoned (and retried later). */
-const CLIP_FETCH_TIMEOUT_MS = 60_000;
 /** The poster's JPEG quality, as the Adapter's frames. */
 const POSTER_JPEG_QUALITY = 90;
 /** How much of ffmpeg's stderr a failure quotes. */
@@ -117,46 +115,8 @@ export class FfmpegAssembler implements VideoAssembler {
     }
   }
 
-  async #clipBytes({ clip }: ScratchClip): Promise<Uint8Array> {
-    const scene = `the clip of scene ${clip.sceneIndex}`;
-    if (clip.storageKey) {
-      let stored;
-      try {
-        stored = await this.options.storage.get(clip.storageKey);
-      } catch (error) {
-        throw new VideoAssemblyError(`Could not read ${scene} from storage: ${messageOf(error)}`, {
-          retryable: true,
-          cause: error,
-        });
-      }
-      if (!stored) {
-        throw new VideoAssemblyError(
-          `${capitalise(scene)} (${clip.storageKey}) is not in storage`,
-          {
-            retryable: false,
-          },
-        );
-      }
-      return stored.body;
-    }
-    let response: Response;
-    try {
-      response = await this.options.fetch(clip.url!, {
-        signal: AbortSignal.timeout(CLIP_FETCH_TIMEOUT_MS),
-      });
-    } catch (error) {
-      throw new VideoAssemblyError(`Could not download ${scene}: ${messageOf(error)}`, {
-        retryable: true,
-        cause: error,
-      });
-    }
-    if (!response.ok) {
-      const status = response.status;
-      throw new VideoAssemblyError(`Downloading ${scene} answered ${status}`, {
-        retryable: status === 408 || status === 429 || status >= 500,
-      });
-    }
-    return new Uint8Array(await response.arrayBuffer());
+  #clipBytes({ clip }: ScratchClip): Promise<Uint8Array> {
+    return readClipBytes(clip, this.options);
   }
 
   #ffmpeg(args: readonly string[], cwd: string, doing: string): Promise<void> {
@@ -179,14 +139,6 @@ export class FfmpegAssembler implements VideoAssembler {
         cause: error,
       });
     }
-  }
-}
-
-function storageKeyOrRefuse(key: string): string {
-  try {
-    return assertStorageKey(key);
-  } catch (error) {
-    throw new VideoAssemblyError(messageOf(error), { retryable: false, cause: error });
   }
 }
 
@@ -297,12 +249,4 @@ function spawnFailure(run: FfmpegRun, error: unknown): VideoAssemblyError {
     retryable: true,
     cause: error,
   });
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

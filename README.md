@@ -361,7 +361,8 @@ native format, and TikTok publishes through its Content Posting API.
   silent AAC track and `+faststart`, burns the overlays in with `drawtext` in the brand's font
   files over a scrim, and writes a JPEG poster from the first frame. An assembly that fails for
   good is recorded on the variant, so the sweeper doesn't queue it again until the frames are
-  re-cut.
+  re-cut. `VIDEO_ASSEMBLER=remotion` swaps in the animated Remotion engine instead (see _Video
+  engines_).
 - **Revisions and approval.** A visual change request re-runs direct → adapt → qa, a copy edit
   re-cuts the frames, and Manager QA can send the layout back to the Adapter alone. Only
   variants whose plan changed are re-cut, as their next version. The approval content hash
@@ -404,15 +405,17 @@ native format, and TikTok publishes through its Content Posting API.
   fails the take at once. The whole pipeline passes with `VISUAL_PROVIDER=higgsfield` against the
   fake server (`phase5.higgsfield`), and a static test checks that nothing besides
   `visual/higgsfield.ts`, the one `case` in `visual/index.ts` and the configuration names it.
-- **Web.** The post drawer has a tab per platform, named like "Instagram 4:5", with a preview at
-  the native ratio built from the stored frames. A carousel shows in a viewer (arrows, keys, dots,
-  swipe, "n / N"). A video shows its assembled video, or its first clip with the overlay drawn by
-  CSS in the renderer's safe area and a "First clip only" chip. Each tab also shows its format,
-  publish state, live link with the DRY RUN tag, TikTok's SELF_ONLY and AI-generated rules, and
-  the caption counted against the platform's limit. Post cards show each platform's cut at its
-  ratio. The top bar adds Higgsfield, "First clip only" and "TikTok SELF_ONLY" badges. The Vault's
-  "Variants" chip lists the frames grouped under the master each was cut from. The accounts tab
-  has Connect TikTok and shows a TikTok account's SELF_ONLY state and token lifetimes.
+- **Web.** The post drawer has a tab per platform, named like "Instagram 4:5", with a preview at the
+  native ratio built from the stored frames. A carousel shows in a viewer (arrows, keys, dots,
+  swipe, "n / N"). A video shows its assembled video once the overlays are burned in; until then it
+  plays live as the `EnmoReel` in Remotion's Player (falling back to its first clip with the overlay
+  drawn by CSS in the renderer's safe area), with a "First clip only" chip while the noop assembler
+  runs. Each tab also shows its format, publish state, live link with the DRY RUN tag, TikTok's
+  SELF_ONLY and AI-generated rules, and the caption counted against the platform's limit. Post cards
+  show each platform's cut at its ratio. The top bar adds Higgsfield, "First clip only" (or "Motion
+  · Remotion") and "TikTok SELF_ONLY" badges. The Vault's "Variants" chip lists the frames grouped
+  under the master each was cut from. The accounts tab has Connect TikTok and shows a TikTok
+  account's SELF_ONLY state and token lifetimes.
 
 **Mocked, dry-run or not there yet (as of Phase 5).**
 
@@ -500,7 +503,8 @@ packages/
   shared/       @enmo/shared  zod enums + DTOs, RBAC matrix, approval-chain walk, status maps (no Node deps)
   db/           @enmo/db      Prisma 7 schema + migrations, createPrisma(), seed, test helpers
   agents/       @enmo/agents  agent runner, Anthropic + MockLlm clients, prompts, definitions, validators
-  providers/    @enmo/providers  visual providers (mock, Higgsfield), storage (local / R2), imaging; publishers, OAuth, metrics later
+  providers/    @enmo/providers  visual providers (mock, Higgsfield), storage (local / R2), imaging, video assemblers; publishers, OAuth, metrics later
+  motion/       @enmo/motion  the Remotion project: EnmoReel composition, its props (zod) and the pre-built bundle (build/)
 scripts/
   services.sh   local Postgres :54329 + Redis :63799 (up | down | status | env | createdb <name>)
   smoke-api.mjs boots the built API and checks /healthz, /readyz and a clean shutdown
@@ -580,6 +584,9 @@ pnpm --filter @enmo/api test:unit                  # no services needed
 pnpm --filter @enmo/api test:integration           # test/integration + test/e2e against enmo_test
 pnpm --filter @enmo/shared test
 pnpm --filter @enmo/web test                       # web unit tests (pure modules, e.g. safe redirects)
+pnpm --filter @enmo/motion test                    # the reel's props, frame maths and timeline
+REMOTION_BROWSER_EXECUTABLE=/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell \
+  pnpm --filter @enmo/providers test               # includes one real Remotion render
 pnpm --filter @enmo/db test                        # schema drift + seed, in enmo_test_dbpkg (needs services)
 
 pnpm --filter @enmo/web test:e2e                   # Playwright, all specs
@@ -605,7 +612,13 @@ pnpm format:check
   `phase4.self-publish` is the Phase 4 exit test. `phase5.three-platforms` is the Phase 5 exit
   test; `phase5.tiktok-live`, `phase5.higgsfield`, `phase5.video` and `phase5.adapter` cover
   TikTok's live flow against its fake, the Higgsfield swap, video assembly and the Adapter's
-  revisions.
+  revisions. `phase5.remotion` runs the Remotion engine through the pipeline with the renderer
+  mocked.
+- **Real renders.** The real-ffmpeg test runs only with `FFMPEG_PATH` set, and the real Remotion
+  render (`packages/providers/test/remotion-render.test.ts`: two stills into a 2 s MP4, measured
+  for size, frame rate, codec and length) only with `REMOTION_BROWSER_EXECUTABLE` set (or
+  `ENMO_REMOTION_SMOKE=1` to let Remotion fetch its own browser). Both are reported as skipped
+  otherwise.
 - **Playwright.** The config starts the API from source on port 4100 (tsx, embedded worker, mock
   LLM, dry-run publishing) against a fresh `enmo_e2e` database. It starts the web app on port 3100
   with `next build && next start`. Every run starts its own servers: if port 4100 or 3100 is
@@ -627,6 +640,54 @@ Redis 7 service containers, and the mock/dry-run environment above.
   database → `turbo test` → `turbo build` → `build:cf` → `smoke-api`.
 - `web-e2e` runs once `verify` passes. It installs Chromium and runs Playwright, and uploads the
   report if anything fails.
+
+## Video engines
+
+A reel or TikTok variant's scenes become one 9:16 video through the `VideoAssembler` that
+`VIDEO_ASSEMBLER` picks (DESIGN §F "Adapter formats"). Every engine hands back the same result, so
+publishing, the approval hash and the web preview don't depend on which one ran, and the top bar
+names the one in use.
+
+| Engine     | Picked when                                                           | What goes out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `noop`     | `auto` without `FFMPEG_PATH` (the default), or `VIDEO_ASSEMBLER=noop` | The first scene's clip as the provider rendered it; the overlays stay metadata the preview draws. Top bar: FIRST CLIP ONLY.                                                                                                                                                                                                                                                                                                                                                                                 |
+| `ffmpeg`   | `auto` with `FFMPEG_PATH` set, or `VIDEO_ASSEMBLER=ffmpeg`            | Every scene's clip joined at 30 fps and 1080×1920 (H.264 High, yuv420p, silent AAC), the overlays burned in with `drawtext` in the brand TTFs over a scrim, and a JPEG poster.                                                                                                                                                                                                                                                                                                                              |
+| `remotion` | `VIDEO_ASSEMBLER=remotion` only                                       | `@enmo/motion`'s `EnmoReel` composition rendered in a headless Chromium: every clip in scene order (stills with a slow Ken Burns push), crossfades on ENMO's ease, each overlay animated by its style (a headline slides up, body text fades in, a caption arrives word by word) inside the 9:16 safe zone, and the client's name on an end card when the reel stays within 90 s. H.264 CRF 20, yuv420p BT.709, 30 fps, 1080×1920, silent AAC, and a JPEG poster from frame 15. Top bar: MOTION · REMOTION. |
+
+**How the Remotion engine runs.**
+
+- `pnpm --filter @enmo/motion build` bundles the Remotion project once with `@remotion/bundler`
+  into `packages/motion/build` (gitignored). It is part of `turbo build`, so Render's
+  `build --filter=@enmo/api...` makes it too. The API renders from that static bundle; no webpack
+  runs per render.
+- For each render, `RemotionAssembler` (`packages/providers/src/video/remotion.ts`) copies the
+  scene clips from Storage (or their URLs) into a scratch directory, serves it on `127.0.0.1` for
+  the headless browser, opens one browser for `selectComposition`, `renderMedia` and
+  `renderStill`, uploads the MP4 and its poster, and removes the scratch directory. A process
+  renders one reel at a time and `REMOTION_TIMEOUT_MS` bounds each render. Bad input and media the
+  browser can't decode fail for good; a crashed browser or a timeout is retried.
+- The fonts are the committed TTFs in `packages/providers/fonts` (the bundle's public directory),
+  so a render fetches nothing from Google Fonts or anywhere else.
+- The web app plays the same `EnmoReel` live with `@remotion/player` in the post drawer's video
+  tab (a lazily loaded, client-only chunk), so the preview is the render. Until the Player loads,
+  or if it can't, the CSS overlay preview stands in. A video whose overlays are burned in plays as
+  the file that goes out.
+- Locally: `VIDEO_ASSEMBLER=remotion` and
+  `REMOTION_BROWSER_EXECUTABLE=/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell`,
+  or leave the executable unset and Remotion downloads Chrome Headless Shell on first use.
+
+**What it needs.** Remotion drives a Chromium, so a render takes roughly 1–2 GB of RAM and a few
+CPU seconds per second of video (here, the 2 s smoke render takes about 9 s, browser start
+included). Chrome Headless Shell also needs Chrome's shared libraries (libnss3 and friends) on the
+host. Render's free preview instance (512 MB) can't do that, so `render.preview.yaml` keeps the
+default engine; choose `remotion` on an instance with the memory, and a Docker image with Chrome's
+dependencies when the native runtime lacks them.
+
+**License.** Remotion is source-available, not MIT: it is free for individuals and for companies
+of up to 3 people, and a company beyond that needs a company license
+([remotion.dev/license](https://remotion.dev/license)). The web Player is covered by the same
+terms. With a license, set `REMOTION_LICENSE_KEY` so renders are reported as usage; without it
+nothing is sent to Remotion.
 
 ## Environment variables
 
@@ -685,19 +746,24 @@ combination stops the process at boot with a list of the problems, for example
 
 **Visuals**
 
-| Variable                   | Default                     | Purpose                                                                                                                                                                                                                      |
-| -------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VISUAL_PROVIDER`          | `mock`                      | `mock` (sharp-rendered branded placeholders) or `higgsfield`.                                                                                                                                                                |
-| `HIGGSFIELD_CREDENTIALS`   | none                        | The Higgsfield key as `<key id>:<key secret>`. `higgsfield` needs either this or both halves below, never both forms.                                                                                                        |
-| `HIGGSFIELD_KEY_ID`        | none                        | The key id, if you set the halves separately.                                                                                                                                                                                |
-| `HIGGSFIELD_KEY_SECRET`    | none                        | The key secret, if you set the halves separately.                                                                                                                                                                            |
-| `HIGGSFIELD_BASE_URL`      | `https://api.higgsfield.ai` | API base URL. Tests override it with a fake server.                                                                                                                                                                          |
-| `HIGGSFIELD_IMAGE_MODEL`   | none                        | Higgsfield model id for stills. `higgsfield` needs it: every post type has stills.                                                                                                                                           |
-| `HIGGSFIELD_VIDEO_MODEL`   | none                        | Higgsfield model id for video. Optional: without it, reel and TikTok shots are stills too.                                                                                                                                   |
-| `FFMPEG_PATH`              | none                        | The ffmpeg binary. With it, a video variant's scene clips are joined into one 9:16 MP4 with the overlays burned in. Without it, the NoopAssembler publishes the first clip and the overlays stay metadata the preview draws. |
-| `ADAPT_JPEG_QUALITY`       | `90`                        | JPEG quality (1–100) of the Adapter's platform frames.                                                                                                                                                                       |
-| `MAX_VISUAL_REGENERATIONS` | `2`                         | How many times (0–2) the Visual Director may regenerate a weak take of one shot, each as a new asset version, before it escalates. Lower it to save cost.                                                                    |
-| `RENDER_POLL_DELAY_MS`     | `3000`                      | Wait before the first `render.poll` after a submit (10–10000 ms). Later polls back off to 10 s. Tests shorten it.                                                                                                            |
+| Variable                      | Default                     | Purpose                                                                                                                                                                                                                      |
+| ----------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VISUAL_PROVIDER`             | `mock`                      | `mock` (sharp-rendered branded placeholders) or `higgsfield`.                                                                                                                                                                |
+| `HIGGSFIELD_CREDENTIALS`      | none                        | The Higgsfield key as `<key id>:<key secret>`. `higgsfield` needs either this or both halves below, never both forms.                                                                                                        |
+| `HIGGSFIELD_KEY_ID`           | none                        | The key id, if you set the halves separately.                                                                                                                                                                                |
+| `HIGGSFIELD_KEY_SECRET`       | none                        | The key secret, if you set the halves separately.                                                                                                                                                                            |
+| `HIGGSFIELD_BASE_URL`         | `https://api.higgsfield.ai` | API base URL. Tests override it with a fake server.                                                                                                                                                                          |
+| `HIGGSFIELD_IMAGE_MODEL`      | none                        | Higgsfield model id for stills. `higgsfield` needs it: every post type has stills.                                                                                                                                           |
+| `HIGGSFIELD_VIDEO_MODEL`      | none                        | Higgsfield model id for video. Optional: without it, reel and TikTok shots are stills too.                                                                                                                                   |
+| `FFMPEG_PATH`                 | none                        | The ffmpeg binary. With it, a video variant's scene clips are joined into one 9:16 MP4 with the overlays burned in. Without it, the NoopAssembler publishes the first clip and the overlays stay metadata the preview draws. |
+| `VIDEO_ASSEMBLER`             | `auto`                      | The video engine (see _Video engines_): `auto` (ffmpeg when `FFMPEG_PATH` is set, else noop), `noop`, `ffmpeg` (needs `FFMPEG_PATH`) or `remotion`.                                                                          |
+| `REMOTION_BROWSER_EXECUTABLE` | none                        | The Chromium or Chrome Headless Shell the Remotion engine drives. Unset, Remotion downloads its own Chrome Headless Shell on the first render.                                                                               |
+| `REMOTION_CONCURRENCY`        | `1`                         | Frames one Remotion render draws in parallel (1–16 browser tabs). A process renders one reel at a time whatever `MEDIA_CONCURRENCY` says.                                                                                    |
+| `REMOTION_TIMEOUT_MS`         | `180000`                    | How long one Remotion render may take (10000–3600000 ms), browser start and poster included; past it the render is cancelled and retried.                                                                                    |
+| `REMOTION_LICENSE_KEY`        | none                        | A Remotion company license key (remotion.dev/license). Set, each render is reported to Remotion as usage; unset, nothing is sent.                                                                                            |
+| `ADAPT_JPEG_QUALITY`          | `90`                        | JPEG quality (1–100) of the Adapter's platform frames.                                                                                                                                                                       |
+| `MAX_VISUAL_REGENERATIONS`    | `2`                         | How many times (0–2) the Visual Director may regenerate a weak take of one shot, each as a new asset version, before it escalates. Lower it to save cost.                                                                    |
+| `RENDER_POLL_DELAY_MS`        | `3000`                      | Wait before the first `render.poll` after a submit (10–10000 ms). Later polls back off to 10 s. Tests shorten it.                                                                                                            |
 
 **Storage**
 

@@ -11,6 +11,7 @@ import {
   PipelineAction,
   PublishMode,
   StorageDriver,
+  VideoAssemblerName,
   VisualProviderName,
 } from "@enmo/shared";
 import { z } from "zod";
@@ -210,6 +211,19 @@ const EnvSchema = z.object({
    * NoopAssembler keeps each video variant's first clip and the overlays stay metadata.
    */
   FFMPEG_PATH: z.string().trim().min(1).optional(),
+  /**
+   * The video engine: auto (ffmpeg when FFMPEG_PATH is set, else noop), noop, ffmpeg (needs
+   * FFMPEG_PATH) or remotion (@enmo/motion's animated EnmoReel, rendered in a headless Chromium).
+   */
+  VIDEO_ASSEMBLER: z.enum(["auto", ...VideoAssemblerName.options]).default("auto"),
+  /** The Chromium or Chrome Headless Shell Remotion drives; unset, Remotion downloads its own. */
+  REMOTION_BROWSER_EXECUTABLE: z.string().trim().min(1).optional(),
+  /** Frames one Remotion render draws in parallel (browser tabs). */
+  REMOTION_CONCURRENCY: int(1, 16).default(1),
+  /** How long one Remotion render may take before it is abandoned (and retried). */
+  REMOTION_TIMEOUT_MS: int(10_000, 3_600_000).default(180_000),
+  /** A Remotion company licence key (remotion.dev/license); renders are then reported to Remotion. */
+  REMOTION_LICENSE_KEY: secret.optional(),
   /** sharp's JPEG quality (1-100) for the Adapter's platform frames. */
   ADAPT_JPEG_QUALITY: int(1, 100).default(DEFAULT_ADAPT_JPEG_QUALITY),
   /**
@@ -413,6 +427,9 @@ function resolveConfig(env: Env) {
     problems.push(
       "VISUAL_PROVIDER=higgsfield requires HIGGSFIELD_IMAGE_MODEL: every post type needs still images (HIGGSFIELD_VIDEO_MODEL is optional)",
     );
+  }
+  if (env.VIDEO_ASSEMBLER === "ffmpeg" && !env.FFMPEG_PATH) {
+    problems.push("VIDEO_ASSEMBLER=ffmpeg requires FFMPEG_PATH (the ffmpeg binary)");
   }
   if (
     env.STORAGE_DRIVER === "r2" &&
