@@ -3,6 +3,8 @@ node_modules
 
 # build output
 dist
+# the Remotion bundle (pnpm --filter @enmo/motion build)
+packages/motion/build
 .next
 .open-next
 .turbo
