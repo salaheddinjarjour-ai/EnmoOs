@@ -61,3 +61,15 @@ The deploy branch has these commits, oldest first:
   - Deploy: `pnpm --filter @enmo/web exec wrangler deploy`
 - **Security.** Credentials stay in the Render and Cloudflare dashboards and are never committed. The preview admin should change the password they were given.
 - **GitHub Actions CI** has failed before any step runs since Phase 2, with no logs. That points to account billing or Actions minutes. The checks run locally instead.
+
+## Notion hub
+
+The shared project hub is the Notion page **ENMO OS**: https://app.notion.com/p/3e80a2913ee58192a34ecbbb514cf59d. It holds these databases:
+
+- Roadmap & status
+- Tasks
+- Decisions log
+- Known issues
+- Meeting notes
+
+Each time something lands, update the roadmap row, tick off Tasks, and add any new decision or known issue. Never put secrets in Notion.
