@@ -6,7 +6,20 @@ import { SyntheticMetrics } from "./synthetic";
 import { TikTokMetrics } from "./tiktok";
 import type { MetricsProvider } from "./types";
 
-export { MetaMetrics, type MetaMetricsOptions } from "./meta";
+export { MetricsError, isMetricsError, type MetricsErrorCode } from "./errors";
+export { HISTORY_MEDIA_MAX } from "./live";
+export {
+  FB_POST_FIELDS,
+  FB_POST_METRICS,
+  FB_REEL_METRICS,
+  IG_MEDIA_METRICS,
+  IG_STORY_METRICS,
+  MetaMetrics,
+  metaMetricsRead,
+  toMetaMetricsError,
+  type MetaMetricsOptions,
+  type MetaMetricsRead,
+} from "./meta";
 export {
   SYNTHETIC_BIAS,
   SyntheticMetrics,
@@ -15,7 +28,15 @@ export {
   syntheticOrganicRate,
   type SyntheticFactors,
 } from "./synthetic";
-export { TikTokMetrics, type TikTokMetricsOptions } from "./tiktok";
+export {
+  TIKTOK_VIDEO_FIELDS,
+  TIKTOK_VIDEO_LIST_MAX_COUNT,
+  TIKTOK_VIDEO_LIST_PATH,
+  TIKTOK_VIDEO_QUERY_PATH,
+  TikTokMetrics,
+  toTikTokMetricsError,
+  type TikTokMetricsOptions,
+} from "./tiktok";
 
 /** The platform app settings live metrics need (PublisherConfig satisfies it). */
 export interface MetricsConfig {

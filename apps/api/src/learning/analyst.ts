@@ -241,7 +241,27 @@ export async function runAnalyst(
   await captureDueMetrics(deps, client.id);
   const baselines = await refreshBaselines(deps, client.id);
   await rescoreClient(deps, client.id);
+  return analyzeWeek(deps, client, job.weekOf, baselines);
+}
 
+/** The client as the Analyst reads it. */
+export interface AnalystSubject {
+  id: string;
+  name: string;
+  timezone: string;
+}
+
+/**
+ * Steps 3–6 for one client and week, once its metrics, baselines and scores are current:
+ * `baselines` are the rows the scores were just measured against.
+ */
+export async function analyzeWeek(
+  deps: Deps,
+  client: AnalystSubject,
+  weekOf: string,
+  baselines: readonly AccountBaseline[],
+): Promise<AnalyzeClientResponse> {
+  const job: AnalystClientJob = { clientId: client.id, weekOf };
   const posts = await buildFeatureTable(deps, client, job.weekOf);
   const scored = postCountOf(posts);
   if (scored < ANALYST_LIMITS.minScoredPosts) {

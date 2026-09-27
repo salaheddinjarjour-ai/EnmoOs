@@ -1,11 +1,14 @@
-import type { DbClient, DbTransaction, LearningLog, Post } from "@enmo/db";
+import type { DbClient, DbTransaction, LearningLog, Post, Prisma } from "@enmo/db";
 import {
   LearningAppliesTo,
   LearningDirection,
   LearningMetric,
   STRATEGIST_LIMITS,
+  learningAppliesToBrief,
   platformNotesFor,
   strategyAngleFor,
+  type Brief,
+  type LearningScope,
   type StrategistInput,
   type StrategistLearning,
   type StrategistOutput,
@@ -16,27 +19,22 @@ import { parseStored } from "../lib/stored";
 import { runAgentFor } from "./agent-run";
 import { brandContextOf, isoDate, storedBrief } from "./context";
 import { EventBatch } from "./events";
+import { createAgentMessage, messageCreated } from "./messages";
 import { postUpdated } from "./post-status";
+import { refNumber } from "./progress";
 import { finish, succeed } from "./task-outcome";
 import { runContextOf, type TaskWithContext } from "./tasks";
 
 /*
  * The Strategist's `strategy` node (DESIGN §C "Strategist", §F "Applied learnings"): once per
  * campaign, before any Copywriter runs. Its input is the approved plan's posts, the client's
- * unapplied learnings (newest first) plus the few it applied most recently as context, the
- * Analyst's latest brief and the platform notes. Its output is stored on the task, the pillars on
- * the campaign, and each post's angle, hook, pillar, hook type and hook timing on the post, where
- * postContextOf hands them to the Copywriter. The learnings it acted on are marked applied in the
- * same transaction, so each insight surfaces as unapplied exactly once.
- *
- * Phase 6 unit U2 owns this file; Step A wired it as a working baseline so the default pipeline
- * runs end to end.
+ * unapplied learnings that bear on the brief (newest first) plus the few it applied most recently
+ * as context, the Analyst's latest brief and the platform notes. Its output is stored on the task,
+ * the pillars on the campaign, and each post's angle, hook, pillar, hook type and hook timing on the
+ * post, where postContextOf hands them to the Copywriter. The learnings it acted on are marked
+ * applied in the same transaction, so each insight surfaces as unapplied exactly once, and the
+ * Strategist signs a note in the thread saying which pillars it set and what it applied.
  */
-
-/** "p12" → 12, so posts reach the Strategist in plan order. */
-function refNumber(ref: string): number {
-  return Number(ref.replace(/^\D+/, "")) || 0;
-}
 
 function strategistPostOf(post: Post): StrategistPost {
   return {
@@ -66,27 +64,70 @@ export function strategistLearningOf(row: LearningLog): StrategistLearning {
   };
 }
 
-/** The unapplied learnings (newest first) and the most recently applied ones, as context. */
+/** The platforms and post types a brief covers, for matching learnings against it. */
+export function briefScope(brief: Pick<Brief, "platforms" | "postMix">): LearningScope {
+  return {
+    platforms: brief.platforms,
+    postTypes: [...new Set(brief.postMix.map((mix) => mix.type))],
+  };
+}
+
+/** Rows read per page while looking for learnings that bear on a brief. */
+const SCAN_PAGE = 100;
+
+/**
+ * The newest `limit` learnings matching `where` (in `orderBy` order) whose appliesTo overlaps
+ * `scope`; every match when there is no scope.
+ */
+async function newestMatching(
+  db: DbClient,
+  where: Prisma.LearningLogWhereInput,
+  orderBy: Prisma.LearningLogOrderByWithRelationInput[],
+  scope: LearningScope | null,
+  limit: number,
+): Promise<StrategistLearning[]> {
+  const found: StrategistLearning[] = [];
+  for (let skip = 0; found.length < limit; skip += SCAN_PAGE) {
+    const rows = await db.learningLog.findMany({ where, orderBy, skip, take: SCAN_PAGE });
+    for (const row of rows) {
+      const learning = strategistLearningOf(row);
+      if (scope && !learningAppliesToBrief(learning.appliesTo, scope)) continue;
+      found.push(learning);
+      if (found.length === limit) break;
+    }
+    if (rows.length < SCAN_PAGE) break;
+  }
+  return found;
+}
+
+/**
+ * The unapplied learnings (newest first, at most STRATEGIST_LIMITS.unappliedMax) and the most
+ * recently applied ones (at most recentlyAppliedMax), as context. With a `scope` (the brief's
+ * platforms and post types) only learnings that bear on it count; the rest wait for a campaign
+ * they do.
+ */
 export async function strategistLearnings(
   db: DbClient,
   clientId: string,
+  scope: LearningScope | null = null,
 ): Promise<StrategistInput["learnings"]> {
   const [unapplied, recentlyApplied] = await Promise.all([
-    db.learningLog.findMany({
-      where: { clientId, applied: false },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: STRATEGIST_LIMITS.unappliedMax,
-    }),
-    db.learningLog.findMany({
-      where: { clientId, applied: true },
-      orderBy: [{ appliedAt: "desc" }, { id: "desc" }],
-      take: STRATEGIST_LIMITS.recentlyAppliedMax,
-    }),
+    newestMatching(
+      db,
+      { clientId, applied: false },
+      [{ createdAt: "desc" }, { id: "desc" }],
+      scope,
+      STRATEGIST_LIMITS.unappliedMax,
+    ),
+    newestMatching(
+      db,
+      { clientId, applied: true },
+      [{ appliedAt: "desc" }, { id: "desc" }],
+      scope,
+      STRATEGIST_LIMITS.recentlyAppliedMax,
+    ),
   ]);
-  return {
-    unapplied: unapplied.map(strategistLearningOf),
-    recentlyApplied: recentlyApplied.map(strategistLearningOf),
-  };
+  return { unapplied, recentlyApplied };
 }
 
 /** The latest AnalystReport's brief for the Strategist; null before the client's first report. */
@@ -109,14 +150,14 @@ export async function runStrategy(deps: Deps, task: TaskWithContext): Promise<vo
     await deps.prisma.post.findMany({
       where: { campaignId: campaign.id, tasks: { some: { graphId: task.graphId } } },
     })
-  ).sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
+  ).sort((a, b) => refNumber(a.ref) - refNumber(b.ref) || a.ref.localeCompare(b.ref));
   if (posts.length === 0) throw new Error(`AgentTask ${task.id}'s plan has no posts`);
 
   const input: StrategistInput = {
     brief,
     brand: brandContextOf(client),
     posts: posts.map(strategistPostOf),
-    learnings: await strategistLearnings(deps.prisma, client.id),
+    learnings: await strategistLearnings(deps.prisma, client.id, briefScope(brief)),
     analystBrief: await latestAnalystBrief(deps.prisma, client.id),
     platformNotes: platformNotesFor(brief.platforms),
   };
@@ -125,6 +166,7 @@ export async function runStrategy(deps: Deps, task: TaskWithContext): Promise<vo
   const { output } = await runAgentFor(deps, "STRATEGIST.plan", input, runContextOf(task));
 
   const events = new EventBatch();
+  const threadId = campaign.thread?.id ?? null;
   const stored = await deps.prisma.$transaction(async (tx) => {
     if (!(await succeed(deps, tx, task.id, output))) return false;
     await tx.campaign.update({ where: { id: campaign.id }, data: { pillars: output.pillars } });
@@ -144,7 +186,17 @@ export async function runStrategy(deps: Deps, task: TaskWithContext): Promise<vo
       });
       postUpdated(events, updated);
     }
-    await markApplied(tx, deps.clock.now(), client.id, campaign.id, output);
+    const applied = await markApplied(tx, deps.clock.now(), client.id, campaign.id, output);
+    if (threadId) {
+      const note = await createAgentMessage(tx, {
+        threadId,
+        agent: "STRATEGIST",
+        kind: "TEXT",
+        content: strategyNote(input, output, applied),
+        payload: null,
+      });
+      messageCreated(events, note);
+    }
     return true;
   });
   if (stored) await finish(deps, task, events);
@@ -152,7 +204,8 @@ export async function runStrategy(deps: Deps, task: TaskWithContext): Promise<vo
 
 /**
  * The learnings the strategy acted on become applied in this campaign. Only still-unapplied rows of
- * this client change: a learning another campaign applied first keeps that campaign's mark.
+ * this client change: a learning another campaign applied first keeps that campaign's mark (and
+ * one an Analyst re-run replaced meanwhile is gone). Returns the ids this campaign applied.
  */
 async function markApplied(
   tx: DbTransaction,
@@ -160,11 +213,75 @@ async function markApplied(
   clientId: string,
   campaignId: string,
   output: StrategistOutput,
-): Promise<number> {
-  if (output.appliedLearningIds.length === 0) return 0;
-  const { count } = await tx.learningLog.updateMany({
-    where: { id: { in: output.appliedLearningIds }, clientId, applied: false },
+): Promise<Set<string>> {
+  const ids = [...new Set(output.appliedLearningIds)];
+  if (ids.length === 0) return new Set();
+  await tx.learningLog.updateMany({
+    where: { id: { in: ids }, clientId, applied: false },
     data: { applied: true, appliedAt: now, appliedInCampaignId: campaignId },
   });
-  return count;
+  const rows = await tx.learningLog.findMany({
+    where: { id: { in: ids }, appliedInCampaignId: campaignId },
+    select: { id: true },
+  });
+  return new Set(rows.map((row) => row.id));
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** The refs of the posts whose angles cite `learningId`, in plan order. */
+function citedOn(output: StrategistOutput, learningId: string): string[] {
+  return output.angles
+    .filter((angle) => angle.learningIds.includes(learningId))
+    .map((angle) => angle.postRef)
+    .sort((a, b) => refNumber(a) - refNumber(b));
+}
+
+/** "1s: p1, p2 · 1.6s: p3": when each video's hook lands, grouped by timing. */
+function hookTimings(output: StrategistOutput): string | null {
+  const byTiming = new Map<number, string[]>();
+  for (const angle of output.angles) {
+    if (angle.targetHookSec === null) continue;
+    byTiming.set(angle.targetHookSec, [...(byTiming.get(angle.targetHookSec) ?? []), angle.postRef]);
+  }
+  if (byTiming.size === 0) return null;
+  return [...byTiming]
+    .sort(([a], [b]) => a - b)
+    .map(
+      ([sec, refs]) => `${sec}s: ${refs.sort((a, b) => refNumber(a) - refNumber(b)).join(", ")}`,
+    )
+    .join(" · ");
+}
+
+/** The Strategist's note to the thread: the pillars, and which learnings shaped which posts. */
+export function strategyNote(
+  input: StrategistInput,
+  output: StrategistOutput,
+  applied: ReadonlySet<string>,
+): string {
+  const lines = [
+    `Strategy set for ${plural(input.posts.length, "post")}: ${plural(output.pillars.length, "pillar")} (${output.pillars.map((pillar) => pillar.name).join(", ")}).`,
+  ];
+  const fresh = input.learnings.unapplied.filter((learning) => applied.has(learning.id));
+  if (fresh.length > 0) {
+    lines.push(`Applied ${plural(fresh.length, "new learning")} from the Analyst:`);
+    for (const learning of fresh) {
+      lines.push(
+        `- ${learning.takeaway} (measured ${learning.computedLift.toFixed(1)}×) → ${citedOn(output, learning.id).join(", ")}`,
+      );
+    }
+  } else {
+    lines.push("No new learnings bear on this brief yet.");
+  }
+  const held = input.learnings.recentlyApplied.filter(
+    (learning) => citedOn(output, learning.id).length > 0,
+  );
+  if (held.length > 0) {
+    lines.push(
+      `Still following: ${held.map((learning) => learning.takeaway.replace(/\.$/, "")).join("; ")}.`,
+    );
+  }
+  const timings = hookTimings(output);
+  if (timings) lines.push(`Video hooks land at ${timings}.`);
+  return lines.join("\n");
 }

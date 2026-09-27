@@ -1,0 +1,96 @@
+import type { AccountStatus } from "@enmo/db";
+import type { DecryptedAccount } from "@enmo/providers";
+import { PLATFORM_LABEL, type Platform } from "@enmo/shared";
+import type { Deps } from "../deps";
+import { EventBatch } from "../orchestrator/events";
+import { accountAlert } from "../publishing/context";
+import { decryptAccount } from "../publishing/guards";
+import { renewTikTokToken } from "../publishing/tiktok-tokens";
+
+/*
+ * The account a live metrics read goes through (DESIGN §F "Metrics"), and the account-expiry path
+ * a refused token takes, as publishing's (Phase 4/5): a TikTok access token is renewed when due
+ * before reading and once more, forced, when TikTok refuses it; any other refusal, or a TikTok
+ * refresh that can't renew it, leaves the account EXPIRED with a `token_expiring` alert. A token
+ * that no longer decrypts leaves it ERROR, as tick.tokens does. Nothing here throws for the account
+ * itself: a read without a usable account is simply not taken until someone reconnects it.
+ */
+
+/**
+ * The account decrypted for one read: null when it is gone, not ACTIVE, or its token can't be
+ * decrypted (which also marks it ERROR, with its alert).
+ */
+export async function metricsAccount(
+  deps: Deps,
+  accountId: string | null,
+  platform: Platform,
+): Promise<DecryptedAccount | null> {
+  if (!accountId) return null;
+  if (platform === "TIKTOK") {
+    try {
+      await renewTikTokToken(deps, accountId, { force: false });
+    } catch (error) {
+      // Best effort: the read goes out with the stored token, and a refusal renews it then.
+      deps.logger.warn({ err: error, socialAccountId: accountId }, "could not renew a TikTok token");
+    }
+  }
+  const row = await deps.prisma.socialAccount.findUnique({ where: { id: accountId } });
+  if (!row || row.status !== "ACTIVE") return null;
+  const account = decryptAccount(row, deps.tokenCipher);
+  if (!account) {
+    await deactivateAccount(deps, accountId, "ERROR", "its token can't be decrypted with the current key");
+  }
+  return account;
+}
+
+/**
+ * The platform refused the account's token on a metrics read. "retry" when a TikTok renewal got
+ * it a new token (or TikTok couldn't be asked, which leaves the account as it was); otherwise the
+ * account has left ACTIVE, with its alert.
+ */
+export async function refusedToken(
+  deps: Deps,
+  accountId: string,
+  platform: Platform,
+): Promise<"retry" | "deactivated"> {
+  if (platform === "TIKTOK") {
+    let renewal: Awaited<ReturnType<typeof renewTikTokToken>>;
+    try {
+      renewal = await renewTikTokToken(deps, accountId, { force: true });
+    } catch (error) {
+      deps.logger.warn(
+        { err: error, socialAccountId: accountId },
+        "could not renew a refused TikTok token; leaving the account as it is",
+      );
+      renewal = "unreachable";
+    }
+    if (renewal === "refreshed" || renewal === "unreachable") return "retry";
+    // The renewal expired the account itself, with its alert.
+    if (renewal === "deactivated") return "deactivated";
+  }
+  await deactivateAccount(deps, accountId, "EXPIRED", "its token was refused while reading post metrics");
+  return "deactivated";
+}
+
+/** Moves an ACTIVE account to `status` with a `token_expiring` alert; others are left alone. */
+async function deactivateAccount(
+  deps: Deps,
+  accountId: string,
+  status: Exclude<AccountStatus, "ACTIVE">,
+  reason: string,
+): Promise<void> {
+  const [account] = await deps.prisma.socialAccount.updateManyAndReturn({
+    where: { id: accountId, status: "ACTIVE" },
+    data: { status, lastCheckedAt: deps.clock.now() },
+    select: { id: true, clientId: true, handle: true, platform: true },
+  });
+  if (!account) return;
+  const label = `${PLATFORM_LABEL[account.platform]} account ${account.handle}`;
+  const events = new EventBatch();
+  accountAlert(
+    events,
+    account,
+    `${label} is ${status.toLowerCase()}: ${reason}. Reconnect it; nothing can publish through it until then.`,
+  );
+  await events.publish(deps);
+}
