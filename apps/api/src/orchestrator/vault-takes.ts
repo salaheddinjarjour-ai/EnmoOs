@@ -4,17 +4,19 @@ import type { Shot, VisualDirectInput } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueueVisualRegenerate } from "../jobs/queues";
 import type { RunAttempt } from "../jobs/types";
+import { afterCommit } from "./after-commit";
 import { runAgentFor, type RunContext } from "./agent-run";
 import {
   approvalCreated,
   approvalResolved,
   cancelOpenRounds,
+  lockReopenableRounds,
   openApprovalRound,
 } from "./approval-round";
 import { brandContextOf } from "./context";
 import { handOffFromEscalation, handOffFromInvalidInput } from "./escalation";
 import { EventBatch } from "./events";
-import { shareLockCampaign } from "./locks";
+import { lockPost, shareLockCampaign } from "./locks";
 import { FROZEN_POST_STATUSES, postUpdated, requireTransition } from "./post-status";
 import { reportProgress } from "./progress";
 import { cancelScheduledForPost } from "./publishing";
@@ -41,6 +43,9 @@ import {
   type TakeParams,
 } from "./takes";
 import type { TaskWithContext } from "./tasks";
+import { holdApprovalForReCut } from "./variant-approval";
+import { CURRENT_FRAME_WHERE } from "./variant-frames";
+import { requestReAdapt } from "./variants";
 
 /*
  * The Vault's regenerate (DESIGN §F, services/assets.ts): one QUEUED take waiting for direction
@@ -247,14 +252,30 @@ export async function regenerateVaultTake(
 /**
  * A take on trial the Visual Director accepted becomes its lineage's current take, and the post's
  * only current take of its scene or slide, and leaves its trial, so a review re-driven later (the
- * sweeper) finds nothing left to do. Outside a plan nothing
- * re-checks the post, so an open or approved round is reopened right away (the content hash
- * changed); there, a take that can no longer go up (a newer take of the shot went up meanwhile, or
- * the post was published) only leaves its trial and stays in the Vault.
+ * sweeper) finds nothing left to do. Outside a plan nothing re-checks the post: a post without
+ * platform frames has its open or approved round reopened right away (the content hash changed);
+ * one with frames cut from the replaced take has its approval held (no round covers frames of a
+ * take it no longer shows) and its re-cut queued, which opens the round once the new frames are
+ * ready (variants.ts reAdaptForPost). There, a take that can no longer go up (a newer take of the
+ * shot went up meanwhile, or the post was published) only leaves its trial and stays in the Vault.
  */
 export async function promoteVaultTake(deps: Deps, takeId: string): Promise<void> {
   const events = new EventBatch();
+  // Outside a plan no adapt task follows, so the post's variants are cut again from the new take.
+  let reCutPostId: string | null = null;
   const promoted = await deps.prisma.$transaction(async (tx) => {
+    const found = await tx.asset.findUnique({
+      where: { id: takeId },
+      select: { id: true, params: true, postId: true, post: { select: { campaignId: true } } },
+    });
+    if (!found) return null;
+    if (!takeParams(found).taskId && found.postId && found.post) {
+      // Campaign, rounds, then the post (locks.ts): a re-cut of the post writes its plan under the
+      // same locks, so it plans either from the take on show before this one or from this one.
+      await shareLockCampaign(tx, found.post.campaignId);
+      await lockReopenableRounds(tx, found.postId);
+      await lockPost(tx, found.postId);
+    }
     const take = await tx.asset.findUnique({
       where: { id: takeId },
       include: { post: { select: { status: true } } },
@@ -300,22 +321,30 @@ export async function promoteVaultTake(deps: Deps, takeId: string): Promise<void
     });
     for (const row of [...replaced, current]) assetUpdated(events, row);
     if (!params.taskId && take.postId) {
-      await reopenApproval(tx, take.postId, deps, events);
+      const framed = await tx.asset.count({
+        where: { postId: take.postId, ...CURRENT_FRAME_WHERE },
+      });
+      if (framed > 0) {
+        await holdApprovalForReCut(tx, deps, take.postId, "takeReplaced", events);
+        reCutPostId = take.postId;
+      } else {
+        await reopenApproval(tx, take.postId, deps, events);
+      }
     }
     return true;
   });
-  if (promoted) await events.publish(deps);
+  if (!promoted) return;
+  await afterCommit(deps, "announcing a promoted take", () => events.publish(deps));
+  if (reCutPostId) await requestReAdapt(deps, reCutPostId, "takeReplaced", `take-${takeId}`);
 }
 
+/** The post's open or approved round reopened on its new take (the caller holds the locks). */
 async function reopenApproval(
   tx: DbTransaction,
   postId: string,
   deps: Deps,
   events: EventBatch,
 ): Promise<void> {
-  const post = await tx.post.findUnique({ where: { id: postId }, select: { campaignId: true } });
-  if (!post) return;
-  await shareLockCampaign(tx, post.campaignId);
   const cancelled = await cancelOpenRounds(tx, postId, deps.clock.now());
   if (cancelled.length === 0) return;
   await cancelScheduledForPost(tx, events, postId, "takeReplaced");

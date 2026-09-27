@@ -82,3 +82,15 @@ export interface VisualProvider {
   /** Best effort; providers without cancellation leave it out. */
   cancel?(jobId: string): Promise<void>;
 }
+
+/**
+ * Whether a provider call failed in a way the same call can't get past (bad credentials, an
+ * unknown model, a request refused as malformed). Providers say so structurally, with
+ * `retryable: false` on the error (HiggsfieldError does), so the render loop can fail the take at
+ * once instead of spending every BullMQ attempt on it without knowing which provider it runs.
+ */
+export function isPermanentVisualError(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && "retryable" in error && error.retryable === false
+  );
+}

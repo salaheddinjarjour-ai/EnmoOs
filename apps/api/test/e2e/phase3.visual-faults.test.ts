@@ -34,6 +34,7 @@ import { testDb } from "../helpers/db";
 import { createAsset, createClient, createUser } from "../helpers/factories";
 import { seedCampaign, testCopy } from "../helpers/route-fixtures";
 import {
+  PHASE3_PIPELINE,
   seedProposedPlan,
   startHarness,
   type Harness,
@@ -180,7 +181,7 @@ function apiFor(h: Harness, cookie: string) {
 }
 
 async function start(options: HarnessOptions, type: "STATIC" | "REEL" = "STATIC") {
-  const h = (harness = await startHarness(options));
+  const h = (harness = await startHarness({ pipeline: PHASE3_PIPELINE, ...options }));
   const seeded = await seedProposedPlan(h, { postCount: 1, type });
   const api = apiFor(h, await sessionCookieFor(seeded.admin, { now: h.clock.now() }));
   await api<TaskGraphDto>("POST", `/v1/task-graphs/${seeded.graphId}/approve`, {});
@@ -515,7 +516,7 @@ describe("phase3: a Vault regenerate goes round the review loop", () => {
 
   it("sets a weak Vault take aside outside any plan, with an alert, after two regenerations", async () => {
     const llm = new WeakReviewsLlm();
-    const h = (harness = await startHarness({ llm }));
+    const h = (harness = await startHarness({ pipeline: PHASE3_PIPELINE, llm }));
     const db = testDb();
     const { post, v1, round, api } = await offPlanPost(h);
 
@@ -557,7 +558,7 @@ describe("phase3: a Vault regenerate goes round the review loop", () => {
   }, 60_000);
 
   it("keeps the newest accepted Vault take current outside any plan, sweep after sweep", async () => {
-    const h = (harness = await startHarness({}));
+    const h = (harness = await startHarness({ pipeline: PHASE3_PIPELINE }));
     const db = testDb();
     const { post, v1, api } = await offPlanPost(h);
     const isCurrent = (id: string) => async () =>
@@ -602,7 +603,10 @@ describe("phase3: a Vault regenerate goes round the review loop", () => {
   }, 60_000);
 
   it("leaves an accepted Vault take in the Vault when its post went out meanwhile", async () => {
-    const h = (harness = await startHarness({ env: { RENDER_POLL_DELAY_MS: "1500" } }));
+    const h = (harness = await startHarness({
+      pipeline: PHASE3_PIPELINE,
+      env: { RENDER_POLL_DELAY_MS: "1500" },
+    }));
     const db = testDb();
     const { post, v1, round, api } = await offPlanPost(h);
     const v2 = await api<{ id: string }>("POST", `/v1/assets/${v1.id}/regenerate`, {
@@ -714,6 +718,7 @@ describe("phase3: the Visual Director's contract failures", () => {
 
   it("fails a Vault take outside any plan the Visual Director can't review; the post keeps v1", async () => {
     const h = (harness = await startHarness({
+      pipeline: PHASE3_PIPELINE,
       env: { MOCK_LLM_FAULTS: "VISUAL_DIRECTOR.review:invalid*3" },
     }));
     const db = testDb();
@@ -742,6 +747,7 @@ describe("phase3: the Visual Director's contract failures", () => {
 
   it("fails a Vault take outside any plan whose direct keeps breaking its contract", async () => {
     const h = (harness = await startHarness({
+      pipeline: PHASE3_PIPELINE,
       env: { MOCK_LLM_FAULTS: "VISUAL_DIRECTOR.direct:invalid*3" },
     }));
     const db = testDb();

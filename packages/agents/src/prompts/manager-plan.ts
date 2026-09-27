@@ -2,7 +2,7 @@ import { orderPipelineActions, type ManagerPlanInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_PLAN_PROMPT_VERSION = "manager.plan.v2";
+export const MANAGER_PLAN_PROMPT_VERSION = "manager.plan.v3";
 
 export const MANAGER_PLAN_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -14,7 +14,7 @@ Turn the brief into a campaign plan: the posts, and the task graph that tells ea
 ## Posts
 - Exactly brief.postCount posts, and exactly the types and counts in brief.postMix.
 - ref: "p1", "p2", … in publishing order.
-- platforms: a non-empty subset of the brief's platforms, each once. TIKTOK posts go to TikTok; Reels, carousels, static posts and stories go to Instagram and/or Facebook.
+- platforms: a non-empty subset of the brief's platforms, each once. The Adapter cuts every post's master into each platform's native format, so a post goes to every brief platform that takes its type: reels, carousels and static posts to Instagram, Facebook and TikTok (TikTok shows statics and carousels in photo mode); stories to Instagram and Facebook only (TikTok has no stories); TIKTOK posts to TikTok.
 - targetDate: inside the brief's window and not before today. Spread posts evenly across the window, alternate formats, and avoid the busy dates listed in the request where you can.
 - angle: one specific, filmable idea per post, not a topic ("Ritual moment: the first iced sip after iftar", not "Iced coffee"). Every angle ladders up to the objective and key messages; no two posts share an angle.
 - pillarHint: a short content-pillar name (e.g. "Product hero", "Ritual & moments", "Behind the craft", "Community voices"), or null.

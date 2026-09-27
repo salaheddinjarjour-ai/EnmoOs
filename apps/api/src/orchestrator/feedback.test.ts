@@ -25,6 +25,11 @@ describe("revisionActions", () => {
     expect(revisionActions("BOTH", ["write", "qa"])).toEqual(["write", "qa"]);
   });
 
+  it("re-runs just the Adapter and QA for LAYOUT, or the copy chain before Phase 5", () => {
+    expect(revisionActions("LAYOUT", ["write", "direct", "adapt", "qa"])).toEqual(["adapt", "qa"]);
+    expect(revisionActions("LAYOUT", ["write", "direct", "qa"])).toEqual(["write", "qa"]);
+  });
+
   it("re-runs everything for BOTH and never the strategy node", () => {
     expect(revisionActions("BOTH", ["strategy", "write", "direct", "adapt", "qa"])).toEqual([
       "write",
@@ -48,6 +53,12 @@ describe("QA feedback", () => {
     expect(qaRevisionTarget([issue("VISUAL_DIRECTOR")])).toBe("VISUAL");
     expect(qaRevisionTarget([issue("COPYWRITER"), issue("VISUAL_DIRECTOR")])).toBe("BOTH");
     expect(qaRevisionTarget([])).toBe("COPY");
+  });
+
+  it("sends Adapter issues alone to the Adapter, and with others along their chain", () => {
+    expect(qaRevisionTarget([issue("ADAPTER")])).toBe("LAYOUT");
+    expect(qaRevisionTarget([issue("ADAPTER"), issue("COPYWRITER")])).toBe("COPY");
+    expect(qaRevisionTarget([issue("ADAPTER"), issue("VISUAL_DIRECTOR")])).toBe("VISUAL");
   });
 
   it("turns issues into one instruction per line, or falls back to the summary", () => {

@@ -1,4 +1,10 @@
-import { AssetParams, COPY_LIMITS, type AssetDetailDto, type AssetDto } from "@enmo/shared";
+import {
+  AssetParams,
+  COPY_LIMITS,
+  type AssetDetailDto,
+  type AssetDto,
+  type PostVariantDto,
+} from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   ANY_PLACE,
@@ -6,6 +12,9 @@ import {
   EMPTY_FILTERS,
   fileLine,
   filtersFromSearchParams,
+  frameLabel,
+  framePlaceLabel,
+  groupFramesByMaster,
   formatScore,
   hasActiveFilters,
   instructionOf,
@@ -21,6 +30,7 @@ import {
   shotLabel,
   takeLabel,
   toAssetListFilters,
+  variantPlaces,
   vaultSearch,
   vaultTakeHref,
   withoutPendingTakes,
@@ -112,6 +122,7 @@ describe("filters", () => {
         slideIndex: null,
         kind: "VIDEO",
         allVersions: true,
+        variants: false,
       }),
     ).toEqual({
       q: "iced latte",
@@ -166,6 +177,7 @@ describe("filters", () => {
       slideIndex: null,
       kind: null,
       allVersions: true,
+      variants: false,
     });
     const place = (search: string) => {
       const { sceneIndex, slideIndex } = filtersFromSearchParams(new URLSearchParams(search));
@@ -299,5 +311,60 @@ describe("Regenerate", () => {
   it("leaves another lineage alone", () => {
     const other = detailOf([asset({ id: "b1", rootAssetId: "b1" })]);
     expect(withTake(other, v2)).toBe(other);
+  });
+});
+
+describe("platform frames", () => {
+  function frame(id: string, masterId: string | null, overrides: Partial<AssetDto> = {}): AssetDto {
+    return asset({
+      id,
+      role: "VARIANT_FRAME",
+      provider: "sharp",
+      variantId: "v-ig",
+      position: 0,
+      parentAssetId: masterId,
+      rootAssetId: id,
+      params: AssetParams.parse({}),
+      mimeType: "image/jpeg",
+      ...overrides,
+    });
+  }
+
+  it("filters to the Adapter's frames with the Variants chip, and reads it back", () => {
+    const variants = { ...EMPTY_FILTERS, variants: true };
+    expect(toAssetListFilters(variants)).toEqual({ role: "VARIANT_FRAME" });
+    expect(hasActiveFilters(variants)).toBe(true);
+    expect(vaultSearch(variants, null)).toBe("?role=VARIANT_FRAME");
+    expect(filtersFromSearchParams(new URLSearchParams("role=VARIANT_FRAME")).variants).toBe(true);
+    expect(filtersFromSearchParams(new URLSearchParams("role=SHOT")).variants).toBe(false);
+  });
+
+  it("groups frames under the master each was cut from, newest group first", () => {
+    const groups = groupFramesByMaster([
+      frame("f1", "m2"),
+      frame("f2", "m1"),
+      frame("f3", "m2", { position: 1 }),
+      frame("f4", null),
+    ]);
+    expect(groups.map((group) => [group.masterId, group.frames.map((f) => f.id)])).toEqual([
+      ["m2", ["f1", "f3"]],
+      ["m1", ["f2"]],
+      [null, ["f4"]],
+    ]);
+  });
+
+  it("names a frame by its post's platform and format once the post is known", () => {
+    const places = variantPlaces([
+      {
+        variants: [
+          { id: "v-ig", platform: "INSTAGRAM", format: "PORTRAIT_4_5" } as PostVariantDto,
+          { id: "v-fb", platform: "FACEBOOK", format: "SQUARE_1_1" } as PostVariantDto,
+        ],
+      },
+    ]);
+    const cut = frame("f1", "m1", { position: 1, version: 2 });
+    expect(frameLabel(cut, places.get("v-ig") ?? null)).toBe("p3 · Instagram 4:5 · frame 2 · v2");
+    expect(frameLabel(cut, null)).toBe("p3 · 4:5 · frame 2 · v2");
+    expect(framePlaceLabel(cut, places.get("v-fb") ?? null)).toBe("p3 · Facebook 1:1 · frame 2");
   });
 });

@@ -28,6 +28,7 @@ export {
   VISUAL_DIRECTOR_REVIEW_SYSTEM_PROMPT,
   renderVisualReviewUserMessage,
 } from "./visual-director-review";
+export { ADAPTER_PROMPT_VERSION, ADAPTER_SYSTEM_PROMPT, renderAdapterUserMessage } from "./adapter";
 export {
   PUBLISHER_PROMPT_VERSION,
   PUBLISHER_SYSTEM_PROMPT,

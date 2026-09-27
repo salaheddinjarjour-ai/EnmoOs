@@ -4,6 +4,8 @@ import {
   createMetaOAuthProvider,
   createPublisher,
   createStorage,
+  createTikTokOAuthProvider,
+  createVideoAssembler,
   createVisualProvider,
   type MetaConfig,
   type MetaOAuthConfig,
@@ -12,6 +14,9 @@ import {
   type PublisherConfig,
   type Storage,
   type StorageConfig,
+  type TikTokConfig,
+  type VideoAssembler,
+  type VideoAssemblerConfig,
   type VisualProvider,
   type VisualProviderConfig,
 } from "@enmo/providers";
@@ -39,9 +44,10 @@ import { createRealtimePublisher, type RealtimePublisher } from "./realtime/publ
  */
 export type Publishers = Readonly<Record<Platform, Publisher>>;
 
-/** The OAuth providers behind /v1/oauth/{provider}/*; TikTok joins in Phase 5. */
+/** The OAuth providers behind /v1/oauth/{provider}/* (and tick.tokens' checks and refreshes). */
 export interface OAuthProviders {
   readonly meta: OAuthProvider;
+  readonly tiktok: OAuthProvider;
 }
 
 export interface Deps {
@@ -64,13 +70,18 @@ export interface Deps {
   /** STORAGE_DRIVER's file store (local disk served at /files/*, or R2). */
   readonly storage: Storage;
   /**
+   * Joins a video variant's scene clips (DESIGN §F "Adapter formats"): FfmpegAssembler when
+   * FFMPEG_PATH is set, else the NoopAssembler (first clip, overlays kept as metadata).
+   */
+  readonly videoAssembler: VideoAssembler;
+  /**
    * Outbound HTTP for providers and render downloads (DESIGN §F: all of it goes through an
    * injected fetch, so tests aim it at fakes). The global fetch unless overridden.
    */
   readonly fetch: typeof globalThis.fetch;
   /** Publishers by platform; construction does no I/O, so dry-run setups never touch a network. */
   readonly publishers: Publishers;
-  /** OAuth providers by name (their HTTP goes through `fetch` against the META_* base URLs). */
+  /** OAuth providers by name (their HTTP goes through `fetch` against the META_* / TIKTOK_* URLs). */
   readonly oauth: OAuthProviders;
   /** Releases what createDeps opened; injected overrides are left to their owner. */
   close(): Promise<void>;
@@ -79,7 +90,16 @@ export interface Deps {
 export interface DepsOverrides extends Partial<
   Pick<
     Deps,
-    "prisma" | "redis" | "clock" | "logger" | "llm" | "realtime" | "visual" | "storage" | "fetch"
+    | "prisma"
+    | "redis"
+    | "clock"
+    | "logger"
+    | "llm"
+    | "realtime"
+    | "visual"
+    | "storage"
+    | "fetch"
+    | "videoAssembler"
   >
 > {
   /** Replaces BULLMQ_PREFIX for this container's queues (and the workers started from it). */
@@ -150,9 +170,30 @@ export function metaConfigFrom(config: Config): MetaConfig {
   };
 }
 
+/** TIKTOK_*: shared by the publisher, OAuth and (Phase 6) metrics. */
+export function tiktokConfigFrom(config: Config): TikTokConfig {
+  return {
+    clientKey: config.TIKTOK_CLIENT_KEY ?? null,
+    clientSecret: config.TIKTOK_CLIENT_SECRET ?? null,
+    baseUrl: config.TIKTOK_BASE_URL,
+    authBaseUrl: config.TIKTOK_AUTH_URL,
+    redirectUri: config.TIKTOK_REDIRECT_URI,
+    audited: config.TIKTOK_APP_AUDITED,
+  };
+}
+
+/** Everything createVideoAssembler needs, taken from the config. */
+export function videoAssemblerConfigFrom(config: Config): VideoAssemblerConfig {
+  return { ffmpegPath: config.FFMPEG_PATH ?? null };
+}
+
 /** Everything createPublisher needs, taken from the config. */
 export function publisherConfigFrom(config: Config): PublisherConfig {
-  return { mode: config.PUBLISH_MODE, meta: metaConfigFrom(config) };
+  return {
+    mode: config.PUBLISH_MODE,
+    meta: metaConfigFrom(config),
+    tiktok: tiktokConfigFrom(config),
+  };
 }
 
 /** Everything createMetaOAuthProvider needs, taken from the config. */
@@ -189,8 +230,15 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     overrides.visual ?? createVisualProvider(visualProviderConfigFrom(config), { fetch });
   const storage = overrides.storage ?? createStorage(storageConfigFrom(config));
   const publishers = createPublishers(config, fetch, overrides.publishers);
+  const videoAssembler =
+    overrides.videoAssembler ??
+    createVideoAssembler(videoAssemblerConfigFrom(config), { storage, fetch });
   const oauth: OAuthProviders = Object.freeze({
     meta: overrides.oauth?.meta ?? createMetaOAuthProvider(metaOAuthConfigFrom(config), { fetch }),
+    tiktok:
+      overrides.oauth?.tiktok ??
+      // Token expiries count from the API's clock, which every expiry check reads.
+      createTikTokOAuthProvider(tiktokConfigFrom(config), { fetch, now: () => clock.now() }),
   });
   const queues = createJobQueues({
     redisUrl: config.REDIS_URL,
@@ -231,6 +279,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     realtime,
     visual,
     storage,
+    videoAssembler,
     fetch,
     publishers,
     oauth,

@@ -9,8 +9,13 @@ export * from "./imaging/fonts";
 export * from "./imaging/placeholder";
 export * from "./imaging/publish-frame";
 export * from "./imaging/review-image";
+export * from "./imaging/adapt";
+
+export * from "./video/types";
+export * from "./video/index";
 
 export * from "./meta/config";
+export * from "./tiktok/config";
 
 export * from "./publish/types";
 export * from "./publish/index";

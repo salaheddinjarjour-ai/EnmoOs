@@ -1,12 +1,16 @@
+export { validateAdapterOutput } from "./adapter";
 export {
   COPY_BANNED_SCAN_IGNORE,
   COPY_RULES,
   automatedCopyChecks,
   copyIssuesByRule,
   editedCopyIssues,
+  FIRST_TAKE_PATH,
+  firstClipIssues,
   publishLimitIssues,
   validateCopy,
   type CopyRule,
+  type FirstTake,
 } from "./copy";
 export { validateIntake } from "./intake";
 export { validatePlan } from "./plan";

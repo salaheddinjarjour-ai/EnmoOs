@@ -311,6 +311,35 @@ describe("MockLlm plan", () => {
     expect(estimatePlan(output).calls).toBe(24);
   });
 
+  it("puts each post on every brief platform that takes its type (Phase 5: one brief, three platforms)", async () => {
+    const input = planInput({
+      brief: brief({
+        platforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
+        postCount: 5,
+        postMix: [
+          { type: "REEL", count: 1 },
+          { type: "CAROUSEL", count: 1 },
+          { type: "STATIC", count: 1 },
+          { type: "STORY", count: 1 },
+          { type: "TIKTOK", count: 1 },
+        ],
+      }),
+    });
+    const { output } = await runAgent(managerPlan, input, {
+      llm: new MockLlm(),
+      ...recordingHooks(),
+    });
+    expect(output.posts.map((p) => [p.type, p.platforms])).toEqual([
+      ["REEL", ["INSTAGRAM", "FACEBOOK", "TIKTOK"]],
+      ["CAROUSEL", ["INSTAGRAM", "FACEBOOK", "TIKTOK"]],
+      ["STATIC", ["INSTAGRAM", "FACEBOOK", "TIKTOK"]],
+      // TikTok has no stories.
+      ["STORY", ["INSTAGRAM", "FACEBOOK"]],
+      ["TIKTOK", ["TIKTOK"]],
+    ]);
+    expect(validateTaskGraph(output, input.brief, input.enabledActions)).toEqual([]);
+  });
+
   it("dodges busy dates, quotes a change request verbatim and plans strategy when enabled", async () => {
     const changeRequest = "Move the reels   earlier —\nand keep Fridays free.";
     const input = planInput({
@@ -410,6 +439,8 @@ describe("MockLlm QA", () => {
       shotId: `s${i + 1}`,
       sceneIndex: null,
       slideIndex: slide.index,
+      kind: "IMAGE" as const,
+      durationSec: null,
       prompt: "A shot",
       url: null,
       reviewScore: 8,

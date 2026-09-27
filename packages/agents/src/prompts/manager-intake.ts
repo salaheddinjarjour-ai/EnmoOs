@@ -2,7 +2,7 @@ import { POST_COUNT_MAX, type ManagerIntakeInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v2";
+export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v3";
 
 export const MANAGER_INTAKE_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -15,7 +15,7 @@ Read the conversation and turn the team's request into a campaign brief the Arse
 - clientId: the id of a client on the roster, copied exactly. When the request says the campaign was started for a client, use that client.
 - platforms: only platforms enabled for that client, each listed once.
 - postCount: 1 to ${POST_COUNT_MAX} posts.
-- postMix: post types (REEL, TIKTOK, CAROUSEL, STATIC, STORY) with counts that add up to postCount exactly. TIKTOK posts are for TikTok; Reels, carousels, static posts and stories are for Instagram and Facebook.
+- postMix: post types (REEL, TIKTOK, CAROUSEL, STATIC, STORY) with counts that add up to postCount exactly. TIKTOK posts are made for TikTok; reels, carousels and static posts are cut for every platform (TikTok takes statics and carousels in photo mode); stories are for Instagram and Facebook only.
 - window: start and end dates (YYYY-MM-DD, inclusive). The start is today or later; the end is on or after the start.
 - title: short and evocative, "<Occasion or theme> — <Focus>", e.g. "Ramadan — Iced Line".
 - objective: one sentence on what the campaign must achieve.

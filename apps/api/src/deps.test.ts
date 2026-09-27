@@ -7,9 +7,16 @@ import {
   META_RUPLOAD_DEFAULT_BASE_URL,
   MetaOAuthProvider,
   MetaPublisher,
+  NoopAssembler,
+  FfmpegAssembler,
+  TIKTOK_API_DEFAULT_BASE_URL,
+  TIKTOK_AUTH_DEFAULT_BASE_URL,
+  TikTokOAuthProvider,
+  TikTokPublisher,
   type OAuthProvider,
   type Publisher,
   type Storage,
+  type VideoAssembler,
 } from "@enmo/providers";
 import type { Redis } from "ioredis";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,6 +26,7 @@ import {
   metaConfigFrom,
   metaOAuthConfigFrom,
   publisherConfigFrom,
+  tiktokConfigFrom,
   type Deps,
 } from "./deps";
 
@@ -33,6 +41,10 @@ function depsFor(env: EnvSource, overrides: Parameters<typeof createDeps>[1] = {
 }
 
 const META_APP = { META_APP_ID: "app-id", META_APP_SECRET: "app-secret" } as const;
+const TIKTOK_APP = {
+  TIKTOK_CLIENT_KEY: "client-key",
+  TIKTOK_CLIENT_SECRET: "client-secret",
+} as const;
 
 let opened: Deps[] = [];
 const track = (deps: Deps) => {
@@ -82,6 +94,40 @@ describe("the Meta configuration", () => {
   });
 });
 
+describe("the TikTok configuration", () => {
+  it("defaults to TikTok's hosts, a callback on this API and an unaudited app", () => {
+    const config = loadConfig({ NODE_ENV: "test", API_PUBLIC_URL: "https://api.enmo.test" });
+    expect(tiktokConfigFrom(config)).toEqual({
+      clientKey: null,
+      clientSecret: null,
+      baseUrl: TIKTOK_API_DEFAULT_BASE_URL,
+      authBaseUrl: TIKTOK_AUTH_DEFAULT_BASE_URL,
+      redirectUri: "https://api.enmo.test/v1/oauth/tiktok/callback",
+      audited: false,
+    });
+  });
+
+  it("aims TikTok's API and consent hosts at the configured base URLs", () => {
+    const config = loadConfig({
+      NODE_ENV: "test",
+      ...TIKTOK_APP,
+      TIKTOK_BASE_URL: "http://127.0.0.1:7101",
+      TIKTOK_AUTH_URL: "http://127.0.0.1:7102",
+      TIKTOK_REDIRECT_URI: "https://api.enmo.test/v1/oauth/tiktok/callback",
+      TIKTOK_APP_AUDITED: "true",
+    });
+    expect(tiktokConfigFrom(config)).toEqual({
+      clientKey: "client-key",
+      clientSecret: "client-secret",
+      baseUrl: "http://127.0.0.1:7101",
+      authBaseUrl: "http://127.0.0.1:7102",
+      redirectUri: "https://api.enmo.test/v1/oauth/tiktok/callback",
+      audited: true,
+    });
+    expect(publisherConfigFrom(config).tiktok).toEqual(tiktokConfigFrom(config));
+  });
+});
+
 describe("createDeps publishers and OAuth", () => {
   it("simulates every platform in dry-run", () => {
     const deps = track(depsFor({ ...META_APP }));
@@ -90,6 +136,7 @@ describe("createDeps publishers and OAuth", () => {
       expect(publisher.mode).toBe("dry-run");
     }
     expect(deps.oauth.meta).toBeInstanceOf(MetaOAuthProvider);
+    expect(deps.oauth.tiktok).toBeInstanceOf(TikTokOAuthProvider);
   });
 
   it("publishes live on Meta once PUBLISH_MODE=live has the app credentials", () => {
@@ -97,8 +144,15 @@ describe("createDeps publishers and OAuth", () => {
     expect(deps.publishers.INSTAGRAM).toBeInstanceOf(MetaPublisher);
     expect(deps.publishers.FACEBOOK).toBeInstanceOf(MetaPublisher);
     expect(deps.publishers.INSTAGRAM.mode).toBe("live");
-    // TikTok's publisher arrives in Phase 5.
+    // No TikTok app: TikTok stays a dry run.
     expect(deps.publishers.TIKTOK).toBeInstanceOf(DryRunPublisher);
+  });
+
+  it("publishes live on TikTok once PUBLISH_MODE=live has the TikTok app's credentials", () => {
+    const deps = track(depsFor({ PUBLISH_MODE: "live", ...TIKTOK_APP }));
+    expect(deps.publishers.TIKTOK).toBeInstanceOf(TikTokPublisher);
+    expect(deps.publishers.TIKTOK.mode).toBe("live");
+    expect(deps.publishers.INSTAGRAM).toBeInstanceOf(DryRunPublisher);
   });
 
   it("takes publisher and OAuth overrides for tests", () => {
@@ -108,5 +162,20 @@ describe("createDeps publishers and OAuth", () => {
     expect(deps.publishers.FACEBOOK).toBe(spy);
     expect(deps.publishers.INSTAGRAM).not.toBe(spy);
     expect(deps.oauth.meta).toBe(oauth);
+    expect(deps.oauth.tiktok).toBeInstanceOf(TikTokOAuthProvider);
+  });
+});
+
+describe("createDeps video assembly", () => {
+  it("keeps the first clip without ffmpeg, and assembles with it once FFMPEG_PATH is set", () => {
+    expect(track(depsFor({})).videoAssembler).toBeInstanceOf(NoopAssembler);
+    const ffmpeg = track(depsFor({ FFMPEG_PATH: "/usr/bin/ffmpeg" })).videoAssembler;
+    expect(ffmpeg).toBeInstanceOf(FfmpegAssembler);
+    expect(ffmpeg.name).toBe("ffmpeg");
+  });
+
+  it("takes an assembler override for tests", () => {
+    const assembler: VideoAssembler = new NoopAssembler();
+    expect(track(depsFor({}, { videoAssembler: assembler })).videoAssembler).toBe(assembler);
   });
 });

@@ -31,7 +31,8 @@ import {
  * The Vault (MASTER_PLAN §03): every generated take, versioned, searchable by prompt, campaign,
  * scene (or slide) and shot. The grid shows the current take of each shot (or every version),
  * newest first, and pages in as it scrolls; a take opens in the drawer with its lineage and
- * Regenerate. The address carries the applied filters and the open take (`?asset=`), so a view can
+ * Regenerate. The "Variants" chip swaps the takes for the Adapter's platform frames, grouped under
+ * the master each was cut from. The address carries the applied filters and the open take (`?asset=`), so a view can
  * be linked to.
  */
 
@@ -62,6 +63,7 @@ export function VaultScreen() {
 
   const assets: AssetDto[] = list.data?.pages.flatMap((page) => page.items) ?? [];
   const filtered = hasActiveFilters(applied);
+  const unit = applied.variants ? ["frame", "frames"] : ["take", "takes"];
   const settling = filters.q !== q || (list.isPlaceholderData && list.isFetching);
 
   return (
@@ -114,13 +116,13 @@ export function VaultScreen() {
           <p className="text-sm text-steel">
             {applied.q.trim() ? (
               <>
-                No take matches <span className="text-paper">“{applied.q.trim()}”</span>
+                No {unit[0]} matches <span className="text-paper">“{applied.q.trim()}”</span>
                 {Object.keys(toAssetListFilters({ ...applied, q: "" })).length > 0
                   ? " with these filters."
                   : "."}
               </>
             ) : (
-              "No takes match these filters."
+              `No ${unit[1]} match these filters.`
             )}
           </p>
           <Button variant="secondary" size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>
@@ -134,12 +136,13 @@ export function VaultScreen() {
         >
           <p className="mb-4 font-mono text-[11px] tracking-[0.16em] text-steel/80 uppercase">
             {assets.length}
-            {list.hasNextPage ? "+" : ""} {assets.length === 1 ? "take" : "takes"}
-            {applied.allVersions ? " · every version" : " · current takes"}
+            {list.hasNextPage ? "+" : ""} {assets.length === 1 ? unit[0] : unit[1]}
+            {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}
           </p>
           <AssetGrid
             assets={assets}
-            onOpen={(asset) => openTake(asset.id)}
+            frames={applied.variants}
+            onOpen={openTake}
             hasNextPage={list.hasNextPage}
             fetchingNextPage={list.isFetchingNextPage}
             onLoadMore={() => void list.fetchNextPage()}

@@ -106,9 +106,11 @@ describe("GET /v1/capabilities", () => {
     expect(response.json()).toEqual({
       llm: { provider: "mock", model: "mock" },
       visual: { provider: "mock" },
+      videoAssembly: "noop",
       publish: { mode: "dry-run" },
+      tiktok: { configured: false, audited: false },
       storage: { driver: "local" },
-      pipelineActions: ["write", "direct", "qa"],
+      pipelineActions: ["write", "direct", "adapt", "qa"],
       integrations: { anthropic: false, meta: false, tiktok: false, higgsfield: false, r2: false },
       dailyTokenCap: 2_000_000,
     });
@@ -120,6 +122,7 @@ describe("GET /v1/capabilities", () => {
       META_APP_ID: "meta-app-id-value",
       META_APP_SECRET: "meta-secret-value",
       TIKTOK_CLIENT_KEY: "tiktok-key-value",
+      TIKTOK_CLIENT_SECRET: "tiktok-secret-value",
     };
     const configured = await buildTestApp({
       env: {
@@ -141,8 +144,9 @@ describe("GET /v1/capabilities", () => {
       expect(response.json()).toMatchObject({
         llm: { provider: "mock" },
         pipelineActions: ["write", "qa"],
-        // TikTok needs both the client key and the secret.
-        integrations: { anthropic: true, meta: true, tiktok: false, higgsfield: true, r2: false },
+        // The config refuses half an app, so both TikTok credentials are set.
+        tiktok: { configured: true, audited: false },
+        integrations: { anthropic: true, meta: true, tiktok: true, higgsfield: true, r2: false },
         dailyTokenCap: 50_000,
       });
       for (const value of [...Object.values(secrets), "hf-key-id-value", "hf-key-secret-value"]) {

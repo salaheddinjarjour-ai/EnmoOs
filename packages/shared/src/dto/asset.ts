@@ -127,7 +127,8 @@ export const ASSET_PAGE_MAX = 100;
  * GET /v1/assets — newest first, keyset-paginated by id. `q` searches case-insensitively in the
  * prompt, the campaign name and the shot id; `sceneIndex` narrows to one script scene and
  * `slideIndex` to one carousel slide (both 0-based, as in the copy). Only current versions unless
- * `allVersions=true`.
+ * `allVersions=true`. The Visual Director's takes (role SHOT) unless `role` asks for the Adapter's
+ * platform frames (VARIANT_FRAME), which are cut from those takes rather than generated.
  */
 export const AssetListQuery = z.object({
   q: z.string().trim().max(ASSET_SEARCH_MAX_LENGTH).optional(),
@@ -137,6 +138,7 @@ export const AssetListQuery = z.object({
   sceneIndex: z.coerce.number().int().nonnegative().optional(),
   slideIndex: z.coerce.number().int().nonnegative().optional(),
   kind: AssetKind.optional(),
+  role: AssetRole.optional(),
   allVersions: z.stringbool().default(false),
   cursor: Id.optional(),
   limit: z.coerce.number().int().min(1).max(ASSET_PAGE_MAX).default(ASSET_PAGE_DEFAULT),

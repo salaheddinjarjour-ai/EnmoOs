@@ -1,3 +1,4 @@
+import { adaptRenderProcessor } from "./processors/adapt-render";
 import { managerIntakeProcessor } from "./processors/manager-intake";
 import { managerPlanProcessor } from "./processors/manager-plan";
 import { publishPollProcessor } from "./processors/publish-poll";
@@ -10,6 +11,8 @@ import { tickPruneProcessor } from "./processors/tick-prune";
 import { tickPublishProcessor } from "./processors/tick-publish";
 import { tickSweeperProcessor } from "./processors/tick-sweeper";
 import { tickTokensProcessor } from "./processors/tick-tokens";
+import { variantReAdaptProcessor } from "./processors/variant-readapt";
+import { videoAssembleProcessor } from "./processors/video-assemble";
 import { visualRegenerateProcessor } from "./processors/visual-regenerate";
 import { visualReviewProcessor } from "./processors/visual-review";
 import { JOB, QUEUE_NAMES, type QueueName } from "./queues";
@@ -35,11 +38,14 @@ export const processors: ProcessorRegistry = {
     [JOB.taskRun]: taskRunProcessor,
     [JOB.visualReview]: visualReviewProcessor,
     [JOB.visualRegenerate]: visualRegenerateProcessor,
+    [JOB.variantReAdapt]: variantReAdaptProcessor,
     [JOB.publisherSchedule]: publisherScheduleProcessor,
   },
   media: {
     [JOB.renderSubmit]: renderSubmitProcessor,
     [JOB.renderPoll]: renderPollProcessor,
+    [JOB.adaptRender]: adaptRenderProcessor,
+    [JOB.videoAssemble]: videoAssembleProcessor,
   },
   ops: {
     [JOB.publishRun]: publishRunProcessor,

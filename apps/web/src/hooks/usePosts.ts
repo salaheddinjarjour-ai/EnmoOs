@@ -4,7 +4,13 @@ import {
   type PostListQuery,
   type UpdatePostCopyRequest,
 } from "@enmo/shared";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { api, apiPath } from "../lib/api";
 import { queryKeys } from "./query-keys";
 
@@ -31,6 +37,25 @@ export function usePost(postId: string, { enabled = true }: { enabled?: boolean 
     queryKey: queryKeys.posts.detail(postId),
     queryFn: ({ signal }) => api(apiPath("posts", postId), { schema: PostDto, signal }),
     enabled,
+  });
+}
+
+/**
+ * Several posts by id (the Vault names the platform of each frame from its post's variants), as a
+ * map of the ones loaded so far; each shares usePost's cache entry.
+ */
+export function usePostsById(postIds: readonly string[]): ReadonlyMap<string, PostDto> {
+  return useQueries({
+    queries: [...new Set(postIds)].map((postId) => ({
+      queryKey: queryKeys.posts.detail(postId),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api(apiPath("posts", postId), { schema: PostDto, signal }),
+      staleTime: 30_000,
+    })),
+    combine: (results) =>
+      new Map(
+        results.flatMap((result) => (result.data ? [[result.data.id, result.data] as const] : [])),
+      ),
   });
 }
 

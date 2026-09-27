@@ -30,12 +30,20 @@ import {
   missingPublishScopes,
   oauthReturnPath,
   platformSupportsPostType,
-  platformVariantFormat,
   publishedCaption,
   publishedTextFit,
   variantTextOf,
   slotHourBucket,
   variantNeedsCrop,
+  FORMAT_PIXELS,
+  TIKTOK_SCOPES,
+  TIKTOK_TOKEN_RULES,
+  VARIANT_FORMAT_ASPECT_RATIO,
+  VariantFormat,
+  pixelSizeFor,
+  tiktokPrivacyLevel,
+  tiktokTokenDueForRefresh,
+  variantFormat,
 } from "../src";
 
 const now = "2026-10-06T08:00:00.000Z";
@@ -55,12 +63,12 @@ function queryOf(path: string): Record<string, string> {
   );
 }
 
-describe("platformVariantFormat", () => {
+describe("variantFormat", () => {
   it("follows the DESIGN §F adapter format table", () => {
     const table = Object.fromEntries(
       PostType.options.map((type) => [
         type,
-        Platform.options.map((platform) => platformVariantFormat(type, platform)),
+        Platform.options.map((platform) => variantFormat(type, platform)),
       ]),
     );
     // Columns: Instagram, Facebook, TikTok.
@@ -73,6 +81,18 @@ describe("platformVariantFormat", () => {
     });
     expect(platformSupportsPostType("TIKTOK", "STORY")).toBe(false);
     expect(platformSupportsPostType("FACEBOOK", "STORY")).toBe(true);
+  });
+
+  it("sizes every format 1080 wide, cut from the 1080×1920 master", () => {
+    expect(FORMAT_PIXELS).toEqual({
+      VERTICAL_9_16: { width: 1080, height: 1920 },
+      PORTRAIT_4_5: { width: 1080, height: 1350 },
+      SQUARE_1_1: { width: 1080, height: 1080 },
+    });
+    for (const format of VariantFormat.options) {
+      expect(FORMAT_PIXELS[format]).toEqual(pixelSizeFor(VARIANT_FORMAT_ASPECT_RATIO[format]));
+    }
+    expect(Object.isFrozen(FORMAT_PIXELS.SQUARE_1_1)).toBe(true);
   });
 
   it("flags the feed frames the Adapter crops from the master", () => {
@@ -94,6 +114,56 @@ describe("publishing limits", () => {
       postsPer24h: 100,
     });
     expect(Object.isFrozen(PLATFORM_LIMITS.FACEBOOK)).toBe(true);
+  });
+
+  it("keeps TikTok's Content Posting API rules", () => {
+    expect(PLATFORM_LIMITS.TIKTOK).toMatchObject({
+      captionMaxChars: 2200,
+      photoTitleMaxChars: 90,
+      carouselMinItems: 1,
+      carouselMaxItems: 35,
+      carouselVideos: false,
+      videoMinSec: 3,
+      videoMaxSecPerAccount: true,
+      storyVideoMaxSec: null,
+      imageMimeTypes: ["image/jpeg", "image/webp"],
+      aiGeneratedDisclosure: true,
+      pullFromVerifiedUrlOnly: true,
+    });
+    for (const platform of ["INSTAGRAM", "FACEBOOK"] as const) {
+      expect(PLATFORM_LIMITS[platform]).toMatchObject({
+        photoTitleMaxChars: null,
+        videoMaxSecPerAccount: false,
+        aiGeneratedDisclosure: false,
+        pullFromVerifiedUrlOnly: false,
+      });
+    }
+  });
+
+  it("asks TikTok for the profile, direct posting and uploads, and refreshes 2h before expiry", () => {
+    expect(TIKTOK_SCOPES).toEqual(["user.info.basic", "video.publish", "video.upload"]);
+    expect(missingPublishScopes("TIKTOK", [...TIKTOK_SCOPES])).toEqual([]);
+    expect(TIKTOK_TOKEN_RULES).toEqual({
+      accessTokenTtlSec: 86_400,
+      refreshTokenTtlSec: 365 * 86_400,
+      refreshWithinSec: 7_200,
+    });
+    const now = new Date("2026-10-06T08:00:00Z");
+    const inHours = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
+    expect(tiktokTokenDueForRefresh(inHours(3), now)).toBe(false);
+    expect(tiktokTokenDueForRefresh(inHours(2), now)).toBe(true);
+    expect(tiktokTokenDueForRefresh(inHours(-1), now)).toBe(true);
+    expect(tiktokTokenDueForRefresh(null, now)).toBe(false);
+  });
+
+  it("posts SELF_ONLY until TikTok audits the app, then public when the creator offers it", () => {
+    const all = ["FOLLOWER_OF_CREATOR", "PUBLIC_TO_EVERYONE", "SELF_ONLY"] as const;
+    expect(tiktokPrivacyLevel(false, all)).toBe("SELF_ONLY");
+    expect(tiktokPrivacyLevel(true, all)).toBe("PUBLIC_TO_EVERYONE");
+    expect(tiktokPrivacyLevel(true, ["FOLLOWER_OF_CREATOR", "SELF_ONLY"])).toBe(
+      "FOLLOWER_OF_CREATOR",
+    );
+    expect(tiktokPrivacyLevel(true, [])).toBe("SELF_ONLY");
   });
 
   it("composes the published caption with each hashtag once", () => {

@@ -1,20 +1,23 @@
-import type { AssetDto, AssetReview } from "@enmo/shared";
+import { VariantFrameParams, type AssetDto, type AssetReview } from "@enmo/shared";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { formatDateTime } from "@/components/ui/time";
 import { isRendering } from "./media";
-import { fileLine, formatScore, ORIGIN_LABEL, providerLabel } from "./vault-model";
+import { fileLine, formatScore, ORIGIN_LABEL, providerLabel, vaultTakeHref } from "./vault-model";
 
 /*
  * Everything the drawer knows about one version: the prompt and negative prompt in mono (they are
  * what the provider read), the camera note, where it came from, the Visual Director's review, and
- * who made it with what.
+ * who made it with what. An Adapter frame instead says how it was cut: from which master, around
+ * which focus point and zoom, and the words set on it.
  */
 
 export function TakeDetails({ take }: { take: AssetDto }) {
   const { shot, origin, instruction } = take.params;
   const file = fileLine(take);
+  const cut = take.role === "VARIANT_FRAME" ? VariantFrameParams.safeParse(take.params) : null;
   return (
     <div className="flex flex-col gap-7">
       <Detail label="Prompt">
@@ -35,9 +38,21 @@ export function TakeDetails({ take }: { take: AssetDto }) {
         </Detail>
       ) : null}
 
-      <Detail label="Review">
-        <ReviewBlock take={take} review={take.review} />
-      </Detail>
+      {cut ? (
+        <Detail label="Cut">
+          {cut.success ? (
+            <CutBlock params={cut.data} />
+          ) : (
+            <p className="text-sm text-steel">
+              The Adapter&apos;s plan for this frame is unreadable.
+            </p>
+          )}
+        </Detail>
+      ) : (
+        <Detail label="Review">
+          <ReviewBlock take={take} review={take.review} />
+        </Detail>
+      )}
 
       {origin ? (
         <Detail label="Origin">
@@ -54,7 +69,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
         <Fact label="Provider">{providerLabel(take)}</Fact>
         <Fact label="File">{file ?? "Not rendered yet"}</Fact>
         <Fact label="Created by" mono={false}>
-          {take.createdBy?.name ?? "Visual Director"}
+          {take.createdBy?.name ?? (cut ? "Adapter" : "Visual Director")}
         </Fact>
         <Fact label="Created">
           <time dateTime={take.createdAt}>{formatDateTime(take.createdAt)}</time>
@@ -76,6 +91,37 @@ export function TakeDetails({ take }: { take: AssetDto }) {
         ) : null}
         <Fact label="Asset">{take.id}</Fact>
       </dl>
+    </div>
+  );
+}
+
+function CutBlock({ params }: { params: VariantFrameParams }) {
+  const { crop, overlay } = params;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-paper/90">
+        From{" "}
+        <Link
+          href={vaultTakeHref(params.sourceAssetId)}
+          className="underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+        >
+          its master take
+        </Link>
+        <span className="text-steel">
+          , centred on {Math.round(crop.focusX * 100)}% × {Math.round(crop.focusY * 100)}% at{" "}
+          {crop.zoom.toFixed(2)}× zoom.
+        </span>
+      </p>
+      {overlay ? (
+        <blockquote className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85">
+          {overlay.text}
+          <span className="mt-1 block font-mono text-[10px] tracking-[0.12em] text-steel uppercase">
+            {overlay.style} · {overlay.position} · {overlay.align} · scrim {overlay.scrim}
+          </span>
+        </blockquote>
+      ) : (
+        <p className="text-sm text-steel">A clean frame: no words set on it.</p>
+      )}
     </div>
   );
 }

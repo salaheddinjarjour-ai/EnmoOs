@@ -1,6 +1,6 @@
 "use client";
 
-import type { PostDto } from "@enmo/shared";
+import type { Platform, PostDto } from "@enmo/shared";
 import { useState } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
 import { Badge } from "@/components/ui/Badge";
@@ -13,11 +13,14 @@ import { PostDetailDrawer, type DrawerMode } from "./PostDetailDrawer";
 import { PostPreview } from "./PostPreview";
 import { PublishStatusList } from "./PublishStatus";
 import { StatusPill } from "./StatusPill";
+import { VariantStrip } from "./VariantTabs";
 
 /*
  * The atomic unit (MASTER_PLAN §04): 9:16 preview, caption excerpt, platform chips, status pill,
  * Approve / Edit / Request Changes, reused in chat, the approvals queue and the kanban. Once the
- * Publisher has it, the full card also shows each platform's publish state and live link.
+ * Publisher has it, the full card also shows each platform's publish state and live link, and once
+ * the Adapter has cut it, a small cut per platform at its native ratio (each opens the drawer on
+ * that platform's tab).
  *   full     chat and queue: everything, with the actions
  *   compact  kanban: small preview, ref, the caption's first lines and the format; opens the drawer
  *   thumb    batch views: just the frame and the ref
@@ -49,12 +52,21 @@ function roundLine(post: PostDto): string | null {
 export function PostCard({ post, variant = "full", onOpen, className }: PostCardProps) {
   const client = useClient(post.clientId);
   const palette = client.data?.visualStyle.palette;
-  const [drawer, setDrawer] = useState<DrawerMode | null>(null);
+  const [drawer, setDrawer] = useState<{ mode: DrawerMode; platform: Platform | null } | null>(
+    null,
+  );
 
-  const open = (mode: DrawerMode) => (onOpen ? onOpen(post, mode) : setDrawer(mode));
+  const open = (mode: DrawerMode, platform: Platform | null = null) =>
+    onOpen ? onOpen(post, mode) : setDrawer({ mode, platform });
   const drawerElement =
     drawer && !onOpen ? (
-      <PostDetailDrawer post={post} open initialMode={drawer} onClose={() => setDrawer(null)} />
+      <PostDetailDrawer
+        post={post}
+        open
+        initialMode={drawer.mode}
+        initialPlatform={drawer.platform}
+        onClose={() => setDrawer(null)}
+      />
     ) : null;
 
   const frame = cx(
@@ -145,6 +157,11 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
             </span>
           ) : null}
         </div>
+        <VariantStrip
+          post={post}
+          visualStyle={client.data?.visualStyle}
+          onOpen={(platform) => open("view", platform)}
+        />
         <PublishStatusList
           publishing={post.publishing}
           timeZone={client.data?.timezone ?? viewerTimeZone()}

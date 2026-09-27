@@ -1,7 +1,9 @@
 import type { Platform, PublishMode } from "@enmo/shared";
 import { metaConfigured, type MetaConfig } from "../meta/config";
+import { tiktokConfigured, type TikTokConfig } from "../tiktok/config";
 import { DryRunPublisher } from "./dry-run";
 import { MetaPublisher } from "./meta";
+import { TikTokPublisher } from "./tiktok";
 import type { Publisher } from "./types";
 
 export {
@@ -21,8 +23,10 @@ export {
   type MetaPlatform,
   type MetaPublisherOptions,
 } from "./meta";
-export { hasUnconfirmedPost, withoutPostingMarker } from "./meta-progress";
+export { hasUnconfirmedPost, withoutPostingMarker } from "./unconfirmed";
 export { isPublicHttpsUrl } from "./public-url";
+export { TikTokPublisher, type TikTokPublisherOptions } from "./tiktok";
+export { TIKTOK_INIT_MARKER } from "./tiktok-post";
 export {
   assertPublishable,
   validatePublishPayload,
@@ -34,16 +38,18 @@ export interface PublisherConfig {
   mode: PublishMode;
   /** META_*; read only for Instagram and Facebook in live mode. */
   meta: MetaConfig;
+  /** TIKTOK_*; read only for TikTok in live mode. */
+  tiktok: TikTokConfig;
 }
 
 export interface PublisherDeps {
-  /** HTTP for live publishers; tests inject one aimed at the fake Graph server. */
+  /** HTTP for live publishers; tests inject one aimed at a fake Graph or TikTok server. */
   fetch?: typeof globalThis.fetch;
 }
 
 /**
  * Whether `platform` publishes for real: PUBLISH_MODE is "live" and the platform's app
- * credentials are set. TikTok stays simulated until its publisher lands (Phase 5).
+ * credentials are set (Meta's for Instagram and Facebook, TikTok's for TikTok).
  */
 export function livePublishingAvailable(platform: Platform, config: PublisherConfig): boolean {
   if (config.mode !== "live") return false;
@@ -52,7 +58,7 @@ export function livePublishingAvailable(platform: Platform, config: PublisherCon
     case "FACEBOOK":
       return metaConfigured(config.meta);
     case "TIKTOK":
-      return false;
+      return tiktokConfigured(config.tiktok);
   }
 }
 
@@ -89,6 +95,6 @@ export function createPublisher(
         fetch: deps.fetch ?? globalThis.fetch,
       });
     case "TIKTOK":
-      return new DryRunPublisher(platform);
+      return new TikTokPublisher({ ...config.tiktok, fetch: deps.fetch ?? globalThis.fetch });
   }
 }

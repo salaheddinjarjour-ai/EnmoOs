@@ -3,18 +3,23 @@ import { assetStorageKey } from "@enmo/providers";
 import {
   AssetParams,
   CreateClientRequest,
+  FORMAT_PIXELS,
   MASTER_ASPECT_RATIO,
   pixelSizeFor,
   ROLE_LABEL,
   slugify,
+  VariantFrameParams,
   type AspectRatio,
   type AssetKind,
   type AssetReview,
   type AssetRole,
   type AssetStatus,
   type CreateClientInput,
+  type FrameCrop,
+  type FrameOverlay,
   type Role,
   type Shot,
+  type VariantFormat,
 } from "@enmo/shared";
 import { hash } from "@node-rs/argon2";
 import { testDb } from "./db";
@@ -201,5 +206,73 @@ export async function createAssetVersion(
     ...input,
     params: { origin: "review", taskId: params.taskId, ...input.params },
     isCurrent,
+  });
+}
+
+export interface CreateVariantFrameInput {
+  /** The PostVariant the frame belongs to. */
+  variant: { id: string; postId: string; format: VariantFormat };
+  /** The master take it is cut from (its client, campaign and post are the frame's). */
+  source: Pick<Asset, "id" | "clientId" | "campaignId" | "postId">;
+  position: number;
+  status?: AssetStatus;
+  version?: number;
+  isCurrent?: boolean;
+  crop?: FrameCrop;
+  overlay?: FrameOverlay | null;
+  taskId?: string | null;
+}
+
+/**
+ * One of the Adapter's frames as the storage contract has it (orchestrator/variant-frames.ts): a
+ * VARIANT_FRAME Asset of the variant at `position`, cut from `source`, with VariantFrameParams; a
+ * READY frame is a JPEG at the variant's native size (FORMAT_PIXELS).
+ */
+export async function createVariantFrame(input: CreateVariantFrameInput): Promise<Asset> {
+  const n = nextId();
+  const status = input.status ?? "READY";
+  const params = VariantFrameParams.parse({
+    sourceAssetId: input.source.id,
+    crop: input.crop ?? { focusX: 0.5, focusY: 0.42, zoom: 1 },
+    overlay: input.overlay === undefined ? null : input.overlay,
+    taskId: input.taskId ?? null,
+  }) as Prisma.InputJsonObject;
+  const db = testDb();
+  const frame = await db.asset.create({
+    data: {
+      clientId: input.source.clientId,
+      campaignId: input.source.campaignId,
+      postId: input.source.postId ?? input.variant.postId,
+      variantId: input.variant.id,
+      position: input.position,
+      role: "VARIANT_FRAME",
+      kind: "IMAGE",
+      status,
+      provider: "sharp",
+      prompt: `Fixture frame ${n} of ${input.variant.format}`,
+      params,
+      parentAssetId: input.source.id,
+      version: input.version ?? 1,
+      isCurrent: input.isCurrent ?? true,
+    },
+  });
+  if (status !== "READY") return frame;
+  const mimeType = "image/jpeg";
+  const storageKey = assetStorageKey({
+    clientId: input.source.clientId,
+    assetId: frame.id,
+    mimeType,
+  });
+  const size = FORMAT_PIXELS[input.variant.format];
+  return db.asset.update({
+    where: { id: frame.id },
+    data: {
+      storageKey,
+      url: `${FIXTURE_ASSET_BASE_URL}/${storageKey}`,
+      mimeType,
+      width: size.width,
+      height: size.height,
+      bytes: 32_000,
+    },
   });
 }

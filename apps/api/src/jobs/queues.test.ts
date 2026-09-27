@@ -47,6 +47,33 @@ describe("the visual loop's jobs", () => {
   });
 });
 
+describe("the Adapter's jobs", () => {
+  it("cut frames and assemble videos on the media queue", () => {
+    expect(JOB_QUEUE[JOB.adaptRender]).toBe("media");
+    expect(JOB_QUEUE[JOB.videoAssemble]).toBe("media");
+  });
+
+  it("have one id per frame version and per video version", () => {
+    const frame = { taskId: "t1", variantId: "v1", position: 2, version: 3 };
+    expect(jobIds.adaptRender(frame)).toBe("adapt-v1-2-v3");
+    expect(jobIds.adaptRender(frame, "sweep1")).toBe("adapt-v1-2-v3-sweep1");
+    expect(jobIds.videoAssemble({ variantId: "v1", version: 3 })).toBe("video-v1-v3");
+  });
+
+  it("refuse malformed data for good, and take a frame cut outside any task", () => {
+    expect(
+      parseJobData(JOB.adaptRender, { taskId: null, variantId: "v1", position: 0, version: 1 }),
+    ).toEqual({ taskId: null, variantId: "v1", position: 0, version: 1 });
+    for (const [name, data] of [
+      [JOB.adaptRender, { taskId: "t1", variantId: "v1", position: -1, version: 1 }],
+      [JOB.adaptRender, { variantId: "v1", position: 0, version: 1 }],
+      [JOB.videoAssemble, { variantId: "v1", version: 0 }],
+    ] as const) {
+      expect(() => parseJobData(name, data), name).toThrow(UnrecoverableError);
+    }
+  });
+});
+
 describe("renderPollDelayMs", () => {
   it("starts at RENDER_POLL_DELAY_MS and backs off to at most 10 seconds", () => {
     const config = { RENDER_POLL_DELAY_MS: 3_000 };

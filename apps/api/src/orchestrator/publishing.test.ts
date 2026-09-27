@@ -78,6 +78,7 @@ describe("LIFECYCLE_CANCEL_MESSAGES", () => {
       "copyEdited",
       "visualRevision",
       "takeReplaced",
+      "variantsRecut",
       "approvalWithdrawn",
       "contentChanged",
       "bannedWords",

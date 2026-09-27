@@ -254,7 +254,10 @@ function clarifyQuestion(
   return `Before I plan ${subject}, could you confirm ${joinList(clauses)}?`;
 }
 
-/** Reels, carousels and statics for Meta, TikToks for TikTok, dealt round-robin. */
+/**
+ * Reels, carousels and statics when the brief has Instagram or Facebook (the plan cuts them for
+ * TikTok too), TikToks when it has TikTok, dealt round-robin.
+ */
 export function defaultPostMix(postCount: number, platforms: readonly Platform[]): PostMixItem[] {
   const rotation: PostType[] = [];
   if (platforms.some((p) => p !== "TIKTOK")) rotation.push("REEL", "CAROUSEL", "STATIC");

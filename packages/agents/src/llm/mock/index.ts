@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import {
+  AdapterInput,
   CopywriterInput,
   DEFAULT_LLM_MODEL,
   ManagerIntakeInput,
@@ -12,6 +13,7 @@ import {
   type PostContext,
 } from "@enmo/shared";
 import type { LlmClient, LlmRefusal, LlmRequest, LlmResponse, LlmStopReason } from "../types";
+import { adapterSubject, mockAdapt, mockAdaptWithBannedWord } from "./adapter";
 import { mockCallOf, type MockCall } from "./call";
 import { mockCopy, mockCopyWithBannedWord } from "./copywriter";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
@@ -115,6 +117,11 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: visualReviewSubject,
     build: mockVisualReview,
     weak: mockWeakVisualReview,
+  }),
+  "ADAPTER.adapt": fixture(AdapterInput, {
+    subject: adapterSubject,
+    build: mockAdapt,
+    banned: mockAdaptWithBannedWord,
   }),
   "PUBLISHER.schedule": fixture(PublisherInput, {
     subject: publisherSubject,

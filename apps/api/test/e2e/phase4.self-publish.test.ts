@@ -19,7 +19,12 @@ import { DAY_MS, FakeClock } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { PUBLISH_CANCEL_REASONS } from "../../src/orchestrator/publishing";
 import { testDb } from "../helpers/db";
-import { startHarness, type Harness, type HarnessOptions } from "../helpers/harness";
+import {
+  PHASE3_PIPELINE,
+  startHarness,
+  type Harness,
+  type HarnessOptions,
+} from "../helpers/harness";
 import { FAKE_META_PAGES, GRAPH_ERRORS, startFakeGraph, type FakeGraph } from "../fakes/meta-graph";
 import {
   apiFor,
@@ -94,8 +99,16 @@ afterEach(async () => {
   graph = undefined;
 });
 
+/**
+ * On the Phase 4 pipeline (write → direct → qa): these flows publish the post's takes, through the
+ * JPEG renditions Instagram needs; the Adapter's frames publish in the phase5.* suites.
+ */
 async function start(options: HarnessOptions = {}): Promise<Harness> {
-  harness = await startHarness({ clock: new FakeClock(NOW), ...options });
+  harness = await startHarness({
+    clock: new FakeClock(NOW),
+    pipeline: PHASE3_PIPELINE,
+    ...options,
+  });
   return harness;
 }
 

@@ -7,6 +7,7 @@ import {
   type ClientListItem,
 } from "@enmo/shared";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { cx } from "@/components/ui/cx";
 import { Input } from "@/components/ui/Input";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { PLACE_OPTIONS, placeOf, withPlace, type VaultFilters as Filters } from "./vault-model";
@@ -15,7 +16,8 @@ import { PLACE_OPTIONS, placeOf, withPlace, type VaultFilters as Filters } from 
  * Search and filters above the grid. The search box is controlled here and debounced by the screen,
  * so typing stays instant while the API sees one query per pause. Picking a client narrows the
  * campaign list to its campaigns (and clears a campaign of another client). "Scene or slide"
- * narrows to the takes of one script scene or carousel slide across the posts shown.
+ * narrows to the takes of one script scene or carousel slide across the posts shown. The
+ * "Variants" chip shows the Adapter's platform frames instead of the takes.
  */
 
 const ALL = "";
@@ -100,6 +102,28 @@ export function VaultFilters({
           }}
           className="w-44"
         />
+        <button
+          type="button"
+          aria-pressed={filters.variants}
+          title="The Adapter's platform frames (4:5, 1:1, 9:16) instead of the takes"
+          onClick={() => onChange({ ...filters, variants: !filters.variants })}
+          className={cx(
+            "mb-1 inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-mono text-[11px] tracking-[0.08em] uppercase transition duration-200 ease-enmo",
+            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper/60",
+            filters.variants
+              ? "border-paper/40 bg-paper/[0.08] text-paper"
+              : "border-line text-steel hover:border-paper/20 hover:text-paper",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cx(
+              "size-1.5 rounded-full transition-colors duration-200",
+              filters.variants ? "bg-paper" : "bg-steel/50",
+            )}
+          />
+          Variants
+        </button>
         <Checkbox
           label="Show all versions"
           description="Earlier and rejected takes too"

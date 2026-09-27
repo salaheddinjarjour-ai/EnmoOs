@@ -19,6 +19,8 @@ export const PUBLISH_CANCEL_REASONS = {
   copyEdited: "Cancelled: the copy was edited after approval",
   visualRevision: "Cancelled: the visuals went back to the Visual Director after approval",
   takeReplaced: "Cancelled: a new take replaced one the approval covered",
+  // A re-cut outside any plan found rounds that no longer cover what the post shows.
+  variantsRecut: "Cancelled: the platform frames or video changed after the approval",
   // The publish guard (publishing/guards.ts) refused the post when its slot came.
   approvalWithdrawn: "Cancelled at publish time: the post's approval no longer stands",
   contentChanged: "Cancelled at publish time: the content changed after it was approved",

@@ -1,6 +1,7 @@
 import {
   canonicalGraph,
   orderPipelineActions,
+  platformSupportsPostType,
   type ManagerPlanInput,
   type ManagerPlanOutput,
   type PipelineAction,
@@ -62,11 +63,18 @@ function dealTypes(mix: ManagerPlanInput["brief"]["postMix"]): PostType[] {
   return types;
 }
 
+/**
+ * A TikTok goes to TikTok; every other post to each of the brief's platforms that takes its type
+ * (DESIGN §F "Adapter formats": the Adapter cuts one master into each platform's native format,
+ * TikTok showing statics and carousels in photo mode, while stories stay on Instagram and
+ * Facebook). A brief none of whose platforms takes the type keeps them all.
+ */
 function platformsFor(type: PostType, briefPlatforms: readonly Platform[]): Platform[] {
-  const tiktok = briefPlatforms.filter((p) => p === "TIKTOK");
-  const meta = briefPlatforms.filter((p) => p !== "TIKTOK");
-  if (type === "TIKTOK") return tiktok.length > 0 ? tiktok : [...briefPlatforms];
-  return meta.length > 0 ? meta : [...briefPlatforms];
+  const takers =
+    type === "TIKTOK"
+      ? briefPlatforms.filter((p) => p === "TIKTOK")
+      : briefPlatforms.filter((p) => platformSupportsPostType(p, type));
+  return takers.length > 0 ? takers : [...briefPlatforms];
 }
 
 function spreadDates(count: number, input: ManagerPlanInput): string[] {

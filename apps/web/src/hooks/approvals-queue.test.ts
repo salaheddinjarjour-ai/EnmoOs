@@ -32,6 +32,7 @@ function post(stepCount: number): PostDto {
     approvedAt: null,
     liveAt: null,
     publishing: [],
+    variants: [],
     currentApproval: {
       id: "request-1",
       round: 1,

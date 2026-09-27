@@ -46,7 +46,7 @@ mock or dry-run mode.
 | 2 · First words    | Brief chat, Manager intake/plan, task graph, BullMQ, Copywriter, approvals (text only)                                                                                                 | Brief → caption drafts → approve in the UI             | **Done** |
 | 3 · Eyes           | Visual provider abstraction + MockProvider, Visual Director, Vault, asset versioning                                                                                                   | Brief → approvable post card with a placeholder visual | **Done** |
 | 4 · Go live (Meta) | Meta Graph publishing, Publisher agent, Calendar + slot optimizer, Approvals Queue                                                                                                     | An approved post publishes itself to IG/FB             | **Done** |
-| 5 · Everywhere     | TikTok publishing, Adapter agent, Higgsfield provider                                                                                                                                  | One brief → three platforms, in native formats         | Planned  |
+| 5 · Everywhere     | TikTok publishing, Adapter agent, Higgsfield provider                                                                                                                                  | One brief → three platforms, in native formats         | **Done** |
 | 6 · The loop       | Metrics pull, Analyst, LearningLog, Strategist, growth dashboard                                                                                                                       | Content visibly improves week over week                | Planned  |
 
 Until live accounts are connected, Phase 6 can only show the loop closing on synthetic dry-run
@@ -327,6 +327,120 @@ connected.
 - Metrics pull-back, scoring and the Analyst arrive in Phase 6; `publishedAt` and `externalId` are
   already stored for them.
 
+### Phase 5: what works today
+
+One brief now produces posts for Instagram, Facebook and TikTok, each cut into that platform's
+native format, and TikTok publishes through its Content Posting API.
+
+- **The pipeline.** `PIPELINE_ACTIONS=write,direct,adapt,qa` is the new default. The Manager puts
+  each post on every brief platform that takes its type: reels, carousels and static posts go to
+  Instagram, Facebook and TikTok (TikTok shows statics and carousels in photo mode), stories go to
+  Instagram and Facebook only, and TikToks go to TikTok.
+- **The Adapter.** For each post it plans one variant per platform from the post's 9:16 masters:
+  per frame, a crop (focus point and zoom) and the overlay words with their position, alignment,
+  style and scrim. Its output is validated like every agent's: each target platform and format
+  exactly once, one frame per slide or scene (else one), every frame cut from its own slide's or
+  scene's master, overlays of at most 90 characters with no banned words, and two corrective
+  retries before it escalates. The formats follow DESIGN §F: Instagram STATIC/CAROUSEL 4:5
+  (1080×1350), Facebook STATIC/CAROUSEL 1:1 (1080×1080), TikTok STATIC/CAROUSEL 9:16 photo
+  (1080×1920), and every REEL, TIKTOK and STORY 9:16 (1080×1920). A carousel has one frame per
+  slide on every platform.
+- **Frames.** Each frame is an `Asset` (role `VARIANT_FRAME`) rendered by an `adapt.render` job on
+  the media queue. sharp decodes the master upright in sRGB, cuts it around the focus point
+  without ever enlarging it, resizes it to the exact native size, sets the overlay in the brand's
+  fonts inside the platform's safe area (6% margins on feed frames; on 9:16 clear of the apps'
+  header, caption and action rail) over an SVG scrim in the brand's ground colour, picks a palette
+  colour that reaches WCAG 4.5:1 contrast, and writes a baseline sRGB JPEG
+  (`ADAPT_JPEG_QUALITY`). A frame that can't render retries, then escalates the task.
+- **Video.** REEL and TIKTOK variants are 9:16 and go through a `VideoAssembler` (`video.assemble`
+  on the media queue). By default the `NoopAssembler` publishes the first scene's clip and keeps
+  each scene's overlay as metadata the preview draws. That clip is validated at its own length,
+  not the script's, and Manager QA sends a reel whose first scene runs shorter than a platform
+  takes a video (3s) back to the Copywriter before it reaches approval. With `FFMPEG_PATH` set,
+  the `FfmpegAssembler` joins every scene's clip at 30 fps, 1080×1920, H.264 High yuv420p with a
+  silent AAC track and `+faststart`, burns the overlays in with `drawtext` in the brand's font
+  files over a scrim, and writes a JPEG poster from the first frame. An assembly that fails for
+  good is recorded on the variant, so the sweeper doesn't queue it again until the frames are
+  re-cut.
+- **Revisions and approval.** A visual change request re-runs direct → adapt → qa, a copy edit
+  re-cuts the frames, and Manager QA can send the layout back to the Adapter alone. Only
+  variants whose plan changed are re-cut, as their next version. The approval content hash
+  covers each variant's frames, video and text, so any re-cut reopens approval, and an edit of
+  the caption alone moves the variants' text before the new round opens. Outside a plan, a
+  re-cut reel's round catches up once its new videos are assembled: re-hashed if nobody has
+  decided on it yet, reopened if someone approved it before the videos existed.
+- **Publishing.** Every platform publishes its own variant: a carousel all of its frames, a photo
+  its one frame, a reel or TikTok its assembled video with the poster as cover. The Phase 4 JPEG
+  renditions of the master are only the fallback for a post that has no frames.
+- **TikTok.** `TikTokPublisher` calls `creator_info/query`, then `video/init` with `PULL_FROM_URL`
+  (or `content/init` with `media_type=PHOTO` and `DIRECT_POST` for statics and carousels, the
+  frames in order), then polls `status/fetch` until `PUBLISH_COMPLETE` and links
+  `https://www.tiktok.com/@<username>/video/<id>` (or `/photo/<id>`). Every post sets `is_aigc`.
+  While `TIKTOK_APP_AUDITED=false` it posts `SELF_ONLY`; such a post has no public id, so the link
+  opens the creator's profile and the Publisher says so in the thread. The `publish_id` is saved
+  as the job's `containerId` the moment TikTok returns it, so a retry resumes the status polling.
+  A marker is saved before each init goes out: if a worker dies before the `publish_id` is saved,
+  the job stops for a person to check TikTok instead of posting twice. A post TikTok gave up on
+  (`FAILED`, or sent to the creator's inbox) spends its `publish_id`, so a retry starts a new
+  post. TikTok's errors map to typed failures: a refused token is renewed once with the refresh
+  grant and the job goes on, rate limits retry, and refusals such as the daily post cap or an
+  unverified media domain fail with what to do about them.
+- **TikTok OAuth.** An ADMIN's **Connect TikTok** (`GET /v1/oauth/tiktok/start`) sends the browser
+  to TikTok's consent screen with a state and a PKCE verifier kept in Redis for 10 minutes, bound
+  to the session. The callback exchanges the code and verifier, reads the creator's profile
+  (`user.info.basic` fields) and username (`creator_info`), and stores one `SocialAccount` (the
+  `open_id`) with both tokens encrypted and their expiries. It becomes the client's publishing
+  account when it is its only TikTok account. `tick.tokens` refreshes each 24-hour access token
+  within 2 hours of expiry, and a TikTok job renews a due or lapsed token itself before it goes
+  out; with TikTok out of reach for that, the job waits and retries. Renewals of one account are
+  serialised, since TikTok rotates the refresh token. Only when TikTok refuses a refresh, or the
+  365-day refresh token has lapsed, is the account marked EXPIRED with a `token_expiring` alert.
+  "Check" on a TikTok account asks TikTok whether the token still works.
+- **Higgsfield.** `HiggsfieldProvider` is complete: `POST /{model}` with
+  `Authorization: Key <id>:<secret>`, the prompt with the brand's style keywords, the negative
+  prompt, 9:16, the seed and (on the video model) whole seconds; `GET /requests/{id}/status`
+  (`nsfw` rejects the take, which escalates, and a retry regenerates it); cancellation; outputs
+  downloaded into our Storage. A request Higgsfield refuses for good (a bad key, an unknown model)
+  fails the take at once. The whole pipeline passes with `VISUAL_PROVIDER=higgsfield` against the
+  fake server (`phase5.higgsfield`), and a static test checks that nothing besides
+  `visual/higgsfield.ts`, the one `case` in `visual/index.ts` and the configuration names it.
+- **Web.** The post drawer has a tab per platform, named like "Instagram 4:5", with a preview at
+  the native ratio built from the stored frames. A carousel shows in a viewer (arrows, keys, dots,
+  swipe, "n / N"). A video shows its assembled video, or its first clip with the overlay drawn by
+  CSS in the renderer's safe area and a "First clip only" chip. Each tab also shows its format,
+  publish state, live link with the DRY RUN tag, TikTok's SELF_ONLY and AI-generated rules, and
+  the caption counted against the platform's limit. Post cards show each platform's cut at its
+  ratio. The top bar adds Higgsfield, "First clip only" and "TikTok SELF_ONLY" badges. The Vault's
+  "Variants" chip lists the frames grouped under the master each was cut from. The accounts tab
+  has Connect TikTok and shows a TikTok account's SELF_ONLY state and token lifetimes.
+
+**Mocked, dry-run or not there yet (as of Phase 5).**
+
+- There is no TikTok app yet. The TikTok publisher and OAuth have only run against the fake
+  server in `apps/api/test/fakes/tiktok.ts`, which records the call sequence the tests assert.
+  Without `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`, Connect TikTok is disabled and
+  `/v1/oauth/tiktok/start` answers 503. Until TikTok audits the app, every post is `SELF_ONLY`.
+  TikTok also only pulls media from a domain verified for the app, so live posting needs R2 on
+  `assets.enmo.marketing` verified in the TikTok developer portal.
+- TikTok's user info returns `username` only with the `user.info.profile` scope, which ENMO
+  doesn't request (and asking for it without that scope refuses the whole call), so the connect
+  reads the username from `creator_info`. If the admin declines `video.publish` the handle falls
+  back to the display name, and the publisher asks `creator_info` again for the live URL. The
+  PKCE challenge is RFC 7636 S256 (base64url); TikTok's desktop docs show a hex digest, so check
+  it against the real app once credentials exist.
+- `VISUAL_PROVIDER=mock` remains the default. Higgsfield has only run against the fake server in
+  `apps/api/test/fakes/higgsfield.ts`. The adapter cuts a video master's frames from the still
+  Higgsfield returns with the clip; check real video completions include one.
+- There is no ffmpeg here, so the `NoopAssembler` is what runs: a reel publishes its first clip,
+  and the overlays are drawn only in the preview. The `FfmpegAssembler`'s argument list is unit
+  tested, and the e2e suites run it through a stand-in script. The real-ffmpeg test runs only when
+  `FFMPEG_PATH` is set, and is reported as skipped otherwise.
+- The Adapter runs on MockLlm. Its fixed plan crops a little above the middle of each master and
+  sets the copy's words where the brand's overlay placement says (bottom, with a soft scrim, by
+  default). It can't see the pixels.
+- `PUBLISH_MODE=dry-run` remains the default. Metrics pull-back, scoring and the Analyst arrive in
+  Phase 6.
+
 ## Architecture
 
 ```
@@ -488,6 +602,10 @@ pnpm format:check
   MockProvider and a temporary LocalStorage. `phase3.brief-to-visual` is the Phase 3 exit test.
   `phase3.visual-loop` covers feedback routing, provider failures, the sweeper and the budget.
   `phase3.provider-swap` runs the pipeline on Higgsfield against a fake behind the injected fetch.
+  `phase4.self-publish` is the Phase 4 exit test. `phase5.three-platforms` is the Phase 5 exit
+  test; `phase5.tiktok-live`, `phase5.higgsfield`, `phase5.video` and `phase5.adapter` cover
+  TikTok's live flow against its fake, the Higgsfield swap, video assembly and the Adapter's
+  revisions.
 - **Playwright.** The config starts the API from source on port 4100 (tsx, embedded worker, mock
   LLM, dry-run publishing) against a fresh `enmo_e2e` database. It starts the web app on port 3100
   with `next build && next start`. Every run starts its own servers: if port 4100 or 3100 is
@@ -550,35 +668,36 @@ combination stops the process at boot with a list of the problems, for example
 
 **LLM**
 
-| Variable                  | Default                                                | Purpose                                                                                                                              |
-| ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `LLM_PROVIDER`            | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | `anthropic` or `mock` (deterministic MockLlm).                                                                                       |
-| `ANTHROPIC_API_KEY`       | none                                                   | Anthropic API key. Required when `LLM_PROVIDER=anthropic`.                                                                           |
-| `ENMO_ANTHROPIC_BASE_URL` | `https://api.anthropic.com`                            | Anthropic API base URL. It is deliberately not `ANTHROPIC_BASE_URL`, so a developer shell's value is never picked up.                |
-| `ANTHROPIC_MODEL`         | `claude-sonnet-5`                                      | Model used by every agent.                                                                                                           |
-| `DAILY_TOKEN_CAP`         | `2000000`                                              | Input + output token budget per UTC day. Once it is reached, tasks wait as `BLOCKED_BUDGET`.                                         |
-| `AGENT_CONCURRENCY`       | `4`                                                    | Concurrency of the `agents` queue (LLM work).                                                                                        |
-| `MEDIA_CONCURRENCY`       | `4`                                                    | Concurrency of the `media` queue (renders, adapting).                                                                                |
-| `PIPELINE_ACTIONS`        | `write,direct,qa`                                      | Comma list of per-post actions the Manager may plan, from `strategy`, `write`, `direct`, `adapt` and `qa`. It widens phase by phase. |
-| `MAX_QA_REVISIONS`        | `1`                                                    | Automatic Manager QA revisions per post (0–3). After that the post goes to humans with the QA notes.                                 |
-| `MOCK_LLM_FAULTS`         | none                                                   | MockLlm fault injection for tests, e.g. `COPYWRITER.write:invalid*2,VISUAL_DIRECTOR.review:weak*3`.                                  |
-| `MOCK_LLM_DELAY_MS`       | `0`                                                    | MockLlm latency per call (0–60000 ms), so a local demo shows progress arriving live instead of all at once.                          |
-| `AGENT_EFFORT_<AGENT>`    | per action                                             | `low`, `medium`, `high`, `xhigh` or `max` for every action of one agent, e.g. `AGENT_EFFORT_COPYWRITER=high`.                        |
+| Variable                  | Default                                                | Purpose                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LLM_PROVIDER`            | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | `anthropic` or `mock` (deterministic MockLlm).                                                                                                                                                     |
+| `ANTHROPIC_API_KEY`       | none                                                   | Anthropic API key. Required when `LLM_PROVIDER=anthropic`.                                                                                                                                         |
+| `ENMO_ANTHROPIC_BASE_URL` | `https://api.anthropic.com`                            | Anthropic API base URL. It is deliberately not `ANTHROPIC_BASE_URL`, so a developer shell's value is never picked up.                                                                              |
+| `ANTHROPIC_MODEL`         | `claude-sonnet-5`                                      | Model used by every agent.                                                                                                                                                                         |
+| `DAILY_TOKEN_CAP`         | `2000000`                                              | Input + output token budget per UTC day. Once it is reached, tasks wait as `BLOCKED_BUDGET`.                                                                                                       |
+| `AGENT_CONCURRENCY`       | `4`                                                    | Concurrency of the `agents` queue (LLM work).                                                                                                                                                      |
+| `MEDIA_CONCURRENCY`       | `4`                                                    | Concurrency of the `media` queue (renders, adapted frames, video assembly).                                                                                                                        |
+| `PIPELINE_ACTIONS`        | `write,direct,adapt,qa`                                | Comma list of per-post actions the Manager may plan, from `strategy`, `write`, `direct`, `adapt` and `qa`. It must include `write` and `qa`, and `adapt` needs `direct`. It widens phase by phase. |
+| `MAX_QA_REVISIONS`        | `1`                                                    | Automatic Manager QA revisions per post (0–3). After that the post goes to humans with the QA notes.                                                                                               |
+| `MOCK_LLM_FAULTS`         | none                                                   | MockLlm fault injection for tests, e.g. `COPYWRITER.write:invalid*2,VISUAL_DIRECTOR.review:weak*3`.                                                                                                |
+| `MOCK_LLM_DELAY_MS`       | `0`                                                    | MockLlm latency per call (0–60000 ms), so a local demo shows progress arriving live instead of all at once.                                                                                        |
+| `AGENT_EFFORT_<AGENT>`    | per action                                             | `low`, `medium`, `high`, `xhigh` or `max` for every action of one agent, e.g. `AGENT_EFFORT_COPYWRITER=high`.                                                                                      |
 
 **Visuals**
 
-| Variable                   | Default                     | Purpose                                                                                                                                                   |
-| -------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VISUAL_PROVIDER`          | `mock`                      | `mock` (sharp-rendered branded placeholders) or `higgsfield`.                                                                                             |
-| `HIGGSFIELD_CREDENTIALS`   | none                        | The Higgsfield key as `<key id>:<key secret>`. `higgsfield` needs either this or both halves below, never both forms.                                     |
-| `HIGGSFIELD_KEY_ID`        | none                        | The key id, if you set the halves separately.                                                                                                             |
-| `HIGGSFIELD_KEY_SECRET`    | none                        | The key secret, if you set the halves separately.                                                                                                         |
-| `HIGGSFIELD_BASE_URL`      | `https://api.higgsfield.ai` | API base URL. Tests override it with a fake server.                                                                                                       |
-| `HIGGSFIELD_IMAGE_MODEL`   | none                        | Higgsfield model id for stills. `higgsfield` needs it: every post type has stills.                                                                        |
-| `HIGGSFIELD_VIDEO_MODEL`   | none                        | Higgsfield model id for video. Optional: without it, reel and TikTok shots are stills too.                                                                |
-| `FFMPEG_PATH`              | none                        | Enables multi-scene video assembly. Without it, the first clip is used.                                                                                   |
-| `MAX_VISUAL_REGENERATIONS` | `2`                         | How many times (0–2) the Visual Director may regenerate a weak take of one shot, each as a new asset version, before it escalates. Lower it to save cost. |
-| `RENDER_POLL_DELAY_MS`     | `3000`                      | Wait before the first `render.poll` after a submit (10–10000 ms). Later polls back off to 10 s. Tests shorten it.                                         |
+| Variable                   | Default                     | Purpose                                                                                                                                                                                                                      |
+| -------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VISUAL_PROVIDER`          | `mock`                      | `mock` (sharp-rendered branded placeholders) or `higgsfield`.                                                                                                                                                                |
+| `HIGGSFIELD_CREDENTIALS`   | none                        | The Higgsfield key as `<key id>:<key secret>`. `higgsfield` needs either this or both halves below, never both forms.                                                                                                        |
+| `HIGGSFIELD_KEY_ID`        | none                        | The key id, if you set the halves separately.                                                                                                                                                                                |
+| `HIGGSFIELD_KEY_SECRET`    | none                        | The key secret, if you set the halves separately.                                                                                                                                                                            |
+| `HIGGSFIELD_BASE_URL`      | `https://api.higgsfield.ai` | API base URL. Tests override it with a fake server.                                                                                                                                                                          |
+| `HIGGSFIELD_IMAGE_MODEL`   | none                        | Higgsfield model id for stills. `higgsfield` needs it: every post type has stills.                                                                                                                                           |
+| `HIGGSFIELD_VIDEO_MODEL`   | none                        | Higgsfield model id for video. Optional: without it, reel and TikTok shots are stills too.                                                                                                                                   |
+| `FFMPEG_PATH`              | none                        | The ffmpeg binary. With it, a video variant's scene clips are joined into one 9:16 MP4 with the overlays burned in. Without it, the NoopAssembler publishes the first clip and the overlays stay metadata the preview draws. |
+| `ADAPT_JPEG_QUALITY`       | `90`                        | JPEG quality (1–100) of the Adapter's platform frames.                                                                                                                                                                       |
+| `MAX_VISUAL_REGENERATIONS` | `2`                         | How many times (0–2) the Visual Director may regenerate a weak take of one shot, each as a new asset version, before it escalates. Lower it to save cost.                                                                    |
+| `RENDER_POLL_DELAY_MS`     | `3000`                      | Wait before the first `render.poll` after a submit (10–10000 ms). Later polls back off to 10 s. Tests shorten it.                                                                                                            |
 
 **Storage**
 
@@ -597,24 +716,26 @@ combination stops the process at boot with a list of the problems, for example
 
 **Publishing**
 
-| Variable                    | Default                                  | Purpose                                                                                                                                                                                                                                                   |
-| --------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLISH_MODE`              | `dry-run`                                | `dry-run` validates payloads and returns `https://dryrun.enmo.marketing/...` URLs. `live` really posts, but only on platforms whose app credentials are set and for clients with an account there. `live` with no platform credentials at all is refused. |
-| `APP_PUBLIC_URL`            | the first `APP_ORIGINS` entry            | The web app URL the OAuth callback sends the browser back to.                                                                                                                                                                                             |
-| `META_APP_ID`               | none                                     | Meta app id (OAuth, Graph API). Set it together with `META_APP_SECRET`.                                                                                                                                                                                   |
-| `META_APP_SECRET`           | none                                     | Meta app secret.                                                                                                                                                                                                                                          |
-| `META_GRAPH_VERSION`        | `v26.0`                                  | Graph API version.                                                                                                                                                                                                                                        |
-| `META_GRAPH_BASE_URL`       | `https://graph.facebook.com`             | Graph base URL. Tests point it at a fake Graph server.                                                                                                                                                                                                    |
-| `META_RUPLOAD_BASE_URL`     | `https://rupload.facebook.com`           | Facebook Reels upload host. Tests point it at the fake Graph server too.                                                                                                                                                                                  |
-| `META_OAUTH_DIALOG_URL`     | `https://www.facebook.com`               | Host of the OAuth consent dialog.                                                                                                                                                                                                                         |
-| `META_REDIRECT_URI`         | `$API_PUBLIC_URL/v1/oauth/meta/callback` | The OAuth redirect URI. It must match the one registered with the Meta app exactly.                                                                                                                                                                       |
-| `PUBLISH_POLL_INTERVAL_SEC` | `10`                                     | Seconds between checks of media the platform is still processing (1–300).                                                                                                                                                                                 |
-| `PUBLISH_POLL_MAX_MIN`      | `10`                                     | Minutes a publish may wait on that processing before it fails (1–1440).                                                                                                                                                                                   |
-| `PUBLISH_MAX_ATTEMPTS`      | `3`                                      | Publish attempts per job, the first included, before it fails for good (1–10).                                                                                                                                                                            |
-| `TIKTOK_CLIENT_KEY`         | none                                     | TikTok app client key.                                                                                                                                                                                                                                    |
-| `TIKTOK_CLIENT_SECRET`      | none                                     | TikTok app client secret.                                                                                                                                                                                                                                 |
-| `TIKTOK_API_BASE_URL`       | `https://open.tiktokapis.com`            | TikTok API base URL.                                                                                                                                                                                                                                      |
-| `TIKTOK_APP_AUDITED`        | `false`                                  | Unaudited TikTok apps may only post `SELF_ONLY`. Set `true` once the audit passes.                                                                                                                                                                        |
+| Variable                    | Default                                    | Purpose                                                                                                                                                                                                                                                   |
+| --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLISH_MODE`              | `dry-run`                                  | `dry-run` validates payloads and returns `https://dryrun.enmo.marketing/...` URLs. `live` really posts, but only on platforms whose app credentials are set and for clients with an account there. `live` with no platform credentials at all is refused. |
+| `APP_PUBLIC_URL`            | the first `APP_ORIGINS` entry              | The web app URL the OAuth callback sends the browser back to.                                                                                                                                                                                             |
+| `META_APP_ID`               | none                                       | Meta app id (OAuth, Graph API). Set it together with `META_APP_SECRET`.                                                                                                                                                                                   |
+| `META_APP_SECRET`           | none                                       | Meta app secret.                                                                                                                                                                                                                                          |
+| `META_GRAPH_VERSION`        | `v26.0`                                    | Graph API version.                                                                                                                                                                                                                                        |
+| `META_GRAPH_BASE_URL`       | `https://graph.facebook.com`               | Graph base URL. Tests point it at a fake Graph server.                                                                                                                                                                                                    |
+| `META_RUPLOAD_BASE_URL`     | `https://rupload.facebook.com`             | Facebook Reels upload host. Tests point it at the fake Graph server too.                                                                                                                                                                                  |
+| `META_OAUTH_DIALOG_URL`     | `https://www.facebook.com`                 | Host of the OAuth consent dialog.                                                                                                                                                                                                                         |
+| `META_REDIRECT_URI`         | `$API_PUBLIC_URL/v1/oauth/meta/callback`   | The OAuth redirect URI. It must match the one registered with the Meta app exactly.                                                                                                                                                                       |
+| `PUBLISH_POLL_INTERVAL_SEC` | `10`                                       | Seconds between checks of media the platform is still processing (1–300).                                                                                                                                                                                 |
+| `PUBLISH_POLL_MAX_MIN`      | `10`                                       | Minutes a publish may wait on that processing before it fails (1–1440).                                                                                                                                                                                   |
+| `PUBLISH_MAX_ATTEMPTS`      | `3`                                        | Publish attempts per job, the first included, before it fails for good (1–10).                                                                                                                                                                            |
+| `TIKTOK_CLIENT_KEY`         | none                                       | TikTok app client key (OAuth, Content Posting API). Set it together with `TIKTOK_CLIENT_SECRET`.                                                                                                                                                          |
+| `TIKTOK_CLIENT_SECRET`      | none                                       | TikTok app client secret.                                                                                                                                                                                                                                 |
+| `TIKTOK_BASE_URL`           | `https://open.tiktokapis.com`              | TikTok Open API base URL (OAuth tokens, user info, Content Posting API). Tests point it at a fake TikTok server.                                                                                                                                          |
+| `TIKTOK_AUTH_URL`           | `https://www.tiktok.com`                   | Host of TikTok's consent screen (`/v2/auth/authorize/`).                                                                                                                                                                                                  |
+| `TIKTOK_REDIRECT_URI`       | `$API_PUBLIC_URL/v1/oauth/tiktok/callback` | The OAuth redirect URI. It must match the one registered with the TikTok app exactly.                                                                                                                                                                     |
+| `TIKTOK_APP_AUDITED`        | `false`                                    | Until TikTok audits the app, every post goes out `SELF_ONLY` (only the creator sees it). Set `true` once the audit passes.                                                                                                                                |
 
 **Secrets and seed**
 

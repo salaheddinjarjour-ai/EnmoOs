@@ -97,7 +97,8 @@ export function toAssetDto(row: AssetRow): AssetDto {
  * GET /assets: newest first, keyset-paginated on (createdAt, id): `cursor` is the id of the last
  * row of the previous page, `nextCursor` the next one's. `q` (trimmed, "" means absent) matches the
  * prompt, the campaign name and the shot id case-insensitively; `sceneIndex` and `slideIndex` narrow
- * to one scene or slide of the posts' copy. Only current versions unless `allVersions`.
+ * to one scene or slide of the posts' copy. Only current versions unless `allVersions`; only the
+ * Visual Director's takes unless `role` names the Adapter's frames.
  */
 export async function listAssets(deps: Deps, query: AssetListQuery): Promise<AssetListResponse> {
   const q = query.q?.trim();
@@ -107,6 +108,7 @@ export async function listAssets(deps: Deps, query: AssetListQuery): Promise<Ass
     postId: query.postId,
     sceneIndex: query.sceneIndex,
     kind: query.kind,
+    role: query.role ?? "SHOT",
     // A slide lives in the shot the take was rendered from; only a scene has a column of its own.
     ...(query.slideIndex === undefined
       ? {}

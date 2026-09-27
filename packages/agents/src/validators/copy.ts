@@ -2,6 +2,7 @@ import {
   COPY_LIMITS,
   COPY_SHAPE_BY_POST_TYPE,
   PLATFORM_LABEL,
+  PLATFORM_LIMITS,
   compileBannedWords,
   platformSupportsPostType,
   publishedTextFit,
@@ -304,6 +305,65 @@ export function publishLimitIssues(copy: CopywriterOutput, post: PostContext): I
         message: `On ${label} the caption goes out with ${fit.hashtags} hashtags (those written in the caption plus the appended ones), and ${label} takes ${fit.maxHashtags}. Drop ${fit.hashtags - fit.maxHashtags}.`,
       });
     }
+  }
+  return issues;
+}
+
+/** The take of a reel's first scene, as far as firstClipIssues needs it (a QaVisual). */
+export interface FirstTake {
+  sceneIndex: number | null;
+  kind: "IMAGE" | "VIDEO";
+  /** The clip's length as rendered; null for a still, or when the provider didn't say. */
+  durationSec: number | null;
+}
+
+/** Where firstClipIssues reports a first take rendered too short (the Visual Director's shot). */
+export const FIRST_TAKE_PATH = "shots[0].durationSec";
+
+/**
+ * Without video assembly (the NoopAssembler: no ffmpeg on the host) a reel or TikTok goes out as
+ * its first scene's take alone, exactly as it was rendered, so that take has to run at least as
+ * long as each of the post's platforms takes a video (PLATFORM_LIMITS videoMinSec), or the post is
+ * refused at publish time, after its approval. Checked by the Manager's QA gate when the API has
+ * no ffmpeg, on what goes out: the first scene's take as rendered (`takes`, the post's current
+ * takes; null before any exist). A take too short needs the Visual Director to render it again
+ * (FIRST_TAKE_PATH); when the script's scene 0 is too short as well (or there are no takes yet),
+ * the Copywriter lengthens it first ("script.scenes[0].durationSec"), since the take follows it.
+ */
+export function firstClipIssues(
+  copy: CopywriterOutput,
+  post: PostContext,
+  takes: readonly FirstTake[] | null,
+): Issue[] {
+  const first = copy.script?.scenes[0];
+  if (!first || (post.type !== "REEL" && post.type !== "TIKTOK")) return [];
+  const platforms = [...new Set(post.platforms)].filter((platform) =>
+    platformSupportsPostType(platform, post.type),
+  );
+  const needed = Math.max(0, ...platforms.map((platform) => PLATFORM_LIMITS[platform].videoMinSec));
+  const strictest = platforms
+    .filter((platform) => PLATFORM_LIMITS[platform].videoMinSec === needed)
+    .map((platform) => PLATFORM_LABEL[platform]);
+  const takesThat = `${strictest.join(" and ")} take${strictest.length === 1 ? "s" : ""} videos of ${needed}s or more.`;
+  const noun = post.type === "TIKTOK" ? "TikTok" : "reel";
+
+  const take = takes?.find((candidate) => candidate.sceneIndex === 0) ?? takes?.[0];
+  const rendered = take?.kind === "VIDEO" ? take.durationSec : null;
+  const takeShort = rendered !== null && rendered < needed;
+  if (takes !== null && takes.length > 0 && !takeShort) return [];
+
+  const issues: Issue[] = [];
+  if (first.durationSec < needed) {
+    issues.push({
+      path: "script.scenes[0].durationSec",
+      message: `Without video assembly the ${noun} goes out as its first scene's clip alone, which runs ${first.durationSec}s; ${takesThat}`,
+    });
+  }
+  if (takeShort) {
+    issues.push({
+      path: FIRST_TAKE_PATH,
+      message: `Without video assembly the ${noun} goes out as its first scene's take alone, rendered at ${rendered}s; ${takesThat}`,
+    });
   }
   return issues;
 }

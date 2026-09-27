@@ -7,6 +7,8 @@ import {
   META_RUPLOAD_DEFAULT_BASE_URL,
   MetaPublisher,
   PublishError,
+  TIKTOK_API_DEFAULT_BASE_URL,
+  TIKTOK_AUTH_DEFAULT_BASE_URL,
   createPublisher,
   validatePublishPayload,
   type DecryptedAccount,
@@ -486,7 +488,15 @@ describe("progress in PublishJob.containerId", () => {
 describe("createPublisher", () => {
   it("builds the live Meta publisher with the injected fetch", async () => {
     const { calls, fetch } = scriptedFetch(json({ id: "5001", post_id: "1001_7001" }), json({}));
-    const publisher = createPublisher("FACEBOOK", { mode: "live", meta }, { fetch });
+    const tiktok = {
+      clientKey: null,
+      clientSecret: null,
+      baseUrl: TIKTOK_API_DEFAULT_BASE_URL,
+      authBaseUrl: TIKTOK_AUTH_DEFAULT_BASE_URL,
+      redirectUri: "https://api.enmo.marketing/v1/oauth/tiktok/callback",
+      audited: false,
+    };
+    const publisher = createPublisher("FACEBOOK", { mode: "live", meta, tiktok }, { fetch });
     expect(publisher).toBeInstanceOf(MetaPublisher);
     await expect(publisher.publish(payload(), account, { containerId: null })).resolves.toEqual({
       status: "published",

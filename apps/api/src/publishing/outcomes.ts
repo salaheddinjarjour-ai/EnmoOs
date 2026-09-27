@@ -1,6 +1,6 @@
 import { COPY_BANNED_SCAN_IGNORE } from "@enmo/agents";
 import type { AccountStatus, DbTransaction } from "@enmo/db";
-import { PLATFORM_LABEL, scanForBannedWords } from "@enmo/shared";
+import { PLATFORM_LABEL, scanForBannedWords, type Platform } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueuePublishRun } from "../jobs/queues";
 import { afterCommit } from "../orchestrator/after-commit";
@@ -67,11 +67,15 @@ function labelOf(job: PublishJobWithContext): string {
   return variantLabel(job.variant.post.ref, PLATFORM_LABEL[job.platform]);
 }
 
-/** The variant is live: PUBLISHED with its id, URL and time; the post LIVE once all of it is. */
+/**
+ * The variant is live: PUBLISHED with its id, URL and time; the post LIVE once all of it is. When
+ * the link isn't the post itself (`note`: a SELF_ONLY TikTok post links the creator's profile),
+ * the Publisher says why in the thread.
+ */
 export async function recordPublished(
   deps: Deps,
   ref: AttemptRef,
-  published: { externalId: string; liveUrl: string },
+  published: { externalId: string; liveUrl: string; note?: string | null },
 ): Promise<boolean> {
   const events = new EventBatch();
   const done = await deps.prisma.$transaction(async (tx) => {
@@ -88,12 +92,29 @@ export async function recordPublished(
     });
     if (!job) return false;
     publishUpdated(events, job, ref.postId);
+    if (published.note) await linkNote(tx, events, ref.postId, job.platform, published.note);
     const moved = await syncPostPublishStatus(tx, events, ref.postId);
     if (moved?.status === "LIVE") await announceLive(tx, events, ref.postId);
     return true;
   });
   await events.publish(deps);
   return done;
+}
+
+/** "p1 on TikTok: Posted SELF_ONLY …, so the link opens the creator's profile." */
+async function linkNote(
+  tx: DbTransaction,
+  events: EventBatch,
+  postId: string,
+  platform: Platform,
+  note: string,
+): Promise<void> {
+  const post = await tx.post.findUniqueOrThrow({
+    where: { id: postId },
+    select: { ref: true, campaign: { select: { thread: { select: { id: true } } } } },
+  });
+  const label = variantLabel(post.ref, PLATFORM_LABEL[platform]);
+  await publisherNote(tx, events, post.campaign.thread?.id, `${label}: ${clause(note)}.`);
 }
 
 /** The Publisher's "p1 is live." note with each live URL, once the post's last variant is out. */
@@ -133,6 +154,11 @@ export interface FailOptions {
   accountStatus?: AccountStatus | null;
   /** "stuck" when publishing stalled rather than failed outright. */
   alert?: "failed" | "stuck";
+  /**
+   * The platform finished the job's container for good (PublishError.containerSpent): it is
+   * cleared, so a retry starts a new post rather than resuming one that can only fail again.
+   */
+  clearContainer?: boolean;
 }
 
 /**
@@ -151,7 +177,12 @@ export async function failJobIn(
 ): Promise<boolean> {
   const [failed] = await tx.publishJob.updateManyAndReturn({
     where: onAttempt(ref),
-    data: { status: "FAILED", attempts: ref.attempt, lastError: message },
+    data: {
+      status: "FAILED",
+      attempts: ref.attempt,
+      lastError: message,
+      ...(options.clearContainer ? { containerId: null } : {}),
+    },
   });
   if (!failed) return false;
   const post = job.variant.post;
@@ -205,7 +236,7 @@ export async function failJob(
  * SCHEDULED unless the attempt reached the platform or another variant is out: countedPublishStatus)
  * and publish.run comes back for the next attempt after
  * `delayMs`, in the same chain of retries as `firstAttempt`. A lost enqueue is re-driven by
- * tick.publish.
+ * tick.publish. An attempt deferred before it started publishing (still QUEUED) counts as made.
  */
 export async function retryLater(
   deps: Deps,
@@ -218,8 +249,8 @@ export async function retryLater(
   const queued = await deps.prisma.$transaction(async (tx) => {
     await lockPost(tx, ref.postId);
     const [job] = await tx.publishJob.updateManyAndReturn({
-      where: { id: ref.jobId, status: "PUBLISHING", attempts: ref.attempt },
-      data: { status: "QUEUED", lastError: message },
+      where: onAttempt(ref),
+      data: { status: "QUEUED", attempts: ref.attempt, lastError: message },
     });
     if (!job) return false;
     publishUpdated(events, job, ref.postId);

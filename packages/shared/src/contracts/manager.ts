@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AgentName,
+  AssetKind,
   MessageKind,
   MessageRole,
   PipelineAction,
@@ -155,6 +156,10 @@ export const QaVisual = z.object({
   shotId: z.string().nullable(),
   sceneIndex: z.int().nullable(),
   slideIndex: z.int().nullable(),
+  /** A still, or a clip (which may go out on its own: a reel's first scene without ffmpeg). */
+  kind: AssetKind,
+  /** A clip's length as rendered; null for a still, or when the provider didn't say. */
+  durationSec: z.number().positive().nullable(),
   prompt: z.string(),
   url: z.string().nullable(),
   reviewScore: z.number().nullable(),
@@ -168,6 +173,8 @@ export const QaVariant = z.object({
   caption: z.string(),
   hashtags: z.array(z.string()),
   frameCount: z.int().nonnegative(),
+  /** Each frame's overlay text in frame order; null for a frame without one. */
+  overlays: z.array(z.string().nullable()),
 });
 export type QaVariant = z.infer<typeof QaVariant>;
 

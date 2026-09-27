@@ -13,7 +13,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
-import { formatDate, RelativeTime } from "@/components/ui/time";
+import { formatDate, formatDateTime, RelativeTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
 import {
   useCheckSocialAccount,
@@ -22,16 +22,20 @@ import {
   useSocialAccounts,
 } from "@/hooks/useSocialAccounts";
 import { errorMessage } from "@/lib/api";
+import { useRuntimeCapabilities } from "@/lib/capabilities";
 import {
   accountNames,
   accountSource,
   canBecomePrimary,
   scopeCheck,
+  tiktokTokens,
   tokenExpiry,
   unchosenPlatforms,
+  type TokenExpiry,
 } from "./accounts-model";
 import { ConnectAccountForm } from "./ConnectAccountForm";
 import { ConnectMetaButton } from "./ConnectMetaButton";
+import { ConnectTikTokButton } from "./ConnectTikTokButton";
 import { EditorSection } from "./EditorFrame";
 import { MetaAccountPicker } from "./MetaAccountPicker";
 import { OAuthResultNotice } from "./OAuthResultNotice";
@@ -40,11 +44,14 @@ import { PLATFORM_DOT } from "./platforms";
 /*
  * Accounts tab: where the Publisher posts for this client. Everyone sees the list: each account's
  * platform, name, status, token expiry, last check, whether its token may publish, and which
- * account each platform publishes through ("Publishes"). Only ADMINs (socialAccounts.manage)
- * connect (Meta sign-in, or a pasted token), choose the publishing account where a platform has
- * several, check and disconnect. Tokens are never displayed: the DTO has no token fields. Meta's
- * sign-in comes back here with its result in the address: a pick list (MetaAccountPicker), or an
- * outcome to announce (OAuthResultNotice).
+ * account each platform publishes through ("Publishes"). A TikTok account says when its posts go
+ * out SELF_ONLY (an app TikTok hasn't audited) and reads its tokens TikTok's way: a day-long access
+ * token the API refreshes itself, and the year-long refresh token that eventually needs a new
+ * connection. Only ADMINs (socialAccounts.manage) connect (Meta or TikTok sign-in, or a pasted
+ * token), choose the publishing account where a platform has several, check and disconnect.
+ * Tokens are never displayed: the DTO has no token fields. The sign-ins come back here with their
+ * result in the address: a pick list (MetaAccountPicker), or an outcome to announce
+ * (OAuthResultNotice).
  */
 
 const STATUS: Readonly<Record<AccountStatus, { tone: BadgeTone; label: string }>> = {
@@ -101,7 +108,9 @@ export function ConnectedAccounts({
         ) : accounts.data.length === 0 ? (
           <p className="rounded-lg border border-dashed border-line px-5 py-8 text-center text-sm text-steel">
             No accounts connected yet.{" "}
-            {canManage ? "Connect Meta, or paste a token below." : "An admin connects them."}
+            {canManage
+              ? "Connect Meta or TikTok, or paste a token below."
+              : "An admin connects them."}
           </p>
         ) : (
           <div className="flex flex-col gap-3">
@@ -137,8 +146,14 @@ export function ConnectedAccounts({
             <ConnectMetaButton clientId={client.id} />
           </EditorSection>
           <EditorSection
+            title="Connect with TikTok"
+            description="Sign in as the client's TikTok creator account. It is connected at once, with a day-long access token the API keeps refreshing and a refresh token good for a year."
+          >
+            <ConnectTikTokButton clientId={client.id} />
+          </EditorSection>
+          <EditorSection
             title="Connect manually"
-            description="Or paste a long-lived page or account token (a Meta system user's, say, or TikTok's until its sign-in arrives). It is stored encrypted and never shown again."
+            description="Or paste a long-lived page or account token (a Meta system user's, say). It is stored encrypted and never shown again."
           >
             <ConnectAccountForm
               key={formGeneration}
@@ -157,7 +172,10 @@ export function ConnectedAccounts({
 }
 
 function TokenLine({ account }: { account: SocialAccountDto }) {
-  const expiry = tokenExpiry(account);
+  return <ExpiryLine expiry={tokenExpiry(account)} />;
+}
+
+function ExpiryLine({ expiry }: { expiry: TokenExpiry }) {
   switch (expiry.kind) {
     case "never":
       return <dd>no expiry</dd>;
@@ -168,6 +186,53 @@ function TokenLine({ account }: { account: SocialAccountDto }) {
     case "expired":
       return <dd className="text-red-300">expired {formatDate(expiry.at)}</dd>;
   }
+}
+
+/** A TikTok token: refreshed by the API every day, so only the refresh token's end matters. */
+function TikTokTokenLines({ account }: { account: SocialAccountDto }) {
+  const tokens = tiktokTokens(account);
+  return (
+    <>
+      <div className="flex gap-1.5">
+        <dt>Token</dt>
+        {tokens.access.kind === "unknown" ? (
+          <dd>expiry unknown</dd>
+        ) : tokens.reconnect ? (
+          // Nothing will refresh it: its own expiry is what counts now.
+          <TokenLine account={account} />
+        ) : (
+          <dd title={`Expires ${formatDateTime(tokens.access.at)}`}>
+            {tokens.access.kind === "refreshDue" ? "refresh due" : "refreshes daily"}
+          </dd>
+        )}
+      </div>
+      <div className="flex gap-1.5">
+        <dt>Refresh</dt>
+        <ExpiryLine expiry={tokens.refresh} />
+      </div>
+    </>
+  );
+}
+
+function TikTokNotes({ account }: { account: SocialAccountDto }) {
+  const runtime = useRuntimeCapabilities();
+  const tokens = tiktokTokens(account);
+  if (!tokens.reconnect && runtime.data?.tiktok.audited !== false) return null;
+  return (
+    <div className="flex w-full flex-col gap-1">
+      {runtime.data?.tiktok.audited === false ? (
+        <p className="text-xs text-steel">
+          Until TikTok audits the app, what the Publisher posts here goes out SELF_ONLY: visible to{" "}
+          {accountNames(account).primary} alone.
+        </p>
+      ) : null}
+      {tokens.reconnect ? (
+        <p className="text-xs text-red-300">
+          Its refresh token has run out, so it can&apos;t publish. Connect TikTok again.
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function ScopeNote({ account }: { account: SocialAccountDto }) {
@@ -202,6 +267,7 @@ function AccountRow({
   showPublishing: boolean;
 }) {
   const toast = useToast();
+  const runtime = useRuntimeCapabilities();
   const check = useCheckSocialAccount(clientId);
   const disconnect = useDisconnectSocialAccount(clientId);
   const makePrimary = useMakePrimarySocialAccount(clientId);
@@ -210,6 +276,7 @@ function AccountRow({
   const names = accountNames(account);
   const source = accountSource(account);
   const name = names.primary;
+  const tiktok = account.platform === "TIKTOK";
 
   return (
     <li className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-line bg-panel px-4 py-3.5">
@@ -235,11 +302,23 @@ function AccountRow({
           Publishes
         </Badge>
       ) : null}
+      {tiktok && runtime.data?.tiktok.audited === false ? (
+        <Badge
+          tone="warning"
+          title="TikTok hasn't audited the app: posts go out visible to the account alone"
+        >
+          SELF_ONLY
+        </Badge>
+      ) : null}
       <dl className="flex flex-col font-mono text-[11px] text-steel sm:ml-auto sm:items-end">
-        <div className="flex gap-1.5">
-          <dt>Token</dt>
-          <TokenLine account={account} />
-        </div>
+        {tiktok ? (
+          <TikTokTokenLines account={account} />
+        ) : (
+          <div className="flex gap-1.5">
+            <dt>Token</dt>
+            <TokenLine account={account} />
+          </div>
+        )}
         <div className="flex gap-1.5">
           <dt>Checked</dt>
           <dd>{account.lastCheckedAt ? <RelativeTime iso={account.lastCheckedAt} /> : "never"}</dd>
@@ -295,6 +374,7 @@ function AccountRow({
         </div>
       ) : null}
       <ScopeNote account={account} />
+      {tiktok ? <TikTokNotes account={account} /> : null}
       <ConfirmDialog
         open={confirming}
         onClose={() => setConfirming(false)}

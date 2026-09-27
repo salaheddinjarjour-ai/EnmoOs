@@ -14,14 +14,19 @@ import { providerLabel, shotLabel, takeLabel } from "./vault-model";
 
 export function AssetTile({
   asset,
+  label = takeLabel(asset),
+  heading = shotLabel(asset),
   onOpen,
   eager = false,
 }: {
   asset: AssetDto;
+  /** The tile's name; a take's "p3 · s2 · v2" unless the caller knows better (a frame's place). */
+  label?: string;
+  /** The line under the image: the take's shot, or where a frame goes. */
+  heading?: string;
   onOpen: (asset: AssetDto) => void;
   eager?: boolean;
 }) {
-  const label = takeLabel(asset);
   const size = frameSizeOf(
     asset,
     asset.post ? aspectRatioFor(asset.post.type) : MASTER_ASPECT_RATIO,
@@ -54,7 +59,7 @@ export function AssetTile({
 
       <div className="flex min-w-0 flex-col gap-1 px-1 pb-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-mono text-[11px] text-paper">{shotLabel(asset)}</span>
+          <span className="truncate font-mono text-[11px] text-paper">{heading}</span>
           <ProviderChip label={providerLabel(asset)} />
         </div>
         <p

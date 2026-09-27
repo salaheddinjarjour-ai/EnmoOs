@@ -12,6 +12,7 @@ import {
 import { Issue } from "../contracts/issues";
 import { AssetThumbDto } from "./asset";
 import { Id, IsoDate, IsoDateTime, listResponse } from "./common";
+import { PostVariantDto } from "./variant";
 
 /** The post's open (or latest) approval round, enough for a card's buttons. */
 export const ApprovalSummary = z.object({
@@ -84,6 +85,12 @@ export const PostDto = z.object({
   liveAt: IsoDateTime.nullable(),
   /** One entry per platform of the post, in `platforms` order. */
   publishing: z.array(PostPlatformPublishDto),
+  /**
+   * The post's platform variants in `platforms` order (a platform that can't take the post type
+   * has none): the Adapter's native frames once it has run, or the variants the Publisher made to
+   * schedule a post without them. Empty before either.
+   */
+  variants: z.array(PostVariantDto),
   currentApproval: ApprovalSummary.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,

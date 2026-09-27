@@ -87,10 +87,13 @@ export interface TokenExpiry {
  * EXPIRED once the access token has lapsed and cannot be refreshed; an expired access token with
  * a live refresh token stays ACTIVE because the token-refresh tick renews it.
  */
+function lapsed(at: Date | null, now: Date): boolean {
+  return at !== null && at.getTime() <= now.getTime();
+}
+
 export function statusFromExpiry(expiry: TokenExpiry, now: Date): "ACTIVE" | "EXPIRED" {
-  const lapsed = (at: Date | null) => at !== null && at.getTime() <= now.getTime();
-  if (!lapsed(expiry.tokenExpiresAt)) return "ACTIVE";
-  return expiry.hasRefreshToken && !lapsed(expiry.refreshExpiresAt) ? "ACTIVE" : "EXPIRED";
+  if (!lapsed(expiry.tokenExpiresAt, now)) return "ACTIVE";
+  return expiry.hasRefreshToken && !lapsed(expiry.refreshExpiresAt, now) ? "ACTIVE" : "EXPIRED";
 }
 
 export interface AccountTokens {
@@ -125,25 +128,33 @@ export const verifyByExpiry: AccountVerifier = ({ account, tokens, now }) => {
 };
 
 /**
- * Asks the platform about the token where an OAuth provider can (Meta's debug_token): valid means
- * ACTIVE (clearing a revocation it reported earlier), invalid means EXPIRED or REVOKED. Other
- * platforms, and Meta without its app configured, fall back to the stored expiry.
+ * Asks the platform about the token (Meta's debug_token, TikTok's user info): valid means ACTIVE
+ * (clearing a revocation it reported earlier), invalid means EXPIRED or REVOKED. A platform whose
+ * app isn't configured falls back to the stored expiry, and so does a TikTok account whose 24-hour
+ * access token has lapsed with a live refresh token (tick.tokens renews it; only a live token can
+ * be asked about).
  */
-export function verifyWithPlatform(oauth: Pick<OAuthProviders, "meta">): AccountVerifier {
+export function verifyWithPlatform(
+  oauth: Pick<OAuthProviders, "meta" | "tiktok">,
+): AccountVerifier {
   return async (input) => {
     const byExpiry = await verifyByExpiry(input);
-    if (byExpiry === "EXPIRED" || !isMetaPlatform(input.account.platform)) return byExpiry;
+    if (byExpiry === "EXPIRED") return byExpiry;
+    const { platform, tokenExpiresAt } = input.account;
+    if (!isMetaPlatform(platform) && lapsed(tokenExpiresAt, input.now)) return byExpiry;
+    const [provider, name] = isMetaPlatform(platform)
+      ? [oauth.meta, "Meta"]
+      : [oauth.tiktok, "TikTok"];
     let info: TokenInfo;
     try {
-      info = await oauth.meta.debugToken(input.tokens.accessToken);
+      info = await provider.debugToken(input.tokens.accessToken);
     } catch (error) {
       if (error instanceof OAuthError && error.code === "NOT_CONFIGURED") return byExpiry;
-      const message = "Meta couldn't be reached to check the token; try again shortly";
+      const message = `${name} couldn't be reached to check the token; try again shortly`;
       throw new AppError("UNAVAILABLE", message, { cause: error });
     }
     if (info.valid) return "ACTIVE";
-    const lapsed = info.expiresAt !== null && info.expiresAt.getTime() <= input.now.getTime();
-    return lapsed ? "EXPIRED" : "REVOKED";
+    return lapsed(info.expiresAt, input.now) ? "EXPIRED" : "REVOKED";
   };
 }
 

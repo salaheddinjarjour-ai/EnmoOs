@@ -1,4 +1,6 @@
 import type {
+  AdapterInput,
+  AdapterOutput,
   CopywriterInput,
   CopywriterOutput,
   ManagerIntakeInput,
@@ -15,11 +17,13 @@ import type {
   VisualReviewOutput,
 } from "@enmo/shared";
 import type { AgentDefinition } from "../definition";
+import { adapterAdapt } from "./adapter";
 import { copywriterWrite } from "./copywriter";
 import { managerIntake, managerPlan, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
+export { adapterAdapt } from "./adapter";
 export { copywriterWrite } from "./copywriter";
 export {
   DEFAULT_MAX_TOKENS,
@@ -39,6 +43,7 @@ export interface AgentDefinitions {
   "COPYWRITER.write": AgentDefinition<CopywriterInput, CopywriterOutput>;
   "VISUAL_DIRECTOR.direct": AgentDefinition<VisualDirectInput, VisualDirectOutput>;
   "VISUAL_DIRECTOR.review": AgentDefinition<VisualReviewInput, VisualReviewOutput>;
+  "ADAPTER.adapt": AgentDefinition<AdapterInput, AdapterOutput>;
   "PUBLISHER.schedule": AgentDefinition<PublisherInput, PublisherOutput>;
 }
 
@@ -53,6 +58,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "COPYWRITER.write": copywriterWrite,
   "VISUAL_DIRECTOR.direct": visualDirectorDirect,
   "VISUAL_DIRECTOR.review": visualDirectorReview,
+  "ADAPTER.adapt": adapterAdapt,
   "PUBLISHER.schedule": publisherSchedule,
 };
 

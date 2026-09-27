@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { browserHeaders } from "../helpers/app";
 import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
-import { seedProposedPlan, startHarness, type Harness } from "../helpers/harness";
+import { PHASE3_PIPELINE, seedProposedPlan, startHarness, type Harness } from "../helpers/harness";
 
 /*
  * Provider swap proof (DESIGN §F: "adding a provider means one new file and one new case"): the
@@ -124,6 +124,7 @@ afterEach(async () => {
 async function runOnHiggsfield(type: PostType, models: { video: boolean }) {
   const higgsfield = new FakeHiggsfield();
   const h = (harness = await startHarness({
+    pipeline: PHASE3_PIPELINE,
     env: {
       VISUAL_PROVIDER: "higgsfield",
       HIGGSFIELD_KEY_ID: KEY_ID,

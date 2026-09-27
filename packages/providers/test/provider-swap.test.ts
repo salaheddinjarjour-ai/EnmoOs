@@ -161,4 +161,41 @@ describe("provider swap", () => {
       downloadOutput({ url: `${CDN}/missing.png`, mimeType: "image/png" }, fetch),
     ).rejects.toThrow("HTTP 410");
   });
+
+  it("bounds a download in size and time, so no answer holds a worker or its memory", async () => {
+    const png = { url: `${CDN}/huge.png`, mimeType: "image/png" };
+    // Declared too large: refused before a byte is read.
+    const declared: typeof globalThis.fetch = () =>
+      Promise.resolve(
+        new Response("x".repeat(64), { headers: { "content-length": String(64 * 1024) } }),
+      );
+    await expect(downloadOutput(png, declared, { maxBytes: 1024 })).rejects.toThrow(
+      "larger than 1024 bytes",
+    );
+    // Undeclared, streamed past the cap: stopped there.
+    const streamed: typeof globalThis.fetch = () =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              controller.enqueue(new Uint8Array(512));
+            },
+          }),
+        ),
+      );
+    await expect(downloadOutput(png, streamed, { maxBytes: 1024 })).rejects.toThrow(
+      "larger than 1024 bytes",
+    );
+    // An answer that never comes: given up after the timeout.
+    const hanging: typeof globalThis.fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason as Error));
+      });
+    await expect(downloadOutput(png, hanging, { timeoutMs: 20 })).rejects.toThrow(
+      "timed out after 20 ms",
+    );
+    // Within both: read whole.
+    const small: typeof globalThis.fetch = () => Promise.resolve(new Response("tiny"));
+    expect((await downloadOutput(png, small, { maxBytes: 1024 })).bytes.toString()).toBe("tiny");
+  });
 });

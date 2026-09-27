@@ -9,7 +9,9 @@ import {
   CopywriterOutput,
   inferFailedStage,
   postPlacement,
+  PostVariantOverlay,
   scanForBannedWords,
+  VariantFrameParams,
   type ApprovalSummary,
   type AssetThumbDto,
   type BannedWordsErrorDetails,
@@ -19,7 +21,9 @@ import {
   type PostListQuery,
   type PostPlatformPublishDto,
   type PostStatus,
+  type PostVariantDto,
   type UpdatePostCopyRequest,
+  type VariantFrameDto,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { conflict, notFound, unprocessable, type AppError } from "../lib/errors";
@@ -34,7 +38,7 @@ import {
 import { afterCommit } from "../orchestrator/after-commit";
 import { isoDate, postContextOf } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
-import { plannedGraphOf, routeVisualRevision } from "../orchestrator/feedback";
+import { plannedGraphOf, routeLayoutRevision, routeVisualRevision } from "../orchestrator/feedback";
 import { advance } from "../orchestrator/graph";
 import { lockPost, shareLockCampaign } from "../orchestrator/locks";
 import { postUpdated, requireTransition } from "../orchestrator/post-status";
@@ -42,6 +46,10 @@ import { refNumber } from "../orchestrator/progress";
 import { cancelScheduledForPost } from "../orchestrator/publishing";
 import { shotGaps } from "../orchestrator/takes";
 import { UNFINISHED_STATUSES } from "../orchestrator/tasks";
+import { holdApprovalForReCut } from "../orchestrator/variant-approval";
+import { CURRENT_FRAME_WHERE, frameOrder, frameWordsChanged } from "../orchestrator/variant-frames";
+import { refreshVariantText, videoTimingChanged } from "../orchestrator/variant-plan";
+import { requestReAdapt } from "../orchestrator/variants";
 import type { ServiceUser } from "./actor";
 
 /*
@@ -80,11 +88,30 @@ export const POST_INCLUDE = {
       durationSec: true,
     },
   },
-  // PostDto.publishing: each platform variant and its publish job.
+  // PostDto.publishing and PostDto.variants: each platform variant, its frames and publish job.
   variants: {
     select: {
       id: true,
       platform: true,
+      format: true,
+      caption: true,
+      hashtags: true,
+      overlay: true,
+      frames: {
+        where: CURRENT_FRAME_WHERE,
+        orderBy: frameOrder(),
+        select: {
+          id: true,
+          position: true,
+          status: true,
+          parentAssetId: true,
+          params: true,
+          url: true,
+          width: true,
+          height: true,
+          mimeType: true,
+        },
+      },
       publishJob: {
         select: {
           id: true,
@@ -105,6 +132,7 @@ export type PostRow = Prisma.PostGetPayload<{ include: typeof POST_INCLUDE }>;
 type ApprovalRow = PostRow["approvalRequests"][number];
 type CurrentAssetRow = PostRow["assets"][number];
 type VariantRow = PostRow["variants"][number];
+type FrameRow = VariantRow["frames"][number];
 
 /** Statuses whose content is already out in the world. */
 const PUBLISHED_STATUSES: ReadonlySet<PostStatus> = new Set(["PUBLISHING", "LIVE", "SCORED"]);
@@ -187,6 +215,55 @@ function publishingOf(
   });
 }
 
+function toVariantFrame(row: FrameRow, index: number): VariantFrameDto {
+  const plan = parseStored(VariantFrameParams, row.params, `Asset ${row.id}.params`);
+  return {
+    assetId: row.id,
+    position: row.position ?? index,
+    status: row.status,
+    sourceAssetId: plan.sourceAssetId,
+    url: row.url,
+    width: row.width,
+    height: row.height,
+    mimeType: row.mimeType,
+    overlay: plan.overlay,
+  };
+}
+
+function toVariantDto(row: VariantRow): PostVariantDto {
+  const stored =
+    row.overlay === null
+      ? null
+      : parseStored(PostVariantOverlay, row.overlay, `PostVariant ${row.id}.overlay`).video;
+  return {
+    id: row.id,
+    platform: row.platform,
+    format: row.format,
+    caption: row.caption,
+    hashtags: row.hashtags,
+    frames: row.frames.map(toVariantFrame),
+    video: stored && {
+      url: stored.url,
+      posterUrl: stored.posterUrl,
+      assembler: stored.assembler,
+      durationSec: stored.durationSec,
+      overlaysBurned: stored.overlaysBurned,
+    },
+    publishStatus: row.publishJob?.status ?? null,
+  };
+}
+
+/** The post's variants in its `platforms` order; a platform without one has no entry. */
+function variantsOf(
+  platforms: readonly PostRow["platforms"][number][],
+  variants: readonly VariantRow[],
+): PostVariantDto[] {
+  return platforms.flatMap((platform) => {
+    const variant = variants.find((candidate) => candidate.platform === platform);
+    return variant ? [toVariantDto(variant)] : [];
+  });
+}
+
 function toAssetThumb(row: CurrentAssetRow): AssetThumbDto {
   const params = parseStored(AssetParams, row.params, `Asset ${row.id}.params`);
   return {
@@ -236,6 +313,7 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     approvedAt: row.approvedAt?.toISOString() ?? null,
     liveAt: row.liveAt?.toISOString() ?? null,
     publishing: publishingOf(row.platforms, row.variants),
+    variants: variantsOf(row.platforms, row.variants),
     currentApproval: latest ? approvalSummary(latest, user) : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -320,10 +398,15 @@ function editRejection(
  * BannedWordsErrorDetails) or the copy breaks the Copywriter contract for this post (details
  * CopyRuleErrorDetails); both are reported at once when both apply. An edit after approval
  * reopens it: the approved (or pending) request is cancelled and a new round opens with a fresh
- * contentHash; any scheduled PublishJob is cancelled with it. An edit that adds or drops a scene
+ * contentHash, over variants whose captions and hashtags already follow the edit; any scheduled
+ * PublishJob is cancelled with it. An edit that adds or drops a scene
  * or slide leaves the post's takes out of step with its copy (one per scene or slide), so instead
  * of a round opening on them the post goes back through the Visual Director and QA
  * (routeVisualRevision, CHANGES_REQUESTED); CONFLICT for such an edit on a post outside any plan.
+ * Likewise an edit that changes the words its platform frames carry (or retimes the scenes of a
+ * video assembled to them) goes back through the Adapter and QA (routeLayoutRevision); outside
+ * any plan its approval is held instead, with no round, until the re-cut job it queues has cut
+ * the frames again (variants.ts reAdaptForPost).
  * CONFLICT unless the post is PostDto.editable (whyNotEditable): while an agent is still owed the
  * post (a change request's revision included), once it is published, or when its campaign is
  * archived. NOT_FOUND when missing.
@@ -351,6 +434,8 @@ export async function editCopy(
   const now = deps.clock.now();
   const events = new EventBatch();
   const context = { campaignId: post.campaignId, clientId: post.clientId };
+  // A post outside any plan has no revision chain to re-cut its frames: a re-cut job follows.
+  let reCutToken: string | null = null;
   const revisedGraphId = await deps.prisma.$transaction(async (tx) => {
     // Campaign, rounds, then the post: the order every other writer locks them in (locks.ts).
     await shareLockCampaign(tx, post.campaignId);
@@ -384,6 +469,37 @@ export async function editCopy(
       return graphId;
     }
 
+    if (
+      (await frameWordsChanged(tx, { id: postId, copy: current.copy }, patch.copy)) ||
+      (await videoTimingChanged(tx, postId, patch.copy))
+    ) {
+      const graphId = await plannedGraphOf(tx, postId);
+      if (graphId) {
+        const revision = await routeLayoutRevision(tx, {
+          postId,
+          graphId,
+          enabledActions: deps.config.PIPELINE_ACTIONS,
+          now,
+          events,
+          cancelReason: "copyEdited",
+        });
+        const updated = await tx.post.update({ where: { id: postId }, data: edit });
+        for (const round of revision.cancelled) approvalResolved(events, round, context);
+        postUpdated(events, updated);
+        return graphId;
+      }
+      // Outside any plan the frames are cut again by a re-cut job: no round covers the old ones
+      // meanwhile, and the re-cut opens the next once the new frames are ready.
+      await refreshVariantText(tx, postId, patch.copy);
+      const updated = await tx.post.update({ where: { id: postId }, data: edit });
+      await holdApprovalForReCut(tx, deps, postId, "copyEdited", events);
+      reCutToken = `edit${updated.humanEditCount}`;
+      return null;
+    }
+
+    // No adapt task follows this edit, so the variants take its caption and hashtags now: the
+    // round opened below hashes, and the variant tabs show, the text that goes out.
+    await refreshVariantText(tx, postId, patch.copy);
     const cancelled = await cancelOpenRounds(tx, postId, now);
     let updated = await tx.post.update({ where: { id: postId }, data: edit });
     if (cancelled.length > 0) {
@@ -402,9 +518,10 @@ export async function editCopy(
   });
   await events.publish(deps);
   if (revisedGraphId) {
-    await afterCommit(deps, "starting the visual revision of an edit", () =>
+    await afterCommit(deps, "starting the revision of an edit", () =>
       advance(deps, revisedGraphId),
     );
   }
+  if (reCutToken) await requestReAdapt(deps, postId, "copyEdited", reCutToken);
   return getPost(deps, user, postId);
 }

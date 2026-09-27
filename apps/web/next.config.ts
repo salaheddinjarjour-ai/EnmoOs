@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   turbopack: { root: monorepoRoot },
   headers: () => Promise.resolve([{ source: "/:path*", headers: SECURITY_HEADERS }]),
+  // `next dev` would otherwise write AGENTS.md and CLAUDE.md into apps/web when an agent runs it.
+  agentRules: false,
 };
 
 export default nextConfig;

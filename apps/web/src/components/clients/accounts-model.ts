@@ -2,6 +2,7 @@ import {
   missingPublishScopes,
   OAuthResultQuery,
   PLATFORM_LABEL,
+  tiktokTokenDueForRefresh,
   type OAuthProviderName,
   type OAuthSelectionAccount,
   type Platform,
@@ -77,11 +78,49 @@ export type TokenExpiry =
   | { kind: "expired"; at: string };
 
 export function tokenExpiry(account: SocialAccountDto, now: number = Date.now()): TokenExpiry {
-  const at = account.tokenExpiresAt;
+  return expiryOf(account.tokenExpiresAt, now);
+}
+
+function expiryOf(at: string | null, now: number): TokenExpiry {
   if (!at) return { kind: "never" };
   const left = Date.parse(at) - now;
   if (left <= 0) return { kind: "expired", at };
   return left <= TOKEN_EXPIRY_WARNING_DAYS * DAY_MS ? { kind: "soon", at } : { kind: "valid", at };
+}
+
+/* ── TikTok's tokens ───────────────────────────────────────────────────────────────────────── */
+
+/**
+ * A TikTok account's tokens (DESIGN §F "TikTok OAuth"): the access token lasts 24 hours and
+ * tick.tokens refreshes it once it is within 2 hours of expiring (TIKTOK_TOKEN_RULES), so a close
+ * expiry is routine, not a warning; what needs a person is the 365-day refresh token running out,
+ * when only connecting the account again helps.
+ */
+export interface TikTokTokens {
+  access:
+    | { kind: "valid"; at: string }
+    /** Within the refresh window, or lapsed: the next tick.tokens refreshes it. */
+    | { kind: "refreshDue"; at: string }
+    | { kind: "unknown" };
+  refresh: TokenExpiry;
+  /** Nothing left to refresh with: an admin has to connect the account again. */
+  reconnect: boolean;
+}
+
+export function tiktokTokens(account: SocialAccountDto, now: number = Date.now()): TikTokTokens {
+  const refresh = expiryOf(account.refreshExpiresAt, now);
+  const at = account.tokenExpiresAt;
+  const access: TikTokTokens["access"] = !at
+    ? { kind: "unknown" }
+    : tiktokTokenDueForRefresh(new Date(at), new Date(now))
+      ? { kind: "refreshDue", at }
+      : { kind: "valid", at };
+  const accessLapsed = at !== null && Date.parse(at) <= now;
+  return {
+    access,
+    refresh,
+    reconnect: refresh.kind === "expired" || (account.refreshExpiresAt === null && accessLapsed),
+  };
 }
 
 /* ── The publishing account ─────────────────────────────────────────────────────────────── */

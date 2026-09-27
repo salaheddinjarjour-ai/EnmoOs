@@ -42,6 +42,7 @@ const POST = {
   approvedAt: null,
   liveAt: null,
   publishing: [],
+  variants: [],
   currentApproval: null,
   createdAt: AT,
   updatedAt: AT,

@@ -4,10 +4,10 @@ import {
   AUDIT_ACTIONS,
   CANCELLABLE_PUBLISH_STATUSES,
   PLATFORM_LABEL,
-  platformVariantFormat,
   RESCHEDULABLE_PUBLISH_STATUSES,
   RETRYABLE_PUBLISH_STATUSES,
   SlotSource,
+  variantFormat,
   type KnownAuditAction,
   type PostStatus,
   type PublishJobDto,
@@ -24,6 +24,7 @@ import { lockReopenableRounds } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
 import { lockPost } from "../orchestrator/locks";
 import { postUpdated } from "../orchestrator/post-status";
+import { currentFramesOf, variantVideoOf } from "../orchestrator/variant-frames";
 import {
   countedPublishStatus,
   NOT_YET_OUT,
@@ -225,7 +226,7 @@ async function fullyScheduled(tx: DbTransaction, postId: string): Promise<boolea
     },
   });
   return post.platforms.every((platform) => {
-    if (platformVariantFormat(post.type, platform) === null) return true;
+    if (variantFormat(post.type, platform) === null) return true;
     const job = post.variants.find((variant) => variant.platform === platform)?.publishJob;
     return job != null && job.status !== "CANCELLED";
   });
@@ -278,7 +279,7 @@ export async function schedule(
         { postStatus: post.status },
       );
     }
-    if (!post.platforms.includes(platform) || !platformVariantFormat(post.type, platform)) {
+    if (!post.platforms.includes(platform) || !variantFormat(post.type, platform)) {
       throw conflict(`This post isn't going to ${label}`, { platform });
     }
     const [variant] = post.variants;
@@ -301,10 +302,13 @@ export async function schedule(
           platform,
           postType: post.type,
           variantId: variant.id,
+          format: variant.format,
           caption: variant.caption,
           hashtags: variant.hashtags,
           copy,
           takes: await currentTakesOf(tx, post.id),
+          frames: await currentFramesOf(tx, variant.id),
+          video: variantVideoOf(variant),
           bannedWords: post.client.bannedWords,
         })
       : "the post has no copy to publish";
@@ -469,7 +473,8 @@ export async function retry(deps: Deps, user: ServiceUser, jobId: string): Promi
         status: "QUEUED",
         lastError: null,
         // A teammate retrying has checked the platform: a publishing call that went out
-        // unanswered may be sent again (the resumed container keeps everything else).
+        // unanswered may be sent again (the resumed container keeps everything else; a TikTok
+        // init that never recorded its publish_id starts over).
         ...(job.containerId ? { containerId: withoutPostingMarker(job.containerId) } : {}),
         ...(account ? { socialAccountId: account.id } : {}),
         ...(moved
