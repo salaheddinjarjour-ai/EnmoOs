@@ -1,6 +1,6 @@
 # Where the ENMO OS build stands
 
-Last updated: 2026-09-26 23:40 UTC. This folder lives on the WIP branch only. Leave it out of the phase
+Last updated: 2026-09-27 07:45 UTC. This folder lives on the WIP branch only. Leave it out of the phase
 commits on `claude/new-session-cwfhi7`.
 
 ## Branches
@@ -16,25 +16,22 @@ The deploy branch has these commits, oldest first:
 - the preview-deploy fixes: same-origin API proxy, shared Postgres schema, API_ORIGIN
 - `7d8c7b8` sidebar redesign
 - `64f1b9a` **Phase 4: Go live (Meta)**
+- `5bd4b53` **Phase 5: Everywhere**
 
 ## Phase status
 
-- Phases 1–4: done, verified and live on the preview.
-- **Phase 5: Everywhere.** In progress as workflow run `wf_53d57310-dd6`. The spec is in `phase5-args.json`: TikTok publishing, the Adapter with native sizes, Higgsfield, video assembly and variant tabs.
-  - Units U1–U4 are done.
-  - Integration round 1 was running at 23:34 UTC.
-  - Review and fix rounds come after integration.
-- Phase 6 (The loop): not started. Its plan is in `docs/DESIGN.md`, sections "Phase 6" and §I. Its args still need writing, in the same shape as `phase5-args.json`.
-- Open follow-up: the live-update race when a new brief thread opens (`apps/web/src/lib/realtime.tsx`, where cursor and replay can leave a gap). The page can stick on "Manager is thinking".
+- Phases 1–5: done, verified and live on the preview. Phase 5's review stopped after round 2 when the agents hit the weekly usage limit. The round-2 fixes had mostly landed before the stop. Lint and format were then finished by hand, and the full suite passed before landing.
+- **Phase 6: The loop.** In progress as workflow run `wf_e2b1b5a5-a63`. The spec is `phase6-args.json`: metrics, scoring, the Analyst, the Strategist, the growth dashboard and the fix for the live-update race.
+- After Phase 6: run the full suite on a clean database and take screenshots of the six screens.
 
 ## How to resume
 
 1. **Restore the orchestration files.** The workflow expects them in the session scratchpad. If a new container lost `/tmp`, copy these three from this folder back to the scratchpad:
    - `enmo-phase.js`: the phase workflow script
    - `orchestrator-verify.sh`: the full check. Fix its `LOG=` path if the scratchpad path changed.
-   - `phase5-args.json`: the Phase 5 spec
+   - `phase6-args.json`: the Phase 6 spec (`phase5-args.json` is kept for reference)
 2. **Start the local services.** Run `scripts/services.sh up` from the repo root. It starts Postgres on :54329 and Redis on :63799.
-3. **Resume Phase 5.**
+3. **Resume the running phase (now Phase 6, run `wf_e2b1b5a5-a63`, args `phase6-args.json`).**
    - If the workflow journal still exists, resume with `Workflow({scriptPath: <scratchpad>/enmo-phase.js, resumeFromRunId: "wf_53d57310-dd6", args: <phase5-args.json>})`. The args must be identical to the original run's.
    - If the journal is gone, start a new run with the same args. The tree already holds the units' work, so Step A and the units will mostly confirm what is already there.
 4. **When the workflow finishes:**
