@@ -446,7 +446,8 @@ native format, and TikTok publishes through its Content Posting API.
 
 Published posts are measured, scored against the account's own baseline, and what the Analyst
 learns from a week shapes the next campaign's strategy. On synthetic data, the loop closes: the
-exit test's week 2 scores about 1.4× week 1 (at least 1.2× is required), and week 3 holds it.
+exit test's mean score goes from about 1.4× the baseline in week 1 to about 2.6× in weeks 2 and 3
+(at least 1.2× week 1 is required).
 
 - **Metrics pull.** `tick.metrics` (hourly) queues a `metrics.pull` for every published variant
   whose checkpoint has come due: 24h, 72h and 168h after it went out (`METRICS_CAPTURE_AGES`), or
