@@ -1,12 +1,16 @@
+import { MockLlm, type LlmClient, type LlmRequest, type LlmResponse } from "@enmo/agents";
 import type { AccountBaseline, Client } from "@enmo/db";
 import {
   AnalystInput,
+  AnalystOutput,
   COPY_SHAPE_BY_POST_TYPE,
   CopywriterOutput,
   DEFAULT_BENCHMARK_ER,
+  LEARNING_MIN_LIFT,
   LearningAppliesTo,
   computeLift,
   variantFormat,
+  type AnalystLearning,
   type LearningCreatedPayload,
   type Platform,
   type PostType,
@@ -23,7 +27,9 @@ import { AnalystReportStats } from "../../src/learning/analyst-report";
 import { buildFeatureTable } from "../../src/learning/features";
 import { jobIds } from "../../src/jobs/queues";
 import { FakeClock, HOUR_MS } from "../../src/lib/clock";
+import { strategistLearnings } from "../../src/orchestrator/strategy";
 import { toServiceUser } from "../../src/services/actor";
+import { listAlerts } from "../../src/services/dashboard/alerts";
 import { browserHeaders } from "../helpers/app";
 import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
@@ -31,11 +37,13 @@ import { createClient, createUser } from "../helpers/factories";
 import { startHarness, type Harness, type HarnessOptions } from "../helpers/harness";
 
 /*
- * The weekly Analyst (learning/analyst.ts, features.ts, analyst-report.ts) against the database,
- * with MockLlm: the feature table of a client-local week, the report and learnings it writes (each
- * lift recomputed from its evidence), re-runs, the skip, escalation and budget paths, the Monday
- * tick and the run-now service. The weeks here are seeded as already scored, so the metrics side
- * (captureDueMetrics, baselines, scoring) is left to its own suites and the phase 6 e2e.
+ * The weekly Analyst (learning/analyst.ts, features.ts, analyst-report.ts, analyst-failures.ts)
+ * against the database, with MockLlm: the feature table of a client-local week, the report and
+ * learnings it writes (each lift recomputed from its evidence, and a claim the scores don't back
+ * left out), re-runs, the skip, escalation, transport-failure and budget paths with the alerts they
+ * leave, the Monday tick and the run-now service. Most weeks here are seeded as already scored; the
+ * "catches up" cases seed them published but unmeasured, so the Analyst's own metrics pull,
+ * baseline refresh and re-score (SyntheticMetrics) have to do the work.
  */
 
 /** Monday 8 March 2027, 09:00 in Riyadh: the tick's hour, the week after WEEK_OF. */
@@ -66,6 +74,8 @@ interface PostSpec {
   at?: string;
   /** Leave the variants unscored. */
   unscored?: boolean;
+  /** Published but not measured yet: the post LIVE, its variants with no captures and no score. */
+  live?: boolean;
 }
 
 /** The week the Step A notes describe: two fast-hook videos (a reel and a TikTok) among six posts. */
@@ -160,7 +170,12 @@ async function seedScoredWeek(
   const admin = await createUser({ role: "ADMIN" });
   const client =
     options.client ??
-    (await createClient({ name: "Qahwa Co", timezone: RIYADH, enabledPlatforms: [...ALL] }));
+    (await createClient({
+      name: "Qahwa Co",
+      timezone: RIYADH,
+      enabledPlatforms: [...ALL],
+      bannedWords: ["cheap", "instant"],
+    }));
   const campaign = await db.campaign.create({
     data: {
       clientId: client.id,
@@ -186,7 +201,7 @@ async function seedScoredWeek(
         ref,
         type: spec.type,
         platforms,
-        status: "SCORED",
+        status: spec.live ? "LIVE" : "SCORED",
         pillar: ["Product hero", "Ritual & moments"][index % 2]!,
         angle: `Angle ${ref}`,
         hook: "Stop scrolling.",
@@ -199,7 +214,7 @@ async function seedScoredWeek(
     for (const platform of platforms) {
       const format = variantFormat(spec.type, platform);
       if (!format) continue;
-      const score = spec.unscored ? null : scoreFor(spec, index, platform);
+      const score = spec.unscored || spec.live ? null : scoreFor(spec, index, platform);
       await db.postVariant.create({
         data: {
           postId: post.id,
@@ -209,7 +224,7 @@ async function seedScoredWeek(
           hashtags: ["#QahwaCo"],
           score,
           engagementRate: score === null ? null : score * DEFAULT_BENCHMARK_ER[platform],
-          baselineRate: DEFAULT_BENCHMARK_ER[platform],
+          baselineRate: score === null ? null : DEFAULT_BENCHMARK_ER[platform],
           scoredAt: score === null ? null : new Date(at.getTime() + 72 * HOUR_MS),
           publishJob: {
             create: {
@@ -247,6 +262,7 @@ const subjectOf = (client: Client) => ({
   id: client.id,
   name: client.name,
   timezone: client.timezone,
+  bannedWords: client.bannedWords,
 });
 
 async function learningEvents(): Promise<LearningCreatedPayload[]> {
@@ -255,6 +271,78 @@ async function learningEvents(): Promise<LearningCreatedPayload[]> {
     orderBy: { id: "asc" },
   });
   return rows.map((row) => row.payload as LearningCreatedPayload);
+}
+
+async function alertEvents(): Promise<{ kind: string; entityType: string; entityId: string }[]> {
+  const rows = await testDb().realtimeEvent.findMany({
+    where: { type: "alert" },
+    orderBy: { id: "asc" },
+  });
+  return rows.map((row) => row.payload as { kind: string; entityType: string; entityId: string });
+}
+
+/** GET /dashboard/alerts for the client, as a manager sees it. */
+async function openAlerts(h: Harness, clientId: string) {
+  const user = toServiceUser(await createUser({ role: "MANAGER" }), null);
+  return (await listAlerts(h.deps, user, { clientId })).items;
+}
+
+/**
+ * The week spread over Monday to Wednesday (10:00 and 19:00 in Riyadh), so every post's 72h
+ * checkpoint, and none of its 168h ones, has come due by NOW.
+ */
+function earlyInTheWeek(specs: readonly PostSpec[]): PostSpec[] {
+  return specs.map((spec, index) => ({
+    ...spec,
+    at: `2027-03-0${1 + Math.floor(index / 2)}T${index % 2 === 0 ? "10:00" : "19:00"}`,
+  }));
+}
+
+/**
+ * MockLlm, except that the Analyst also claims that hooks landing at or after 1.2s won: valid
+ * evidence (every slow-hook post), but the week's scores show those posts scored about a third of
+ * the fast ones.
+ */
+class ContradictedClaimLlm implements LlmClient {
+  readonly provider = "mock" as const;
+  readonly #mock = new MockLlm();
+  readonly model = this.#mock.model;
+
+  async complete(request: LlmRequest): Promise<LlmResponse> {
+    const response = await this.#mock.complete(request);
+    if (request.meta.agent !== "ANALYST") return response;
+    const input = request.meta.input as AnalystInput;
+    const output = AnalystOutput.parse(JSON.parse(response.text));
+    const slow = input.posts.filter((row) => row.hookSec !== null && row.hookSec >= 1.2);
+    const contradicted: AnalystLearning = {
+      takeaway: "Hooks landing at or after 1.2s scored 1.6× the rest.",
+      metric: "hook_sec",
+      direction: "higher",
+      threshold: 1.2,
+      claimedLift: 1.6,
+      evidencePostIds: [...new Set(slow.map((row) => row.postId))],
+      appliesTo: { platforms: [...ALL], postTypes: ["REEL", "TIKTOK"] },
+      recommendation: "Land every video's hook at 1.2s or later.",
+      confidence: "HIGH",
+    };
+    const learnings = [contradicted, ...output.learnings];
+    return { ...response, text: JSON.stringify({ ...output, learnings }) };
+  }
+}
+
+/** MockLlm, except that Analyst calls fail as transport errors while `down`. */
+class AnalystDownLlm implements LlmClient {
+  readonly provider = "mock" as const;
+  readonly #mock = new MockLlm();
+  readonly model = this.#mock.model;
+  down = true;
+
+  complete(request: LlmRequest): Promise<LlmResponse> {
+    if (this.down && request.meta.agent === "ANALYST") {
+      return Promise.reject(new Error("socket hang up"));
+    }
+    return this.#mock.complete(request);
+  }
 }
 
 describe("buildFeatureTable", () => {
@@ -326,6 +414,8 @@ describe("analyzeWeek", () => {
     const run = await db.agentRun.findUniqueOrThrow({ where: { id: report.agentRunId! } });
     expect(run).toMatchObject({ agent: "ANALYST", action: "weekly", outcome: "OK" });
     expect(run.clientId).toBe(seeded.client.id);
+    // Its notes reach the threads and the Strategist: it is held to the client's banned words.
+    expect(AnalystInput.parse(run.inputSnapshot).client.bannedWords).toEqual(["cheap", "instant"]);
 
     const learnings = await db.learningLog.findMany({
       where: { reportId: report.id },
@@ -408,6 +498,46 @@ describe("analyzeWeek", () => {
     expect(await db.analystReport.count()).toBe(1);
   });
 
+  it("leaves out a learning the recomputed lift contradicts, so no Strategist is offered it", async () => {
+    const h = await start({ llm: new ContradictedClaimLlm() });
+    const seeded = await seedScoredWeek();
+    const result = await analyzeWeek(h.deps, subjectOf(seeded.client), WEEK_OF, seeded.baselines);
+    expect(result.status).toBe("analyzed");
+    expect(result.learningIds.length).toBeGreaterThan(0);
+
+    const db = testDb();
+    const report = await db.analystReport.findUniqueOrThrow({ where: { id: result.reportId! } });
+    expect(AnalystReportStats.parse(report.stats)).toMatchObject({
+      learningsReported: result.learningIds.length + 1,
+      learningsDropped: 1,
+    });
+    const stored = await db.learningLog.findMany({ where: { clientId: seeded.client.id } });
+    expect(stored.map((row) => row.id).sort()).toEqual([...result.learningIds].sort());
+    expect(stored.filter((row) => row.direction === "higher" && row.metric === "hook_sec")).toEqual(
+      [],
+    );
+    for (const row of stored) {
+      expect(row.computedLift).toBeGreaterThanOrEqual(LEARNING_MIN_LIFT);
+    }
+    // The table does show the opposite: the mock's own fast-hook learning is stored.
+    expect(stored).toContainEqual(
+      expect.objectContaining({ metric: "hook_sec", direction: "lower", threshold: 1.2 }),
+    );
+
+    const offered = await strategistLearnings(db, seeded.client.id, {
+      platforms: [...ALL],
+      postTypes: ["REEL", "TIKTOK"],
+    });
+    expect(offered.unapplied.length).toBeGreaterThan(0);
+    expect(
+      offered.unapplied.filter((row) => row.metric === "hook_sec" && row.direction === "higher"),
+    ).toEqual([]);
+    const note = await db.chatMessage.findFirstOrThrow({
+      where: { threadId: seeded.threadId, agent: "ANALYST" },
+    });
+    expect(note.content).not.toContain("at or after 1.2s");
+  });
+
   it("skips a week with fewer scored posts than the Analyst needs", async () => {
     const h = await start();
     const seeded = await seedScoredWeek([
@@ -426,18 +556,38 @@ describe("analyzeWeek", () => {
   it("an Analyst that can't meet its contract alerts the team and writes nothing", async () => {
     const h = await start({ env: { MOCK_LLM_FAULTS: "ANALYST.weekly:invalid*3" } });
     const seeded = await seedScoredWeek();
-    const result = await analyzeWeek(h.deps, subjectOf(seeded.client), WEEK_OF, seeded.baselines);
+    const { client } = seeded;
+    const result = await analyzeWeek(h.deps, subjectOf(client), WEEK_OF, seeded.baselines);
     expect(result).toMatchObject({ status: "skipped", reportId: null });
     expect(result.reason).toContain("couldn't write a valid report");
     expect(await testDb().analystReport.count()).toBe(0);
-    const alerts = await testDb().realtimeEvent.findMany({ where: { type: "alert" } });
-    expect(alerts.map((row) => row.payload)).toEqual([
-      expect.objectContaining({
-        kind: "escalated",
-        entityType: "Client",
-        entityId: seeded.client.id,
-      }),
+    expect(await alertEvents()).toEqual([
+      expect.objectContaining({ kind: "escalated", entityType: "Client", entityId: client.id }),
     ]);
+
+    // Nobody may be watching at 06:00 on a Monday: the Command Center lists it until it's resolved.
+    const open = {
+      id: `analyst:${client.id}:${WEEK_OF}`,
+      kind: "escalated",
+      entityType: "Client",
+      entityId: client.id,
+      message: result.reason,
+      clientId: client.id,
+      campaignId: null,
+      postId: null,
+      href: null,
+      createdAt: NOW,
+    };
+    expect(await openAlerts(h, client.id)).toEqual([open]);
+    // Still open while the week has no report.
+    h.clock.advance(HOUR_MS);
+    expect(await openAlerts(h, client.id)).toEqual([open]);
+
+    // A manager asks again and the Analyst gets it right this time: the alert is gone.
+    const again = await analyzeWeek(h.deps, subjectOf(client), WEEK_OF, seeded.baselines);
+    expect(again.status).toBe("analyzed");
+    expect(await openAlerts(h, client.id)).toEqual([]);
+    expect(await testDb().analystFailure.count()).toBe(0);
   });
 
   it("defers to after UTC midnight when the daily token budget is spent", async () => {
@@ -458,7 +608,7 @@ describe("analyzeWeek", () => {
 });
 
 describe("runAnalyst", () => {
-  it("skips an archived client and a week with too few live posts before any work", async () => {
+  it("skips an archived client, and a week with too few live posts once its metrics are caught up", async () => {
     const h = await start();
     const attempt = { isLast: true };
     const archived = await createClient({ timezone: RIYADH, archivedAt: new Date(NOW) });
@@ -468,7 +618,14 @@ describe("runAnalyst", () => {
       status: "skipped",
       reason: "The client is archived or no longer exists.",
     });
-    const quiet = await seedScoredWeek([{ type: "STATIC" }, { type: "CAROUSEL" }]);
+    // Posted too little to analyse, and tick.metrics gave up on their checkpoints: the Analyst's
+    // pull is the fallback metrics.ts leaves them to, whatever the week holds.
+    const quiet = await seedScoredWeek(
+      earlyInTheWeek([
+        { type: "STATIC", live: true },
+        { type: "CAROUSEL", live: true },
+      ]),
+    );
     const result = await runAnalyst(
       h.deps,
       { clientId: quiet.client.id, weekOf: WEEK_OF },
@@ -476,6 +633,136 @@ describe("runAnalyst", () => {
     );
     expect(result).toMatchObject({ status: "skipped" });
     expect(result.reason).toContain("Only 2 posts went live in the week of 2027-03-01");
+    const db = testDb();
+    const variants = await db.postVariant.findMany({
+      where: { post: { clientId: quiet.client.id } },
+      include: { metrics: true },
+    });
+    expect(variants.length).toBeGreaterThan(0);
+    for (const variant of variants) {
+      expect(variant.metrics.map((metric) => metric.ageHours).sort((a, b) => a - b)).toEqual([
+        24, 72,
+      ]);
+      expect(variant.score).not.toBeNull();
+    }
+    expect(await db.post.count({ where: { clientId: quiet.client.id, status: "SCORED" } })).toBe(2);
+    expect(await db.agentRun.count()).toBe(0);
+  });
+
+  it("pulls the week's overdue metrics, refreshes the baselines and re-scores before it reads the table", async () => {
+    const h = await start();
+    const attempt = { isLast: true };
+    const db = testDb();
+    // Published, never measured: tick.metrics was down all week.
+    const seeded = await seedScoredWeek(
+      earlyInTheWeek(WEEK.map((spec) => ({ ...spec, live: true }))),
+    );
+    const { client } = seeded;
+    // Baselines from half a day ago, still fresh enough for scoring to use as they are, and far
+    // off what the account earns: only a refresh before the re-score puts the scores right.
+    const stale = new Date(Date.parse(NOW) - 12 * HOUR_MS);
+    await db.accountBaseline.updateMany({
+      where: { clientId: client.id },
+      data: { computedAt: stale, engagementRate: 0.5, source: "default_benchmark" },
+    });
+    expect(await db.performanceMetric.count()).toBe(0);
+
+    const result = await runAnalyst(h.deps, { clientId: client.id, weekOf: WEEK_OF }, attempt);
+    expect(result).toMatchObject({ weekOf: WEEK_OF, status: "analyzed" });
+
+    // 1. Every variant's due checkpoints were captured (SyntheticMetrics), 168h not yet.
+    const variants = await db.postVariant.findMany({
+      where: { post: { clientId: client.id } },
+      include: { metrics: true },
+    });
+    expect(variants).toHaveLength(14);
+    for (const variant of variants) {
+      expect(variant.metrics.map((metric) => metric.ageHours).sort((a, b) => a - b)).toEqual([
+        24, 72,
+      ]);
+      expect(variant.metrics.every((metric) => metric.source === "synthetic")).toBe(true);
+    }
+    expect(await db.post.count({ where: { clientId: client.id, status: "SCORED" } })).toBe(6);
+
+    // 2. One fresh baseline per platform, and every score measured against it.
+    const fresh = await db.accountBaseline.findMany({
+      where: { clientId: client.id, computedAt: new Date(NOW) },
+      orderBy: { platform: "asc" },
+    });
+    expect(fresh.map((row) => row.platform).sort()).toEqual([...ALL].sort());
+    const freshRate = new Map(fresh.map((row) => [row.platform, row.engagementRate]));
+    for (const row of fresh) expect(row.engagementRate).not.toBe(0.5);
+    for (const variant of variants) {
+      const capture = variant.metrics.find((metric) => metric.ageHours === 72)!;
+      expect(variant.baselineRate).toBe(freshRate.get(variant.platform));
+      expect(variant.engagementRate).toBe(capture.engagementRate);
+      expect(variant.score).toBeCloseTo(
+        capture.engagementRate! / freshRate.get(variant.platform)!,
+        10,
+      );
+    }
+
+    // 3. The report read all of it, against the baselines it names.
+    const report = await db.analystReport.findUniqueOrThrow({ where: { id: result.reportId! } });
+    const stats = AnalystReportStats.parse(report.stats);
+    expect(stats).toMatchObject({ scoredPosts: 6, scoredVariants: 14 });
+    expect([...stats.baselines].sort((a, b) => a.platform.localeCompare(b.platform))).toEqual(
+      fresh
+        .map((row) => ({
+          platform: row.platform,
+          engagementRate: row.engagementRate,
+          source: row.source,
+        }))
+        .sort((a, b) => a.platform.localeCompare(b.platform)),
+    );
+    // SyntheticMetrics' known bias shows through: fast hooks won.
+    const hook = await db.learningLog.findFirstOrThrow({
+      where: { reportId: report.id, metric: "hook_sec", direction: "lower" },
+    });
+    expect(hook.computedLift).toBeGreaterThan(1.5);
+  });
+
+  it("keeps a week whose job ran out of retries as an open alert until a run of it finishes", async () => {
+    const llm = new AnalystDownLlm();
+    const h = await start({ llm });
+    const seeded = await seedScoredWeek();
+    const job = { clientId: seeded.client.id, weekOf: WEEK_OF };
+    const db = testDb();
+
+    // Tries BullMQ will retry say nothing yet.
+    await expect(runAnalyst(h.deps, job, { isLast: false })).rejects.toThrow("socket hang up");
+    expect(await db.analystFailure.count()).toBe(0);
+    expect(await alertEvents()).toEqual([]);
+
+    await expect(runAnalyst(h.deps, job, { isLast: true })).rejects.toThrow("socket hang up");
+    const reason = `The weekly analysis of the week of ${WEEK_OF} failed on every try (socket hang up). A manager can ask for the analysis again.`;
+    expect(await alertEvents()).toEqual([
+      expect.objectContaining({
+        kind: "failed",
+        entityType: "Client",
+        entityId: seeded.client.id,
+        message: reason,
+      }),
+    ]);
+    expect(await openAlerts(h, seeded.client.id)).toEqual([
+      expect.objectContaining({
+        id: `analyst:${seeded.client.id}:${WEEK_OF}`,
+        kind: "failed",
+        entityType: "Client",
+        entityId: seeded.client.id,
+        message: reason,
+        href: null,
+        createdAt: NOW,
+      }),
+    ]);
+    // Another client's alerts never show it.
+    const other = await createClient({ timezone: RIYADH });
+    expect(await openAlerts(h, other.id)).toEqual([]);
+
+    // The next run of the week gets through: nothing needs a person any more.
+    llm.down = false;
+    expect(await runAnalyst(h.deps, job, { isLast: false })).toMatchObject({ status: "analyzed" });
+    expect(await openAlerts(h, seeded.client.id)).toEqual([]);
   });
 
   it("completes the week before with the posts that went out late in it, once", async () => {
@@ -614,5 +901,40 @@ describe("the Monday tick and the run-now service", () => {
       code: "NOT_FOUND",
     });
     expect(await h.deps.queues.queue("agents").count()).toBe(0);
+  });
+
+  it("still queues a quiet latest week when its run would complete the week before", async () => {
+    const h = await start();
+    const db = testDb();
+    const BEFORE = "2027-02-22";
+    // The week before's Friday and Saturday posts had no 72h score when its report was written.
+    const late = WEEK.map((spec, index) => (index >= 4 ? { ...spec, unscored: true } : spec));
+    const before = await seedScoredWeek(late, { weekOf: BEFORE });
+    const { client } = before;
+    await analyzeWeek(h.deps, subjectOf(client), BEFORE, before.baselines);
+    await db.postVariant.updateMany({
+      where: { post: { clientId: client.id }, score: null },
+      data: { score: 1, engagementRate: 0.04, baselineRate: 0.04, scoredAt: h.clock.now() },
+    });
+    // Last week, one post went out.
+    await seedScoredWeek([{ type: "STATIC" }], { client });
+
+    const manager = toServiceUser(await createUser({ role: "MANAGER" }), null);
+    const result = await analyzeClient(h.deps, manager, client.id, {});
+    expect(result).toMatchObject({ weekOf: WEEK_OF, status: "queued" });
+    expect(result.reason).toContain("Only 1 post went live in the week of 2027-03-01");
+    expect(result.reason).toContain(`reads the week of ${BEFORE} again`);
+    const job = await h.deps.queues
+      .queue("agents")
+      .getJob(
+        jobIds.analystClient({ clientId: client.id, weekOf: WEEK_OF }, `run-${Date.parse(NOW)}`),
+      );
+    expect(job?.data).toEqual({ clientId: client.id, weekOf: WEEK_OF });
+
+    // Once the week before is complete, the same request is answered at once again.
+    await runAnalyst(h.deps, { clientId: client.id, weekOf: WEEK_OF }, { isLast: true });
+    const answered = await analyzeClient(h.deps, manager, client.id, {});
+    expect(answered.status).toBe("skipped");
+    expect(answered.reason).toContain("Only 1 post went live");
   });
 });

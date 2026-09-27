@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compileBannedWords, type BannedWordMatcher } from "../banned-words";
 import { Confidence, Platform, PostType } from "../enums";
 import { Id, IsoDate, IsoDateTime } from "../dto/common";
 import { BaselineSource } from "../metrics";
@@ -43,6 +44,11 @@ export const AnalystClient = z.object({
   name: z.string(),
   /** Days, hours and weeks in the table are the client's local ones. */
   timezone: z.string(),
+  /**
+   * Never used in anything the Analyst writes: its notes reach the campaign threads, the learnings
+   * feed and the Strategist.
+   */
+  bannedWords: z.array(z.string()),
 });
 export type AnalystClient = z.infer<typeof AnalystClient>;
 
@@ -252,13 +258,34 @@ function evidenceIssues(
   return issues;
 }
 
+/** The client's banned words in anything the Analyst wrote. */
+function bannedWordIssues(output: AnalystOutput, matcher: BannedWordMatcher): Issue[] {
+  const issues: Issue[] = [];
+  const check = (path: string, text: string) => {
+    for (const hit of matcher.find(text)) {
+      const as = hit.match.toLowerCase() === hit.term.toLowerCase() ? "" : ` (as "${hit.match}")`;
+      issues.push({
+        path,
+        message: `Uses the banned word "${hit.term}"${as}. Rewrite without it.`,
+      });
+    }
+  };
+  check("summary", output.summary);
+  output.learnings.forEach((learning, l) => {
+    check(`learnings[${l}].takeaway`, learning.takeaway);
+    check(`learnings[${l}].recommendation`, learning.recommendation);
+  });
+  check("strategistBrief", output.strategistBrief);
+  return issues;
+}
+
 /**
  * ANALYST.weekly business rules; [] when the report can be stored. Each learning's evidence names
  * at least ANALYST_LIMITS.evidenceMin distinct posts of the input, and exactly those with a variant
  * the claim describes within its appliesTo (for a numeric metric: the value is on the stated side
  * of the threshold; for a categorical one: they share one category, direction "equals", threshold
  * null), the same posts computeLift measures; its appliesTo lists no duplicates and covers the
- * evidence posts' types.
+ * evidence posts' types. Nothing it writes uses the client's banned words.
  */
 export function validateAnalyst(input: AnalystInput, output: AnalystOutput): Issue[] {
   const issues: Issue[] = [];
@@ -322,5 +349,6 @@ export function validateAnalyst(input: AnalystInput, output: AnalystOutput): Iss
       });
     }
   });
+  issues.push(...bannedWordIssues(output, compileBannedWords(input.client.bannedWords)));
   return issues;
 }

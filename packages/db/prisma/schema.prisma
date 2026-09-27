@@ -255,15 +255,16 @@ model Client {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  socialAccounts SocialAccount[]
-  campaigns      Campaign[]
-  posts          Post[]
-  assets         Asset[]
-  agentRuns      AgentRun[]
-  slotScores     SlotScore[]
-  baselines      AccountBaseline[]
-  analystReports AnalystReport[]
-  learnings      LearningLog[]
+  socialAccounts  SocialAccount[]
+  campaigns       Campaign[]
+  posts           Post[]
+  assets          Asset[]
+  agentRuns       AgentRun[]
+  slotScores      SlotScore[]
+  baselines       AccountBaseline[]
+  analystReports  AnalystReport[]
+  analystFailures AnalystFailure[]
+  learnings       LearningLog[]
 
   @@index([archivedAt])
 }
@@ -745,6 +746,24 @@ model AnalystReport {
   updatedAt       DateTime  @updatedAt
 
   learnings LearningLog[]
+
+  @@unique([clientId, weekOf])
+}
+
+/// A weekly analysis that couldn't finish: the Analyst escalated, or its job ran out of retries.
+/// An open alert in the Command Center until a run of that week finishes (0007).
+model AnalystFailure {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  weekOf    DateTime @db.Date
+  /// escalated | failed (an AlertKind)
+  kind      String
+  reason    String
+  /// When the week's latest run failed.
+  failedAt  DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([clientId, weekOf])
 }

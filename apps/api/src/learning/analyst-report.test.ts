@@ -1,4 +1,10 @@
-import type { AnalystInput, AnalystLearning, AnalystPost, Platform } from "@enmo/shared";
+import {
+  LEARNING_MIN_LIFT,
+  type AnalystInput,
+  type AnalystLearning,
+  type AnalystPost,
+  type Platform,
+} from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import { analysisWeekOf, mondayOf } from "./analyst";
 import { analystNote, measureLearnings, reportStats } from "./analyst-report";
@@ -51,22 +57,64 @@ function learning(evidencePostIds: string[], claimedLift = 3, threshold = 1.2): 
   };
 }
 
+/** Slow hooks: the posts at or after `threshold`, which scored below the fast ones here. */
+function slowHooks(claimedLift: number, threshold = 1.2): AnalystLearning {
+  return {
+    ...learning(["slow1", "slow2"], claimedLift, threshold),
+    takeaway: `Hooks landing at or after ${threshold}s scored ${claimedLift}× the rest.`,
+    direction: "higher",
+    recommendation: `Land every video's hook at ${threshold}s or later.`,
+  };
+}
+
 describe("measureLearnings", () => {
   it("recomputes each lift from the table and drops those it can't compute", () => {
-    const measured = measureLearnings(POSTS, [
+    const tooWide = learning(["fast1", "fast2", "slow1", "slow2"], 3, 2.5);
+    const { kept, dropped } = measureLearnings(POSTS, [
       learning(["fast1", "fast2"], 9),
       // Every video's hook is under 2.5s: nothing is left to compare against.
-      learning(["fast1", "fast2", "slow1", "slow2"], 3, 2.5),
+      tooWide,
     ]);
-    expect(measured).toHaveLength(1);
+    expect(kept).toHaveLength(1);
     // (3 + 3.3 + 2.7) / 3 against the other videos, (1 + 0.9) / 2; the still has no hook.
-    expect(measured[0]!.computedLift).toBeCloseTo(3 / 0.95, 10);
-    expect(measured[0]!.claimedLift).toBe(9);
+    expect(kept[0]!.computedLift).toBeCloseTo(3 / 0.95, 10);
+    // Overstated, but the scores still back it: kept with both numbers.
+    expect(kept[0]!.claimedLift).toBe(9);
+    expect(dropped).toEqual([{ learning: tooWide, computedLift: null }]);
+  });
+
+  it("drops a claim the recomputed lift contradicts, so it never reaches the Strategist", () => {
+    // "Slow hooks scored 1.6× the rest", while they scored 0.95 / 3 of the fast ones.
+    const contradicted = slowHooks(1.6);
+    const { kept, dropped } = measureLearnings(POSTS, [contradicted, learning(["fast1", "fast2"])]);
+    expect(kept.map((row) => row.direction)).toEqual(["lower"]);
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]!.learning).toBe(contradicted);
+    expect(dropped[0]!.computedLift).toBeCloseTo(0.95 / 3, 10);
+  });
+
+  it("drops an honest finding that its posts did worse: it isn't a pattern to repeat", () => {
+    const { kept, dropped } = measureLearnings(POSTS, [slowHooks(0.32)]);
+    expect(kept).toEqual([]);
+    expect(dropped[0]!.computedLift).toBeCloseTo(0.95 / 3, 10);
+  });
+
+  it("drops a lift too small to act on", () => {
+    const even: AnalystPost[] = [
+      row("a", "INSTAGRAM", 1.05, 0.8),
+      row("b", "INSTAGRAM", 1.05, 1),
+      row("c", "INSTAGRAM", 1, 1.6),
+      row("d", "INSTAGRAM", 1, 2),
+    ];
+    const { kept, dropped } = measureLearnings(even, [learning(["a", "b"], 1.5)]);
+    expect(kept).toEqual([]);
+    expect(dropped[0]!.computedLift).toBeCloseTo(1.05, 10);
+    expect(dropped[0]!.computedLift).toBeLessThan(LEARNING_MIN_LIFT);
   });
 
   it("measures every post the claim describes, whichever of them the Analyst cited", () => {
-    const [cherryPicked] = measureLearnings(POSTS, [learning(["fast1"])]);
-    const [full] = measureLearnings(POSTS, [learning(["fast1", "fast2"])]);
+    const [cherryPicked] = measureLearnings(POSTS, [learning(["fast1"])]).kept;
+    const [full] = measureLearnings(POSTS, [learning(["fast1", "fast2"])]).kept;
     expect(cherryPicked!.computedLift).toBeCloseTo(full!.computedLift, 12);
     expect(cherryPicked!.evidencePostIds).toEqual(["fast1", "fast2"]);
   });
@@ -74,7 +122,7 @@ describe("measureLearnings", () => {
 
 describe("reportStats and the Analyst's note", () => {
   const input: AnalystInput = {
-    client: { id: "client_1", name: "Qahwa Co", timezone: "Asia/Riyadh" },
+    client: { id: "client_1", name: "Qahwa Co", timezone: "Asia/Riyadh", bannedWords: [] },
     weekOf: "2027-03-01",
     baselines: [{ platform: "INSTAGRAM", engagementRate: 0.04, source: "platform_history" }],
     posts: POSTS,
@@ -103,7 +151,7 @@ describe("reportStats and the Analyst's note", () => {
 
   it("tells the thread what was scored and learned", () => {
     const stats = reportStats(input, 1, 1, "v");
-    const [measured] = measureLearnings(POSTS, [learning(["fast1", "fast2"])]);
+    const [measured] = measureLearnings(POSTS, [learning(["fast1", "fast2"])]).kept;
     expect(analystNote("2027-03-01", stats, [measured!])).toBe(
       [
         "Weekly analysis, week of 2027-03-01: 5 posts scored (6 platform variants). Mean score 2.00 against the account baseline of 1.00.",

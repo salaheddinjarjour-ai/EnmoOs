@@ -5,7 +5,8 @@ import { Platform, PostType } from "../enums";
  * The learning loop's shared vocabulary (DESIGN §C "Strategist", "Analyst"; §F "Weekly Analyst"):
  * what a learning measures, how its evidence is checked, and computeLift, which the orchestrator
  * uses to recompute every lift the Analyst claims from the scores themselves, so a LearningLog's
- * computedLift never rests on the model's arithmetic or on which posts it chose to cite.
+ * computedLift never rests on the model's arithmetic or on which posts it chose to cite, and a
+ * claim the scores don't back (liftBacksClaim) is never stored or acted on.
  */
 
 /** How a video opens; the Strategist picks one per post, the Analyst compares them. */
@@ -298,4 +299,22 @@ export function computeLift(
   const restMean = meanScore(rest);
   if (!(restMean > 0)) return null;
   return meanScore(evidence) / restMean;
+}
+
+/**
+ * The least recomputed lift a learning is kept and acted on with: the posts it describes scored at
+ * least 10% above the rest of its scope. A learning tells the Strategist to make more posts like its
+ * evidence (a hook-timing one is enforced through targetHookSec), so one whose posts did no better,
+ * or worse, would push the next campaign away from what the scores show performs.
+ */
+export const LEARNING_MIN_LIFT = 1.1;
+
+/**
+ * Whether the scores back a learning: the Analyst claimed its posts did better than the rest
+ * (claimedLift above 1) and the lift recomputed from the table (computeLift) agrees, by at least
+ * LEARNING_MIN_LIFT. A claim the scores contradict, or a gap too small to act on, is not stored and
+ * never reaches the Strategist; an overstated one that still holds is kept with both numbers.
+ */
+export function liftBacksClaim(claimedLift: number, computedLift: number): boolean {
+  return claimedLift > 1 && computedLift >= LEARNING_MIN_LIFT;
 }

@@ -4,6 +4,7 @@ import {
   ANALYST_PROMPT_VERSION,
   ANALYST_SYSTEM_PROMPT,
   renderAnalystUserMessage,
+  renderBannedWordsBlock,
 } from "../prompts/index";
 import { validateAnalystOutput } from "../validators/index";
 import { DEFAULT_MAX_TOKENS } from "./manager";
@@ -21,8 +22,9 @@ export const analystWeekly: AgentDefinition<AnalystInput, AnalystOutput> = {
   input: AnalystInput,
   output: AnalystOutput,
   systemPrompt: ANALYST_SYSTEM_PROMPT,
-  // The numbers carry the analysis; the brand's voice matters to the Strategist, not here.
-  brandBlock: () => null,
+  // The numbers carry the analysis and the brand's voice matters to the Strategist, not here; its
+  // banned words still bind, since the Analyst's notes reach the threads, the feed and the Strategist.
+  brandBlock: (input) => renderBannedWordsBlock(input.client),
   userMessage: renderAnalystUserMessage,
   validate: validateAnalystOutput,
 };

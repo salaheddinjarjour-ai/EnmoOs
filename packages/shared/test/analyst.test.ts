@@ -32,7 +32,7 @@ function row(postId: string, overrides: Partial<AnalystPost> = {}): AnalystPost 
 
 function input(): AnalystInput {
   return AnalystInput.parse({
-    client: { id: "c1", name: "Qahwa Co", timezone: "Asia/Riyadh" },
+    client: { id: "c1", name: "Qahwa Co", timezone: "Asia/Riyadh", bannedWords: ["cheap"] },
     weekOf: "2027-03-01",
     baselines: [{ platform: "INSTAGRAM", engagementRate: 0.04, source: "platform_history" }],
     posts: [
@@ -259,6 +259,31 @@ describe("validateAnalyst", () => {
       "learnings[0].threshold",
       "learnings[0].appliesTo.platforms",
       "learnings[0].appliesTo.postTypes",
+    ]);
+  });
+
+  it("keeps the client's banned words out of everything it writes", () => {
+    const report = {
+      summary: "Cheap thrills won the week.",
+      learnings: [
+        hookLearning({
+          takeaway: "Hooks under 1.2s scored 3× the rest, #cheap or not.",
+          recommendation: "Never look CHEAP: land hooks before 1.2s.",
+        }),
+      ],
+      strategistBrief: "Keep it fast; skip anything cheap.",
+    };
+    const issues = validateAnalyst(input(), output(report.learnings));
+    expect(issues).toEqual([
+      expect.objectContaining({ path: "learnings[0].takeaway" }),
+      expect.objectContaining({ path: "learnings[0].recommendation" }),
+    ]);
+    expect(issues[0]!.message).toBe('Uses the banned word "cheap". Rewrite without it.');
+    expect(paths(validateAnalyst(input(), AnalystOutput.parse(report)))).toEqual([
+      "summary",
+      "learnings[0].takeaway",
+      "learnings[0].recommendation",
+      "strategistBrief",
     ]);
   });
 });

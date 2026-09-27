@@ -8,6 +8,7 @@ import {
   SCORE_BASELINE,
   computeLift,
   learningSplit,
+  liftBacksClaim,
   type AnalystInput,
   type AnalystLearning,
   type AnalystOutput,
@@ -20,12 +21,14 @@ import type { Deps } from "../deps";
 import { dateFromIsoDate } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
 import { createAgentMessage, messageCreated } from "../orchestrator/messages";
+import { clearAnalystFailure } from "./analyst-failures";
 import { postCountOf } from "./features";
 
 /*
  * Storing one week's analysis (DESIGN §F "Weekly Analyst" 5–6): each learning's lift recomputed
  * from its evidence (computeLift over the same table the Analyst read, comparing the posts its claim
- * describes with the rest of its scope; a learning whose lift can't be computed is dropped), the AnalystReport (unique per client and week) and its LearningLogs in
+ * describes with the rest of its scope; a learning whose lift can't be computed, or that the scores
+ * don't back, is dropped), the AnalystReport (unique per client and week) and its LearningLogs in
  * one transaction, then learning.created for each learning and the Analyst's signed note in the
  * threads of the campaigns whose posts it read. Running a week again replaces that week's report
  * and its unapplied learnings; learnings a Strategist already applied are history and stay.
@@ -46,7 +49,10 @@ export const AnalystReportStats = z.object({
     }),
   ),
   baselines: z.array(AnalystBaseline),
-  /** Learnings the Analyst reported, and those dropped because their lift couldn't be computed. */
+  /**
+   * Learnings the Analyst reported, and those dropped because their lift couldn't be computed or
+   * the scores don't back it (measureLearnings).
+   */
   learningsReported: z.int().nonnegative(),
   learningsDropped: z.int().nonnegative(),
   promptVersion: z.string(),
@@ -63,23 +69,42 @@ type Db = DbClient | DbTransaction;
 const mean = (values: readonly number[]): number | null =>
   values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
 
+/** A learning the week's report leaves out, with the lift the table showed (null: none). */
+export interface DroppedLearning {
+  learning: AnalystLearning;
+  computedLift: number | null;
+}
+
+export interface MeasuredLearnings {
+  /** The learnings the scores back, in the Analyst's order. */
+  kept: MeasuredLearning[];
+  dropped: DroppedLearning[];
+}
+
 /**
  * Each learning with the lift the table shows for its claim, and as its evidence the posts that
- * lift was measured over (learningSplit: what validateAnalyst already held the cited posts to);
- * learnings whose lift can't be computed (too few posts on a side, nothing to divide by) are left
- * out.
+ * lift was measured over (learningSplit: what validateAnalyst already held the cited posts to).
+ * Dropped: learnings whose lift can't be computed (too few posts on a side, nothing to divide by),
+ * and those the scores don't back (liftBacksClaim): a claim the table contradicts, or a gap too
+ * small to act on, must not steer the Strategist.
  */
 export function measureLearnings(
   posts: readonly AnalystPost[],
   learnings: readonly AnalystLearning[],
-): MeasuredLearning[] {
-  return learnings.flatMap((learning) => {
+): MeasuredLearnings {
+  const measured: MeasuredLearnings = { kept: [], dropped: [] };
+  for (const learning of learnings) {
     const split = learningSplit(posts, learning);
     const computedLift = computeLift(posts, learning);
-    return split === null || computedLift === null
-      ? []
-      : [{ ...learning, evidencePostIds: split.evidencePostIds, computedLift }];
-  });
+    if (split === null || computedLift === null) {
+      measured.dropped.push({ learning, computedLift: null });
+    } else if (!liftBacksClaim(learning.claimedLift, computedLift)) {
+      measured.dropped.push({ learning, computedLift });
+    } else {
+      measured.kept.push({ ...learning, evidencePostIds: split.evidencePostIds, computedLift });
+    }
+  }
+  return measured;
 }
 
 export function reportStats(
@@ -165,7 +190,10 @@ async function lockClient(tx: DbTransaction, clientId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${clientId} FOR NO KEY UPDATE`;
 }
 
-/** The report and its learnings, replacing the week's earlier report and unapplied learnings. */
+/**
+ * The report and its learnings, replacing the week's earlier report and unapplied learnings; the
+ * week's failure, if an earlier run left one, is resolved with it.
+ */
 export async function storeReport(deps: Deps, request: StoreReportRequest): Promise<StoredReport> {
   const { clientId, output, stats } = request;
   const weekOf = dateFromIsoDate(request.weekOf);
@@ -192,6 +220,7 @@ export async function storeReport(deps: Deps, request: StoreReportRequest): Prom
       select: { id: true },
     });
     await tx.learningLog.deleteMany({ where: { reportId: report.id, applied: false } });
+    await clearAnalystFailure(tx, clientId, request.weekOf);
     const learnings: StoredReport["learnings"] = [];
     // Readers list learnings newest first (createdAt, then id, both descending) and the week's
     // share one timestamp, so they are written weakest first: the strongest then reads first.

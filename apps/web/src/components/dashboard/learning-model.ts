@@ -110,7 +110,10 @@ export function analysisNotice(result: AnalyzeClientResponse): AnalysisNotice {
       return {
         tone: "info",
         title: `The Analyst is reading ${week}`,
-        description: "Its learnings land in this feed as soon as the report is written.",
+        // The run may still find too little scored to read, or fail: say so up front.
+        description:
+          result.reason ??
+          "New learnings land in this feed once its report is written. A week without enough scored posts yet waits for a later run; a run that fails shows in Alerts.",
       };
   }
 }

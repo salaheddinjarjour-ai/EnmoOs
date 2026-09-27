@@ -23,6 +23,7 @@ import { dateFromIsoDate } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
 import type { ServiceUser } from "../services/actor";
 import { recordAudit } from "../services/audit";
+import { clearAnalystFailure, failureDetail, noteAnalystFailure } from "./analyst-failures";
 import {
   AnalystReportStats,
   announceReport,
@@ -32,7 +33,13 @@ import {
   storeReport,
 } from "./analyst-report";
 import { refreshBaselines } from "./baseline";
-import { buildFeatureTable, localWeekRange, postCountOf, type LocalRange } from "./features";
+import {
+  buildFeatureTable,
+  localWeekRange,
+  postCountOf,
+  type FeatureTableClient,
+  type LocalRange,
+} from "./features";
 import { captureDueMetrics } from "./metrics";
 import { rescoreClient } from "./scoring";
 
@@ -46,13 +53,17 @@ import { rescoreClient } from "./scoring";
  *   3. builds the feature table (features.ts buildFeatureTable),
  *   4. calls ANALYST.weekly (skipped below ANALYST_LIMITS.minScoredPosts scored posts),
  *   5. recomputes each learning's lift from its evidence (computeLift; a learning whose lift can't
- *      be computed is dropped) and stores the AnalystReport (unique per client and week) with its
- *      LearningLogs (direction and threshold included; analyst-report.ts),
+ *      be computed, or that the scores don't back, is dropped) and stores the AnalystReport (unique
+ *      per client and week) with its LearningLogs (direction and threshold included;
+ *      analyst-report.ts),
  *   6. emits learning.created for each new learning, and the Analyst signs a note in the threads
  *      of the campaigns it read.
- * Running a week again replaces its report and the learnings no Strategist has applied yet. The run
- * for the latest full week first completes the week before when that week's report left out
- * variants scored since (weekToComplete): posts that went out Friday to Sunday.
+ * Steps 1–2 run even when the week turns out to have too little to read. Running a week again
+ * replaces its report and the learnings no Strategist has applied yet. The run for the latest full
+ * week first completes the week before when that week's report left out variants scored since
+ * (weekToComplete): posts that went out Friday to Sunday, or a week whose analysis failed. A week
+ * whose analysis escalated or ran out of retries stays an open alert until a run of it finishes
+ * (analyst-failures.ts).
  */
 
 /** What one tick.analyst pass did. */
@@ -194,7 +205,10 @@ async function deferOnBudget(
   return outcome(job, "queued", reason);
 }
 
-/** The Analyst couldn't produce a report the contract accepts: the team hears why. */
+/**
+ * The Analyst couldn't produce a report the contract accepts: the week's failure is kept, so the
+ * Command Center lists it until a run of the week finishes, and the team hears why now.
+ */
 async function escalate(
   deps: Deps,
   job: AnalystClientJob,
@@ -206,18 +220,12 @@ async function escalate(
     { clientId: job.clientId, weekOf: job.weekOf, reason: error.reason, issues: error.issues },
     "weekly analysis escalated",
   );
-  await afterCommit(deps, "announcing the escalated Analyst run", () =>
-    new EventBatch()
-      .alert({
-        kind: "escalated",
-        entityType: "Client",
-        entityId: job.clientId,
-        message: reason,
-        clientId: job.clientId,
-        campaignId: null,
-      })
-      .publish(deps),
-  );
+  await noteAnalystFailure(deps, {
+    clientId: job.clientId,
+    weekOf: job.weekOf,
+    kind: "escalated",
+    reason,
+  });
   return outcome(job, "skipped", reason);
 }
 
@@ -225,35 +233,65 @@ async function escalate(
  * analyst.client: steps 1–6 above for one client and week. "analyzed" with the report and its
  * learnings; "skipped" with the reason (an archived client, a week not started, too few scored
  * posts, an Analyst that escalated); "queued" when the token budget defers it to tomorrow.
- * Transport errors throw for BullMQ to retry; every step is safe to run again.
+ * Transport errors throw for BullMQ to retry; every step is safe to run again. Once the last try
+ * has failed, the week's failure is kept for the Command Center's alerts (analyst-failures.ts).
  */
 export async function runAnalyst(
   deps: Deps,
   job: AnalystClientJob,
-  _attempt: RunAttempt,
+  attempt: RunAttempt,
 ): Promise<AnalyzeClientResponse> {
   const client = await deps.prisma.client.findUnique({
     where: { id: job.clientId },
-    select: { id: true, name: true, timezone: true, archivedAt: true },
+    select: { id: true, name: true, timezone: true, bannedWords: true, archivedAt: true },
   });
   if (!client || client.archivedAt) {
     return outcome(job, "skipped", "The client is archived or no longer exists.");
   }
-  const completes = await weekToComplete(deps, client, job.weekOf);
-  const blocked = await precheck(deps, job, client.timezone);
-  if (blocked && !completes) return outcome(job, "skipped", blocked);
+  try {
+    return await analyzeJob(deps, client, job);
+  } catch (error) {
+    if (attempt.isLast) {
+      await noteAnalystFailure(deps, {
+        clientId: client.id,
+        weekOf: job.weekOf,
+        kind: "failed",
+        reason: `The weekly analysis of the week of ${job.weekOf} failed on every try (${failureDetail(error)}). A manager can ask for the analysis again.`,
+      });
+    }
+    throw error;
+  }
+}
 
+async function analyzeJob(
+  deps: Deps,
+  client: AnalystSubject,
+  job: AnalystClientJob,
+): Promise<AnalyzeClientResponse> {
+  // Steps 1–2 whatever the week holds: they cost little when nothing is due, and a checkpoint
+  // tick.metrics gave up on is left to this capture (metrics.ts), also for a client too quiet to
+  // analyse.
   await captureDueMetrics(deps, client.id);
   const baselines = await refreshBaselines(deps, client.id);
   await rescoreClient(deps, client.id);
+
+  const completes = await weekToComplete(deps, client, job.weekOf);
+  const blocked = await precheck(deps, job, client.timezone);
   // The week before first, so this week's Analyst reads what it learned as prior learnings.
   if (completes) await analyzeWeek(deps, client, completes, baselines);
-  if (blocked) return outcome(job, "skipped", blocked);
+  if (blocked) {
+    await clearAnalystFailure(deps.prisma, client.id, job.weekOf);
+    return outcome(job, "skipped", blocked);
+  }
   return analyzeWeek(deps, client, job.weekOf, baselines);
 }
 
 /** Scored variants of the client published in the client-local week of `weekOf`. */
-function scoredVariantCount(deps: Deps, client: AnalystSubject, weekOf: string): Promise<number> {
+function scoredVariantCount(
+  deps: Deps,
+  client: FeatureTableClient,
+  weekOf: string,
+): Promise<number> {
   const range = localWeekRange(weekOf, client.timezone, deps.config.ANALYST_LOOKBACK_DAYS);
   return deps.prisma.postVariant.count({
     where: {
@@ -275,7 +313,7 @@ function scoredVariantCount(deps: Deps, client: AnalystSubject, weekOf: string):
  */
 async function weekToComplete(
   deps: Deps,
-  client: AnalystSubject,
+  client: FeatureTableClient,
   weekOf: string,
 ): Promise<string | null> {
   if (weekOf !== analysisWeekOf(deps.clock.now(), client.timezone)) return null;
@@ -297,6 +335,7 @@ export interface AnalystSubject {
   id: string;
   name: string;
   timezone: string;
+  bannedWords: string[];
 }
 
 /**
@@ -313,11 +352,17 @@ export async function analyzeWeek(
   const posts = await buildFeatureTable(deps, client, job.weekOf);
   const scored = postCountOf(posts);
   if (scored < ANALYST_LIMITS.minScoredPosts) {
+    await clearAnalystFailure(deps.prisma, client.id, job.weekOf);
     return outcome(job, "skipped", tooFew(scored, job.weekOf, "were scored"));
   }
 
   const input: AnalystInput = {
-    client: { id: client.id, name: client.name, timezone: client.timezone },
+    client: {
+      id: client.id,
+      name: client.name,
+      timezone: client.timezone,
+      bannedWords: client.bannedWords,
+    },
     weekOf: job.weekOf,
     baselines: baselinesOf(baselines, posts),
     posts,
@@ -342,7 +387,21 @@ export async function analyzeWeek(
     throw error;
   }
 
-  const learnings = measureLearnings(posts, output.learnings);
+  const { kept: learnings, dropped } = measureLearnings(posts, output.learnings);
+  if (dropped.length > 0) {
+    deps.logger.warn(
+      {
+        clientId: client.id,
+        weekOf: job.weekOf,
+        dropped: dropped.map(({ learning, computedLift }) => ({
+          takeaway: learning.takeaway,
+          claimedLift: learning.claimedLift,
+          computedLift,
+        })),
+      },
+      "weekly analysis: learnings the scores don't back were left out",
+    );
+  }
   const stats = reportStats(
     input,
     output.learnings.length,
@@ -383,7 +442,8 @@ export async function analyzeWeek(
 /**
  * POST /v1/clients/:id/analyze: the Analyst for one client now, for the week `body.weekOf` falls
  * in (its Monday) or the week analysisWeekOf names. A week that hasn't started, or in which too
- * few posts went live, is answered at once as "skipped"; otherwise the run is queued (a new job
+ * few posts went live, is answered at once as "skipped", unless the run would still complete the
+ * week before (weekToComplete), as the Monday tick's does; otherwise the run is queued (a new job
  * each time a teammate asks, so a week can be read again once more of its posts are scored).
  * NOT_FOUND for an unknown or archived client.
  */
@@ -404,7 +464,8 @@ export async function analyzeClient(
     weekOf: body.weekOf ? mondayOf(body.weekOf) : analysisWeekOf(now, client.timezone),
   };
   const blocked = await precheck(deps, job, client.timezone);
-  if (blocked) return outcome(job, "skipped", blocked);
+  const completes = blocked ? await weekToComplete(deps, client, job.weekOf) : null;
+  if (blocked && !completes) return outcome(job, "skipped", blocked);
 
   await enqueueAnalystClient(deps.queues, job, { requeue: `run-${now.getTime()}` });
   await recordAudit(deps.prisma, {
@@ -415,5 +476,11 @@ export async function analyzeClient(
     entityId: client.id,
     data: { weekOf: job.weekOf },
   });
-  return outcome(job, "queued", null);
+  return outcome(
+    job,
+    "queued",
+    completes
+      ? `${blocked} The Analyst reads the week of ${completes} again, with the posts scored since its report.`
+      : null,
+  );
 }

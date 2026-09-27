@@ -86,8 +86,16 @@ describe("analysisNotice", () => {
       title: "Nothing to analyse for the week of 1 Mar",
       description: "Only 2 posts were scored that week; the Analyst needs 4.",
     });
-    expect(analysisNotice({ ...base, status: "queued", learningIds: [] }).title).toBe(
-      "The Analyst is reading the week of 1 Mar",
-    );
+    const queued = analysisNotice({ ...base, status: "queued", learningIds: [], reason: null });
+    expect(queued.title).toBe("The Analyst is reading the week of 1 Mar");
+    expect(queued.description).toContain("waits for a later run");
+    expect(queued.description).toContain("shows in Alerts");
+    // A quiet week queued to complete the week before says so.
+    const completing =
+      "Only 1 post went live in the week of 2027-03-01; the Analyst needs at least 4 scored posts. The Analyst reads the week of 2027-02-22 again, with the posts scored since its report.";
+    expect(
+      analysisNotice({ ...base, status: "queued", learningIds: [], reason: completing })
+        .description,
+    ).toBe(completing);
   });
 });

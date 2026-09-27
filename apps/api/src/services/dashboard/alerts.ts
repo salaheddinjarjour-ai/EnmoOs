@@ -32,6 +32,8 @@ import { campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
  *     (failed: the Publisher couldn't schedule or held back a variant);
  *   - published variants whose metrics can't be read, which keeps their post from being scored
  *     (failed);
+ *   - weekly analyses the Analyst escalated (escalated) or whose job ran out of retries (failed),
+ *     until a run of that week finishes;
  *   - the daily token budget while it is spent or tasks wait in BLOCKED_BUDGET (budget);
  *   - social accounts EXPIRED, REVOKED or ERROR, and active ones whose sign-in lapses within
  *     TOKEN_EXPIRY_WARNING_MS or lacks the publishing scopes (token_expiring), as tick.tokens
@@ -264,6 +266,35 @@ async function metricsAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
   });
 }
 
+/* ─── weekly analyses ───────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Weeks whose analysis escalated or ran out of retries (learning/analyst-failures.ts), until a run
+ * of the week finishes. Resolved from the client's learnings feed (Run analysis now), on the
+ * Command Center itself.
+ */
+async function analystAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const failures = await deps.prisma.analystFailure.findMany({
+    where: { client: clientScope(query) },
+    select: { clientId: true, weekOf: true, kind: true, reason: true, failedAt: true },
+  });
+  return failures.map((failure): AlertDto => {
+    const weekOf = failure.weekOf.toISOString().slice(0, 10);
+    return {
+      id: `analyst:${failure.clientId}:${weekOf}`,
+      kind: failure.kind === "escalated" ? "escalated" : "failed",
+      entityType: "Client",
+      entityId: failure.clientId,
+      message: failure.reason,
+      clientId: failure.clientId,
+      campaignId: null,
+      postId: null,
+      href: null,
+      createdAt: failure.failedAt.toISOString(),
+    };
+  });
+}
+
 /* ─── the daily token budget ────────────────────────────────────────────────────────────────── */
 
 async function budgetAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
@@ -399,11 +430,12 @@ export async function listAlerts(
   _user: ServiceUser,
   query: DashboardQuery,
 ): Promise<AlertListResponse> {
-  const [tasks, jobs, flagged, metrics, budget, accounts] = await Promise.all([
+  const [tasks, jobs, flagged, metrics, analyses, budget, accounts] = await Promise.all([
     taskAlerts(deps, query),
     publishJobAlerts(deps, query),
     postAlerts(deps, query),
     metricsAlerts(deps, query),
+    analystAlerts(deps, query),
     budgetAlerts(deps, query),
     accountAlerts(deps, query),
   ]);
@@ -412,7 +444,7 @@ export async function listAlerts(
     [...tasks, ...jobs].flatMap((alert) => (alert.postId ? [alert.postId] : [])),
   );
   const posts = flagged.filter((alert) => !alert.postId || !explained.has(alert.postId));
-  const items = [...tasks, ...jobs, ...posts, ...metrics, ...budget, ...accounts].sort(
+  const items = [...tasks, ...jobs, ...posts, ...metrics, ...analyses, ...budget, ...accounts].sort(
     (a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
   );
   return { items };

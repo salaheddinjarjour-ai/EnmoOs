@@ -69,7 +69,12 @@ function weekOfRows(
 
 function analystInput(overrides: Partial<AnalystInput> = {}): AnalystInput {
   return {
-    client: { id: "client_qahwa", name: "Qahwa Co", timezone: "Asia/Riyadh" },
+    client: {
+      id: "client_qahwa",
+      name: "Qahwa Co",
+      timezone: "Asia/Riyadh",
+      bannedWords: ["cheap", "instant coffee"],
+    },
     weekOf: "2027-03-01",
     baselines: [{ platform: "INSTAGRAM", engagementRate: 0.04, source: "platform_history" }],
     posts: weekOfRows(),
@@ -89,10 +94,21 @@ async function analyse(input: AnalystInput): Promise<AnalystOutput> {
 }
 
 describe("ANALYST.weekly", () => {
-  it("is registered with high effort, no brand block and a strict schema", () => {
+  it("is registered with high effort, the client's banned words and a strict schema", () => {
     expect(getAgentDefinition("ANALYST.weekly")).toBe(analystWeekly);
     expect(analystWeekly.effort).toBe("high");
-    expect(analystWeekly.brandBlock(analystInput())).toBeNull();
+    // Its notes reach the threads, the feed and the Strategist: the banned words bind it too, but
+    // the voice and visual style are the Strategist's business.
+    expect(analystWeekly.brandBlock(analystInput())).toBe(
+      [
+        "# Client brand: Qahwa Co",
+        "",
+        "## Banned words: never use",
+        "- cheap",
+        "- instant coffee",
+      ].join("\n"),
+    );
+    expect(analystWeekly.systemPrompt).toContain('"Banned words: never use"');
     expect(zodOutputFormat(AnalystOutput).schema).toMatchObject({
       type: "object",
       additionalProperties: false,
@@ -193,6 +209,17 @@ describe("ANALYST.weekly", () => {
     expect(output.learnings.some((l) => l.metric === "hook_sec" && l.direction === "lower")).toBe(
       false,
     );
+  });
+
+  it("leaves unsaid a finding it can't put without a banned word, rather than failing the week", async () => {
+    const plain = await analyse(analystInput());
+    expect(plain.learnings[0]!.takeaway).toMatch(/^Hooks landing under/);
+    const output = await analyse(
+      analystInput({ client: { ...analystInput().client, bannedWords: ["landing"] } }),
+    );
+    expect(output.learnings.some((learning) => learning.metric === "hook_sec")).toBe(false);
+    expect(output.learnings.length).toBeGreaterThan(0);
+    expect(JSON.stringify(output)).not.toMatch(/landing/i);
   });
 
   it("reports nothing when nothing stands out", async () => {

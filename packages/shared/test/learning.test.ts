@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  LEARNING_MIN_LIFT,
   LIFT_MIN_POSTS_PER_SIDE,
   computeLift,
   learningAppliesToBrief,
   learningAppliesToPost,
   learningMetricValue,
   learningSplit,
+  liftBacksClaim,
   matchesLearningCondition,
   type LearningClaim,
   type LearningFeatureRow,
@@ -123,6 +125,24 @@ describe("computeLift", () => {
       ),
     ).toBeNull();
     expect(computeLift(rows, { ...fastHooks, threshold: null })).toBeNull();
+  });
+});
+
+describe("liftBacksClaim", () => {
+  it("keeps a claim only when the scores agree its posts did better, by enough to act on", () => {
+    // Measured as claimed, or overstated but still a real lift.
+    expect(liftBacksClaim(3, 3.1)).toBe(true);
+    expect(liftBacksClaim(9, 3.16)).toBe(true);
+    expect(liftBacksClaim(1.3, LEARNING_MIN_LIFT)).toBe(true);
+    // "Scored 3× the rest" where they scored 0.6× of it: the claim is contradicted.
+    expect(liftBacksClaim(3, 0.6)).toBe(false);
+    // No real difference.
+    expect(liftBacksClaim(1.5, 1.04)).toBe(false);
+    expect(liftBacksClaim(1.5, 1)).toBe(false);
+    // A claim that its posts did worse (or no better) isn't a pattern to repeat, whatever the table.
+    expect(liftBacksClaim(0.5, 0.5)).toBe(false);
+    expect(liftBacksClaim(0.5, 2)).toBe(false);
+    expect(liftBacksClaim(1, 2)).toBe(false);
   });
 });
 

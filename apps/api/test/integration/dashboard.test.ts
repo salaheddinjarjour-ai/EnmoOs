@@ -1526,6 +1526,15 @@ describe("query counts", () => {
         computedAt: ago(HOUR_MS),
       },
     });
+    await db.analystFailure.create({
+      data: {
+        clientId: client.id,
+        weekOf: new Date("2027-03-01T00:00:00.000Z"),
+        kind: "escalated",
+        reason: "The Analyst couldn't write a valid report for the week of 2027-03-01.",
+        failedAt: ago(HOUR_MS),
+      },
+    });
   }
 
   it("reads each endpoint in the same number of queries however much there is", async () => {
@@ -1562,9 +1571,9 @@ describe("query counts", () => {
     for (let index = 2; index <= 5; index++) await seedClientWorld(index);
     expect(await queriesPerRead()).toEqual(one);
     // pipeline: GROUP BY status, FAILED placements, attention count, 7 columns' ids, the cards;
-    // alerts: tasks, jobs, blocked tasks, today's usage, accounts, posts, unread metrics;
-    // learnings: one page; growth: clients, campaigns, approved posts, scored variants, newest
-    // baselines.
-    expect(one).toEqual([11, 7, 1, 5]);
+    // alerts: tasks, jobs, blocked tasks, today's usage, accounts, posts, unread metrics, failed
+    // weekly analyses; learnings: one page; growth: clients, campaigns, approved posts, scored
+    // variants, newest baselines.
+    expect(one).toEqual([11, 8, 1, 5]);
   });
 });

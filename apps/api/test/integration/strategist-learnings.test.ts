@@ -115,6 +115,33 @@ describe("strategistLearnings", () => {
     expect(all.recentlyApplied[0]!.id).toBe(appliedToStories.id);
   });
 
+  it("never offers a learning the scores don't back, even one stored some other way", async () => {
+    const db = testDb();
+    const client = await createClient();
+    const backed = await db.learningLog.create({ data: learningData(client.id, 1) });
+    // A claim its posts contradict, a gap too small to act on, and a claim that they did worse.
+    for (const [n, claimedLift, computedLift] of [
+      [2, 3, 0.6],
+      [3, 1.5, 1.04],
+      [4, 0.5, 2],
+    ] as const) {
+      await db.learningLog.create({
+        data: learningData(client.id, n, { claimedLift, computedLift }),
+      });
+      await db.learningLog.create({
+        data: learningData(client.id, 10 + n, {
+          claimedLift,
+          computedLift,
+          applied: true,
+          appliedAt: new Date(NOW),
+        }),
+      });
+    }
+    const offered = await strategistLearnings(db, client.id);
+    expect(offered.unapplied.map((row) => row.id)).toEqual([backed.id]);
+    expect(offered.recentlyApplied).toEqual([]);
+  });
+
   it("keeps the strongest in view when one campaign applied more than fit", async () => {
     const db = testDb();
     const client = await createClient();

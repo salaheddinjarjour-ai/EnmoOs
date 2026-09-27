@@ -1,5 +1,6 @@
 import type { DbClient, DbTransaction, LearningLog, Post, Prisma } from "@enmo/db";
 import {
+  LEARNING_MIN_LIFT,
   LearningAppliesTo,
   LearningDirection,
   LearningMetric,
@@ -101,12 +102,22 @@ async function newestMatching(
 }
 
 /**
+ * Learnings the scores back (liftBacksClaim, as a query). The Analyst's report never stores any
+ * other (measureLearnings); the Strategist is told to act on what it is offered, so a row that
+ * reached the table some other way must not be offered either.
+ */
+const BACKED_BY_SCORES = {
+  claimedLift: { gt: 1 },
+  computedLift: { gte: LEARNING_MIN_LIFT },
+} as const satisfies Prisma.LearningLogWhereInput;
+
+/**
  * The unapplied learnings (newest first, at most STRATEGIST_LIMITS.unappliedMax) and the most
  * recently applied ones (at most recentlyAppliedMax), as context. A week's learnings share one
  * timestamp and a campaign applies its learnings at one instant, so the strongest measured lift
  * comes first among equals: when a campaign applied more than fit, the strongest stay in view.
  * With a `scope` (the brief's platforms and post types) only learnings that bear on it count; the
- * rest wait for a campaign they do.
+ * rest wait for a campaign they do. Only learnings the scores back are offered (BACKED_BY_SCORES).
  */
 export async function strategistLearnings(
   db: DbClient,
@@ -116,14 +127,14 @@ export async function strategistLearnings(
   const [unapplied, recentlyApplied] = await Promise.all([
     newestMatching(
       db,
-      { clientId, applied: false },
+      { clientId, applied: false, ...BACKED_BY_SCORES },
       [{ createdAt: "desc" }, { computedLift: "desc" }, { id: "desc" }],
       scope,
       STRATEGIST_LIMITS.unappliedMax,
     ),
     newestMatching(
       db,
-      { clientId, applied: true },
+      { clientId, applied: true, ...BACKED_BY_SCORES },
       [{ appliedAt: "desc" }, { computedLift: "desc" }, { id: "desc" }],
       scope,
       STRATEGIST_LIMITS.recentlyAppliedMax,

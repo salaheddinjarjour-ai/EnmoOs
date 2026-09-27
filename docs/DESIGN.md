@@ -378,6 +378,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **PerformanceMetric**: `variantId`, `platform`, `capturedAt`, `ageHours`; views, reach, likes, comments, shares and saves (all nullable); `engagements`, `engagementRate?`, `source` (meta|tiktok|synthetic), `raw Json?`. `@@unique([variantId, ageHours])` (`0005_learning_loop`), so a capture is idempotent per checkpoint.
 - **AccountBaseline**: `clientId`, `platform`, `computedAt`, `windowDays`, `engagementRate`, `sampleSize`, `source` (platform_history|enmo_history|default_benchmark).
 - **AnalystReport**: `clientId`, `weekOf @db.Date`, `summary`, `strategistBrief`, `stats Json`, `agentRunId?`. `@@unique([clientId, weekOf])`.
+- **AnalystFailure**: `clientId`, `weekOf @db.Date`, `kind` (escalated|failed), `reason`, `failedAt`. `@@unique([clientId, weekOf])` (`0007_analyst_failure`). A weekly analysis that escalated or ran out of retries; an open Command Center alert until a run of that week finishes.
 - **LearningLog**:
   - `clientId`, `reportId?`, `takeaway`, `recommendation`, `metric`
   - `direction` (higher|lower|equals) and `threshold Float?` (null for categorical metrics) (`0005_learning_loop`)
@@ -484,7 +485,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **Analyst** (Phase 6):
   - Input: {client, weekOf, baselines[], posts[per-variant features + score], priorLearnings[]}
   - Output: {summary, learnings[0–5]{takeaway, metric, direction, claimedLift, evidencePostIds[≥2], appliesTo, recommendation, confidence}, strategistBrief}
-  - Code then recomputes `computedLift` from the evidence.
+  - Code then recomputes `computedLift` from the evidence, and drops a learning the scores don't back (`liftBacksClaim`: `claimedLift` above 1 and `computedLift` at least `LEARNING_MIN_LIFT` = 1.1), so a contradicted claim never reaches the Strategist.
 - **Publisher** (Phase 4):
   - Input: {campaign, briefSummary, timezone, items[{variantId, platform, postType, targetDate, candidates[top 5 {slotStart, score, reasons}]}]}
   - Output: {assignments[{variantId, slotStart ∈ candidates, reason}]}
@@ -750,8 +751,10 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 2. Refresh baselines and scores.
 3. Build the feature table.
 4. Call the Analyst.
-5. Recompute lifts, then save the AnalystReport and its LearningLogs.
+5. Recompute lifts (dropping learnings the scores don't back), then save the AnalystReport and its LearningLogs.
 6. Emit `learning.created`.
+
+Steps 1–2 run even for a week with too little to analyse (they are the fallback for checkpoints tick.metrics gave up on). An Analyst that escalates, or an `analyst.client` job whose last retry fails, leaves an AnalystFailure for the week (with an `alert`), listed by `GET /dashboard/alerts` until a run of that week finishes.
 
 **Applied learnings:**
 - The Strategist receives the unapplied learnings plus the latest `strategistBrief`.

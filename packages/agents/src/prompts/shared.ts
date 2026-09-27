@@ -23,13 +23,36 @@ export function json(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
+/** The "Banned words: never use" section BANNED_WORDS_RULE points at. */
+function bannedWordsSection(bannedWords: readonly string[]): string[] {
+  const banned = bannedWords.map((word) => word.trim()).filter(Boolean);
+  return [
+    "## Banned words: never use",
+    ...(banned.length > 0
+      ? banned.map((word) => `- ${word}`)
+      : ["None on file. Still avoid clichés, hype and anything off-voice."]),
+  ];
+}
+
+/**
+ * The second system block for an agent that writes about the client rather than as it (the
+ * Analyst): who the client is and its banned words, without the voice and visual style.
+ */
+export function renderBannedWordsBlock(client: {
+  name: string;
+  bannedWords: readonly string[];
+}): string {
+  return [`# Client brand: ${client.name}`, "", ...bannedWordsSection(client.bannedWords)].join(
+    "\n",
+  );
+}
+
 /**
  * The second system block: who the client is and how it speaks, banned words included. Rendered
  * deterministically from BrandContext so the same brand always produces the same cached block.
  */
 export function renderBrandBlock(brand: BrandContext): string {
   const { visualStyle: style } = brand;
-  const banned = brand.bannedWords.map((word) => word.trim()).filter(Boolean);
   const lines = [
     `# Client brand: ${brand.name}`,
     `Client id: ${brand.clientId}`,
@@ -40,10 +63,7 @@ export function renderBrandBlock(brand: BrandContext): string {
     brand.brandVoice.trim() ||
       "No voice guide on file yet. Default to Enmo's house voice: confident, warm, precise; short sentences; concrete sensory detail over adjectives.",
     "",
-    "## Banned words: never use",
-    ...(banned.length > 0
-      ? banned.map((word) => `- ${word}`)
-      : ["None on file. Still avoid clichés, hype and anything off-voice."]),
+    ...bannedWordsSection(brand.bannedWords),
     "",
     "## Visual style",
     `- Palette: primary ${style.palette.primary}, secondary ${style.palette.secondary}, accent ${style.palette.accent}, background ${style.palette.background}, text ${style.palette.text}`,

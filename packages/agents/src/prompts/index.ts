@@ -40,4 +40,4 @@ export {
   renderStrategistUserMessage,
 } from "./strategist";
 export { ANALYST_PROMPT_VERSION, ANALYST_SYSTEM_PROMPT, renderAnalystUserMessage } from "./analyst";
-export { renderBrandBlock } from "./shared";
+export { renderBannedWordsBlock, renderBrandBlock } from "./shared";

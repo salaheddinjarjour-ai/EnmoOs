@@ -5,6 +5,7 @@ import {
   Platform,
   PostType,
   SLOT_RULES,
+  compileBannedWords,
   computeLift,
   learningMetricValue,
   learningSplit,
@@ -256,10 +257,16 @@ export function mockAnalysis(input: AnalystInput): AnalystOutput {
     const best = strongest.get(split.metric);
     if (!best || split.lift > best.lift) strongest.set(split.metric, split);
   }
+  // A finding it can't put without one of the client's banned words (a pillar's name, say) is left
+  // unsaid rather than failing the week's report.
+  const banned = compileBannedWords(input.client.bannedWords);
+  const sayable = (learning: AnalystLearning) =>
+    banned.find(`${learning.takeaway} ${learning.recommendation}`).length === 0;
   const learnings = [...strongest.values()]
     .sort((a, b) => b.lift - a.lift)
-    .slice(0, MAX_REPORTED)
-    .map(toLearning);
+    .map(toLearning)
+    .filter(sayable)
+    .slice(0, MAX_REPORTED);
 
   const postCount = new Set(rows.map((row) => row.postId)).size;
   const meanScore =
