@@ -279,8 +279,9 @@ async function scoreVariantQuietly(
  * Re-scores, from their latest scoring capture, the client's variants published in the trailing
  * config.BASELINE_WINDOW_DAYS that have one, against the baselines refreshBaselines just stored:
  * the weekly Analyst's second step (DESIGN §F "Weekly Analyst" 2). Returns how many it scored.
- * Announces a post.updated for each post it made SCORED and one scores.updated for every score
- * that moved, so the pass over a quarter's variants isn't a burst of identical events.
+ * Announces a post.updated for each post it made SCORED and a single scores.updated for all the
+ * scores that moved, so the pass over a quarter's variants isn't a burst of identical events; what
+ * committed is announced even when a later variant's scoring throws.
  */
 export async function rescoreClient(deps: Deps, clientId: string): Promise<number> {
   const since = new Date(deps.clock.now().getTime() - deps.config.BASELINE_WINDOW_DAYS * DAY_MS);
@@ -301,18 +302,21 @@ export async function rescoreClient(deps: Deps, clientId: string): Promise<numbe
   let scored = 0;
   let moved = 0;
   const events = new EventBatch();
-  for (const variant of variants) {
-    const ages = scoringAgesFor(variant.platform, variant.post.type);
-    const captured = new Set(variant.metrics.map((metric) => metric.ageHours));
-    const first = ages.find((age) => captured.has(age));
-    if (first === undefined) continue;
-    const scoring = await scoreVariantQuietly(deps, variant.id, first);
-    if (!scoring) continue;
-    scored += 1;
-    if (scoring.scoredPost) postUpdated(events, scoring.scoredPost);
-    else if (scoring.moved) moved += 1;
+  try {
+    for (const variant of variants) {
+      const ages = scoringAgesFor(variant.platform, variant.post.type);
+      const captured = new Set(variant.metrics.map((metric) => metric.ageHours));
+      const first = ages.find((age) => captured.has(age));
+      if (first === undefined) continue;
+      const scoring = await scoreVariantQuietly(deps, variant.id, first);
+      if (!scoring) continue;
+      scored += 1;
+      if (scoring.scoredPost) postUpdated(events, scoring.scoredPost);
+      else if (scoring.moved) moved += 1;
+    }
+  } finally {
+    if (moved > 0) events.global("scores.updated", { clientId, variants: moved });
+    await events.publish(deps);
   }
-  if (moved > 0) events.global("scores.updated", { clientId, variants: moved });
-  await events.publish(deps);
   return scored;
 }

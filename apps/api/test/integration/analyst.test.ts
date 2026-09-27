@@ -25,7 +25,7 @@ import {
 } from "../../src/learning/analyst";
 import { AnalystReportStats } from "../../src/learning/analyst-report";
 import { buildFeatureTable } from "../../src/learning/features";
-import { jobIds } from "../../src/jobs/queues";
+import { JOB, jobIds, parseJobData } from "../../src/jobs/queues";
 import { FakeClock, HOUR_MS } from "../../src/lib/clock";
 import { strategistLearnings } from "../../src/orchestrator/strategy";
 import { toServiceUser } from "../../src/services/actor";
@@ -698,12 +698,13 @@ describe("analyzeWeek", () => {
     });
     expect(response.statusCode, response.body).toBe(202);
     expect(response.json()).toMatchObject({ weekOf: WEEK_OF, status: "queued" });
-    const queued = (await h.deps.queues.queue("agents").getJobs(["delayed", "waiting"])).filter(
-      (job) => job.name === "analyst.client" && job.data.weekOf === WEEK_OF,
-    );
-    expect(queued).toHaveLength(1);
+    const queued = (await h.deps.queues.queue("agents").getJobs(["delayed", "waiting"]))
+      .filter((job) => job.name === JOB.analystClient)
+      .map((job) => parseJobData(JOB.analystClient, job.data))
+      .filter((data) => data.weekOf === WEEK_OF);
+    expect(queued).toEqual([{ clientId: client.id, weekOf: WEEK_OF }]);
     // What the worker does with it.
-    expect(await runAnalyst(h.deps, queued[0]!.data, { isLast: false })).toMatchObject({
+    expect(await runAnalyst(h.deps, queued[0]!, { isLast: false })).toMatchObject({
       status: "analyzed",
       weekOf: WEEK_OF,
     });

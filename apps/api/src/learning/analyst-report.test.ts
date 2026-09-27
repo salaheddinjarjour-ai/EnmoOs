@@ -124,8 +124,9 @@ describe("measureLearnings", () => {
     const { kept, dropped } = measureLearnings(POSTS, [fast], [applied]);
     expect(kept).toEqual([]);
     expect(dropped).toEqual([
-      { learning: fast, computedLift: expect.closeTo(3 / 0.95, 10), reason: "applied" },
+      { learning: fast, computedLift: dropped[0]!.computedLift, reason: "applied" },
     ]);
+    expect(dropped[0]!.computedLift).toBeCloseTo(3 / 0.95, 10);
     // A new threshold, or a scope the applied one never covered, is a new insight.
     for (const other of [
       { ...applied, threshold: 1 },

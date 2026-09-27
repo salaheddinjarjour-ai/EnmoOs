@@ -118,6 +118,28 @@ describe("STRATEGIST.plan", () => {
     expect(message).toContain("<recently_applied_learnings>\n(none)");
   });
 
+  it("names a hook-type or pillar learning's category for the Strategist to act on", () => {
+    const message = strategistPlan.userMessage(
+      strategistInput({
+        learnings: {
+          unapplied: [
+            {
+              ...HOOK_LEARNING,
+              id: "learn_question",
+              metric: "hook_type",
+              direction: "equals",
+              threshold: null,
+              category: "question",
+            },
+          ],
+          recentlyApplied: [],
+        },
+      }),
+    ) as string;
+    expect(message).toContain('- learn_question [Hook type: hook_type equals category "question";');
+    expect(strategistPlan.systemPrompt).toMatch(/set it to the learning's category/);
+  });
+
   it("with nothing learned yet, spreads video hooks on both sides of 1.2s", async () => {
     const input = strategistInput();
     const output = await strategize(input);
@@ -195,17 +217,15 @@ describe("STRATEGIST.plan", () => {
   });
 
   it("gives posts two hook-type learnings in turn, and applies both", async () => {
-    const hookTypes = (["question", "sensory"] as const).map(
-      (category): StrategistLearning => ({
-        ...HOOK_LEARNING,
-        id: `learn_${category}`,
-        metric: "hook_type",
-        direction: "equals",
-        threshold: null,
-        category,
-        appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["REEL"] },
-      }),
-    );
+    const hookTypes = (["question", "sensory"] as const).map((category): StrategistLearning => ({
+      ...HOOK_LEARNING,
+      id: `learn_${category}`,
+      metric: "hook_type",
+      direction: "equals",
+      threshold: null,
+      category,
+      appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["REEL"] },
+    }));
     const input = strategistInput({ learnings: { unapplied: hookTypes, recentlyApplied: [] } });
     const output = await strategize(input);
     expect(output.appliedLearningIds).toEqual(["learn_question", "learn_sensory"]);

@@ -222,7 +222,7 @@ const EnvSchema = z.object({
   ).default([...METRIC_CAPTURE_AGES]),
   /** When tick.analyst runs the weekly Analyst for every client, as a five-field cron in UTC. */
   ANALYST_CRON: CronExpression.default(DEFAULT_ANALYST_CRON),
-  /** Days of scored posts the weekly Analyst reads (the week just ended). */
+  /** Days of scored posts the weekly Analyst reads, ending with the analysed week's Sunday. */
   ANALYST_LOOKBACK_DAYS: int(1, 90).default(7),
   /** The trailing window an account's baseline engagement rate averages over. */
   BASELINE_WINDOW_DAYS: int(7, 365).default(DEFAULT_BASELINE_WINDOW_DAYS),

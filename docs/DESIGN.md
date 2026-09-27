@@ -343,7 +343,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **Post**:
   - `campaignId`, `clientId`, `ref` ("p1"), `type`, `platforms[]`, `status`, `targetDate? @db.Date`
   - `pillar?`, `angle?`, `hook?`, `copy Json?` (the current CopywriterOutput)
-  - `hookType?`, `targetHookSec Float?`: the Strategist's hook plan, which the Copywriter input carries (`0005_learning_loop`)
+  - `hookType?`, `targetHookSec Float?`: the Strategist's hook plan, which the Copywriter input carries (`0005_learning_loop`); `minHookSec Float?`: the earliest second the hook may land, when a learning the Strategist acted on favours later hooks (`strategyHookFloor`, `0008_learning_category_and_hook_floor`)
   - `humanEditCount`, `revision`, `needsAttention`, `attentionReason?`, `qaNotes?`
   - timestamps: `approvedAt?`, `liveAt?`, `scoredAt?`
   - `@@unique([campaignId, ref])`; index on `[clientId, status]`
@@ -371,6 +371,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - `variantId @unique`, `socialAccountId?` (null only in dry-run), `platform`, `status`
   - scheduling: `scheduledFor`, `slotSource` (publisher|optimizer|manual), `slotReason?`
   - execution: `dryRun`, `attempts`, `containerId?` (for resuming), `externalId?`, `liveUrl?`, `lastError?`, `publishedAt?`
+  - `slottedAt?`: when it was put on its slot, by the API clock (Brief→Ready's end; `0008_learning_category_and_hook_floor`)
   - index on `[status, scheduledFor]`
 - **SlotScore**: `clientId`, `platform`, `dayOfWeek` (0–6, client-local), `hourBucket` (0–7, 3-hour buckets), `meanScore`, `samples`. Unique on the first four.
 
@@ -381,7 +382,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **AnalystFailure**: `clientId`, `weekOf @db.Date`, `kind` (escalated|failed), `reason`, `failedAt`. `@@unique([clientId, weekOf])` (`0007_analyst_failure`). A weekly analysis that escalated or ran out of retries; an open Command Center alert until a run of that week finishes.
 - **LearningLog**:
   - `clientId`, `reportId?`, `takeaway`, `recommendation`, `metric`
-  - `direction` (higher|lower|equals) and `threshold Float?` (null for categorical metrics) (`0005_learning_loop`)
+  - `direction` (higher|lower|equals) and `threshold Float?` (null for categorical metrics) (`0005_learning_loop`); `category?`: the value a categorical learning's evidence shares (a hook type, pillar or post type), which the Strategist acts on (`0008_learning_category_and_hook_floor`)
   - `claimedLift`, `computedLift`, `confidence`, `evidencePostIds[]`, `appliesTo Json` (platforms[], postTypes[])
   - `applied` (default false), `appliedAt?`, `appliedInCampaignId?`
   - index on `[clientId, applied, createdAt]`
@@ -453,10 +454,12 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - At most 1 QA revision per post (`MAX_QA_REVISIONS=1`). After that the post goes to humans with `qaNotes`.
 - **Strategist** (Phase 6):
   - Input: {brief, brand, posts, learnings (unapplied, plus up to 3 recent applied), analystBrief|null, platformNotes}
+  - A learning in its input is always about what a strategy sets (`StrategyLearningMetric`: hook_sec, hook_type, pillar), with its threshold or its `category`; post type, time of day, caption length, hashtags and scenes are left to the team (the learnings feed shows them "For the team").
   - Output: {pillars[1–5]{name, description}, angles[{postRef, pillar, angle, hook, hookType, targetHookSec|null, rationale, learningIds[]}], appliedLearningIds[]}
-  - Validation: every learning id must come from the input.
+  - Validation: every learning id must come from the input, and an angle that cites one does what it says: a hook timing on its side of the threshold, `hookType` = a hook-type learning's category, `pillar` = a pillar learning's category.
 - **Copywriter:**
-  - Input: {brief, brand, post{ref, type, platforms, targetDate, angle, hook|null, pillar|null, targetHookSec|null, instructions|null}, revision: {feedback, previous}|null}
+  - Input: {brief, brand, post{ref, type, platforms, targetDate, angle, hook|null, pillar|null, targetHookSec|null, minHookSec|null, instructions|null}, revision: {feedback, previous}|null}
+  - The hook lands by `targetHookSec` and not before `minHookSec` (both held without slack on what the Copywriter writes on its own; never on a person's edit or requested revision).
   - Output: {caption, hashtags[], cta, altText, platformCaptions[{platform, caption}], script: {totalDurationSec, hookTimestampSec, hookText, scenes[{index, startSec, durationSec, voiceover, overlayText, visualNote}]}|null, slides[{index, headline, body}]|null, onScreenText|null}
   - Validation:
     - the right shape for the post type: script for REEL and TIKTOK, 3–10 slides for CAROUSEL, onScreenText for STATIC and STORY
@@ -580,6 +583,8 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - `approval.created` and `approval.resolved`
   - `publish.updated`
   - `alert` {kind: stuck|failed|escalated|budget|token_expiring, entityType, entityId, message}
+  - `alert.resolved` {entityType, entityId, clientId}: a metrics read that succeeded, a week whose analysis finished; the web drops the live alert and refetches the list
+  - `scores.updated` {clientId, variants}: scores that moved without a status change (one per weekly re-score pass)
   - `learning.created`
   - `budget.updated`
   - `resync`
@@ -744,7 +749,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - baseline = the average engagement rate over the trailing 90 days. The sources, in order of preference, are the platform's media history, ENMO's own history (from 5 scored variants), then default benchmarks (`shared/metrics.ts chooseBaseline`).
 - score = engagement rate / baseline, measured at 72h and re-scored at 168h. A post becomes SCORED once all its variants are scored. SlotScore is updated at the same time.
 
-**Wiring** (`apps/api/src/learning/*`): `metrics.ts` (tick.metrics, metrics.pull, `captureDueMetrics`), `baseline.ts` (`refreshBaseline`, `currentBaseline`, `refreshBaselines`), `scoring.ts` (`scoreVariant`, `rescoreClient`), `features.ts` (`buildFeatureTable`), `analyst.ts` (tick.analyst, analyst.client, `analyzeClient` behind `POST /clients/:id/analyze`). `deps.metricsProviders.for(platform, {dryRun, hasAccount})` picks each variant's MetricsProvider. Config: `METRICS_CAPTURE_AGES` (24,72,168; must include 72 and 168), `ANALYST_CRON`, `ANALYST_LOOKBACK_DAYS` (7), `BASELINE_WINDOW_DAYS` (90).
+**Wiring** (`apps/api/src/learning/*`): `metrics.ts` (tick.metrics, metrics.pull, `captureDueMetrics`), `baseline.ts` (`refreshBaseline`, `currentBaseline`, `refreshBaselines`), `scoring.ts` (`scoreVariant`, `rescoreClient`), `features.ts` (`buildFeatureTable`), `analyst.ts` (tick.analyst, analyst.client, `analyzeClient` behind `POST /clients/:id/analyze`). `deps.metricsProviders.for(platform, {dryRun, hasAccount})` picks each variant's MetricsProvider. Config: `METRICS_CAPTURE_AGES` (24,72,168; must include 72 and 168), `ANALYST_CRON`, `ANALYST_LOOKBACK_DAYS` (7, the days ending with the analysed week's Sunday), `BASELINE_WINDOW_DAYS` (90).
 
 **Weekly Analyst:**
 1. Pull any overdue metrics.
@@ -754,15 +759,15 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 5. Recompute lifts (dropping learnings the scores don't back), then save the AnalystReport and its LearningLogs.
 6. Emit `learning.created`.
 
-Steps 1–2 run even for a week with too little to analyse (they are the fallback for checkpoints tick.metrics gave up on). An Analyst that escalates, or an `analyst.client` job whose last retry fails, leaves an AnalystFailure for the week (with an `alert`), listed by `GET /dashboard/alerts` until a run of that week finishes.
+Steps 1–2 run even for a week with too little to analyse (they are the fallback for checkpoints tick.metrics gave up on). An Analyst that escalates, or an `analyst.client` job whose last retry fails, leaves an AnalystFailure for the week (with an `alert`), listed by `GET /dashboard/alerts` with an `analyze` action that runs that week again (MANAGER+), until a run of that week finishes (then `alert.resolved`).
 
 **Applied learnings:**
-- The Strategist receives the unapplied learnings plus the latest `strategistBrief`.
+- The Strategist receives the unapplied learnings it can act on (hook timing, hook type, pillar) plus the latest `strategistBrief`.
 - Learnings listed in its `appliedLearningIds` are marked `applied`, with `appliedAt` and `appliedInCampaignId` set.
-- Later calls see at most 3 of them, as context.
+- Later calls see at most 3 of them, as context; a new learning that restates an applied one is not stored.
 
 **Growth dashboard v1:**
-- Brief→Live and Brief→Ready, as medians per campaign
+- Brief→Live and Brief→Ready, as medians per campaign (Ready: the last of the approvals and `PublishJob.slottedAt`s)
 - approval pass rate: approved posts with round 1 and `humanEditCount = 0`, divided by all approved posts
 - weekly mean score against the baseline
 - hours saved: Σ `MANUAL_MINUTES[type]` (REEL 180, TIKTOK 150, CAROUSEL 120, STATIC 60, STORY 30), minus 10 minutes per approval round, divided by 60. It's labelled as an estimate.

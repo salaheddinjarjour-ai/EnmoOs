@@ -478,36 +478,54 @@ exit test's mean score goes from about 1.4× the baseline in week 1 to about 2.6
   that went out is scored.
 - **Slot learning.** Each score updates the `SlotScore` of the client-local day and 3-hour bucket
   it went out in (a running mean; a re-score replaces the variant's earlier score rather than
-  counting twice), and the slot optimizer blends it with its priors as
-  `(prior·5 + mean·n) / (5 + n)`.
+  counting twice, even when the 72h and 168h scorings and the weekly re-score run at once), and
+  the slot optimizer blends it with its priors as `(prior·5 + mean·n) / (5 + n)`. A scoring
+  announces only what changed: `post.updated` when the post became SCORED, `scores.updated` when a
+  score moved (one for a whole weekly re-score), nothing when a re-score found the same score.
 - **The weekly Analyst.** Every Monday at 06:00 UTC (`ANALYST_CRON`) `tick.analyst` queues each
   active client's last full client-local week. The run pulls overdue metrics, refreshes the
   baselines and scores, builds the feature table (one row per scored variant: hook timing, hook
-  type, pillar, post type, time bucket, caption length, hashtags, scenes, score) and calls the
+  type, pillar, post type, time bucket, caption length, hashtags, scenes, score) over the
+  `ANALYST_LOOKBACK_DAYS` ending with the week's Sunday (the week itself by default) and calls the
   Analyst. Code recomputes every learning's lift from its evidence posts (claimed and measured
-  lifts are both kept; a learning whose lift can't be measured is dropped), then stores the
-  `AnalystReport` (one per client and week; a re-run replaces the learnings no Strategist has used
-  yet) with its `LearningLog`s, emits `learning.created`, and signs a note in the week's campaign
-  threads. A week with fewer than 4 scored posts is skipped with the reason. Posts that went out
-  Friday to Sunday have no 72h score at that Monday's tick, so the next Monday's run first reads
-  the week before again to include them. A spent token budget defers the run to after UTC
-  midnight; an Analyst that can't meet its contract raises an escalated alert. MANAGER and ADMIN
-  can run it now: `POST /v1/clients/:id/analyze {weekOf?}` (202 queued, or 200 skipped with the
-  reason; EDITOR gets 403).
+  lifts are both kept) and drops a learning whose lift can't be measured, one the scores don't
+  back (the claim isn't above 1×, or the measured lift is under `LEARNING_MIN_LIFT`, 1.1×), and
+  one that restates a learning a Strategist already applied. It then stores the `AnalystReport`
+  (one per client and week; a re-run replaces the learnings no Strategist has used yet) with its
+  `LearningLog`s (a hook-type, pillar or post-type learning keeps the category its evidence
+  shares), emits `learning.created`, and signs a note in the week's campaign threads. A week with
+  fewer than 4 scored posts is skipped with the reason. Posts that went out Friday to Sunday have
+  no 72h score at that Monday's tick, so the next Monday's run first reads the week before again
+  to include them. A spent token budget defers the run to after UTC midnight. An Analyst that
+  can't meet its contract, or a run that fails on every retry, leaves an open alert for that
+  week (an `AnalystFailure` row) until a run of the week finishes; the alert's **Retry analysis**
+  runs that week again, however old. MANAGER and ADMIN can run it now:
+  `POST /v1/clients/:id/analyze {weekOf?}` (202 queued, or 200 skipped with the reason; EDITOR
+  gets 403).
 - **The Strategist.** `PIPELINE_ACTIONS=strategy,write,direct,adapt,qa` is the new default: a
   campaign's `strategy` node runs once, before any Copywriter. It gets the brief, the plan's
   posts, the client's unapplied learnings that bear on the brief's platforms and post types
   (newest first, at most 20), the 3 it applied most recently as context, and the latest Analyst
-  brief. It sets the pillars and, per post, the angle, hook, hook type and hook timing
-  (`targetHookSec`), which the Copywriter's scripts honour. The learnings it acted on are marked
-  applied (`appliedAt`, `appliedInCampaignId`) in the same transaction, so each insight is offered
-  as unapplied exactly once, and it signs a note saying which learnings shaped which posts.
+  brief. It is only offered learnings about what a strategy sets: hook timing, hook type and
+  pillar. Post type (the plan's), time of day (the Publisher's; `SlotScore` learns it from the
+  scores) and caption length, hashtags and scenes stay in the feed as "For the team" and are
+  never marked applied. It sets the pillars and, per post, the angle, hook, hook type and hook
+  timing, and an angle that cites a learning must do what it says (the hook type or pillar it
+  favours, a hook timing on its side of the threshold). The timing reaches the Copywriter as
+  `targetHookSec` (land by) and, for a learning that favours later hooks, `minHookSec` (not
+  before), and its scripts are held to both. The learnings it acted on are marked applied
+  (`appliedAt`, `appliedInCampaignId`) in the same transaction, so each insight is offered as
+  unapplied exactly once, and it signs a note saying which learnings shaped which posts.
 - **Dashboard API.** `GET /v1/dashboard/pipeline`, `/alerts`, `/learnings` and `/growth`, each
   with an optional `clientId`, for every role (`dashboard.read`). The pipeline has the seven
   kanban columns with their counts and the newest 24 cards each. Alerts are what is open now:
-  escalated, failed and stuck tasks, failed publishing, flagged posts, the token budget, and
-  accounts that expired or expire within 7 days, each linked to where it gets fixed. Learnings are
-  paged newest first. Growth has the Brief→Live and Brief→Ready medians per campaign, the
+  escalated, failed and stuck tasks, failed publishing, flagged posts, metrics that can't be read,
+  weekly analyses that escalated or failed, the token budget, and accounts that expired or expire
+  within 7 days, each linked to where it gets fixed (or, for a failed analysis, with the action
+  that retries it). A metrics read that succeeds or an analysis that finishes sends
+  `alert.resolved`, so an open page drops it. Learnings are paged newest first. Growth has the
+  Brief→Live and Brief→Ready (to the last variant slotted, `PublishJob.slottedAt`) medians per
+  campaign, the
   approval pass rate (approved in round 1 with no human edit), 12 client-local weeks of mean
   score and engagement against the baseline, the current baselines, and hours saved
   (Σ manual minutes per post type, less 10 minutes per approval round), always labelled an
@@ -515,8 +533,10 @@ exit test's mean score goes from about 1.4× the baseline in week 1 to about 2.6
 - **Command Center.** Each client tab (and All clients) shows the alerts panel, the growth tiles,
   the weekly score against the baseline as a plain SVG line chart (with a text summary and a data
   table for screen readers), the learnings feed (claimed against measured lift, confidence,
-  scope, and APPLIED with the campaign it went into; "Run analysis now" for MANAGER+), and the
-  pipeline kanban. `learning.created` and the Strategist's post updates refresh it live.
+  scope, and APPLIED with the campaign it went into, or "For the team" for what no strategy sets;
+  "Run analysis now" for MANAGER+), and the pipeline kanban. `learning.created`,
+  `scores.updated`, `alert.resolved` and the Strategist's post updates refresh it live; a live
+  alert the list has carried is retired, so it can't come back once resolved.
 - **Live updates.** Opening a brand-new brief no longer sticks on "Manager is thinking": messages
   the stream delivers for the open thread are kept and merged into any read of it that lands
   later, and a read still in flight when an event arrives is read again once it lands.
@@ -537,9 +557,13 @@ exit test's mean score goes from about 1.4× the baseline in week 1 to about 2.6
   TikTok post that went out SELF_ONLY (an unaudited app) has no public video id, so it can't be
   measured and its post never becomes SCORED.
 - Hours saved is an estimate from fixed manual-effort minutes per post type, not a measurement.
-- There is no alert table: an alert is open for exactly as long as its cause lasts, and one only
-  sent live (a Manager step that failed before any post existed) shows only in the session that
-  received it.
+- Alerts are mostly read from the state their causes leave behind, open for exactly as long as
+  the cause lasts. The one alert table is `AnalystFailure`: a weekly analysis that escalated or
+  ran out of retries fires at 06:00 UTC on a Monday, when nobody may be watching, so it is kept per
+  client and week until a run of that week finishes. An alert only sent live (a Manager step that
+  failed before any post existed) shows only in the session that received it.
+- Learnings about caption length, hashtags and scenes have no agent that acts on them yet: the
+  Strategist doesn't write captions, and the Copywriter isn't given them. They are for the team.
 
 ## Architecture
 
@@ -792,7 +816,7 @@ combination stops the process at boot with a list of the problems, for example
 | ----------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `METRICS_CAPTURE_AGES`  | `24,72,168` | Hours after publishing at which `tick.metrics` captures each variant's metrics. Instagram stories are captured once, at 20h. The list must include `72` (scored) and `168` (re-scored). |
 | `ANALYST_CRON`          | `0 6 * * 1` | When `tick.analyst` runs the weekly Analyst for every client: a five-field cron read in UTC (Mondays 06:00).                                                                            |
-| `ANALYST_LOOKBACK_DAYS` | `7`         | Days of scored posts the weekly Analyst reads (1–90).                                                                                                                                   |
+| `ANALYST_LOOKBACK_DAYS` | `7`         | Days of scored posts the weekly Analyst reads (1–90), ending with the analysed week's Sunday.                                                                                           |
 | `BASELINE_WINDOW_DAYS`  | `90`        | Trailing window, in days, of an account's baseline engagement rate (7–365). A score is the engagement rate divided by it.                                                               |
 
 **Visuals**
