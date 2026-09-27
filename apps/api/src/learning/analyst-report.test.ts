@@ -33,16 +33,16 @@ const POSTS: AnalystPost[] = [
   row("fast1", "FACEBOOK", 3.3, 0.8),
   row("fast2", "INSTAGRAM", 2.7, 1),
   row("slow1", "INSTAGRAM", 1, 1.6),
-  row("still1", "INSTAGRAM", 0.9, null),
-  row("still2", "FACEBOOK", 1.1, null),
+  row("slow2", "INSTAGRAM", 0.9, 2),
+  row("still", "FACEBOOK", 1.1, null),
 ];
 
-function learning(evidencePostIds: string[], claimedLift = 3): AnalystLearning {
+function learning(evidencePostIds: string[], claimedLift = 3, threshold = 1.2): AnalystLearning {
   return {
     takeaway: "Hooks landing under 1.2s scored 3.0× the rest.",
     metric: "hook_sec",
     direction: "lower",
-    threshold: 1.2,
+    threshold,
     claimedLift,
     evidencePostIds,
     appliesTo: { platforms: ["INSTAGRAM", "FACEBOOK"], postTypes: ["REEL"] },
@@ -52,16 +52,23 @@ function learning(evidencePostIds: string[], claimedLift = 3): AnalystLearning {
 }
 
 describe("measureLearnings", () => {
-  it("recomputes each lift from the evidence and drops those it can't compute", () => {
+  it("recomputes each lift from the table and drops those it can't compute", () => {
     const measured = measureLearnings(POSTS, [
       learning(["fast1", "fast2"], 9),
-      // Everything but one post: the rest is too small to compare against.
-      learning(["fast1", "fast2", "slow1", "still1"]),
+      // Every video's hook is under 2.5s: nothing is left to compare against.
+      learning(["fast1", "fast2", "slow1", "slow2"], 3, 2.5),
     ]);
     expect(measured).toHaveLength(1);
-    // (3 + 3.3 + 2.7) / 3 against (1 + 0.9 + 1.1) / 3.
-    expect(measured[0]!.computedLift).toBeCloseTo(3, 10);
+    // (3 + 3.3 + 2.7) / 3 against the other videos, (1 + 0.9) / 2; the still has no hook.
+    expect(measured[0]!.computedLift).toBeCloseTo(3 / 0.95, 10);
     expect(measured[0]!.claimedLift).toBe(9);
+  });
+
+  it("measures every post the claim describes, whichever of them the Analyst cited", () => {
+    const [cherryPicked] = measureLearnings(POSTS, [learning(["fast1"])]);
+    const [full] = measureLearnings(POSTS, [learning(["fast1", "fast2"])]);
+    expect(cherryPicked!.computedLift).toBeCloseTo(full!.computedLift, 12);
+    expect(cherryPicked!.evidencePostIds).toEqual(["fast1", "fast2"]);
   });
 });
 
@@ -101,7 +108,7 @@ describe("reportStats and the Analyst's note", () => {
       [
         "Weekly analysis, week of 2027-03-01: 5 posts scored (6 platform variants). Mean score 2.00 against the account baseline of 1.00.",
         "Learned:",
-        "- Hooks landing under 1.2s scored 3.0× the rest (Hook timing; measured 3.0× over 2 posts, high confidence)",
+        "- Hooks landing under 1.2s scored 3.0× the rest (Hook timing; measured 3.2× over 2 posts, high confidence)",
         "The Strategist applies it in the client's next campaign.",
       ].join("\n"),
     );

@@ -4,6 +4,7 @@ import {
   COPY_SHAPE_BY_POST_TYPE,
   CopywriterOutput,
   DEFAULT_BENCHMARK_ER,
+  LearningAppliesTo,
   computeLift,
   variantFormat,
   type LearningCreatedPayload,
@@ -346,7 +347,14 @@ describe("analyzeWeek", () => {
     });
     expect([...hook!.evidencePostIds].sort()).toEqual([...fast].sort());
     const table = await buildFeatureTable(h.deps, seeded.client, WEEK_OF);
-    expect(hook!.computedLift).toBeCloseTo(computeLift(table, hook!)!, 10);
+    const claim = {
+      metric: "hook_sec",
+      direction: "lower",
+      threshold: hook!.threshold,
+      appliesTo: LearningAppliesTo.parse(hook!.appliesTo),
+      evidencePostIds: hook!.evidencePostIds,
+    } as const;
+    expect(hook!.computedLift).toBeCloseTo(computeLift(table, claim)!, 10);
     expect(hook!.computedLift).toBeGreaterThan(1.5);
     expect(hook!.createdAt.toISOString()).toBe(NOW);
 

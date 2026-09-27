@@ -129,6 +129,14 @@ describe("ANALYST.weekly", () => {
     expect(fastPosts.length).toBeGreaterThanOrEqual(2);
     const computed = computeLift(input.posts, first!)!;
     expect(computed).toBeGreaterThan(1.5);
+    // Fast-hook videos against slow-hook videos only: carousels and statics have no hook.
+    const videos = input.posts.filter((r) => r.hookSec !== null);
+    const mean = (rows: readonly AnalystPost[]) =>
+      rows.reduce((sum, row) => sum + row.score, 0) / rows.length;
+    expect(computed).toBeCloseTo(
+      mean(videos.filter((r) => r.hookSec! < 1.2)) / mean(videos.filter((r) => r.hookSec! >= 1.2)),
+      12,
+    );
     expect(first!.claimedLift).toBeCloseTo(computed, 2);
     expect(first!.takeaway).toBe(
       `Hooks landing under 1.2s scored ${computed.toFixed(1)}× the rest.`,
@@ -240,7 +248,8 @@ describe("the loop, agent side", () => {
     for (const post of posts) {
       const angle = strategyAngleFor(output, post.ref)!;
       if (post.type === "REEL" || post.type === "TIKTOK") {
-        expect(angle.targetHookSec).toBeLessThanOrEqual(1.2);
+        // Strictly under the learned threshold: a hook at 1.2s is a slow one.
+        expect(angle.targetHookSec).toBeLessThan(1.2);
         expect(angle.learningIds).toEqual(["learn_1"]);
       } else {
         expect(angle.targetHookSec).toBeNull();

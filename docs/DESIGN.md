@@ -350,6 +350,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **PostVariant**: one per platform.
   - `postId`, `platform`, `format`, `caption`, `hashtags[]`, `overlay Json?`
   - scoring: `engagementRate?`, `baselineRate?`, `score?`, `scoredAt?`
+  - `slotDayOfWeek?`, `slotHourBucket?`: the SlotScore its score counts in, so a re-score after the client's time zone changed moves it instead of counting it twice; `metricsError?`, `metricsErrorAt?`: why its metrics can't be read (an open alert until a capture is stored) (`0006_variant_slot_and_metrics_error`)
   - relations: `frames Asset[]` ("VariantFrames"), `publishJob?`, `metrics[]`
   - `@@unique([postId, platform])`
 - **Asset**:

@@ -245,6 +245,15 @@ function ScopeNote({ account }: { account: SocialAccountDto }) {
       </p>
     );
   }
+  if (check.kind === "unmeasured") {
+    return (
+      <p className="w-full text-xs text-amber-200">
+        Publishes, but its posts&apos; metrics can&apos;t be read, so they are never scored: missing{" "}
+        <span className="font-mono text-[11px]">{check.scopes.join(", ")}</span>. Connect it again
+        and grant {check.scopes.length === 1 ? "it" : "them"}.
+      </p>
+    );
+  }
   return (
     <p className="w-full text-xs text-amber-200">
       Can&apos;t publish yet: missing{" "}

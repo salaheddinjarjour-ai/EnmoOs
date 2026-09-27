@@ -8,6 +8,7 @@ import {
   DAYS_PER_WEEK,
   HOURS_PER_DAY,
   META_OAUTH_SCOPES,
+  METRICS_SCOPES,
   OAuthCallbackQuery,
   OAuthResultQuery,
   OAuthStartResponse,
@@ -27,6 +28,7 @@ import {
   blendSlotScore,
   calendarGhostId,
   hashtagsIn,
+  missingMetricsScopes,
   missingPublishScopes,
   oauthReturnPath,
   platformSupportsPostType,
@@ -215,6 +217,20 @@ describe("publishing limits", () => {
       "pages_read_engagement",
     ]);
     expect(PUBLISH_SCOPES.TIKTOK).toContain("video.publish");
+  });
+
+  it("lists missing metrics scopes: what the consent screens ask for covers them", () => {
+    expect(missingMetricsScopes("INSTAGRAM", [...META_OAUTH_SCOPES])).toEqual([]);
+    expect(missingMetricsScopes("FACEBOOK", [...META_OAUTH_SCOPES])).toEqual([]);
+    expect(missingMetricsScopes("TIKTOK", [...TIKTOK_SCOPES])).toEqual([]);
+    // A TikTok account connected before the metrics pull asked for video.list.
+    expect(missingMetricsScopes("TIKTOK", ["user.info.basic", "video.publish"])).toEqual([
+      "video.list",
+    ]);
+    expect(missingMetricsScopes("FACEBOOK", [...PUBLISH_SCOPES.FACEBOOK])).toEqual([
+      "read_insights",
+    ]);
+    expect(METRICS_SCOPES.INSTAGRAM).toEqual(["instagram_manage_insights"]);
   });
 });
 

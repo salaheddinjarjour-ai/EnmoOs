@@ -519,7 +519,8 @@ describe("phase6.week-over-week", () => {
     );
     expect(videoAngles).toHaveLength(VIDEO_COUNT);
     for (const angle of videoAngles) {
-      expect(angle.targetHookSec!, angle.postRef).toBeLessThanOrEqual(FAST_HOOK_SEC);
+      // Strictly under the threshold: SyntheticMetrics counts a 1.2s hook as a slow one.
+      expect(angle.targetHookSec!, angle.postRef).toBeLessThan(FAST_HOOK_SEC);
       expect(angle.learningIds, angle.postRef).toContain(hookLearning.id);
     }
     const applied = await db.learningLog.findUniqueOrThrow({ where: { id: hookLearning.id } });

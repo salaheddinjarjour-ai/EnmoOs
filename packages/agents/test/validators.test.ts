@@ -116,6 +116,68 @@ describe("validateCopy", () => {
     expect(validateCopy(late, strategic)[0]!.message).toMatch(/by 1s/);
   });
 
+  describe("the strategy's hook timing", () => {
+    const strategic = { ...reel, post: post("REEL", { targetHookSec: 1 }) };
+    const hookAt = (hookTimestampSec: number) =>
+      withScript({
+        hookTimestampSec,
+        scenes: scenes([
+          [0, 3],
+          [3, 3],
+        ]),
+        totalDurationSec: 6,
+      });
+
+    it("holds the hook to targetHookSec with no timing slack", () => {
+      expect(validateCopy(hookAt(1), strategic)).toEqual([]);
+      expect(validateCopy(hookAt(0.6), strategic)).toEqual([]);
+      // On the slow side of a "hooks under 1.2s" learning, however close to the target.
+      for (const late of [1.05, 1.2, 1.25]) {
+        expect(validateCopy(hookAt(late), strategic), `${late}s`).toEqual([
+          {
+            path: "script.hookTimestampSec",
+            message: `The hook lands at ${late}s; the strategy calls for it by 1s. Land it at 1s or earlier.`,
+          },
+        ]);
+      }
+      // Float arithmetic doesn't miss a target it hits.
+      const target = { ...reel, post: post("REEL", { targetHookSec: 0.1 + 0.2 }) };
+      expect(validateCopy(hookAt(0.3), target)).toEqual([]);
+    });
+
+    it("binds QA revisions of copy that honoured it", () => {
+      const qa = (previousHook: number) => ({
+        ...strategic,
+        revision: {
+          feedback: { verbatim: "Tighten the CTA.", source: "QA" as const, decisionId: null },
+          previous: hookAt(previousHook),
+        },
+      });
+      const revised = (hook: number) => ({ ...hookAt(hook), cta: "Order yours tonight" });
+      expect(paths(validateCopy(revised(1.25), qa(1)))).toEqual(["script.hookTimestampSec"]);
+      // A person put the hook where it is: the agent keeps their timing.
+      expect(validateCopy(revised(2), qa(2))).toEqual([]);
+    });
+
+    it("never binds a person: their edits, or a revision they asked for", () => {
+      expect(editedCopyIssues(hookAt(2), strategic.post)).toEqual([]);
+      const human = {
+        ...strategic,
+        revision: {
+          feedback: {
+            verbatim: "Let the pour breathe; land the hook at 2s.",
+            source: "HUMAN" as const,
+            decisionId: "decision_1",
+          },
+          previous: hookAt(1),
+        },
+      };
+      expect(validateCopy(hookAt(2), human)).toEqual([]);
+      // Nor does the Manager's QA judge it.
+      expect(automatedCopyChecks(hookAt(2), strategic).every((check) => check.passed)).toBe(true);
+    });
+  });
+
   it("caps the script at 90s", () => {
     const long = withScript({
       totalDurationSec: 95,

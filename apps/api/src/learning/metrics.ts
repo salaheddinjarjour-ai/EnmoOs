@@ -15,6 +15,7 @@ import type { RunAttempt } from "../jobs/types";
 import { DAY_MS, HOUR_MS } from "../lib/clock";
 import { metricsProviderFor } from "./accounts";
 import { captureCheckpoint, type CaptureOutcome } from "./capture";
+import { clearMetricsFailure, noteMetricsFailure } from "./metrics-failures";
 import { scoreVariant } from "./scoring";
 
 /*
@@ -28,6 +29,7 @@ import { scoreVariant } from "./scoring";
  * re-add), so a capture that failed for good is queued again under a requeue token: at most
  * CAPTURE_RETRY_TOKENS.length times, one per tick, after which it is left to the weekly Analyst's
  * inline capture. Checkpoints stop being looked for CAPTURE_GRACE_MS after the last one came due.
+ * A read that fails for good is kept on its variant and alerted on (metrics-failures.ts).
  */
 
 /** What one tick.metrics pass did. */
@@ -174,26 +176,37 @@ async function captureAndScore(
   ageHours: number,
 ): Promise<CaptureOutcome> {
   const { outcome, scoring } = await captureCheckpoint(deps, variantId, ageHours);
+  if (outcome === "stored") await clearMetricsFailure(deps, variantId);
   // Also for a capture already stored: a run that stopped between storing and scoring is healed.
   if (scoring) await scoreVariant(deps, variantId, ageHours);
   return outcome;
+}
+
+/** A refusal no retry gets past: the platform won't give these numbers until someone acts. */
+function refusal(error: unknown): boolean {
+  return isMetricsError(error) && !error.retryable;
 }
 
 /**
  * metrics.pull: captures one checkpoint of one variant, stores it, and scores the variant when the
  * checkpoint is a scoring one. Safe to run twice. A provider failure throws for BullMQ to retry
  * (a refusal no retry gets past fails the job at once); after the last attempt the checkpoint is
- * left for tick.metrics to queue again.
+ * left for tick.metrics to queue again. A refusal, or a failure on the last attempt, is kept on
+ * the variant with an alert (metrics-failures.ts), since the post can't be scored without it.
  */
 export async function pullMetrics(
   deps: Deps,
   job: MetricsPullJob,
-  _attempt: RunAttempt,
+  attempt: RunAttempt,
 ): Promise<void> {
   try {
     await captureAndScore(deps, job.variantId, job.ageHours);
   } catch (error) {
-    if (isMetricsError(error) && !error.retryable) throw new UnrecoverableError(error.message);
+    const refused = refusal(error);
+    if (refused || attempt.isLast) {
+      await noteMetricsFailure(deps, job.variantId, error, attempt.isLast);
+    }
+    if (refused) throw new UnrecoverableError((error as Error).message);
     throw error;
   }
 }
@@ -216,6 +229,7 @@ export async function captureDueMetrics(deps: Deps, clientId: string): Promise<n
           { err: error, variantId: job.variantId, ageHours },
           "could not capture a due metrics checkpoint; tick.metrics tries it again",
         );
+        if (refusal(error)) await noteMetricsFailure(deps, job.variantId, error, false);
       }
     }
   }

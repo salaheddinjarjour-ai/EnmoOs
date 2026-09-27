@@ -5,7 +5,9 @@ import {
   learningAppliesToBrief,
   learningAppliesToPost,
   learningMetricValue,
+  learningSplit,
   matchesLearningCondition,
+  type LearningClaim,
   type LearningFeatureRow,
 } from "../src";
 
@@ -26,10 +28,30 @@ function row(postId: string, score: number, overrides: Partial<LearningFeatureRo
   } satisfies LearningFeatureRow;
 }
 
+const fastHooks = {
+  metric: "hook_sec",
+  direction: "lower",
+  threshold: 1.2,
+  appliesTo: { platforms: ["INSTAGRAM", "FACEBOOK"], postTypes: ["REEL"] },
+  evidencePostIds: [],
+} satisfies LearningClaim;
+
 describe("computeLift", () => {
-  it("divides the evidence rows' mean score by every other row's", () => {
-    const rows = [row("a", 3), row("b", 3.3), row("c", 1), row("d", 0.9), row("e", 1.1)];
-    expect(computeLift(rows, { evidencePostIds: ["a", "b"] })).toBeCloseTo(3.15 / 1, 10);
+  it("divides the mean score of the rows the claim describes by the other rows in its scope", () => {
+    const rows = [
+      row("a", 3, { hookSec: 0.8 }),
+      row("b", 3.3, { hookSec: 1 }),
+      row("c", 1, { hookSec: 1.6 }),
+      row("d", 0.9, { hookSec: 2 }),
+      row("e", 1.1, { hookSec: 1.2 }),
+      // No hook to compare, or outside the scope: in neither side.
+      row("still", 0.1, { type: "CAROUSEL", hookSec: null }),
+      row("tok", 9, { type: "TIKTOK", platform: "TIKTOK", hookSec: 0.5 }),
+    ];
+    expect(computeLift(rows, fastHooks)).toBeCloseTo(3.15 / 1, 10);
+    // The cited posts don't steer it.
+    expect(computeLift(rows, { ...fastHooks, evidencePostIds: ["a"] })).toBeCloseTo(3.15, 10);
+    expect(learningSplit(rows, fastHooks)).toMatchObject({ evidencePostIds: ["a", "b"] });
   });
 
   it("weighs rows (variants) in the means and posts in the size check", () => {
@@ -37,26 +59,70 @@ describe("computeLift", () => {
       row("a", 3, { platform: "INSTAGRAM" }),
       row("a", 2, { platform: "FACEBOOK" }),
       row("b", 4),
-      row("c", 1),
-      row("d", 2),
+      row("c", 1, { hookSec: 2 }),
+      row("d", 2, { hookSec: 2 }),
     ];
-    expect(computeLift(rows, { evidencePostIds: ["a", "b"] })).toBeCloseTo(3 / 1.5, 10);
+    expect(computeLift(rows, fastHooks)).toBeCloseTo(3 / 1.5, 10);
     // Two rows of one post are still one post.
-    expect(computeLift(rows, { evidencePostIds: ["a"] })).toBeNull();
+    expect(
+      computeLift(
+        rows.filter((r) => r.postId !== "b"),
+        fastHooks,
+      ),
+    ).toBeNull();
     expect(LIFT_MIN_POSTS_PER_SIDE).toBe(2);
   });
 
+  it("splits a post whose variants fall on both sides by variant", () => {
+    const evening = {
+      metric: "time_bucket",
+      direction: "equals",
+      threshold: 6,
+      appliesTo: { platforms: ["INSTAGRAM", "FACEBOOK"], postTypes: ["REEL"] },
+      evidencePostIds: [],
+    } satisfies LearningClaim;
+    const rows = [
+      row("a", 3, { hourBucket: 6 }),
+      row("a", 1, { hourBucket: 3, platform: "FACEBOOK" }),
+      row("b", 3, { hourBucket: 6 }),
+      row("c", 1, { hourBucket: 3 }),
+    ];
+    expect(learningSplit(rows, evening)).toMatchObject({ evidencePostIds: ["a", "b"] });
+    expect(computeLift(rows, evening)).toBeCloseTo(3 / 1, 10);
+  });
+
+  it("compares a post type with the other types on its platforms", () => {
+    const reels = {
+      metric: "post_type",
+      direction: "equals",
+      threshold: null,
+      appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["REEL"] },
+      evidencePostIds: ["a"],
+    } satisfies LearningClaim;
+    const rows = [
+      row("a", 2),
+      row("b", 2),
+      row("c", 1, { type: "CAROUSEL", hookSec: null }),
+      row("d", 1, { type: "STATIC", hookSec: null }),
+      row("e", 5, { type: "STATIC", hookSec: null, platform: "FACEBOOK" }),
+    ];
+    expect(learningSplit(rows, reels)).toMatchObject({ evidencePostIds: ["a", "b"] });
+    expect(computeLift(rows, reels)).toBeCloseTo(2, 10);
+    // Cited posts of two types name no single category.
+    expect(computeLift(rows, { ...reels, evidencePostIds: ["a", "c"] })).toBeNull();
+  });
+
   it("is null when either side is too small or the rest scored nothing", () => {
-    const rows = [row("a", 3), row("b", 3), row("c", 1)];
-    expect(computeLift(rows, { evidencePostIds: ["a", "b"] })).toBeNull();
-    expect(computeLift(rows, { evidencePostIds: ["a", "b", "c"] })).toBeNull();
+    const rows = [row("a", 3), row("b", 3), row("c", 1, { hookSec: 2 })];
+    expect(computeLift(rows, fastHooks)).toBeNull();
+    expect(computeLift(rows, { ...fastHooks, threshold: 2.5 })).toBeNull();
     expect(
-      computeLift([row("a", 3), row("b", 3), row("c", 0), row("d", 0)], {
-        evidencePostIds: ["a", "b"],
-      }),
+      computeLift(
+        [row("a", 3), row("b", 3), row("c", 0, { hookSec: 2 }), row("d", 0, { hookSec: 2 })],
+        fastHooks,
+      ),
     ).toBeNull();
-    // Evidence ids that aren't in the table don't count toward the evidence side.
-    expect(computeLift(rows, { evidencePostIds: ["a", "zzz"] })).toBeNull();
+    expect(computeLift(rows, { ...fastHooks, threshold: null })).toBeNull();
   });
 });
 

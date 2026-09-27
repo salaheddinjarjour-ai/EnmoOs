@@ -1,5 +1,5 @@
 import type { DbTransaction, Post } from "@enmo/db";
-import { localSlotOf, score, scoringAgesFor, type LocalSlot, type Platform } from "@enmo/shared";
+import { localSlotOf, score, scoringAgesFor, type Platform } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { DAY_MS } from "../lib/clock";
 import { EventBatch } from "../orchestrator/events";
@@ -11,15 +11,17 @@ import { currentBaseline } from "./baseline";
  * Scoring (DESIGN §F "Scoring"). A variant is scored from its 72h capture and re-scored from its
  * 168h one (an Instagram story from its one 20h capture: scoringAgesFor): score = engagement rate
  * / the client's current baseline on the platform (baseline.ts), stored on the PostVariant
- * (engagementRate, baselineRate, score, scoredAt). A post becomes SCORED once every variant of it
- * that went out is scored (its first scoredAt stays), and the SlotScore of the variant's
- * client-local day and 3-hour bucket (localSlotOf of its PublishJob.publishedAt) learns the score,
- * so the slot optimizer blends it into the next schedule.
+ * (engagementRate, baselineRate, score, scoredAt). A post becomes SCORED once all its variants are
+ * scored (its first scoredAt stays), and the SlotScore of the variant's client-local day and
+ * 3-hour bucket (localSlotOf of its PublishJob.publishedAt) learns the score, so the slot
+ * optimizer blends it into the next schedule.
  *
- * Each variant counts once towards its SlotScore: a re-score swaps its old score for the new one
- * in the running mean. Everything about one variant happens under its post's row lock, so the
- * 72h and 168h scorings (and the weekly re-score) can run at once and still leave the score of
- * the latest capture, counted once.
+ * Each variant counts once towards one SlotScore, the slot it records (PostVariant.slotDayOfWeek,
+ * slotHourBucket): a re-score swaps its old score for the new one in that slot's running mean, and
+ * one that finds the variant in another slot (the client's time zone changed) takes it out of the
+ * recorded slot and adds it to the new one. Everything about one variant happens under its post's
+ * row lock, so the 72h and 168h scorings (and the weekly re-score) can run at once and still leave
+ * the score of the latest capture, counted once.
  */
 
 /** A SlotScore's running mean and sample count. */
@@ -43,20 +45,45 @@ export function slotMeanAfter(current: SlotMean, next: number, previous: number 
   };
 }
 
-interface SlotKey {
-  clientId: string;
-  platform: Platform;
-  slot: LocalSlot;
+/** The slot's mean once a variant counted with `previous` has left it. */
+export function slotMeanWithout(current: SlotMean, previous: number): SlotMean {
+  if (current.samples <= 1) return { meanScore: 0, samples: 0 };
+  const samples = current.samples - 1;
+  return { meanScore: (current.meanScore * current.samples - previous) / samples, samples };
 }
 
-/** Folds a variant's score into its slot's SlotScore, under that row's lock. */
-async function learnSlot(
+/** A client-local day of the week and 3-hour bucket: one SlotScore per client and platform. */
+export interface SlotPlace {
+  dayOfWeek: number;
+  hourBucket: number;
+}
+
+const samePlace = (a: SlotPlace, b: SlotPlace) =>
+  a.dayOfWeek === b.dayOfWeek && a.hourBucket === b.hourBucket;
+
+/**
+ * Where a variant's score counts now: the slot it recorded, or, for one scored before slots were
+ * recorded, the slot its publish time falls in (where it was counted then); null when it counts
+ * nowhere yet.
+ */
+export function countedPlace(
+  variant: { score: number | null; slotDayOfWeek: number | null; slotHourBucket: number | null },
+  current: SlotPlace,
+): SlotPlace | null {
+  if (variant.slotDayOfWeek !== null && variant.slotHourBucket !== null) {
+    return { dayOfWeek: variant.slotDayOfWeek, hourBucket: variant.slotHourBucket };
+  }
+  return variant.score === null ? null : current;
+}
+
+/** The slot's SlotScore row, created empty when missing, locked for this transaction. */
+async function lockSlot(
   tx: DbTransaction,
-  { clientId, platform, slot }: SlotKey,
-  next: number,
-  previous: number | null,
-): Promise<void> {
-  const key = { clientId, platform, dayOfWeek: slot.dayOfWeek, hourBucket: slot.hourBucket };
+  clientId: string,
+  platform: Platform,
+  place: SlotPlace,
+): Promise<{ id: string; meanScore: number; samples: number }> {
+  const key = { clientId, platform, dayOfWeek: place.dayOfWeek, hourBucket: place.hourBucket };
   // ON CONFLICT DO NOTHING: two first scores of one slot can't both create it.
   await tx.slotScore.createMany({
     data: [{ ...key, meanScore: 0, samples: 0 }],
@@ -65,16 +92,71 @@ async function learnSlot(
   const [row] = await tx.$queryRaw<{ id: string; meanScore: number; samples: number }[]>`
     SELECT id, "meanScore", samples FROM "SlotScore"
     WHERE "clientId" = ${clientId} AND platform::text = ${platform}
-      AND "dayOfWeek" = ${key.dayOfWeek} AND "hourBucket" = ${key.hourBucket}
+      AND "dayOfWeek" = ${place.dayOfWeek} AND "hourBucket" = ${place.hourBucket}
     FOR NO KEY UPDATE`;
   if (!row) throw new Error(`SlotScore ${JSON.stringify(key)} vanished while it was being scored`);
-  await tx.slotScore.update({ where: { id: row.id }, data: slotMeanAfter(row, next, previous) });
+  return row;
 }
 
-/** LIVE → SCORED once every variant that went out is scored; null when it isn't (yet). */
-async function scoreIfComplete(tx: DbTransaction, postId: string, now: Date): Promise<Post | null> {
+interface SlotLesson {
+  clientId: string;
+  platform: Platform;
+  /** Where the variant counted, with `previous`; null when it counted nowhere. */
+  from: SlotPlace | null;
+  previous: number | null;
+  /** Where it counts now, with `next`. */
+  to: SlotPlace;
+  next: number;
+}
+
+/** Folds a variant's score into its slot's SlotScore, moving it there from another slot if need be. */
+async function learnSlot(tx: DbTransaction, lesson: SlotLesson): Promise<void> {
+  const { clientId, platform, from, to } = lesson;
+  if (from === null || lesson.previous === null || samePlace(from, to)) {
+    const row = await lockSlot(tx, clientId, platform, to);
+    const previous = from === null ? null : lesson.previous;
+    await tx.slotScore.update({
+      where: { id: row.id },
+      data: slotMeanAfter(row, lesson.next, previous),
+    });
+    return;
+  }
+  // Both rows, locked in one order: two variants moving between the same slots can't deadlock.
+  const order = (a: SlotPlace, b: SlotPlace) =>
+    a.dayOfWeek - b.dayOfWeek || a.hourBucket - b.hourBucket;
+  const rows = new Map<SlotPlace, { id: string; meanScore: number; samples: number }>();
+  for (const place of [from, to].sort(order)) {
+    rows.set(place, await lockSlot(tx, clientId, platform, place));
+  }
+  const left = rows.get(from)!;
+  const joined = rows.get(to)!;
+  await tx.slotScore.update({
+    where: { id: left.id },
+    data: slotMeanWithout(left, lesson.previous),
+  });
+  await tx.slotScore.update({
+    where: { id: joined.id },
+    data: slotMeanAfter(joined, lesson.next, null),
+  });
+}
+
+/**
+ * LIVE → SCORED once every variant of the post is scored; null when it isn't (yet). A variant whose
+ * platform the team dropped (its job CANCELLED) doesn't count, but one nothing was scheduled for
+ * yet does: the post stays LIVE, and can still be put on a day, until that platform goes out and
+ * is scored too, or is dropped.
+ */
+export async function scoreIfComplete(
+  tx: DbTransaction,
+  postId: string,
+  now: Date,
+): Promise<Post | null> {
   const unscored = await tx.postVariant.count({
-    where: { postId, scoredAt: null, publishJob: { is: { status: "PUBLISHED" } } },
+    where: {
+      postId,
+      scoredAt: null,
+      OR: [{ publishJob: { is: null } }, { publishJob: { is: { status: { not: "CANCELLED" } } } }],
+    },
   });
   if (unscored > 0) return null;
   const post = await tx.post.findUnique({ where: { id: postId }, select: { status: true } });
@@ -126,9 +208,11 @@ export async function scoreVariant(
     if (value === null || !capture) return null;
     const before = await tx.postVariant.findUniqueOrThrow({
       where: { id: variantId },
-      select: { score: true },
+      select: { score: true, slotDayOfWeek: true, slotHourBucket: true },
     });
     const now = deps.clock.now();
+    const local = publishedAt ? localSlotOf(publishedAt, variant.post.client.timezone) : null;
+    const slot = local && { dayOfWeek: local.dayOfWeek, hourBucket: local.hourBucket };
     await tx.postVariant.update({
       where: { id: variantId },
       data: {
@@ -136,11 +220,18 @@ export async function scoreVariant(
         baselineRate: baseline.engagementRate,
         score: value,
         scoredAt: now,
+        ...(slot ? { slotDayOfWeek: slot.dayOfWeek, slotHourBucket: slot.hourBucket } : {}),
       },
     });
-    if (publishedAt) {
-      const slot = localSlotOf(publishedAt, variant.post.client.timezone);
-      await learnSlot(tx, { clientId, platform: variant.platform, slot }, value, before.score);
+    if (slot) {
+      await learnSlot(tx, {
+        clientId,
+        platform: variant.platform,
+        from: countedPlace(before, slot),
+        previous: before.score,
+        to: slot,
+        next: value,
+      });
     }
     const post =
       (await scoreIfComplete(tx, variant.postId, now)) ??

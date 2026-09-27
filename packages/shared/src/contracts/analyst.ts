@@ -11,8 +11,8 @@ import {
   LearningMetric,
   isNumericLearningMetric,
   learningMetricValue,
+  learningSplit,
   matchesLearningCondition,
-  type LearningFeatureRow,
 } from "./learning";
 
 /*
@@ -20,8 +20,8 @@ import {
  * the Analyst reads one client's feature table for the week: one row per scored variant, with the
  * features a learning can be about and the score (engagement rate / the account's baseline). It
  * writes a summary, up to ANALYST_LIMITS.learningsMax learnings with the posts that show them, and
- * a brief for the Strategist. Code then recomputes each learning's lift from its evidence
- * (computeLift) and stores both. Output follows the structured-output rules in ./common.ts; the
+ * a brief for the Strategist. Code then recomputes each learning's lift over the posts its claim
+ * describes in the table (computeLift) and stores both. Output follows the structured-output rules in ./common.ts; the
  * evidence rules live in validateAnalyst.
  */
 
@@ -110,9 +110,12 @@ export const AnalystLearning = z.object({
   direction: LearningDirection,
   /** The cut-off for numeric metrics (e.g. 1.2 for hook_sec); null for categorical ones. */
   threshold: z.number().nullable(),
-  /** Mean score of the evidence posts ÷ mean score of the rest, as the Analyst read it. */
+  /**
+   * Mean score of the evidence posts ÷ mean score of the other posts with the feature within
+   * appliesTo, as the Analyst read it.
+   */
   claimedLift: z.number().min(0),
-  /** Every post in the table the learning describes (postId values). */
+  /** Every post in the table the learning describes within appliesTo, and only those (postIds). */
   evidencePostIds: z.array(z.string()).min(ANALYST_LIMITS.evidenceMin),
   appliesTo: LearningAppliesTo,
   /** What the Strategist should do about it. */
@@ -135,53 +138,90 @@ function describe(metric: LearningMetric, value: number | string | null): string
   return value === null ? `no ${metric}` : `${metric} ${value}`;
 }
 
-function evidenceIssues(
+/** Why a learning's condition can't be judged at all; the evidence checks wait until it can. */
+function conditionIssues(
   learning: AnalystLearning,
-  rows: readonly LearningFeatureRow[],
+  cited: readonly AnalystPost[],
   path: string,
 ): Issue[] {
-  const issues: Issue[] = [];
   const { metric } = learning;
-
   if (!isNumericLearningMetric(metric)) {
     if (learning.direction !== "equals" || learning.threshold !== null) {
-      issues.push({
-        path: `${path}.direction`,
-        message: `${metric} is a category: use direction "equals" with threshold null, and let the evidence posts share the category.`,
-      });
-      return issues;
+      return [
+        {
+          path: `${path}.direction`,
+          message: `${metric} is a category: use direction "equals" with threshold null, and let the evidence posts share the category.`,
+        },
+      ];
     }
-    const values = new Set(rows.map((row) => learningMetricValue(row, metric)));
+    const values = new Set(cited.map((row) => learningMetricValue(row, metric)));
     if (values.has(null) || values.size !== 1) {
-      issues.push({
-        path: `${path}.evidencePostIds`,
-        message: `The evidence posts must share one ${metric}; these have ${[...values].map((value) => value ?? "none").join(", ")}.`,
-      });
+      return [
+        {
+          path: `${path}.evidencePostIds`,
+          message: `The evidence posts must share one ${metric}; these have ${[...values].map((value) => value ?? "none").join(", ")}.`,
+        },
+      ];
     }
-    return issues;
+    return [];
   }
-
   if (learning.threshold === null) {
-    issues.push({
-      path: `${path}.threshold`,
-      message: `${metric} is numeric: give the threshold the learning is about.`,
-    });
-    return issues;
+    return [
+      {
+        path: `${path}.threshold`,
+        message: `${metric} is numeric: give the threshold the learning is about.`,
+      },
+    ];
   }
   if (metric === "time_bucket" && learning.direction === "equals") {
     const bucket = learning.threshold;
     if (!Number.isInteger(bucket) || bucket < 0 || bucket >= SLOT_HOUR_BUCKETS) {
-      issues.push({
-        path: `${path}.threshold`,
-        message: `A time bucket is an integer from 0 to ${SLOT_HOUR_BUCKETS - 1}.`,
-      });
-      return issues;
+      return [
+        {
+          path: `${path}.threshold`,
+          message: `A time bucket is an integer from 0 to ${SLOT_HOUR_BUCKETS - 1}.`,
+        },
+      ];
     }
   }
+  return [];
+}
+
+/**
+ * The cited posts against the table: each must have a variant that fits the claim (for a numeric
+ * metric: on the stated side of the threshold), within appliesTo, and every post with such a
+ * variant must be cited, since the code measures the lift over all of them (learningSplit).
+ */
+function evidenceIssues(
+  learning: AnalystLearning,
+  table: readonly AnalystPost[],
+  citedIds: ReadonlySet<string>,
+  path: string,
+): Issue[] {
+  const split = learningSplit(table, learning);
+  if (!split) return [];
+  const issues: Issue[] = [];
+  const { metric } = learning;
+  const cited = table.filter((row) => citedIds.has(row.postId));
+  // A categorical learning's cited rows all share its category (conditionIssues), so all fit.
+  const fits = (row: AnalystPost) =>
+    !isNumericLearningMetric(metric) || matchesLearningCondition(row, learning) === true;
+
   const misfits = new Set<string>();
-  for (const row of rows) {
-    if (matchesLearningCondition(row, learning) !== true) {
-      misfits.add(`${row.postId} (${describe(metric, learningMetricValue(row, metric))})`);
+  const outside: string[] = [];
+  const measured = new Set(split.evidencePostIds);
+  for (const postId of citedIds) {
+    const rows = cited.filter((row) => row.postId === postId);
+    if (!rows.some(fits)) {
+      for (const row of rows) {
+        misfits.add(`${postId} (${describe(metric, learningMetricValue(row, metric))})`);
+      }
+    } else if (
+      !measured.has(postId) &&
+      rows.some((row) => metric === "post_type" || learning.appliesTo.postTypes.includes(row.type))
+    ) {
+      // Its type is covered (or doesn't matter): none of its fitting variants is on a listed platform.
+      outside.push(postId);
     }
   }
   if (misfits.size > 0) {
@@ -196,15 +236,29 @@ function evidenceIssues(
       message: `Evidence must have ${metric} ${side}; these don't: ${[...misfits].join(", ")}.`,
     });
   }
+  if (outside.length > 0) {
+    issues.push({
+      path: `${path}.appliesTo.platforms`,
+      message: `${outside.join(", ")} fit the finding only on platforms appliesTo doesn't list; add those platforms or leave the posts out.`,
+    });
+  }
+  const leftOut = split.evidencePostIds.filter((postId) => !citedIds.has(postId));
+  if (leftOut.length > 0) {
+    issues.push({
+      path: `${path}.evidencePostIds`,
+      message: `The lift is measured over every post the finding describes within appliesTo; these fit it too and must be cited: ${leftOut.join(", ")}.`,
+    });
+  }
   return issues;
 }
 
 /**
  * ANALYST.weekly business rules; [] when the report can be stored. Each learning's evidence names
- * at least ANALYST_LIMITS.evidenceMin distinct posts of the input, all of which fit its claim (for a
- * numeric metric: the value is on the stated side of the threshold; for a categorical one: they
- * share one category, direction "equals", threshold null); its appliesTo lists no duplicates and
- * covers the evidence posts' types.
+ * at least ANALYST_LIMITS.evidenceMin distinct posts of the input, and exactly those with a variant
+ * the claim describes within its appliesTo (for a numeric metric: the value is on the stated side
+ * of the threshold; for a categorical one: they share one category, direction "equals", threshold
+ * null), the same posts computeLift measures; its appliesTo lists no duplicates and covers the
+ * evidence posts' types.
  */
 export function validateAnalyst(input: AnalystInput, output: AnalystOutput): Issue[] {
   const issues: Issue[] = [];
@@ -244,7 +298,12 @@ export function validateAnalyst(input: AnalystInput, output: AnalystOutput): Iss
         message: `A learning needs at least ${ANALYST_LIMITS.evidenceMin} distinct posts as evidence.`,
       });
     }
-    if (evidence.length > 0) issues.push(...evidenceIssues(learning, evidence, path));
+    if (evidence.length > 0) {
+      const condition = conditionIssues(learning, evidence, path);
+      issues.push(
+        ...(condition.length > 0 ? condition : evidenceIssues(learning, input.posts, seen, path)),
+      );
+    }
 
     const { platforms, postTypes } = learning.appliesTo;
     if (new Set(platforms).size !== platforms.length) {

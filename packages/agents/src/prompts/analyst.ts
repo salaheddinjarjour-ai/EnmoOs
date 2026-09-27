@@ -12,12 +12,12 @@ import { ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
 /*
  * ANALYST.weekly prompt. Once a week per client the Analyst reads the feature table of the
  * week's scored variants and writes what the numbers teach. It never computes the final lift
- * itself: the code recomputes every lift from the evidence posts it names, so the evidence must
- * be exactly the posts the takeaway describes.
+ * itself: the code recomputes every lift over the posts its claim describes in the table, and
+ * validation holds the evidence to exactly those posts.
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const ANALYST_PROMPT_VERSION = "analyst.weekly.v2";
+export const ANALYST_PROMPT_VERSION = "analyst.weekly.v3";
 
 export const ANALYST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -31,7 +31,7 @@ One row per scored variant (a post on one platform): its type, platform, client-
 - learnings: 0 to ${ANALYST_LIMITS.learningsMax} findings, strongest first. Only report a pattern the table actually shows; an empty list is better than a weak one.
   - metric: the feature it is about. Numeric: ${NUMERIC_LEARNING_METRICS.join(", ")}. Categorical: ${CATEGORICAL_LEARNING_METRICS.join(", ")}.
   - direction and threshold: for a numeric metric, "lower" (below the threshold), "higher" (at or above it) or "equals" (exactly it; for time_bucket the bucket number), with the threshold as a number (e.g. hook_sec lower 1.2). For a categorical metric, "equals" with threshold null, and every evidence post shares that category.
-  - evidencePostIds: the postId of EVERY post in the table that matches the finding (at least ${ANALYST_LIMITS.evidenceMin} distinct posts), and only those. The code recomputes the lift as the evidence rows' mean score ÷ the mean score of every other row, and rejects evidence that doesn't match the stated direction and threshold.
+  - evidencePostIds: the postId of EVERY post in the table with a variant that matches the finding within appliesTo (at least ${ANALYST_LIMITS.evidenceMin} distinct posts), and only those. The code recomputes the lift from the table itself: the mean score of the matching rows ÷ the mean score of the other rows that have the feature within appliesTo (for post_type, the other types on those platforms). It rejects evidence that doesn't match the stated direction and threshold, and evidence that leaves a matching post out.
   - claimedLift: that ratio as you read it from the table.
   - appliesTo: the platforms and post types the finding holds for; include every type among the evidence posts. A finding about a feature only some posts have (hook timing and scenes belong to videos) holds for every type and platform that has it, not just the ones the evidence happened to be; a finding about a post type holds for that type; a time bucket's for the platforms it was seen on.
   - takeaway: one line the team reads, with the number (e.g. "Hooks under 1.2s scored 3.1× the rest").

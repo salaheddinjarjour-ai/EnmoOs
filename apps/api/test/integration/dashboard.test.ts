@@ -755,6 +755,85 @@ describe("GET /v1/dashboard/alerts", () => {
     ).toEqual([]);
   });
 
+  it("flags posts whose metrics can't be read, and accounts whose posts can't be read", async () => {
+    const client = await createClient({ name: "Gamma", timezone: RIYADH });
+    const campaign = await campaignOf(client);
+    const db = testDb();
+    // Connected before the metrics pull asked for video.list: it publishes, but can't be read.
+    const tok = await accountOf(client, {
+      platform: "TIKTOK",
+      handle: "gamma.tok",
+      scopes: ["user.info.basic", "video.publish", "video.upload"],
+      refreshExpiresAt: new Date(NOW.getTime() + 300 * DAY_MS),
+      lastCheckedAt: ago(10 * MINUTE_MS),
+    });
+    const publishedAt = at("2027-03-20T15:00:00.000Z");
+    const live = await postIn(campaign, {
+      type: "TIKTOK",
+      status: "LIVE",
+      approvedAt: ago(5 * DAY_MS),
+      rounds: ["APPROVED"],
+      variants: [{ platform: "TIKTOK", job: "PUBLISHED", publishedAt }],
+    });
+    // Scored before a later read failed: nothing keeps it from SCORED, so nothing to flag.
+    const scored = await postIn(campaign, {
+      type: "TIKTOK",
+      status: "SCORED",
+      approvedAt: ago(5 * DAY_MS),
+      rounds: ["APPROVED"],
+      variants: [{ platform: "TIKTOK", job: "PUBLISHED", publishedAt, score: 1.1 }],
+    });
+    const reason =
+      "TikTok refused the read: the account's token lacks video.list; reconnect the account and grant it";
+    const variant = await db.postVariant.findFirstOrThrow({ where: { postId: live.id } });
+    await db.publishJob.update({
+      where: { variantId: variant.id },
+      data: { socialAccountId: tok.id, dryRun: false },
+    });
+    await db.postVariant.update({
+      where: { id: variant.id },
+      data: { metricsError: reason, metricsErrorAt: ago(2 * HOUR_MS) },
+    });
+    await db.postVariant.updateMany({
+      where: { postId: scored.id },
+      data: { metricsError: reason, metricsErrorAt: ago(3 * HOUR_MS) },
+    });
+
+    const { items } = await get<AlertListResponse>(
+      `/v1/dashboard/alerts?clientId=${client.id}`,
+      await cookieFor("EDITOR"),
+    );
+    const accounts = `/clients/${client.id}?tab=accounts`;
+    expect(items).toEqual([
+      {
+        id: `social-account:${tok.id}`,
+        kind: "token_expiring",
+        entityType: "SocialAccount",
+        entityId: tok.id,
+        message:
+          "TikTok account gamma.tok: its token lacks video.list, so its posts' metrics can't be read or scored; reconnect it and grant it.",
+        clientId: client.id,
+        campaignId: null,
+        postId: null,
+        href: accounts,
+        createdAt: ago(10 * MINUTE_MS).toISOString(),
+      },
+      {
+        id: `metrics:${variant.id}`,
+        kind: "failed",
+        entityType: "PostVariant",
+        entityId: variant.id,
+        message: `Metrics for ${live.ref} on TikTok can't be read, so the post can't be scored: ${reason}.`,
+        clientId: client.id,
+        campaignId: campaign.id,
+        postId: live.id,
+        // The fix is the account's.
+        href: accounts,
+        createdAt: ago(2 * HOUR_MS).toISOString(),
+      },
+    ]);
+  });
+
   it("follows a stalled task through the sweeper: stuck, then failed", async () => {
     const client = await createClient();
     const { posts, tasks } = await seedPipeline({ createdBy: admin, client, postCount: 1 });
@@ -1405,6 +1484,22 @@ describe("query counts", () => {
     await taskIn(graph, { agent: "COPYWRITER", action: "write", status: "BLOCKED_BUDGET" });
     await accountOf(client, { platform: "INSTAGRAM", handle: `world${index}`, status: "EXPIRED" });
     const db = testDb();
+    const unread = await postIn(campaign, {
+      status: "LIVE",
+      approvedAt,
+      liveAt: at("2027-03-12T09:00:00.000Z"),
+      rounds: ["APPROVED"],
+      variants: [
+        { platform: "INSTAGRAM", job: "PUBLISHED", publishedAt: at("2027-03-12T09:00:00.000Z") },
+      ],
+    });
+    await db.postVariant.updateMany({
+      where: { postId: unread.id },
+      data: {
+        metricsError: "Instagram no longer has the post; it may have been deleted there",
+        metricsErrorAt: ago(HOUR_MS),
+      },
+    });
     await db.learningLog.create({
       data: {
         clientId: client.id,
@@ -1467,8 +1562,9 @@ describe("query counts", () => {
     for (let index = 2; index <= 5; index++) await seedClientWorld(index);
     expect(await queriesPerRead()).toEqual(one);
     // pipeline: GROUP BY status, FAILED placements, attention count, 7 columns' ids, the cards;
-    // alerts: tasks, jobs, blocked tasks, today's usage, accounts, posts; learnings: one page;
-    // growth: clients, campaigns, approved posts, scored variants, newest baselines.
-    expect(one).toEqual([11, 6, 1, 5]);
+    // alerts: tasks, jobs, blocked tasks, today's usage, accounts, posts, unread metrics;
+    // learnings: one page; growth: clients, campaigns, approved posts, scored variants, newest
+    // baselines.
+    expect(one).toEqual([11, 7, 1, 5]);
   });
 });

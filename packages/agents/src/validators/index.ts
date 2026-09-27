@@ -8,6 +8,7 @@ export {
   editedCopyIssues,
   FIRST_TAKE_PATH,
   firstClipIssues,
+  hookTargetIssues,
   publishLimitIssues,
   validateCopy,
   type CopyRule,

@@ -142,9 +142,11 @@ const FIRST_SCENE_MIN_TENTHS =
  * targetHookSec, or at the post's place in the default spread when there is no strategy.
  */
 function script(c: CopyContext, post: CopywriterInput["post"]): Script {
-  const hookTenths = Math.round(
+  // Rounded down to a tenth: the hook lands by the target, never just past it.
+  const hookTenths = Math.floor(
     Math.min(COPY_LIMITS.hookMaxSec, Math.max(0, post.targetHookSec ?? spreadHookSec(post.ref))) *
-      10,
+      10 +
+      1e-9,
   );
   const firstTenths = Math.max(FIRST_SCENE_MIN_TENTHS, hookTenths + 10);
   const middle = [

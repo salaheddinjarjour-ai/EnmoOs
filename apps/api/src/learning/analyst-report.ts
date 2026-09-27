@@ -7,6 +7,7 @@ import {
   Platform,
   SCORE_BASELINE,
   computeLift,
+  learningSplit,
   type AnalystInput,
   type AnalystLearning,
   type AnalystOutput,
@@ -23,8 +24,8 @@ import { postCountOf } from "./features";
 
 /*
  * Storing one week's analysis (DESIGN §F "Weekly Analyst" 5–6): each learning's lift recomputed
- * from its evidence (computeLift over the same table the Analyst read; a learning whose lift can't
- * be computed is dropped), the AnalystReport (unique per client and week) and its LearningLogs in
+ * from its evidence (computeLift over the same table the Analyst read, comparing the posts its claim
+ * describes with the rest of its scope; a learning whose lift can't be computed is dropped), the AnalystReport (unique per client and week) and its LearningLogs in
  * one transaction, then learning.created for each learning and the Analyst's signed note in the
  * threads of the campaigns whose posts it read. Running a week again replaces that week's report
  * and its unapplied learnings; learnings a Strategist already applied are history and stay.
@@ -63,16 +64,21 @@ const mean = (values: readonly number[]): number | null =>
   values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
 
 /**
- * Each learning with the lift its evidence shows in `posts`; learnings whose lift can't be
- * computed (too few posts on a side, nothing to divide by) are left out.
+ * Each learning with the lift the table shows for its claim, and as its evidence the posts that
+ * lift was measured over (learningSplit: what validateAnalyst already held the cited posts to);
+ * learnings whose lift can't be computed (too few posts on a side, nothing to divide by) are left
+ * out.
  */
 export function measureLearnings(
   posts: readonly AnalystPost[],
   learnings: readonly AnalystLearning[],
 ): MeasuredLearning[] {
   return learnings.flatMap((learning) => {
+    const split = learningSplit(posts, learning);
     const computedLift = computeLift(posts, learning);
-    return computedLift === null ? [] : [{ ...learning, computedLift }];
+    return split === null || computedLift === null
+      ? []
+      : [{ ...learning, evidencePostIds: split.evidencePostIds, computedLift }];
   });
 }
 

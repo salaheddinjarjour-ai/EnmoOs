@@ -5,7 +5,7 @@ import { Platform, PostType } from "../enums";
  * The learning loop's shared vocabulary (DESIGN §C "Strategist", "Analyst"; §F "Weekly Analyst"):
  * what a learning measures, how its evidence is checked, and computeLift, which the orchestrator
  * uses to recompute every lift the Analyst claims from the scores themselves, so a LearningLog's
- * computedLift never rests on the model's arithmetic.
+ * computedLift never rests on the model's arithmetic or on which posts it chose to cite.
  */
 
 /** How a video opens; the Strategist picks one per post, the Analyst compares them. */
@@ -185,6 +185,88 @@ export function learningAppliesToBrief(appliesTo: LearningScope, scope: Learning
   );
 }
 
+/**
+ * A learning as the code measures it: its condition, where it holds, and the posts it cites (which
+ * name the category of a categorical learning: the one value they share).
+ */
+export interface LearningClaim extends LearningCondition {
+  appliesTo: LearningScope;
+  evidencePostIds: readonly string[];
+}
+
+/**
+ * Whether a row takes part in a learning's comparison: it has the feature, on one of the
+ * learning's platforms and of one of its post types. A post-type learning compares its type with
+ * the other types on those platforms, so the type filter doesn't narrow its comparison.
+ */
+export function inLearningScope(
+  row: LearningFeatureRow,
+  learning: LearningCondition & { appliesTo: LearningScope },
+): boolean {
+  if (learningMetricValue(row, learning.metric) === null) return false;
+  if (!learning.appliesTo.platforms.includes(row.platform)) return false;
+  return learning.metric === "post_type" || learning.appliesTo.postTypes.includes(row.type);
+}
+
+/**
+ * The category a categorical learning is about: the one value its cited posts' rows share. Null
+ * for a numeric learning, or when the cited rows don't share exactly one non-null value.
+ */
+export function learningCategory(
+  rows: readonly LearningFeatureRow[],
+  learning: LearningClaim,
+): string | null {
+  if (isNumericLearningMetric(learning.metric)) return null;
+  const cited = new Set(learning.evidencePostIds);
+  const values = new Set(
+    rows
+      .filter((row) => cited.has(row.postId))
+      .map((row) => learningMetricValue(row, learning.metric)),
+  );
+  const [value] = values;
+  return values.size === 1 && typeof value === "string" ? value : null;
+}
+
+/** The two sides of a learning's comparison over a feature table. */
+export interface LearningSplit<Row> {
+  /** The rows (variants) the learning describes, in table order. */
+  evidence: Row[];
+  /** Every other row in the learning's scope. */
+  rest: Row[];
+  /** The distinct posts of `evidence`, in table order: what the evidence has to cite. */
+  evidencePostIds: string[];
+}
+
+/**
+ * Splits the rows in the learning's scope (inLearningScope) into those its condition describes
+ * (numeric: matchesLearningCondition; categorical: its category) and the rest. The split is read
+ * off the table, never off the posts the learning cites, so a lift can't be steered by citing only
+ * the best matches. Null when the condition can't be judged: a numeric metric without a
+ * threshold, a categorical one that isn't `equals` with a null threshold, or cited posts that
+ * don't share one category.
+ */
+export function learningSplit<Row extends LearningFeatureRow>(
+  rows: readonly Row[],
+  learning: LearningClaim,
+): LearningSplit<Row> | null {
+  const numeric = isNumericLearningMetric(learning.metric);
+  if (numeric && learning.threshold === null) return null;
+  if (!numeric && (learning.direction !== "equals" || learning.threshold !== null)) return null;
+  const category = learningCategory(rows, learning);
+  if (!numeric && category === null) return null;
+  const fits = (row: Row) =>
+    numeric
+      ? matchesLearningCondition(row, learning) === true
+      : learningMetricValue(row, learning.metric) === category;
+  const evidence: Row[] = [];
+  const rest: Row[] = [];
+  for (const row of rows) {
+    if (!inLearningScope(row, learning)) continue;
+    (fits(row) ? evidence : rest).push(row);
+  }
+  return { evidence, rest, evidencePostIds: [...new Set(evidence.map((row) => row.postId))] };
+}
+
 /** The fewest distinct posts on each side of a lift for it to mean anything. */
 export const LIFT_MIN_POSTS_PER_SIDE = 2;
 
@@ -192,23 +274,25 @@ function meanScore(rows: readonly { score: number }[]): number {
   return rows.reduce((sum, row) => sum + row.score, 0) / rows.length;
 }
 
+const postCount = (side: readonly { postId: string }[]) =>
+  new Set(side.map((row) => row.postId)).size;
+
 /**
- * The lift a learning's evidence shows, recomputed from the scores (LearningLog.computedLift):
- * the mean score of the variant rows whose post is in `evidencePostIds`, divided by the mean score
- * of every other row. Null when either side has fewer than LIFT_MIN_POSTS_PER_SIDE distinct posts,
- * or the rest scored nothing to divide by. Pure; rows are per variant, so a post on three
- * platforms counts three times toward its side's mean and once toward its size.
+ * The lift a learning shows, recomputed from the scores (LearningLog.computedLift): over its
+ * learningSplit, the mean score of the rows it describes divided by the mean score of the other
+ * rows in its scope (fast-hook videos against slow-hook videos, not against carousels). Null when
+ * the split can't be made, either side has fewer than LIFT_MIN_POSTS_PER_SIDE distinct posts, or
+ * the rest scored nothing to divide by. Pure; rows are per variant, so a post on three platforms
+ * counts three times toward its side's mean and once toward its size.
  */
 export function computeLift(
-  rows: readonly { postId: string; score: number }[],
-  learning: { evidencePostIds: readonly string[] },
+  rows: readonly LearningFeatureRow[],
+  learning: LearningClaim,
 ): number | null {
-  const evidenceIds = new Set(learning.evidencePostIds);
-  const evidence = rows.filter((row) => evidenceIds.has(row.postId));
-  const rest = rows.filter((row) => !evidenceIds.has(row.postId));
-  const posts = (side: readonly { postId: string }[]) =>
-    new Set(side.map((row) => row.postId)).size;
-  if (posts(evidence) < LIFT_MIN_POSTS_PER_SIDE || posts(rest) < LIFT_MIN_POSTS_PER_SIDE) {
+  const split = learningSplit(rows, learning);
+  if (!split) return null;
+  const { evidence, rest } = split;
+  if (postCount(evidence) < LIFT_MIN_POSTS_PER_SIDE || postCount(rest) < LIFT_MIN_POSTS_PER_SIDE) {
     return null;
   }
   const restMean = meanScore(rest);

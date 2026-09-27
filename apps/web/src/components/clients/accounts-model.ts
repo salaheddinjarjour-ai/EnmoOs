@@ -1,4 +1,5 @@
 import {
+  missingMetricsScopes,
   missingPublishScopes,
   OAuthResultQuery,
   PLATFORM_LABEL,
@@ -12,7 +13,8 @@ import {
 /*
  * The Accounts tab's view model (DESIGN §E "OAuth", §F "Meta"): how a connected account is named
  * (a Page by its name, an Instagram account by its @username and the Page it publishes through),
- * whether its token can publish, which account each platform publishes through, the result the
+ * whether its token can publish and have its posts measured, which account each platform
+ * publishes through, the result the
  * OAuth callback redirects back with (`?tab=accounts&oauth=meta&outcome=choose&pick=…`), read once
  * and then taken out of the address, and the pick list a Meta sign-in comes back with. Pure, so
  * it is unit-tested.
@@ -62,13 +64,18 @@ export type ScopeCheck =
   | { kind: "ok" }
   /** A pasted token with no scopes written down: nobody knows. */
   | { kind: "unknown" }
-  | { kind: "missing"; scopes: string[] };
+  /** It can't publish without these. */
+  | { kind: "missing"; scopes: string[] }
+  /** It publishes, but its posts' metrics can't be read (so they are never scored). */
+  | { kind: "unmeasured"; scopes: string[] };
 
-/** Whether the token's granted scopes cover publishing on the account's platform. */
+/** Whether the token's granted scopes cover publishing, then reading metrics, on its platform. */
 export function scopeCheck(account: SocialAccountDto): ScopeCheck {
   if (account.scopes.length === 0) return { kind: "unknown" };
   const missing = missingPublishScopes(account.platform, account.scopes);
-  return missing.length === 0 ? { kind: "ok" } : { kind: "missing", scopes: missing };
+  if (missing.length > 0) return { kind: "missing", scopes: missing };
+  const unread = missingMetricsScopes(account.platform, account.scopes);
+  return unread.length === 0 ? { kind: "ok" } : { kind: "unmeasured", scopes: unread };
 }
 
 export type TokenExpiry =

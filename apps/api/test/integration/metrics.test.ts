@@ -33,10 +33,13 @@ import {
 import { rescoreClient, scoreVariant } from "../../src/learning/scoring";
 import { DAY_MS, FakeClock, HOUR_MS } from "../../src/lib/clock";
 import { candidates } from "../../src/publishing/slot-optimizer";
+import { toServiceUser } from "../../src/services/actor";
+import { listAlerts } from "../../src/services/dashboard/alerts";
+import { cancel, schedule } from "../../src/services/publishing";
 import { FAKE_META_PAGES, startFakeGraph, type FakeGraph } from "../fakes/meta-graph";
 import { FAKE_TIKTOK_USER, startFakeTikTok, type FakeTikTok } from "../fakes/tiktok";
 import { testDb } from "../helpers/db";
-import { createClient, createUser, type TestUser } from "../helpers/factories";
+import { createAsset, createClient, createUser, type TestUser } from "../helpers/factories";
 import { startHarness, type Harness, type HarnessOptions } from "../helpers/harness";
 import { RIYADH, seedPublishPost } from "../helpers/publish-fixtures";
 import { testCopy } from "../helpers/route-fixtures";
@@ -396,6 +399,98 @@ describe("scoring", () => {
     );
   });
 
+  it("moves a variant to its new slot when the client's time zone changed, counting it once", async () => {
+    const { h, clock, client, admin } = await start();
+    const db = testDb();
+    const first = await seedLive({
+      admin,
+      client,
+      ref: "p1",
+      platforms: ["INSTAGRAM"],
+      hookSec: 1,
+    });
+    const second = await seedLive({
+      admin,
+      client,
+      ref: "p2",
+      platforms: ["INSTAGRAM"],
+      hookSec: 2,
+      publishedAt: new Date(PUBLISHED.getTime() + 7 * DAY_MS + HOUR_MS),
+    });
+    const ids = [first.variants.INSTAGRAM!.id, second.variants.INSTAGRAM!.id];
+    clock.set(second.publishedAt.getTime() + 73 * HOUR_MS);
+    for (const variantId of ids) await pullMetrics(h.deps, { variantId, ageHours: 72 }, RUN);
+    // Tuesday 12:00–14:59 in Riyadh.
+    expect(await slotScoreOf(client, "INSTAGRAM", PUBLISHED)).toMatchObject({ samples: 2 });
+    expect(await variantOf(ids[0]!)).toMatchObject({ slotDayOfWeek: 2, slotHourBucket: 4 });
+
+    const moved = await db.client.update({
+      where: { id: client.id },
+      data: { timezone: "America/New_York" },
+    });
+    expect(await rescoreClient(h.deps, client.id)).toBe(2);
+    // Tuesday 03:00–05:59 in New York now: both left the Riyadh slot and joined this one.
+    expect(await slotScoreOf(client, "INSTAGRAM", PUBLISHED)).toMatchObject({
+      samples: 0,
+      meanScore: 0,
+    });
+    const scores = await Promise.all(ids.map(async (id) => (await variantOf(id)).score!));
+    const slot = await slotScoreOf(moved, "INSTAGRAM", PUBLISHED);
+    expect(slot!.samples).toBe(2);
+    expect(slot!.meanScore).toBeCloseTo((scores[0]! + scores[1]!) / 2, 12);
+    expect(await variantOf(ids[1]!)).toMatchObject({ slotDayOfWeek: 2, slotHourBucket: 1 });
+
+    // Another re-score finds them where they are.
+    expect(await rescoreClient(h.deps, client.id)).toBe(2);
+    const rows = await db.slotScore.findMany({ where: { clientId: client.id } });
+    expect(rows.reduce((sum, row) => sum + row.samples, 0)).toBe(2);
+    expect((await slotScoreOf(moved, "INSTAGRAM", PUBLISHED))!.samples).toBe(2);
+  });
+
+  it("waits for a platform nothing was scheduled on, which can still be put on a day or dropped", async () => {
+    const { h, clock, client, admin } = await start();
+    const db = testDb();
+    // The Publisher found no slot for Facebook; Instagram went out.
+    const seeded = await seedPublishPost({
+      createdBy: admin,
+      client,
+      ref: "p1",
+      platforms: ["INSTAGRAM", "FACEBOOK"],
+      status: "LIVE",
+      jobs: [
+        {
+          platform: "INSTAGRAM",
+          status: "PUBLISHED",
+          scheduledFor: PUBLISHED,
+          publishedAt: PUBLISHED,
+          liveUrl: "https://dryrun.enmo.marketing/instagram/x",
+        },
+      ],
+    });
+    await createAsset({ client, campaignId: seeded.campaignId, postId: seeded.post.id });
+    const postId = seeded.post.id;
+    const status = async () => db.post.findUniqueOrThrow({ where: { id: postId } });
+
+    clock.set(PUBLISHED.getTime() + 73 * HOUR_MS);
+    await pullMetrics(h.deps, { variantId: seeded.variants.INSTAGRAM!.id, ageHours: 72 }, RUN);
+    expect((await variantOf(seeded.variants.INSTAGRAM!.id)).score).not.toBeNull();
+    // Not every variant is scored: Facebook never went out.
+    expect(await status()).toMatchObject({ status: "LIVE", scoredAt: null });
+
+    // So a teammate can still put Facebook on a day…
+    const user = toServiceUser(admin, null);
+    const job = await schedule(h.deps, user, {
+      postId,
+      platform: "FACEBOOK",
+      date: "2027-03-10",
+    });
+    expect(job.status).toBe("SCHEDULED");
+    expect((await status()).status).toBe("PUBLISHING");
+    // …or drop it: then every variant that counts is scored, and so is the post.
+    await cancel(h.deps, user, job.id);
+    expect(await status()).toMatchObject({ status: "SCORED", scoredAt: clock.now() });
+  });
+
   it("re-scores the window's variants against a refreshed baseline", async () => {
     const { h, clock, client, admin, knobs } = await start();
     const { variants, publishedAt } = await seedLive({ admin, client, hookSec: 1.6 });
@@ -515,6 +610,77 @@ describe("capture failures", () => {
     knobs.fail = new MetricsError("NOT_FOUND", "the media is gone");
     await expect(pullMetrics(h.deps, job, RUN)).rejects.toBeInstanceOf(UnrecoverableError);
     expect(await testDb().performanceMetric.count()).toBe(0);
+  });
+
+  it("keeps a read that failed for good on the variant, with an alert, until one is stored", async () => {
+    const { h, clock, client, admin, knobs } = await start();
+    const db = testDb();
+    const { post, variants, publishedAt } = await seedLive({
+      admin,
+      client,
+      platforms: ["INSTAGRAM"],
+    });
+    const variantId = variants.INSTAGRAM!.id;
+    const job = { variantId, ageHours: 72 };
+    const user = toServiceUser(admin, null);
+    const alerts = async () => (await listAlerts(h.deps, user, { clientId: client.id })).items;
+    clock.set(publishedAt.getTime() + 73 * HOUR_MS);
+    const failedAt = clock.now();
+
+    // An outage BullMQ retries keeps nothing, until its last attempt.
+    knobs.fail = new MetricsError("UNAVAILABLE", "Meta is down");
+    await expect(pullMetrics(h.deps, job, RUN)).rejects.toBe(knobs.fail);
+    expect(await variantOf(variantId)).toMatchObject({ metricsError: null, metricsErrorAt: null });
+    await expect(pullMetrics(h.deps, job, { isLast: true })).rejects.toBe(knobs.fail);
+    expect(await variantOf(variantId)).toMatchObject({
+      metricsError: "Instagram kept failing (Meta is down); ENMO tries again",
+      metricsErrorAt: failedAt,
+    });
+
+    // A refusal no retry gets past: the latest reason, the first time.
+    clock.set(failedAt.getTime() + HOUR_MS);
+    knobs.fail = new MetricsError("NOT_FOUND", "the media is gone");
+    await expect(pullMetrics(h.deps, job, RUN)).rejects.toBeInstanceOf(UnrecoverableError);
+    const reason = "Instagram no longer has the post; it may have been deleted there";
+    expect(await variantOf(variantId)).toMatchObject({
+      metricsError: reason,
+      metricsErrorAt: failedAt,
+    });
+    expect(await alerts()).toEqual([
+      {
+        id: `metrics:${variantId}`,
+        kind: "failed",
+        entityType: "PostVariant",
+        entityId: variantId,
+        message: `Metrics for p1 on Instagram can't be read, so the post can't be scored: ${reason}.`,
+        clientId: client.id,
+        campaignId: post.campaignId,
+        postId: post.id,
+        href: `/calendar?month=2027-03&client=${client.id}`,
+        createdAt: failedAt.toISOString(),
+      },
+    ]);
+    // Raised live once, when it opened.
+    const raised = await db.realtimeEvent.findMany({ where: { type: "alert" } });
+    expect(raised.map((event) => event.payload)).toEqual([
+      {
+        kind: "failed",
+        entityType: "PostVariant",
+        entityId: variantId,
+        message:
+          "Metrics for p1 on Instagram can't be read, so the post can't be scored: Instagram kept failing (Meta is down); ENMO tries again.",
+        clientId: client.id,
+        campaignId: post.campaignId,
+      },
+    ]);
+    expect((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status).toBe("LIVE");
+
+    // Read at last: stored, scored, and nothing is left to alert on.
+    knobs.fail = null;
+    await pullMetrics(h.deps, job, RUN);
+    expect(await variantOf(variantId)).toMatchObject({ metricsError: null, metricsErrorAt: null });
+    expect((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status).toBe("SCORED");
+    expect(await alerts()).toEqual([]);
   });
 
   it("queues a checkpoint that failed for good again, a few times, then leaves it to the Analyst", async () => {
@@ -769,6 +935,101 @@ describe("live accounts", () => {
       engagements: 500,
     });
     expect(row.engagementRate).toBeCloseTo(0.1, 12);
+  });
+
+  it("alerts on a TikTok account without video.list, whose reads are refused, until it is reconnected", async () => {
+    const { h, clock, admin, client } = await startLive();
+    const db = testDb();
+    const video = "7300000000000000077";
+    // Connected before the metrics pull asked for video.list: it publishes, but can't be read.
+    const granted = ["user.info.basic", "video.publish", "video.upload"];
+    const account = await db.socialAccount.create({
+      data: {
+        clientId: client.id,
+        platform: "TIKTOK",
+        externalId: FAKE_TIKTOK_USER.openId,
+        handle: FAKE_TIKTOK_USER.username,
+        accessTokenEnc: h.deps.tokenCipher.encrypt("act.before-metrics"),
+        refreshTokenEnc: h.deps.tokenCipher.encrypt("rft.before-metrics"),
+        tokenExpiresAt: new Date(clock.now().getTime() + 14 * DAY_MS),
+        refreshExpiresAt: new Date(clock.now().getTime() + 300 * DAY_MS),
+        scopes: granted,
+        status: "ACTIVE",
+        isPrimary: true,
+        meta: { openId: FAKE_TIKTOK_USER.openId, username: FAKE_TIKTOK_USER.username },
+      },
+    });
+    tiktok.state.accessTokens.set("act.before-metrics", {
+      openId: FAKE_TIKTOK_USER.openId,
+      scopes: granted,
+      expiresAt: Date.now() + DAY_MS,
+    });
+    const { post, variants, publishedAt } = await seedLive({
+      admin,
+      client,
+      type: "TIKTOK",
+      platforms: ["TIKTOK"],
+      hookSec: 1,
+    });
+    const variantId = variants.TIKTOK!.id;
+    await goLive(variantId, account.id, video);
+    tiktok.state.videoStats.set(video, {
+      view_count: 5000,
+      like_count: 400,
+      comment_count: 30,
+      share_count: 70,
+    });
+    const user = toServiceUser(admin, null);
+    const alerts = async () => (await listAlerts(h.deps, user, { clientId: client.id })).items;
+    const accountAlert = {
+      id: `social-account:${account.id}`,
+      kind: "token_expiring",
+      message: `TikTok account ${FAKE_TIKTOK_USER.username}: its token lacks video.list, so its posts' metrics can't be read or scored; reconnect it and grant it.`,
+      href: `/clients/${client.id}?tab=accounts`,
+    };
+    // The Command Center says so before any read fails.
+    expect(await alerts()).toEqual([expect.objectContaining(accountAlert)]);
+
+    clock.set(publishedAt.getTime() + 73 * HOUR_MS);
+    await expect(pullMetrics(h.deps, { variantId, ageHours: 72 }, RUN)).rejects.toBeInstanceOf(
+      UnrecoverableError,
+    );
+    expect(tiktok.sequence()).toContain("POST /v2/video/query/");
+    // Publishing is unaffected: the account stays ACTIVE.
+    expect((await db.socialAccount.findUniqueOrThrow({ where: { id: account.id } })).status).toBe(
+      "ACTIVE",
+    );
+    const reason =
+      "TikTok refused the read: the account's token lacks video.list; reconnect the account and grant it";
+    expect((await variantOf(variantId)).metricsError).toBe(reason);
+    expect(await alerts()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining(accountAlert),
+        expect.objectContaining({
+          id: `metrics:${variantId}`,
+          kind: "failed",
+          message: `Metrics for p1 on TikTok can't be read, so the post can't be scored: ${reason}.`,
+          postId: post.id,
+          href: `/clients/${client.id}?tab=accounts`,
+        }),
+      ]),
+    );
+    expect((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status).toBe("LIVE");
+
+    // Reconnected with video.list: the Analyst's inline capture reads it, and the post is scored.
+    tiktok.state.accessTokens.set("act.before-metrics", {
+      openId: FAKE_TIKTOK_USER.openId,
+      scopes: [...TIKTOK_SCOPES],
+      expiresAt: Date.now() + DAY_MS,
+    });
+    await db.socialAccount.update({
+      where: { id: account.id },
+      data: { scopes: [...TIKTOK_SCOPES] },
+    });
+    expect(await captureDueMetrics(h.deps, client.id)).toBe(2);
+    expect((await variantOf(variantId)).metricsError).toBeNull();
+    expect((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status).toBe("SCORED");
+    expect(await alerts()).toEqual([]);
   });
 
   it("never simulates a live post whose account was removed", async () => {

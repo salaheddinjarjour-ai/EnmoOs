@@ -526,6 +526,14 @@ model PostVariant {
   baselineRate   Float?
   score          Float?
   scoredAt       DateTime?
+  /// The SlotScore (client-local day 0–6 and 3-hour bucket 0–7) its score counts in, so a re-score
+  /// after the client's time zone changed moves it rather than counting it twice (0006).
+  slotDayOfWeek  Int?
+  slotHourBucket Int?
+  /// Why its metrics can't be read (a capture that failed for good), for the Command Center's
+  /// alerts; cleared once a capture is stored (0006).
+  metricsError   String?
+  metricsErrorAt DateTime?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 

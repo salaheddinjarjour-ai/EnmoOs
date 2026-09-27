@@ -7,7 +7,7 @@ import {
   SLOT_RULES,
   computeLift,
   learningMetricValue,
-  matchesLearningCondition,
+  learningSplit,
   median,
   type AnalystInput,
   type AnalystLearning,
@@ -24,11 +24,12 @@ import { joinList } from "./text";
 /*
  * analyst.weekly for MockLlm: a real, if simple, analysis. It splits the week's posts every way
  * the feature table allows (hook timing at a few round thresholds, hook type, post type, pillar,
- * time bucket, caption length, hashtags, scenes), measures each split's lift exactly as the code
- * will recompute it (computeLift over the same evidence), and reports the strongest split per
- * metric, strongest first, skipping what earlier reports already said. On SyntheticMetrics data
- * the hook-timing split under 1.2s comes out on top, as it should, and it holds for every video
- * type and platform the week measured a hook on, not only the ones its evidence happened to be.
+ * time bucket, caption length, hashtags, scenes), cites exactly the posts the code will measure
+ * (learningSplit) and the lift it will recompute (computeLift), and reports the strongest split
+ * per metric, strongest first, skipping what earlier reports already said. On SyntheticMetrics
+ * data the hook-timing split under 1.2s comes out on top, as it should, and it holds for every
+ * video type and platform the week measured a hook on, not only the ones its evidence happened to
+ * be.
  */
 
 /** Round thresholds a hook-timing learning may name, in seconds. */
@@ -38,62 +39,36 @@ const MIN_REPORTED_LIFT = 1.3;
 /** At most this many learnings a week, so the strongest ones stand out. */
 const MAX_REPORTED = 3;
 
-interface Split extends LearningCondition {
+interface Candidate extends LearningCondition {
   /** The category an `equals` split on a categorical metric groups by. */
   category: string | null;
+}
+
+interface Split extends Candidate {
+  appliesTo: LearningAppliesTo;
   evidencePostIds: string[];
   lift: number;
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-function byPost(rows: readonly AnalystPost[]): Map<string, AnalystPost[]> {
-  const posts = new Map<string, AnalystPost[]>();
-  for (const row of rows) posts.set(row.postId, [...(posts.get(row.postId) ?? []), row]);
-  return posts;
-}
-
-/** Posts all of whose rows fit `fits` (per-variant features can differ between a post's platforms). */
-function postsWhere(
-  posts: ReadonlyMap<string, readonly AnalystPost[]>,
-  fits: (row: AnalystPost) => boolean,
-): string[] {
-  return [...posts].filter(([, rows]) => rows.every(fits)).map(([postId]) => postId);
-}
-
-function candidateSplits(rows: readonly AnalystPost[]): Omit<Split, "lift">[] {
-  const posts = byPost(rows);
-  const splits: Omit<Split, "lift">[] = [];
-  // A numeric split must divide the posts that have the feature: "hooks under 2.5s" when every
-  // video's hook is under 2.5s only separates videos from stills.
+function candidateSplits(rows: readonly AnalystPost[]): Candidate[] {
+  const candidates: Candidate[] = [];
   const numeric = (metric: LearningMetric, thresholds: readonly number[]) => {
-    const measured = postsWhere(
-      posts,
-      (row) => typeof learningMetricValue(row, metric) === "number",
-    );
     for (const threshold of thresholds) {
       for (const direction of ["lower", "higher"] as const) {
-        const condition = { metric, direction, threshold };
-        const evidencePostIds = postsWhere(
-          posts,
-          (row) => matchesLearningCondition(row, condition) === true,
-        );
-        const otherSide = measured.filter((postId) => !evidencePostIds.includes(postId));
-        if (otherSide.length < ANALYST_LIMITS.evidenceMin) continue;
-        splits.push({ ...condition, category: null, evidencePostIds });
+        candidates.push({ metric, direction, threshold, category: null });
       }
     }
   };
   const categorical = (metric: LearningMetric) => {
-    const values = [...new Set(rows.map((row) => learningMetricValue(row, metric)))];
-    for (const value of values) {
+    for (const value of new Set(rows.map((row) => learningMetricValue(row, metric)))) {
       if (value === null) continue;
-      splits.push({
+      candidates.push({
         metric,
         direction: "equals",
         threshold: null,
         category: String(value),
-        evidencePostIds: postsWhere(posts, (row) => learningMetricValue(row, metric) === value),
       });
     }
   };
@@ -110,24 +85,17 @@ function candidateSplits(rows: readonly AnalystPost[]): Omit<Split, "lift">[] {
   categorical("post_type");
   categorical("pillar");
   for (const bucket of new Set(rows.map((row) => row.hourBucket))) {
-    const condition = {
-      metric: "time_bucket" as const,
-      direction: "equals" as const,
+    candidates.push({
+      metric: "time_bucket",
+      direction: "equals",
       threshold: bucket,
-    };
-    splits.push({
-      ...condition,
       category: null,
-      evidencePostIds: postsWhere(
-        posts,
-        (row) => matchesLearningCondition(row, condition) === true,
-      ),
     });
   }
   numeric("caption_length", medianOf("caption_length"));
   numeric("hashtag_count", medianOf("hashtag_count"));
   numeric("scene_count", medianOf("scene_count"));
-  return splits;
+  return candidates;
 }
 
 function hours(bucket: number): string {
@@ -201,30 +169,30 @@ function confidenceOf(lift: number, evidencePosts: number): Confidence {
 }
 
 /**
- * Where a split holds. A post type's finding is about that type where it ran; a time bucket's about
- * the platforms it was seen on, for any type; any other feature's about every post that has it
- * (hook timing and scenes are a video's), since the split compared exactly those posts.
+ * Where a candidate holds. A post type's finding is about that type where it ran; a time bucket's
+ * about the platforms it was seen on, for any type; any other feature's about every post that has
+ * it (hook timing and scenes are a video's). The lift then compares exactly the rows in that scope.
  */
-function scopeOf(split: Split, rows: readonly AnalystPost[]): LearningAppliesTo {
-  const evidence = new Set(split.evidencePostIds);
-  const evidencePlatforms = new Set(
-    rows.filter((row) => evidence.has(row.postId)).map((row) => row.platform),
-  );
-  const scoped = rows.filter((row) => {
-    switch (split.metric) {
+function scopeOf(candidate: Candidate, rows: readonly AnalystPost[]): LearningAppliesTo {
+  const seenOn = (fits: (row: AnalystPost) => boolean) =>
+    new Set(rows.filter(fits).map((row) => row.platform));
+  const scoped = (() => {
+    switch (candidate.metric) {
       case "post_type":
-        return evidence.has(row.postId);
-      case "time_bucket":
-        return evidencePlatforms.has(row.platform);
+        return rows.filter((row) => row.type === candidate.category);
+      case "time_bucket": {
+        const platforms = seenOn((row) => row.hourBucket === candidate.threshold);
+        return rows.filter((row) => platforms.has(row.platform));
+      }
       case "hook_sec":
       case "hook_type":
       case "pillar":
       case "caption_length":
       case "hashtag_count":
       case "scene_count":
-        return learningMetricValue(row, split.metric) !== null;
+        return rows.filter((row) => learningMetricValue(row, candidate.metric) !== null);
     }
-  });
+  })();
   return {
     platforms: Platform.options.filter((platform) =>
       scoped.some((row) => row.platform === platform),
@@ -233,7 +201,29 @@ function scopeOf(split: Split, rows: readonly AnalystPost[]): LearningAppliesTo 
   };
 }
 
-function toLearning(split: Split, rows: readonly AnalystPost[]): AnalystLearning {
+/** The candidate measured as the code will measure it: its evidence and lift, or null. */
+function measure(candidate: Candidate, rows: readonly AnalystPost[]): Split | null {
+  const appliesTo = scopeOf(candidate, rows);
+  if (appliesTo.platforms.length === 0 || appliesTo.postTypes.length === 0) return null;
+  // A categorical claim names its category through the posts it cites.
+  const claimed = {
+    ...candidate,
+    appliesTo,
+    evidencePostIds:
+      candidate.category === null
+        ? []
+        : rows
+            .filter((row) => learningMetricValue(row, candidate.metric) === candidate.category)
+            .map((row) => row.postId),
+  };
+  const split = learningSplit(rows, claimed);
+  if (!split) return null;
+  const evidence = { ...claimed, evidencePostIds: split.evidencePostIds };
+  const lift = computeLift(rows, evidence);
+  return lift === null ? null : { ...evidence, lift };
+}
+
+function toLearning(split: Split): AnalystLearning {
   const { takeaway, recommendation } = describe(split, split.lift.toFixed(1));
   return {
     takeaway,
@@ -242,7 +232,7 @@ function toLearning(split: Split, rows: readonly AnalystPost[]): AnalystLearning
     threshold: split.threshold,
     claimedLift: round2(split.lift),
     evidencePostIds: split.evidencePostIds,
-    appliesTo: scopeOf(split, rows),
+    appliesTo: split.appliesTo,
     recommendation,
     confidence: confidenceOf(split.lift, split.evidencePostIds.length),
   };
@@ -259,17 +249,17 @@ export function mockAnalysis(input: AnalystInput): AnalystOutput {
 
   const strongest = new Map<LearningMetric, Split>();
   for (const candidate of candidateSplits(rows)) {
-    if (candidate.evidencePostIds.length < ANALYST_LIMITS.evidenceMin) continue;
     if (said.has(`${candidate.metric}:${candidate.direction}`)) continue;
-    const lift = computeLift(rows, candidate);
-    if (lift === null || lift < MIN_REPORTED_LIFT) continue;
-    const best = strongest.get(candidate.metric);
-    if (!best || lift > best.lift) strongest.set(candidate.metric, { ...candidate, lift });
+    const split = measure(candidate, rows);
+    if (!split || split.evidencePostIds.length < ANALYST_LIMITS.evidenceMin) continue;
+    if (split.lift < MIN_REPORTED_LIFT) continue;
+    const best = strongest.get(split.metric);
+    if (!best || split.lift > best.lift) strongest.set(split.metric, split);
   }
   const learnings = [...strongest.values()]
     .sort((a, b) => b.lift - a.lift)
     .slice(0, MAX_REPORTED)
-    .map((split) => toLearning(split, rows));
+    .map(toLearning);
 
   const postCount = new Set(rows.map((row) => row.postId)).size;
   const meanScore =

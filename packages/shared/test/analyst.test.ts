@@ -110,7 +110,8 @@ describe("validateAnalyst", () => {
       },
     ]);
     expect(validateAnalyst(input(), report)).toEqual([]);
-    expect(computeLift(input().posts, report.learnings[0]!)).toBeCloseTo(3.0333 / 1, 3);
+    // The fast-hook videos against the slow-hook ones; the carousel has no hook to compare.
+    expect(computeLift(input().posts, report.learnings[0]!)).toBeCloseTo(3.0333 / 1.05, 3);
   });
 
   it("rejects evidence ids that aren't in the table, or twice", () => {
@@ -121,6 +122,7 @@ describe("validateAnalyst", () => {
     expect(paths(issues)).toEqual([
       "learnings[0].evidencePostIds[1]",
       "learnings[0].evidencePostIds[2]",
+      "learnings[0].evidencePostIds",
     ]);
     expect(issues[0]!.message).toBe(
       'There is no post "ghost" in the table; cite postId values from the input.',
@@ -132,6 +134,11 @@ describe("validateAnalyst", () => {
       {
         path: "learnings[0].evidencePostIds",
         message: "A learning needs at least 2 distinct posts as evidence.",
+      },
+      {
+        path: "learnings[0].evidencePostIds",
+        message:
+          "The lift is measured over every post the finding describes within appliesTo; these fit it too and must be cited: fast2.",
       },
     ]);
   });
@@ -146,6 +153,11 @@ describe("validateAnalyst", () => {
         path: "learnings[0].evidencePostIds",
         message:
           "Evidence must have hook_sec below 1.2; these don't: slow1 (hook_sec 1.6), still (no hook_sec).",
+      },
+      {
+        path: "learnings[0].evidencePostIds",
+        message:
+          "The lift is measured over every post the finding describes within appliesTo; these fit it too and must be cited: fast2.",
       },
       {
         path: "learnings[0].appliesTo.postTypes",
@@ -171,6 +183,65 @@ describe("validateAnalyst", () => {
     expect(
       paths(validateAnalyst(input(), output([{ ...pillar, direction: "higher", threshold: 1 }]))),
     ).toEqual(["learnings[0].direction"]);
+  });
+
+  it("requires every post the claim describes within appliesTo, so a lift can't be cherry-picked", () => {
+    // Five fast-hook videos scoring [3, 3, 1, 1, 1] and three slow ones at 1.
+    const scores = [3, 3, 1, 1, 1];
+    const table = AnalystInput.parse({
+      ...input(),
+      posts: [
+        ...scores.map((score, i) => row(`fast${i}`, { hookSec: 0.9, score })),
+        ...[0, 1, 2].map((i) => row(`slow${i}`, { hookSec: 1.8, score: 1 })),
+        row("still", { type: "CAROUSEL", hookSec: null, sceneCount: null, score: 0.2 }),
+      ],
+    });
+    const best = hookLearning({
+      evidencePostIds: ["fast0", "fast1"],
+      appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["REEL"] },
+    });
+    expect(validateAnalyst(table, output([best]))).toEqual([
+      {
+        path: "learnings[0].evidencePostIds",
+        message:
+          "The lift is measured over every post the finding describes within appliesTo; these fit it too and must be cited: fast2, fast3, fast4.",
+      },
+    ]);
+    // Whatever it cites, the lift is the honest split: 1.8 against the slow hooks (not the still).
+    expect(computeLift(table.posts, best)).toBeCloseTo(1.8, 12);
+    const honest = { ...best, evidencePostIds: ["fast0", "fast1", "fast2", "fast3", "fast4"] };
+    expect(validateAnalyst(table, output([honest]))).toEqual([]);
+    expect(computeLift(table.posts, honest)).toBeCloseTo(1.8, 12);
+  });
+
+  it("holds categorical evidence to every post of the category within appliesTo", () => {
+    const pillar = hookLearning({
+      metric: "pillar",
+      direction: "equals",
+      threshold: null,
+      evidencePostIds: ["fast1", "fast2"],
+    });
+    // slow1 is a "Product hero" REEL on Instagram too.
+    expect(validateAnalyst(input(), output([pillar]))).toEqual([
+      {
+        path: "learnings[0].evidencePostIds",
+        message:
+          "The lift is measured over every post the finding describes within appliesTo; these fit it too and must be cited: slow1.",
+      },
+    ]);
+  });
+
+  it("flags evidence that fits only on platforms appliesTo leaves out", () => {
+    const narrow = hookLearning({
+      appliesTo: { platforms: ["INSTAGRAM", "FACEBOOK"], postTypes: ["REEL", "TIKTOK"] },
+    });
+    expect(validateAnalyst(input(), output([narrow]))).toEqual([
+      {
+        path: "learnings[0].appliesTo.platforms",
+        message:
+          "fast2 fit the finding only on platforms appliesTo doesn't list; add those platforms or leave the posts out.",
+      },
+    ]);
   });
 
   it("checks time buckets and appliesTo lists", () => {

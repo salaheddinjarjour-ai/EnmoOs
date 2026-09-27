@@ -16,6 +16,7 @@ import {
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueuePublishRun } from "../jobs/queues";
+import { scoreIfComplete } from "../learning/scoring";
 import { calendarDay } from "../lib/clock";
 import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
@@ -182,7 +183,12 @@ async function changeJob(
     const { job: changed, audit } = await change(tx, job);
     publishUpdated(events, changed, postId);
     const moved = await syncPostPublishStatus(tx, events, postId);
-    if (moved?.status === "LIVE") await announceLive(tx, events, postId);
+    if (moved?.status === "LIVE") {
+      await announceLive(tx, events, postId);
+      // Dropping the one platform still unscored leaves every variant that went out scored.
+      const scored = await scoreIfComplete(tx, postId, deps.clock.now());
+      if (scored) postUpdated(events, scored);
+    }
     await recordAudit(tx, {
       actorId: user.id,
       ip: user.ip,

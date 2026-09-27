@@ -1,6 +1,7 @@
 import type { Platform } from "@enmo/db";
 import {
   localSlotOf,
+  missingMetricsScopes,
   missingPublishScopes,
   PLATFORM_LABEL,
   type AlertDto,
@@ -9,6 +10,7 @@ import {
   type DashboardQuery,
 } from "@enmo/shared";
 import type { Deps } from "../../deps";
+import { metricsAlertMessage } from "../../learning/metrics-failures";
 import { DAY_MS, MINUTE_MS } from "../../lib/clock";
 import { asSentence } from "../../orchestrator/escalation";
 import { STALL_REQUEUE_NOTE, STUCK_AFTER_MS } from "../../orchestrator/sweeper";
@@ -28,11 +30,14 @@ import { campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
  *   - PublishJobs FAILED (failed);
  *   - posts flagged needsAttention or FAILED that no task or job alert above already explains
  *     (failed: the Publisher couldn't schedule or held back a variant);
+ *   - published variants whose metrics can't be read, which keeps their post from being scored
+ *     (failed);
  *   - the daily token budget while it is spent or tasks wait in BLOCKED_BUDGET (budget);
  *   - social accounts EXPIRED, REVOKED or ERROR, and active ones whose sign-in lapses within
  *     TOKEN_EXPIRY_WARNING_MS or lacks the publishing scopes (token_expiring), as tick.tokens
  *     judges them: a Meta account by its token's expiry, a TikTok one by its refresh token's
- *     (its 24-hour access token renews itself).
+ *     (its 24-hour access token renews itself); and active ones that lack the insights scopes a
+ *     metrics read needs (METRICS_SCOPES).
  * Each has a stable id per source and entity and the web route that resolves it. Archived
  * clients and campaigns raise nothing.
  */
@@ -191,6 +196,74 @@ async function postAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]
   });
 }
 
+/* ─── metrics reads ─────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Published variants whose metrics can't be read (learning/metrics-failures.ts) and so keep their
+ * post from being scored. Resolved from the client's accounts when that is where the fix is (the
+ * account lacks the insights scopes or has left ACTIVE), else from the calendar the post went out on.
+ */
+async function metricsAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const variants = await deps.prisma.postVariant.findMany({
+    where: {
+      metricsError: { not: null },
+      scoredAt: null,
+      post: postInFlightScope(query),
+      publishJob: { is: { status: "PUBLISHED" } },
+    },
+    select: {
+      id: true,
+      platform: true,
+      metricsError: true,
+      metricsErrorAt: true,
+      updatedAt: true,
+      post: {
+        select: {
+          id: true,
+          ref: true,
+          campaignId: true,
+          clientId: true,
+          client: { select: { timezone: true } },
+        },
+      },
+      publishJob: {
+        select: {
+          publishedAt: true,
+          scheduledFor: true,
+          socialAccount: { select: { status: true, scopes: true } },
+        },
+      },
+    },
+  });
+  return variants.map((variant): AlertDto => {
+    const { post } = variant;
+    const account = variant.publishJob?.socialAccount ?? null;
+    const accountTrouble =
+      account !== null &&
+      (account.status !== "ACTIVE" ||
+        (account.scopes.length > 0 &&
+          missingMetricsScopes(variant.platform, account.scopes).length > 0));
+    const wentOut = variant.publishJob?.publishedAt ?? variant.publishJob?.scheduledFor ?? null;
+    return {
+      id: `metrics:${variant.id}`,
+      kind: "failed",
+      entityType: "PostVariant",
+      entityId: variant.id,
+      message: metricsAlertMessage(post.ref, variant.platform, variant.metricsError ?? ""),
+      clientId: post.clientId,
+      campaignId: post.campaignId,
+      postId: post.id,
+      href: accountTrouble
+        ? accountsHref(post.clientId)
+        : calendarHref(
+            post.clientId,
+            wentOut ? localSlotOf(wentOut, post.client.timezone).date : null,
+          ),
+      createdAt: (variant.metricsErrorAt ?? variant.updatedAt).toISOString(),
+    };
+  });
+}
+
 /* ─── the daily token budget ────────────────────────────────────────────────────────────────── */
 
 async function budgetAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
@@ -246,10 +319,7 @@ interface AccountRow {
 }
 
 /** What tick.tokens would warn an ACTIVE account about (publishing/tokens, tiktok-tokens). */
-function accountWarning(account: AccountRow, now: Date): string | null {
-  const missing =
-    account.scopes.length > 0 ? missingPublishScopes(account.platform, account.scopes) : [];
-  if (missing.length > 0) return `its token lacks ${missing.join(", ")}; reconnect it`;
+function expiryWarning(account: AccountRow, now: Date): string | null {
   const tiktok = account.platform === "TIKTOK";
   const lapsesAt = tiktok ? account.refreshExpiresAt : account.tokenExpiresAt;
   if (!lapsesAt) return null;
@@ -259,6 +329,25 @@ function accountWarning(account: AccountRow, now: Date): string | null {
   if (left <= 0) return `${what} has run out; reconnect it`;
   const days = plural(Math.max(1, Math.ceil(left / DAY_MS)), "day", "days");
   return `${what} ${tiktok ? "runs out" : "expires"} in ${days}; reconnect it before then`;
+}
+
+/**
+ * What an ACTIVE account needs a person for, most urgent first: scopes it can't publish without,
+ * a sign-in about to lapse, then the insights scopes without which its posts are never measured
+ * or scored (a TikTok account connected before video.list was asked for, say). A token with no
+ * scopes written down (pasted by hand) isn't judged on them.
+ */
+function accountWarning(account: AccountRow, now: Date): string | null {
+  const judged = account.scopes.length > 0;
+  const missing = judged ? missingPublishScopes(account.platform, account.scopes) : [];
+  if (missing.length > 0) return `its token lacks ${missing.join(", ")}; reconnect it`;
+  const expiry = expiryWarning(account, now);
+  if (expiry) return expiry;
+  const unread = judged ? missingMetricsScopes(account.platform, account.scopes) : [];
+  if (unread.length > 0) {
+    return `its token lacks ${unread.join(", ")}, so its posts' metrics can't be read or scored; reconnect it and grant ${unread.length === 1 ? "it" : "them"}`;
+  }
+  return null;
 }
 
 async function accountAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
@@ -310,10 +399,11 @@ export async function listAlerts(
   _user: ServiceUser,
   query: DashboardQuery,
 ): Promise<AlertListResponse> {
-  const [tasks, jobs, flagged, budget, accounts] = await Promise.all([
+  const [tasks, jobs, flagged, metrics, budget, accounts] = await Promise.all([
     taskAlerts(deps, query),
     publishJobAlerts(deps, query),
     postAlerts(deps, query),
+    metricsAlerts(deps, query),
     budgetAlerts(deps, query),
     accountAlerts(deps, query),
   ]);
@@ -322,7 +412,7 @@ export async function listAlerts(
     [...tasks, ...jobs].flatMap((alert) => (alert.postId ? [alert.postId] : [])),
   );
   const posts = flagged.filter((alert) => !alert.postId || !explained.has(alert.postId));
-  const items = [...tasks, ...jobs, ...posts, ...budget, ...accounts].sort(
+  const items = [...tasks, ...jobs, ...posts, ...metrics, ...budget, ...accounts].sort(
     (a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
   );
   return { items };

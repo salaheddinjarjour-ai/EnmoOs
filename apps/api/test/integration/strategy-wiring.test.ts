@@ -109,7 +109,9 @@ describe("the strategy node", () => {
         targetHookSec: angle.targetHookSec,
       });
       const copy = CopywriterOutput.parse(post.copy);
-      expect(copy.script!.hookTimestampSec).toBeLessThanOrEqual(post.targetHookSec! + 0.25);
+      // By the target, with no slack: past it could be on the slow side of 1.2s.
+      expect(copy.script!.hookTimestampSec).toBeLessThanOrEqual(post.targetHookSec!);
+      expect(copy.script!.hookTimestampSec).toBeLessThan(1.2);
     }
 
     const applied = await db.learningLog.findUniqueOrThrow({ where: { id: learning.id } });
