@@ -102,9 +102,11 @@ async function newestMatching(
 
 /**
  * The unapplied learnings (newest first, at most STRATEGIST_LIMITS.unappliedMax) and the most
- * recently applied ones (at most recentlyAppliedMax), as context. With a `scope` (the brief's
- * platforms and post types) only learnings that bear on it count; the rest wait for a campaign
- * they do.
+ * recently applied ones (at most recentlyAppliedMax), as context. A week's learnings share one
+ * timestamp and a campaign applies its learnings at one instant, so the strongest measured lift
+ * comes first among equals: when a campaign applied more than fit, the strongest stay in view.
+ * With a `scope` (the brief's platforms and post types) only learnings that bear on it count; the
+ * rest wait for a campaign they do.
  */
 export async function strategistLearnings(
   db: DbClient,
@@ -115,14 +117,14 @@ export async function strategistLearnings(
     newestMatching(
       db,
       { clientId, applied: false },
-      [{ createdAt: "desc" }, { id: "desc" }],
+      [{ createdAt: "desc" }, { computedLift: "desc" }, { id: "desc" }],
       scope,
       STRATEGIST_LIMITS.unappliedMax,
     ),
     newestMatching(
       db,
       { clientId, applied: true },
-      [{ appliedAt: "desc" }, { id: "desc" }],
+      [{ appliedAt: "desc" }, { computedLift: "desc" }, { id: "desc" }],
       scope,
       STRATEGIST_LIMITS.recentlyAppliedMax,
     ),
@@ -242,14 +244,15 @@ function hookTimings(output: StrategistOutput): string | null {
   const byTiming = new Map<number, string[]>();
   for (const angle of output.angles) {
     if (angle.targetHookSec === null) continue;
-    byTiming.set(angle.targetHookSec, [...(byTiming.get(angle.targetHookSec) ?? []), angle.postRef]);
+    byTiming.set(angle.targetHookSec, [
+      ...(byTiming.get(angle.targetHookSec) ?? []),
+      angle.postRef,
+    ]);
   }
   if (byTiming.size === 0) return null;
   return [...byTiming]
     .sort(([a], [b]) => a - b)
-    .map(
-      ([sec, refs]) => `${sec}s: ${refs.sort((a, b) => refNumber(a) - refNumber(b)).join(", ")}`,
-    )
+    .map(([sec, refs]) => `${sec}s: ${refs.sort((a, b) => refNumber(a) - refNumber(b)).join(", ")}`)
     .join(" · ");
 }
 
@@ -262,6 +265,7 @@ export function strategyNote(
   const lines = [
     `Strategy set for ${plural(input.posts.length, "post")}: ${plural(output.pillars.length, "pillar")} (${output.pillars.map((pillar) => pillar.name).join(", ")}).`,
   ];
+  const cited = (learning: StrategistLearning) => citedOn(output, learning.id).length > 0;
   const fresh = input.learnings.unapplied.filter((learning) => applied.has(learning.id));
   if (fresh.length > 0) {
     lines.push(`Applied ${plural(fresh.length, "new learning")} from the Analyst:`);
@@ -270,12 +274,15 @@ export function strategyNote(
         `- ${learning.takeaway.replace(/\.$/, "")} (measured ${learning.computedLift.toFixed(1)}×) → ${citedOn(output, learning.id).join(", ")}`,
       );
     }
-  } else {
+  }
+  // Earlier campaigns' learnings, and any another campaign applied first while this one ran.
+  const held = [
+    ...input.learnings.unapplied.filter((learning) => !applied.has(learning.id) && cited(learning)),
+    ...input.learnings.recentlyApplied.filter(cited),
+  ];
+  if (fresh.length === 0 && held.length === 0) {
     lines.push("No new learnings bear on this brief yet.");
   }
-  const held = input.learnings.recentlyApplied.filter(
-    (learning) => citedOn(output, learning.id).length > 0,
-  );
   if (held.length > 0) {
     lines.push(
       `Still following: ${held.map((learning) => learning.takeaway.replace(/\.$/, "")).join("; ")}.`,

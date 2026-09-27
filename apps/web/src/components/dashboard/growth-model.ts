@@ -1,0 +1,220 @@
+import { SCORE_BASELINE, type GrowthDto, type WeeklyScoreDto } from "@enmo/shared";
+import { formatCalendarDay } from "@/components/post/format";
+
+/*
+ * The growth tiles and the weekly score chart (DESIGN §F "Growth dashboard v1", MASTER_PLAN §09
+ * "North Star"), as plain data: number formats, and the chart's geometry in SVG user units, so
+ * the components only draw and the maths is unit-tested.
+ */
+
+/** MASTER_PLAN §09: a 12-post campaign goes from brief to live in under 48 hours. */
+export const BRIEF_TO_LIVE_TARGET_HOURS = 48;
+
+const HOURS_PER_DAY = 24;
+/** From here on a duration reads better in days. */
+const DAYS_FROM_HOURS = 72;
+
+const EMPTY = "—";
+
+function oneDecimalUnder10(value: number): string {
+  return value < 10 ? value.toFixed(1).replace(/\.0$/, "") : String(Math.round(value));
+}
+
+/** 4.5 → "4.5 h", 36.2 → "36 h", 100 → "4.2 d"; null → "—". */
+export function formatDuration(hours: number | null): string {
+  if (hours === null) return EMPTY;
+  if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} d`;
+  return `${oneDecimalUnder10(hours)} h`;
+}
+
+/** The same duration in words, for screen readers and titles. */
+export function describeDuration(hours: number | null): string {
+  if (hours === null) return "not measured yet";
+  if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} days`;
+  return `${oneDecimalUnder10(hours)} hours`;
+}
+
+/** 0.8333 → "83%"; null → "—". */
+export function formatPercent(fraction: number | null): string {
+  return fraction === null ? EMPTY : `${Math.round(fraction * 100)}%`;
+}
+
+/** An engagement rate: 0.0482 → "4.8%", 0.00042 → "0.04%"; null → "—". */
+export function formatRate(rate: number | null): string {
+  if (rate === null) return EMPTY;
+  const percent = rate * 100;
+  return `${percent >= 0.1 ? percent.toFixed(1) : percent.toFixed(2)}%`;
+}
+
+/** A score (engagement rate over the baseline): 1.4163 → "1.42×"; null → "—". */
+export function formatScore(score: number | null): string {
+  return score === null ? EMPTY : `${score.toFixed(2)}×`;
+}
+
+/** Hours saved: 4.5 → "4.5 h", 42.3 → "42 h". */
+export function formatHoursSaved(hours: number): string {
+  return `${oneDecimalUnder10(hours)} h`;
+}
+
+/** "5 Oct", the Monday a week starts on. */
+export function formatWeek(weekOf: string): string {
+  return formatCalendarDay(weekOf);
+}
+
+/** Whether anything has been measured yet (a campaign, an approval, a score, an hour saved). */
+export function hasGrowthHistory(growth: GrowthDto): boolean {
+  return (
+    growth.campaignsLive > 0 ||
+    growth.campaignsReady > 0 ||
+    growth.approvedPosts > 0 ||
+    growth.hoursSaved.value > 0 ||
+    growth.weeklyScores.some((week) => week.meanScore !== null)
+  );
+}
+
+/** The weeks that have a score, oldest first. */
+export function scoredWeeks(weeks: readonly WeeklyScoreDto[]): WeeklyScoreDto[] {
+  return weeks.filter((week) => week.meanScore !== null);
+}
+
+/**
+ * One sentence that says what the chart shows, for its role="img" label: the first and latest
+ * scored weeks against the baseline, and the change between them.
+ */
+export function scoreSummary(weeks: readonly WeeklyScoreDto[]): string {
+  const scored = scoredWeeks(weeks);
+  const baseline = `the account baseline (${formatScore(SCORE_BASELINE)})`;
+  const first = scored[0];
+  const last = scored.at(-1);
+  if (!first || !last) return `Weekly mean score against ${baseline}: no scored weeks yet.`;
+  if (first === last) {
+    return `Weekly mean score against ${baseline}: ${formatScore(first.meanScore)} in the week of ${formatWeek(first.weekOf)}, the only scored week so far.`;
+  }
+  const change = last.meanScore! / first.meanScore! - 1;
+  const trend =
+    Math.abs(change) < 0.005
+      ? "held level"
+      : `${change > 0 ? "rose" : "fell"} ${Math.round(Math.abs(change) * 100)}%`;
+  return `Weekly mean score against ${baseline}: ${formatScore(first.meanScore)} in the week of ${formatWeek(first.weekOf)}, ${formatScore(last.meanScore)} in the week of ${formatWeek(last.weekOf)}; it ${trend} over ${scored.length} scored weeks.`;
+}
+
+/* ─── Chart geometry ────────────────────────────────────────────────────────────────────────── */
+
+export interface ChartSize {
+  width: number;
+  height: number;
+}
+
+export const SCORE_CHART_SIZE: ChartSize = { width: 640, height: 232 };
+
+/** Room for the y ticks on the left, the end label on the right and the weeks below. */
+const PADDING = { top: 16, right: 56, bottom: 28, left: 40 } as const;
+
+/** The y axis always shows the baseline with headroom above it. */
+const MIN_Y_MAX = 1.5;
+const HEADROOM = 1.1;
+const MAX_TICKS = 5;
+const TICK_STEPS = [0.25, 0.5, 1, 2, 5, 10, 20] as const;
+
+export interface ChartPoint {
+  index: number;
+  week: WeeklyScoreDto;
+  x: number;
+  /** Null for a week without scored variants: the line breaks there. */
+  y: number | null;
+}
+
+export interface ChartTick {
+  value: number;
+  y: number;
+  label: string;
+}
+
+export interface ScoreChartModel {
+  size: ChartSize;
+  plot: { left: number; right: number; top: number; bottom: number };
+  points: ChartPoint[];
+  /** One SVG path per run of consecutive scored weeks (a lone week is only a marker). */
+  segments: string[];
+  baselineY: number;
+  ticks: ChartTick[];
+  yMax: number;
+  /** The newest scored week, labelled at the line's end. */
+  latest: ChartPoint | null;
+}
+
+/** A round axis top above the data, and the tick step that divides it into at most 5 bands. */
+export function yScale(maxScore: number): { yMax: number; step: number } {
+  const raw = Math.max(MIN_Y_MAX, maxScore * HEADROOM);
+  const step = TICK_STEPS.find((candidate) => raw / candidate <= MAX_TICKS) ?? TICK_STEPS.at(-1)!;
+  return { yMax: Math.ceil(raw / step - 1e-9) * step, step };
+}
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+export function scoreChartModel(
+  weeks: readonly WeeklyScoreDto[],
+  size: ChartSize = SCORE_CHART_SIZE,
+): ScoreChartModel {
+  const plot = {
+    left: PADDING.left,
+    right: size.width - PADDING.right,
+    top: PADDING.top,
+    bottom: size.height - PADDING.bottom,
+  };
+  const maxScore = Math.max(0, ...scoredWeeks(weeks).map((week) => week.meanScore!));
+  const { yMax, step } = yScale(maxScore);
+  const yOf = (value: number) =>
+    round1(plot.bottom - (Math.min(value, yMax) / yMax) * (plot.bottom - plot.top));
+  const xOf = (index: number) =>
+    weeks.length <= 1
+      ? round1((plot.left + plot.right) / 2)
+      : round1(plot.left + (index * (plot.right - plot.left)) / (weeks.length - 1));
+
+  const points = weeks.map((week, index): ChartPoint => ({
+    index,
+    week,
+    x: xOf(index),
+    y: week.meanScore === null ? null : yOf(week.meanScore),
+  }));
+
+  const segments: string[] = [];
+  let run: ChartPoint[] = [];
+  const closeRun = () => {
+    if (run.length > 1) {
+      segments.push(run.map((point, i) => `${i === 0 ? "M" : "L"}${point.x} ${point.y}`).join(" "));
+    }
+    run = [];
+  };
+  for (const point of points) {
+    if (point.y === null) closeRun();
+    else run.push(point);
+  }
+  closeRun();
+
+  const ticks: ChartTick[] = [];
+  for (let value = 0; value <= yMax + 1e-9; value += step) {
+    const rounded = Math.round(value * 100) / 100;
+    ticks.push({ value: rounded, y: yOf(rounded), label: `${rounded}×` });
+  }
+
+  return {
+    size,
+    plot,
+    points,
+    segments,
+    baselineY: yOf(SCORE_BASELINE),
+    ticks,
+    yMax,
+    latest: points.findLast((point) => point.y !== null) ?? null,
+  };
+}
+
+/** The week nearest a pointer at `x` (SVG units): readers aim at a date, never at a 2px line. */
+export function nearestPoint(model: ScoreChartModel, x: number): ChartPoint | null {
+  let best: ChartPoint | null = null;
+  for (const point of model.points) {
+    if (!best || Math.abs(point.x - x) < Math.abs(best.x - x)) best = point;
+  }
+  return best;
+}

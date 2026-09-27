@@ -60,13 +60,16 @@ export function historyOf(rates: readonly number[], windowDays: number): Account
   return { engagementRate: mean, sampleSize: rates.length, windowDays };
 }
 
-/** The account's token; a live read without one is a caller's mistake, never retried. */
-export function tokenOf(account: DecryptedAccount | null, platformName: string): string {
+/** The account a live read goes through; reading without one is a caller's mistake. */
+export function accountOf(
+  account: DecryptedAccount | null,
+  platformName: string,
+): DecryptedAccount {
   if (!account) {
     throw new MetricsError(
       "NOT_CONFIGURED",
       `Reading ${platformName} metrics needs the account the post went out through`,
     );
   }
-  return account.accessToken;
+  return account;
 }

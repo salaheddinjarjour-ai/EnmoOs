@@ -95,9 +95,30 @@ function copyFor(spec: PostSpec, platforms: readonly Platform[], ref: string): C
             hookTimestampSec: hook,
             hookText: "Stop scrolling.",
             scenes: [
-              { index: 0, startSec: 0, durationSec: 4, voiceover: "Hook", overlayText: "Hook", visualNote: "Open" },
-              { index: 1, startSec: 4, durationSec: 4, voiceover: "Body", overlayText: "Body", visualNote: "Pour" },
-              { index: 2, startSec: 8, durationSec: 4, voiceover: "CTA", overlayText: "CTA", visualNote: "End" },
+              {
+                index: 0,
+                startSec: 0,
+                durationSec: 4,
+                voiceover: "Hook",
+                overlayText: "Hook",
+                visualNote: "Open",
+              },
+              {
+                index: 1,
+                startSec: 4,
+                durationSec: 4,
+                voiceover: "Body",
+                overlayText: "Body",
+                visualNote: "Pour",
+              },
+              {
+                index: 2,
+                startSec: 8,
+                durationSec: 4,
+                voiceover: "CTA",
+                overlayText: "CTA",
+                visualNote: "End",
+              },
             ],
           }
         : null,
@@ -154,7 +175,8 @@ async function seedScoredWeek(
     const ref = `p${index + 1}`;
     const platforms = [...(spec.platforms ?? ALL)];
     const at = riyadh(
-      spec.at ?? `${new Date(Date.parse(`${weekOf}T00:00:00Z`) + (index % 7) * 86_400_000).toISOString().slice(0, 10)}T19:00`,
+      spec.at ??
+        `${new Date(Date.parse(`${weekOf}T00:00:00Z`) + (index % 7) * 86_400_000).toISOString().slice(0, 10)}T19:00`,
     );
     const post = await db.post.create({
       data: {
@@ -286,7 +308,11 @@ describe("analyzeWeek", () => {
     const h = await start();
     const seeded = await seedScoredWeek();
     const result = await analyzeWeek(h.deps, subjectOf(seeded.client), WEEK_OF, seeded.baselines);
-    expect(result).toMatchObject({ clientId: seeded.client.id, weekOf: WEEK_OF, status: "analyzed" });
+    expect(result).toMatchObject({
+      clientId: seeded.client.id,
+      weekOf: WEEK_OF,
+      status: "analyzed",
+    });
 
     const db = testDb();
     const report = await db.analystReport.findUniqueOrThrow({ where: { id: result.reportId! } });
@@ -306,7 +332,9 @@ describe("analyzeWeek", () => {
     });
     expect(learnings.map((learning) => learning.id)).toEqual(result.learningIds);
     const [hook] = learnings;
-    const fast = seeded.posts.filter((post) => (post.spec.hookSec ?? 9) < 1.2).map((post) => post.id);
+    const fast = seeded.posts
+      .filter((post) => (post.spec.hookSec ?? 9) < 1.2)
+      .map((post) => post.id);
     expect(hook).toMatchObject({
       clientId: seeded.client.id,
       metric: "hook_sec",
@@ -334,7 +362,9 @@ describe("analyzeWeek", () => {
       where: { threadId: seeded.threadId, agent: "ANALYST" },
     });
     expect(notes).toHaveLength(1);
-    expect(notes[0]!.content).toContain(`week of ${WEEK_OF}: 6 posts scored (14 platform variants)`);
+    expect(notes[0]!.content).toContain(
+      `week of ${WEEK_OF}: 6 posts scored (14 platform variants)`,
+    );
     expect(notes[0]!.content).toContain(hook!.takeaway.replace(/\.$/, ""));
   });
 
@@ -394,7 +424,11 @@ describe("analyzeWeek", () => {
     expect(await testDb().analystReport.count()).toBe(0);
     const alerts = await testDb().realtimeEvent.findMany({ where: { type: "alert" } });
     expect(alerts.map((row) => row.payload)).toEqual([
-      expect.objectContaining({ kind: "escalated", entityType: "Client", entityId: seeded.client.id }),
+      expect.objectContaining({
+        kind: "escalated",
+        entityType: "Client",
+        entityId: seeded.client.id,
+      }),
     ]);
   });
 
@@ -405,7 +439,9 @@ describe("analyzeWeek", () => {
     expect(result).toMatchObject({ status: "queued", reportId: null });
     const job = await h.deps.queues
       .queue("agents")
-      .getJob(jobIds.analystClient({ clientId: seeded.client.id, weekOf: WEEK_OF }, "budget-2027-03-09"));
+      .getJob(
+        jobIds.analystClient({ clientId: seeded.client.id, weekOf: WEEK_OF }, "budget-2027-03-09"),
+      );
     expect(job?.data).toEqual({ clientId: seeded.client.id, weekOf: WEEK_OF });
     expect(await job!.isDelayed()).toBe(true);
     const alerts = await testDb().realtimeEvent.findMany({ where: { type: "alert" } });
@@ -418,12 +454,18 @@ describe("runAnalyst", () => {
     const h = await start();
     const attempt = { isLast: true };
     const archived = await createClient({ timezone: RIYADH, archivedAt: new Date(NOW) });
-    expect(await runAnalyst(h.deps, { clientId: archived.id, weekOf: WEEK_OF }, attempt)).toMatchObject({
+    expect(
+      await runAnalyst(h.deps, { clientId: archived.id, weekOf: WEEK_OF }, attempt),
+    ).toMatchObject({
       status: "skipped",
       reason: "The client is archived or no longer exists.",
     });
     const quiet = await seedScoredWeek([{ type: "STATIC" }, { type: "CAROUSEL" }]);
-    const result = await runAnalyst(h.deps, { clientId: quiet.client.id, weekOf: WEEK_OF }, attempt);
+    const result = await runAnalyst(
+      h.deps,
+      { clientId: quiet.client.id, weekOf: WEEK_OF },
+      attempt,
+    );
     expect(result).toMatchObject({ status: "skipped" });
     expect(result.reason).toContain("Only 2 posts went live in the week of 2027-03-01");
   });
@@ -491,7 +533,11 @@ describe("the Monday tick and the run-now service", () => {
       );
     expect(job?.name).toBe("analyst.client");
     const audit = await testDb().auditLog.findFirstOrThrow({ where: { action: "analyst.run" } });
-    expect(audit).toMatchObject({ actorId: manager.id, entityType: "Client", entityId: seeded.client.id });
+    expect(audit).toMatchObject({
+      actorId: manager.id,
+      entityType: "Client",
+      entityId: seeded.client.id,
+    });
   });
 
   it("answers at once when there is nothing to analyse, and 404s an unknown client", async () => {
@@ -499,11 +545,9 @@ describe("the Monday tick and the run-now service", () => {
     const seeded = await seedScoredWeek([{ type: "STATIC" }]);
     const manager = toServiceUser(await createUser({ role: "MANAGER" }), null);
     // No body: the week before this one.
-    expect(await analyzeClient(h.deps, manager, seeded.client.id, {})).toMatchObject({
-      weekOf: WEEK_OF,
-      status: "skipped",
-      reason: expect.stringContaining("Only 1 post went live"),
-    });
+    const quiet = await analyzeClient(h.deps, manager, seeded.client.id, {});
+    expect(quiet).toMatchObject({ weekOf: WEEK_OF, status: "skipped" });
+    expect(quiet.reason).toContain("Only 1 post went live");
     expect(
       await analyzeClient(h.deps, manager, seeded.client.id, { weekOf: "2027-03-16" }),
     ).toMatchObject({

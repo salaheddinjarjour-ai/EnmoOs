@@ -304,7 +304,6 @@ export async function analyzeWeek(
   const stored = await storeReport(deps, {
     clientId: client.id,
     weekOf: job.weekOf,
-    input,
     output,
     learnings,
     stats,

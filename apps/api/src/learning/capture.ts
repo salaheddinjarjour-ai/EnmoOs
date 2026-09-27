@@ -135,15 +135,9 @@ export async function captureCheckpoint(
     metrics = await provider.fetch(request, account);
   } catch (error) {
     if (account && isMetricsError(error) && error.code === "AUTH") {
-      if ((await refusedToken(deps, account.id, platform)) === "retry") {
-        throw new MetricsError(
-          "UNAVAILABLE",
-          `${error.message} (its token was renewed; trying again)`,
-          {
-            status: error.status,
-            cause: error,
-          },
-        );
+      const retry = await refusedToken(deps, account.id, platform);
+      if (retry) {
+        throw new MetricsError("UNAVAILABLE", `${error.message} (${retry})`, { cause: error });
       }
     }
     throw error;

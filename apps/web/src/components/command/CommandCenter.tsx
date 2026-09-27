@@ -1,25 +1,31 @@
 "use client";
 
+import { useMemo } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
-import { ClientPipeline } from "@/components/kanban/ClientPipeline";
 import { useArchivedClientCount, useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { ArsenalIdle } from "./ArsenalIdle";
+import { ClientDashboard } from "./ClientDashboard";
 
 /*
- * Command Center: one tab per active client. Each tab shows its alerts over the pipeline kanban
- * (Phase 2), or the idle-Arsenal empty state while the client has no posts. Growth tiles and the
- * learnings feed join these panels in Phase 6.
+ * Command Center (MASTER_PLAN §03): one tab for all clients, then one per active client. Each tab
+ * shows alerts, growth (North Star tiles, the weekly score against the baseline, the learnings
+ * feed with Run analysis now for MANAGER+) and the pipeline kanban, or the idle-Arsenal empty
+ * state while the client has no posts.
  */
 export function CommandCenter() {
   const clients = useClients();
   const canAddClients = useCan("clients.write");
   const archivedCount = useArchivedClientCount(canAddClients && clients.data?.length === 0);
+  const clientNames = useMemo(
+    () => new Map((clients.data ?? []).map((client) => [client.id, client.name])),
+    [clients.data],
+  );
 
   return (
     <>
@@ -50,7 +56,8 @@ export function CommandCenter() {
               id: "all",
               label: "All clients",
               content: (
-                <ClientPipeline
+                <ClientDashboard
+                  clientNames={clientNames}
                   empty={
                     <ArsenalIdle
                       noActiveClients={
@@ -66,9 +73,7 @@ export function CommandCenter() {
             ...clients.data.map((client): TabItem => ({
               id: client.id,
               label: client.name,
-              content: (
-                <ClientPipeline clientId={client.id} empty={<ArsenalIdle client={client} />} />
-              ),
+              content: <ClientDashboard client={client} empty={<ArsenalIdle client={client} />} />,
             })),
           ]}
         />

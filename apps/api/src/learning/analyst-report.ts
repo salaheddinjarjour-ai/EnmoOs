@@ -143,7 +143,6 @@ export async function priorLearningsFor(
 export interface StoreReportRequest {
   clientId: string;
   weekOf: string;
-  input: AnalystInput;
   output: AnalystOutput;
   learnings: readonly MeasuredLearning[];
   stats: AnalystReportStats;

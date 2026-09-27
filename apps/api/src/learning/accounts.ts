@@ -5,7 +5,7 @@ import type { Deps } from "../deps";
 import { EventBatch } from "../orchestrator/events";
 import { accountAlert } from "../publishing/context";
 import { decryptAccount } from "../publishing/guards";
-import { renewTikTokToken } from "../publishing/tiktok-tokens";
+import { renewTikTokToken, type TikTokRenewal } from "../publishing/tiktok-tokens";
 
 /*
  * The account a live metrics read goes through (DESIGN §F "Metrics"), and the account-expiry path
@@ -52,17 +52,18 @@ export async function metricsAccount(
 }
 
 /**
- * The platform refused the account's token on a metrics read. "retry" when a TikTok renewal got
- * it a new token (or TikTok couldn't be asked, which leaves the account as it was); otherwise the
- * account has left ACTIVE, with its alert.
+ * The platform refused the account's token on a metrics read. A TikTok token is renewed first:
+ * renewed, or TikTok out of reach for the renewal too, the read is worth another try, and this
+ * says why (the account is left as it is). Otherwise the account has left ACTIVE, with its alert,
+ * and this is null.
  */
 export async function refusedToken(
   deps: Deps,
   accountId: string,
   platform: Platform,
-): Promise<"retry" | "deactivated"> {
+): Promise<string | null> {
   if (platform === "TIKTOK") {
-    let renewal: Awaited<ReturnType<typeof renewTikTokToken>>;
+    let renewal: TikTokRenewal;
     try {
       renewal = await renewTikTokToken(deps, accountId, { force: true });
     } catch (error) {
@@ -72,9 +73,10 @@ export async function refusedToken(
       );
       renewal = "unreachable";
     }
-    if (renewal === "refreshed" || renewal === "unreachable") return "retry";
+    if (renewal === "refreshed") return "its token was renewed; trying again";
+    if (renewal === "unreachable") return "TikTok couldn't renew its token yet; trying again";
     // The renewal expired the account itself, with its alert.
-    if (renewal === "deactivated") return "deactivated";
+    if (renewal === "deactivated") return null;
   }
   await deactivateAccount(
     deps,
@@ -82,7 +84,7 @@ export async function refusedToken(
     "EXPIRED",
     "its token was refused while reading post metrics",
   );
-  return "deactivated";
+  return null;
 }
 
 /** Moves an ACTIVE account to `status` with a `token_expiring` alert; others are left alone. */

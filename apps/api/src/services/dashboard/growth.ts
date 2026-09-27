@@ -1,29 +1,295 @@
-import type { DashboardQuery, GrowthDto } from "@enmo/shared";
+import { Prisma } from "@enmo/db";
+import {
+  addIsoDays,
+  approvalPassRate,
+  BaselineSource,
+  DAYS_PER_WEEK,
+  GROWTH_WEEKS,
+  hoursSaved,
+  median,
+  Platform,
+  weekStartOf,
+  type DashboardQuery,
+  type GrowthBaselineDto,
+  type GrowthDto,
+  type WeeklyScoreDto,
+} from "@enmo/shared";
 import type { Deps } from "../../deps";
+import { HOUR_MS } from "../../lib/clock";
+import { parseStored } from "../../lib/stored";
 import type { ServiceUser } from "../actor";
+import { clientScope, postHistoryScope } from "./scope";
 
 /*
  * GET /v1/dashboard/growth (DESIGN §F "Growth dashboard v1"; Phase 6 unit U3): the North Star
- * tiles. Brief→Live and Brief→Ready as medians over campaigns (median), the approval pass rate
- * (approvalPassRate), the last GROWTH_WEEKS client-local weeks of mean score against the baseline
- * (weekStartOf), the current baselines, and hours saved (hoursSaved, always labelled an estimate).
- *
- * Phase 6 Step A stub: the signature is final; until U3 fills it, nothing measured yet.
+ * tiles, over the history of one client or every active one (archived campaigns included: what
+ * they published still happened).
+ *   - Brief→Live: per campaign whose every post is live, briefAt → its last post's liveAt.
+ *   - Brief→Ready: per campaign whose every post is approved and slotted (each variant has a
+ *     publish job that isn't cancelled, or the post is live), briefAt → its last approval.
+ *     publisher.schedule slots a post seconds after its approval, and a PublishJob carries no
+ *     time of its own from the API clock (its createdAt is the database's), so the last approval
+ *     stands for the moment the campaign was ready.
+ *   Both as medians over those campaigns, in hours.
+ *   - The approval pass rate: approved posts approved in round 1 with no human edit ÷ all
+ *     approved posts (approvalPassRate).
+ *   - Weekly scores: for each of the last GROWTH_WEEKS client-local weeks (weekStartOf the
+ *     variant's publishedAt, as the Analyst's feature table buckets them), the mean score of the
+ *     variants scored so far, their mean engagement rate and the mean baseline they were scored
+ *     against. Oldest first, a week without scored variants included as nulls.
+ *   - The current baselines: each platform's newest AccountBaseline; across several clients the
+ *     mean of theirs, labelled with the least trusted source among them.
+ *   - Hours saved (hoursSaved): Σ MANUAL_MINUTES over LIVE and SCORED posts minus review time per
+ *     approval round opened, always flagged an estimate.
  */
-export function getGrowth(
-  _deps: Deps,
-  _user: ServiceUser,
-  _query: DashboardQuery,
-): Promise<GrowthDto> {
-  return Promise.resolve({
-    briefToLiveMedianHours: null,
-    briefToReadyMedianHours: null,
-    campaignsLive: 0,
-    campaignsReady: 0,
-    approvalPassRate: null,
-    approvedPosts: 0,
-    weeklyScores: [],
-    baselines: [],
-    hoursSaved: { value: 0, isEstimate: true, perType: [] },
+
+/** The widest UTC offset (+14:00): no client-local week starts before its Monday UTC minus this. */
+const MAX_UTC_OFFSET_MS = 14 * HOUR_MS;
+
+const hoursBetween = (from: Date, to: Date) => Math.max(0, to.getTime() - from.getTime()) / HOUR_MS;
+
+function latest(dates: readonly Date[]): Date {
+  return new Date(Math.max(...dates.map((date) => date.getTime())));
+}
+
+/* ─── Brief→Live and Brief→Ready ────────────────────────────────────────────────────────────── */
+
+interface CampaignSpeed {
+  briefToLive: number[];
+  briefToReady: number[];
+}
+
+async function campaignSpeed(deps: Deps, query: DashboardQuery): Promise<CampaignSpeed> {
+  // Only a campaign whose every post is approved can be ready (and so live).
+  const campaigns = await deps.prisma.campaign.findMany({
+    where: {
+      client: { is: clientScope(query) },
+      posts: { some: {}, every: { approvedAt: { not: null } } },
+    },
+    select: {
+      briefAt: true,
+      posts: {
+        select: {
+          approvedAt: true,
+          liveAt: true,
+          variants: { select: { publishJob: { select: { status: true } } } },
+        },
+      },
+    },
   });
+  const speed: CampaignSpeed = { briefToLive: [], briefToReady: [] };
+  for (const campaign of campaigns) {
+    const { posts } = campaign;
+    const slotted = posts.every(
+      (post) =>
+        post.liveAt !== null ||
+        (post.variants.length > 0 &&
+          post.variants.every(
+            (variant) => variant.publishJob !== null && variant.publishJob.status !== "CANCELLED",
+          )),
+    );
+    if (!slotted) continue;
+    const approvals = posts.flatMap((post) => (post.approvedAt ? [post.approvedAt] : []));
+    speed.briefToReady.push(hoursBetween(campaign.briefAt, latest(approvals)));
+    const lives = posts.flatMap((post) => (post.liveAt ? [post.liveAt] : []));
+    if (lives.length === posts.length) {
+      speed.briefToLive.push(hoursBetween(campaign.briefAt, latest(lives)));
+    }
+  }
+  return speed;
+}
+
+/* ─── approvals and hours saved ─────────────────────────────────────────────────────────────── */
+
+async function approvalStats(deps: Deps, query: DashboardQuery) {
+  const posts = await deps.prisma.post.findMany({
+    where: {
+      ...postHistoryScope(query),
+      OR: [{ approvedAt: { not: null } }, { status: { in: ["LIVE", "SCORED"] } }],
+    },
+    select: {
+      type: true,
+      status: true,
+      approvedAt: true,
+      humanEditCount: true,
+      approvalRequests: { select: { round: true, status: true } },
+    },
+  });
+  const approved = posts
+    .filter((post) => post.approvedAt !== null)
+    .map((post) => ({
+      approvedRound: Math.max(
+        0,
+        ...post.approvalRequests
+          .filter((request) => request.status === "APPROVED")
+          .map((request) => request.round),
+      ),
+      humanEditCount: post.humanEditCount,
+    }));
+  const published = posts
+    .filter((post) => post.status === "LIVE" || post.status === "SCORED")
+    .map((post) => ({ type: post.type, approvalRounds: post.approvalRequests.length }));
+  return {
+    approvalPassRate: approvalPassRate(approved),
+    approvedPosts: approved.length,
+    hoursSaved: hoursSaved(published),
+  };
+}
+
+/* ─── weekly scores ─────────────────────────────────────────────────────────────────────────── */
+
+/** The last GROWTH_WEEKS Mondays, oldest first, ending with the newest current week in scope. */
+function growthWeeks(now: Date, timezones: readonly string[]): string[] {
+  const current = (timezones.length > 0 ? timezones : ["UTC"])
+    .map((timezone) => weekStartOf(now, timezone))
+    .sort()
+    .at(-1)!;
+  return Array.from({ length: GROWTH_WEEKS }, (_, index) =>
+    addIsoDays(current, -DAYS_PER_WEEK * (GROWTH_WEEKS - 1 - index)),
+  );
+}
+
+interface WeekSums {
+  variants: number;
+  score: number;
+  rates: number;
+  rate: number;
+  baselines: number;
+  baseline: number;
+  posts: Set<string>;
+}
+
+const mean = (sum: number, count: number) => (count > 0 ? sum / count : null);
+
+async function weeklyScores(
+  deps: Deps,
+  query: DashboardQuery,
+  weeks: readonly string[],
+  timezoneOf: ReadonlyMap<string, string>,
+): Promise<WeeklyScoreDto[]> {
+  const from = new Date(Date.parse(`${weeks[0]}T00:00:00.000Z`) - MAX_UTC_OFFSET_MS);
+  const variants = await deps.prisma.postVariant.findMany({
+    where: {
+      score: { not: null },
+      post: postHistoryScope(query),
+      publishJob: { is: { status: "PUBLISHED", publishedAt: { gte: from } } },
+    },
+    select: {
+      postId: true,
+      score: true,
+      engagementRate: true,
+      baselineRate: true,
+      post: { select: { clientId: true } },
+      publishJob: { select: { publishedAt: true } },
+    },
+  });
+  const sums = new Map<string, WeekSums>(
+    weeks.map((week) => [
+      week,
+      { variants: 0, score: 0, rates: 0, rate: 0, baselines: 0, baseline: 0, posts: new Set() },
+    ]),
+  );
+  for (const variant of variants) {
+    const publishedAt = variant.publishJob?.publishedAt;
+    const timezone = timezoneOf.get(variant.post.clientId);
+    if (!publishedAt || !timezone || variant.score === null) continue;
+    const week = sums.get(weekStartOf(publishedAt, timezone));
+    if (!week) continue;
+    week.variants += 1;
+    week.score += variant.score;
+    week.posts.add(variant.postId);
+    if (variant.engagementRate !== null) {
+      week.rates += 1;
+      week.rate += variant.engagementRate;
+    }
+    if (variant.baselineRate !== null) {
+      week.baselines += 1;
+      week.baseline += variant.baselineRate;
+    }
+  }
+  return weeks.map((weekOf) => {
+    const week = sums.get(weekOf)!;
+    return {
+      weekOf,
+      meanScore: mean(week.score, week.variants),
+      meanEngagementRate: mean(week.rate, week.rates),
+      baseline: mean(week.baseline, week.baselines),
+      posts: week.posts.size,
+    };
+  });
+}
+
+/* ─── current baselines ─────────────────────────────────────────────────────────────────────── */
+
+interface BaselineRow {
+  id: string;
+  platform: string;
+  engagementRate: number;
+  source: string;
+  computedAt: Date;
+}
+
+async function currentBaselines(deps: Deps, query: DashboardQuery): Promise<GrowthBaselineDto[]> {
+  // The newest row per client and platform, off the (clientId, platform, computedAt) index.
+  const rows = await deps.prisma.$queryRaw<BaselineRow[]>`
+    SELECT DISTINCT ON (b."clientId", b.platform)
+      b.id, b.platform::text AS platform, b."engagementRate", b.source, b."computedAt"
+    FROM "AccountBaseline" b
+    JOIN "Client" c ON c.id = b."clientId"
+    WHERE c."archivedAt" IS NULL
+      ${query.clientId ? Prisma.sql`AND b."clientId" = ${query.clientId}` : Prisma.empty}
+    ORDER BY b."clientId", b.platform, b."computedAt" DESC, b.id DESC`;
+  return Platform.options.flatMap((platform): GrowthBaselineDto[] => {
+    const current = rows.filter((row) => row.platform === platform);
+    if (current.length === 0) return [];
+    const sources = current.map((row) =>
+      parseStored(BaselineSource, row.source, `AccountBaseline ${row.id}.source`),
+    );
+    return [
+      {
+        platform,
+        engagementRate: current.reduce((sum, row) => sum + row.engagementRate, 0) / current.length,
+        source:
+          BaselineSource.options[
+            Math.max(...sources.map((source) => BaselineSource.options.indexOf(source)))
+          ]!,
+        computedAt: latest(current.map((row) => row.computedAt)).toISOString(),
+      },
+    ];
+  });
+}
+
+/* ─── the tiles ─────────────────────────────────────────────────────────────────────────────── */
+
+export async function getGrowth(
+  deps: Deps,
+  _user: ServiceUser,
+  query: DashboardQuery,
+): Promise<GrowthDto> {
+  const clients = await deps.prisma.client.findMany({
+    where: clientScope(query),
+    select: { id: true, timezone: true },
+  });
+  const weeks = growthWeeks(
+    deps.clock.now(),
+    clients.map((client) => client.timezone),
+  );
+  const timezoneOf = new Map(clients.map((client) => [client.id, client.timezone]));
+  const [speed, approvals, weekly, baselines] = await Promise.all([
+    campaignSpeed(deps, query),
+    approvalStats(deps, query),
+    weeklyScores(deps, query, weeks, timezoneOf),
+    currentBaselines(deps, query),
+  ]);
+  return {
+    briefToLiveMedianHours: median(speed.briefToLive),
+    briefToReadyMedianHours: median(speed.briefToReady),
+    campaignsLive: speed.briefToLive.length,
+    campaignsReady: speed.briefToReady.length,
+    approvalPassRate: approvals.approvalPassRate,
+    approvedPosts: approvals.approvedPosts,
+    weeklyScores: weekly,
+    baselines,
+    hoursSaved: { ...approvals.hoursSaved, isEstimate: true },
+  };
 }

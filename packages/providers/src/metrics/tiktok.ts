@@ -10,7 +10,7 @@ import {
 import type { DecryptedAccount } from "../publish/types";
 import { tiktokUrl, type TikTokConfig } from "../tiktok/config";
 import { MetricsError, type MetricsErrorCode } from "./errors";
-import { HISTORY_MEDIA_MAX, countOf, historyOf, historyWindow, tokenOf } from "./live";
+import { HISTORY_MEDIA_MAX, accountOf, countOf, historyOf, historyWindow } from "./live";
 import type {
   AccountHistory,
   AccountHistoryRequest,
@@ -146,7 +146,7 @@ export class TikTokMetrics implements MetricsProvider {
     request: MetricsRequest,
     account: DecryptedAccount | null,
   ): Promise<NormalizedMetrics> {
-    const token = tokenOf(account, "TikTok");
+    const token = accountOf(account, "TikTok").accessToken;
     const id = request.externalId;
     // A SELF_ONLY post completes without a public video id; the publish_id stands in for it.
     if (!/^\d+$/.test(id)) {
@@ -188,7 +188,7 @@ export class TikTokMetrics implements MetricsProvider {
     request: AccountHistoryRequest,
     account: DecryptedAccount | null,
   ): Promise<AccountHistory | null> {
-    const token = tokenOf(account, "TikTok");
+    const token = accountOf(account, "TikTok").accessToken;
     const window = historyWindow(request);
     if (!window) return null;
     const since = window.since.getTime();

@@ -74,10 +74,25 @@ describe("strategyNote", () => {
     );
   });
 
-  it("only claims what this campaign actually applied", () => {
+  it("only claims what this campaign applied: one another campaign applied first is followed", () => {
     const note = strategyNote(input({ unapplied: [HOOK], recentlyApplied: [] }), output, new Set());
-    expect(note).toContain("No new learnings bear on this brief yet.");
     expect(note).not.toContain("Applied");
+    expect(note).toContain("Still following: Hooks landing under 1.2s scored 3.1× the rest.");
+    expect(note).not.toContain("No new learnings");
+  });
+
+  it("says when no learning bears on the brief", () => {
+    const plain: StrategistOutput = {
+      ...output,
+      angles: output.angles.map((entry) => ({ ...entry, learningIds: [] })),
+      appliedLearningIds: [],
+    };
+    const note = strategyNote(input({ unapplied: [], recentlyApplied: [] }), plain, new Set());
+    expect(note.split("\n")).toEqual([
+      "Strategy set for 3 posts: 2 pillars (Product hero, Ritual & moments).",
+      "No new learnings bear on this brief yet.",
+      "Video hooks land at 1s: p1, p3.",
+    ]);
   });
 });
 

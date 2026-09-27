@@ -793,9 +793,7 @@ function videoQuery(world: World, request: FastifyRequest, reply: FastifyReply) 
     return invalidParams(reply, `filters.video_ids takes 1 to ${VIDEO_PAGE_MAX} video ids`);
   }
   const known = creatorVideos(world);
-  const videos = (ids as string[])
-    .filter((id) => known.has(id))
-    .map((id) => videoOf(world, id, fields));
+  const videos = ids.filter((id) => known.has(id)).map((id) => videoOf(world, id, fields));
   return sendData(reply, { videos, cursor: 0, has_more: false });
 }
 

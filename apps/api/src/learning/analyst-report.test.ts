@@ -75,20 +75,23 @@ describe("reportStats and the Analyst's note", () => {
   };
 
   it("sums up the week in code", () => {
-    expect(reportStats(input, 3, 2, "analyst.weekly.v2")).toEqual({
+    const stats = reportStats(input, 3, 2, "analyst.weekly.v2");
+    expect(stats).toMatchObject({
       scoredPosts: 5,
       scoredVariants: 6,
-      meanScore: expect.closeTo(2, 10),
-      meanEngagementRate: expect.closeTo(0.08, 10),
-      platforms: [
-        { platform: "INSTAGRAM", variants: 4, meanScore: expect.closeTo(1.9, 10) },
-        { platform: "FACEBOOK", variants: 2, meanScore: expect.closeTo(2.2, 10) },
-      ],
       baselines: input.baselines,
       learningsReported: 3,
       learningsDropped: 1,
       promptVersion: "analyst.weekly.v2",
     });
+    expect(stats.meanScore).toBeCloseTo(2, 10);
+    expect(stats.meanEngagementRate).toBeCloseTo(0.08, 10);
+    expect(stats.platforms.map(({ platform, variants }) => [platform, variants])).toEqual([
+      ["INSTAGRAM", 4],
+      ["FACEBOOK", 2],
+    ]);
+    expect(stats.platforms[0]!.meanScore).toBeCloseTo(1.9, 10);
+    expect(stats.platforms[1]!.meanScore).toBeCloseTo(2.2, 10);
   });
 
   it("tells the thread what was scored and learned", () => {

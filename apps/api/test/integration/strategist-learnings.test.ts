@@ -114,6 +114,24 @@ describe("strategistLearnings", () => {
     expect(all.unapplied[0]!.id).toBe(storiesOnly.id);
     expect(all.recentlyApplied[0]!.id).toBe(appliedToStories.id);
   });
+
+  it("keeps the strongest in view when one campaign applied more than fit", async () => {
+    const db = testDb();
+    const client = await createClient();
+    const appliedAt = new Date(NOW);
+    const lifts = [1.4, 3.1, 1.6, 2.2, 1.5];
+    const rows = [];
+    for (const [n, computedLift] of lifts.entries()) {
+      rows.push(
+        await db.learningLog.create({
+          data: learningData(client.id, n, { applied: true, appliedAt, computedLift }),
+        }),
+      );
+    }
+    const { recentlyApplied } = await strategistLearnings(db, client.id);
+    expect(recentlyApplied.map((row) => row.computedLift)).toEqual([3.1, 2.2, 1.6]);
+    expect(recentlyApplied[0]!.id).toBe(rows[1]!.id);
+  });
 });
 
 describe("the strategy node's learnings", () => {

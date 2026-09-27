@@ -14,11 +14,11 @@ import type { DecryptedAccount } from "../publish/types";
 import { MetricsError, type MetricsErrorCode } from "./errors";
 import {
   HISTORY_MEDIA_MAX,
+  accountOf,
   countOf,
   historyOf,
   historyWindow,
   inWindow,
-  tokenOf,
   type HistoryWindow,
 } from "./live";
 import type {
@@ -142,14 +142,14 @@ function isBreakdown(value: unknown): value is Readonly<Record<string, unknown>>
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A metric's count; a breakdown counts as the sum of its parts. */
+/**
+ * A metric's count; a breakdown counts as the sum of its parts (Meta sends {} when there are
+ * none). Null when Meta left the metric out.
+ */
 function metric(values: InsightValues, name: string): number | null {
   const value = values.get(name);
   if (!isBreakdown(value)) return countOf(value);
-  const parts = Object.values(value).map(countOf);
-  return parts.every((part) => part === null)
-    ? null
-    : parts.reduce<number>((a, b) => a + (b ?? 0), 0);
+  return Object.values(value).reduce<number>((sum, count) => sum + (countOf(count) ?? 0), 0);
 }
 
 /** One part of a breakdown metric; a part Meta left out of a breakdown it sent is 0. */
@@ -257,10 +257,10 @@ export class MetaMetrics implements MetricsProvider {
     if (request.platform !== this.options.platform) {
       throw new Error(`A ${this.options.platform} MetaMetrics can't measure ${request.platform}`);
     }
-    const token = tokenOf(account, this.#name());
+    const { accessToken } = accountOf(account, this.#name());
     const read = metaMetricsRead(this.options.platform, request.postType, request.externalId);
     try {
-      return await this.#measure(read, request.externalId, token);
+      return await this.#measure(read, request.externalId, accessToken);
     } catch (error) {
       throw toMetaMetricsError(error);
     }
@@ -275,14 +275,14 @@ export class MetaMetrics implements MetricsProvider {
     request: AccountHistoryRequest,
     account: DecryptedAccount | null,
   ): Promise<AccountHistory | null> {
-    const token = tokenOf(account, this.#name());
+    const { accessToken: token, externalId: node } = accountOf(account, this.#name());
     const window = historyWindow(request);
-    if (!window || !account) return null;
+    if (!window) return null;
     try {
       const media =
         this.options.platform === "INSTAGRAM"
-          ? await this.#instagramMedia(account.externalId, token, window)
-          : await this.#pagePosts(account.externalId, token, window);
+          ? await this.#instagramMedia(node, token, window)
+          : await this.#pagePosts(node, token, window);
       const rates: number[] = [];
       for (const item of media.slice(0, HISTORY_MEDIA_MAX)) {
         const read = metaMetricsRead(this.options.platform, item.postType, item.id);

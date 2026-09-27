@@ -130,6 +130,14 @@ function dueAges(deps: Deps, job: PublishedJob, now: Date): number[] {
   );
 }
 
+async function captured(deps: Deps, { variantId, ageHours }: MetricsPullJob): Promise<boolean> {
+  const row = await deps.prisma.performanceMetric.findUnique({
+    where: { variantId_ageHours: { variantId, ageHours } },
+    select: { id: true },
+  });
+  return row !== null;
+}
+
 /** tick.metrics (hourly): a metrics.pull for every capture checkpoint that has come due. */
 export async function metricsTick(deps: Deps): Promise<MetricsTickReport> {
   const report: MetricsTickReport = { queued: 0, requeued: 0 };
@@ -146,6 +154,8 @@ export async function metricsTick(deps: Deps): Promise<MetricsTickReport> {
       const data: MetricsPullJob = { variantId: job.variantId, ageHours };
       const next = await nextCaptureTry((requeue) => stateOf(jobIds.metricsPull(data, requeue)));
       if (next.kind !== "queue") continue;
+      // A try that finished after the captures were read above may have stored it after all.
+      if (next.requeue && (await captured(deps, data))) continue;
       await enqueueMetricsPull(deps.queues, data, { requeue: next.requeue });
       if (next.requeue) report.requeued += 1;
       else report.queued += 1;
