@@ -23,7 +23,8 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ["@enmo/shared"],
+  // @enmo/motion: the EnmoReel composition the video preview plays with @remotion/player.
+  transpilePackages: ["@enmo/shared", "@enmo/motion"],
   images: { unoptimized: true },
   outputFileTracingRoot: monorepoRoot,
   turbopack: { root: monorepoRoot },

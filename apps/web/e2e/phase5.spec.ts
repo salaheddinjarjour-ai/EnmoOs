@@ -26,7 +26,7 @@ import { primaryNav, signIn, toast } from "./helpers";
  *     and a carousel has one frame per slide on each of them.
  *   - The post drawer's variant tabs preview each platform at its native ratio (measured from the
  *     bounding boxes, ±2%); the carousel viewer steps through every slide by arrow, keyboard, dot
- *     and swipe; the TikTok video shows its first clip with the overlay drawn over it.
+ *     and swipe; the TikTok video plays live in Remotion's Player with its scenes' overlays.
  *   - The top bar names the visual provider, the video assembler and TikTok's audit, and folds
  *     them into one badge on a narrow screen.
  *   - The Vault's Variants chip shows the frames, grouped under the master each was cut from.
@@ -340,15 +340,17 @@ test("the variant tabs preview each platform at its native ratio, and the carous
     }
     await drawer.getByRole("button", { name: "Close" }).click();
 
-    // The TikTok: 9:16, its first clip (MockProvider's poster) with the first scene's overlay on it.
+    // The TikTok: 9:16, played live as the EnmoReel (Remotion's Player, every scene with its
+    // overlay) while the noop assembler sends its first clip, which the chip says.
     const video = variantOf(tiktok, "TIKTOK");
     drawer = await openDrawer(page, tiktok);
     const panel = await openVariantTab(drawer, "TIKTOK");
-    const still = panel.getByRole("img", { name: "TikTok 9:16 video, first clip" });
-    await expectRatio(still, nativeRatio(video));
+    const player = panel.getByRole("group", { name: "TikTok 9:16 video, motion preview" });
+    await expectRatio(player, nativeRatio(video));
+    await expect(panel.getByRole("img", { name: "TikTok 9:16 video, first clip" })).toHaveCount(0);
     await expect(panel).toContainText("First clip only");
     const overlay = video.frames[0]!.overlay;
-    if (overlay) await expect(panel.getByText(overlay.text, { exact: true })).toBeVisible();
+    if (overlay) await expect(player.getByText(overlay.text, { exact: true })).toBeVisible();
     const rules = panel.getByRole("list", { name: "TikTok rules" });
     await expect(rules).toContainText("SELF_ONLY");
     await expect(rules).toContainText("AI-GENERATED");
