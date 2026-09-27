@@ -12,7 +12,7 @@ import { closeRedis, createProducerConnection } from "./connection";
  * the producer side (DESIGN §D). Processors live in processors/*.ts and are wired by registry.ts;
  * runtime.ts consumes.
  *
- *   agents  LLM work (visual.review too)     concurrency AGENT_CONCURRENCY
+ *   agents  LLM work (review, re-adapt too)   concurrency AGENT_CONCURRENCY
  *   media   rendering, adapting, video        concurrency MEDIA_CONCURRENCY
  *   ops     publishing, metrics, ticks        concurrency 2
  */
@@ -54,6 +54,8 @@ export const JOB = {
   adaptRender: "adapt.render",
   /** Join a video variant's scene clips into one 9:16 video (deps.videoAssembler). */
   videoAssemble: "video.assemble",
+  /** The Adapter plans a post outside any plan again: its frames are out of step with the post. */
+  variantReAdapt: "variant.readapt",
   /** After a post's final approval: slot candidates, the Publisher's pick, one PublishJob each. */
   publisherSchedule: "publisher.schedule",
   /** Publish one due PublishJob (or resume its container) through the platform's publisher. */
@@ -90,6 +92,7 @@ export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "visual.regenerate": "agents",
   "adapt.render": "media",
   "video.assemble": "media",
+  "variant.readapt": "agents",
   "publisher.schedule": "agents",
   "publish.run": "ops",
   "publish.poll": "ops",
@@ -180,6 +183,29 @@ export const VideoAssembleJob = z.object({
 });
 export type VideoAssembleJob = z.infer<typeof VideoAssembleJob>;
 
+/** Why a post outside any plan has its variants cut again (variant.readapt). */
+export const ReAdaptReason = z.enum([
+  /** A Vault regenerate replaced one of the post's master takes. */
+  "takeReplaced",
+  /** A copy edit changed the words the frames carry (or retimed a scene-timed video). */
+  "copyEdited",
+  /** The sweeper found the frames out of step with the post, with no re-cut on its way. */
+  "outOfStep",
+]);
+export type ReAdaptReason = z.infer<typeof ReAdaptReason>;
+
+/**
+ * variant.readapt: a post outside any plan whose frames no longer match its masters or copy. The
+ * Adapter plans its variants again from what the post shows when the job runs (never from what it
+ * showed when the job was queued), the frames that change are cut as their next version, and the
+ * post's approval round opens once they are ready (variants.ts reAdaptForPost).
+ */
+export const VariantReAdaptJob = z.object({
+  postId: Id,
+  reason: ReAdaptReason,
+});
+export type VariantReAdaptJob = z.infer<typeof VariantReAdaptJob>;
+
 /**
  * publisher.schedule: the post whose approval round `round` just ended APPROVED. The round makes a
  * re-approval (an edit after approval reopens it) a new job, and lets a late job for an older round
@@ -232,6 +258,7 @@ export const JOB_PAYLOADS = {
   "visual.regenerate": VisualRegenerateJob,
   "adapt.render": AdaptRenderJob,
   "video.assemble": VideoAssembleJob,
+  "variant.readapt": VariantReAdaptJob,
   "publisher.schedule": PublisherScheduleJob,
   "publish.run": PublishRunJob,
   "publish.poll": PublishPollJob,
@@ -285,6 +312,12 @@ export const jobIds = {
   /** DESIGN's video:<variantId>:v<version>. */
   videoAssemble: ({ variantId, version }: VideoAssembleJob, requeue?: RequeueToken | null) =>
     `video-${variantId}-v${version}${requeueSuffix(requeue)}`,
+  /**
+   * One per change that makes the post's frames stale (the token names it: the promoted take, the
+   * edit), so a repeated trigger of one change is a no-op while the next change is a new job.
+   */
+  variantReAdapt: ({ postId }: Pick<VariantReAdaptJob, "postId">, token: RequeueToken) =>
+    `readapt-${postId}${requeueSuffix(token)}`,
   /** A requeue token lets the sweeper schedule a post whose job was lost. */
   publisherSchedule: ({ postId, round }: PublisherScheduleJob, requeue?: RequeueToken | null) =>
     `schedule-${postId}-r${round}${requeueSuffix(requeue)}`,
@@ -573,6 +606,18 @@ export function enqueueVideoAssemble(
 ): Promise<string> {
   return queues.add(JOB.videoAssemble, data, {
     jobId: jobIds.videoAssemble(data, requeue),
+    ...(delayMs ? { delayMs } : {}),
+  });
+}
+
+/** `token` names the change the re-cut follows (jobIds.variantReAdapt). */
+export function enqueueVariantReAdapt(
+  queues: JobQueues,
+  data: VariantReAdaptJob,
+  { token, delayMs }: { token: RequeueToken; delayMs?: number },
+): Promise<string> {
+  return queues.add(JOB.variantReAdapt, data, {
+    jobId: jobIds.variantReAdapt(data, token),
     ...(delayMs ? { delayMs } : {}),
   });
 }

@@ -1,5 +1,5 @@
 import { COPY_BANNED_SCAN_IGNORE } from "@enmo/agents";
-import type { DbTransaction } from "@enmo/db";
+import type { Asset, DbTransaction } from "@enmo/db";
 import {
   findSlotCandidate,
   PLATFORM_LABEL,
@@ -27,7 +27,12 @@ import { EventBatch } from "../orchestrator/events";
 import { lockPost } from "../orchestrator/locks";
 import { postUpdated } from "../orchestrator/post-status";
 import { publishUpdated, syncPostPublishStatus } from "../orchestrator/publishing";
-import { CURRENT_FRAME_WHERE, frameOrder, variantVideoOf } from "../orchestrator/variant-frames";
+import {
+  CURRENT_FRAME_WHERE,
+  frameOrder,
+  frameOverlaysOf,
+  variantVideoOf,
+} from "../orchestrator/variant-frames";
 import { publishingAccountUnchosen } from "../services/social-accounts";
 import { activeAccountOf, copyOf, currentTakesOf, publisherNote } from "./context";
 import {
@@ -91,7 +96,7 @@ interface PreparedVariant {
   /** The variant's job when it has one that still counts (not CANCELLED): it keeps it. */
   keeps: boolean;
   /** The Adapter's current frames, in reading order (none for a variant made here). */
-  frames: PayloadFrame[];
+  frames: CheckedFrame[];
   video: StoredVariantVideo | null;
 }
 
@@ -326,10 +331,13 @@ export interface VariantCheck {
   copy: CopywriterOutput;
   takes: readonly PayloadTake[];
   /** The Adapter's frames in reading order; empty for a variant that publishes the takes. */
-  frames: readonly PayloadFrame[];
+  frames: readonly CheckedFrame[];
   video: StoredVariantVideo | null;
   bannedWords: readonly string[];
 }
+
+/** A frame as the checks read it: what publishes it, and its plan (the overlay words it carries). */
+export type CheckedFrame = PayloadFrame & { params: Asset["params"] };
 
 /**
  * What would stop the variant at publish time (its publishing rules, the client's banned words),
@@ -354,8 +362,14 @@ export function variantProblem(
     storageUrl: (key) => deps.storage.publicUrl(key),
   });
   if (!payload.ok) return `the post breaks its publishing rules: ${describeIssues(payload.issues)}`;
+  // The same text the publish guard scans (guards.ts publishedText): the Adapter writes its own
+  // overlay words, so a list grown since approval can catch those too.
   const banned = scanForBannedWords(
-    { copy: check.copy, variant: { caption: check.caption, hashtags: check.hashtags } },
+    {
+      copy: check.copy,
+      variant: { caption: check.caption, hashtags: check.hashtags },
+      frames: frameOverlaysOf(check.frames),
+    },
     check.bannedWords,
     { ignoreKeys: COPY_BANNED_SCAN_IGNORE, limit: 20 },
   );

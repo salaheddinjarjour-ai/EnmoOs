@@ -4,6 +4,8 @@ import {
   automatedShotCheck,
   BudgetExceeded,
   COPY_BANNED_SCAN_IGNORE,
+  FIRST_TAKE_PATH,
+  firstClipIssues,
   InvalidAgentInput,
   publishLimitIssues,
   shotCoverageIssues,
@@ -22,6 +24,7 @@ import {
   type ManagerQaOutput,
   type QaIssue,
   type QaVisual,
+  type VideoAssemblerName,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import type { TaskRunJob } from "../jobs/queues";
@@ -59,7 +62,7 @@ import {
   type TaskWithContext,
 } from "./tasks";
 import { shotGaps, visualCopyOf } from "./takes";
-import { qaVariantsOf } from "./variant-frames";
+import { isVideoPostType, qaVariantsOf } from "./variant-frames";
 import { runAdapt } from "./variants";
 import { planShots, qaVisualsOf } from "./visuals";
 
@@ -269,34 +272,56 @@ export interface QaGates {
   shotGaps: Issue[];
   /** A platform's caption with its hashtags appended breaks that platform's publishing limits. */
   publishLimits: Issue[];
+  /**
+   * Without video assembly (the NoopAssembler), a reel's first scene's take, the only clip that
+   * goes out, runs shorter than one of its platforms takes a video (and so may its script scene).
+   */
+  firstClip: Issue[];
 }
 
+/** The automated check the Manager sees for firstClip (only while videos aren't assembled). */
+export const FIRST_CLIP_CHECK = "first_clip";
+
 /**
- * Code-run checks the Manager reviews alongside the copy. Three also gate approval (QaGates):
- * banned words, copy a platform won't publish, and takes that don't fill the scenes or slides.
+ * Code-run checks the Manager reviews alongside the copy. Four also gate approval (QaGates):
+ * banned words, copy a platform won't publish, takes that don't fill the scenes or slides, and,
+ * with the NoopAssembler (`assembler`), a reel whose first clip is too short to go out alone.
  */
 export function automatedChecks(
   copy: CopywriterOutput,
   context: Pick<CopywriterInput, "post" | "brand">,
   visuals: readonly QaVisual[] | null,
+  assembler: VideoAssemblerName,
 ): { checks: AutomatedCheck[] } & QaGates {
   const gaps =
     visuals === null ? [] : shotCoverageIssues(context.post, visualCopyOf(copy), visuals);
+  const alone = assembler === "noop" && isVideoPostType(context.post.type);
+  const firstClip = alone ? firstClipIssues(copy, context.post, visuals) : [];
   return {
     checks: [
       ...automatedCopyChecks(copy, context),
       ...(visuals === null ? [] : [automatedShotCheck(gaps)]),
+      ...(alone
+        ? [
+            {
+              name: FIRST_CLIP_CHECK,
+              passed: firstClip.length === 0,
+              detail: firstClip[0]?.message ?? null,
+            },
+          ]
+        : []),
     ],
     bannedWords: scanForBannedWords(copy, context.brand.bannedWords, {
       ignoreKeys: COPY_BANNED_SCAN_IGNORE,
     }),
     shotGaps: gaps,
     publishLimits: publishLimitIssues(copy, context.post),
+    firstClip,
   };
 }
 
 /** The gates' findings as QA issues for the specialist that fixes each. */
-function gateIssues({ bannedWords, shotGaps, publishLimits }: QaGates): QaIssue[] {
+function gateIssues({ bannedWords, shotGaps, publishLimits, firstClip }: QaGates): QaIssue[] {
   return [
     ...bannedWordIssues(bannedWords),
     ...publishLimits.map((issue) => ({
@@ -306,6 +331,25 @@ function gateIssues({ bannedWords, shotGaps, publishLimits }: QaGates): QaIssue[
       instruction:
         "Shorten the caption or drop hashtags until each platform's caption, with the hashtags appended, fits that platform.",
     })),
+    // The take follows the script: a short scene 0 is lengthened by the Copywriter, and a take
+    // rendered too short is rendered again by the Visual Director (both, when both are).
+    ...firstClip.map((issue) =>
+      issue.path === FIRST_TAKE_PATH
+        ? {
+            target: "VISUAL_DIRECTOR" as const,
+            field: issue.path,
+            problem: issue.message,
+            instruction:
+              "Render scene 0 again as a VIDEO clip at least that long (its durationSec), as long as the script's scene 0 runs now.",
+          }
+        : {
+            target: "COPYWRITER" as const,
+            field: issue.path,
+            problem: issue.message,
+            instruction:
+              "Lengthen scene 0 to at least that long, moving the later scenes' startSec and totalDurationSec with it; the hook still lands inside scene 0.",
+          },
+    ),
     ...shotGaps.map((gap) => ({
       target: "VISUAL_DIRECTOR" as const,
       field: gap.path || "shots",
@@ -328,7 +372,12 @@ async function runQa(deps: Deps, task: TaskWithContext): Promise<void> {
   }
   const visuals = await qaVisualsOf(deps, post.id);
   const variants = await qaVariantsOf(deps.prisma, post.id);
-  const { checks, ...gates } = automatedChecks(copy, { brand, post: postContext }, visuals);
+  const { checks, ...gates } = automatedChecks(
+    copy,
+    { brand, post: postContext },
+    visuals,
+    deps.videoAssembler.name,
+  );
   const input: ManagerQaInput = {
     brief,
     brand,
@@ -345,14 +394,15 @@ async function runQa(deps: Deps, task: TaskWithContext): Promise<void> {
   const revisionsUsed = await qaRevisionCount(deps.prisma, post.id);
   const canRevise = revisionsUsed < deps.config.MAX_QA_REVISIONS;
 
+  const issues = gateIssues(gates);
   if (qa.verdict === "revise" && canRevise) {
-    await reviseAfterQa(deps, task, qa, qa.issues);
+    await reviseAfterQa(deps, task, qa, withGateSpecialists(qa.issues, issues));
     return;
   }
-  const issues = gateIssues(gates);
   if (issues.length > 0) {
     // The gates: no approval round opens while the copy still breaks the banned-words list or a
-    // platform's publishing limits, or on takes that don't fill exactly the scenes or slides.
+    // platform's publishing limits (its caption, or a first clip too short to go out alone), or
+    // on takes that don't fill exactly the scenes or slides.
     if (canRevise) {
       await reviseAfterQa(deps, task, qa, issues);
       return;
@@ -364,14 +414,27 @@ async function runQa(deps: Deps, task: TaskWithContext): Promise<void> {
   await sendForApproval(deps, task, qa, client.id);
 }
 
-function gateReason({ bannedWords, publishLimits }: QaGates): string {
+/**
+ * QA's own issues, plus the gates' issues for any specialist QA left out: whatever QA words, the
+ * revision re-runs every specialist a gate needs (a take rendered too short goes back to the Visual
+ * Director even when QA only asked the Copywriter to lengthen the scene).
+ */
+function withGateSpecialists(
+  qaIssues: readonly QaIssue[],
+  gates: readonly QaIssue[],
+): QaIssue[] {
+  const named = new Set(qaIssues.map((issue) => issue.target));
+  return [...qaIssues, ...gates.filter((issue) => !named.has(issue.target))];
+}
+
+function gateReason({ bannedWords, publishLimits, firstClip }: QaGates): string {
   if (bannedWords.length > 0) return "BANNED_WORDS";
-  return publishLimits.length > 0 ? "PUBLISH_LIMITS" : "SHOTS_OUT_OF_STEP";
+  return publishLimits.length > 0 || firstClip.length > 0 ? "PUBLISH_LIMITS" : "SHOTS_OUT_OF_STEP";
 }
 
 /** Why QA can't send the post for approval, out of revisions. */
 function gateHandOff(ref: string, gates: QaGates): HandOff {
-  const { bannedWords, shotGaps: gaps, publishLimits } = gates;
+  const { bannedWords, shotGaps: gaps, publishLimits, firstClip } = gates;
   const reasons: string[] = [];
   if (bannedWords.length > 0) {
     const terms = [...new Set(bannedWords.map((hit) => hit.term))].join(", ");
@@ -379,6 +442,9 @@ function gateHandOff(ref: string, gates: QaGates): HandOff {
   }
   if (publishLimits.length > 0) {
     reasons.push(`a platform won't publish its caption (${publishLimits[0]!.message})`);
+  }
+  if (firstClip.length > 0) {
+    reasons.push(`a platform won't take its video (${firstClip[0]!.message})`);
   }
   if (gaps.length > 0) {
     reasons.push(`its takes don't match the copy's scenes or slides (${gaps[0]!.message})`);
@@ -388,6 +454,7 @@ function gateHandOff(ref: string, gates: QaGates): HandOff {
     issues: [
       ...bannedWords.map((hit) => ({ path: hit.path, message: `Banned term "${hit.term}"` })),
       ...publishLimits,
+      ...firstClip,
       ...gaps,
     ],
     message: `can't send ${ref} for approval: ${reasons.join(", and ")}.`,

@@ -46,8 +46,10 @@ import { refNumber } from "../orchestrator/progress";
 import { cancelScheduledForPost } from "../orchestrator/publishing";
 import { shotGaps } from "../orchestrator/takes";
 import { UNFINISHED_STATUSES } from "../orchestrator/tasks";
+import { holdApprovalForReCut } from "../orchestrator/variant-approval";
 import { CURRENT_FRAME_WHERE, frameOrder, frameWordsChanged } from "../orchestrator/variant-frames";
-import { reAdaptForPost } from "../orchestrator/variants";
+import { refreshVariantText, videoTimingChanged } from "../orchestrator/variant-plan";
+import { requestReAdapt } from "../orchestrator/variants";
 import type { ServiceUser } from "./actor";
 
 /*
@@ -396,10 +398,15 @@ function editRejection(
  * BannedWordsErrorDetails) or the copy breaks the Copywriter contract for this post (details
  * CopyRuleErrorDetails); both are reported at once when both apply. An edit after approval
  * reopens it: the approved (or pending) request is cancelled and a new round opens with a fresh
- * contentHash; any scheduled PublishJob is cancelled with it. An edit that adds or drops a scene
+ * contentHash, over variants whose captions and hashtags already follow the edit; any scheduled
+ * PublishJob is cancelled with it. An edit that adds or drops a scene
  * or slide leaves the post's takes out of step with its copy (one per scene or slide), so instead
  * of a round opening on them the post goes back through the Visual Director and QA
  * (routeVisualRevision, CHANGES_REQUESTED); CONFLICT for such an edit on a post outside any plan.
+ * Likewise an edit that changes the words its platform frames carry (or retimes the scenes of a
+ * video assembled to them) goes back through the Adapter and QA (routeLayoutRevision); outside
+ * any plan its approval is held instead, with no round, until the re-cut job it queues has cut
+ * the frames again (variants.ts reAdaptForPost).
  * CONFLICT unless the post is PostDto.editable (whyNotEditable): while an agent is still owed the
  * post (a change request's revision included), once it is published, or when its campaign is
  * archived. NOT_FOUND when missing.
@@ -427,8 +434,8 @@ export async function editCopy(
   const now = deps.clock.now();
   const events = new EventBatch();
   const context = { campaignId: post.campaignId, clientId: post.clientId };
-  // A post outside any plan has no revision chain to re-cut its frames; they are re-adapted after.
-  let reAdapt = false;
+  // A post outside any plan has no revision chain to re-cut its frames: a re-cut job follows.
+  let reCutToken: string | null = null;
   const revisedGraphId = await deps.prisma.$transaction(async (tx) => {
     // Campaign, rounds, then the post: the order every other writer locks them in (locks.ts).
     await shareLockCampaign(tx, post.campaignId);
@@ -462,7 +469,10 @@ export async function editCopy(
       return graphId;
     }
 
-    if (await frameWordsChanged(tx, { id: postId, copy: current.copy }, patch.copy)) {
+    if (
+      (await frameWordsChanged(tx, { id: postId, copy: current.copy }, patch.copy)) ||
+      (await videoTimingChanged(tx, postId, patch.copy))
+    ) {
       const graphId = await plannedGraphOf(tx, postId);
       if (graphId) {
         const revision = await routeLayoutRevision(tx, {
@@ -478,9 +488,18 @@ export async function editCopy(
         postUpdated(events, updated);
         return graphId;
       }
-      reAdapt = true;
+      // Outside any plan the frames are cut again by a re-cut job: no round covers the old ones
+      // meanwhile, and the re-cut opens the next once the new frames are ready.
+      await refreshVariantText(tx, postId, patch.copy);
+      const updated = await tx.post.update({ where: { id: postId }, data: edit });
+      await holdApprovalForReCut(tx, deps, postId, "copyEdited", events);
+      reCutToken = `edit${updated.humanEditCount}`;
+      return null;
     }
 
+    // No adapt task follows this edit, so the variants take its caption and hashtags now: the
+    // round opened below hashes, and the variant tabs show, the text that goes out.
+    await refreshVariantText(tx, postId, patch.copy);
     const cancelled = await cancelOpenRounds(tx, postId, now);
     let updated = await tx.post.update({ where: { id: postId }, data: edit });
     if (cancelled.length > 0) {
@@ -503,10 +522,6 @@ export async function editCopy(
       advance(deps, revisedGraphId),
     );
   }
-  if (reAdapt) {
-    await afterCommit(deps, "re-adapting an edited post", () =>
-      reAdaptForPost(deps, postId, "copyEdited"),
-    );
-  }
+  if (reCutToken) await requestReAdapt(deps, postId, "copyEdited", reCutToken);
   return getPost(deps, user, postId);
 }

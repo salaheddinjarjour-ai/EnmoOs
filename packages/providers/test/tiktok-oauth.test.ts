@@ -11,8 +11,8 @@ import {
 /*
  * TikTokOAuthProvider's token calls against a scripted fetch (DESIGN §F "TikTok OAuth"): the code
  * and refresh grants go form-encoded to /v2/oauth/token/ (the PKCE verifier with the code), the
- * lifetimes come back as absolute expiries, /v2/user/info/ names the one creator the consent was
- * for, and TikTok's refusals become OAuthErrors that never repeat a secret.
+ * lifetimes come back as absolute expiries, /v2/user/info/ and creator_info name the one creator
+ * the consent was for, and TikTok's refusals become OAuthErrors that never repeat a secret.
  */
 
 const NOW = new Date("2027-03-01T06:00:00.000Z");
@@ -77,6 +77,10 @@ const TOKEN_BODY = {
 
 const user = (fields: Record<string, string>) => ({
   body: { data: { user: fields }, error: { code: "ok", message: "", log_id: "l" } },
+});
+
+const creator = (fields: Record<string, unknown>) => ({
+  body: { data: fields, error: { code: "ok", message: "", log_id: "l" } },
 });
 
 async function rejection(promise: Promise<unknown>): Promise<OAuthError> {
@@ -169,15 +173,15 @@ describe("TikTokOAuthProvider.listAccounts", () => {
     scopes: ["user.info.basic", "video.publish"],
   };
 
-  it("names the one creator the consent was for, by open_id and username", async () => {
+  it("names the one creator the consent was for: open_id from user info, username from creator_info", async () => {
     const http = scripted(
       user({
         open_id: "open-1",
         union_id: "union-1",
         avatar_url: "https://p16.tiktokcdn.com/a.jpg",
         display_name: "Qahwa Co",
-        username: "qahwa.co",
       }),
+      creator({ creator_username: "qahwa.co", creator_nickname: "Qahwa Co" }),
     );
     expect(await provider(http.fetch).listAccounts(tokens)).toEqual([
       {
@@ -189,23 +193,39 @@ describe("TikTokOAuthProvider.listAccounts", () => {
         meta: { openId: "open-1", username: "qahwa.co", unionId: "union-1", source: "oauth" },
       },
     ]);
-    const [call] = http.sent;
-    expect(call!.method).toBe("GET");
-    expect(call!.url.pathname).toBe("/v2/user/info/");
-    expect(call!.url.searchParams.get("fields")).toBe(
-      "open_id,union_id,avatar_url,display_name,username",
+    const [info, name] = http.sent;
+    expect(info!.method).toBe("GET");
+    expect(info!.url.pathname).toBe("/v2/user/info/");
+    // Only user.info.basic fields: `username` needs user.info.profile, which isn't asked for, and
+    // TikTok refuses the whole call for a field outside the token's scopes.
+    expect(info!.url.searchParams.get("fields")).toBe("open_id,union_id,avatar_url,display_name");
+    expect(info!.headers.authorization).toBe("Bearer act.new");
+    expect(`${name!.method} ${name!.url.pathname}`).toBe(
+      "POST /v2/post/publish/creator_info/query/",
     );
-    expect(call!.headers.authorization).toBe("Bearer act.new");
+    expect(name!.headers.authorization).toBe("Bearer act.new");
   });
 
-  it("falls back to the display name when TikTok leaves the username out", async () => {
-    const http = scripted(user({ open_id: "open-2", display_name: "Qahwa Events" }));
-    const [account] = await provider(http.fetch).listAccounts(tokens);
+  it("falls back to the display name when creator_info can't name the creator", async () => {
+    const declined = scripted(user({ open_id: "open-2", display_name: "Qahwa Events" }), {
+      status: 401,
+      body: {
+        data: {},
+        error: { code: "scope_not_authorized", message: "no video.publish", log_id: "l" },
+      },
+    });
+    const [account] = await provider(declined.fetch).listAccounts(tokens);
     expect(account).toMatchObject({
       handle: "Qahwa Events",
       meta: { openId: "open-2", source: "oauth" },
     });
     expect(account!.meta.username).toBeUndefined();
+
+    const down = scripted(user({ open_id: "open-3" }), { error: new TypeError("socket hang up") });
+    expect((await provider(down.fetch).listAccounts(tokens))[0]).toMatchObject({
+      handle: "open-3",
+      displayName: null,
+    });
   });
 
   it("reports a refused token as API_ERROR", async () => {

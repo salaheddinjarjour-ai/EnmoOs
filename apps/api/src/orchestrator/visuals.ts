@@ -452,6 +452,8 @@ export async function qaVisualsOf(deps: Deps, postId: string): Promise<QaVisual[
         shotId: take.shotId,
         sceneIndex: take.sceneIndex,
         slideIndex: params.shot?.slideIndex ?? null,
+        kind: take.kind,
+        durationSec: take.kind === "VIDEO" && take.durationSec ? take.durationSec : null,
         prompt: take.prompt,
         url: take.url,
         reviewScore: takeReview(take)?.score ?? null,

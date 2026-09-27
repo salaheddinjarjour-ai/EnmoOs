@@ -197,22 +197,29 @@ describe("preparePayload", () => {
     );
   });
 
-  it("publishes a reel's first scene at the script's length, whatever the clip runs", () => {
+  it("publishes a reel's first scene at the length that clip runs, never the script's", () => {
     const second = take({ kind: "VIDEO", sceneIndex: 1, durationSec: 12.5 });
     const first = take({
       kind: "VIDEO",
       sceneIndex: 0,
-      durationSec: 2.5,
+      durationSec: 3.5,
       posterUrl: "clients/c1/poster.png",
     });
     const prepared = preparePayload({ ...base, postType: "REEL", takes: [second, first] });
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) return;
     expect(prepared.payload.media).toEqual([
-      expect.objectContaining({ kind: "VIDEO", url: first.url, durationSec: 15 }),
+      expect.objectContaining({ kind: "VIDEO", url: first.url, durationSec: 3.5 }),
     ]);
     // A relative stored URL is made absolute against PUBLIC_ASSET_BASE_URL.
     expect(prepared.payload.coverUrl).toBe("https://api.enmo.test/files/clients/c1/poster.png");
+
+    // Only that clip goes out: under Instagram's 3s it is refused, however long the script runs.
+    const short = take({ kind: "VIDEO", sceneIndex: 0, durationSec: 2.5 });
+    const refused = preparePayload({ ...base, postType: "REEL", takes: [second, short] });
+    expect(refused.ok || describeIssues(refused.issues)).toBe(
+      "A reel's video must run 3–900s, not 2.5s",
+    );
   });
 
   it("publishes a carousel's slides in slide order", () => {
@@ -319,7 +326,7 @@ describe("preparePayload with the Adapter's frames", () => {
     const first = take({
       kind: "VIDEO",
       sceneIndex: 0,
-      durationSec: 2.5,
+      durationSec: 4,
       mimeType: "video/mp4",
       posterUrl: "clients/c1/poster.jpg",
     });
@@ -333,9 +340,10 @@ describe("preparePayload with the Adapter's frames", () => {
       url: first.url,
       posterKey: "clients/c1/poster.jpg",
       posterUrl: "clients/c1/poster.jpg",
-      durationSec: 2.5,
+      durationSec: 4,
       overlaysBurned: false,
       clipAssetIds: [first.id, second.id],
+      clipDurationsSec: null,
     };
     const reel = {
       ...base,
@@ -345,7 +353,8 @@ describe("preparePayload with the Adapter's frames", () => {
       frames,
     };
 
-    it("publishes its assembled video at the script's length, its poster as the cover", () => {
+    it("publishes its assembled video at the length it runs, its poster as the cover", () => {
+      // The NoopAssembler's video is the first clip alone: its own 4s, not the script's 15s.
       const prepared = preparePayload({ ...reel, video: noop });
       expect(prepared.ok).toBe(true);
       if (!prepared.ok) return;
@@ -355,7 +364,7 @@ describe("preparePayload with the Adapter's frames", () => {
           url: first.url,
           width: 1080,
           height: 1920,
-          durationSec: 15,
+          durationSec: 4,
           mimeType: "video/mp4",
         },
       ]);
@@ -370,13 +379,30 @@ describe("preparePayload with the Adapter's frames", () => {
           url: "https://files.enmo.test/clients/c1/videos/variant_1-v1.mp4",
           durationSec: 15,
           overlaysBurned: true,
+          clipDurationsSec: [4, 11],
         },
       });
       expect(assembled.ok && assembled.payload.media[0]).toMatchObject({
         kind: "VIDEO",
         url: "https://files.enmo.test/clients/c1/videos/variant_1-v1.mp4",
+        durationSec: 15,
         mimeType: "video/mp4",
       });
+    });
+
+    it("refuses a first clip too short to go out alone, and hands TikTok the clip's own length", () => {
+      const short = preparePayload({ ...reel, video: { ...noop, durationSec: 2 } });
+      expect(short.ok || describeIssues(short.issues)).toBe(
+        "A reel's video must run 3–900s, not 2s",
+      );
+      const tiktok = preparePayload({
+        ...reel,
+        platform: "TIKTOK",
+        postType: "TIKTOK",
+        video: noop,
+      });
+      // What creator_info's max_video_post_duration_sec is held against (tiktok-post.ts).
+      expect(tiktok.ok && tiktok.payload.media[0]!.durationSec).toBe(4);
     });
 
     it("waits for its video, and refuses one assembled from other takes", () => {

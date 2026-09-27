@@ -57,6 +57,7 @@ import {
 import { describeIssues } from "./payload";
 import { ensureRenditions, type Rendition } from "./renditions";
 import { UNSCHEDULED_ATTENTION_PREFIXES } from "./schedule";
+import { renewTikTokToken, type TikTokRenewal } from "./tiktok-tokens";
 
 /*
  * Publishing one job (DESIGN §F "Publishing safety", "Meta", "Dry-run"):
@@ -117,9 +118,10 @@ async function saveContainer(
 }
 
 /**
- * A PublishError decides the job's fate (AUTH also marks the account); anything else is an
- * infrastructure error BullMQ retries, and its last attempt fails the job. `firstAttempt` began
- * the chain of automatic retries this attempt belongs to.
+ * A PublishError decides the job's fate (AUTH also marks the account, unless a refresh renews its
+ * token); anything else is an infrastructure error BullMQ retries, and its last attempt fails the
+ * job. `firstAttempt` began the chain of automatic retries this attempt belongs to. A container
+ * the platform gave up on for good is forgotten with the failure, so a retry starts over.
  */
 async function handleFailure(
   deps: Deps,
@@ -131,17 +133,25 @@ async function handleFailure(
 ): Promise<PublishStepResult> {
   if (error instanceof PublishError) {
     const message = describeError(error, platform);
+    const clearContainer = error.containerSpent;
+    const tries = ref.attempt - firstAttempt + 1;
+    const triesLeft = tries < deps.config.PUBLISH_MAX_ATTEMPTS;
     if (error.code === "AUTH") {
-      await failJob(deps, ref, message, { accountStatus: "EXPIRED" });
+      const renewal = await renewRefusedToken(deps, ref, platform);
+      if (renewable(renewal) && !clearContainer && triesLeft) {
+        const note = `${message} (${RENEWAL_NOTE[renewal]})`;
+        await retryLater(deps, ref, note, publishRetryDelayMs(deps.config, tries), firstAttempt);
+        return "retrying";
+      }
+      await failForRefusedToken(deps, ref, message, renewal, clearContainer);
       return "failed";
     }
-    const tries = ref.attempt - firstAttempt + 1;
-    if (error.retryable && tries < deps.config.PUBLISH_MAX_ATTEMPTS) {
+    if (error.retryable && triesLeft) {
       await retryLater(deps, ref, message, publishRetryDelayMs(deps.config, tries), firstAttempt);
       return "retrying";
     }
     const final = error.retryable ? `${message} (gave up after ${tries} attempts)` : message;
-    await failJob(deps, ref, final);
+    await failJob(deps, ref, final, { clearContainer });
     return "failed";
   }
   if (run.isLast) {
@@ -149,6 +159,97 @@ async function handleFailure(
     await failJob(deps, ref, `publishing stopped on an unexpected error: ${reason}`);
   }
   throw error;
+}
+
+/*
+ * A token the platform refused (PublishError AUTH). A TikTok access token lasts 24 hours and the
+ * 365-day refresh token renews it (DESIGN §F "TikTok"), so a refusal gets one renewal first: renewed,
+ * or TikTok out of reach for the refresh too, the job keeps going and the account stays ACTIVE.
+ * Only a refresh TikTok refuses, or a refresh token that lapsed, expires the account (the renewal
+ * marks it, with its alert). Any other account is marked EXPIRED at once, as is a TikTok token
+ * refused again after every retry despite its renewals.
+ */
+
+type RenewedRefusal = Extract<TikTokRenewal, "refreshed" | "unreachable">;
+
+function renewable(renewal: TikTokRenewal): renewal is RenewedRefusal {
+  return renewal === "refreshed" || renewal === "unreachable";
+}
+
+const RENEWAL_NOTE: Readonly<Record<RenewedRefusal, string>> = {
+  refreshed: "its token was renewed; trying again",
+  unreachable: "TikTok couldn't renew its token yet; trying again",
+};
+
+async function renewRefusedToken(
+  deps: Deps,
+  ref: AttemptRef,
+  platform: Platform,
+): Promise<TikTokRenewal> {
+  if (platform !== "TIKTOK") return "untouched";
+  const job = await deps.prisma.publishJob.findUnique({
+    where: { id: ref.jobId },
+    select: { socialAccountId: true },
+  });
+  if (!job?.socialAccountId) return "untouched";
+  try {
+    return await renewTikTokToken(deps, job.socialAccountId, { force: true });
+  } catch (error) {
+    deps.logger.warn(
+      { err: error, publishJobId: ref.jobId },
+      "could not renew a refused TikTok token; leaving the account as it is",
+    );
+    return "unreachable";
+  }
+}
+
+/** Fails the job; the account is marked EXPIRED unless its renewal settled what it is. */
+async function failForRefusedToken(
+  deps: Deps,
+  ref: AttemptRef,
+  message: string,
+  renewal: TikTokRenewal,
+  clearContainer: boolean,
+): Promise<boolean> {
+  const expired = renewal === "untouched" || (renewal === "refreshed" && !clearContainer);
+  return failJob(deps, ref, message, {
+    clearContainer,
+    ...(expired ? { accountStatus: "EXPIRED" as const } : {}),
+  });
+}
+
+/**
+ * Before a live TikTok job's attempt: its account's access token is renewed when due (within 2
+ * hours of expiry, or lapsed), so a missed tick.tokens never sends a lapsed token, and the guard
+ * rarely has to hold the job back. Best effort: the guard decides with whatever is stored.
+ */
+async function renewBeforePublishing(deps: Deps, data: PublishRunJob): Promise<void> {
+  if (!publishesLive(deps, "TIKTOK")) return;
+  const job = await deps.prisma.publishJob.findUnique({
+    where: { id: data.publishJobId },
+    select: {
+      status: true,
+      attempts: true,
+      platform: true,
+      dryRun: true,
+      socialAccountId: true,
+      variant: { select: { post: { select: { clientId: true } } } },
+    },
+  });
+  if (!job || job.platform !== "TIKTOK" || !onThisAttempt(job, data.attempt)) return;
+  if (job.status === "PUBLISHING" && job.dryRun) return;
+  const accountId =
+    job.socialAccountId ??
+    (await publishingAccountOf(deps.prisma, job.variant.post.clientId, "TIKTOK"))?.id;
+  if (!accountId) return;
+  try {
+    await renewTikTokToken(deps, accountId, { force: false });
+  } catch (error) {
+    deps.logger.warn(
+      { err: error, publishJobId: data.publishJobId },
+      "could not renew a TikTok token before publishing",
+    );
+  }
 }
 
 /** Published → recorded; still processing → the first (or next) publish.poll. */
@@ -174,6 +275,8 @@ async function settle(
 type Claim =
   | { kind: "stale" }
   | { kind: "settled"; revisedGraph: string | null }
+  /** The guard held the job back for now (GuardFailure.retryLater): the attempt is retried. */
+  | { kind: "deferred"; ref: AttemptRef; message: string }
   | {
       kind: "claimed";
       job: PublishJobWithContext;
@@ -261,6 +364,9 @@ async function claim(deps: Deps, data: PublishRunJob): Promise<Claim> {
       job: mode,
       now: deps.clock.now(),
     });
+    if (!guard.ok && guard.failure.retryLater) {
+      return { kind: "deferred", ref, message: guard.failure.message };
+    }
     if (!guard.ok) {
       // The refused job keeps the mode it was to go out in: a live one failed, nothing simulated.
       if (mode.dryRun !== job.dryRun || mode.socialAccountId !== job.socialAccountId) {
@@ -294,6 +400,28 @@ async function claim(deps: Deps, data: PublishRunJob): Promise<Claim> {
   });
   await events.publish(deps);
   return result;
+}
+
+/**
+ * The guard held the job back until its token is renewed: the attempt counts, and publish.run
+ * comes back after the retry delay in the same chain of retries. Out of attempts, the job FAILS
+ * with the account left ACTIVE: nothing about it is known to be wrong, and tick.tokens renews it.
+ */
+async function deferAttempt(
+  deps: Deps,
+  data: PublishRunJob,
+  ref: AttemptRef,
+  message: string,
+): Promise<PublishStepResult> {
+  const firstAttempt = data.firstAttempt ?? data.attempt;
+  const tries = data.attempt - firstAttempt + 1;
+  if (tries < deps.config.PUBLISH_MAX_ATTEMPTS) {
+    const delayMs = publishRetryDelayMs(deps.config, tries);
+    await retryLater(deps, ref, `${message}; trying again shortly`, delayMs, firstAttempt);
+    return "retrying";
+  }
+  await failJob(deps, ref, `${message} (gave up after ${tries} attempts)`);
+  return "failed";
 }
 
 /** The job is live, but its platform's publisher no longer is: nothing may fake the rest. */
@@ -352,8 +480,10 @@ export async function runPublish(
   data: PublishRunJob,
   run: RunAttempt,
 ): Promise<PublishStepResult> {
+  await renewBeforePublishing(deps, data);
   const claimed = await claimOrFail(deps, data, run);
   if (claimed.kind === "stale") return "stale";
+  if (claimed.kind === "deferred") return deferAttempt(deps, data, claimed.ref, claimed.message);
   if (claimed.kind === "settled") {
     const graphId = claimed.revisedGraph;
     if (graphId) {
@@ -439,10 +569,18 @@ export async function pollPublish(
   try {
     outcome = await publisher.poll(job.containerId, account, prepared.payload);
   } catch (error) {
-    // A transient error while checking just means another look later.
-    if (!(error instanceof PublishError && error.retryable)) {
+    const stillThere = error instanceof PublishError && !error.containerSpent;
+    if (stillThere && error.code === "AUTH") {
+      // A 24-hour TikTok token lapsing while the post processes: once renewed, the next look uses it.
+      const renewal = await renewRefusedToken(deps, ref, job.platform);
+      if (!renewable(renewal)) {
+        await failForRefusedToken(deps, ref, describeError(error, job.platform), renewal, false);
+        return "failed";
+      }
+    } else if (!(stillThere && error.retryable)) {
       return handleFailure(deps, ref, job.platform, error, run);
     }
+    // A transient error while checking just means another look later.
     outcome = { status: "processing", containerId: job.containerId };
   }
   if (outcome.status === "processing" && data.poll >= publishPollMaxPolls(deps.config)) {

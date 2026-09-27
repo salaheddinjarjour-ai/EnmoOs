@@ -140,6 +140,7 @@ describe("the approval hash", () => {
       durationSec: 4,
       overlaysBurned: false,
       clipAssetIds: [master.id],
+      clipDurationsSec: null,
     };
     await testDb().postVariant.update({ where: { id: variant.id }, data: { overlay: { video } } });
     expect(await currentContentHash(testDb(), post.id)).not.toBe(withoutVideo);
@@ -311,6 +312,7 @@ describe("reads", () => {
       durationSec: 4,
       overlaysBurned: false,
       clipAssetIds: [master.id],
+      clipDurationsSec: null,
     };
     await testDb().postVariant.update({
       where: { id: variants.TIKTOK!.id },

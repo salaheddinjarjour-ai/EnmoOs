@@ -1,22 +1,29 @@
 import { Prisma } from "@enmo/db";
+import { PostVariantOverlay } from "@enmo/shared";
 import type { Deps } from "../deps";
 import {
   JOB,
   enqueueAdaptRender,
+  enqueueVariantReAdapt,
   enqueueVideoAssemble,
   jobIds,
   type RequeueToken,
 } from "../jobs/queues";
+import { afterCommit } from "./after-commit";
+import { EventBatch } from "./events";
 import { FROZEN_POST_STATUSES } from "./post-status";
+import { openReCutApproval } from "./variant-approval";
 import { completeAdaptIfReady, frameTaskId, handOffFailedFrame } from "./variant-completion";
 import { CURRENT_FRAME_WHERE, frameOrder, isVideoPostType } from "./variant-frames";
-import { assembledFromFrames } from "./variant-plan";
+import { assembledFromFrames, variantsInStep, variantsReady } from "./variant-plan";
 
 /*
  * tick.sweeper's part of the Adapter's loop (DESIGN §D "Sweeper"). A frame's render and a video
  * variant's assembly are queued after the commit that made them due, so Redis losing data or an
  * enqueue failing leaves them without a job; one that has had none for ADAPT_STALE_AFTER_MS gets it
- * again. A WAITING adapt task whose completion or hand-off was lost is moved on.
+ * again, unless its assembly already gave up on those frames for good (PostVariantOverlay
+ * .videoFailure). A WAITING adapt task whose completion or hand-off was lost is moved on. So is a
+ * re-cut outside any plan whose job or round opening was lost (driveStaleReCuts).
  */
 
 /** A frame or video whose job hasn't shown up for this long may have lost it. */
@@ -36,6 +43,11 @@ const REDRIVE_LIMIT = 500;
 interface LiveJobs {
   frames: Set<string>;
   videos: Set<string>;
+}
+
+function videoFailureOf(variant: { overlay: Prisma.JsonValue | null }) {
+  const parsed = PostVariantOverlay.safeParse(variant.overlay ?? {});
+  return parsed.success ? parsed.data.videoFailure : null;
 }
 
 /** adapt.render and video.assemble jobs that will still run, by their job ids without requeue. */
@@ -138,6 +150,8 @@ export async function driveStaleAdapts(deps: Deps): Promise<number> {
     if (current.some((frame) => frame.updatedAt >= cutoff)) continue;
     if (assembledFromFrames(variant, current)) continue;
     const data = { variantId: variant.id, version: current[0]!.version };
+    // Its assembly gave up for good on these frames (and said so once): only a re-cut retries it.
+    if (videoFailureOf(variant)?.version === data.version) continue;
     live ??= await liveMediaJobs(deps);
     if (live.videos.has(jobIds.videoAssemble(data))) continue;
     try {
@@ -164,6 +178,84 @@ export async function driveStaleAdapts(deps: Deps): Promise<number> {
       },
     });
     if (failed && (await handOffFailedFrame(deps, failed))) driven += 1;
+  }
+  return driven;
+}
+
+/** Re-cut jobs that will still run, by the post they are for. */
+async function liveReCuts(deps: Deps): Promise<Set<string>> {
+  const live = new Set<string>();
+  const jobs = await deps.queues.queue("agents").getJobs([...LIVE_JOB_STATES]);
+  for (const job of jobs) {
+    const data = job?.data as Record<string, unknown> | undefined;
+    if (job?.name === JOB.variantReAdapt && typeof data?.postId === "string") {
+      live.add(data.postId);
+    }
+  }
+  return live;
+}
+
+/**
+ * A post outside any plan that waits on approval without a round is owed a re-cut
+ * (variant-approval.ts): the change that made its frames stale held its approval and queued the
+ * re-cut after it committed, which a crash or a lost enqueue can drop, as it can the round the last
+ * frame or video opens. Once such a post has been quiet for ADAPT_STALE_AFTER_MS, with no re-cut
+ * job live and no frame still rendering (driveStaleAdapts' part): variants in step with the post
+ * and ready get their round opened, and variants out of step get their re-cut queued again. A
+ * re-cut that gave up (a frame that won't render, a video that won't assemble) is left to people,
+ * who were alerted once. Returns how many posts it moved on.
+ */
+export async function driveStaleReCuts(deps: Deps): Promise<number> {
+  const now = deps.clock.now();
+  const cutoff = new Date(now.getTime() - ADAPT_STALE_AFTER_MS);
+  const requeue: RequeueToken = `drive-${now.getTime().toString(36)}`;
+  const posts = await deps.prisma.post.findMany({
+    where: {
+      status: "PENDING_APPROVAL",
+      updatedAt: { lt: cutoff },
+      campaign: { status: { not: "ARCHIVED" } },
+      tasks: { none: {} },
+      assets: { some: CURRENT_FRAME_WHERE },
+      approvalRequests: { none: { status: { in: ["PENDING", "APPROVED"] } } },
+    },
+    select: {
+      id: true,
+      copy: true,
+      assets: { where: CURRENT_FRAME_WHERE, select: { status: true, updatedAt: true } },
+    },
+    orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+    take: REDRIVE_LIMIT,
+  });
+  let live: Set<string> | null = null;
+  let driven = 0;
+  for (const post of posts) {
+    const inFlight = post.assets.some(
+      (frame) =>
+        frame.updatedAt >= cutoff || frame.status === "QUEUED" || frame.status === "RENDERING",
+    );
+    if (inFlight) continue;
+    live ??= await liveReCuts(deps);
+    if (live.has(post.id)) continue;
+    try {
+      if (!(await variantsInStep(deps.prisma, post))) {
+        await enqueueVariantReAdapt(
+          deps.queues,
+          { postId: post.id, reason: "outOfStep" },
+          { token: requeue },
+        );
+        driven += 1;
+        continue;
+      }
+      if (!(await variantsReady(deps.prisma, post.id))) continue;
+      const events = new EventBatch();
+      const opened = await deps.prisma.$transaction((tx) =>
+        openReCutApproval(tx, deps, post.id, events),
+      );
+      await afterCommit(deps, "announcing a re-cut post's round", () => events.publish(deps));
+      if (opened) driven += 1;
+    } catch (error) {
+      deps.logger.warn({ err: error, postId: post.id }, "could not move a stale re-cut on");
+    }
   }
   return driven;
 }

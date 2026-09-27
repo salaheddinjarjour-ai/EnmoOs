@@ -15,52 +15,26 @@ import { postUpdated } from "./post-status";
 import { reportProgress } from "./progress";
 import { assetUpdated } from "./takes";
 import { loadTask, type TaskWithContext } from "./tasks";
+import { openReCutApproval } from "./variant-approval";
 import { CURRENT_FRAME_WHERE, frameOrder, isVideoPostType } from "./variant-frames";
-import { assembledFromFrames } from "./variant-plan";
+import { assembledFromFrames, variantsReady } from "./variant-plan";
+
+export { variantsReady } from "./variant-plan";
 
 /*
  * How an adapt task's frames and videos settle (DESIGN §D "task.run"): the task waits (WAITING)
  * until every variant it cut can publish (variantsReady), then SUCCEEDS and the graph advances, as
  * take-completion.ts does for the Visual Director. A video variant's video is queued once its
- * frames are all rendered. A frame that won't render, or a video that won't assemble, hands the
- * task to people (ESCALATED; outside any plan, an alert).
+ * frames are all rendered. Outside any plan (a re-cut, variants.ts reAdaptForPost) no task waits:
+ * the frame or video that makes the post's variants ready opens its approval round instead
+ * (variant-approval.ts). A frame that won't render, or a video that won't assemble, hands the
+ * task to people (ESCALATED; outside any plan, an alert, and no round opens on it).
  */
 
 type Db = DbClient | DbTransaction;
 
 /** How a video.assemble ended for a variant. */
 export type AssemblyOutcome = { ok: true } | { ok: false; reason: string };
-
-/**
- * Whether every variant of the post that the Adapter cut can publish: each has current frames, all
- * READY, and a video variant (REEL, TIKTOK) has its video assembled from exactly those frames'
- * masters. A post without cut variants is trivially ready.
- */
-export async function variantsReady(db: Db, postId: string): Promise<boolean> {
-  const post = await db.post.findUnique({
-    where: { id: postId },
-    select: {
-      type: true,
-      variants: {
-        select: {
-          id: true,
-          overlay: true,
-          frames: {
-            where: CURRENT_FRAME_WHERE,
-            orderBy: frameOrder(),
-            select: { status: true, parentAssetId: true },
-          },
-        },
-      },
-    },
-  });
-  if (!post) return false;
-  return post.variants.every((variant) => {
-    if (variant.frames.length === 0) return true;
-    if (!variant.frames.every((frame) => frame.status === "READY")) return false;
-    return !isVideoPostType(post.type) || assembledFromFrames(variant, variant.frames);
-  });
-}
 
 /** The adapt task a frame belongs to (VariantFrameParams.taskId); null outside any plan. */
 export function frameTaskId(frame: Pick<Asset, "params">): string | null {
@@ -125,9 +99,13 @@ export async function onFrameRendered(deps: Deps, assetId: string): Promise<void
   }
   const taskId = frameTaskId(frame);
   if (taskId) await completeAdaptIfReady(deps, taskId);
+  else if (frame.postId) await openApprovalOnceReCut(deps, frame.postId);
 }
 
-/** video.assemble stored a variant's video (post.updated tells the web), or gave up on it. */
+/**
+ * video.assemble stored a variant's video (post.updated tells the web; the adapt task may complete,
+ * or outside any plan the post's round may open), or gave up on it.
+ */
 export async function onVariantAssembled(
   deps: Deps,
   variantId: string,
@@ -150,6 +128,7 @@ export async function onVariantAssembled(
       postUpdated(new EventBatch(), variant.post).publish(deps),
     );
     if (taskId) await completeAdaptIfReady(deps, taskId);
+    else await openApprovalOnceReCut(deps, variant.post.id);
     return;
   }
   const what = `the ${PLATFORM_LABEL[variant.platform]} video of ${variant.post.ref}`;
@@ -166,6 +145,17 @@ export async function onVariantAssembled(
     clientId: variant.post.clientId,
     campaignId: variant.post.campaignId,
   });
+}
+
+/**
+ * A post re-cut outside any plan waits on approval without a round until its variants can all
+ * publish: the frame or video that completes them opens it (checked again under the locks).
+ */
+async function openApprovalOnceReCut(deps: Deps, postId: string): Promise<void> {
+  if (!(await variantsReady(deps.prisma, postId))) return;
+  const events = new EventBatch();
+  await deps.prisma.$transaction((tx) => openReCutApproval(tx, deps, postId, events));
+  await events.publish(deps);
 }
 
 /* ─── frames that won't render ───────────────────────────────────────────────────────────────── */

@@ -8,7 +8,12 @@ import {
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const COPYWRITER_PROMPT_VERSION = "copywriter.write.v3";
+export const COPYWRITER_PROMPT_VERSION = "copywriter.write.v4";
+
+/** Scene 0 may go out alone as the whole video (no ffmpeg): no platform takes a shorter one. */
+const FIRST_SCENE_MIN_SEC = Math.max(
+  ...Object.values(PLATFORM_LIMITS).map((limits) => limits.videoMinSec),
+);
 
 export const COPYWRITER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -28,6 +33,7 @@ Write the complete copy for the post described in the request, in the brand's vo
 - REEL and TIKTOK: "script" is required; "slides" and "onScreenText" are null.
   - scenes are indexed from 0 and contiguous: scene 0 starts at 0s, each next scene starts exactly where the previous one ends, and the durations add up to totalDurationSec (±${COPY_LIMITS.durationToleranceSec}s).
   - hookTimestampSec is when the hook lands: within ${COPY_LIMITS.hookMaxSec}s (or by post.targetHookSec when it's set, whichever is earlier) and inside scene 0. hookText is that line.
+  - scene 0 runs at least ${FIRST_SCENE_MIN_SEC}s: where the scenes can't be joined into one video, its clip goes out alone, and no platform takes a shorter video.
   - totalDurationSec ≤ ${COPY_LIMITS.scriptMaxSec}s; 15 to 45 seconds usually works best.
   - at most ${COPY_LIMITS.scenesMax} scenes: the Visual Director gives every scene its own shot, so a beat that shares a visual with the one before belongs in the same scene.
   - voiceover is what's spoken; overlayText is the short on-screen text (a few words); visualNote directs the Visual Director and is never shown to the audience.

@@ -353,6 +353,27 @@ describe("HiggsfieldProvider.status", () => {
     });
   });
 
+  it("never hands on an output that isn't https, so nothing internal is fetched into Storage", async () => {
+    for (const url of [
+      "http://169.254.169.254/latest/meta-data/iam",
+      "http://cdn.higgsfield.ai/out/a.png",
+      "file:///etc/passwd",
+    ]) {
+      expect(await statusOf({ status: "completed", images: [{ url }] })).toEqual({
+        state: "failed",
+        error: `Higgsfield answered with an output that isn't an https URL: ${url}`,
+      });
+    }
+    // A plain-http stand-in (the tests' fake) serves its outputs from its own origin only.
+    const local = "http://127.0.0.1:4010";
+    const stand = (url: string) =>
+      provider(() => json({ status: "completed", images: [{ url }] }), {
+        baseUrl: local,
+      }).higgsfield.status("r");
+    expect(await stand(`${local}/cdn/a.png`)).toMatchObject({ state: "succeeded" });
+    expect(await stand("http://10.0.0.7/admin.png")).toMatchObject({ state: "failed" });
+  });
+
   it("fails a request Higgsfield doesn't know, and throws on errors and unknown statuses", async () => {
     expect(await statusOf({ detail: "Not found" }, 404)).toEqual({
       state: "failed",

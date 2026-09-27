@@ -15,6 +15,8 @@ export interface MetaOAuthConfig extends MetaConfig {
 export interface OAuthDeps {
   /** HTTP to the platform; tests inject one aimed at a fake server. Defaults to global fetch. */
   fetch?: typeof globalThis.fetch;
+  /** What token lifetimes count from (the API's clock); the wall clock when left out. */
+  now?: () => Date;
 }
 
 /**
@@ -37,5 +39,9 @@ export function createTikTokOAuthProvider(
   config: TikTokConfig,
   deps: OAuthDeps = {},
 ): TikTokOAuthProvider {
-  return new TikTokOAuthProvider({ ...config, fetch: deps.fetch ?? globalThis.fetch });
+  return new TikTokOAuthProvider({
+    ...config,
+    fetch: deps.fetch ?? globalThis.fetch,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
 }

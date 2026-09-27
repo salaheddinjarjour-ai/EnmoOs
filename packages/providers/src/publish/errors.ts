@@ -33,6 +33,11 @@ export class PublishError extends Error {
   readonly status: number | null;
   /** INVALID_PAYLOAD: each broken rule, at its payload path. */
   readonly issues: readonly Issue[];
+  /**
+   * The container the attempt was on is finished for good at the platform (TikTok gave up on the
+   * publish_id): the job forgets it, so a retry starts a new post instead of re-reading that one.
+   */
+  readonly containerSpent: boolean;
 
   constructor(
     code: PublishErrorCode,
@@ -41,6 +46,7 @@ export class PublishError extends Error {
       status?: number | null;
       issues?: readonly Issue[];
       retryable?: boolean;
+      containerSpent?: boolean;
       cause?: unknown;
     } = {},
   ) {
@@ -49,5 +55,6 @@ export class PublishError extends Error {
     this.retryable = options.retryable ?? RETRYABLE.has(code);
     this.status = options.status ?? null;
     this.issues = options.issues ?? [];
+    this.containerSpent = options.containerSpent ?? false;
   }
 }

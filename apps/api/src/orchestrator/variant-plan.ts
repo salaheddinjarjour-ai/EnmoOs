@@ -1,6 +1,7 @@
 import type { Asset, Client, DbClient, DbTransaction, Post, Prisma } from "@enmo/db";
 import {
   ASPECT_RATIO_SIZE,
+  CopywriterOutput,
   MASTER_ASPECT_RATIO,
   PLATFORM_LABEL,
   PostVariantOverlay,
@@ -14,14 +15,14 @@ import {
   type AdapterMaster,
   type AdapterOutput,
   type AdapterVariant,
-  type CopywriterOutput,
   type Feedback,
   type Platform,
-  type PostType,
   type ShotPosition,
+  type StoredVariantVideo,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueueAdaptRender } from "../jobs/queues";
+import { sha256 } from "../lib/tokens";
 import { canonicalJson } from "./approval-round";
 import { brandContextOf, isoDate } from "./context";
 import type { EventBatch } from "./events";
@@ -32,8 +33,11 @@ import { CURRENT_FRAME_WHERE, frameOrder, isVideoPostType, variantVideoOf } from
  * The Adapter's plan in and out of the database (DESIGN §C "Adapter", §F "Adapter formats"):
  * AdapterInput built from the post's current masters and copy, and a plan written as the storage
  * contract of variant-frames.ts has it. A variant whose current frames already are the plan (same
- * masters, crops and overlays, all rendered, a video variant's video assembled from them) keeps
- * them; any other is cut again, every frame of it, as the variant's next frame version.
+ * masters, crops and overlays, all rendered, a video variant's video assembled from them and timed
+ * as the script is now) keeps them; any other is cut again, every frame of it, as the variant's
+ * next frame version. Every planned variant records what it was planned from (cutFrom,
+ * adaptBasisOf), so a post outside any plan whose masters or frame words moved on since is known
+ * to be owed a re-cut (variantsInStep).
  */
 
 type Db = DbClient | DbTransaction;
@@ -56,6 +60,104 @@ export async function adapterMastersOf(db: Db, postId: string): Promise<Asset[]>
     where: { postId, role: "SHOT", isCurrent: true, status: "READY" },
   });
   return takes.sort((a, b) => compareShotPosition(shotPositionOf(a), shotPositionOf(b)));
+}
+
+/**
+ * What an Adapter plan is made from: the masters it may cut (in reading order) and the words the
+ * frames carry (adapterCopyOf). The key of PostVariantOverlay.cutFrom.
+ */
+export function adaptBasisOf(
+  masters: readonly Pick<Asset, "id">[],
+  copy: CopywriterOutput,
+): string {
+  return sha256(
+    canonicalJson({ masters: masters.map((master) => master.id), words: adapterCopyOf(copy) }),
+  );
+}
+
+/** The key PostVariantOverlay.cutFrom holds, or null when it has none (or doesn't parse). */
+function cutFromOf(overlay: Prisma.JsonValue | null): string | null {
+  const parsed = PostVariantOverlay.safeParse(overlay ?? {});
+  return parsed.success ? parsed.data.cutFrom : null;
+}
+
+/**
+ * Whether every variant the Adapter cut for the post was planned from what the post shows now (its
+ * current masters and copy). False when one of them is out of step: a take was replaced or the
+ * frames' words edited since, or it doesn't say what it was planned from. A post without cut
+ * variants is trivially in step.
+ */
+export async function variantsInStep(
+  db: Db,
+  post: Pick<Post, "id" | "copy">,
+): Promise<boolean> {
+  const variants = await db.postVariant.findMany({
+    where: { postId: post.id, frames: { some: CURRENT_FRAME_WHERE } },
+    select: { overlay: true },
+  });
+  if (variants.length === 0) return true;
+  const copy = CopywriterOutput.safeParse(post.copy);
+  if (!copy.success) return false;
+  const basis = adaptBasisOf(await adapterMastersOf(db, post.id), copy.data);
+  return variants.every((variant) => cutFromOf(variant.overlay) === basis);
+}
+
+/**
+ * How long the clip of the scene at `position` plays in a video assembled from its takes: the
+ * script's scene length, else the take's own; null when neither is known.
+ */
+export function sceneClipSeconds(
+  copy: Pick<CopywriterOutput, "script"> | null,
+  position: number,
+  master: Pick<Asset, "durationSec"> | undefined,
+): number | null {
+  const seconds = copy?.script?.scenes[position]?.durationSec ?? master?.durationSec ?? null;
+  return seconds !== null && seconds > 0 ? seconds : null;
+}
+
+function sameSeconds(a: readonly (number | null)[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((seconds, index) => seconds === b[index]);
+}
+
+/**
+ * Whether a video was timed as the scenes are now: an assembler that joins clips holds each for
+ * its scene's length, so a retimed script needs it assembled again. The noop assembler's video is
+ * one take as rendered, which no timing changes; any other without its timings is stale.
+ */
+function timedLike(video: StoredVariantVideo, wanted: readonly (number | null)[]): boolean {
+  if (video.clipDurationsSec === null) return video.assembler === "noop";
+  return sameSeconds(wanted, video.clipDurationsSec);
+}
+
+/**
+ * Whether `copy` retimes a video one of the post's variants has: its clips were held for scene
+ * lengths other than the copy's now (videos the noop assembler kept as rendered never are).
+ */
+export async function videoTimingChanged(
+  db: Db,
+  postId: string,
+  copy: CopywriterOutput,
+): Promise<boolean> {
+  const variants = await db.postVariant.findMany({
+    where: { postId },
+    select: {
+      overlay: true,
+      frames: {
+        where: CURRENT_FRAME_WHERE,
+        orderBy: frameOrder(),
+        select: { position: true, parent: { select: { durationSec: true } } },
+      },
+    },
+  });
+  return variants.some((variant) => {
+    const parsed = PostVariantOverlay.safeParse(variant.overlay ?? {});
+    const video = parsed.success ? parsed.data.video : null;
+    if (!video || variant.frames.length === 0) return false;
+    const wanted = variant.frames.map((frame, index) =>
+      sceneClipSeconds(copy, frame.position ?? index, frame.parent ?? undefined),
+    );
+    return !timedLike(video, wanted);
+  });
 }
 
 function adapterMaster(take: Asset): AdapterMaster {
@@ -178,13 +280,10 @@ export function videoMatchesFrames(
 
 /**
  * Whether the variant's current frames already are `planned`, rendered: nothing to cut again. A
- * video variant also needs its video assembled from those frames' masters.
+ * video variant also needs its video assembled from those frames' masters, timed as the script's
+ * scenes are now.
  */
-function keepsFrames(
-  postType: PostType,
-  variant: VariantWithFrames,
-  planned: AdapterVariant,
-): boolean {
+function keepsFrames(write: PlanWrite, variant: VariantWithFrames, planned: AdapterVariant): boolean {
   if (variant.format !== planned.format || variant.frames.length !== planned.frames.length) {
     return false;
   }
@@ -200,17 +299,35 @@ function keepsFrames(
       sameJson(params.data.overlay, frame.overlay)
     );
   });
-  if (!same || !isVideoPostType(postType)) return same;
+  if (!same || !isVideoPostType(write.post.type)) return same;
   const overlay = PostVariantOverlay.safeParse(variant.overlay ?? {});
   const video = overlay.success ? overlay.data.video : null;
-  return video !== null && videoMatchesFrames(video.clipAssetIds, variant.frames);
+  if (video === null || !videoMatchesFrames(video.clipAssetIds, variant.frames)) return false;
+  const masters = new Map(write.masters.map((master) => [master.id, master]));
+  const wanted = planned.frames.map((frame) =>
+    sceneClipSeconds(write.copy, frame.position, masters.get(frame.sourceAssetId)),
+  );
+  return timedLike(video, wanted);
 }
 
-/** PostVariant.overlay without its video: frames cut again need theirs assembled again. */
-function withoutVideo(overlay: Prisma.JsonValue | null): Prisma.InputJsonObject {
+function overlayJson(overlay: object): Prisma.InputJsonObject {
+  return JSON.parse(JSON.stringify(overlay)) as Prisma.InputJsonObject;
+}
+
+/** PostVariant.overlay as it is (a malformed one dropped), planned from `cutFrom`. */
+function withCutFrom(overlay: Prisma.JsonValue | null, cutFrom: string): Prisma.InputJsonObject {
+  const parsed = overlay === null ? null : PostVariantOverlay.safeParse(overlay);
+  return overlayJson({ ...(parsed?.success ? parsed.data : {}), cutFrom });
+}
+
+/**
+ * PostVariant.overlay without its video, planned from `cutFrom`: frames cut again need theirs
+ * assembled again (and an assembly that gave up on the old frames may well work on the new ones).
+ */
+function withoutVideo(overlay: Prisma.JsonValue | null, cutFrom: string): Prisma.InputJsonObject {
   const parsed = overlay === null ? null : PostVariantOverlay.safeParse(overlay);
   const kept = parsed?.success ? parsed.data : {};
-  return JSON.parse(JSON.stringify({ ...kept, video: null })) as Prisma.InputJsonObject;
+  return overlayJson({ ...kept, video: null, videoFailure: null, cutFrom });
 }
 
 function framePrompt(
@@ -301,14 +418,18 @@ async function recutVariant(
  * Writes the Adapter's plan: one PostVariant per planned platform (its format, and its caption
  * and hashtags from variantTextOf, exactly as publisher.schedule derives them, so the approval hash
  * doesn't move there), and each variant whose frames aren't the plan already cut again
- * (recutVariant; a video variant's stored video is dropped with its old frames). Returns the new
- * QUEUED frames, which queueFrameRenders hands to adapt.render once committed.
+ * (recutVariant; a video variant's stored video is dropped with its old frames). Each records what
+ * it was planned from (cutFrom). The post's variant rows are locked before they are read, so a
+ * video stored meanwhile (variant-video.ts storeVideo locks its row too) is either seen here or
+ * sees the new frames. Returns the new QUEUED frames, which queueFrameRenders hands to adapt.render
+ * once committed.
  */
 export async function writeVariantPlan(
   tx: DbTransaction,
   write: PlanWrite,
   events: EventBatch,
 ): Promise<Asset[]> {
+  await tx.$queryRaw`SELECT id FROM "PostVariant" WHERE "postId" = ${write.post.id} ORDER BY id FOR NO KEY UPDATE`;
   const existing = await tx.postVariant.findMany({
     where: { postId: write.post.id },
     include: { frames: { where: CURRENT_FRAME_WHERE, orderBy: frameOrder() } },
@@ -316,18 +437,26 @@ export async function writeVariantPlan(
   const byPlatform = new Map<Platform, VariantWithFrames>(
     existing.map((variant) => [variant.platform, variant]),
   );
+  const cutFrom = adaptBasisOf(write.masters, write.copy);
   const created: Asset[] = [];
   for (const planned of write.plan.variants) {
     const text = variantTextOf(write.copy, planned.platform);
     const current = byPlatform.get(planned.platform);
-    if (current && keepsFrames(write.post.type, current, planned)) {
-      await tx.postVariant.update({ where: { id: current.id }, data: text });
+    if (current && keepsFrames(write, current, planned)) {
+      await tx.postVariant.update({
+        where: { id: current.id },
+        data: { ...text, overlay: withCutFrom(current.overlay, cutFrom) },
+      });
       continue;
     }
     const variant = current
       ? await tx.postVariant.update({
           where: { id: current.id },
-          data: { format: planned.format, ...text, overlay: withoutVideo(current.overlay) },
+          data: {
+            format: planned.format,
+            ...text,
+            overlay: withoutVideo(current.overlay, cutFrom),
+          },
           include: { frames: { where: CURRENT_FRAME_WHERE, orderBy: frameOrder() } },
         })
       : await tx.postVariant.create({
@@ -336,13 +465,52 @@ export async function writeVariantPlan(
             platform: planned.platform,
             format: planned.format,
             ...text,
-            overlay: withoutVideo(null),
+            overlay: withoutVideo(null, cutFrom),
           },
           include: { frames: { where: CURRENT_FRAME_WHERE, orderBy: frameOrder() } },
         });
     created.push(...(await recutVariant(tx, write, variant, planned, events)));
   }
   return created;
+}
+
+/** Jobs whose variant is out (or going out): its text is what the platform has. */
+const OUT_PUBLISH_STATUSES: ReadonlySet<string> = new Set(["PUBLISHING", "PUBLISHED"]);
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+/**
+ * A copy change no adapt task follows (a human edit that leaves the frames' words alone): each
+ * variant's caption and hashtags follow the copy now, from variantTextOf exactly as
+ * writeVariantPlan and publisher.schedule derive them, so reviewers see (and the next round
+ * hashes) the text that will go out. Returns whether any variant changed.
+ */
+export async function refreshVariantText(
+  tx: DbTransaction,
+  postId: string,
+  copy: CopywriterOutput,
+): Promise<boolean> {
+  const variants = await tx.postVariant.findMany({
+    where: { postId },
+    select: {
+      id: true,
+      platform: true,
+      caption: true,
+      hashtags: true,
+      publishJob: { select: { status: true } },
+    },
+  });
+  let changed = false;
+  for (const variant of variants) {
+    if (variant.publishJob && OUT_PUBLISH_STATUSES.has(variant.publishJob.status)) continue;
+    const text = variantTextOf(copy, variant.platform);
+    if (variant.caption === text.caption && sameList(variant.hashtags, text.hashtags)) continue;
+    await tx.postVariant.update({ where: { id: variant.id }, data: text });
+    changed = true;
+  }
+  return changed;
 }
 
 /**
@@ -367,6 +535,37 @@ export async function queueFrameRenders(
       deps.logger.warn({ err: error, assetId: frame.id }, "could not enqueue a frame render");
     }
   }
+}
+
+/**
+ * Whether every variant of the post that the Adapter cut can publish: each has current frames, all
+ * READY, and a video variant (REEL, TIKTOK) has its video assembled from exactly those frames'
+ * masters. A post without cut variants is trivially ready.
+ */
+export async function variantsReady(db: Db, postId: string): Promise<boolean> {
+  const post = await db.post.findUnique({
+    where: { id: postId },
+    select: {
+      type: true,
+      variants: {
+        select: {
+          id: true,
+          overlay: true,
+          frames: {
+            where: CURRENT_FRAME_WHERE,
+            orderBy: frameOrder(),
+            select: { status: true, parentAssetId: true },
+          },
+        },
+      },
+    },
+  });
+  if (!post) return false;
+  return post.variants.every((variant) => {
+    if (variant.frames.length === 0) return true;
+    if (!variant.frames.every((frame) => frame.status === "READY")) return false;
+    return !isVideoPostType(post.type) || assembledFromFrames(variant, variant.frames);
+  });
 }
 
 /** The variant's assembled video when it was assembled from exactly these frames' masters. */

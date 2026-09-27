@@ -154,6 +154,11 @@ export interface FailOptions {
   accountStatus?: AccountStatus | null;
   /** "stuck" when publishing stalled rather than failed outright. */
   alert?: "failed" | "stuck";
+  /**
+   * The platform finished the job's container for good (PublishError.containerSpent): it is
+   * cleared, so a retry starts a new post rather than resuming one that can only fail again.
+   */
+  clearContainer?: boolean;
 }
 
 /**
@@ -172,7 +177,12 @@ export async function failJobIn(
 ): Promise<boolean> {
   const [failed] = await tx.publishJob.updateManyAndReturn({
     where: onAttempt(ref),
-    data: { status: "FAILED", attempts: ref.attempt, lastError: message },
+    data: {
+      status: "FAILED",
+      attempts: ref.attempt,
+      lastError: message,
+      ...(options.clearContainer ? { containerId: null } : {}),
+    },
   });
   if (!failed) return false;
   const post = job.variant.post;
@@ -226,7 +236,7 @@ export async function failJob(
  * SCHEDULED unless the attempt reached the platform or another variant is out: countedPublishStatus)
  * and publish.run comes back for the next attempt after
  * `delayMs`, in the same chain of retries as `firstAttempt`. A lost enqueue is re-driven by
- * tick.publish.
+ * tick.publish. An attempt deferred before it started publishing (still QUEUED) counts as made.
  */
 export async function retryLater(
   deps: Deps,
@@ -239,8 +249,8 @@ export async function retryLater(
   const queued = await deps.prisma.$transaction(async (tx) => {
     await lockPost(tx, ref.postId);
     const [job] = await tx.publishJob.updateManyAndReturn({
-      where: { id: ref.jobId, status: "PUBLISHING", attempts: ref.attempt },
-      data: { status: "QUEUED", lastError: message },
+      where: onAttempt(ref),
+      data: { status: "QUEUED", attempts: ref.attempt, lastError: message },
     });
     if (!job) return false;
     publishUpdated(events, job, ref.postId);

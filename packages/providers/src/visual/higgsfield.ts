@@ -124,7 +124,27 @@ export class HiggsfieldProvider implements VisualProvider {
     if (response.status === 404) {
       return { state: "failed", error: `Higgsfield has no request ${jobId}` };
     }
-    return toJobStatus(await parseJson(response, StatusResponse, "status"));
+    const status = toJobStatus(await parseJson(response, StatusResponse, "status"));
+    const unsafe = status.outputs?.find((candidate) => !this.#fetchable(candidate.url));
+    if (unsafe) {
+      return {
+        state: "failed",
+        error: `Higgsfield answered with an output that isn't an https URL: ${unsafe.url.slice(0, 200)}`,
+      };
+    }
+    return status;
+  }
+
+  /**
+   * Whether an output URL is one we download: https (Higgsfield's CDN), or plain http only on the
+   * plain-http base URL's own origin (a local stand-in, as in the tests). Anything else (another
+   * scheme, or plain http to any host, internal ones included) is never fetched into our Storage.
+   */
+  #fetchable(url: string): boolean {
+    const target = new URL(url);
+    if (target.protocol === "https:") return true;
+    const base = new URL(this.options.baseUrl);
+    return base.protocol === "http:" && target.origin === base.origin;
   }
 
   /** Best effort: a request that already started or finished can't be cancelled, and that's fine. */

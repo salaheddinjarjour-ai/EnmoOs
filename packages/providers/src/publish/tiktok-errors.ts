@@ -173,18 +173,22 @@ export function mayHaveTakenEffect(error: PublishError): boolean {
   return cause instanceof TikTokResponseError || cause instanceof TikTokTransportError;
 }
 
-/** status/fetch said FAILED: why, as a PublishError (never retried automatically). */
+/**
+ * status/fetch said FAILED: why, as a PublishError (never retried automatically). The publish_id
+ * is spent: TikTok never answers anything else for it, so a retry has to initialise a new post.
+ */
 export function failedPostError(publishId: string, failReason: string | null): PublishError {
   const known = failReason ? FAIL_REASONS[failReason] : undefined;
   if (known) {
     return new PublishError(
       known.code,
       withCode(`TikTok gave up on post ${publishId}: ${known.message}`, failReason ?? "failed"),
-      { retryable: false },
+      { retryable: false, containerSpent: true },
     );
   }
   const why = failReason ? ` (${failReason})` : "";
   return new PublishError("MEDIA_FAILED", `TikTok gave up on post ${publishId}${why}`, {
     retryable: false,
+    containerSpent: true,
   });
 }

@@ -20,6 +20,12 @@ export interface VideoClip {
   mimeType: string | null;
   /** The scene's length: a clip is trimmed to it, a still held for it. */
   durationSec: number;
+  /**
+   * How long the clip itself runs as the provider rendered it (Asset.durationSec); null for a still
+   * or when the provider didn't say. A clip sent as it is (NoopAssembler) runs this long, whatever
+   * the scene's length.
+   */
+  renderedSec: number | null;
   /** The clip's poster frame in Storage, when it has one. */
   posterKey: string | null;
 }
@@ -46,10 +52,16 @@ export interface VideoAssembleResult {
    * that clip only has a URL).
    */
   storageKey: string | null;
+  /** How long the video runs; 0 when that isn't known (NoopAssembler's still, or unknown clip). */
   durationSec: number;
   posterKey: string | null;
   /** true: the overlays are in the pixels; false: they stay metadata for the preview to draw. */
   overlaysBurned: boolean;
+  /**
+   * How long each clip plays in the video, in request order (the scenes' lengths it was timed
+   * to); null when the video is one clip as rendered (NoopAssembler), which no timing changes.
+   */
+  clipDurationsSec: number[] | null;
 }
 
 export interface VideoAssembler {

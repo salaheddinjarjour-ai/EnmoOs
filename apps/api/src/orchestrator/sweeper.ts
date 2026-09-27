@@ -7,7 +7,7 @@ import { afterCommit } from "./after-commit";
 import { failTask } from "./escalation";
 import { advance } from "./graph";
 import { reportProgress } from "./progress";
-import { driveStaleAdapts } from "./variants";
+import { driveStaleAdapts, driveStaleReCuts } from "./variants";
 import { driveStaleRenders } from "./visuals";
 
 /*
@@ -21,7 +21,9 @@ import { driveStaleRenders } from "./visuals";
  *     in between would otherwise leave those tasks unqueued for good;
  *   - renders whose next job was lost (a WAITING direct task's QUEUED, RENDERING or unreviewed
  *     assets) get it again (visuals.ts driveStaleRenders), and so do a WAITING adapt task's frames
- *     and videos (variants.ts driveStaleAdapts).
+ *     and videos (variants.ts driveStaleAdapts);
+ *   - a post outside any plan still owed the re-cut of its frames, or the round that follows it,
+ *     gets it (variants.ts driveStaleReCuts).
  */
 
 export const STUCK_AFTER_MS = 15 * MINUTE_MS;
@@ -49,6 +51,8 @@ export interface SweepReport {
   drivenRenders: number;
   /** adapt.render / video.assemble jobs queued again for a WAITING adapt task. */
   drivenAdapts: number;
+  /** Posts outside any plan whose lost re-cut was queued again, or whose round was opened. */
+  drivenReCuts: number;
 }
 
 export async function sweep(deps: Deps): Promise<SweepReport> {
@@ -59,12 +63,14 @@ export async function sweep(deps: Deps): Promise<SweepReport> {
     queuedReady: 0,
     drivenRenders: 0,
     drivenAdapts: 0,
+    drivenReCuts: 0,
   };
   await sweepStuck(deps, report);
   await sweepBudget(deps, report);
   await sweepReady(deps, report);
   report.drivenRenders = await driveStaleRenders(deps);
   report.drivenAdapts = await driveStaleAdapts(deps);
+  report.drivenReCuts = await driveStaleReCuts(deps);
   return report;
 }
 

@@ -23,9 +23,9 @@ import {
  * TikTok OAuth (DESIGN §F "TikTok"): the consent screen at {authBaseUrl}/v2/auth/authorize/ asks
  * for TIKTOK_SCOPES with a PKCE S256 challenge; the callback exchanges the code (and verifier) at
  * POST {baseUrl}/v2/oauth/token/ for a 24-hour access token and a 365-day refresh token, and
- * /v2/user/info/ names the account (open_id, username). tick.tokens refreshes an access token
- * within 2 hours of expiry (grant_type=refresh_token). TikTok has no token introspection, so
- * debugToken() asks /v2/user/info/ whether the token still works.
+ * /v2/user/info/ names the account (open_id, display name) with creator_info giving its username.
+ * tick.tokens refreshes an access token within 2 hours of expiry (grant_type=refresh_token). TikTok
+ * has no token introspection, so debugToken() asks /v2/user/info/ whether the token still works.
  */
 
 export interface TikTokOAuthOptions extends TikTokConfig {
@@ -36,14 +36,12 @@ export interface TikTokOAuthOptions extends TikTokConfig {
   now?: () => Date;
 }
 
-/** What /v2/user/info/ is asked for; username is what the live URLs and the handle use. */
-export const TIKTOK_USER_FIELDS = [
-  "open_id",
-  "union_id",
-  "avatar_url",
-  "display_name",
-  "username",
-] as const;
+/**
+ * What /v2/user/info/ is asked for: the user.info.basic fields. TikTok refuses the whole call
+ * (scope_not_authorized) when a field needs a scope the token lacks, and `username` needs
+ * user.info.profile, which TIKTOK_SCOPES doesn't ask for: the username comes from creator_info.
+ */
+export const TIKTOK_USER_FIELDS = ["open_id", "union_id", "avatar_url", "display_name"] as const;
 
 /** POST /v2/oauth/token/, for either grant (flat, not in the posting API's envelope). */
 const TokenResponse = z.looseObject({
@@ -65,9 +63,11 @@ const UserInfo = z.object({
     union_id: z.string().optional(),
     avatar_url: z.string().optional(),
     display_name: z.string().optional(),
-    username: z.string().optional(),
   }),
 });
+
+/** The part of creator_info/query (the Content Posting API, video.publish) that names the creator. */
+const CreatorName = z.looseObject({ creator_username: z.string() });
 
 /** The token endpoint's refusals of a code or refresh token that no retry fixes. */
 const REFUSED_GRANTS: ReadonlySet<string> = new Set(["invalid_grant", "access_denied"]);
@@ -137,7 +137,7 @@ export class TikTokOAuthProvider implements OAuthProvider {
   async listAccounts(tokens: OAuthTokens): Promise<OAuthAccount[]> {
     this.#app();
     const { user } = await this.#userInfo(tokens.accessToken, TIKTOK_USER_FIELDS);
-    const username = user.username?.trim() || null;
+    const username = await this.#creatorUsername(tokens.accessToken);
     const displayName = user.display_name?.trim() || null;
     const meta: SocialAccountMeta = {
       openId: user.open_id,
@@ -210,6 +210,28 @@ export class TikTokOAuthProvider implements OAuthProvider {
       refreshExpiresAt: at(body.refresh_expires_in),
       scopes: scopesOf(body.scope),
     };
+  }
+
+  /**
+   * The creator's @username, from creator_info (what the publisher reads before every post). Null
+   * when TikTok won't say (the admin declined video.publish, TikTok out of reach): the handle falls
+   * back to the display name, and the publisher asks creator_info again for the live URL.
+   */
+  async #creatorUsername(accessToken: string): Promise<string | null> {
+    try {
+      const creator = await this.#client.envelope(
+        {
+          method: "POST",
+          url: tiktokUrl(this.options.baseUrl, TIKTOK_PATHS.creatorInfo),
+          token: accessToken,
+          json: {},
+        },
+        CreatorName,
+      );
+      return creator.creator_username.trim() || null;
+    } catch {
+      return null;
+    }
   }
 
   async #userInfo(

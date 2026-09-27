@@ -236,7 +236,9 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
   const oauth: OAuthProviders = Object.freeze({
     meta: overrides.oauth?.meta ?? createMetaOAuthProvider(metaOAuthConfigFrom(config), { fetch }),
     tiktok:
-      overrides.oauth?.tiktok ?? createTikTokOAuthProvider(tiktokConfigFrom(config), { fetch }),
+      overrides.oauth?.tiktok ??
+      // Token expiries count from the API's clock, which every expiry check reads.
+      createTikTokOAuthProvider(tiktokConfigFrom(config), { fetch, now: () => clock.now() }),
   });
   const queues = createJobQueues({
     redisUrl: config.REDIS_URL,

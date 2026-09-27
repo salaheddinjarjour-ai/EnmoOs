@@ -31,21 +31,51 @@ export const StoredVariantVideo = z.object({
   url: z.string().nullable(),
   posterKey: z.string().nullable(),
   posterUrl: z.string().nullable(),
+  /**
+   * How long it runs: every scene for ffmpeg; for the noop assembler, the first clip as it was
+   * rendered (0 when that isn't known, e.g. a still).
+   */
   durationSec: z.number().nonnegative(),
   /** false: the overlays stay metadata (the frames' overlays), drawn over the video by CSS. */
   overlaysBurned: z.boolean(),
   /** The clips it was assembled from (master asset ids, in scene order); others make it stale. */
   clipAssetIds: z.array(Id),
+  /**
+   * How long each of those clips plays, in order: the scenes' lengths it was timed to, so a script
+   * retimed since makes it stale too. Null when the video is one clip as rendered (noop), which
+   * no scene timing changes.
+   */
+  clipDurationsSec: z.array(z.number().positive()).nullable().default(null),
 });
 export type StoredVariantVideo = z.infer<typeof StoredVariantVideo>;
 
 /**
+ * A video variant whose video.assemble gave up for good on one version of its frames (a failure no
+ * retry fixes, or its last retry): nothing queues that assembly again until the frames are cut
+ * again, as their next version.
+ */
+export const VariantVideoFailure = z.object({
+  /** The frame version (Asset.version) whose video won't assemble. */
+  version: z.int().positive(),
+  reason: z.string(),
+});
+export type VariantVideoFailure = z.infer<typeof VariantVideoFailure>;
+
+/**
  * PostVariant.overlay as stored. The frames carry their own overlay plans (VariantFrameParams);
  * this holds what belongs to the variant as a whole: a video variant's assembled video (null
- * until video.assemble has run, and always for photo variants). Unknown keys pass through.
+ * until video.assemble has run, and always for photo variants), or why it couldn't be assembled,
+ * and what its frames were planned from. Unknown keys pass through.
  */
 export const PostVariantOverlay = z.looseObject({
   video: StoredVariantVideo.nullable().default(null),
+  videoFailure: VariantVideoFailure.nullable().default(null),
+  /**
+   * The key of what the Adapter planned the frames from: the post's masters and the words its
+   * frames carry. Once the post shows other masters or words, the frames are out of step with it
+   * and are cut again. Null when unknown (frames cut before it was kept): out of step too.
+   */
+  cutFrom: z.string().nullable().default(null),
 });
 export type PostVariantOverlay = z.infer<typeof PostVariantOverlay>;
 

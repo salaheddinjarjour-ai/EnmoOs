@@ -1,34 +1,45 @@
 import { AgentEscalation, BudgetExceeded, InvalidAgentInput } from "@enmo/agents";
-import type { DbTransaction } from "@enmo/db";
-import { AdapterInput, Feedback } from "@enmo/shared";
+import type { DbClient, DbTransaction, Post, Prisma } from "@enmo/db";
+import { AdapterInput, Feedback, type CopywriterOutput } from "@enmo/shared";
 import type { Deps } from "../deps";
+import {
+  enqueueVariantReAdapt,
+  type ReAdaptReason,
+  type RequeueToken,
+  type VariantReAdaptJob,
+} from "../jobs/queues";
+import type { RunAttempt } from "../jobs/types";
 import { parseStored } from "../lib/stored";
 import { afterCommit } from "./after-commit";
 import { runAgentFor } from "./agent-run";
-import {
-  approvalCreated,
-  approvalResolved,
-  cancelOpenRounds,
-  currentContentHash,
-  openApprovalRound,
-} from "./approval-round";
+import { lockReopenableRounds } from "./approval-round";
 import { asSentence, failTask, handOffFromEscalation, handOffFromInvalidInput } from "./escalation";
 import { EventBatch } from "./events";
+import { plannedGraphOf } from "./feedback";
 import { advance } from "./graph";
-import { shareLockCampaign } from "./locks";
-import { FROZEN_POST_STATUSES, postUpdated, requireTransition } from "./post-status";
+import { lockPost, shareLockCampaign } from "./locks";
 import { reportProgress } from "./progress";
-import { cancelScheduledForPost } from "./publishing";
-import { runContextOf, storedCopy } from "./takes";
+import { budgetDeferral, runContextOf, storedCopy } from "./takes";
 import type { TaskWithContext } from "./tasks";
+import {
+  holdApprovalForReCut,
+  openReCutApproval,
+  REVIEWABLE_STATUSES,
+  type OpenReCutOptions,
+} from "./variant-approval";
 import { completeAdaptIfReady } from "./variant-completion";
 import { CURRENT_FRAME_WHERE } from "./variant-frames";
 import {
+  adapterMastersOf,
+  adaptBasisOf,
   prepareAdapt,
   previousVariantsOf,
   queueFrameRenders,
+  variantsInStep,
   writeVariantPlan,
 } from "./variant-plan";
+
+export type { ReAdaptReason } from "../jobs/queues";
 
 export {
   onFrameRendered,
@@ -37,7 +48,7 @@ export {
   type AssemblyOutcome,
 } from "./variant-completion";
 export { renderAdaptFrame } from "./variant-render";
-export { driveStaleAdapts } from "./variant-sweep";
+export { driveStaleAdapts, driveStaleReCuts } from "./variant-sweep";
 
 /*
  * The Adapter's loop (DESIGN §C "Adapter", §D "task.run", §F "Adapter formats"): the post's 9:16
@@ -49,16 +60,10 @@ export { driveStaleAdapts } from "./variant-sweep";
  *   variant-plan        AdapterInput from the database; the plan written as variants and frames
  *   variant-render      adapt.render: one frame cut, overlaid and stored as a JPEG
  *   variant-completion  frames and videos settling: the task completes or goes to people
- *   variant-sweep       tick.sweeper re-drives frames and videos whose job was lost
+ *   variant-sweep       tick.sweeper re-drives frames, videos and re-cuts whose job was lost
+ *   variant-approval    a re-cut post's approval: held while it is cut, opened once it is ready
  *   variant-frames      the storage contract every reader shares (approval, QA, publishing)
  */
-
-/** Why a post's variants are cut again outside the plan's adapt task. */
-export type ReAdaptReason =
-  /** A Vault regenerate outside any plan replaced a master take. */
-  | "takeReplaced"
-  /** A human copy edit changed the words set on the frames of a post outside any plan. */
-  | "copyEdited";
 
 /**
  * task.run for an ADAPTER adapt task (RUNNING, its post ADAPTING). Builds AdapterInput from the
@@ -157,131 +162,219 @@ async function succeedWithoutVariants(deps: Deps, task: TaskWithContext): Promis
   }
 }
 
+/* ─── re-cuts outside any plan ───────────────────────────────────────────────────────────────── */
+
+/** How often a re-cut plans again when the post changed under it before its plan was written. */
+const REPLAN_LIMIT = 3;
+
+const REASON_TEXT: Readonly<Record<ReAdaptReason, string>> = {
+  takeReplaced: "a take was replaced",
+  copyEdited: "its copy was edited",
+  outOfStep: "they fell out of step with it",
+};
+
 /**
- * The post's masters (or the words its frames carry) changed after it was adapted, outside the
- * plan's adapt task: its variants are cut again so no stale frame is approved or published. Called
- * after the change committed, for a post outside any plan: the Adapter re-plans from the variants
- * it cut before (previousVariants), variants whose frames change are cut as their next version,
- * and when that changes what an open or approved round covers (its contentHash), the round is
- * cancelled with any scheduled publishing and a new one opens, as for an edit after approval. A
- * post never adapted, published or archived is left alone; an Adapter that can't re-plan raises
- * an alert (no task exists to escalate) and the post keeps its frames.
+ * After the change that made the frames of a post outside any plan stale has committed (a Vault
+ * take promoted, a copy edit of the frames' words; the change held the post's approval,
+ * variant-approval.ts): queues its re-cut. `token` names that change, so a repeated trigger is one
+ * job. A lost enqueue is picked up by the sweeper (variant-sweep.ts driveStaleReCuts), so it is
+ * logged rather than failing a change that already committed.
  */
-export async function reAdaptForPost(
-  deps: Deps,
+export async function requestReAdapt(
+  deps: Pick<Deps, "queues" | "logger">,
   postId: string,
   reason: ReAdaptReason,
+  token: RequeueToken,
 ): Promise<void> {
-  const post = await deps.prisma.post.findUnique({
+  await afterCommit(deps, "queueing a re-cut of a post's platform frames", () =>
+    enqueueVariantReAdapt(deps.queues, { postId, reason }, { token }),
+  );
+}
+
+type ReCutPost = Prisma.PostGetPayload<{
+  include: { client: true; campaign: { select: { status: true } } };
+}>;
+
+/** The post, when it is one a re-cut applies to: outside any plan, reviewable, with cut frames. */
+async function reCutSubject(
+  db: DbClient | DbTransaction,
+  postId: string,
+): Promise<{ post: ReCutPost; copy: CopywriterOutput } | null> {
+  const post = await db.post.findUnique({
     where: { id: postId },
     include: { client: true, campaign: { select: { status: true } } },
   });
-  if (!post || post.campaign.status === "ARCHIVED" || FROZEN_POST_STATUSES.has(post.status)) {
+  if (!post || post.campaign.status === "ARCHIVED" || !REVIEWABLE_STATUSES.has(post.status)) {
+    return null;
+  }
+  const copy = storedCopy(post);
+  if (!copy || (await plannedGraphOf(db, postId)) !== null) return null;
+  const framed = await db.asset.count({ where: { postId, ...CURRENT_FRAME_WHERE } });
+  return framed > 0 ? { post, copy } : null;
+}
+
+/** Opens the post's round in its own transaction (variant-approval.ts openReCutApproval). */
+async function openRound(deps: Deps, postId: string, options: OpenReCutOptions = {}) {
+  const events = new EventBatch();
+  await deps.prisma.$transaction((tx) => openReCutApproval(tx, deps, postId, events, options));
+  await afterCommit(deps, "announcing a re-cut post's round", () => events.publish(deps));
+}
+
+/**
+ * variant.readapt (DESIGN §D "Request Changes": outside any plan, reAdaptForPost re-cuts the
+ * variants): the frames of a post outside any plan no longer match what it shows, so the Adapter
+ * plans them again from its current masters and copy, with the variants it cut before as
+ * previousVariants. Variants whose frames change are cut as their next version; the post's round
+ * opens once they are in step with it and can all publish (at once when every frame is kept).
+ *
+ * Nothing is planned twice for one state of the post: a post whose variants are in step already
+ * only has its round opened (the change a job was for was re-cut by an earlier one). The plan is
+ * written under the post's locks (campaign, rounds, post: the order of every change that makes
+ * frames stale, which takes them too) after checking that the post still shows the masters and
+ * words the Adapter planned from; if it moved on meanwhile (another take, another edit), the
+ * Adapter plans again from what it shows then, so no re-cut ever writes frames of an older state.
+ *
+ * An Adapter that can't plan (it escalated, the input is invalid, nothing to cut from) raises an
+ * alert, and the post keeps its previous frames: its round opens on them. A spent daily budget
+ * defers the job to just after UTC midnight. Other errors are retried by BullMQ; after its last
+ * attempt an alert says so, and the sweeper tries again later (the post still has no round).
+ */
+export async function reAdaptForPost(
+  deps: Deps,
+  job: VariantReAdaptJob,
+  attempt: RunAttempt,
+): Promise<void> {
+  try {
+    for (let run = 0; run < REPLAN_LIMIT; run += 1) {
+      if ((await reCutOnce(deps, job)) === "done") return;
+    }
+    throw new Error("the post kept changing while its frames were planned again");
+  } catch (error) {
+    await handleReCutError(deps, job, attempt, error);
+  }
+}
+
+async function reCutOnce(deps: Deps, job: VariantReAdaptJob): Promise<"done" | "moved"> {
+  const subject = await reCutSubject(deps.prisma, job.postId);
+  if (!subject) return "done";
+  const { post, copy } = subject;
+  if (await variantsInStep(deps.prisma, post)) {
+    await openRound(deps, post.id);
+    return "done";
+  }
+  const prepared = await prepareAdapt(deps.prisma, {
+    post,
+    client: post.client,
+    copy,
+    feedback: null,
+    previousVariants: await previousVariantsOf(deps.prisma, post),
+  });
+  if (prepared.kind !== "input") {
+    await alertReCut(
+      deps,
+      post,
+      job.reason,
+      prepared.kind === "noMasters"
+        ? "the post has no rendered take to cut them from"
+        : "no platform of the post takes its type",
+    );
+    await openRound(deps, post.id, { keepFrames: true });
+    return "done";
+  }
+  const basis = adaptBasisOf(prepared.masters, copy);
+  const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, {
+    taskId: null,
+    campaignId: post.campaignId,
+    clientId: post.clientId,
+  });
+
+  const events = new EventBatch();
+  const written = await deps.prisma.$transaction(
+    async (tx) => {
+      // Campaign, rounds, then the post: the order every change of its masters or copy takes.
+      await shareLockCampaign(tx, post.campaignId);
+      await lockReopenableRounds(tx, post.id);
+      await lockPost(tx, post.id);
+      const now = await reCutSubject(tx, post.id);
+      if (!now) return "done" as const;
+      const masters = await adapterMastersOf(tx, post.id);
+      if (adaptBasisOf(masters, now.copy) !== basis) return "moved" as const;
+      // Another re-cut planned this very state meanwhile: its frames are on their way.
+      if (await variantsInStep(tx, now.post)) return "done" as const;
+      const frames = await writeVariantPlan(
+        tx,
+        { post: now.post, copy: now.copy, masters, plan: output, taskId: null },
+        events,
+      );
+      if (frames.length > 0) {
+        // Nothing approves frames still being cut: a round opens once they are all rendered.
+        await holdApprovalForReCut(tx, deps, post.id, "variantsRecut", events);
+      } else {
+        await openReCutApproval(tx, deps, post.id, events);
+      }
+      return frames;
+    },
+    { timeout: 30_000 },
+  );
+  if (written === "moved") return "moved";
+  if (written === "done") return "done";
+  await afterCommit(deps, "announcing a re-cut", () => events.publish(deps));
+  await queueFrameRenders(deps, written, null);
+  return "done";
+}
+
+async function handleReCutError(
+  deps: Deps,
+  job: VariantReAdaptJob,
+  attempt: RunAttempt,
+  error: unknown,
+): Promise<void> {
+  if (error instanceof BudgetExceeded) {
+    const { requeue, delayMs } = budgetDeferral(deps);
+    await enqueueVariantReAdapt(deps.queues, job, { token: requeue, delayMs });
     return;
   }
-  const framed = await deps.prisma.asset.count({ where: { postId, ...CURRENT_FRAME_WHERE } });
-  const copy = storedCopy(post);
-  if (framed === 0 || !copy) return;
+  const post = await deps.prisma.post.findUnique({ where: { id: job.postId } });
+  if (error instanceof AgentEscalation || error instanceof InvalidAgentInput) {
+    const why =
+      error instanceof AgentEscalation
+        ? handOffFromEscalation(error).message
+        : handOffFromInvalidInput(error).message;
+    if (post) {
+      await alertReCut(deps, post, job.reason, why);
+      await openRound(deps, post.id, { keepFrames: true });
+    }
+    return;
+  }
+  if (attempt.isLast && post) {
+    const why = error instanceof Error ? error.message : String(error);
+    await alertReCut(deps, post, job.reason, why, { retried: true });
+  }
+  throw error;
+}
 
-  const alert = (why: string) =>
+async function alertReCut(
+  deps: Deps,
+  post: Pick<Post, "id" | "ref" | "clientId" | "campaignId">,
+  reason: ReAdaptReason,
+  why: string,
+  { retried = false }: { retried?: boolean } = {},
+): Promise<void> {
+  const outcome = retried
+    ? "It will be tried again, and the post waits for it"
+    : "The post keeps its previous frames";
+  await afterCommit(deps, "alerting a failed re-cut", () =>
     new EventBatch()
       .alert({
         kind: "failed",
         entityType: "Post",
         entityId: post.id,
         message: asSentence(
-          `The Adapter couldn't cut ${post.ref}'s platform frames again after ${reason === "copyEdited" ? "its copy was edited" : "a take was replaced"}: ${why}. The post keeps its previous frames`,
+          `The Adapter couldn't cut ${post.ref}'s platform frames again after ${REASON_TEXT[reason]}: ${why}. ${outcome}`,
         ),
         clientId: post.clientId,
         campaignId: post.campaignId,
       })
-      .publish(deps);
-
-  try {
-    const prepared = await prepareAdapt(deps.prisma, {
-      post,
-      client: post.client,
-      copy,
-      feedback: null,
-      previousVariants: await previousVariantsOf(deps.prisma, post),
-    });
-    if (prepared.kind !== "input") return;
-    const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, {
-      taskId: null,
-      campaignId: post.campaignId,
-      clientId: post.clientId,
-    });
-
-    const events = new EventBatch();
-    const created = await deps.prisma.$transaction(
-      async (tx) => {
-        await shareLockCampaign(tx, post.campaignId);
-        const current = await tx.post.findUnique({
-          where: { id: postId },
-          select: { status: true },
-        });
-        if (!current || FROZEN_POST_STATUSES.has(current.status)) return null;
-        const frames = await writeVariantPlan(
-          tx,
-          { post, copy, masters: prepared.masters, plan: output, taskId: null },
-          events,
-        );
-        await reopenApprovalIfChanged(tx, deps, postId, reason, events);
-        return frames;
-      },
-      { timeout: 30_000 },
-    );
-    if (!created) return;
-    await events.publish(deps);
-    await queueFrameRenders(deps, created, null);
-  } catch (error) {
-    if (
-      error instanceof AgentEscalation ||
-      error instanceof InvalidAgentInput ||
-      error instanceof BudgetExceeded
-    ) {
-      const why =
-        error instanceof AgentEscalation
-          ? handOffFromEscalation(error).message
-          : error instanceof InvalidAgentInput
-            ? handOffFromInvalidInput(error).message
-            : "the daily token budget is spent";
-      await afterCommit(deps, "alerting a failed re-adapt", () => alert(why));
-      return;
-    }
-    await afterCommit(deps, "alerting a failed re-adapt", () =>
-      alert(error instanceof Error ? error.message : String(error)),
-    );
-    throw error;
-  }
-}
-
-/**
- * The edit-after-approval path for a re-adapt: when the post's open or approved rounds no longer
- * cover what it shows (the frames, their video or the variants' text moved), they are cancelled
- * with the scheduled publishing and round N+1 opens on the new content.
- */
-async function reopenApprovalIfChanged(
-  tx: DbTransaction,
-  deps: Deps,
-  postId: string,
-  reason: ReAdaptReason,
-  events: EventBatch,
-): Promise<void> {
-  const open = await tx.approvalRequest.findMany({
-    where: { postId, status: { in: ["PENDING", "APPROVED"] } },
-    select: { contentHash: true },
-  });
-  if (open.length === 0) return;
-  const hash = await currentContentHash(tx, postId);
-  if (open.every((round) => round.contentHash === hash)) return;
-  const cancelled = await cancelOpenRounds(tx, postId, deps.clock.now());
-  if (cancelled.length === 0) return;
-  await cancelScheduledForPost(tx, events, postId, reason);
-  const updated = await requireTransition(tx, postId, "PENDING_APPROVAL", { approvedAt: null });
-  const request = await openApprovalRound(tx, updated);
-  const context = { campaignId: updated.campaignId, clientId: updated.clientId };
-  for (const round of cancelled) approvalResolved(events, round, context);
-  approvalCreated(events, request, context);
-  postUpdated(events, updated);
+      .publish(deps),
+  );
 }

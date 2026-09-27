@@ -22,6 +22,7 @@ function clip(sceneIndex: number, overrides: Partial<VideoClip> = {}): VideoClip
     url: null,
     mimeType: "video/mp4",
     durationSec: 2.5 + sceneIndex,
+    renderedSec: 4 + sceneIndex,
     posterKey: `clients/c1/assets/clip${sceneIndex}-poster.png`,
     ...overrides,
   };
@@ -57,12 +58,21 @@ describe("createVideoAssembler", () => {
 describe("NoopAssembler", () => {
   it("keeps the first clip and leaves the overlays as metadata", async () => {
     const result = await new NoopAssembler().assemble(request([clip(0), clip(1), clip(2)]));
+    // The clip goes out as rendered: its own length, never its scene's (2.5s), and no timings.
     expect(result).toEqual({
       storageKey: "clients/c1/assets/clip0.mp4",
-      durationSec: 2.5,
+      durationSec: 4,
       posterKey: "clients/c1/assets/clip0-poster.png",
       overlaysBurned: false,
+      clipDurationsSec: null,
     });
+  });
+
+  it("has no length for a first clip that is a still, or whose length isn't known", async () => {
+    const still = clip(0, { kind: "IMAGE", mimeType: "image/png", renderedSec: null });
+    expect((await new NoopAssembler().assemble(request([still, clip(1)]))).durationSec).toBe(0);
+    const unknown = clip(0, { renderedSec: null });
+    expect((await new NoopAssembler().assemble(request([unknown]))).durationSec).toBe(0);
   });
 
   it("refuses a video without clips", async () => {

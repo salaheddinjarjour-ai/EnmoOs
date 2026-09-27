@@ -475,22 +475,36 @@ describe("TikTokPublisher.poll", () => {
     expect(http.paths()).toEqual([STATUS, CREATOR_INFO]);
   });
 
-  it("turns FAILED and inbox deliveries into permanent errors", async () => {
+  it("turns FAILED and inbox deliveries into permanent errors that spend the publish_id", async () => {
     const pulled = scripted(ok({ status: "FAILED", fail_reason: "video_pull_failed" }));
     const error = await failure(publisher(pulled.fetch).poll("v_1", account, payload()));
-    expect(error).toMatchObject({ code: "MEDIA_FAILED", retryable: false });
+    expect(error).toMatchObject({ code: "MEDIA_FAILED", retryable: false, containerSpent: true });
     expect(error.message).toContain("couldn't download the video");
 
     const removed = scripted(ok({ status: "FAILED", fail_reason: "auth_removed" }));
-    expect((await failure(publisher(removed.fetch).poll("v_1", account, payload()))).code).toBe(
-      "AUTH",
-    );
+    expect(await failure(publisher(removed.fetch).poll("v_1", account, payload()))).toMatchObject({
+      code: "AUTH",
+      containerSpent: true,
+    });
+
+    const unknown = scripted(ok({ status: "FAILED" }));
+    expect(await failure(publisher(unknown.fetch).poll("v_1", account, payload()))).toMatchObject({
+      code: "MEDIA_FAILED",
+      containerSpent: true,
+    });
 
     const inbox = scripted(ok({ status: "SEND_TO_USER_INBOX" }));
     expect(await failure(publisher(inbox.fetch).poll("v_1", account, payload()))).toMatchObject({
       code: "REJECTED",
       retryable: false,
+      containerSpent: true,
     });
+
+    // A refusal of the call itself leaves the post as it is: its publish_id still holds.
+    const refusedToken = scripted(refused(401, "access_token_invalid"));
+    expect(
+      await failure(publisher(refusedToken.fetch).poll("v_1", account, payload())),
+    ).toMatchObject({ code: "AUTH", containerSpent: false });
   });
 });
 

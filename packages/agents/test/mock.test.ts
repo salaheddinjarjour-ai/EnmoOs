@@ -439,6 +439,8 @@ describe("MockLlm QA", () => {
       shotId: `s${i + 1}`,
       sceneIndex: null,
       slideIndex: slide.index,
+      kind: "IMAGE" as const,
+      durationSec: null,
       prompt: "A shot",
       url: null,
       reviewScore: 8,

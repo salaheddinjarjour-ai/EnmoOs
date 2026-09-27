@@ -118,9 +118,10 @@ describe("TikTok sign-in", () => {
     );
   });
 
-  it("names the creator: open_id, username and display name", async () => {
+  it("names the creator with the scopes it granted: open_id and display name, username from creator_info", async () => {
     const provider = providerFor();
     const { tokens } = await signIn(provider);
+    tiktok.calls.length = 0;
     const accounts = await provider.listAccounts(tokens);
     expect(accounts).toEqual([
       {
@@ -137,10 +138,44 @@ describe("TikTok sign-in", () => {
         },
       },
     ]);
-    const info = tiktok.calls.at(-1)!;
-    expect(info.path).toBe("/v2/user/info/");
-    expect(info.query.fields).toBe("open_id,union_id,avatar_url,display_name,username");
-    expect(info.headers.authorization).toBe(`Bearer ${tokens.accessToken}`);
+    expect(tiktok.sequence()).toEqual([
+      "GET /v2/user/info/",
+      "POST /v2/post/publish/creator_info/query/",
+    ]);
+    const [info, creator] = tiktok.calls;
+    expect(info!.query.fields).toBe("open_id,union_id,avatar_url,display_name");
+    for (const call of [info!, creator!]) {
+      expect(call.headers.authorization).toBe(`Bearer ${tokens.accessToken}`);
+    }
+  });
+
+  it("gets username from user info only with user.info.profile, which ENMO doesn't ask for", async () => {
+    const { tokens } = await signIn();
+    const ask = (fields: string) =>
+      fetch(`${tiktok.url}/v2/user/info/?fields=${fields}`, {
+        headers: { authorization: `Bearer ${tokens.accessToken}` },
+      });
+    // TikTok refuses the whole call for a field outside the granted scopes.
+    const refused = await ask("open_id,display_name,username");
+    expect(refused.status).toBe(401);
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
+      "scope_not_authorized",
+    );
+    expect((await ask("open_id,display_name")).status).toBe(200);
+  });
+
+  it("falls back to the display name when the admin declined video.publish", async () => {
+    tiktok.controls.declinedScopes = ["video.publish"];
+    const provider = providerFor();
+    const { tokens } = await signIn(provider);
+    expect(tokens.scopes).toEqual(["user.info.basic", "video.upload"]);
+    const [account] = await provider.listAccounts(tokens);
+    expect(account).toMatchObject({
+      handle: FAKE_TIKTOK_USER.displayName,
+      displayName: FAKE_TIKTOK_USER.displayName,
+      meta: { openId: FAKE_TIKTOK_USER.openId, source: "oauth" },
+    });
+    expect(account!.meta.username).toBeUndefined();
   });
 
   it("refuses a wrong verifier and a code used twice as DENIED", async () => {

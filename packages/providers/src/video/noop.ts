@@ -20,11 +20,13 @@ export class NoopAssembler implements VideoAssembler {
         new VideoAssemblyError("A video variant needs at least one clip", { retryable: false }),
       );
     }
+    // What goes out is the clip as rendered, so its length is the clip's own, never the scene's.
     return Promise.resolve({
       storageKey: first.storageKey,
-      durationSec: first.durationSec,
+      durationSec: first.renderedSec ?? 0,
       posterKey: first.posterKey,
       overlaysBurned: false,
+      clipDurationsSec: null,
     });
   }
 }

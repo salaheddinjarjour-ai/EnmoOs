@@ -354,14 +354,21 @@ native format, and TikTok publishes through its Content Posting API.
   (`ADAPT_JPEG_QUALITY`). A frame that can't render retries, then escalates the task.
 - **Video.** REEL and TIKTOK variants are 9:16 and go through a `VideoAssembler` (`video.assemble`
   on the media queue). By default the `NoopAssembler` publishes the first scene's clip and keeps
-  each scene's overlay as metadata the preview draws. With `FFMPEG_PATH` set, the
-  `FfmpegAssembler` joins every scene's clip at 30 fps, 1080×1920, H.264 High yuv420p with a
+  each scene's overlay as metadata the preview draws. That clip is validated at its own length,
+  not the script's, and Manager QA sends a reel whose first scene runs shorter than a platform
+  takes a video (3s) back to the Copywriter before it reaches approval. With `FFMPEG_PATH` set,
+  the `FfmpegAssembler` joins every scene's clip at 30 fps, 1080×1920, H.264 High yuv420p with a
   silent AAC track and `+faststart`, burns the overlays in with `drawtext` in the brand's font
-  files over a scrim, and writes a JPEG poster from the first frame.
+  files over a scrim, and writes a JPEG poster from the first frame. An assembly that fails for
+  good is recorded on the variant, so the sweeper doesn't queue it again until the frames are
+  re-cut.
 - **Revisions and approval.** A visual change request re-runs direct → adapt → qa, a copy edit
   re-cuts the frames, and Manager QA can send the layout back to the Adapter alone. Only
   variants whose plan changed are re-cut, as their next version. The approval content hash
-  covers each variant's frames and video, so any re-cut reopens approval.
+  covers each variant's frames, video and text, so any re-cut reopens approval, and an edit of
+  the caption alone moves the variants' text before the new round opens. Outside a plan, a
+  re-cut reel's round catches up once its new videos are assembled: re-hashed if nobody has
+  decided on it yet, reopened if someone approved it before the videos existed.
 - **Publishing.** Every platform publishes its own variant: a carousel all of its frames, a photo
   its one frame, a reel or TikTok its assembled video with the poster as cover. The Phase 4 JPEG
   renditions of the master are only the fallback for a post that has no frames.
@@ -373,17 +380,22 @@ native format, and TikTok publishes through its Content Posting API.
   opens the creator's profile and the Publisher says so in the thread. The `publish_id` is saved
   as the job's `containerId` the moment TikTok returns it, so a retry resumes the status polling.
   A marker is saved before each init goes out: if a worker dies before the `publish_id` is saved,
-  the job stops for a person to check TikTok instead of posting twice. TikTok's errors map to
-  typed failures: an invalid token marks the account, rate limits retry, and refusals such as the
-  daily post cap or an unverified media domain fail with what to do about them.
+  the job stops for a person to check TikTok instead of posting twice. A post TikTok gave up on
+  (`FAILED`, or sent to the creator's inbox) spends its `publish_id`, so a retry starts a new
+  post. TikTok's errors map to typed failures: a refused token is renewed once with the refresh
+  grant and the job goes on, rate limits retry, and refusals such as the daily post cap or an
+  unverified media domain fail with what to do about them.
 - **TikTok OAuth.** An ADMIN's **Connect TikTok** (`GET /v1/oauth/tiktok/start`) sends the browser
   to TikTok's consent screen with a state and a PKCE verifier kept in Redis for 10 minutes, bound
-  to the session. The callback exchanges the code and verifier, reads the creator's profile, and
-  stores one `SocialAccount` (the `open_id`) with both tokens encrypted and their expiries. It
-  becomes the client's publishing account when it is its only TikTok account. `tick.tokens`
-  refreshes each 24-hour access token within 2 hours of expiry. When TikTok refuses a refresh, or
-  the 365-day refresh token has lapsed, the account is marked EXPIRED with a `token_expiring`
-  alert. "Check" on a TikTok account asks TikTok whether the token still works.
+  to the session. The callback exchanges the code and verifier, reads the creator's profile
+  (`user.info.basic` fields) and username (`creator_info`), and stores one `SocialAccount` (the
+  `open_id`) with both tokens encrypted and their expiries. It becomes the client's publishing
+  account when it is its only TikTok account. `tick.tokens` refreshes each 24-hour access token
+  within 2 hours of expiry, and a TikTok job renews a due or lapsed token itself before it goes
+  out; with TikTok out of reach for that, the job waits and retries. Renewals of one account are
+  serialised, since TikTok rotates the refresh token. Only when TikTok refuses a refresh, or the
+  365-day refresh token has lapsed, is the account marked EXPIRED with a `token_expiring` alert.
+  "Check" on a TikTok account asks TikTok whether the token still works.
 - **Higgsfield.** `HiggsfieldProvider` is complete: `POST /{model}` with
   `Authorization: Key <id>:<secret>`, the prompt with the brand's style keywords, the negative
   prompt, 9:16, the seed and (on the video model) whole seconds; `GET /requests/{id}/status`
@@ -410,10 +422,12 @@ native format, and TikTok publishes through its Content Posting API.
   `/v1/oauth/tiktok/start` answers 503. Until TikTok audits the app, every post is `SELF_ONLY`.
   TikTok also only pulls media from a domain verified for the app, so live posting needs R2 on
   `assets.enmo.marketing` verified in the TikTok developer portal.
-- TikTok returns `username` only with the `user.info.profile` scope, which ENMO doesn't request.
-  The account falls back to the display name for its handle, and the publisher reads the username
-  from `creator_info` for the live URL. The PKCE challenge is RFC 7636 S256 (base64url); TikTok's
-  desktop docs show a hex digest, so check it against the real app once credentials exist.
+- TikTok's user info returns `username` only with the `user.info.profile` scope, which ENMO
+  doesn't request (and asking for it without that scope refuses the whole call), so the connect
+  reads the username from `creator_info`. If the admin declines `video.publish` the handle falls
+  back to the display name, and the publisher asks `creator_info` again for the live URL. The
+  PKCE challenge is RFC 7636 S256 (base64url); TikTok's desktop docs show a hex digest, so check
+  it against the real app once credentials exist.
 - `VISUAL_PROVIDER=mock` remains the default. Higgsfield has only run against the fake server in
   `apps/api/test/fakes/higgsfield.ts`. The adapter cuts a video master's frames from the still
   Higgsfield returns with the clip; check real video completions include one.

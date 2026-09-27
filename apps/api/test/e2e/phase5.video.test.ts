@@ -108,6 +108,8 @@ describe("video variants with FFMPEG_PATH", () => {
         durationSec: length / 1000,
         overlaysBurned: true,
         clipAssetIds: variant.frames.map((frame) => frame.parentAssetId),
+        // Each clip held for its scene: the script's timings, which a retime makes stale.
+        clipDurationsSec: scenes.map((scene) => scene.durationSec),
       });
       expect(dto.variants.find((v) => v.id === variant.id)!.video).toEqual({
         url: video.url,
@@ -186,6 +188,73 @@ describe("video variants with FFMPEG_PATH", () => {
     );
   }, 120_000);
 
+  it("cuts and assembles the video again when a copy edit retimes the scenes, words unchanged", async () => {
+    const h = await start();
+    const { seeded, post } = await runReel(h, ["INSTAGRAM"]);
+    await waitForStatus(h, post.id, "PENDING_APPROVAL");
+    const copy = CopywriterOutput.parse(
+      (await testDb().post.findUniqueOrThrow({ where: { id: post.id } })).copy,
+    );
+    const script = copy.script!;
+    // Half a second moves from scene 1 to scene 0: the same words, the same total length.
+    const retimed: CopywriterOutput = {
+      ...copy,
+      script: {
+        ...script,
+        scenes: script.scenes.map((scene, index) =>
+          index === 0
+            ? { ...scene, durationSec: scene.durationSec + 0.5 }
+            : index === 1
+              ? { ...scene, startSec: scene.startSec + 0.5, durationSec: scene.durationSec - 0.5 }
+              : scene,
+        ),
+      },
+    };
+    const assembled = (await ffmpeg.runs()).filter(isAssembly).length;
+    await apiFor(h, seeded.cookie)("PATCH", `/v1/posts/${post.id}/copy`, { copy: retimed });
+
+    // The video's clips are held for the scenes' lengths, so the edit goes back through the
+    // Adapter (and QA) like an edit of the frames' words, and the video is assembled again.
+    await h.waitFor(async () => {
+      const row = await testDb().post.findUniqueOrThrow({ where: { id: post.id } });
+      return row.status === "PENDING_APPROVAL" && row.revision === 1 ? row : null;
+    }, 45_000);
+    const revision = await testDb().agentTask.findMany({
+      where: { postId: post.id, revision: 1 },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(revision.map((task) => [task.action, task.status])).toEqual([
+      ["adapt", "SUCCEEDED"],
+      ["qa", "SUCCEEDED"],
+    ]);
+    const [variant] = await testDb().postVariant.findMany({
+      where: { postId: post.id },
+      include: {
+        frames: { where: { role: "VARIANT_FRAME", isCurrent: true }, orderBy: { position: "asc" } },
+      },
+    });
+    expect(variant!.frames.every((frame) => frame.version === 2)).toBe(true);
+    const seconds = retimed.script!.scenes.map((scene) => scene.durationSec);
+    expect(PostVariantOverlay.parse(variant!.overlay).video).toMatchObject({
+      assembler: "ffmpeg",
+      storageKey: variantVideoKey(post.clientId, variant!.id, 2),
+      clipDurationsSec: seconds,
+    });
+    const runs = (await ffmpeg.runs()).filter(isAssembly);
+    expect(runs).toHaveLength(assembled + 1);
+    const last = runs.at(-1)!;
+    const lengths = last.args.flatMap((arg, i) =>
+      arg === "-t" && last.args[i + 2] === "-i" && last.args[i + 3]?.startsWith("clip-")
+        ? [Number(last.args[i + 1])]
+        : [],
+    );
+    expect(lengths).toEqual(seconds.map((value) => Math.round(value * 1000) / 1000));
+    const round = await testDb().approvalRequest.findFirstOrThrow({
+      where: { postId: post.id, status: "PENDING" },
+    });
+    expect(round.contentHash).toBe(await currentContentHash(testDb(), post.id));
+  }, 120_000);
+
   it("hands the adapt task to people when ffmpeg fails, and a retry assembles the re-cut frames", async () => {
     const h = await start();
     await ffmpeg.failWith("clip-00.png: Invalid data found when processing input\n");
@@ -200,7 +269,14 @@ describe("video variants with FFMPEG_PATH", () => {
     // Not worth retrying: one run, and nothing stored.
     expect(await ffmpeg.runs()).toHaveLength(1);
     const [variant] = await testDb().postVariant.findMany({ where: { postId: post.id } });
-    expect(PostVariantOverlay.parse(variant!.overlay).video).toBeNull();
+    // The variant says which frames its video gave up on, so the sweeper leaves them alone.
+    expect(PostVariantOverlay.parse(variant!.overlay)).toMatchObject({
+      video: null,
+      videoFailure: {
+        version: 1,
+        reason: expect.stringContaining("ffmpeg exited with 1") as string,
+      },
+    });
     expect(await h.deps.storage.exists(variantVideoKey(post.clientId, variant!.id, 1))).toBe(false);
 
     await ffmpeg.failWith(null);
@@ -210,10 +286,13 @@ describe("video variants with FFMPEG_PATH", () => {
     await waitForStatus(h, post.id, "PENDING_APPROVAL");
     expect((await adaptTask(post.id)).status).toBe("SUCCEEDED");
     const settled = await testDb().postVariant.findUniqueOrThrow({ where: { id: variant!.id } });
-    expect(PostVariantOverlay.parse(settled.overlay).video).toMatchObject({
-      assembler: "ffmpeg",
-      storageKey: variantVideoKey(post.clientId, variant!.id, 2),
-      overlaysBurned: true,
+    expect(PostVariantOverlay.parse(settled.overlay)).toMatchObject({
+      video: {
+        assembler: "ffmpeg",
+        storageKey: variantVideoKey(post.clientId, variant!.id, 2),
+        overlaysBurned: true,
+      },
+      videoFailure: null,
     });
   }, 120_000);
 

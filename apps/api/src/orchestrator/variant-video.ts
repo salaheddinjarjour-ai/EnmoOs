@@ -13,6 +13,7 @@ import {
   PostVariantOverlay,
   VisualStyleTokens,
   type StoredVariantVideo,
+  type VariantVideoFailure,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import type { VideoAssembleJob } from "../jobs/queues";
@@ -21,7 +22,7 @@ import { parseStored, StoredDataError } from "../lib/stored";
 import { takeParams } from "./takes";
 import { onVariantAssembled } from "./variant-completion";
 import { currentFramesOf, frameParams, isVideoPostType } from "./variant-frames";
-import { assembledFromFrames, videoMatchesFrames } from "./variant-plan";
+import { assembledFromFrames, sceneClipSeconds, videoMatchesFrames } from "./variant-plan";
 
 /*
  * video.assemble (DESIGN §F "Adapter formats"): a video variant's (REEL, TIKTOK) scene clips joined
@@ -29,14 +30,20 @@ import { assembledFromFrames, videoMatchesFrames } from "./variant-plan";
  * assembler's first clip with the overlays left as metadata).
  *
  * The variant's current frames, in reading order, name the clips: each frame's parentAssetId is
- * its scene's master take (kind, storageKey or url, mimeType, poster), held for its scene's
- * durationSec from Post.copy.script; each frame's overlay (VariantFrameParams) is its scene's
+ * its scene's master take (kind, storageKey or url, mimeType, poster, its rendered length), held
+ * for its scene's durationSec from Post.copy.script (an assembler that joins clips times them by
+ * the script; the Noop assembler sends the first take as rendered, so its video runs as long as
+ * that take does); each frame's overlay (VariantFrameParams) is its scene's
  * VideoOverlay; the client's visual style gives the fonts and palette. The result is stored as
  * PostVariantOverlay.video (clipAssetIds = the frames' masters in order), then onVariantAssembled
  * settles the adapt task and tells the web. A job whose `version` is no longer the variant's
- * current frames does nothing; an assembly that no retry can fix, or BullMQ's last attempt, ends
- * in onVariantAssembled({ok: false}).
+ * current frames does nothing; an assembly that no retry can fix, or BullMQ's last attempt, is
+ * recorded as PostVariantOverlay.videoFailure (so the sweeper doesn't queue it again) and ends in
+ * onVariantAssembled({ok: false}).
  */
+
+/** How much of an assembly's error a variant keeps (the alert and hand-off carry it too). */
+const FAILURE_REASON_MAX = 500;
 
 /** Where an assembled video goes: one key per variant and frame version (its poster beside it). */
 export function variantVideoKey(clientId: string, variantId: string, version: number): string {
@@ -140,8 +147,8 @@ async function assemblyRequest(
       throw unassemblable(`the master take of frame ${position + 1} is no longer rendered`);
     }
     const scene = scenes[position];
-    const durationSec = scene?.durationSec ?? master.durationSec;
-    if (!durationSec || durationSec <= 0) {
+    const durationSec = sceneClipSeconds(copy, position, master);
+    if (durationSec === null) {
       throw unassemblable(`scene ${position + 1} of the script has no length`);
     }
     const sceneIndex = scene?.index ?? master.sceneIndex ?? position;
@@ -152,6 +159,8 @@ async function assemblyRequest(
       url: master.url,
       mimeType: master.mimeType,
       durationSec,
+      // The take's own length: what goes out when the clip is sent as it is (NoopAssembler).
+      renderedSec: master.kind === "VIDEO" ? master.durationSec : null,
       posterKey: posterKeyOf(master),
     });
     const { overlay } = frameParams(frame);
@@ -183,6 +192,7 @@ function storedVideo(
     durationSec: result.durationSec,
     overlaysBurned: result.overlaysBurned,
     clipAssetIds: frames.map((frame) => frame.parentAssetId!),
+    clipDurationsSec: result.clipDurationsSec,
   };
 }
 
@@ -218,7 +228,38 @@ async function storeVideo(
         : parseStored(PostVariantOverlay, row.overlay, `PostVariant ${job.variantId}.overlay`);
     await tx.postVariant.update({
       where: { id: job.variantId },
-      data: { overlay: JSON.parse(JSON.stringify({ ...kept, video })) as Prisma.InputJsonObject },
+      data: { overlay: overlayJson({ ...kept, video, videoFailure: null }) },
+    });
+    return true;
+  });
+}
+
+function overlayJson(overlay: object): Prisma.InputJsonObject {
+  return JSON.parse(JSON.stringify(overlay)) as Prisma.InputJsonObject;
+}
+
+/**
+ * Records on the variant that its video won't assemble from this version of its frames, unless
+ * they were cut again meanwhile; whether it did. The sweeper leaves such a variant alone: every
+ * re-drive would fail the same way and raise the same alert. A malformed overlay is replaced.
+ */
+async function recordFailure(deps: Deps, job: VideoAssembleJob, reason: string): Promise<boolean> {
+  return deps.prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "PostVariant" WHERE id = ${job.variantId} FOR NO KEY UPDATE`;
+    if (!isJobVersion(await currentFramesOf(tx, job.variantId), job.version)) return false;
+    const row = await tx.postVariant.findUnique({
+      where: { id: job.variantId },
+      select: { overlay: true },
+    });
+    if (!row) return false;
+    const parsed = PostVariantOverlay.safeParse(row.overlay ?? {});
+    const videoFailure: VariantVideoFailure = {
+      version: job.version,
+      reason: reason.slice(0, FAILURE_REASON_MAX),
+    };
+    await tx.postVariant.update({
+      where: { id: job.variantId },
+      data: { overlay: overlayJson({ ...(parsed.success ? parsed.data : {}), videoFailure }) },
     });
     return true;
   });
@@ -235,11 +276,6 @@ async function discard(
   for (const key of [result.storageKey, result.posterKey]) {
     if (key && own.includes(key)) await deps.storage.delete(key).catch(() => undefined);
   }
-}
-
-/** Whether the job still assembles the variant's current frames (nothing else to settle if not). */
-async function stillCurrent(deps: Deps, job: VideoAssembleJob): Promise<boolean> {
-  return isJobVersion(await currentFramesOf(deps.prisma, job.variantId), job.version);
 }
 
 export async function assembleVariantVideo(
@@ -267,14 +303,12 @@ export async function assembleVariantVideo(
       return;
     }
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : String(error);
     const permanent =
       (error instanceof VideoAssemblyError && !error.retryable) || error instanceof StoredDataError;
-    if ((permanent || attempt.isLast) && (await stillCurrent(deps, job))) {
-      await onVariantAssembled(deps, job.variantId, {
-        ok: false,
-        reason: permanent ? reason : `gave up after every retry: ${reason}`,
-      });
+    const reason = permanent ? message : `gave up after every retry: ${message}`;
+    if ((permanent || attempt.isLast) && (await recordFailure(deps, job, reason))) {
+      await onVariantAssembled(deps, job.variantId, { ok: false, reason });
     }
     if (permanent) return;
     throw error;

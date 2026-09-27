@@ -77,8 +77,13 @@ const INIT_PATH: Readonly<Record<TikTokPostKind, string>> = {
   photo: TIKTOK_PATHS.contentInit,
 };
 
-const INBOX_ERROR =
-  "TikTok put the post in the creator's inbox instead of publishing it: nothing is live yet, and the creator finishes it in the TikTok app";
+function inboxError(publishId: string): PublishError {
+  return new PublishError(
+    "REJECTED",
+    `TikTok put post ${publishId} in the creator's inbox instead of publishing it: nothing is live yet, and the creator finishes it in the TikTok app (or a retry posts it again)`,
+    { retryable: false, containerSpent: true },
+  );
+}
 
 function resumeRefused(containerId: string): PublishError {
   return new PublishError(
@@ -284,7 +289,7 @@ export class TikTokPublisher implements Publisher {
       case "FAILED":
         throw failedPostError(publishId, status.fail_reason ?? null);
       case "SEND_TO_USER_INBOX":
-        throw new PublishError("REJECTED", INBOX_ERROR, { retryable: false });
+        throw inboxError(publishId);
       default:
         // PROCESSING_DOWNLOAD, PROCESSING_UPLOAD, or a state TikTok added since: the service caps polls.
         return { status: "processing", containerId: publishId };

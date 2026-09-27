@@ -11,6 +11,7 @@ import { tickPruneProcessor } from "./processors/tick-prune";
 import { tickPublishProcessor } from "./processors/tick-publish";
 import { tickSweeperProcessor } from "./processors/tick-sweeper";
 import { tickTokensProcessor } from "./processors/tick-tokens";
+import { variantReAdaptProcessor } from "./processors/variant-readapt";
 import { videoAssembleProcessor } from "./processors/video-assemble";
 import { visualRegenerateProcessor } from "./processors/visual-regenerate";
 import { visualReviewProcessor } from "./processors/visual-review";
@@ -37,6 +38,7 @@ export const processors: ProcessorRegistry = {
     [JOB.taskRun]: taskRunProcessor,
     [JOB.visualReview]: visualReviewProcessor,
     [JOB.visualRegenerate]: visualRegenerateProcessor,
+    [JOB.variantReAdapt]: variantReAdaptProcessor,
     [JOB.publisherSchedule]: publisherScheduleProcessor,
   },
   media: {

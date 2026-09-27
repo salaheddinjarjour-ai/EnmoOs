@@ -331,8 +331,11 @@ export function routeCopyRevision(
 }
 
 /** The graph the post's planned tasks belong to, or null for a post outside any plan. */
-export async function plannedGraphOf(tx: DbTransaction, postId: string): Promise<string | null> {
-  const task = await tx.agentTask.findFirst({
+export async function plannedGraphOf(
+  db: DbClient | DbTransaction,
+  postId: string,
+): Promise<string | null> {
+  const task = await db.agentTask.findFirst({
     where: { postId },
     orderBy: { createdAt: "asc" },
     select: { graphId: true },

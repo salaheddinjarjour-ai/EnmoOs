@@ -5,9 +5,12 @@ export {
   automatedCopyChecks,
   copyIssuesByRule,
   editedCopyIssues,
+  FIRST_TAKE_PATH,
+  firstClipIssues,
   publishLimitIssues,
   validateCopy,
   type CopyRule,
+  type FirstTake,
 } from "./copy";
 export { validateIntake } from "./intake";
 export { validatePlan } from "./plan";

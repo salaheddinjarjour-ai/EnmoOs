@@ -1,6 +1,7 @@
 import {
   COPY_LIMITS,
   COPY_SHAPE_BY_POST_TYPE,
+  PLATFORM_LIMITS,
   compileBannedWords,
   type CopywriterInput,
   type CopywriterOutput,
@@ -127,12 +128,19 @@ function platformCaptions(
   });
 }
 
+/**
+ * Scene 0 runs at least as long as every platform takes a video: without ffmpeg (the
+ * NoopAssembler) it is the whole published reel.
+ */
+const FIRST_SCENE_MIN_TENTHS =
+  Math.max(...Object.values(PLATFORM_LIMITS).map((limits) => limits.videoMinSec)) * 10;
+
 /** Tenths of a second, so starts and durations add up exactly. */
 function script(c: CopyContext, targetHookSec: number | null): Script {
   const hookTenths = Math.round(
     Math.min(COPY_LIMITS.hookMaxSec, Math.max(0, targetHookSec ?? c.rng.pick([1, 1.5, 2]))) * 10,
   );
-  const firstTenths = Math.max(25, hookTenths + 10);
+  const firstTenths = Math.max(FIRST_SCENE_MIN_TENTHS, hookTenths + 10);
   const middle = [
     {
       voiceover: c.angleLine,

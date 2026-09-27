@@ -25,6 +25,7 @@ function account(overrides: Partial<Extract<TokenState, { kind: "account" }>> = 
     platform: "INSTAGRAM",
     status: "ACTIVE",
     tokenExpiresAt: null,
+    refreshable: false,
     scopes: [],
     decrypts: true,
     ...overrides,
@@ -129,6 +130,35 @@ describe("evaluateGuards", () => {
       expect(evaluateGuards(snapshot({ token: account({ platform: "FACEBOOK" }) }))).toMatchObject({
         guard: "token",
       });
+    });
+
+    it("waits for the refresh of a lapsed access token whose refresh token holds, leaving the account alone", () => {
+      const tiktok = (overrides: Partial<Extract<TokenState, { kind: "account" }>>) =>
+        snapshot({
+          platform: "TIKTOK",
+          token: account({
+            platform: "TIKTOK",
+            tokenExpiresAt: new Date(NOW.getTime() - 60_000),
+            ...overrides,
+          }),
+        });
+      expect(evaluateGuards(tiktok({ refreshable: true }))).toEqual({
+        guard: "token",
+        message:
+          "The TikTok account's access token lapsed on 2027-03-02T08:59:00.000Z and couldn't be renewed yet",
+        accountStatus: null,
+        retryLater: true,
+      });
+      // Nothing left to renew it with: expired for good.
+      expect(evaluateGuards(tiktok({ refreshable: false }))).toMatchObject({
+        guard: "token",
+        accountStatus: "EXPIRED",
+      });
+      expect(evaluateGuards(tiktok({ refreshable: false }))?.retryLater).toBeUndefined();
+      // A token that still holds needs no refresh.
+      expect(
+        evaluateGuards(tiktok({ refreshable: true, tokenExpiresAt: new Date(NOW.getTime() + 1) })),
+      ).toBeNull();
     });
 
     it("needs the publishing scopes when the platform reported any", () => {

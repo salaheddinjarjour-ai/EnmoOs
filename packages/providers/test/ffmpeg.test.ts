@@ -54,6 +54,7 @@ function clip(sceneIndex: number, overrides: Partial<VideoClip> = {}): VideoClip
     url: null,
     mimeType: "video/mp4",
     durationSec: 2.5,
+    renderedSec: 5,
     posterKey: `clients/c1/assets/clip${sceneIndex}-poster.png`,
     ...overrides,
   };
@@ -80,6 +81,7 @@ function request(overrides: Partial<VideoAssembleRequest> = {}): VideoAssembleRe
         storageKey: "clients/c1/assets/still1.png",
         mimeType: "image/png",
         durationSec: 3.5,
+        renderedSec: null,
         posterKey: null,
       }),
     ],
@@ -529,11 +531,13 @@ describe("FfmpegAssembler", () => {
     const { spawn, calls } = fakeSpawn();
     const result = await assembler(spawn).assemble(request());
 
+    // Every clip held for its scene, whatever it ran as rendered: the timings are the scenes'.
     expect(result).toEqual({
       storageKey: "clients/c1/videos/var1-v1.mp4",
       durationSec: 6,
       posterKey: "clients/c1/videos/var1-v1-poster.jpg",
       overlaysBurned: true,
+      clipDurationsSec: [2.5, 3.5],
     });
     expect(calls.map((call) => call.command)).toEqual([
       "/opt/ffmpeg/bin/ffmpeg",

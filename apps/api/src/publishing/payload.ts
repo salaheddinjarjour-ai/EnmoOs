@@ -28,7 +28,7 @@ import { takeFrameOf, type Rendition } from "./renditions";
  * without frames (a pipeline without adapt) falls back to the post's current takes: a carousel its
  * slides in order, anything else its first take (a reel's first scene, as the NoopAssembler would
  * cut it), each as its 9:16 master or as a rendition of it where the platform won't fetch the
- * master (Instagram images: renditions.ts).
+ * master (Instagram images: renditions.ts). A video is validated at the length it goes out with.
  */
 
 /**
@@ -145,13 +145,9 @@ function mediaOf(take: PayloadTake, source: PayloadSource): MediaOf {
       rendition,
     };
   }
-  // A reel publishes at its script's length; any other video is the clip itself.
-  const durationSec =
-    take.kind !== "VIDEO"
-      ? undefined
-      : isReel(source.postType)
-        ? reelLength(source, null)
-        : (take.durationSec ?? undefined);
+  // What goes out is this one clip (a reel's first scene, as the NoopAssembler would send it), so
+  // the platform's length rules apply to the clip's own length, never the script's.
+  const durationSec = take.kind === "VIDEO" ? (take.durationSec ?? undefined) : undefined;
   return {
     media: {
       kind: take.kind,
@@ -199,11 +195,6 @@ function finish(
   return { ok: true, payload: PublishPayload.parse(draft), renditions };
 }
 
-/** A reel publishes at its script's length, whatever its file runs (as the NoopAssembler cuts it). */
-function reelLength(source: PayloadSource, fallback: number | null): number | undefined {
-  return (source.copy?.script?.totalDurationSec ?? fallback) || undefined;
-}
-
 /* ─── the Adapter's frames ───────────────────────────────────────────────────────────────────── */
 
 function fromFrames(source: PayloadSource): PreparedPayload {
@@ -237,8 +228,9 @@ function fromFrames(source: PayloadSource): PreparedPayload {
 
 /**
  * A video variant's assembled video. The NoopAssembler's is its first clip as the provider made
- * it, so its kind and type are that take's (a still stays a still, which a reel refuses); the
- * FfmpegAssembler's is always an MP4.
+ * it, so its kind and type are that take's (a still stays a still, which a reel refuses) and so is
+ * its length (the first scene's, not the script's: the platform's minimum applies to it); the
+ * FfmpegAssembler's is always an MP4 of every scene.
  */
 function videoMedia(
   source: PayloadSource,
@@ -263,7 +255,8 @@ function videoMedia(
       ? source.takes.find((take) => take.id === video.clipAssetIds[0])
       : undefined;
   const size = FORMAT_PIXELS.VERTICAL_9_16;
-  const durationSec = reelLength(source, video.durationSec);
+  // StoredVariantVideo.durationSec is what the assembler put out: the first clip alone for Noop.
+  const durationSec = video.durationSec > 0 ? video.durationSec : undefined;
   const mimeType = video.assembler === "ffmpeg" ? "video/mp4" : firstClip?.mimeType;
   const coverUrl =
     video.posterUrl && video.posterUrl !== video.url

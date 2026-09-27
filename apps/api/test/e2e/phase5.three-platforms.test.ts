@@ -1,9 +1,10 @@
 import type { Asset } from "@enmo/db";
-import { overlaySafeArea, renderVariantFrame } from "@enmo/providers";
+import { overlaySafeArea, renderVariantFrame, type PublishPayload } from "@enmo/providers";
 import {
   AdapterInput,
   FORMAT_PIXELS,
   ManagerQaInput,
+  PostVariantOverlay,
   variantFormat,
   variantTextOf,
   CopywriterOutput,
@@ -19,6 +20,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakeClock } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { takeParams } from "../../src/orchestrator/takes";
+import { currentFramesOf } from "../../src/orchestrator/variant-frames";
+import { loadPublishJob, payloadOf } from "../../src/publishing/context";
 import { testDb } from "../helpers/db";
 import { startHarness, type Harness } from "../helpers/harness";
 import { apiFor, approvePost, eventsOfType, jobsOf, tickAt, waitForJobs } from "./phase4.fixtures";
@@ -49,7 +52,8 @@ import {
  *       the approval round covers the frames;
  *   (b) a carousel has one frame per slide on every platform, in slide order;
  *   (c) approving a post schedules it on all three platforms, and the dry-run publish gives three
- *       live URLs, each publishing that variant's own frames.
+ *       live URLs, each publishing that variant's own frames; a story goes out on Instagram and
+ *       Facebook as each one's own 9:16 frame, and a reel on all three as its variant's video.
  */
 
 let harness: Harness | undefined;
@@ -325,4 +329,85 @@ describe("phase5.three-platforms", () => {
       ),
     ).toBe(true);
   });
+
+  it("(c) publishes a story and a reel on every platform that takes them, each from its own frames or video", async () => {
+    const h = await start();
+    const seeded = await seedThreePlatformPlan(h, [{ type: "STORY" }, { type: "REEL" }]);
+    await apiFor(h, seeded.cookie)("POST", `/v1/task-graphs/${seeded.graphId}/approve`, {});
+    const [story, reel] = await testDb().post.findMany({
+      where: { campaignId: seeded.campaignId },
+      orderBy: { ref: "asc" },
+    });
+    for (const post of [story!, reel!]) await waitForStatus(h, post.id, "PENDING_APPROVAL");
+    for (const post of [story!, reel!]) await approvePost(h, seeded, post.id);
+    for (const post of [story!, reel!]) await waitForStatus(h, post.id, "SCHEDULED");
+
+    // TikTok has no stories: the story is scheduled on Instagram and Facebook only.
+    const storyPlatforms = ["INSTAGRAM", "FACEBOOK"] as const;
+    expect(Object.keys(await jobsOf(story!.id)).sort()).toEqual([...storyPlatforms].sort());
+    expect(Object.keys(await jobsOf(reel!.id)).sort()).toEqual([...PLATFORMS].sort());
+    const slots = [
+      ...Object.values(await jobsOf(story!.id)),
+      ...Object.values(await jobsOf(reel!.id)),
+    ].sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime());
+    for (const job of slots) await tickAt(h, job.scheduledFor.toISOString());
+    const storyJobs = await waitForJobs(h, story!.id, "PUBLISHED", storyPlatforms);
+    const reelJobs = await waitForJobs(h, reel!.id, "PUBLISHED", PLATFORMS);
+    await waitForStatus(h, story!.id, "LIVE");
+    await waitForStatus(h, reel!.id, "LIVE");
+
+    // Five variants, five live URLs.
+    const jobs = [...Object.values(storyJobs), ...Object.values(reelJobs)];
+    for (const job of jobs) {
+      expect(job.liveUrl).toBe(
+        `https://dryrun.enmo.marketing/${job.platform.toLowerCase()}/${job.variantId}`,
+      );
+    }
+    expect(new Set(jobs.map((job) => job.liveUrl)).size).toBe(5);
+
+    // The story went out as each platform's own 9:16 frame, a JPEG at the native size.
+    const base = `${h.deps.config.PUBLIC_ASSET_BASE_URL.replace(/\/+$/, "")}/`;
+    for (const platform of storyPlatforms) {
+      const job = storyJobs[platform]!;
+      const [frame, ...more] = await currentFramesOf(testDb(), job.variantId);
+      expect(more).toEqual([]);
+      const payload = await payloadOfJob(h, job.id);
+      expect(payload.media).toEqual([
+        {
+          kind: "IMAGE",
+          url: new URL(frame!.url!, base).toString(),
+          width: FORMAT_PIXELS.VERTICAL_9_16.width,
+          height: FORMAT_PIXELS.VERTICAL_9_16.height,
+          mimeType: "image/jpeg",
+        },
+      ]);
+      expect([frame!.width, frame!.height, frame!.mimeType]).toEqual([1080, 1920, "image/jpeg"]);
+    }
+    // The reel went out as its variant's video (the first scene's take, as rendered); a
+    // MockProvider take is its own poster, so no separate cover goes with it.
+    for (const platform of PLATFORMS) {
+      const job = reelJobs[platform]!;
+      const variant = await testDb().postVariant.findUniqueOrThrow({ where: { id: job.variantId } });
+      const video = PostVariantOverlay.parse(variant.overlay).video!;
+      const payload = await payloadOfJob(h, job.id);
+      expect(payload.media).toEqual([
+        expect.objectContaining({
+          kind: "VIDEO",
+          url: new URL(video.url!, base).toString(),
+          durationSec: video.durationSec,
+        }),
+      ]);
+      expect(video.durationSec).toBeGreaterThanOrEqual(3);
+      expect(video.posterUrl).toBe(video.url);
+      expect(payload.coverUrl).toBeUndefined();
+    }
+  });
 });
+
+/** What the job's variant publishes, as the publish service builds it. */
+async function payloadOfJob(h: Harness, jobId: string): Promise<PublishPayload> {
+  const job = await loadPublishJob(testDb(), jobId);
+  const prepared = payloadOf(h.deps, job!);
+  expect(prepared.ok, JSON.stringify(prepared)).toBe(true);
+  return (prepared as Extract<typeof prepared, { ok: true }>).payload;
+}

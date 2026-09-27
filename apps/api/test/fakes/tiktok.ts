@@ -13,7 +13,8 @@ import type { EnvSource } from "../../src/config";
  *   - Login Kit: GET /v2/auth/authorize/ (the consent screen: straight back to redirect_uri with a
  *     code, or error=access_denied when `consent` is "deny"), POST /v2/oauth/token/
  *     (authorization_code with the PKCE verifier, refresh_token; `refuseRefresh`), GET
- *     /v2/user/info/ (`user`)
+ *     /v2/user/info/ (`user`; a field outside the token's scopes, such as username without
+ *     user.info.profile, refuses the whole call as TikTok does)
  *   - Content Posting API: POST /v2/post/publish/creator_info/query/ (`creator`), /video/init/,
  *     /content/init/ (`verifiedUrlPrefixes` for url_ownership_unverified), /status/fetch/
  *     (`statusPolls` PROCESSING answers before `outcome`)
@@ -224,12 +225,18 @@ const PATHS = {
   statusFetch: "/v2/post/publish/status/fetch/",
 } as const;
 
-const USER_FIELDS: Readonly<Record<string, (user: FakeTikTokUser) => string>> = {
-  open_id: (user) => user.openId,
-  union_id: (user) => user.unionId,
-  avatar_url: (user) => user.avatarUrl,
-  display_name: (user) => user.displayName,
-  username: (user) => user.username,
+/**
+ * /v2/user/info/'s fields and the scope each needs, as TikTok documents them: a request for any
+ * field the token's scopes don't cover is refused whole (scope_not_authorized).
+ */
+const USER_FIELDS: Readonly<
+  Record<string, { scope: string; read: (user: FakeTikTokUser) => string }>
+> = {
+  open_id: { scope: "user.info.basic", read: (user) => user.openId },
+  union_id: { scope: "user.info.basic", read: (user) => user.unionId },
+  avatar_url: { scope: "user.info.basic", read: (user) => user.avatarUrl },
+  display_name: { scope: "user.info.basic", read: (user) => user.displayName },
+  username: { scope: "user.info.profile", read: (user) => user.username },
 };
 
 /**
@@ -526,13 +533,20 @@ function authenticate(
 }
 
 function userInfo(world: World, request: FastifyRequest, reply: FastifyReply) {
-  if (!authenticate(world, request, reply, "user.info.basic")) return reply;
-  const fields = (text(objectOf(request.query), "fields") ?? "open_id").split(",");
-  const user: Record<string, string> = {};
-  for (const field of fields) {
-    const read = USER_FIELDS[field.trim()];
-    if (read) user[field.trim()] = read(world.controls.user);
+  const grant = authenticate(world, request, reply, "user.info.basic");
+  if (!grant) return reply;
+  const fields = (text(objectOf(request.query), "fields") ?? "open_id")
+    .split(",")
+    .map((field) => field.trim())
+    .filter(Boolean);
+  const unknown = fields.find((field) => !(field in USER_FIELDS));
+  if (unknown) return invalidParams(reply, `${unknown} is not a user info field`);
+  if (fields.some((field) => !grant.scopes.includes(USER_FIELDS[field]!.scope))) {
+    const { status, code, message } = TIKTOK_ERRORS.scopeNotAuthorized;
+    return sendTikTokError(reply, status, code, message);
   }
+  const user: Record<string, string> = {};
+  for (const field of fields) user[field] = USER_FIELDS[field]!.read(world.controls.user);
   return sendData(reply, { user });
 }
 

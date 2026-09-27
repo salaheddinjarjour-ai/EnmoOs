@@ -20,8 +20,9 @@ import { publishingAccountUnchosen } from "../services/social-accounts";
  * is APPROVED, (2) its contentHash still matches what the post holds now, (3) no text going out
  * uses the client's banned words (the list may have grown since approval), and (4) for a live job,
  * the account is ACTIVE with a token that decrypts, hasn't expired and carries the publishing
- * scopes. evaluateGuards is the pure decision; checkPublishGuards reads its inputs inside the
- * publish transaction.
+ * scopes. An access token that lapsed while its refresh token holds (TikTok's) isn't expired: the
+ * attempt waits for the refresh instead of costing the account. evaluateGuards is the pure
+ * decision; checkPublishGuards reads its inputs inside the publish transaction.
  */
 
 export type GuardName = "archived" | "approval" | "contentHash" | "bannedWords" | "token";
@@ -34,6 +35,12 @@ export interface GuardFailure {
   accountStatus: AccountStatus | null;
   /** For a banned-words failure: each hit in what goes out. */
   bannedHits?: readonly BannedWordHit[];
+  /**
+   * The job may simply go out later: an access token that lapsed while its refresh token still
+   * holds is due a refresh (TikTok's 24-hour tokens), not expired. The attempt is retried later
+   * and the account left ACTIVE for the refresh.
+   */
+  retryLater?: boolean;
 }
 
 /**
@@ -48,6 +55,8 @@ export type TokenState =
       platform: Platform;
       status: AccountStatus;
       tokenExpiresAt: Date | null;
+      /** A refresh token is stored and hasn't lapsed: a lapsed access token can be renewed. */
+      refreshable: boolean;
       /** [] when the platform never reported them (a pasted token): not held against it. */
       scopes: readonly string[];
       decrypts: boolean;
@@ -103,9 +112,18 @@ function tokenFailure(snapshot: GuardSnapshot, token: TokenState): GuardFailure 
     };
   }
   if (token.tokenExpiresAt && token.tokenExpiresAt.getTime() <= snapshot.now.getTime()) {
+    const expired = token.tokenExpiresAt.toISOString();
+    if (token.refreshable) {
+      return {
+        guard: "token",
+        message: `The ${label} account's access token lapsed on ${expired} and couldn't be renewed yet`,
+        accountStatus: null,
+        retryLater: true,
+      };
+    }
     return {
       guard: "token",
-      message: `The ${label} account's token expired on ${token.tokenExpiresAt.toISOString()}; reconnect it`,
+      message: `The ${label} account's token expired on ${expired}; reconnect it`,
       accountStatus: "EXPIRED",
     };
   }
@@ -249,6 +267,11 @@ export async function checkPublishGuards(
         platform: row.platform,
         status: row.status,
         tokenExpiresAt: row.tokenExpiresAt,
+        // Only TikTok's tokens are renewed from a refresh token (publishing/tiktok-tokens.ts).
+        refreshable:
+          row.platform === "TIKTOK" &&
+          row.refreshTokenEnc !== null &&
+          (row.refreshExpiresAt === null || row.refreshExpiresAt.getTime() > input.now.getTime()),
         scopes: row.scopes,
         decrypts: account !== null,
       };

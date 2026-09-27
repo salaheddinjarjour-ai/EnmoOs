@@ -16,6 +16,8 @@ import {
   COPY_RULES,
   automatedCopyChecks,
   editedCopyIssues,
+  FIRST_TAKE_PATH,
+  firstClipIssues,
   validateCopy,
   validateIntake,
   validatePlan,
@@ -279,6 +281,74 @@ describe("validateCopy", () => {
   });
 });
 
+describe("firstClipIssues", () => {
+  const reel = copyInput("REEL");
+  const good = mockCopy(reel);
+  const firstScene = (durationSec: number): CopywriterOutput => ({
+    ...good,
+    script: {
+      ...good.script!,
+      scenes: good.script!.scenes.map((scene, index) =>
+        index === 0 ? { ...scene, durationSec } : scene,
+      ),
+    },
+  });
+  const clip = (durationSec: number | null, sceneIndex = 0) => ({
+    sceneIndex,
+    kind: "VIDEO" as const,
+    durationSec,
+  });
+
+  it("holds a reel's first scene, which goes out alone without video assembly, to the platforms' minimum", () => {
+    // The mock's scene 0 already runs long enough for every platform.
+    expect(good.script!.scenes[0]!.durationSec).toBeGreaterThanOrEqual(3);
+    expect(firstClipIssues(good, reel.post, null)).toEqual([]);
+    expect(firstClipIssues(firstScene(3), reel.post, null)).toEqual([]);
+
+    // Before any take exists, the script's scene 0 is what the take will be rendered at.
+    const issues = firstClipIssues(firstScene(2.5), reel.post, null);
+    expect(issues).toEqual([
+      {
+        path: "script.scenes[0].durationSec",
+        message: expect.stringContaining("runs 2.5s") as string,
+      },
+    ]);
+    expect(issues[0]!.message).toMatch(/Instagram and Facebook take videos of 3s or more\.$/);
+  });
+
+  it("judges the first scene's take as rendered, which is what goes out", () => {
+    // Rendered long enough: the take goes out as it is, whatever the script says now.
+    expect(firstClipIssues(firstScene(2.5), reel.post, [clip(3.5), clip(2, 1)])).toEqual([]);
+    // Rendered too short: the Visual Director renders it again, at the script's (long) scene 0.
+    expect(firstClipIssues(firstScene(3.5), reel.post, [clip(2, 1), clip(2.5)])).toEqual([
+      {
+        path: FIRST_TAKE_PATH,
+        message: expect.stringContaining("first scene's take alone, rendered at 2.5s") as string,
+      },
+    ]);
+    // Both too short: the Copywriter lengthens scene 0 and the take follows it.
+    expect(
+      firstClipIssues(firstScene(2.5), reel.post, [clip(2.5)]).map((issue) => issue.path),
+    ).toEqual(["script.scenes[0].durationSec", FIRST_TAKE_PATH]);
+    // A still, or a clip whose length the provider didn't give, isn't judged by its length.
+    expect(
+      firstClipIssues(firstScene(2.5), reel.post, [
+        { sceneIndex: 0, kind: "IMAGE", durationSec: null },
+      ]),
+    ).toEqual([]);
+    expect(firstClipIssues(firstScene(2.5), reel.post, [clip(null)])).toEqual([]);
+  });
+
+  it("only applies to reels and TikToks", () => {
+    const tiktok = copyInput("TIKTOK");
+    expect(firstClipIssues(firstScene(1.5), tiktok.post, null)[0]!.message).toContain(
+      "the TikTok goes out as its first scene's clip alone",
+    );
+    const carousel = copyInput("CAROUSEL");
+    expect(firstClipIssues(mockCopy(carousel), carousel.post, [clip(1)])).toEqual([]);
+  });
+});
+
 describe("editedCopyIssues", () => {
   const reel = copyInput("REEL");
   const good = mockCopy(reel);
@@ -516,6 +586,8 @@ describe("validateQa", () => {
           shotId: "s1",
           sceneIndex: 0,
           slideIndex: null,
+          kind: "IMAGE" as const,
+          durationSec: null,
           prompt: "p",
           url: null,
           reviewScore: 0.8,

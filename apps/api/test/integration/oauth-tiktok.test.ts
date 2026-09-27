@@ -13,7 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { tickTokensProcessor } from "../../src/jobs/processors/tick-tokens";
 import { DAY_MS, HOUR_MS, SECOND_MS } from "../../src/lib/clock";
 import { createLogger } from "../../src/lib/logger";
-import { refreshTikTokTokens } from "../../src/publishing/tiktok-tokens";
+import { refreshTikTokTokens, renewTikTokToken } from "../../src/publishing/tiktok-tokens";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { sessionCookieFor, type CookieHeader } from "../helpers/auth";
 import { testDb } from "../helpers/db";
@@ -163,7 +163,16 @@ describe("GET /v1/oauth/tiktok/start", () => {
     expect(await t.deps.redis.ttl(keys[0]!)).toBeLessThanOrEqual(OAUTH_STATE_TTL_SECONDS);
     expect(await t.deps.redis.ttl(keys[0]!)).toBeGreaterThan(0);
     const stored = JSON.parse((await t.deps.redis.get(keys[0]!))!) as Record<string, unknown>;
-    expect(stored).toMatchObject({ provider: "tiktok", clientId: client.id, userId: admin.id });
+    // Bound to the admin's own session (the one /start was called in), with the PKCE verifier.
+    const session = await testDb().session.findFirstOrThrow({ where: { userId: admin.id } });
+    expect(stored).toMatchObject({
+      provider: "tiktok",
+      clientId: client.id,
+      userId: admin.id,
+      sessionId: session.id,
+      codeVerifier: expect.stringMatching(/^[\w-]{43}$/) as string,
+    });
+    expect(stored.codeVerifier).not.toBe(query.code_challenge);
     expect(tiktok.calls).toEqual([]);
   });
 
@@ -201,6 +210,7 @@ describe("GET /v1/oauth/tiktok/callback", () => {
       "GET /v2/auth/authorize/",
       "POST /v2/oauth/token/",
       "GET /v2/user/info/",
+      "POST /v2/post/publish/creator_info/query/",
     ]);
     // The fake checks the verifier against the challenge /start sent; the code went once.
     expect(tiktok.calls[1]!.body).toMatchObject({
@@ -348,6 +358,14 @@ describe("GET /v1/oauth/tiktok/callback", () => {
     expectRefused(await callback(path, otherCookie), "same signed-in browser session", "/clients");
     // Burnt: the right session can't use it after that.
     expectRefused(await callback(path, adminCookie), "expired or was already used", "/clients");
+
+    // The same admin signed in a second time (another browser) is another session: refused too.
+    const secondSession = await sessionCookieFor(admin, { now: t.clock.now() });
+    expectRefused(
+      await callback(await consent(await authorizeUrl()), secondSession),
+      "same signed-in browser session",
+      "/clients",
+    );
 
     expectRefused(
       await callback(await consent(await authorizeUrl())),
@@ -665,6 +683,52 @@ describe("tick.tokens refreshing TikTok tokens", () => {
         message: expect.stringContaining("runs out in 3 days") as string,
       }),
     ]);
+  });
+
+  it("serialises the renewals of one account: TikTok rotates the refresh token, so a race would expire it", async () => {
+    const seeded = await seedAccount();
+    // Two publishes renewing the token TikTok refused them, at the same time.
+    const renewals = await Promise.all([
+      renewTikTokToken(t.deps, seeded.id, { force: true }),
+      renewTikTokToken(t.deps, seeded.id, { force: true }),
+    ]);
+    expect(renewals).toEqual(["refreshed", "refreshed"]);
+    // The second went out with the refresh token the first one got back, never the spent one.
+    const sent = tiktok.calls.map((call) => (call.body as { refresh_token: string }).refresh_token);
+    expect(sent).toHaveLength(2);
+    expect(sent).toContain(REFRESH_TOKEN);
+    expect(new Set(sent).size).toBe(2);
+    const account = await testDb().socialAccount.findUniqueOrThrow({ where: { id: seeded.id } });
+    expect(account.status).toBe("ACTIVE");
+    expect(t.deps.tokenCipher.decrypt(account.refreshTokenEnc!)).toBe(
+      [...tiktok.state.refreshTokens.keys()].at(-1),
+    );
+    expect(await alerts()).toEqual([]);
+
+    // A tick right behind them finds the token fresh again and leaves it alone.
+    tiktok.reset();
+    expect(await tick()).toEqual({ refreshed: 0, deactivated: 0, warned: 0, skipped: 0 });
+    expect(tiktok.calls).toEqual([]);
+  });
+
+  it("renews on demand only what is due, unless TikTok refused the token", async () => {
+    const now = t.clock.now().getTime();
+    const fresh = await seedAccount({ tokenExpiresAt: new Date(now + 5 * HOUR_MS) });
+    expect(await renewTikTokToken(t.deps, fresh.id, { force: false })).toBe("untouched");
+    expect(tiktok.calls).toEqual([]);
+    expect(await renewTikTokToken(t.deps, fresh.id, { force: true })).toBe("refreshed");
+    expect(tiktok.sequence()).toEqual(["POST /v2/oauth/token/"]);
+
+    // TikTok out of reach: the account is left as it was; TikTok refusing: it is EXPIRED.
+    tiktok.failNext({ match: /oauth\/token/, ...TIKTOK_ERRORS.internalError });
+    expect(await renewTikTokToken(t.deps, fresh.id, { force: true })).toBe("unreachable");
+    tiktok.controls.refuseRefresh = true;
+    expect(await renewTikTokToken(t.deps, fresh.id, { force: true })).toBe("deactivated");
+    expect(
+      (await testDb().socialAccount.findUniqueOrThrow({ where: { id: fresh.id } })).status,
+    ).toBe("EXPIRED");
+    // No longer ACTIVE: nothing is renewed until it is reconnected.
+    expect(await renewTikTokToken(t.deps, fresh.id, { force: true })).toBe("untouched");
   });
 
   it("refreshes nothing without a TikTok app", async () => {

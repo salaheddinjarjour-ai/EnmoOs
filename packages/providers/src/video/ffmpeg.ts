@@ -89,6 +89,7 @@ export class FfmpegAssembler implements VideoAssembler {
       durationSec: plan.durationSec,
       posterKey,
       overlaysBurned: true,
+      clipDurationsSec: request.clips.map((clip) => clip.durationSec),
     };
   }
 
