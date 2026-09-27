@@ -142,7 +142,10 @@ export class TikTokMetrics implements MetricsProvider {
     });
   }
 
-  async fetch(request: MetricsRequest, account: DecryptedAccount | null): Promise<NormalizedMetrics> {
+  async fetch(
+    request: MetricsRequest,
+    account: DecryptedAccount | null,
+  ): Promise<NormalizedMetrics> {
     const token = tokenOf(account, "TikTok");
     const id = request.externalId;
     // A SELF_ONLY post completes without a public video id; the publish_id stands in for it.

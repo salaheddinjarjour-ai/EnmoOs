@@ -810,7 +810,12 @@ function videoList(world: World, request: FastifyRequest, reply: FastifyReply) {
   if (!fields) return reply;
   const body = objectOf(request.body);
   const maxCount = body.max_count ?? VIDEO_PAGE_MAX;
-  if (typeof maxCount !== "number" || !Number.isInteger(maxCount) || maxCount < 1 || maxCount > VIDEO_PAGE_MAX) {
+  if (
+    typeof maxCount !== "number" ||
+    !Number.isInteger(maxCount) ||
+    maxCount < 1 ||
+    maxCount > VIDEO_PAGE_MAX
+  ) {
     return invalidParams(reply, `max_count must be from 1 to ${VIDEO_PAGE_MAX}`);
   }
   const cursor = body.cursor;

@@ -97,7 +97,9 @@ async function enmoHistory(
       scoredAt: { not: null },
       engagementRate: { not: null },
       post: { clientId },
-      publishJob: { is: { status: "PUBLISHED", publishedAt: { gte: windowStart(deps, now), lte: now } } },
+      publishJob: {
+        is: { status: "PUBLISHED", publishedAt: { gte: windowStart(deps, now), lte: now } },
+      },
     },
     _avg: { engagementRate: true },
     _count: { engagementRate: true },

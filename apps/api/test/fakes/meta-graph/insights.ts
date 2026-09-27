@@ -17,7 +17,8 @@ import {
  * `state.insights` (0 for an unscripted count, {} for an unscripted breakdown):
  *   GET /{v}/{id}/insights?metric=a,b&period=lifetime   Instagram media and stories, Facebook posts;
  *       each object takes only the metrics Meta offers for it (a story no likes or saves, a feed
- *       post no replies), anything else is refused like Graph does
+ *       post no replies), anything else is refused like Graph does; Instagram's need the token's
+ *       instagram_manage_insights, a Page's read_insights (and its fields pages_read_engagement)
  *   GET /{v}/{video}/video_insights?metric=…            Facebook reels
  *   GET /{v}/{post}?fields=reactions.summary(true),comments.summary(true),shares
  *       a Facebook post's engagement, answered ahead of the plain node read (nodes.ts); `shares`
@@ -81,7 +82,11 @@ const HISTORY_LIMIT_MAX = 100;
 type Edge = "insights" | "video_insights";
 
 /** The metrics the object under `id` offers on `edge`; null for any; a string to refuse with. */
-function offered(state: FakeGraphState, id: string, edge: Edge): ReadonlySet<string> | null | string {
+function offered(
+  state: FakeGraphState,
+  id: string,
+  edge: Edge,
+): ReadonlySet<string> | null | string {
   const media = state.media.get(id);
   const post = state.posts.get(id);
   const video = state.videos.get(id);
@@ -107,9 +112,14 @@ function listOf(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+/** Instagram insights need instagram_manage_insights; a Page's, read_insights. */
+function insightsScope(state: FakeGraphState, id: string): string {
+  return state.media.has(id) ? "instagram_manage_insights" : "read_insights";
+}
+
 function insights(state: FakeGraphState, request: FastifyRequest, reply: FastifyReply, edge: Edge) {
-  if (!authenticate(state, request, reply)) return reply;
   const { id } = routeParams(request);
+  if (!authenticate(state, request, reply, { scope: insightsScope(state, id) })) return reply;
   const allowed = offered(state, id, edge);
   if (allowed === "unknown") return unknownObject(reply, id);
   if (typeof allowed === "string") return invalidParameter(reply, allowed);
@@ -160,7 +170,7 @@ function postEngagement(
   reply: FastifyReply,
   fields: readonly string[],
 ) {
-  if (!authenticate(state, request, reply)) return reply;
+  if (!authenticate(state, request, reply, { scope: "pages_read_engagement" })) return reply;
   const { id } = routeParams(request);
   const post = state.posts.get(id);
   if (!post && !state.insights.has(id)) return unknownObject(reply, id);
@@ -236,7 +246,7 @@ const MEDIA_TYPE: Readonly<Record<FakeInstagramMedia["mediaType"], [string, stri
 
 /** GET /{ig}/media: the Instagram account's feed media and reels (stories have their own edge). */
 function instagramMedia(state: FakeGraphState, request: FastifyRequest, reply: FastifyReply) {
-  if (!authenticate(state, request, reply)) return reply;
+  if (!authenticate(state, request, reply, { scope: "instagram_basic" })) return reply;
   const { id } = routeParams(request);
   if (!state.pages.some((page) => page.instagram?.id === id)) return unknownObject(reply, id);
   const items = [...state.media.values()]
@@ -260,7 +270,7 @@ function instagramMedia(state: FakeGraphState, request: FastifyRequest, reply: F
 
 /** GET /{page}/posts: the Page's feed and photo posts. */
 function pagePosts(state: FakeGraphState, request: FastifyRequest, reply: FastifyReply) {
-  if (!authenticate(state, request, reply)) return reply;
+  if (!authenticate(state, request, reply, { scope: "pages_read_engagement" })) return reply;
   const { id } = routeParams(request);
   if (!state.pages.some((page) => page.id === id)) return unknownObject(reply, id);
   const items = [...state.posts.values()]

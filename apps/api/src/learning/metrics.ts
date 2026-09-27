@@ -1,17 +1,32 @@
+import type { Prisma } from "@enmo/db";
+import { isMetricsError } from "@enmo/providers";
+import { IG_STORY_CAPTURE_AGES, dueCaptureAges } from "@enmo/shared";
+import { UnrecoverableError } from "bullmq";
 import type { Deps } from "../deps";
-import type { MetricsPullJob } from "../jobs/queues";
+import {
+  JOB,
+  JOB_QUEUE,
+  enqueueMetricsPull,
+  jobIds,
+  type MetricsPullJob,
+  type RequeueToken,
+} from "../jobs/queues";
 import type { RunAttempt } from "../jobs/types";
+import { DAY_MS, HOUR_MS } from "../lib/clock";
+import { captureCheckpoint, type CaptureOutcome } from "./capture";
+import { scoreVariant } from "./scoring";
 
 /*
- * Metrics pull (DESIGN §F "Metrics"; Phase 6 unit U1). tick.metrics finds every PUBLISHED
- * variant due a capture checkpoint (dueCaptureAges over config.METRICS_CAPTURE_AGES and the
- * PerformanceMetric rows it already has, against deps.clock) and queues a metrics.pull for each;
- * metrics.pull asks the variant's MetricsProvider (deps.metricsProviders, from its PublishJob's
- * dryRun and account) for the numbers at that age, stores them as a PerformanceMetric (upsert on
- * [variantId, ageHours]; engagements, engagementRate and source from @enmo/shared metrics.ts), and
- * scores the variant (scoring.ts) when the age is one of scoringAgesFor.
+ * Metrics pull (DESIGN §F "Metrics"). tick.metrics finds every PUBLISHED variant due a capture
+ * checkpoint (dueCaptureAges over config.METRICS_CAPTURE_AGES and the PerformanceMetric rows it
+ * already has, against deps.clock) and queues a metrics.pull for each; metrics.pull captures the
+ * checkpoint (capture.ts) and scores the variant (scoring.ts) when the age is one of
+ * scoringAgesFor. The Analyst's captureDueMetrics does the same inline for one client.
  *
- * Phase 6 Step A stub: the signatures are final, U1 fills the bodies.
+ * A checkpoint's job id is deterministic, and BullMQ keeps a failed one for a week (ignoring a
+ * re-add), so a capture that failed for good is queued again under a requeue token: at most
+ * CAPTURE_RETRY_TOKENS.length times, one per tick, after which it is left to the weekly Analyst's
+ * inline capture. Checkpoints stop being looked for CAPTURE_GRACE_MS after the last one came due.
  */
 
 /** What one tick.metrics pass did. */
@@ -22,33 +37,173 @@ export interface MetricsTickReport {
   requeued: number;
 }
 
+/** How long after its last checkpoint came due a variant's missing captures are still taken. */
+export const CAPTURE_GRACE_MS = 7 * DAY_MS;
+
+/** The requeue tokens of a checkpoint's later tries, in order. */
+export const CAPTURE_RETRY_TOKENS = [
+  "retry1",
+  "retry2",
+  "retry3",
+] as const satisfies readonly RequeueToken[];
+
+/**
+ * The publishedAt range whose variants may have a checkpoint due at `now`: from the oldest
+ * checkpoint (plus the grace) back to the youngest (IG stories' 20h included).
+ */
+export function captureWindow(ages: readonly number[], now: Date): { from: Date; to: Date } {
+  const all = [...ages, ...IG_STORY_CAPTURE_AGES];
+  const oldest = Math.max(...all) * HOUR_MS + CAPTURE_GRACE_MS;
+  const youngest = Math.min(...all) * HOUR_MS;
+  return { from: new Date(now.getTime() - oldest), to: new Date(now.getTime() - youngest) };
+}
+
+/** BullMQ's state of a job id, or null when the queue holds no such job. */
+export type CaptureJobState = string | null;
+
+export type NextCaptureTry =
+  | { kind: "queue"; requeue: RequeueToken | null }
+  /** A try is waiting or running. */
+  | { kind: "pending" }
+  /** Every try failed (or ended without a capture). */
+  | { kind: "exhausted" };
+
+/**
+ * The next try of a checkpoint, from its tries' states in order (the plain job id, then each
+ * requeue token): the first one never queued, unless an earlier one is still pending.
+ */
+export async function nextCaptureTry(
+  stateOf: (requeue: RequeueToken | null) => Promise<CaptureJobState>,
+): Promise<NextCaptureTry> {
+  for (const requeue of [null, ...CAPTURE_RETRY_TOKENS]) {
+    const state = await stateOf(requeue);
+    if (state === null) return { kind: "queue", requeue };
+    if (state !== "failed" && state !== "completed") return { kind: "pending" };
+  }
+  return { kind: "exhausted" };
+}
+
+const PUBLISHED_SELECT = {
+  variantId: true,
+  platform: true,
+  dryRun: true,
+  socialAccountId: true,
+  publishedAt: true,
+  socialAccount: { select: { status: true } },
+  variant: {
+    select: { post: { select: { type: true } }, metrics: { select: { ageHours: true } } },
+  },
+} as const satisfies Prisma.PublishJobSelect;
+
+type PublishedJob = Prisma.PublishJobGetPayload<{ select: typeof PUBLISHED_SELECT }>;
+
+/** PUBLISHED jobs of active clients (of one, when given) that may have a checkpoint due. */
+function publishedInWindow(deps: Deps, now: Date, clientId?: string): Promise<PublishedJob[]> {
+  const window = captureWindow(deps.config.METRICS_CAPTURE_AGES, now);
+  return deps.prisma.publishJob.findMany({
+    where: {
+      status: "PUBLISHED",
+      publishedAt: { gte: window.from, lte: window.to },
+      variant: { post: { client: { archivedAt: null }, ...(clientId ? { clientId } : {}) } },
+    },
+    select: PUBLISHED_SELECT,
+    orderBy: [{ publishedAt: "asc" }, { id: "asc" }],
+  });
+}
+
+/**
+ * The job's checkpoints due by `now` and not captured yet, oldest first. A live job whose
+ * account left ACTIVE has none until someone reconnects it.
+ */
+function dueAges(deps: Deps, job: PublishedJob, now: Date): number[] {
+  if (!job.publishedAt) return [];
+  const hasAccount = job.socialAccountId !== null;
+  const live =
+    deps.metricsProviders.for(job.platform, { dryRun: job.dryRun, hasAccount }).source !==
+    "synthetic";
+  if (live && job.socialAccount?.status !== "ACTIVE") return [];
+  return dueCaptureAges(
+    { platform: job.platform, postType: job.variant.post.type, publishedAt: job.publishedAt },
+    now,
+    job.variant.metrics.map((metric) => metric.ageHours),
+    deps.config.METRICS_CAPTURE_AGES,
+  );
+}
+
 /** tick.metrics (hourly): a metrics.pull for every capture checkpoint that has come due. */
-export function metricsTick(_deps: Deps): Promise<MetricsTickReport> {
-  // Nothing is captured until U1 lands; the hourly tick stays quiet meanwhile.
-  return Promise.resolve({ queued: 0, requeued: 0 });
+export async function metricsTick(deps: Deps): Promise<MetricsTickReport> {
+  const report: MetricsTickReport = { queued: 0, requeued: 0 };
+  const now = deps.clock.now();
+  const queue = deps.queues.queue(JOB_QUEUE[JOB.metricsPull]);
+  const stateOf = async (id: string): Promise<CaptureJobState> => {
+    const job = await queue.getJob(id);
+    if (!job) return null;
+    const state = await job.getState();
+    return state === "unknown" ? null : state;
+  };
+  for (const job of await publishedInWindow(deps, now)) {
+    for (const ageHours of dueAges(deps, job, now)) {
+      const data: MetricsPullJob = { variantId: job.variantId, ageHours };
+      const next = await nextCaptureTry((requeue) => stateOf(jobIds.metricsPull(data, requeue)));
+      if (next.kind !== "queue") continue;
+      await enqueueMetricsPull(deps.queues, data, { requeue: next.requeue });
+      if (next.requeue) report.requeued += 1;
+      else report.queued += 1;
+    }
+  }
+  return report;
+}
+
+async function captureAndScore(
+  deps: Deps,
+  variantId: string,
+  ageHours: number,
+): Promise<CaptureOutcome> {
+  const { outcome, scoring } = await captureCheckpoint(deps, variantId, ageHours);
+  // Also for a capture already stored: a run that stopped between storing and scoring is healed.
+  if (scoring) await scoreVariant(deps, variantId, ageHours);
+  return outcome;
 }
 
 /**
  * metrics.pull: captures one checkpoint of one variant, stores it, and scores the variant when the
- * checkpoint is a scoring one. Safe to run twice. A provider failure throws for BullMQ to retry;
- * on the last attempt the checkpoint is left for tick.metrics to queue again.
+ * checkpoint is a scoring one. Safe to run twice. A provider failure throws for BullMQ to retry
+ * (a refusal no retry gets past fails the job at once); after the last attempt the checkpoint is
+ * left for tick.metrics to queue again.
  */
-export function pullMetrics(_deps: Deps, job: MetricsPullJob, _attempt: RunAttempt): Promise<void> {
-  return Promise.reject(
-    new Error(
-      `pullMetrics (variant ${job.variantId}, ${job.ageHours}h) is not implemented yet (Phase 6 U1)`,
-    ),
-  );
+export async function pullMetrics(
+  deps: Deps,
+  job: MetricsPullJob,
+  _attempt: RunAttempt,
+): Promise<void> {
+  try {
+    await captureAndScore(deps, job.variantId, job.ageHours);
+  } catch (error) {
+    if (isMetricsError(error) && !error.retryable) throw new UnrecoverableError(error.message);
+    throw error;
+  }
 }
 
 /**
  * Captures, inline, every checkpoint of the client's published variants that is due by now and
  * not captured yet, scoring as it goes: the weekly Analyst's first step (DESIGN §F "Weekly
- * Analyst" 1), so its table never misses a number a late tick hasn't fetched. Returns how many
- * captures it stored.
+ * Analyst" 1), so its table never misses a number a late tick hasn't fetched. A checkpoint that
+ * can't be captured is logged and left for tick.metrics. Returns how many captures it stored.
  */
-export function captureDueMetrics(_deps: Deps, clientId: string): Promise<number> {
-  return Promise.reject(
-    new Error(`captureDueMetrics (client ${clientId}) is not implemented yet (Phase 6 U1)`),
-  );
+export async function captureDueMetrics(deps: Deps, clientId: string): Promise<number> {
+  const now = deps.clock.now();
+  let stored = 0;
+  for (const job of await publishedInWindow(deps, now, clientId)) {
+    for (const ageHours of dueAges(deps, job, now)) {
+      try {
+        if ((await captureAndScore(deps, job.variantId, ageHours)) === "stored") stored += 1;
+      } catch (error) {
+        deps.logger.warn(
+          { err: error, variantId: job.variantId, ageHours },
+          "could not capture a due metrics checkpoint; tick.metrics tries it again",
+        );
+      }
+    }
+  }
+  return stored;
 }

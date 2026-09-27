@@ -267,7 +267,7 @@ export function strategyNote(
     lines.push(`Applied ${plural(fresh.length, "new learning")} from the Analyst:`);
     for (const learning of fresh) {
       lines.push(
-        `- ${learning.takeaway} (measured ${learning.computedLift.toFixed(1)}×) → ${citedOn(output, learning.id).join(", ")}`,
+        `- ${learning.takeaway.replace(/\.$/, "")} (measured ${learning.computedLift.toFixed(1)}×) → ${citedOn(output, learning.id).join(", ")}`,
       );
     }
   } else {

@@ -58,7 +58,10 @@ async function learnSlot(
 ): Promise<void> {
   const key = { clientId, platform, dayOfWeek: slot.dayOfWeek, hourBucket: slot.hourBucket };
   // ON CONFLICT DO NOTHING: two first scores of one slot can't both create it.
-  await tx.slotScore.createMany({ data: [{ ...key, meanScore: 0, samples: 0 }], skipDuplicates: true });
+  await tx.slotScore.createMany({
+    data: [{ ...key, meanScore: 0, samples: 0 }],
+    skipDuplicates: true,
+  });
   const [row] = await tx.$queryRaw<{ id: string; meanScore: number; samples: number }[]>`
     SELECT id, "meanScore", samples FROM "SlotScore"
     WHERE "clientId" = ${clientId} AND platform::text = ${platform}

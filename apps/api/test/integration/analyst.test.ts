@@ -335,7 +335,7 @@ describe("analyzeWeek", () => {
     });
     expect(notes).toHaveLength(1);
     expect(notes[0]!.content).toContain(`week of ${WEEK_OF}: 6 posts scored (14 platform variants)`);
-    expect(notes[0]!.content).toContain(hook!.takeaway);
+    expect(notes[0]!.content).toContain(hook!.takeaway.replace(/\.$/, ""));
   });
 
   it("re-reads a week: its unapplied learnings are replaced, applied ones kept and not repeated", async () => {

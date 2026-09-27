@@ -77,7 +77,10 @@ function copyOf(deps: Deps, post: ScoredVariant["post"]): CopywriterOutput | nul
   if (post.copy === null) return null;
   const parsed = CopywriterOutput.safeParse(post.copy);
   if (parsed.success) return parsed.data;
-  deps.logger.warn({ postId: post.id }, "feature table: stored copy doesn't parse; features left out");
+  deps.logger.warn(
+    { postId: post.id },
+    "feature table: stored copy doesn't parse; features left out",
+  );
   return null;
 }
 

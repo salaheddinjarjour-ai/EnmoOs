@@ -147,7 +147,9 @@ function metric(values: InsightValues, name: string): number | null {
   const value = values.get(name);
   if (!isBreakdown(value)) return countOf(value);
   const parts = Object.values(value).map(countOf);
-  return parts.every((part) => part === null) ? null : parts.reduce<number>((a, b) => a + (b ?? 0), 0);
+  return parts.every((part) => part === null)
+    ? null
+    : parts.reduce<number>((a, b) => a + (b ?? 0), 0);
 }
 
 /** One part of a breakdown metric; a part Meta left out of a breakdown it sent is 0. */
@@ -248,7 +250,10 @@ export class MetaMetrics implements MetricsProvider {
     });
   }
 
-  async fetch(request: MetricsRequest, account: DecryptedAccount | null): Promise<NormalizedMetrics> {
+  async fetch(
+    request: MetricsRequest,
+    account: DecryptedAccount | null,
+  ): Promise<NormalizedMetrics> {
     if (request.platform !== this.options.platform) {
       throw new Error(`A ${this.options.platform} MetaMetrics can't measure ${request.platform}`);
     }
@@ -312,7 +317,12 @@ export class MetaMetrics implements MetricsProvider {
     return this.#graph.call({ method: "GET", url: this.#url(path, query), token }, schema);
   }
 
-  #insights(id: string, edge: "insights" | "video_insights", metrics: readonly string[], token: string) {
+  #insights(
+    id: string,
+    edge: "insights" | "video_insights",
+    metrics: readonly string[],
+    token: string,
+  ) {
     return this.#get(
       `${encodeURIComponent(id)}/${edge}`,
       { metric: metrics.join(","), period: "lifetime" },

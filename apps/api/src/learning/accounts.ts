@@ -31,14 +31,22 @@ export async function metricsAccount(
       await renewTikTokToken(deps, accountId, { force: false });
     } catch (error) {
       // Best effort: the read goes out with the stored token, and a refusal renews it then.
-      deps.logger.warn({ err: error, socialAccountId: accountId }, "could not renew a TikTok token");
+      deps.logger.warn(
+        { err: error, socialAccountId: accountId },
+        "could not renew a TikTok token",
+      );
     }
   }
   const row = await deps.prisma.socialAccount.findUnique({ where: { id: accountId } });
   if (!row || row.status !== "ACTIVE") return null;
   const account = decryptAccount(row, deps.tokenCipher);
   if (!account) {
-    await deactivateAccount(deps, accountId, "ERROR", "its token can't be decrypted with the current key");
+    await deactivateAccount(
+      deps,
+      accountId,
+      "ERROR",
+      "its token can't be decrypted with the current key",
+    );
   }
   return account;
 }
@@ -68,7 +76,12 @@ export async function refusedToken(
     // The renewal expired the account itself, with its alert.
     if (renewal === "deactivated") return "deactivated";
   }
-  await deactivateAccount(deps, accountId, "EXPIRED", "its token was refused while reading post metrics");
+  await deactivateAccount(
+    deps,
+    accountId,
+    "EXPIRED",
+    "its token was refused while reading post metrics",
+  );
   return "deactivated";
 }
 

@@ -234,7 +234,7 @@ export function analystNote(
   }
   const lines = learnings.map(
     (learning) =>
-      `- ${learning.takeaway} (${LEARNING_METRIC_LABEL[learning.metric]}; measured ${liftText(learning.computedLift)} over ${new Set(learning.evidencePostIds).size} posts, ${learning.confidence.toLowerCase()} confidence)`,
+      `- ${learning.takeaway.replace(/\.$/, "")} (${LEARNING_METRIC_LABEL[learning.metric]}; measured ${liftText(learning.computedLift)} over ${new Set(learning.evidencePostIds).size} posts, ${learning.confidence.toLowerCase()} confidence)`,
   );
   const next =
     learnings.length === 1
@@ -278,7 +278,9 @@ export async function announceReport(
     });
   }
   const content = analystNote(request.weekOf, request.stats, request.learnings);
-  const threads = await threadsOf(deps.prisma, [...new Set(request.posts.map((row) => row.postId))]);
+  const threads = await threadsOf(deps.prisma, [
+    ...new Set(request.posts.map((row) => row.postId)),
+  ]);
   const notes: ChatMessageDto[] = [];
   for (const threadId of threads) {
     notes.push(
