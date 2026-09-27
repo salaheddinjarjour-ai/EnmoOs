@@ -5,6 +5,7 @@ import {
   HiggsfieldError,
   HiggsfieldProvider,
   createVisualProvider,
+  isPermanentVisualError,
   type HiggsfieldProviderOptions,
   type VisualRequest,
 } from "../src";
@@ -266,6 +267,11 @@ describe("HiggsfieldProvider.submit", () => {
     );
     expect(down.message).toBe("Higgsfield submit answered 503");
     expect(down.retryable).toBe(true);
+
+    // What the render loop reads without knowing the provider: fail the take now, or retry.
+    expect(isPermanentVisualError(unauthorized)).toBe(true);
+    expect(isPermanentVisualError(throttled)).toBe(false);
+    expect(isPermanentVisualError(new Error("socket hang up"))).toBe(false);
   });
 
   it("rejects a success body without a request id", async () => {

@@ -361,7 +361,9 @@ describe("TikTokPublisher.publish", () => {
       publisher(stored.fetch).publish(payload(), account, {
         containerId: null,
         onContainer: (id) =>
-          id === TIKTOK_INIT_MARKER ? Promise.resolve() : Promise.reject(new Error("database down")),
+          id === TIKTOK_INIT_MARKER
+            ? Promise.resolve()
+            : Promise.reject(new Error("database down")),
       }),
     );
     expect(unsaved.code).toBe("UNCONFIRMED");
@@ -391,9 +393,9 @@ describe("TikTokPublisher.publish", () => {
 
     const lost = scripted(ok(CREATOR), { error: new TypeError("socket hang up") });
     const kept = resume();
-    expect((await failure(publisher(lost.fetch).publish(payload(), account, kept.value))).code).toBe(
-      "UNCONFIRMED",
-    );
+    expect(
+      (await failure(publisher(lost.fetch).publish(payload(), account, kept.value))).code,
+    ).toBe("UNCONFIRMED");
     expect(kept.saved).toEqual([TIKTOK_INIT_MARKER]);
   });
 

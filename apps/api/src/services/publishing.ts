@@ -473,7 +473,8 @@ export async function retry(deps: Deps, user: ServiceUser, jobId: string): Promi
         status: "QUEUED",
         lastError: null,
         // A teammate retrying has checked the platform: a publishing call that went out
-        // unanswered may be sent again (the resumed container keeps everything else).
+        // unanswered may be sent again (the resumed container keeps everything else; a TikTok
+        // init that never recorded its publish_id starts over).
         ...(job.containerId ? { containerId: withoutPostingMarker(job.containerId) } : {}),
         ...(account ? { socialAccountId: account.id } : {}),
         ...(moved

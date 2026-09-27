@@ -91,9 +91,6 @@ export interface VisualProvider {
  */
 export function isPermanentVisualError(error: unknown): boolean {
   return (
-    typeof error === "object" &&
-    error !== null &&
-    "retryable" in error &&
-    (error as { retryable: unknown }).retryable === false
+    typeof error === "object" && error !== null && "retryable" in error && error.retryable === false
   );
 }

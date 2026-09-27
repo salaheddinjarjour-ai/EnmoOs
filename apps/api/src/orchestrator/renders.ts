@@ -164,13 +164,15 @@ export async function pollRender(deps: Deps, job: RenderPollJob): Promise<void> 
 /**
  * The still's pixel size, after decoding every pixel of it: the header alone reads fine on a
  * truncated download, which the review could then never decode. Failing here lets the poll's
- * retry download it again (and its last attempt fail the take).
+ * retry download it again (and its last attempt fail the take). The pixels are decoded into a
+ * buffer rather than reduced with stats(), which lets a truncated PNG through about a third of the
+ * time while other sharp work runs alongside it (as the media workers' does).
  */
-async function imageSize(bytes: Buffer): Promise<{ width: number; height: number } | null> {
-  const image = sharp(bytes, { failOn: "error" });
-  await image.stats();
-  const { width, height } = await image.metadata();
-  return width && height ? { width, height } : null;
+export async function imageSize(bytes: Buffer): Promise<{ width: number; height: number } | null> {
+  const { info } = await sharp(bytes, { failOn: "error" })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return info.width && info.height ? { width: info.width, height: info.height } : null;
 }
 
 /** Copies the provider's outputs into our Storage and marks the take READY. */

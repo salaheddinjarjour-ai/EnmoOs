@@ -367,6 +367,32 @@ describe("phase5 on Higgsfield: VISUAL_PROVIDER=higgsfield against the fake serv
       ["INSTAGRAM", "PORTRAIT_4_5"],
     ]);
   }, 120_000);
+
+  it("(d) fails a take Higgsfield refuses for good (bad key) at once, without the media queue's retries", async () => {
+    const h = await start();
+    higgsfield.failNext({
+      match: /^POST \/higgsfield-ai\//,
+      status: 401,
+      detail: "Invalid credentials",
+    });
+    const { posts } = await runPlan(h, [{ type: "STATIC", platforms: ["INSTAGRAM"] }]);
+    const [post] = posts;
+    const task = await h.waitFor(async () => {
+      const direct = await testDb().agentTask.findFirst({
+        where: { postId: post!.id, action: "direct" },
+      });
+      return direct?.status === "FAILED" ? direct : null;
+    }, 30_000);
+    expect(task.error).toContain("Invalid credentials");
+    const [take] = await testDb().asset.findMany({ where: { postId: post!.id, role: "SHOT" } });
+    expect(take).toMatchObject({ status: "FAILED", providerJobId: null });
+    // One submit, refused, and never sent again: a 401 is no better on the next attempt.
+    expect(
+      higgsfield.sequence().filter((call) => call === `POST /${FAKE_HIGGSFIELD.imageModel}`),
+    ).toHaveLength(1);
+    expect(higgsfield.requests()).toEqual([]);
+  }, 60_000);
+
   it("(d) with FFMPEG_PATH set, joins a reel's Higgsfield clips into each platform's video", async () => {
     const ffmpeg = await createFakeFfmpeg();
     try {
