@@ -23,10 +23,11 @@ import { dateFromIsoDate } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
 import type { ServiceUser } from "../services/actor";
 import { recordAudit } from "../services/audit";
-import { clearAnalystFailure, failureDetail, noteAnalystFailure } from "./analyst-failures";
+import { failureDetail, noteAnalystFailure, resolveAnalystFailure } from "./analyst-failures";
 import {
   AnalystReportStats,
   announceReport,
+  appliedLearningsOf,
   measureLearnings,
   priorLearningsFor,
   reportStats,
@@ -35,7 +36,7 @@ import {
 import { refreshBaselines } from "./baseline";
 import {
   buildFeatureTable,
-  localWeekRange,
+  analysisRange,
   postCountOf,
   type FeatureTableClient,
   type LocalRange,
@@ -142,7 +143,7 @@ async function precheck(
   if (job.weekOf > weekStartOf(deps.clock.now(), timezone)) {
     return `The week of ${job.weekOf} hasn't started yet.`;
   }
-  const range = localWeekRange(job.weekOf, timezone, deps.config.ANALYST_LOOKBACK_DAYS);
+  const range = analysisRange(job.weekOf, timezone, deps.config.ANALYST_LOOKBACK_DAYS);
   const live = await livePostCount(deps, job.clientId, range);
   return live < ANALYST_LIMITS.minScoredPosts ? tooFew(live, job.weekOf, "went live") : null;
 }
@@ -248,25 +249,35 @@ export async function runAnalyst(
   if (!client || client.archivedAt) {
     return outcome(job, "skipped", "The client is archived or no longer exists.");
   }
+  const reading: Reading = { weekOf: job.weekOf };
   try {
-    return await analyzeJob(deps, client, job);
+    return await analyzeJob(deps, client, job, reading);
   } catch (error) {
     if (attempt.isLast) {
       await noteAnalystFailure(deps, {
         clientId: client.id,
-        weekOf: job.weekOf,
+        weekOf: reading.weekOf,
         kind: "failed",
-        reason: `The weekly analysis of the week of ${job.weekOf} failed on every try (${failureDetail(error)}). A manager can ask for the analysis again.`,
+        reason: `The weekly analysis of the week of ${reading.weekOf} failed on every try (${failureDetail(error)}). A manager can ask for the analysis again.`,
       });
     }
     throw error;
   }
 }
 
+/**
+ * The week a run is reading, so a failure is kept against that week: the job's own, or the week
+ * before it while weekToComplete has the run complete that one first.
+ */
+interface Reading {
+  weekOf: string;
+}
+
 async function analyzeJob(
   deps: Deps,
   client: AnalystSubject,
   job: AnalystClientJob,
+  reading: Reading,
 ): Promise<AnalyzeClientResponse> {
   // Steps 1–2 whatever the week holds: they cost little when nothing is due, and a checkpoint
   // tick.metrics gave up on is left to this capture (metrics.ts), also for a client too quiet to
@@ -278,9 +289,13 @@ async function analyzeJob(
   const completes = await weekToComplete(deps, client, job.weekOf);
   const blocked = await precheck(deps, job, client.timezone);
   // The week before first, so this week's Analyst reads what it learned as prior learnings.
-  if (completes) await analyzeWeek(deps, client, completes, baselines);
+  if (completes) {
+    reading.weekOf = completes;
+    await analyzeWeek(deps, client, completes, baselines);
+    reading.weekOf = job.weekOf;
+  }
   if (blocked) {
-    await clearAnalystFailure(deps.prisma, client.id, job.weekOf);
+    await resolveAnalystFailure(deps, client.id, job.weekOf);
     return outcome(job, "skipped", blocked);
   }
   return analyzeWeek(deps, client, job.weekOf, baselines);
@@ -292,7 +307,7 @@ function scoredVariantCount(
   client: FeatureTableClient,
   weekOf: string,
 ): Promise<number> {
-  const range = localWeekRange(weekOf, client.timezone, deps.config.ANALYST_LOOKBACK_DAYS);
+  const range = analysisRange(weekOf, client.timezone, deps.config.ANALYST_LOOKBACK_DAYS);
   return deps.prisma.postVariant.count({
     where: {
       score: { not: null },
@@ -352,7 +367,7 @@ export async function analyzeWeek(
   const posts = await buildFeatureTable(deps, client, job.weekOf);
   const scored = postCountOf(posts);
   if (scored < ANALYST_LIMITS.minScoredPosts) {
-    await clearAnalystFailure(deps.prisma, client.id, job.weekOf);
+    await resolveAnalystFailure(deps, client.id, job.weekOf);
     return outcome(job, "skipped", tooFew(scored, job.weekOf, "were scored"));
   }
 
@@ -387,19 +402,24 @@ export async function analyzeWeek(
     throw error;
   }
 
-  const { kept: learnings, dropped } = measureLearnings(posts, output.learnings);
+  const { kept: learnings, dropped } = measureLearnings(
+    posts,
+    output.learnings,
+    await appliedLearningsOf(deps.prisma, client.id),
+  );
   if (dropped.length > 0) {
     deps.logger.warn(
       {
         clientId: client.id,
         weekOf: job.weekOf,
-        dropped: dropped.map(({ learning, computedLift }) => ({
+        dropped: dropped.map(({ learning, computedLift, reason }) => ({
           takeaway: learning.takeaway,
           claimedLift: learning.claimedLift,
           computedLift,
+          reason,
         })),
       },
-      "weekly analysis: learnings the scores don't back were left out",
+      "weekly analysis: learnings the scores don't back, or already applied, were left out",
     );
   }
   const stats = reportStats(

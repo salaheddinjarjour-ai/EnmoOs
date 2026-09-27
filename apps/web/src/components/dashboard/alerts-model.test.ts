@@ -1,7 +1,12 @@
 import type { AlertDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import type { LiveAlert } from "@/lib/realtime";
-import { alertActionLabel, liveAlertsToShow, openAlertsToShow } from "./alerts-model";
+import {
+  alertActionLabel,
+  coveredLiveAlerts,
+  liveAlertsToShow,
+  openAlertsToShow,
+} from "./alerts-model";
 
 const AT = "2027-03-01T10:00:00.000Z";
 
@@ -16,6 +21,7 @@ function open(overrides: Partial<AlertDto>): AlertDto {
     campaignId: "c1",
     postId: "p3",
     href: "/brief/c1",
+    action: null,
     createdAt: AT,
     ...overrides,
   };
@@ -63,6 +69,49 @@ describe("liveAlertsToShow", () => {
     expect(
       liveAlertsToShow([otherClient], [], { clientId: undefined, showsBudget: false }),
     ).toEqual([otherClient]);
+  });
+});
+
+describe("coveredLiveAlerts", () => {
+  it("retires a live alert once the list carries it, so it can't come back once resolved", () => {
+    const metrics = live({
+      id: "46",
+      entityType: "PostVariant",
+      entityId: "v1",
+      campaignId: "c1",
+      message: "Metrics for p1 on Instagram can't be read",
+    });
+    const analysis = live({ id: "47", entityType: "Client", entityId: "cl1", campaignId: null });
+    const listed = [
+      open({ id: "metrics:v1", entityType: "PostVariant", entityId: "v1", postId: "p1" }),
+      open({
+        id: "analyst:cl1:2027-03-01",
+        entityType: "Client",
+        entityId: "cl1",
+        campaignId: null,
+      }),
+    ];
+    const options = { clientId: "cl1", showsBudget: false };
+
+    // Before the list catches up, each has its own row.
+    let session = [metrics, analysis];
+    expect(liveAlertsToShow(session, [], options)).toEqual(session);
+    expect(coveredLiveAlerts(session, [])).toEqual([]);
+
+    // The list carries both: they are retired from the session…
+    const retired = new Set(coveredLiveAlerts(session, listed));
+    expect([...retired]).toEqual(["46", "47"]);
+    session = session.filter((alert) => !retired.has(alert.id));
+    expect(liveAlertsToShow(session, listed, options)).toEqual([]);
+
+    // …so once the read succeeds and the week is analysed, nothing comes back.
+    expect(liveAlertsToShow(session, [], options)).toEqual([]);
+  });
+
+  it("retires a task's alert its campaign's row carries, and keeps what the list doesn't", () => {
+    const task = live({ id: "48", entityType: "AgentTask", entityId: "t9", campaignId: "c1" });
+    const planning = live({});
+    expect(coveredLiveAlerts([task, planning], [open({})])).toEqual(["48"]);
   });
 });
 

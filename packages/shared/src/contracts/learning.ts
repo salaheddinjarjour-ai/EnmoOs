@@ -84,6 +84,22 @@ export function isNumericLearningMetric(metric: LearningMetric): boolean {
   return (NUMERIC_LEARNING_METRICS as readonly LearningMetric[]).includes(metric);
 }
 
+/**
+ * The metrics a post's strategy sets, and so the only learnings the Strategist is offered and can
+ * apply (DESIGN §F "Applied learnings"): hook timing through a video's targetHookSec, hook type
+ * through its hookType, pillar through its pillar. The rest describe what the Strategist doesn't
+ * decide: the post type is the approved plan's, the time of day the Publisher's (SlotScore learns
+ * it from the scores themselves), caption length, hashtags and scenes the Copywriter's craft. Those
+ * stay in the learnings feed for the team and are never offered to the Strategist nor marked
+ * applied, so no insight is used up without a post changing because of it.
+ */
+export const StrategyLearningMetric = LearningMetric.extract(["hook_sec", "hook_type", "pillar"]);
+export type StrategyLearningMetric = z.infer<typeof StrategyLearningMetric>;
+
+export function isStrategyLearningMetric(metric: LearningMetric): metric is StrategyLearningMetric {
+  return (StrategyLearningMetric.options as readonly LearningMetric[]).includes(metric);
+}
+
 /** Where a learning holds (LearningLog.appliesTo): the Strategist only applies it there. */
 export const LearningAppliesTo = z.object({
   platforms: z.array(Platform).min(1),
@@ -210,8 +226,9 @@ export function inLearningScope(
 }
 
 /**
- * The category a categorical learning is about: the one value its cited posts' rows share. Null
- * for a numeric learning, or when the cited rows don't share exactly one non-null value.
+ * The category a categorical learning is about: the one value its cited posts' rows share
+ * (LearningLog.category, stored with the learning so the Strategist can act on it). Null for a
+ * numeric learning, or when the cited rows don't share exactly one non-null value.
  */
 export function learningCategory(
   rows: readonly LearningFeatureRow[],

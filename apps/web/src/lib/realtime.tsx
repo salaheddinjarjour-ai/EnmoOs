@@ -94,6 +94,8 @@ const POSTS_ROOT = queryKeyId(queryKeys.posts.all);
 export interface StreamCallbacks {
   onStatus(status: RealtimeStatus): void;
   onAlert(alert: LiveAlert): void;
+  /** The cause of alerts about this entity is gone. */
+  onAlertResolved(entity: Pick<AlertPayload, "entityType" | "entityId">): void;
 }
 
 const isFirstLoad = (query: Query) =>
@@ -271,6 +273,9 @@ export class LiveStream {
           receivedAt: new Date().toISOString(),
         });
         return;
+      case "resolveAlert":
+        this.callbacks.onAlertResolved(effect.alert);
+        return;
       case "resync":
         void this.queryClient.invalidateQueries();
         return;
@@ -372,6 +377,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         onAlert: (alert) =>
           setAlerts((current) =>
             [alert, ...current.filter((existing) => existing.id !== alert.id)].slice(0, MAX_ALERTS),
+          ),
+        onAlertResolved: (entity) =>
+          setAlerts((current) =>
+            current.filter(
+              (alert) =>
+                alert.entityType !== entity.entityType || alert.entityId !== entity.entityId,
+            ),
           ),
       }),
   );

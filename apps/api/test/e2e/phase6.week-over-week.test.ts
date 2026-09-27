@@ -3,6 +3,7 @@ import {
   COPY_SHAPE_BY_POST_TYPE,
   CopywriterInput,
   CopywriterOutput,
+  LearningMetric,
   STRATEGIST_LIMITS,
   StrategistInput,
   StrategistOutput,
@@ -10,6 +11,7 @@ import {
   canonicalGraph,
   captureAgesFor,
   estimatePlan,
+  isStrategyLearningMetric,
   scoringAgesFor,
   type Brief,
   type GrowthDto,
@@ -529,6 +531,25 @@ describe("phase6.week-over-week", () => {
       appliedAt: strategisedAt,
       appliedInCampaignId: week2.campaignId,
     });
+    // Only what a strategy sets is offered, and every learning applied changed the posts citing it;
+    // week 1's other findings (a post type, a time of day) stay the team's, never used up.
+    const offeredIds = strategy2.input.learnings.unapplied.map((learning) => learning.id);
+    for (const learning of analysis1.learnings) {
+      const actionable = isStrategyLearningMetric(LearningMetric.parse(learning.metric));
+      expect(offeredIds.includes(learning.id), learning.takeaway).toBe(actionable);
+      const row = await db.learningLog.findUniqueOrThrow({ where: { id: learning.id } });
+      expect(row.applied, learning.takeaway).toBe(
+        strategy2.output.appliedLearningIds.includes(learning.id),
+      );
+      if (!actionable) expect(row.appliedInCampaignId).toBeNull();
+    }
+    for (const angle of strategy2.output.angles) {
+      for (const id of angle.learningIds) {
+        const learning = strategy2.input.learnings.unapplied.find((entry) => entry.id === id)!;
+        if (learning.metric === "hook_type") expect(angle.hookType).toBe(learning.category);
+        if (learning.metric === "pillar") expect(angle.pillar).toBe(learning.category);
+      }
+    }
     for (const post of week2.posts.filter((candidate) => isVideo(candidate.type))) {
       expect(post.targetHookSec, post.ref).toBe(1);
     }

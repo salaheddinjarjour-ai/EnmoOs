@@ -22,6 +22,10 @@ import { currentBaseline } from "./baseline";
  * recorded slot and adds it to the new one. Everything about one variant happens under its post's
  * row lock, so the 72h and 168h scorings (and the weekly re-score) can run at once and still leave
  * the score of the latest capture, counted once.
+ *
+ * Events follow what changed: post.updated when the post became SCORED, scores.updated when only a
+ * score moved, nothing when a re-score found the score where it was. The weekly re-score of the
+ * whole window sends one scores.updated for the pass, not an event per variant.
  */
 
 /** A SlotScore's running mean and sample count. */
@@ -164,18 +168,48 @@ export async function scoreIfComplete(
   return transitionPost(tx, postId, "SCORED", { scoredAt: now });
 }
 
+/** Scores that differ by less than this are the same score (float noise from the division). */
+const SCORE_EPSILON = 1e-9;
+
+/** What scoring one variant did. */
+interface VariantScoring {
+  clientId: string;
+  score: number;
+  /** The post, when this scoring made it SCORED. */
+  scoredPost: Post | null;
+  /** Whether the variant's score is new or moved. */
+  moved: boolean;
+}
+
 /**
  * Scores one variant from its stored capture at `ageHours` (a scoringAgesFor age), or from a
  * later scoring capture when it already has one, so a late 72h job never undoes the 168h
  * re-score. Returns the score, or null when `ageHours` isn't a scoring age or no such capture has
  * an engagement rate. Safe to run twice: a re-run rewrites the same score and counts toward its
- * SlotScore once.
+ * SlotScore once, and announces nothing.
  */
 export async function scoreVariant(
   deps: Deps,
   variantId: string,
   ageHours: number,
 ): Promise<number | null> {
+  const scoring = await scoreVariantQuietly(deps, variantId, ageHours);
+  if (!scoring) return null;
+  const events = new EventBatch();
+  if (scoring.scoredPost) postUpdated(events, scoring.scoredPost);
+  else if (scoring.moved) {
+    events.global("scores.updated", { clientId: scoring.clientId, variants: 1 });
+  }
+  await events.publish(deps);
+  return scoring.score;
+}
+
+/** scoreVariant without its events: the caller announces what changed. */
+async function scoreVariantQuietly(
+  deps: Deps,
+  variantId: string,
+  ageHours: number,
+): Promise<VariantScoring | null> {
   const variant = await deps.prisma.postVariant.findUnique({
     where: { id: variantId },
     select: {
@@ -192,8 +226,7 @@ export async function scoreVariant(
   const baseline = await currentBaseline(deps, clientId, variant.platform);
   const publishedAt = variant.publishJob?.publishedAt ?? null;
 
-  const events = new EventBatch();
-  const result = await deps.prisma.$transaction(async (tx) => {
+  return deps.prisma.$transaction(async (tx): Promise<VariantScoring | null> => {
     await lockPost(tx, variant.postId);
     const capture = await tx.performanceMetric.findFirst({
       where: {
@@ -233,20 +266,21 @@ export async function scoreVariant(
         next: value,
       });
     }
-    const post =
-      (await scoreIfComplete(tx, variant.postId, now)) ??
-      (await tx.post.findUniqueOrThrow({ where: { id: variant.postId } }));
-    postUpdated(events, post);
-    return value;
+    return {
+      clientId,
+      score: value,
+      scoredPost: await scoreIfComplete(tx, variant.postId, now),
+      moved: before.score === null || Math.abs(before.score - value) > SCORE_EPSILON,
+    };
   });
-  await events.publish(deps);
-  return result;
 }
 
 /**
  * Re-scores, from their latest scoring capture, the client's variants published in the trailing
  * config.BASELINE_WINDOW_DAYS that have one, against the baselines refreshBaselines just stored:
  * the weekly Analyst's second step (DESIGN §F "Weekly Analyst" 2). Returns how many it scored.
+ * Announces a post.updated for each post it made SCORED and one scores.updated for every score
+ * that moved, so the pass over a quarter's variants isn't a burst of identical events.
  */
 export async function rescoreClient(deps: Deps, clientId: string): Promise<number> {
   const since = new Date(deps.clock.now().getTime() - deps.config.BASELINE_WINDOW_DAYS * DAY_MS);
@@ -265,12 +299,20 @@ export async function rescoreClient(deps: Deps, clientId: string): Promise<numbe
     orderBy: { id: "asc" },
   });
   let scored = 0;
+  let moved = 0;
+  const events = new EventBatch();
   for (const variant of variants) {
     const ages = scoringAgesFor(variant.platform, variant.post.type);
     const captured = new Set(variant.metrics.map((metric) => metric.ageHours));
     const first = ages.find((age) => captured.has(age));
     if (first === undefined) continue;
-    if ((await scoreVariant(deps, variant.id, first)) !== null) scored += 1;
+    const scoring = await scoreVariantQuietly(deps, variant.id, first);
+    if (!scoring) continue;
+    scored += 1;
+    if (scoring.scoredPost) postUpdated(events, scoring.scoredPost);
+    else if (scoring.moved) moved += 1;
   }
+  if (moved > 0) events.global("scores.updated", { clientId, variants: moved });
+  await events.publish(deps);
   return scored;
 }

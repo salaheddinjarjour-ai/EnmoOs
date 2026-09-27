@@ -491,6 +491,9 @@ model Post {
   /// From the Strategist: the HookType it chose and when a video's hook must land (seconds).
   hookType        String?
   targetHookSec   Float?
+  /// The earliest second the hook may land, when a learning the Strategist acted on favours later
+  /// hooks; null when any time up to targetHookSec will do.
+  minHookSec      Float?
   /// The current CopywriterOutput.
   copy            Json?
   humanEditCount  Int        @default(0)
@@ -664,6 +667,9 @@ model PublishJob {
   liveUrl         String?
   lastError       String?
   publishedAt     DateTime?
+  /// When it was put on its slot (the API clock), by the Publisher or a teammate: the last one of
+  /// a campaign's is when it became ready. Null for jobs slotted before this was kept.
+  slottedAt       DateTime?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -780,6 +786,8 @@ model LearningLog {
   /// higher | lower | equals, relative to threshold (null for categorical metrics).
   direction           String
   threshold           Float?
+  /// Categorical metrics: the one value its evidence posts share (a hook type, pillar or post type).
+  category            String?
   claimedLift         Float
   /// Recomputed in code from the evidence posts; the model's claim is kept for comparison.
   computedLift        Float

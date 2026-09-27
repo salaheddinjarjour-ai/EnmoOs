@@ -7,10 +7,11 @@ import { BrandContext, Brief, POST_COUNT_MAX, PostRef } from "./common";
 import { COPY_LIMITS, COPY_SHAPE_BY_POST_TYPE } from "./copywriter";
 import type { Issue } from "./issues";
 import {
+  HOOK_TYPE_LABEL,
   HookType,
   LearningAppliesTo,
   LearningDirection,
-  LearningMetric,
+  StrategyLearningMetric,
   learningAppliesToPost,
 } from "./learning";
 
@@ -18,8 +19,10 @@ import {
  * STRATEGIST.plan contract (DESIGN §C "Strategist", §F "Applied learnings"). Once per campaign,
  * before any Copywriter runs, the Strategist turns the approved plan into content pillars and a
  * per-post angle and hook (with a hook timing for videos), informed by the client's unapplied
- * learnings, the Analyst's latest brief and the platform notes. The learnings it acts on come back
- * in appliedLearningIds and are then marked applied, so each insight surfaces once as unapplied;
+ * learnings, the Analyst's latest brief and the platform notes. It is only offered learnings about
+ * what a post's strategy sets (StrategyLearningMetric: hook timing, hook type, pillar), and an angle
+ * that cites one must do what it says (validateStrategist). The learnings it acts on come back in
+ * appliedLearningIds and are then marked applied, so each insight surfaces once as unapplied;
  * later calls see at most STRATEGIST_LIMITS.recentlyAppliedMax of them as context. Output follows
  * the structured-output rules in ./common.ts; the cross-field rules live in validateStrategist.
  */
@@ -55,14 +58,20 @@ export const StrategistPost = z.object({
 });
 export type StrategistPost = z.infer<typeof StrategistPost>;
 
-/** A LearningLog entry as the Strategist reads it. */
+/** A LearningLog entry as the Strategist reads it: only ever one about what a strategy sets. */
 export const StrategistLearning = z.object({
   id: Id,
   takeaway: z.string(),
   recommendation: z.string(),
-  metric: LearningMetric,
+  metric: StrategyLearningMetric,
   direction: LearningDirection,
+  /** Hook timing: the cut-off in seconds. Null for a hook-type or pillar learning. */
   threshold: z.number().nullable(),
+  /**
+   * A hook-type or pillar learning: the hook type or pillar its evidence posts share, which the
+   * angles that act on it take (LearningLog.category). Null for hook timing.
+   */
+  category: z.string().nullable(),
   /** Recomputed in code from the evidence (score ratio; 1.0 = no difference). */
   computedLift: z.number(),
   confidence: Confidence,
@@ -130,6 +139,33 @@ export function strategyAngleFor(output: StrategistOutput, ref: string): Strateg
   return output.angles.find((angle) => angle.postRef === ref) ?? null;
 }
 
+/**
+ * The earliest second a video's hook may land for this angle (Post.minHookSec, which the
+ * Copywriter is held to with targetHookSec): the threshold of a cited hook-timing learning that
+ * favours later hooks ("higher": at or after it; "equals": exactly it), the latest when several
+ * do. targetHookSec alone is a deadline, so without this a Copywriter landing the hook early would
+ * undo such a learning while it still counted as applied. Null when no cited learning sets one.
+ * Worked out in code from the learnings the angle cites, so the Strategist's output keeps its shape.
+ */
+export function strategyHookFloor(
+  learnings: StrategistLearnings,
+  angle: Pick<StrategistAngle, "learningIds" | "targetHookSec">,
+): number | null {
+  if (angle.targetHookSec === null) return null;
+  const cited = new Set(angle.learningIds);
+  const floors = [...learnings.unapplied, ...learnings.recentlyApplied]
+    .filter(
+      (learning) =>
+        cited.has(learning.id) &&
+        learning.metric === "hook_sec" &&
+        learning.direction !== "lower" &&
+        learning.threshold !== null,
+    )
+    .map((learning) => learning.threshold!);
+  // validateStrategist holds targetHookSec at or after each of them.
+  return floors.length === 0 ? null : Math.min(Math.max(...floors), angle.targetHookSec);
+}
+
 /* ─── Validation ────────────────────────────────────────────────────────────────────────────── */
 
 const fold = (text: string) => text.trim().toLocaleLowerCase();
@@ -161,9 +197,14 @@ function hookTimingIssue(
   learning: StrategistLearning,
   path: string,
 ): Issue | null {
-  if (learning.metric !== "hook_sec" || learning.threshold === null) return null;
   const target = angle.targetHookSec;
   const { threshold } = learning;
+  if (threshold === null) {
+    return {
+      path: `${path}.learningIds`,
+      message: `Learning ${learning.id} gives no hook timing to act on; don't cite it.`,
+    };
+  }
   const follows =
     target !== null &&
     (learning.direction === "lower"
@@ -185,12 +226,56 @@ function hookTimingIssue(
 }
 
 /**
+ * Why the angle doesn't do what a learning it cites says; null when it does. A learning only counts
+ * as acted on when the post changes because of it: a hook-timing one through targetHookSec, a
+ * hook-type one through hookType, a pillar one through the post's pillar.
+ */
+function actingIssue(
+  angle: StrategistAngle,
+  learning: StrategistLearning,
+  path: string,
+): Issue | null {
+  const { category } = learning;
+  switch (learning.metric) {
+    case "hook_sec":
+      return hookTimingIssue(angle, learning, path);
+    case "hook_type": {
+      const hookType = HookType.safeParse(category);
+      if (!hookType.success) {
+        return {
+          path: `${path}.learningIds`,
+          message: `Learning ${learning.id} names no hook type to act on; don't cite it.`,
+        };
+      }
+      if (angle.hookType === hookType.data) return null;
+      return {
+        path: `${path}.hookType`,
+        message: `This angle acts on learning ${learning.id}, which favours ${HOOK_TYPE_LABEL[hookType.data].toLowerCase()} hooks; set hookType to "${hookType.data}" (it is "${angle.hookType}").`,
+      };
+    }
+    case "pillar": {
+      if (category === null || !fold(category)) {
+        return {
+          path: `${path}.learningIds`,
+          message: `Learning ${learning.id} names no pillar to act on; don't cite it.`,
+        };
+      }
+      if (fold(angle.pillar) === fold(category)) return null;
+      return {
+        path: `${path}.pillar`,
+        message: `This angle acts on learning ${learning.id}, which favours the "${category}" pillar; put the post on a pillar named "${category}" (it is on "${angle.pillar}").`,
+      };
+    }
+  }
+}
+
+/**
  * STRATEGIST.plan business rules; [] when the strategy can be stored. Distinct pillar names; one
  * angle per input post, on one of the pillars, free of the brand's banned words; targetHookSec
  * only for video posts and within STRATEGIST_LIMITS; learning ids only from the input, each cited
- * only on posts it applies to, a cited hook-timing learning honoured by the angle's targetHookSec;
- * appliedLearningIds exactly the unapplied learnings the angles cite (recently applied ones are
- * context and are never applied again).
+ * only on posts it applies to and honoured by the angle (actingIssue: the hook timing, hook type or
+ * pillar it favours); appliedLearningIds exactly the unapplied learnings the angles cite (recently
+ * applied ones are context and are never applied again).
  */
 export function validateStrategist(input: StrategistInput, output: StrategistOutput): Issue[] {
   const issues: Issue[] = [];
@@ -286,8 +371,8 @@ export function validateStrategist(input: StrategistInput, output: StrategistOut
         });
         return;
       }
-      const timing = hookTimingIssue(angle, learning, path);
-      if (timing) issues.push(timing);
+      const acting = actingIssue(angle, learning, path);
+      if (acting) issues.push(acting);
       if (unapplied.has(id)) citedUnapplied.add(id);
     });
   });

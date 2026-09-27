@@ -17,7 +17,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const STRATEGIST_PROMPT_VERSION = "strategist.plan.v1";
+export const STRATEGIST_PROMPT_VERSION = "strategist.plan.v2";
 
 export const STRATEGIST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -36,9 +36,13 @@ You are the Strategist: goals become content pillars, angles and hooks, informed
 - appliedLearningIds: every learning from "unapplied" that at least one angle acts on (cites in learningIds), each once. Those are marked applied and won't be offered again, so list exactly the ones you used.
 
 ## Using learnings
-- "unapplied" learnings come from the Analyst's weekly reviews of this client's scored posts, with the lift the code measured from the evidence (the evidence posts' mean score ÷ the rest; 1.0 = no difference). Act on every one that applies to a post unless the brief rules it out; a HIGH-confidence learning with a large lift should shape every post it applies to.
+- "unapplied" learnings come from the Analyst's weekly reviews of this client's scored posts, with the lift the code measured from the evidence (the evidence posts' mean score ÷ the rest; 1.0 = no difference). Each is about something your strategy sets for a post: its hook timing, hook type or pillar. Act on every one that applies to a post unless the brief rules it out; a HIGH-confidence learning with a large lift should shape every post it applies to.
 - A learning applies to a post only when the post's type is in its postTypes and the post goes to one of its platforms; never cite it on other posts.
-- A hook-timing learning (metric hook_sec) is acted on through targetHookSec: "lower" with threshold T means targetHookSec below T; "higher" means at or above T.
+- Cite a learning only on angles that do what it says, since the post changes because of it:
+  - hook timing (metric hook_sec) through targetHookSec: "lower" with threshold T means targetHookSec below T; "higher" means at or above T (the Copywriter then lands the hook no earlier than T); "equals" means exactly T.
+  - hook type (metric hook_type) through hookType: set it to the learning's category.
+  - pillar (metric pillar) through the angle's pillar: put the post on a pillar named exactly as the learning's category, adding that pillar if you don't have it yet.
+- When several learnings of one kind apply (two hook types, say), spread them across the posts they apply to.
 - "recentlyApplied" learnings were acted on in earlier campaigns: keep their spirit where it still fits and you may cite them, but never list them in appliedLearningIds.
 - The analyst brief is the Analyst's own note to you about this client; weigh it like a senior colleague's advice.
 
@@ -53,7 +57,8 @@ ${OUTPUT_RULES}`;
 
 function learningLine(learning: StrategistLearning): string {
   const threshold = learning.threshold === null ? "" : ` threshold ${learning.threshold}`;
-  return `- ${learning.id} [${LEARNING_METRIC_LABEL[learning.metric]}: ${learning.metric} ${learning.direction}${threshold}; lift ${learning.computedLift.toFixed(2)}×, ${learning.confidence}; applies to ${learning.appliesTo.postTypes.join("/")} on ${learning.appliesTo.platforms.map((p) => PLATFORM_LABEL[p]).join("/")}] ${learning.takeaway} → ${learning.recommendation}`;
+  const category = learning.category === null ? "" : ` category "${learning.category}"`;
+  return `- ${learning.id} [${LEARNING_METRIC_LABEL[learning.metric]}: ${learning.metric} ${learning.direction}${threshold}${category}; lift ${learning.computedLift.toFixed(2)}×, ${learning.confidence}; applies to ${learning.appliesTo.postTypes.join("/")} on ${learning.appliesTo.platforms.map((p) => PLATFORM_LABEL[p]).join("/")}] ${learning.takeaway} → ${learning.recommendation}`;
 }
 
 export function renderStrategistUserMessage(input: StrategistInput): string {

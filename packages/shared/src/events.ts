@@ -142,6 +142,29 @@ export const AlertPayload = z.object({
 });
 export type AlertPayload = z.infer<typeof AlertPayload>;
 
+/**
+ * An alert that resolved itself (a metrics read that finally succeeded, a week whose analysis
+ * finished): the entity its `alert` named. Live alerts about it are dropped and the open alerts
+ * list refetched, so a resolved alert never lingers or comes back as a live row.
+ */
+export const AlertResolvedPayload = z.object({
+  entityType: z.string(),
+  entityId: Id,
+  clientId: Id.nullable(),
+});
+export type AlertResolvedPayload = z.infer<typeof AlertResolvedPayload>;
+
+/**
+ * Variant scores moved without their post changing status (a 72h score, a 168h re-score, the
+ * weekly re-score against refreshed baselines): the Command Center's score series reads them. A
+ * re-score pass sends one for all its variants, rather than a post.updated per variant.
+ */
+export const ScoresUpdatedPayload = z.object({
+  clientId: Id,
+  variants: z.int().positive(),
+});
+export type ScoresUpdatedPayload = z.infer<typeof ScoresUpdatedPayload>;
+
 export const LearningCreatedPayload = z.object({
   learningId: Id,
   clientId: Id,
@@ -166,6 +189,8 @@ export const REALTIME_PAYLOADS = {
   "approval.resolved": ApprovalResolvedPayload,
   "publish.updated": PublishUpdatedPayload,
   alert: AlertPayload,
+  "alert.resolved": AlertResolvedPayload,
+  "scores.updated": ScoresUpdatedPayload,
   "learning.created": LearningCreatedPayload,
   "budget.updated": BudgetDto,
   resync: ResyncPayload,
@@ -193,6 +218,8 @@ export const REALTIME_EVENT_SCOPE: Readonly<Record<RealtimeEventType, "thread" |
   "approval.resolved": "global",
   "publish.updated": "global",
   alert: "global",
+  "alert.resolved": "global",
+  "scores.updated": "global",
   "learning.created": "global",
   "budget.updated": "global",
   resync: "global",
@@ -214,6 +241,8 @@ export const RealtimeEvent = z.discriminatedUnion("type", [
   eventSchema("approval.resolved", ApprovalResolvedPayload),
   eventSchema("publish.updated", PublishUpdatedPayload),
   eventSchema("alert", AlertPayload),
+  eventSchema("alert.resolved", AlertResolvedPayload),
+  eventSchema("scores.updated", ScoresUpdatedPayload),
   eventSchema("learning.created", LearningCreatedPayload),
   eventSchema("budget.updated", BudgetDto),
   eventSchema("resync", ResyncPayload),

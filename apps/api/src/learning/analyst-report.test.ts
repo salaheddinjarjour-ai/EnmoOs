@@ -80,7 +80,7 @@ describe("measureLearnings", () => {
     expect(kept[0]!.computedLift).toBeCloseTo(3 / 0.95, 10);
     // Overstated, but the scores still back it: kept with both numbers.
     expect(kept[0]!.claimedLift).toBe(9);
-    expect(dropped).toEqual([{ learning: tooWide, computedLift: null }]);
+    expect(dropped).toEqual([{ learning: tooWide, computedLift: null, reason: "unmeasured" }]);
   });
 
   it("drops a claim the recomputed lift contradicts, so it never reaches the Strategist", () => {
@@ -110,6 +110,47 @@ describe("measureLearnings", () => {
     expect(kept).toEqual([]);
     expect(dropped[0]!.computedLift).toBeCloseTo(1.05, 10);
     expect(dropped[0]!.computedLift).toBeLessThan(LEARNING_MIN_LIFT);
+  });
+
+  it("leaves out what restates a learning a Strategist already applied", () => {
+    const fast = learning(["fast1", "fast2"]);
+    const applied = {
+      metric: "hook_sec" as const,
+      direction: "lower" as const,
+      threshold: 1.2,
+      category: null,
+      appliesTo: { platforms: ["INSTAGRAM" as const], postTypes: ["REEL" as const] },
+    };
+    const { kept, dropped } = measureLearnings(POSTS, [fast], [applied]);
+    expect(kept).toEqual([]);
+    expect(dropped).toEqual([
+      { learning: fast, computedLift: expect.closeTo(3 / 0.95, 10), reason: "applied" },
+    ]);
+    // A new threshold, or a scope the applied one never covered, is a new insight.
+    for (const other of [
+      { ...applied, threshold: 1 },
+      { ...applied, appliesTo: { platforms: ["TIKTOK" as const], postTypes: ["TIKTOK" as const] } },
+    ]) {
+      expect(measureLearnings(POSTS, [fast], [other]).kept).toHaveLength(1);
+    }
+  });
+
+  it("keeps a categorical learning's category, the one value its evidence shares", () => {
+    const [hook] = measureLearnings(POSTS, [learning(["fast1", "fast2"])]).kept;
+    expect(hook!.category).toBeNull();
+    const pillared = POSTS.filter((post) => post.hookSec !== null).map((post) => ({
+      ...post,
+      pillar: post.postId.startsWith("fast") ? "Slow craft" : "Product hero",
+    }));
+    const craft: AnalystLearning = {
+      ...learning(["fast1", "fast2"], 3),
+      takeaway: 'The "Slow craft" pillar scored 3× the rest.',
+      metric: "pillar",
+      direction: "equals",
+      threshold: null,
+    };
+    const [pillar] = measureLearnings(pillared, [craft]).kept;
+    expect(pillar).toMatchObject({ category: "Slow craft", evidencePostIds: ["fast1", "fast2"] });
   });
 
   it("measures every post the claim describes, whichever of them the Analyst cited", () => {
@@ -162,6 +203,18 @@ describe("reportStats and the Analyst's note", () => {
     );
     expect(analystNote("2027-03-01", stats, [])).toContain(
       "No pattern was strong enough to act on yet",
+    );
+  });
+
+  it("leaves to the team what no strategy sets", () => {
+    const stats = reportStats(input, 2, 2, "v");
+    const [hook] = measureLearnings(POSTS, [learning(["fast1", "fast2"])]).kept;
+    const evening = { ...hook!, metric: "time_bucket" as const, takeaway: "Evening posts won." };
+    expect(analystNote("2027-03-01", stats, [evening]).split("\n").at(-1)).toBe(
+      "It is for the team to weigh when planning: the Strategist only acts on hook timing, hook types and pillars.",
+    );
+    expect(analystNote("2027-03-01", stats, [hook!, evening]).split("\n").at(-1)).toBe(
+      "The Strategist applies the hook and pillar finding in the client's next campaign; the rest are for the team to weigh when planning.",
     );
   });
 });

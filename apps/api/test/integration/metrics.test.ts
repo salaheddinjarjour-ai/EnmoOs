@@ -514,6 +514,169 @@ describe("scoring", () => {
   });
 });
 
+describe("scoring events", () => {
+  const eventsOf = async (type: string) =>
+    (await testDb().realtimeEvent.findMany({ where: { type }, orderBy: { id: "asc" } })).map(
+      (row) => row.payload,
+    );
+
+  it("announces what changed: a post SCORED, a score that moved, and nothing else", async () => {
+    const { h, clock, client, admin, knobs } = await start();
+    const { post, publishedAt } = await seedLive({ admin, client, hookSec: 1.6 });
+    clock.set(publishedAt.getTime() + 73 * HOUR_MS);
+    expect(await captureDueMetrics(h.deps, client.id)).toBe(4);
+    // The first variant's score moved on its own; the second made the post SCORED.
+    expect(await eventsOf("scores.updated")).toEqual([{ clientId: client.id, variants: 1 }]);
+    expect(await eventsOf("post.updated")).toEqual([
+      expect.objectContaining({ postId: post.id, status: "SCORED" }),
+    ]);
+
+    // The weekly re-score finds every score where it was: it announces nothing.
+    expect(await rescoreClient(h.deps, client.id)).toBe(2);
+    expect(
+      await scoreVariant(h.deps, (await testDb().postVariant.findFirstOrThrow()).id, 72),
+    ).not.toBeNull();
+    expect(await eventsOf("scores.updated")).toHaveLength(1);
+    expect(await eventsOf("post.updated")).toHaveLength(1);
+
+    // Against a refreshed baseline every score moves: one event for the whole pass.
+    knobs.history = { engagementRate: 0.08, sampleSize: 40, windowDays: 90 };
+    await refreshBaselines(h.deps, client.id);
+    expect(await rescoreClient(h.deps, client.id)).toBe(2);
+    expect(await eventsOf("scores.updated")).toEqual([
+      { clientId: client.id, variants: 1 },
+      { clientId: client.id, variants: 2 },
+    ]);
+    expect(await eventsOf("post.updated")).toHaveLength(1);
+  });
+
+  it("makes a post SCORED from the weekly re-score with one post.updated", async () => {
+    const { h, clock, client, admin } = await start();
+    const { post, variants, publishedAt } = await seedLive({ admin, client, hookSec: 0.8 });
+    clock.set(publishedAt.getTime() + 73 * HOUR_MS);
+    // The captures are in, but the job that scores them stopped before it did.
+    for (const variant of Object.values(variants)) {
+      const capture = expectedCapture(variant, client, "REEL", publishedAt, 72, 0.8);
+      await testDb().performanceMetric.create({
+        data: {
+          variantId: variant.id,
+          platform: variant.platform,
+          ageHours: 72,
+          capturedAt: clock.now(),
+          views: capture.views,
+          reach: capture.reach,
+          likes: capture.likes,
+          comments: capture.comments,
+          shares: capture.shares,
+          saves: capture.saves,
+          engagements: capture.likes! + capture.comments! + capture.shares! + (capture.saves ?? 0),
+          engagementRate: engagementRate(capture),
+          source: "synthetic",
+        },
+      });
+    }
+    expect(await rescoreClient(h.deps, client.id)).toBe(2);
+    expect(await eventsOf("post.updated")).toEqual([
+      expect.objectContaining({ postId: post.id, status: "SCORED" }),
+    ]);
+    expect(await eventsOf("scores.updated")).toEqual([{ clientId: client.id, variants: 1 }]);
+  });
+});
+
+describe("scoring under concurrency", () => {
+  /**
+   * The Monday tick fires tick.metrics and tick.analyst together: each variant's 72h and 168h
+   * scorings, a late 72h one and the Analyst's re-score of the whole window can all run at once,
+   * for several variants of one slot. Each round uses a fresh slot, so its SlotScore row is also
+   * created under the race.
+   */
+  it("counts each variant once in its slot, with the score of its latest capture", async () => {
+    const { h, clock, client, admin } = await start();
+    const db = testDb();
+    const rounds = 4;
+    const hooks = [0.8, 1, 1.6, 2];
+    const seeded: { publishedAt: Date; variants: { variant: PostVariant; hookSec: number }[] }[] =
+      [];
+    for (let round = 0; round < rounds; round++) {
+      // Tuesdays at 00:00, 03:00, … in Riyadh: a 3-hour bucket of its own each round.
+      const publishedAt = new Date(Date.parse("2027-03-01T21:00:00Z") + round * 3 * HOUR_MS);
+      const variants = [];
+      for (const [index, hookSec] of hooks.entries()) {
+        const live = await seedLive({
+          admin,
+          client,
+          ref: `p${round * hooks.length + index + 1}`,
+          platforms: ["INSTAGRAM"],
+          hookSec,
+          publishedAt,
+        });
+        variants.push({ variant: live.variants.INSTAGRAM!, hookSec });
+      }
+      seeded.push({ publishedAt, variants });
+    }
+    clock.set(seeded.at(-1)!.publishedAt.getTime() + 169 * HOUR_MS);
+    // Both checkpoints stored, none scored yet: every scoring below races for the same rows.
+    for (const { publishedAt, variants } of seeded) {
+      for (const { variant, hookSec } of variants) {
+        for (const ageHours of [72, 168]) {
+          const capture = expectedCapture(variant, client, "REEL", publishedAt, ageHours, hookSec);
+          await db.performanceMetric.create({
+            data: {
+              variantId: variant.id,
+              platform: variant.platform,
+              ageHours,
+              capturedAt: clock.now(),
+              views: capture.views,
+              reach: capture.reach,
+              likes: capture.likes,
+              comments: capture.comments,
+              shares: capture.shares,
+              saves: capture.saves,
+              engagements:
+                capture.likes! + capture.comments! + capture.shares! + (capture.saves ?? 0),
+              engagementRate: engagementRate(capture),
+              source: "synthetic",
+            },
+          });
+        }
+      }
+    }
+
+    await Promise.all([
+      ...seeded.flatMap(({ variants }) =>
+        variants.flatMap(({ variant }) => [
+          scoreVariant(h.deps, variant.id, 72),
+          pullMetrics(h.deps, { variantId: variant.id, ageHours: 168 }, RUN),
+          scoreVariant(h.deps, variant.id, 72),
+          pullMetrics(h.deps, { variantId: variant.id, ageHours: 72 }, RUN),
+        ]),
+      ),
+      rescoreClient(h.deps, client.id),
+      rescoreClient(h.deps, client.id),
+    ]);
+
+    const baseline = syntheticOrganicRate(client.id, "INSTAGRAM");
+    for (const { publishedAt, variants } of seeded) {
+      const finals = variants.map(
+        ({ variant, hookSec }) =>
+          engagementRate(expectedCapture(variant, client, "REEL", publishedAt, 168, hookSec))! /
+          baseline,
+      );
+      for (const [index, { variant }] of variants.entries()) {
+        expect((await variantOf(variant.id)).score).toBeCloseTo(finals[index]!, 12);
+        expect(await db.performanceMetric.count({ where: { variantId: variant.id } })).toBe(2);
+      }
+      const slot = await slotScoreOf(client, "INSTAGRAM", publishedAt);
+      expect(slot!.samples, publishedAt.toISOString()).toBe(hooks.length);
+      const mean = finals.reduce((sum, score) => sum + score, 0) / finals.length;
+      expect(slot!.meanScore, publishedAt.toISOString()).toBeCloseTo(mean, 9);
+    }
+    const slots = await db.slotScore.findMany({ where: { clientId: client.id } });
+    expect(slots).toHaveLength(rounds);
+    expect(slots.reduce((sum, row) => sum + row.samples, 0)).toBe(rounds * hooks.length);
+  });
+});
+
 describe("baselines", () => {
   /** A variant already scored with `rate`, published `daysAgo` before the clock. */
   async function seedScored(
@@ -657,6 +820,7 @@ describe("capture failures", () => {
         campaignId: post.campaignId,
         postId: post.id,
         href: `/calendar?month=2027-03&client=${client.id}`,
+        action: null,
         createdAt: failedAt.toISOString(),
       },
     ]);
@@ -681,6 +845,15 @@ describe("capture failures", () => {
     expect(await variantOf(variantId)).toMatchObject({ metricsError: null, metricsErrorAt: null });
     expect((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status).toBe("SCORED");
     expect(await alerts()).toEqual([]);
+    // Open pages are told, so the live alert raised above doesn't linger or come back.
+    const resolved = await db.realtimeEvent.findMany({ where: { type: "alert.resolved" } });
+    expect(resolved.map((event) => event.payload)).toEqual([
+      { entityType: "PostVariant", entityId: variantId, clientId: client.id },
+    ]);
+    // Another capture of a variant that can be read resolves nothing more.
+    clock.set(publishedAt.getTime() + 169 * HOUR_MS);
+    await pullMetrics(h.deps, { variantId, ageHours: 168 }, RUN);
+    expect(await db.realtimeEvent.count({ where: { type: "alert.resolved" } })).toBe(1);
   });
 
   it("queues a checkpoint that failed for good again, a few times, then leaves it to the Analyst", async () => {

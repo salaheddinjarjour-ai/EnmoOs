@@ -4,6 +4,7 @@ import {
   StrategistOutput,
   platformNotesFor,
   strategyAngleFor,
+  strategyHookFloor,
   validateStrategist,
   type PostType,
   type StrategistInput,
@@ -16,6 +17,7 @@ import {
   PLAN_MAX_TOKENS,
   copywriterWrite,
   getAgentDefinition,
+  hookTargetIssues,
   runAgent,
   spreadHookSec,
   strategistPlan,
@@ -46,6 +48,7 @@ const HOOK_LEARNING: StrategistLearning = {
   metric: "hook_sec",
   direction: "lower",
   threshold: 1.2,
+  category: null,
   computedLift: 3.04,
   confidence: "HIGH",
   appliesTo: { platforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"], postTypes: ["REEL", "TIKTOK"] },
@@ -139,9 +142,10 @@ describe("STRATEGIST.plan", () => {
     const storyOnly: StrategistLearning = {
       ...HOOK_LEARNING,
       id: "learn_story",
-      metric: "post_type",
+      metric: "pillar",
       direction: "equals",
       threshold: null,
+      category: "Ritual & moments",
       appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["STORY"] },
     };
     const input = strategistInput({
@@ -152,6 +156,106 @@ describe("STRATEGIST.plan", () => {
     expect(strategyAngleFor(output, "p1")!.learningIds).toEqual(["learn_hook"]);
     expect(strategyAngleFor(output, "p2")!).toMatchObject({ targetHookSec: null, learningIds: [] });
     expect(output.appliedLearningIds).toEqual(["learn_hook"]);
+  });
+
+  it("applies a hook-type or pillar learning by changing the posts it covers, and only those", async () => {
+    const socialProof: StrategistLearning = {
+      ...HOOK_LEARNING,
+      id: "learn_social",
+      takeaway: "Social proof hooks scored 1.8× the rest.",
+      metric: "hook_type",
+      direction: "equals",
+      threshold: null,
+      category: "social_proof",
+      appliesTo: { platforms: ["INSTAGRAM", "FACEBOOK"], postTypes: ["CAROUSEL", "STATIC"] },
+    };
+    const craft: StrategistLearning = {
+      ...socialProof,
+      id: "learn_craft",
+      takeaway: 'The "Slow craft" pillar scored 1.6× the rest.',
+      metric: "pillar",
+      category: "Slow craft",
+      appliesTo: { platforms: ["TIKTOK"], postTypes: ["TIKTOK"] },
+    };
+    const input = strategistInput({
+      learnings: { unapplied: [HOOK_LEARNING, socialProof, craft], recentlyApplied: [] },
+    });
+    const output = await strategize(input);
+    expect(output.appliedLearningIds).toEqual(["learn_hook", "learn_social", "learn_craft"]);
+    expect(output.pillars.map((pillar) => pillar.name)).toContain("Slow craft");
+    for (const post of input.posts) {
+      const angle = strategyAngleFor(output, post.ref)!;
+      const carouselOrStatic = post.type === "CAROUSEL" || post.type === "STATIC";
+      expect(angle.learningIds.includes("learn_social"), post.ref).toBe(carouselOrStatic);
+      if (carouselOrStatic) expect(angle.hookType, post.ref).toBe("social_proof");
+      expect(angle.learningIds.includes("learn_craft"), post.ref).toBe(post.type === "TIKTOK");
+      if (post.type === "TIKTOK") expect(angle.pillar, post.ref).toBe("Slow craft");
+      else expect(angle.pillar, post.ref).not.toBe("Slow craft");
+    }
+  });
+
+  it("gives posts two hook-type learnings in turn, and applies both", async () => {
+    const hookTypes = (["question", "sensory"] as const).map(
+      (category): StrategistLearning => ({
+        ...HOOK_LEARNING,
+        id: `learn_${category}`,
+        metric: "hook_type",
+        direction: "equals",
+        threshold: null,
+        category,
+        appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["REEL"] },
+      }),
+    );
+    const input = strategistInput({ learnings: { unapplied: hookTypes, recentlyApplied: [] } });
+    const output = await strategize(input);
+    expect(output.appliedLearningIds).toEqual(["learn_question", "learn_sensory"]);
+    const reels = input.posts.filter((post) => post.type === "REEL");
+    expect(reels.map((post) => strategyAngleFor(output, post.ref)!.hookType)).toEqual([
+      "question",
+      "sensory",
+      "question",
+    ]);
+  });
+
+  it("holds the Copywriter to a later-hooks learning's floor as well as its deadline", async () => {
+    const later: StrategistLearning = {
+      ...HOOK_LEARNING,
+      id: "learn_later",
+      takeaway: "Hooks landing at or after 2s scored 1.6× the rest.",
+      direction: "higher",
+      threshold: 2,
+    };
+    const input = strategistInput({ learnings: { unapplied: [later], recentlyApplied: [] } });
+    const output = await strategize(input);
+    const angle = strategyAngleFor(output, "p1")!;
+    expect(angle).toMatchObject({ targetHookSec: 2.3, learningIds: ["learn_later"] });
+    expect(strategyHookFloor(input.learnings, angle)).toBe(2);
+    expect(strategyHookFloor(input.learnings, strategyAngleFor(output, "p2")!)).toBeNull();
+
+    const copyIn = copyInput("REEL", {
+      post: post("REEL", {
+        ref: "p1",
+        hook: angle.hook,
+        targetHookSec: angle.targetHookSec,
+        minHookSec: strategyHookFloor(input.learnings, angle),
+      }),
+    });
+    const { output: copy } = await runAgent(copywriterWrite, copyIn, {
+      llm: new MockLlm(),
+      ...recordingHooks(),
+    });
+    expect(validateCopy(copy, copyIn)).toEqual([]);
+    expect(copy.script!.hookTimestampSec).toBeGreaterThanOrEqual(2);
+    expect(copy.script!.hookTimestampSec).toBeLessThanOrEqual(2.3);
+    // A fast hook would undo the learning while it counts as applied.
+    const fast = { ...copy, script: { ...copy.script!, hookTimestampSec: 0.8 } };
+    expect(hookTargetIssues(fast, copyIn)).toEqual([
+      {
+        path: "script.hookTimestampSec",
+        message:
+          "The hook lands at 0.8s; the strategy calls for it between 2s and 2.3s, since the client's posts did better with later hooks. Land it between 2s and 2.3s.",
+      },
+    ]);
   });
 
   it("keeps an earlier campaign's hook timing as context without applying it again", async () => {

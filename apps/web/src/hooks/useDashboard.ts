@@ -96,6 +96,8 @@ export function useAnalyzeClient(clientId: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.learningLists() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.growths() }),
+        // A week answered at once as having too little to read resolves its failed analysis.
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.alertLists() }),
       ]),
   });
 }

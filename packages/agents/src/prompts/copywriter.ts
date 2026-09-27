@@ -8,7 +8,7 @@ import {
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const COPYWRITER_PROMPT_VERSION = "copywriter.write.v5";
+export const COPYWRITER_PROMPT_VERSION = "copywriter.write.v6";
 
 /** Scene 0 may go out alone as the whole video (no ffmpeg): no platform takes a shorter one. */
 const FIRST_SCENE_MIN_SEC = Math.max(
@@ -32,7 +32,7 @@ Write the complete copy for the post described in the request, in the brand's vo
 ## Shape by post type
 - REEL and TIKTOK: "script" is required; "slides" and "onScreenText" are null.
   - scenes are indexed from 0 and contiguous: scene 0 starts at 0s, each next scene starts exactly where the previous one ends, and the durations add up to totalDurationSec (±${COPY_LIMITS.durationToleranceSec}s).
-  - hookTimestampSec is when the hook lands: within ${COPY_LIMITS.hookMaxSec}s and inside scene 0; when post.targetHookSec is set, at that second or earlier, never later (it acts on what the client's posts have shown), unless feedback from the team asks for another timing. hookText is that line.
+  - hookTimestampSec is when the hook lands: within ${COPY_LIMITS.hookMaxSec}s and inside scene 0; when post.targetHookSec is set, at that second or earlier, never later, and when post.minHookSec is set, at that second or later, never earlier (both act on what the client's posts have shown), unless feedback from the team asks for another timing. hookText is that line.
   - scene 0 runs at least ${FIRST_SCENE_MIN_SEC}s: where the scenes can't be joined into one video, its clip goes out alone, and no platform takes a shorter video.
   - totalDurationSec ≤ ${COPY_LIMITS.scriptMaxSec}s; 15 to 45 seconds usually works best.
   - at most ${COPY_LIMITS.scenesMax} scenes: the Visual Director gives every scene its own shot, so a beat that shares a visual with the one before belongs in the same scene.
@@ -58,9 +58,15 @@ export function renderCopywriterUserMessage(input: CopywriterInput): string {
   const { post, revision } = input;
   const shape = COPY_SHAPE_BY_POST_TYPE[post.type];
   const hookBy = Math.min(COPY_LIMITS.hookMaxSec, post.targetHookSec ?? COPY_LIMITS.hookMaxSec);
+  const hookWhen =
+    post.minHookSec !== null && post.minHookSec < hookBy
+      ? `hook between ${post.minHookSec}s and ${hookBy}s`
+      : post.minHookSec !== null
+        ? `hook at ${hookBy}s`
+        : `hook by ${hookBy}s`;
   const body =
     shape === "script"
-      ? `a script (hook by ${hookBy}s, inside scene 0; at most ${COPY_LIMITS.scenesMax} scenes); slides and onScreenText are null`
+      ? `a script (${hookWhen}, inside scene 0; at most ${COPY_LIMITS.scenesMax} scenes); slides and onScreenText are null`
       : shape === "slides"
         ? `${COPY_LIMITS.slidesMin}–${COPY_LIMITS.slidesMax} slides; script and onScreenText are null`
         : "onScreenText; script and slides are null";

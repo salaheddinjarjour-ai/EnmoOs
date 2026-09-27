@@ -10,8 +10,9 @@ import { variantLabel } from "../publishing/context";
  * can't be read is never scored, so its post never becomes SCORED; rather than leave that to the
  * logs, the failure is kept on the variant (PostVariant.metricsError, metricsErrorAt) with an
  * `alert` the first time, and GET /dashboard/alerts lists it until a capture is stored (which clears
- * it) or the variant is scored. A token the platform refused takes the account-expiry path instead
- * (accounts.ts), whose own alert says to reconnect it.
+ * it, with an `alert.resolved` so no open page keeps showing it) or the variant is scored. A token
+ * the platform refused takes the account-expiry path instead (accounts.ts), whose own alert says to
+ * reconnect it.
  */
 
 /** Provider messages can be long; the reason is one line in the alerts panel. */
@@ -110,10 +111,22 @@ export async function noteMetricsFailure(
   }
 }
 
-/** A capture was stored: the variant's metrics can be read again. */
+/** A capture was stored: the variant's metrics can be read again, and its alert is resolved. */
 export async function clearMetricsFailure(deps: Deps, variantId: string): Promise<void> {
-  await deps.prisma.postVariant.updateMany({
+  const { count } = await deps.prisma.postVariant.updateMany({
     where: { id: variantId, metricsError: { not: null } },
     data: { metricsError: null, metricsErrorAt: null },
   });
+  if (count === 0) return;
+  const variant = await deps.prisma.postVariant.findUnique({
+    where: { id: variantId },
+    select: { post: { select: { clientId: true } } },
+  });
+  await new EventBatch()
+    .global("alert.resolved", {
+      entityType: "PostVariant",
+      entityId: variantId,
+      clientId: variant?.post.clientId ?? null,
+    })
+    .publish(deps);
 }

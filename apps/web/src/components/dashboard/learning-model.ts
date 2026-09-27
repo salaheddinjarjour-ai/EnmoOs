@@ -2,6 +2,7 @@ import {
   LEARNING_METRIC_LABEL,
   SLOT_RULES,
   isNumericLearningMetric,
+  isStrategyLearningMetric,
   type AnalyzeClientResponse,
   type LearningDto,
 } from "@enmo/shared";
@@ -67,6 +68,36 @@ export function conditionLabel(
       return `${label} ${value} or more`;
     case "equals":
       return `${label} ${value}`;
+  }
+}
+
+/**
+ * Where a learning stands: applied by a Strategist, waiting for the next brief's (what a post's
+ * strategy sets: hook timing, hook type, pillar), or the team's to weigh, since the Strategist
+ * never sets what it is about and so never applies it.
+ */
+export type LearningStanding =
+  | { kind: "applied" }
+  | { kind: "waiting" }
+  | { kind: "team"; note: string };
+
+export function learningStanding(
+  learning: Pick<LearningDto, "applied" | "metric">,
+): LearningStanding {
+  if (learning.applied) return { kind: "applied" };
+  if (isStrategyLearningMetric(learning.metric)) return { kind: "waiting" };
+  switch (learning.metric) {
+    case "post_type":
+      return { kind: "team", note: "Post types are the plan's call: weigh it in the next brief." };
+    case "time_bucket":
+      return { kind: "team", note: "The scheduler learns posting times from the scores itself." };
+    case "caption_length":
+    case "hashtag_count":
+    case "scene_count":
+      return {
+        kind: "team",
+        note: `The Strategist doesn't set ${LEARNING_METRIC_LABEL[learning.metric].toLowerCase()}: weigh it when briefing or editing.`,
+      };
   }
 }
 

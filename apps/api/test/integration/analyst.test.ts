@@ -273,6 +273,14 @@ async function learningEvents(): Promise<LearningCreatedPayload[]> {
   return rows.map((row) => row.payload as LearningCreatedPayload);
 }
 
+async function resolvedEvents(): Promise<unknown[]> {
+  const rows = await testDb().realtimeEvent.findMany({
+    where: { type: "alert.resolved" },
+    orderBy: { id: "asc" },
+  });
+  return rows.map((row) => row.payload);
+}
+
 async function alertEvents(): Promise<{ kind: string; entityType: string; entityId: string }[]> {
   const rows = await testDb().realtimeEvent.findMany({
     where: { type: "alert" },
@@ -327,6 +335,22 @@ class ContradictedClaimLlm implements LlmClient {
     };
     const learnings = [contradicted, ...output.learnings];
     return { ...response, text: JSON.stringify({ ...output, learnings }) };
+  }
+}
+
+/** MockLlm, except that the Analyst forgets what earlier reports said, and says it again. */
+class ForgetfulAnalystLlm implements LlmClient {
+  readonly provider = "mock" as const;
+  readonly #mock = new MockLlm();
+  readonly model = this.#mock.model;
+
+  complete(request: LlmRequest): Promise<LlmResponse> {
+    if (request.meta.agent !== "ANALYST") return this.#mock.complete(request);
+    const input = request.meta.input as AnalystInput;
+    return this.#mock.complete({
+      ...request,
+      meta: { ...request.meta, input: { ...input, priorLearnings: [] } },
+    });
   }
 }
 
@@ -498,6 +522,42 @@ describe("analyzeWeek", () => {
     expect(await db.analystReport.count()).toBe(1);
   });
 
+  it("never offers an applied learning again as new, however the Analyst restates it", async () => {
+    const h = await start({ llm: new ForgetfulAnalystLlm() });
+    const seeded = await seedScoredWeek();
+    const db = testDb();
+    const first = await analyzeWeek(h.deps, subjectOf(seeded.client), WEEK_OF, seeded.baselines);
+    const hook = await db.learningLog.findFirstOrThrow({
+      where: { id: { in: first.learningIds }, metric: "hook_sec", direction: "lower" },
+    });
+    await db.learningLog.update({
+      where: { id: hook.id },
+      data: { applied: true, appliedAt: h.clock.now() },
+    });
+
+    // The next week's table shows the same pattern, and the Analyst says it again.
+    const next = await seedScoredWeek(WEEK, { client: seeded.client, weekOf: "2027-03-08" });
+    h.clock.set("2027-03-15T06:00:00.000Z");
+    const second = await analyzeWeek(
+      h.deps,
+      subjectOf(seeded.client),
+      "2027-03-08",
+      next.baselines,
+    );
+    expect(second.status).toBe("analyzed");
+    const report = await db.analystReport.findUniqueOrThrow({ where: { id: second.reportId! } });
+    const stats = AnalystReportStats.parse(report.stats);
+    expect(stats.learningsDropped).toBeGreaterThanOrEqual(1);
+    expect(
+      await db.learningLog.count({
+        where: { clientId: seeded.client.id, metric: "hook_sec", direction: "lower" },
+      }),
+    ).toBe(1);
+    const offered = await strategistLearnings(db, seeded.client.id);
+    expect(offered.unapplied.map((row) => row.metric)).not.toContain("hook_sec");
+    expect(offered.recentlyApplied.map((row) => row.id)).toEqual([hook.id]);
+  });
+
   it("leaves out a learning the recomputed lift contradicts, so no Strategist is offered it", async () => {
     const h = await start({ llm: new ContradictedClaimLlm() });
     const seeded = await seedScoredWeek();
@@ -576,6 +636,8 @@ describe("analyzeWeek", () => {
       campaignId: null,
       postId: null,
       href: null,
+      // Run analysis now reads only the latest weeks: the alert runs its own week again.
+      action: { kind: "analyze", clientId: client.id, weekOf: WEEK_OF },
       createdAt: NOW,
     };
     expect(await openAlerts(h, client.id)).toEqual([open]);
@@ -583,11 +645,72 @@ describe("analyzeWeek", () => {
     h.clock.advance(HOUR_MS);
     expect(await openAlerts(h, client.id)).toEqual([open]);
 
-    // A manager asks again and the Analyst gets it right this time: the alert is gone.
+    expect(await resolvedEvents()).toEqual([]);
+
+    // A manager asks again and the Analyst gets it right this time: the alert is gone, and open
+    // pages are told so.
     const again = await analyzeWeek(h.deps, subjectOf(client), WEEK_OF, seeded.baselines);
     expect(again.status).toBe("analyzed");
     expect(await openAlerts(h, client.id)).toEqual([]);
     expect(await testDb().analystFailure.count()).toBe(0);
+    const resolved = { entityType: "Client", entityId: client.id, clientId: client.id };
+    expect(await resolvedEvents()).toEqual([resolved]);
+    // A later run of a week that never failed resolves nothing.
+    await analyzeWeek(h.deps, subjectOf(client), WEEK_OF, seeded.baselines);
+    expect(await resolvedEvents()).toEqual([resolved]);
+  });
+
+  it("an older week that failed again on the next Monday is retried from its alert", async () => {
+    const llm = new AnalystDownLlm();
+    const h = await start({ llm });
+    const seeded = await seedScoredWeek();
+    const { client } = seeded;
+    const failed = { clientId: client.id, weekOf: WEEK_OF };
+    await expect(runAnalyst(h.deps, failed, { isLast: true })).rejects.toThrow("socket hang up");
+    // The next Monday re-reads it (weekToComplete) and fails again.
+    h.clock.set("2027-03-15T06:00:00.000Z");
+    const monday = { clientId: client.id, weekOf: "2027-03-08" };
+    await expect(runAnalyst(h.deps, monday, { isLast: true })).rejects.toThrow("socket hang up");
+    // Kept against the week that failed, not the quiet one the job was for.
+    const failures = await testDb().analystFailure.findMany();
+    expect(failures.map((row) => row.weekOf)).toEqual([new Date(`${WEEK_OF}T00:00:00.000Z`)]);
+    expect(failures[0]!.reason).toContain(`The weekly analysis of the week of ${WEEK_OF} failed`);
+
+    // From the third Monday, Run analysis now reads later weeks only; the alert names its own.
+    h.clock.set("2027-03-22T06:00:00.000Z");
+    llm.down = false;
+    const manager = await createUser({ role: "MANAGER" });
+    const runNow = await analyzeClient(h.deps, toServiceUser(manager, null), client.id, {});
+    expect(runNow.weekOf).toBe("2027-03-15");
+    const [alert] = await openAlerts(h, client.id);
+    expect(alert).toMatchObject({
+      id: `analyst:${client.id}:${WEEK_OF}`,
+      action: { kind: "analyze", clientId: client.id, weekOf: WEEK_OF },
+    });
+
+    // Retry analysis posts the alert's action as it is.
+    const cookie = await sessionCookieFor(manager, { now: h.clock.now() });
+    const response = await h.app.inject({
+      method: "POST",
+      url: `/v1/clients/${alert!.action!.clientId}/analyze`,
+      headers: browserHeaders(cookie),
+      payload: { weekOf: alert!.action!.weekOf },
+    });
+    expect(response.statusCode, response.body).toBe(202);
+    expect(response.json()).toMatchObject({ weekOf: WEEK_OF, status: "queued" });
+    const queued = (await h.deps.queues.queue("agents").getJobs(["delayed", "waiting"])).filter(
+      (job) => job.name === "analyst.client" && job.data.weekOf === WEEK_OF,
+    );
+    expect(queued).toHaveLength(1);
+    // What the worker does with it.
+    expect(await runAnalyst(h.deps, queued[0]!.data, { isLast: false })).toMatchObject({
+      status: "analyzed",
+      weekOf: WEEK_OF,
+    });
+    expect(await openAlerts(h, client.id)).toEqual([]);
+    expect(await resolvedEvents()).toEqual([
+      { entityType: "Client", entityId: client.id, clientId: client.id },
+    ]);
   });
 
   it("defers to after UTC midnight when the daily token budget is spent", async () => {

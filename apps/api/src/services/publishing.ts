@@ -347,6 +347,7 @@ export async function schedule(
       scheduledFor: new Date(slot.slotStart),
       slotSource: "manual" satisfies SlotSource,
       slotReason: `Scheduled on ${date} by ${user.name}, at the day's best free hour. ${slot.reasons.join(". ")}`,
+      slottedAt: now,
       // A forecast: the claim settles it with the mode and account there are at the slot.
       dryRun: !liveMode || !account,
       // Never back to an attempt whose run id BullMQ may still hold (see publisher.schedule).

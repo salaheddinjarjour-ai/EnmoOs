@@ -10,8 +10,9 @@ import { EventBatch } from "../orchestrator/events";
  * the next reload: an Analyst that escalated, or an analyst.client job that ran out of retries, is
  * kept per client and week (AnalystFailure), and GET /dashboard/alerts lists it until a run of that
  * week finishes, with a report (storeReport clears it in its transaction) or with nothing to
- * analyse. The next Monday's run reads the week before again while it has no report
- * (weekToComplete); a manager can ask for any week with Run analysis now.
+ * analyse, and an `alert.resolved` then tells open pages. The next Monday's run reads the week
+ * before again while it has no report (weekToComplete); for any week, the alert itself carries the
+ * way to run it again (AlertDto.action, Retry analysis for MANAGER+).
  */
 
 export type AnalystFailureKind = Extract<AlertKind, "escalated" | "failed">;
@@ -71,11 +72,33 @@ export async function noteAnalystFailure(deps: Deps, note: AnalystFailureNote): 
   }
 }
 
-/** A run of the week finished: its analysis no longer needs a person. */
+/**
+ * A run of the week finished: its analysis no longer needs a person. True when a failure was open,
+ * so the caller announces it (analystFailureResolved) once its transaction has committed.
+ */
 export async function clearAnalystFailure(
   db: DbClient | DbTransaction,
   clientId: string,
   weekOf: string,
+): Promise<boolean> {
+  const { count } = await db.analystFailure.deleteMany({
+    where: { clientId, weekOf: dateFromIsoDate(weekOf) },
+  });
+  return count > 0;
+}
+
+/** Tells open pages the client's failed analysis is resolved (its live alert and list row go). */
+export function analystFailureResolved(events: EventBatch, clientId: string): EventBatch {
+  return events.global("alert.resolved", { entityType: "Client", entityId: clientId, clientId });
+}
+
+/** clearAnalystFailure outside a transaction, announcing the resolution at once. */
+export async function resolveAnalystFailure(
+  deps: Deps,
+  clientId: string,
+  weekOf: string,
 ): Promise<void> {
-  await db.analystFailure.deleteMany({ where: { clientId, weekOf: dateFromIsoDate(weekOf) } });
+  if (await clearAnalystFailure(deps.prisma, clientId, weekOf)) {
+    await analystFailureResolved(new EventBatch(), clientId).publish(deps);
+  }
 }

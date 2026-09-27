@@ -74,6 +74,7 @@ export function postContextOf(post: Post, instructions: string | null): PostCont
     hook: post.hook,
     pillar: post.pillar,
     targetHookSec: post.targetHookSec,
+    minHookSec: post.minHookSec,
     instructions,
   };
 }

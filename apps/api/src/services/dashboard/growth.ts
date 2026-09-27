@@ -26,10 +26,10 @@ import { clientScope, postHistoryScope } from "./scope";
  * they published still happened).
  *   - Brief→Live: per campaign whose every post is live, briefAt → its last post's liveAt.
  *   - Brief→Ready: per campaign whose every post is approved and slotted (each variant has a
- *     publish job that isn't cancelled, or the post is live), briefAt → its last approval.
- *     publisher.schedule slots a post seconds after its approval, and a PublishJob carries no
- *     time of its own from the API clock (its createdAt is the database's), so the last approval
- *     stands for the moment the campaign was ready.
+ *     publish job that isn't cancelled, or the post is live), briefAt → the moment its last post
+ *     was: the later of its approval and its variants' PublishJob.slottedAt (a variant the
+ *     Publisher found no slot for, placed by a teammate days later, counts from then; a job
+ *     slotted before slottedAt was kept counts from its post's approval).
  *   Both as medians over those campaigns, in hours.
  *   - The approval pass rate: approved posts approved in round 1 with no human edit ÷ all
  *     approved posts (approvalPassRate).
@@ -72,7 +72,7 @@ async function campaignSpeed(deps: Deps, query: DashboardQuery): Promise<Campaig
         select: {
           approvedAt: true,
           liveAt: true,
-          variants: { select: { publishJob: { select: { status: true } } } },
+          variants: { select: { publishJob: { select: { status: true, slottedAt: true } } } },
         },
       },
     },
@@ -89,8 +89,13 @@ async function campaignSpeed(deps: Deps, query: DashboardQuery): Promise<Campaig
           )),
     );
     if (!slotted) continue;
-    const approvals = posts.flatMap((post) => (post.approvedAt ? [post.approvedAt] : []));
-    speed.briefToReady.push(hoursBetween(campaign.briefAt, latest(approvals)));
+    const ready = posts.flatMap((post) => [
+      ...(post.approvedAt ? [post.approvedAt] : []),
+      ...post.variants.flatMap(({ publishJob }) =>
+        publishJob?.slottedAt && publishJob.status !== "CANCELLED" ? [publishJob.slottedAt] : [],
+      ),
+    ]);
+    speed.briefToReady.push(hoursBetween(campaign.briefAt, latest(ready)));
     const lives = posts.flatMap((post) => (post.liveAt ? [post.liveAt] : []));
     if (lives.length === posts.length) {
       speed.briefToLive.push(hoursBetween(campaign.briefAt, latest(lives)));

@@ -106,6 +106,8 @@ interface VariantSeed {
   publishedAt?: Date;
   lastError?: string;
   jobUpdatedAt?: Date;
+  /** When the job was put on its slot. */
+  slottedAt?: Date;
   score?: number;
   engagementRate?: number;
   baselineRate?: number;
@@ -189,6 +191,7 @@ async function postIn(campaign: Campaign, seed: PostSeed = {}): Promise<Post> {
         liveUrl:
           seeded.job === "PUBLISHED" ? `https://dryrun.enmo.marketing/x/${variant.id}` : null,
         lastError: seeded.lastError ?? null,
+        slottedAt: seeded.slottedAt ?? null,
         ...(seeded.jobUpdatedAt ? { updatedAt: seeded.jobUpdatedAt } : {}),
       },
     });
@@ -589,6 +592,7 @@ describe("GET /v1/dashboard/alerts", () => {
           "TikTok account beta.tok: its sign-in runs out in 2 days; reconnect it before then.",
         clientId: beta.id,
         href: `/clients/${beta.id}?tab=accounts`,
+        action: null,
         createdAt: ago(5 * MINUTE_MS).toISOString(),
       },
       {
@@ -600,6 +604,7 @@ describe("GET /v1/dashboard/alerts", () => {
         message: `Adapter (adapt, ${stalled.ref}) stalled for more than 15 minutes and was re-queued once; it is stopped if it stalls again.`,
         postId: stalled.id,
         href: brief,
+        action: null,
         createdAt: ago(10 * MINUTE_MS).toISOString(),
       },
       {
@@ -611,6 +616,7 @@ describe("GET /v1/dashboard/alerts", () => {
         message: `${heldBack.ref}: Held back: the caption uses a banned word.`,
         postId: heldBack.id,
         href: brief,
+        action: null,
         createdAt: ago(15 * MINUTE_MS).toISOString(),
       },
       {
@@ -622,6 +628,7 @@ describe("GET /v1/dashboard/alerts", () => {
         message: `${unscheduled.ref}: The Publisher couldn't schedule it on Instagram: no free slot is left.`,
         postId: unscheduled.id,
         href: `/calendar?month=2027-04&client=${alpha.id}`,
+        action: null,
         createdAt: ago(20 * MINUTE_MS).toISOString(),
       },
       {
@@ -633,6 +640,7 @@ describe("GET /v1/dashboard/alerts", () => {
           "Facebook account Alpha Cafe: its token expires in 3 days; reconnect it before then.",
         clientId: alpha.id,
         href: `/clients/${alpha.id}?tab=accounts`,
+        action: null,
         createdAt: ago(25 * MINUTE_MS).toISOString(),
       },
       {
@@ -643,6 +651,7 @@ describe("GET /v1/dashboard/alerts", () => {
         message: `Instagram account alpha.two: its token lacks ${missingPublishScopes("INSTAGRAM", ["instagram_basic"]).join(", ")}; reconnect it.`,
         clientId: alpha.id,
         href: `/clients/${alpha.id}?tab=accounts`,
+        action: null,
         createdAt: ago(35 * MINUTE_MS).toISOString(),
       },
       {
@@ -656,6 +665,7 @@ describe("GET /v1/dashboard/alerts", () => {
         campaignId: null,
         postId: null,
         href: null,
+        action: null,
         createdAt: ago(50 * MINUTE_MS).toISOString(),
       },
       {
@@ -667,6 +677,7 @@ describe("GET /v1/dashboard/alerts", () => {
         message: `Publishing ${unpublished.ref} on Instagram failed: Instagram rejected the media.`,
         postId: unpublished.id,
         href: `/calendar?month=2027-03&client=${alpha.id}`,
+        action: null,
         createdAt: ago(90 * MINUTE_MS).toISOString(),
       },
       {
@@ -678,6 +689,7 @@ describe("GET /v1/dashboard/alerts", () => {
         message: "Manager (qa) had its request rejected by the model provider.",
         postId: null,
         href: brief,
+        action: null,
         createdAt: ago(2 * HOUR_MS).toISOString(),
       },
       {
@@ -689,6 +701,7 @@ describe("GET /v1/dashboard/alerts", () => {
         message: "Copywriter (write, p1) kept returning output that breaks its contract.",
         postId: drafting.id,
         href: brief,
+        action: null,
         createdAt: ago(3 * HOUR_MS).toISOString(),
       },
       {
@@ -700,6 +713,7 @@ describe("GET /v1/dashboard/alerts", () => {
           "Instagram account alpha.cafe is expired: reconnect it; nothing can publish through it until then.",
         clientId: alpha.id,
         href: `/clients/${alpha.id}?tab=accounts`,
+        action: null,
         createdAt: ago(DAY_MS).toISOString(),
       },
     ]);
@@ -739,6 +753,7 @@ describe("GET /v1/dashboard/alerts", () => {
       campaignId: null,
       postId: null,
       href: null,
+      action: null,
       createdAt: ago(5 * MINUTE_MS).toISOString(),
     };
     expect((await get<AlertListResponse>("/v1/dashboard/alerts", cookie)).items).toEqual([
@@ -816,6 +831,7 @@ describe("GET /v1/dashboard/alerts", () => {
         campaignId: null,
         postId: null,
         href: accounts,
+        action: null,
         createdAt: ago(10 * MINUTE_MS).toISOString(),
       },
       {
@@ -829,6 +845,7 @@ describe("GET /v1/dashboard/alerts", () => {
         postId: live.id,
         // The fix is the account's.
         href: accounts,
+        action: null,
         createdAt: ago(2 * HOUR_MS).toISOString(),
       },
     ]);
@@ -1305,6 +1322,48 @@ describe("GET /v1/dashboard/growth", () => {
         ],
       },
     });
+  });
+
+  it("measures Brief→Ready to the last variant's slot, when a teammate placed it after approval", async () => {
+    const client = await createClient({ timezone: RIYADH });
+    const campaign = await campaignOf(client, { briefAt: at("2027-03-15T06:00:00.000Z") });
+    await postIn(campaign, {
+      status: "SCHEDULED",
+      approvedAt: at("2027-03-15T12:00:00.000Z"),
+      rounds: ["APPROVED"],
+      variants: [
+        // The Publisher slotted Instagram on approval; Facebook had no free slot left, and a
+        // teammate put it on a day from the calendar two days later.
+        {
+          platform: "INSTAGRAM",
+          job: "SCHEDULED",
+          scheduledFor: at("2027-03-18T16:00:00.000Z"),
+          slottedAt: at("2027-03-15T12:00:05.000Z"),
+        },
+        {
+          platform: "FACEBOOK",
+          job: "SCHEDULED",
+          scheduledFor: at("2027-03-24T09:00:00.000Z"),
+          slottedAt: at("2027-03-17T12:00:00.000Z"),
+        },
+      ],
+    });
+    // Slotted before slottedAt was kept: ready from its approval.
+    const older = await campaignOf(client, { briefAt: at("2027-03-01T06:00:00.000Z") });
+    await postIn(older, {
+      status: "SCHEDULED",
+      approvedAt: at("2027-03-01T10:00:00.000Z"),
+      rounds: ["APPROVED"],
+      variants: [
+        { platform: "INSTAGRAM", job: "SCHEDULED", scheduledFor: at("2027-03-04T16:00:00.000Z") },
+      ],
+    });
+    const growth = await get<GrowthDto>(
+      `/v1/dashboard/growth?clientId=${client.id}`,
+      await cookieFor("EDITOR"),
+    );
+    // Ready: [54, 4].
+    expect(growth).toMatchObject({ campaignsReady: 2, briefToReadyMedianHours: 29 });
   });
 
   it("has nothing measured yet for a new client", async () => {

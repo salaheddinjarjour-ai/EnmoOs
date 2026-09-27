@@ -2,6 +2,7 @@ import {
   COPY_EDITABLE_STATUSES,
   postPlacement,
   type AlertPayload,
+  type AlertResolvedPayload,
   type BudgetDto,
   type ChatMessageDto,
   type PostDto,
@@ -23,6 +24,7 @@ export type CacheEffect =
   | { kind: "patchPost"; post: PostUpdatedPayload }
   | { kind: "setBudget"; budget: BudgetDto }
   | { kind: "alert"; alert: AlertPayload }
+  | { kind: "resolveAlert"; alert: AlertResolvedPayload }
   | { kind: "resync" };
 
 const invalidate = (queryKey: QueryKey): CacheEffect => ({ kind: "invalidate", queryKey });
@@ -69,9 +71,10 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       ];
     case "post.updated":
       // The calendar's ghost slots show the planned post's status and hook; the Command Center's
-      // kanban and growth tiles count posts by status (live, scored). The Strategist marks the
-      // learnings it acted on applied in the transaction that sets its posts' angles, and those
-      // post updates are the only event it sends, so the learnings feed's APPLIED badges follow them.
+      // kanban and growth tiles count posts by status (live, scored), and its alerts list flagged
+      // and failed posts. The Strategist marks the learnings it acted on applied in the
+      // transaction that sets its posts' angles, and those post updates are the only event it
+      // sends, so the learnings feed's APPLIED badges follow them.
       return [
         { kind: "patchPost", post: event.payload },
         invalidate(queryKeys.posts.all),
@@ -79,7 +82,11 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.dashboard.pipelines()),
         invalidate(queryKeys.dashboard.growths()),
         invalidate(queryKeys.dashboard.learningLists()),
+        invalidate(queryKeys.dashboard.alertLists()),
       ];
+    case "scores.updated":
+      // Scores only show in the growth tiles' weekly series.
+      return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
       // items show the post's first current take.
@@ -111,6 +118,12 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
           ? invalidate(queryKeys.budget)
           : invalidate(queryKeys.posts.all),
         invalidate(queryKeys.campaigns.all),
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
+    case "alert.resolved":
+      // Its live alert goes, and the open list with it: a resolved alert never comes back.
+      return [
+        { kind: "resolveAlert", alert: event.payload },
         invalidate(queryKeys.dashboard.alertLists()),
       ];
     case "learning.created":

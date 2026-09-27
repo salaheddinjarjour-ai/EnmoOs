@@ -19,7 +19,8 @@ import { capitalize, clip, hashtag, scrubBannedWords, sentence, titleCase } from
 /*
  * copywriter.write for MockLlm: on-brief, brand-named copy in the right shape for the post type,
  * scene timings built in tenths of a second so they are exactly contiguous, the hook landing at
- * targetHookSec (else at the post's place in the default spread) inside the first scene, and
+ * targetHookSec (else at the post's place in the default spread; never before minHookSec) inside
+ * the first scene, and
  * every banned word scrubbed out. A
  * revision is re-seeded by the feedback, prefixed "[rev] " and quotes the feedback it applied.
  */
@@ -138,17 +139,27 @@ const FIRST_SCENE_MIN_TENTHS =
   Math.max(...Object.values(PLATFORM_LIMITS).map((limits) => limits.videoMinSec)) * 10;
 
 /**
- * Tenths of a second, so starts and durations add up exactly. The hook lands at the strategy's
- * targetHookSec, or at the post's place in the default spread when there is no strategy.
+ * When the hook lands: at the strategy's targetHookSec, or at the post's place in the default spread
+ * when there is no strategy, rounded down to a tenth so it lands by the target, never just past it;
+ * but never before the strategy's minHookSec (up to the next tenth, or the target itself when no
+ * tenth fits between the two).
  */
-function script(c: CopyContext, post: CopywriterInput["post"]): Script {
-  // Rounded down to a tenth: the hook lands by the target, never just past it.
-  const hookTenths = Math.floor(
-    Math.min(COPY_LIMITS.hookMaxSec, Math.max(0, post.targetHookSec ?? spreadHookSec(post.ref))) *
-      10 +
-      1e-9,
+function hookSecOf(post: CopywriterInput["post"]): number {
+  const wanted = Math.min(
+    COPY_LIMITS.hookMaxSec,
+    Math.max(0, post.targetHookSec ?? spreadHookSec(post.ref)),
   );
-  const firstTenths = Math.max(FIRST_SCENE_MIN_TENTHS, hookTenths + 10);
+  const down = Math.floor(wanted * 10 + 1e-9) / 10;
+  const floor = post.minHookSec;
+  if (floor === null || down >= floor - 1e-9) return down;
+  const up = Math.ceil(floor * 10 - 1e-9) / 10;
+  return up <= wanted + 1e-9 ? up : wanted;
+}
+
+/** Tenths of a second, so starts and durations add up exactly; the hook lands inside scene 0. */
+function script(c: CopyContext, post: CopywriterInput["post"]): Script {
+  const hookSec = hookSecOf(post);
+  const firstTenths = Math.max(FIRST_SCENE_MIN_TENTHS, Math.ceil(hookSec * 10 - 1e-9) + 10);
   const middle = [
     {
       voiceover: c.angleLine,
@@ -197,7 +208,7 @@ function script(c: CopyContext, post: CopywriterInput["post"]): Script {
   });
   return {
     totalDurationSec: start / 10,
-    hookTimestampSec: hookTenths / 10,
+    hookTimestampSec: hookSec,
     hookText: c.hook,
     scenes,
   };

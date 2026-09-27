@@ -6,6 +6,7 @@ import {
   StrategistOutput,
   platformNotesFor,
   strategyAngleFor,
+  strategyHookFloor,
   validateStrategist,
   type StrategistAngle,
   type StrategistLearning,
@@ -28,6 +29,7 @@ const hookLearning: StrategistLearning = {
   metric: "hook_sec",
   direction: "lower",
   threshold: 1.2,
+  category: null,
   computedLift: 3.02,
   confidence: "HIGH",
   appliesTo: { platforms: ["INSTAGRAM", "TIKTOK"], postTypes: ["REEL", "TIKTOK"] },
@@ -38,6 +40,7 @@ const pillarLearning: StrategistLearning = {
   metric: "pillar",
   direction: "equals",
   threshold: null,
+  category: "Rituals",
   appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["CAROUSEL"] },
 };
 const oldLearning: StrategistLearning = { ...hookLearning, id: "learn_old" };
@@ -138,6 +141,14 @@ describe("StrategistInput", () => {
     expect(STRATEGIST_LIMITS.recentlyAppliedMax).toBe(3);
     expect(input().platformNotes.map((note) => note.platform)).toEqual(["INSTAGRAM", "TIKTOK"]);
   });
+
+  it("only holds learnings about what a strategy sets: hook timing, hook type, pillar", () => {
+    for (const metric of ["post_type", "time_bucket", "caption_length", "hashtag_count"]) {
+      const offered = input();
+      offered.learnings.unapplied = [{ ...pillarLearning, metric } as never];
+      expect(StrategistInput.safeParse(offered).success, metric).toBe(false);
+    }
+  });
 });
 
 describe("validateStrategist", () => {
@@ -191,6 +202,88 @@ describe("validateStrategist", () => {
     expect(issues[0]!.message).toContain("puts the hook below 1.2s");
     expect(issues[1]!.message).toContain("no video to time");
     expect(issues[2]!.message).toContain("from 0.5s to 3s");
+  });
+
+  it("holds an angle citing a hook-type or pillar learning to the category it favours", () => {
+    const hookTypeLearning: StrategistLearning = {
+      ...pillarLearning,
+      id: "learn_question",
+      metric: "hook_type",
+      category: "question",
+    };
+    const withHookType = input();
+    withHookType.learnings.unapplied.push(hookTypeLearning);
+    const bad = output();
+    bad.angles[1] = angle("p2", {
+      pillar: "Product hero",
+      learningIds: ["learn_pillar", "learn_question"],
+    });
+    bad.appliedLearningIds = ["learn_hook", "learn_pillar", "learn_question"];
+    const issues = validateStrategist(withHookType, bad);
+    expect(issues).toEqual([
+      {
+        path: "angles[1].pillar",
+        message:
+          'This angle acts on learning learn_pillar, which favours the "Rituals" pillar; put the post on a pillar named "Rituals" (it is on "Product hero").',
+      },
+      {
+        path: "angles[1].hookType",
+        message:
+          'This angle acts on learning learn_question, which favours question hooks; set hookType to "question" (it is "visual_reveal").',
+      },
+    ]);
+
+    const good = output();
+    good.angles[1] = angle("p2", {
+      pillar: " rituals ",
+      hookType: "question",
+      learningIds: ["learn_pillar", "learn_question"],
+    });
+    good.appliedLearningIds = ["learn_hook", "learn_pillar", "learn_question"];
+    expect(validateStrategist(withHookType, good)).toEqual([]);
+  });
+
+  it("won't let a learning without its threshold or category be cited", () => {
+    const vague = input();
+    vague.learnings.unapplied = [
+      { ...hookLearning, threshold: null },
+      { ...pillarLearning, category: null },
+    ];
+    const issues = validateStrategist(vague, output());
+    expect(paths(issues)).toEqual([
+      "angles[0].learningIds",
+      "angles[1].learningIds",
+      "angles[2].learningIds",
+    ]);
+    expect(issues[0]!.message).toBe(
+      "Learning learn_hook gives no hook timing to act on; don't cite it.",
+    );
+    expect(issues[1]!.message).toBe(
+      "Learning learn_pillar names no pillar to act on; don't cite it.",
+    );
+  });
+
+  it("works out the floor a later-hooks learning puts under the hook", () => {
+    const later: StrategistLearning = {
+      ...hookLearning,
+      id: "learn_later",
+      direction: "higher",
+      threshold: 2,
+    };
+    const exact: StrategistLearning = {
+      ...hookLearning,
+      id: "learn_exact",
+      direction: "equals",
+      threshold: 2.5,
+    };
+    const learnings = { unapplied: [hookLearning, later], recentlyApplied: [exact] };
+    const at = (targetHookSec: number | null, learningIds: string[]) =>
+      strategyHookFloor(learnings, { targetHookSec, learningIds });
+    expect(at(1, ["learn_hook"])).toBeNull();
+    expect(at(2.3, ["learn_later"])).toBe(2);
+    expect(at(2.5, ["learn_later", "learn_exact"])).toBe(2.5);
+    expect(at(null, ["learn_later"])).toBeNull();
+    expect(at(2.3, [])).toBeNull();
   });
 
   it("takes learning ids only from the input, and only where they apply", () => {

@@ -20,6 +20,7 @@ import {
   arrivedSince,
   conditionLabel,
   formatLift,
+  learningStanding,
   liftCheck,
 } from "./learning-model";
 
@@ -27,7 +28,8 @@ import {
  * The weekly learnings feed (MASTER_PLAN §03, DESIGN §F "Weekly Analyst", "Applied learnings"),
  * newest first: each takeaway with its recommendation, the lift the Analyst claimed beside the one
  * the scores show, its confidence and scope, and whether a Strategist has applied it (and in which
- * campaign). A new report arrives over the stream (learning.created refetches the feed) and its
+ * campaign), or, for what no strategy sets (post type, time of day, captions), that it is the
+ * team's to weigh. A new report arrives over the stream (learning.created refetches the feed) and its
  * learnings land on top, marked new. MANAGER+ can run the Analyst now for one client.
  */
 
@@ -219,7 +221,16 @@ function LearningItem({
 }
 
 function AppliedState({ learning }: { learning: LearningDto }) {
-  if (!learning.applied) {
+  const standing = learningStanding(learning);
+  if (standing.kind === "team") {
+    return (
+      <span className="flex items-center gap-2 text-xs text-steel">
+        <Badge tone="muted">For the team</Badge>
+        {standing.note}
+      </span>
+    );
+  }
+  if (standing.kind === "waiting") {
     return (
       <span className="flex items-center gap-2 text-xs text-steel">
         <Badge tone="muted">Not applied yet</Badge>

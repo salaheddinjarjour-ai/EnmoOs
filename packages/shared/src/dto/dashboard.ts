@@ -46,6 +46,18 @@ export type PipelineDto = z.infer<typeof PipelineDto>;
 
 /* ─── Alerts ────────────────────────────────────────────────────────────────────────────────── */
 
+/**
+ * What a person can do about an alert from the alert itself, when following `href` isn't it:
+ * analyze runs the week's analysis again (POST /v1/clients/:clientId/analyze {weekOf};
+ * analyst.run, MANAGER+), for a weekly analysis that escalated or ran out of retries.
+ */
+export const AlertAction = z.object({
+  kind: z.literal("analyze"),
+  clientId: Id,
+  weekOf: IsoDate,
+});
+export type AlertAction = z.infer<typeof AlertAction>;
+
 /** One open alert: something stuck, failed, escalated, blocked on budget or a token expiring. */
 export const AlertDto = z.object({
   /** Stable per alert source and entity (e.g. "post:<id>"), so a list can key and de-duplicate. */
@@ -60,6 +72,8 @@ export const AlertDto = z.object({
   postId: Id.nullable(),
   /** The web route that resolves it (a brief thread, the calendar, a client's accounts tab). */
   href: z.string().nullable(),
+  /** What resolves it from the alert itself (AlertAction); null when href is the way. */
+  action: AlertAction.nullable(),
   createdAt: IsoDateTime,
 });
 export type AlertDto = z.infer<typeof AlertDto>;

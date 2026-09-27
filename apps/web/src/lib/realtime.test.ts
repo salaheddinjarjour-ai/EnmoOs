@@ -79,6 +79,7 @@ function latest(): FakeEventSource {
 describe("LiveStream", () => {
   let queryClient: QueryClient;
   let statuses: RealtimeStatus[];
+  let resolved: { entityType: string; entityId: string | null }[];
   let stream: LiveStream;
 
   beforeEach(() => {
@@ -87,9 +88,11 @@ describe("LiveStream", () => {
     FakeEventSource.instances = [];
     queryClient = new QueryClient();
     statuses = [];
+    resolved = [];
     stream = new LiveStream(queryClient, {
       onStatus: (status) => statuses.push(status),
       onAlert: () => undefined,
+      onAlertResolved: (entity) => resolved.push(entity),
     });
   });
 
@@ -150,6 +153,24 @@ describe("LiveStream", () => {
     second.open();
     vi.advanceTimersByTime(200);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.threads.messages("t2") });
+  });
+
+  it("hands on a resolved alert's entity and refetches the open alerts", () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    stream.start();
+    latest().open();
+    vi.advanceTimersByTime(200);
+    invalidate.mockClear();
+    latest().emit(
+      "alert.resolved",
+      { entityType: "Client", entityId: "cl1", clientId: "cl1" },
+      "52",
+    );
+    expect(resolved).toEqual([{ entityType: "Client", entityId: "cl1", clientId: "cl1" }]);
+    vi.advanceTimersByTime(200);
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(
+      queryKeys.dashboard.alertLists(),
+    );
   });
 
   it("stores budget snapshots as they arrive", () => {
@@ -247,7 +268,11 @@ describe("LiveStream on a thread that just opened", () => {
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     reads = [];
     unmount = () => undefined;
-    stream = new LiveStream(queryClient, { onStatus: () => undefined, onAlert: () => undefined });
+    stream = new LiveStream(queryClient, {
+      onStatus: () => undefined,
+      onAlert: () => undefined,
+      onAlertResolved: () => undefined,
+    });
   });
 
   afterEach(() => {
@@ -395,7 +420,11 @@ describe("LiveStream and the Command Center board", () => {
     vi.stubGlobal("EventSource", FakeEventSource);
     FakeEventSource.instances = [];
     queryClient = new QueryClient();
-    stream = new LiveStream(queryClient, { onStatus: () => undefined, onAlert: () => undefined });
+    stream = new LiveStream(queryClient, {
+      onStatus: () => undefined,
+      onAlert: () => undefined,
+      onAlertResolved: () => undefined,
+    });
     stream.start();
     latest().open();
   });

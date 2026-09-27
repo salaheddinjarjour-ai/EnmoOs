@@ -235,13 +235,15 @@ describe("the loop, agent side", () => {
     const week1 = analystInput();
     const report = await analyse(week1);
     const found = report.learnings[0]!;
+    expect(found.metric).toBe("hook_sec");
     const learning: StrategistLearning = {
       id: "learn_1",
       takeaway: found.takeaway,
       recommendation: found.recommendation,
-      metric: found.metric,
+      metric: "hook_sec",
       direction: found.direction,
       threshold: found.threshold,
+      category: null,
       computedLift: computeLift(week1.posts, found)!,
       confidence: found.confidence,
       appliesTo: found.appliesTo,

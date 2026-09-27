@@ -124,3 +124,63 @@ describe("the strategy node", () => {
     expect(next.recentlyApplied.map((row) => row.id)).toEqual([learning.id]);
   });
 });
+
+describe("a learning that favours later hooks", () => {
+  it("reaches the Copywriter as a floor as well as a deadline, and the copy keeps to both", async () => {
+    const h = (harness = await startHarness({ pipeline: PIPELINE }));
+    const db = testDb();
+    const seeded = await seedProposedPlan(h, { postCount: 2, type: "REEL" });
+    const learning = await db.learningLog.create({
+      data: {
+        clientId: seeded.client.id,
+        takeaway: "Hooks landing at or after 2s scored 1.6× the rest.",
+        recommendation: "Land every video's hook at 2s or later.",
+        metric: "hook_sec",
+        direction: "higher",
+        threshold: 2,
+        claimedLift: 1.6,
+        computedLift: 1.6,
+        confidence: "MEDIUM",
+        evidencePostIds: [],
+        appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["REEL"] },
+      },
+    });
+
+    const cookie = await sessionCookieFor(seeded.admin, { now: h.clock.now() });
+    const approved = await h.app.inject({
+      method: "POST",
+      url: `/v1/task-graphs/${seeded.graphId}/approve`,
+      headers: browserHeaders(cookie),
+      payload: {},
+    });
+    expect(approved.statusCode, approved.body).toBe(200);
+    await h.waitFor(
+      async () =>
+        (await db.post.count({
+          where: { campaignId: seeded.campaignId, status: "PENDING_APPROVAL" },
+        })) === 2,
+      30_000,
+    );
+
+    const strategy = await db.agentTask.findFirstOrThrow({
+      where: { graphId: seeded.graphId, action: "strategy" },
+    });
+    expect(StrategistOutput.parse(strategy.output).appliedLearningIds).toEqual([learning.id]);
+    const writes = await db.agentTask.findMany({
+      where: { graphId: seeded.graphId, action: "write" },
+      include: { post: true },
+    });
+    expect(writes).toHaveLength(2);
+    for (const write of writes) {
+      const post = write.post!;
+      expect(post).toMatchObject({ targetHookSec: 2.3, minHookSec: 2 });
+      expect(CopywriterInput.parse(write.input).post).toMatchObject({
+        targetHookSec: 2.3,
+        minHookSec: 2,
+      });
+      const hook = CopywriterOutput.parse(post.copy).script!.hookTimestampSec;
+      expect(hook).toBeGreaterThanOrEqual(2);
+      expect(hook).toBeLessThanOrEqual(2.3);
+    }
+  });
+});

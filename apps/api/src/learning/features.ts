@@ -12,8 +12,9 @@ import { refNumber } from "../orchestrator/progress";
 
 /*
  * The weekly Analyst's feature table (DESIGN §F "Weekly Analyst" 3): one AnalystPost row per
- * scored variant of the client published in the client-local week that starts on `weekOf`
- * (config.ANALYST_LOOKBACK_DAYS long), with the features a learning can be about: hourBucket and
+ * scored variant of the client published in the client-local days the week of `weekOf` looks back
+ * over (analysisRange: config.ANALYST_LOOKBACK_DAYS ending with its Sunday, so the week itself by
+ * default), with the features a learning can be about: hourBucket and
  * dayOfWeek from localSlotOf(publishedAt, timezone), hookSec and the scene count from the copy's
  * script, Post.hookType and pillar, the variant caption's length, the copy's hashtag count, and the
  * variant's score and engagement rate.
@@ -42,6 +43,15 @@ export function localWeekRange(weekOf: string, timezone: string, days: number): 
     start: localMidnight(weekOf, timezone),
     end: localMidnight(addIsoDays(weekOf, days), timezone),
   };
+}
+
+/**
+ * The client-local days the analysis of the week of `weekOf` reads: the `lookbackDays` days that end
+ * with the week's Sunday. Seven is the week itself; more reach back into earlier weeks (never into
+ * the week after, which isn't over when the Monday run reads this one).
+ */
+export function analysisRange(weekOf: string, timezone: string, lookbackDays: number): LocalRange {
+  return localWeekRange(addIsoDays(weekOf, 7 - lookbackDays), timezone, lookbackDays);
 }
 
 /** The variants of the client published in `range` whose metrics have been scored. */
@@ -132,7 +142,7 @@ export async function buildFeatureTable(
   client: FeatureTableClient,
   weekOf: string,
 ): Promise<AnalystPost[]> {
-  const range = localWeekRange(weekOf, client.timezone, deps.config.ANALYST_LOOKBACK_DAYS);
+  const range = analysisRange(weekOf, client.timezone, deps.config.ANALYST_LOOKBACK_DAYS);
   const variants = await scoredVariantsIn(deps, client.id, range);
   const copies = new Map<string, CopywriterOutput | null>();
   return variants

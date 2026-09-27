@@ -1,13 +1,15 @@
 import type { DbClient, DbTransaction, LearningLog, Post, Prisma } from "@enmo/db";
 import {
+  HookType,
   LEARNING_MIN_LIFT,
   LearningAppliesTo,
   LearningDirection,
-  LearningMetric,
   STRATEGIST_LIMITS,
+  StrategyLearningMetric,
   learningAppliesToBrief,
   platformNotesFor,
   strategyAngleFor,
+  strategyHookFloor,
   type Brief,
   type LearningScope,
   type StrategistInput,
@@ -31,8 +33,9 @@ import { runContextOf, type TaskWithContext } from "./tasks";
  * campaign, before any Copywriter runs. Its input is the approved plan's posts, the client's
  * unapplied learnings that bear on the brief (newest first) plus the few it applied most recently
  * as context, the Analyst's latest brief and the platform notes. Its output is stored on the task,
- * the pillars on the campaign, and each post's angle, hook, pillar, hook type and hook timing on the
- * post, where postContextOf hands them to the Copywriter. The learnings it acted on are marked
+ * the pillars on the campaign, and each post's angle, hook, pillar, hook type and hook timing (the
+ * deadline, and the floor a learning favouring later hooks sets: strategyHookFloor) on the post,
+ * where postContextOf hands them to the Copywriter. The learnings it acted on are marked
  * applied in the same transaction, so each insight surfaces as unapplied exactly once, and the
  * Strategist signs a note in the thread saying which pillars it set and what it applied.
  */
@@ -49,16 +52,30 @@ function strategistPostOf(post: Post): StrategistPost {
   };
 }
 
-/** A LearningLog row as the Strategist reads it. */
-export function strategistLearningOf(row: LearningLog): StrategistLearning {
+/**
+ * A LearningLog row as the Strategist reads it; null for one it couldn't act on: a metric no
+ * strategy sets, hook timing without a threshold, or a hook type or pillar without the category
+ * its evidence shares (STRATEGY_ACTIONABLE keeps those out of the query already).
+ */
+export function strategistLearningOf(row: LearningLog): StrategistLearning | null {
   const where = `LearningLog ${row.id}`;
+  const metric = StrategyLearningMetric.safeParse(row.metric);
+  if (!metric.success) return null;
+  const actionable =
+    metric.data === "hook_sec"
+      ? row.threshold !== null
+      : metric.data === "hook_type"
+        ? HookType.safeParse(row.category).success
+        : !!row.category?.trim();
+  if (!actionable) return null;
   return {
     id: row.id,
     takeaway: row.takeaway,
     recommendation: row.recommendation,
-    metric: parseStored(LearningMetric, row.metric, `${where}.metric`),
+    metric: metric.data,
     direction: parseStored(LearningDirection, row.direction, `${where}.direction`),
-    threshold: row.threshold,
+    threshold: metric.data === "hook_sec" ? row.threshold : null,
+    category: metric.data === "hook_sec" ? null : row.category,
     computedLift: row.computedLift,
     confidence: row.confidence,
     appliesTo: parseStored(LearningAppliesTo, row.appliesTo, `${where}.appliesTo`),
@@ -92,6 +109,7 @@ async function newestMatching(
     const rows = await db.learningLog.findMany({ where, orderBy, skip, take: SCAN_PAGE });
     for (const row of rows) {
       const learning = strategistLearningOf(row);
+      if (!learning) continue;
       if (scope && !learningAppliesToBrief(learning.appliesTo, scope)) continue;
       found.push(learning);
       if (found.length === limit) break;
@@ -112,12 +130,26 @@ const BACKED_BY_SCORES = {
 } as const satisfies Prisma.LearningLogWhereInput;
 
 /**
+ * Learnings a strategy can act on (StrategyLearningMetric), as a query: hook timing with its
+ * threshold, a hook type or pillar with the category its evidence shares. The rest (post type, time
+ * of day, captions, hashtags, scenes) are the team's; offered, they would be marked applied without
+ * any post changing because of them.
+ */
+const STRATEGY_ACTIONABLE = {
+  OR: [
+    { metric: "hook_sec", threshold: { not: null } },
+    { metric: { in: ["hook_type", "pillar"] }, category: { not: null } },
+  ],
+} as const satisfies Prisma.LearningLogWhereInput;
+
+/**
  * The unapplied learnings (newest first, at most STRATEGIST_LIMITS.unappliedMax) and the most
  * recently applied ones (at most recentlyAppliedMax), as context. A week's learnings share one
  * timestamp and a campaign applies its learnings at one instant, so the strongest measured lift
  * comes first among equals: when a campaign applied more than fit, the strongest stay in view.
  * With a `scope` (the brief's platforms and post types) only learnings that bear on it count; the
- * rest wait for a campaign they do. Only learnings the scores back are offered (BACKED_BY_SCORES).
+ * rest wait for a campaign they do. Only learnings the scores back (BACKED_BY_SCORES) about what a
+ * strategy sets (STRATEGY_ACTIONABLE) are offered.
  */
 export async function strategistLearnings(
   db: DbClient,
@@ -127,14 +159,14 @@ export async function strategistLearnings(
   const [unapplied, recentlyApplied] = await Promise.all([
     newestMatching(
       db,
-      { clientId, applied: false, ...BACKED_BY_SCORES },
+      { clientId, applied: false, ...BACKED_BY_SCORES, ...STRATEGY_ACTIONABLE },
       [{ createdAt: "desc" }, { computedLift: "desc" }, { id: "desc" }],
       scope,
       STRATEGIST_LIMITS.unappliedMax,
     ),
     newestMatching(
       db,
-      { clientId, applied: true, ...BACKED_BY_SCORES },
+      { clientId, applied: true, ...BACKED_BY_SCORES, ...STRATEGY_ACTIONABLE },
       [{ appliedAt: "desc" }, { computedLift: "desc" }, { id: "desc" }],
       scope,
       STRATEGIST_LIMITS.recentlyAppliedMax,
@@ -195,6 +227,7 @@ export async function runStrategy(deps: Deps, task: TaskWithContext): Promise<vo
           pillar: angle.pillar,
           hookType: angle.hookType,
           targetHookSec: angle.targetHookSec,
+          minHookSec: strategyHookFloor(input.learnings, angle),
         },
       });
       postUpdated(events, updated);
@@ -250,20 +283,28 @@ function citedOn(output: StrategistOutput, learningId: string): string[] {
     .sort((a, b) => refNumber(a) - refNumber(b));
 }
 
-/** "1s: p1, p2 · 1.6s: p3": when each video's hook lands, grouped by timing. */
-function hookTimings(output: StrategistOutput): string | null {
-  const byTiming = new Map<number, string[]>();
+/**
+ * "1s: p1, p2 · 2–2.3s: p3": when each video's hook lands, grouped by timing; a span when a
+ * learning favouring later hooks also sets the earliest second (strategyHookFloor).
+ */
+function hookTimings(input: StrategistInput, output: StrategistOutput): string | null {
+  const byTiming = new Map<string, { from: number; to: number; refs: string[] }>();
   for (const angle of output.angles) {
     if (angle.targetHookSec === null) continue;
-    byTiming.set(angle.targetHookSec, [
-      ...(byTiming.get(angle.targetHookSec) ?? []),
-      angle.postRef,
-    ]);
+    const to = angle.targetHookSec;
+    const from = strategyHookFloor(input.learnings, angle) ?? to;
+    const key = `${from}-${to}`;
+    const group = byTiming.get(key) ?? { from, to, refs: [] };
+    group.refs.push(angle.postRef);
+    byTiming.set(key, group);
   }
   if (byTiming.size === 0) return null;
-  return [...byTiming]
-    .sort(([a], [b]) => a - b)
-    .map(([sec, refs]) => `${sec}s: ${refs.sort((a, b) => refNumber(a) - refNumber(b)).join(", ")}`)
+  return [...byTiming.values()]
+    .sort((a, b) => a.to - b.to || a.from - b.from)
+    .map(({ from, to, refs }) => {
+      const when = from < to ? `${from}–${to}s` : `${to}s`;
+      return `${when}: ${refs.sort((a, b) => refNumber(a) - refNumber(b)).join(", ")}`;
+    })
     .join(" · ");
 }
 
@@ -299,7 +340,7 @@ export function strategyNote(
       `Still following: ${held.map((learning) => learning.takeaway.replace(/\.$/, "")).join("; ")}.`,
     );
   }
-  const timings = hookTimings(output);
+  const timings = hookTimings(input, output);
   if (timings) lines.push(`Video hooks land at ${timings}.`);
   return lines.join("\n");
 }

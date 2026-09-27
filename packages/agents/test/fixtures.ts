@@ -77,6 +77,7 @@ export function post(type: PostType, overrides: Partial<PostContext> = {}): Post
     hook: null,
     pillar: null,
     targetHookSec: null,
+    minHookSec: null,
     instructions: null,
     ...overrides,
   };

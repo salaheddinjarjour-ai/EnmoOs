@@ -1,23 +1,33 @@
 "use client";
 
-import type { AlertKind } from "@enmo/shared";
+import type { AlertAction, AlertKind } from "@enmo/shared";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { RelativeTime } from "@/components/ui/time";
+import { useToast } from "@/components/ui/Toast";
 import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
-import { useDashboardAlerts } from "@/hooks/useDashboard";
+import { useAnalyzeClient, useDashboardAlerts } from "@/hooks/useDashboard";
 import { errorMessage } from "@/lib/api";
+import { useCan } from "@/lib/auth";
 import { useLiveAlerts } from "@/lib/realtime";
-import { alertActionLabel, liveAlertsToShow, openAlertsToShow } from "./alerts-model";
+import {
+  alertActionLabel,
+  coveredLiveAlerts,
+  liveAlertsToShow,
+  openAlertsToShow,
+} from "./alerts-model";
+import { analysisNotice } from "./learning-model";
 
 /*
  * What needs a human (MASTER_PLAN §03 "failure/stuck alerts"): the daily token budget when work
  * waits on it, the API's open alerts for the client (GET /dashboard/alerts: flagged and failed
- * posts, escalated, failed and stuck tasks, failed publishing, expiring tokens), each with the
- * route that resolves it, and alerts that arrived live this session about something the list
- * doesn't carry. Dismissing a live alert only hides it here.
+ * posts, escalated, failed and stuck tasks, failed publishing, unreadable metrics, failed weekly
+ * analyses, expiring tokens), each with the route or action that resolves it (Retry analysis runs
+ * a failed week again, for MANAGER+), and alerts that arrived live this session about something
+ * the list doesn't carry. A live alert the list has carried is retired, so it can't come back once
+ * the list drops it; dismissing one only hides it here.
  */
 
 const KIND_LABEL: Readonly<Record<AlertKind, string>> = {
@@ -42,6 +52,12 @@ export function AlertsPanel({
   const budget = useBudget();
   const alerts = useDashboardAlerts(clientId ? { clientId } : {});
   const { alerts: live, dismissAlert } = useLiveAlerts();
+  const canRun = useCan("analyst.run");
+
+  useEffect(() => {
+    if (!alerts.data) return;
+    for (const id of coveredLiveAlerts(live, alerts.data)) dismissAlert(id);
+  }, [live, alerts.data, dismissAlert]);
 
   const use = budget.data ? budgetUse(budget.data) : null;
   const budgetAlert =
@@ -97,7 +113,9 @@ export function AlertsPanel({
               kind={KIND_LABEL[alert.kind]}
               meta={<RelativeTime iso={alert.createdAt} />}
               action={
-                alert.href ? (
+                alert.action && canRun ? (
+                  <RetryAnalysis action={alert.action} />
+                ) : alert.href ? (
                   <Link href={alert.href} className={LINK_CLASS}>
                     {alertActionLabel(alert.href)}
                   </Link>
@@ -138,6 +156,31 @@ export function AlertsPanel({
         </ul>
       ) : null}
     </section>
+  );
+}
+
+/** Runs a failed week's analysis again (POST /clients/:id/analyze {weekOf}). */
+function RetryAnalysis({ action }: { action: AlertAction }) {
+  const analyze = useAnalyzeClient(action.clientId);
+  const toast = useToast();
+  return (
+    <button
+      type="button"
+      disabled={analyze.isPending}
+      title={`Run the weekly analysis of the week of ${action.weekOf} again`}
+      onClick={() =>
+        analyze.mutate(
+          { weekOf: action.weekOf },
+          {
+            onSuccess: (result) => toast.show(analysisNotice(result)),
+            onError: (error) => toast.error("The analysis didn't run", errorMessage(error)),
+          },
+        )
+      }
+      className={cx(LINK_CLASS, "disabled:opacity-50")}
+    >
+      {analyze.isPending ? "Asking…" : "Retry analysis"}
+    </button>
   );
 }
 

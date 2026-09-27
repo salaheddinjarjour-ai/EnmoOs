@@ -9,6 +9,7 @@ const HOOK: StrategistLearning = {
   metric: "hook_sec",
   direction: "lower",
   threshold: 1.2,
+  category: null,
   computedLift: 3.08,
   confidence: "HIGH",
   appliesTo: { platforms: ["INSTAGRAM", "TIKTOK"], postTypes: ["REEL", "TIKTOK"] },
@@ -20,6 +21,7 @@ const PILLAR: StrategistLearning = {
   metric: "pillar",
   direction: "equals",
   threshold: null,
+  category: "Ritual & moments",
   computedLift: 1.6,
 };
 
@@ -79,6 +81,27 @@ describe("strategyNote", () => {
     expect(note).not.toContain("Applied");
     expect(note).toContain("Still following: Hooks landing under 1.2s scored 3.1× the rest.");
     expect(note).not.toContain("No new learnings");
+  });
+
+  it("gives a span for hooks a later-hooks learning puts a floor under", () => {
+    const later: StrategistLearning = {
+      ...HOOK,
+      id: "learn_later",
+      takeaway: "Hooks landing at or after 2s scored 1.6× the rest.",
+      direction: "higher",
+      threshold: 2,
+    };
+    const slow: StrategistOutput = {
+      ...output,
+      angles: [angle("p1", 2.3, ["learn_later"]), angle("p2", 1, []), angle("p3", 2.3, [])],
+      appliedLearningIds: ["learn_later"],
+    };
+    const note = strategyNote(
+      input({ unapplied: [later], recentlyApplied: [] }),
+      slow,
+      new Set(["learn_later"]),
+    );
+    expect(note.split("\n").at(-1)).toBe("Video hooks land at 1s: p2 · 2–2.3s: p1 · 2.3s: p3.");
   });
 
   it("says when no learning bears on the brief", () => {

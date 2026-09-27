@@ -108,6 +108,7 @@ async function taskAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]
       campaignId: task.graph.campaignId,
       postId: task.postId,
       href: briefHref(task.graph.campaignId),
+      action: null,
       createdAt: ((handedOff ? task.finishedAt : task.queuedAt) ?? task.updatedAt).toISOString(),
     };
   });
@@ -155,6 +156,7 @@ async function publishJobAlerts(deps: Deps, query: DashboardQuery): Promise<Aler
       postId: post.id,
       // The calendar is where a failed job is retried or cancelled.
       href: calendarHref(post.clientId, localSlotOf(job.scheduledFor, post.client.timezone).date),
+      action: null,
       createdAt: job.updatedAt.toISOString(),
     };
   });
@@ -193,6 +195,7 @@ async function postAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]
       href: post.approvedAt
         ? calendarHref(post.clientId, post.targetDate?.toISOString().slice(0, 10) ?? null)
         : briefHref(post.campaignId),
+      action: null,
       createdAt: post.updatedAt.toISOString(),
     };
   });
@@ -261,6 +264,7 @@ async function metricsAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
             post.clientId,
             wentOut ? localSlotOf(wentOut, post.client.timezone).date : null,
           ),
+      action: null,
       createdAt: (variant.metricsErrorAt ?? variant.updatedAt).toISOString(),
     };
   });
@@ -270,8 +274,8 @@ async function metricsAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
 
 /**
  * Weeks whose analysis escalated or ran out of retries (learning/analyst-failures.ts), until a run
- * of the week finishes. Resolved from the client's learnings feed (Run analysis now), on the
- * Command Center itself.
+ * of the week finishes. Resolved from the alert itself: its action runs that week again (Run
+ * analysis now on the learnings feed only reads the latest full week and the one before it).
  */
 async function analystAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
   const failures = await deps.prisma.analystFailure.findMany({
@@ -290,6 +294,7 @@ async function analystAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
       campaignId: null,
       postId: null,
       href: null,
+      action: { kind: "analyze", clientId: failure.clientId, weekOf },
       createdAt: failure.failedAt.toISOString(),
     };
   });
@@ -335,6 +340,7 @@ async function budgetAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto
       campaignId: null,
       postId: null,
       href: null,
+      action: null,
       createdAt: (blocked._min.updatedAt ?? usage?.updatedAt ?? now).toISOString(),
     },
   ];
@@ -416,6 +422,7 @@ async function accountAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
         campaignId: null,
         postId: null,
         href: accountsHref(account.clientId),
+        action: null,
         // When tick.tokens last judged it, which is when it raised the alert.
         createdAt: (account.lastCheckedAt ?? account.updatedAt).toISOString(),
       },

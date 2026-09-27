@@ -334,6 +334,7 @@ describe("copywriter contract", () => {
         hook: null,
         pillar: null,
         targetHookSec: null,
+        minHookSec: null,
         instructions: null,
       },
       revision: { feedback: { verbatim, source: "HUMAN", decisionId: "d1" }, previous: reelCopy },
@@ -726,9 +727,12 @@ describe("realtime events", () => {
     const types = [...RealtimeEventType.options].sort();
     expect(types).toEqual(Object.keys(REALTIME_PAYLOADS).sort());
     expect(types).toEqual(Object.keys(REALTIME_EVENT_SCOPE).sort());
+    // The union a frame is parsed with, too: a type missing there would be dropped as unreadable.
+    expect(RealtimeEvent.options.map((option) => option.shape.type.value).sort()).toEqual(types);
     expect(types).toEqual([
       "agent.status",
       "alert",
+      "alert.resolved",
       "approval.created",
       "approval.resolved",
       "asset.updated",
@@ -740,6 +744,7 @@ describe("realtime events", () => {
       "post.updated",
       "publish.updated",
       "resync",
+      "scores.updated",
     ]);
   });
 

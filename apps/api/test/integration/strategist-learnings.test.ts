@@ -46,6 +46,7 @@ function learningData(
     metric: "pillar",
     direction: "equals",
     threshold: null,
+    category: `Callout ${n}`,
     claimedLift: 1.5,
     computedLift: 1.4,
     confidence: "MEDIUM",
@@ -104,6 +105,7 @@ describe("strategistLearnings", () => {
       metric: "pillar",
       direction: "equals",
       threshold: null,
+      category: "Callout 22",
       computedLift: 1.4,
       confidence: "MEDIUM",
       appliesTo: REELS_ON_INSTAGRAM,
@@ -142,6 +144,56 @@ describe("strategistLearnings", () => {
     expect(offered.recentlyApplied).toEqual([]);
   });
 
+  it("offers only what a strategy can act on: hook timing, hook type, pillar", async () => {
+    const db = testDb();
+    const client = await createClient();
+    const actionable = [
+      await db.learningLog.create({
+        data: learningData(client.id, 1, {
+          metric: "hook_sec",
+          direction: "lower",
+          threshold: 1.2,
+          category: null,
+        }),
+      }),
+      await db.learningLog.create({
+        data: learningData(client.id, 2, { metric: "hook_type", category: "question" }),
+      }),
+      await db.learningLog.create({ data: learningData(client.id, 3) }),
+    ];
+    // The plan, the Publisher and the Copywriter's craft decide these; and a learning without
+    // its threshold or category says nothing a post could follow.
+    for (const [n, overrides] of [
+      [4, { metric: "post_type", category: "REEL" }],
+      [5, { metric: "time_bucket", threshold: 6, category: null }],
+      [6, { metric: "caption_length", direction: "lower", threshold: 120, category: null }],
+      [7, { metric: "hashtag_count", direction: "higher", threshold: 5, category: null }],
+      [8, { metric: "scene_count", direction: "lower", threshold: 4, category: null }],
+      [9, { metric: "hook_sec", direction: "lower", threshold: null, category: null }],
+      [10, { metric: "pillar", category: null }],
+      [11, { metric: "hook_type", category: "not_a_hook_type" }],
+    ] as const) {
+      await db.learningLog.create({ data: learningData(client.id, n, overrides) });
+      await db.learningLog.create({
+        data: learningData(client.id, 20 + n, {
+          ...overrides,
+          applied: true,
+          appliedAt: new Date(NOW),
+        }),
+      });
+    }
+    const offered = await strategistLearnings(db, client.id);
+    expect(offered.unapplied.map((row) => row.id)).toEqual(
+      actionable.map((row) => row.id).reverse(),
+    );
+    expect(offered.unapplied.map((row) => [row.metric, row.threshold, row.category])).toEqual([
+      ["pillar", null, "Callout 3"],
+      ["hook_type", null, "question"],
+      ["hook_sec", 1.2, null],
+    ]);
+    expect(offered.recentlyApplied).toEqual([]);
+  });
+
   it("keeps the strongest in view when one campaign applied more than fit", async () => {
     const db = testDb();
     const client = await createClient();
@@ -175,12 +227,30 @@ describe("the strategy node's learnings", () => {
         metric: "hook_sec",
         direction: "lower",
         threshold: 1.2,
+        category: null,
         computedLift: 3.1,
         confidence: "HIGH",
       },
     });
     const stories = await db.learningLog.create({
       data: learningData(client.id, 2, { appliesTo: STORIES_ON_INSTAGRAM }),
+    });
+    const sensory = await db.learningLog.create({
+      data: learningData(client.id, 3, {
+        takeaway: "Sensory hooks scored 1.9× the rest.",
+        metric: "hook_type",
+        category: "sensory",
+        computedLift: 1.9,
+      }),
+    });
+    // About the reels on Instagram too, but the plan already fixed every post's type: no strategy
+    // can act on it, so it is never offered, nor used up.
+    const reels = await db.learningLog.create({
+      data: learningData(client.id, 4, {
+        takeaway: "REEL posts scored 1.7× the rest.",
+        metric: "post_type",
+        category: "REEL",
+      }),
     });
     await db.analystReport.create({
       data: {
@@ -212,21 +282,28 @@ describe("the strategy node's learnings", () => {
       where: { graphId: seeded.graphId, action: "strategy" },
     });
     const input = StrategistInput.parse(strategy.input);
-    expect(input.learnings.unapplied.map((row) => row.id)).toEqual([hook.id]);
+    expect(input.learnings.unapplied.map((row) => row.id)).toEqual([sensory.id, hook.id]);
     expect(input.analystBrief).toBe("Land hooks early; keep testing pillars.");
     const output = StrategistOutput.parse(strategy.output);
-    expect(output.appliedLearningIds).toEqual([hook.id]);
+    expect(output.appliedLearningIds).toEqual([sensory.id, hook.id]);
+    // Each applied learning changed the posts it was cited on.
+    const posts = await db.post.findMany({ where: { campaignId: seeded.campaignId } });
+    expect(posts.map((post) => [post.hookType, post.targetHookSec, post.minHookSec])).toEqual(
+      posts.map(() => ["sensory", 1, null]),
+    );
 
     expect(await db.learningLog.findUniqueOrThrow({ where: { id: hook.id } })).toMatchObject({
       applied: true,
       appliedAt: new Date(NOW),
       appliedInCampaignId: seeded.campaignId,
     });
-    expect(await db.learningLog.findUniqueOrThrow({ where: { id: stories.id } })).toMatchObject({
-      applied: false,
-      appliedAt: null,
-      appliedInCampaignId: null,
-    });
+    for (const waiting of [stories, reels]) {
+      expect(await db.learningLog.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({
+        applied: false,
+        appliedAt: null,
+        appliedInCampaignId: null,
+      });
+    }
 
     const notes = await db.chatMessage.findMany({
       where: { threadId: seeded.threadId, agent: "STRATEGIST" },
@@ -236,7 +313,8 @@ describe("the strategy node's learnings", () => {
     expect(note?.content).toBe(
       [
         `Strategy set for 3 posts: ${output.pillars.length} pillar${output.pillars.length === 1 ? "" : "s"} (${output.pillars.map((pillar) => pillar.name).join(", ")}).`,
-        "Applied 1 new learning from the Analyst:",
+        "Applied 2 new learnings from the Analyst:",
+        "- Sensory hooks scored 1.9× the rest (measured 1.9×) → p1, p2, p3",
         "- Hooks landing under 1.2s scored 3.1× the rest (measured 3.1×) → p1, p2, p3",
         "Video hooks land at 1s: p1, p2, p3.",
       ].join("\n"),

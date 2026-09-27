@@ -15,6 +15,7 @@ import {
 import {
   COPY_RULES,
   automatedCopyChecks,
+  copywriterWrite,
   editedCopyIssues,
   FIRST_TAKE_PATH,
   firstClipIssues,
@@ -143,6 +144,34 @@ describe("validateCopy", () => {
       // Float arithmetic doesn't miss a target it hits.
       const target = { ...reel, post: post("REEL", { targetHookSec: 0.1 + 0.2 }) };
       expect(validateCopy(hookAt(0.3), target)).toEqual([]);
+    });
+
+    it("holds the hook to minHookSec too, when a learning favours later hooks", () => {
+      const later = { ...reel, post: post("REEL", { targetHookSec: 2.3, minHookSec: 2 }) };
+      expect(validateCopy(hookAt(2), later)).toEqual([]);
+      expect(validateCopy(hookAt(2.3), later)).toEqual([]);
+      expect(validateCopy(hookAt(0.8), later)).toEqual([
+        {
+          path: "script.hookTimestampSec",
+          message:
+            "The hook lands at 0.8s; the strategy calls for it between 2s and 2.3s, since the client's posts did better with later hooks. Land it between 2s and 2.3s.",
+        },
+      ]);
+      expect(validateCopy(hookAt(2.5), later)).toEqual([
+        {
+          path: "script.hookTimestampSec",
+          message:
+            "The hook lands at 2.5s; the strategy calls for it by 2.3s. Land it between 2s and 2.3s.",
+        },
+      ]);
+      // An "equals" learning pins it to one second.
+      const exact = { ...reel, post: post("REEL", { targetHookSec: 2, minHookSec: 2 }) };
+      expect(validateCopy(hookAt(2), exact)).toEqual([]);
+      expect(validateCopy(hookAt(1.9), exact)[0]!.message).toContain("Land it at 2s.");
+      // And the user turn tells the Copywriter the window.
+      expect(copywriterWrite.userMessage(later) as string).toContain(
+        "a script (hook between 2s and 2.3s, inside scene 0;",
+      );
     });
 
     it("binds QA revisions of copy that honoured it", () => {

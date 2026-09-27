@@ -114,7 +114,22 @@ describe("effectsOf", () => {
       { kind: "invalidate", queryKey: queryKeys.dashboard.growths() },
       // The Strategist's applied learnings arrive with its post updates.
       { kind: "invalidate", queryKey: queryKeys.dashboard.learningLists() },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.alertLists() },
     ]);
+  });
+
+  it("drops a resolved alert's live row and refreshes the open list", () => {
+    const resolved = { entityType: "PostVariant", entityId: "v1", clientId: "cl1" };
+    expect(effectsOf({ type: "alert.resolved", payload: resolved })).toEqual([
+      { kind: "resolveAlert", alert: resolved },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.alertLists() },
+    ]);
+  });
+
+  it("refreshes only the score series when scores move", () => {
+    expect(effectsOf({ type: "scores.updated", payload: { clientId: "cl1", variants: 40 } })).toEqual(
+      [{ kind: "invalidate", queryKey: queryKeys.dashboard.growths() }],
+    );
   });
 
   it("stores budget snapshots, raises alerts and resyncs", () => {

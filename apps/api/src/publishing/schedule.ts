@@ -597,6 +597,7 @@ async function commitSchedule(
         scheduledFor: new Date(pick.slot.slotStart),
         slotSource: pick.source,
         slotReason: pick.reason,
+        slottedAt: now,
         // A forecast: the claim settles it with the mode and account there are at the slot.
         dryRun: !liveMode || !account,
         // A reused row counts on: its earlier runs' BullMQ ids (publish-<id>-run<n>) stay in Redis

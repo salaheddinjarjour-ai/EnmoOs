@@ -6,6 +6,7 @@ import {
   bucketHours,
   conditionLabel,
   formatLift,
+  learningStanding,
   liftCheck,
 } from "./learning-model";
 
@@ -26,6 +27,24 @@ describe("conditionLabel", () => {
     expect(conditionLabel({ metric: "hook_type", direction: "equals", threshold: null })).toBe(
       "Hook type",
     );
+  });
+});
+
+describe("learningStanding", () => {
+  it("waits for the Strategist only on what a strategy sets, and leaves the rest to the team", () => {
+    expect(learningStanding({ applied: true, metric: "hook_sec" })).toEqual({ kind: "applied" });
+    for (const metric of ["hook_sec", "hook_type", "pillar"] as const) {
+      expect(learningStanding({ applied: false, metric })).toEqual({ kind: "waiting" });
+    }
+    expect(learningStanding({ applied: false, metric: "time_bucket" })).toEqual({
+      kind: "team",
+      note: "The scheduler learns posting times from the scores itself.",
+    });
+    expect(learningStanding({ applied: false, metric: "hashtag_count" })).toEqual({
+      kind: "team",
+      note: "The Strategist doesn't set hashtags: weigh it when briefing or editing.",
+    });
+    expect(learningStanding({ applied: false, metric: "post_type" }).kind).toBe("team");
   });
 });
 
