@@ -96,6 +96,20 @@ describe("renderPlaceholder", () => {
     expect(await changedPixels(still, poster)).toBeGreaterThan(5_000);
   });
 
+  it("puts a poster's words at the top when asked, and at the bottom otherwise", async () => {
+    const poster = (position: PlaceholderOptions["position"]) =>
+      renderPlaceholder(
+        options({ ...pixelSizeFor("9:16"), video: { durationSec: 4.5 }, text: null, position }),
+      );
+    const [top, bottom, centre] = await Promise.all([
+      poster("TOP"),
+      poster("BOTTOM"),
+      poster("CENTER"),
+    ]);
+    expect(bottom.equals(centre)).toBe(true);
+    expect(await changedPixels(top, bottom)).toBeGreaterThan(5_000);
+  });
+
   it("keeps long, markup-like words inside the frame", async () => {
     const png = await renderPlaceholder(
       options({

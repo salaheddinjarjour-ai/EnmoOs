@@ -109,6 +109,24 @@ describe("MockProvider", () => {
     expect(c.bytes.equals(a.bytes)).toBe(false);
   });
 
+  it("leaves the shot's words to the Adapter's overlay instead of drawing them", async () => {
+    const provider = new MockProvider({ pollsBeforeSuccess: 0 });
+    const withWords = await provider.submit(request());
+    const otherWords = await provider.submit(
+      request({ meta: { ...request().meta, sceneText: "A different headline entirely" } }),
+    );
+    const withoutWords = await provider.submit(
+      request({ meta: { ...request().meta, sceneText: null } }),
+    );
+    const [a, b, c] = await Promise.all(
+      [withWords, otherWords, withoutWords].map(async ({ jobId }) =>
+        download(await provider.status(jobId)),
+      ),
+    );
+    expect(a!.bytes.equals(b!.bytes)).toBe(true);
+    expect(a!.bytes.equals(c!.bytes)).toBe(true);
+  });
+
   it("answers a VIDEO shot with a 9:16 poster PNG", async () => {
     const provider = new MockProvider({ pollsBeforeSuccess: 0 });
     const { jobId } = await provider.submit(
