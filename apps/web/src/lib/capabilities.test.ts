@@ -42,6 +42,18 @@ describe("modeChips", () => {
     ]);
   });
 
+  it("names Remotion when it renders the reels, and drops the first-clip limit", () => {
+    const chips = modeChips({ ...LIVE, videoAssembly: "remotion" });
+    expect(chips.map((chip) => [chip.id, chip.kind, chip.label])).toEqual([
+      ["visual", "provider", "Higgsfield"],
+      ["video", "provider", "Motion · Remotion"],
+    ]);
+    expect(modeSummary(chips)).toBeNull();
+    const mocked = modeChips(capabilities({ videoAssembly: "remotion" }));
+    expect(mocked.map((chip) => chip.label)).toContain("Motion · Remotion");
+    expect(mocked.map((chip) => chip.label)).not.toContain("First clip only");
+  });
+
   it("flags TikTok until the app is audited, whether or not it is configured", () => {
     const chips = modeChips({ ...LIVE, tiktok: { configured: true, audited: false } });
     expect(chips.map((chip) => chip.id)).toEqual(["visual", "tiktok"]);

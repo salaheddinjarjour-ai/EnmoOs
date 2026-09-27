@@ -30,21 +30,24 @@ import {
 /*
  * A post as each of its platforms gets it (DESIGN §F "Adapter formats", MASTER_PLAN §03): one tab
  * per platform of the post (Instagram, Facebook, TikTok), each with the Adapter's cut at the
- * platform's native ratio (a carousel steps through its slides; a video plays, with its overlays
- * drawn where the assembler didn't burn them in), the text that goes out there counted against
- * the platform's limits, and that platform's publish state: LIVE with its link, DRY RUN, or the
- * last error. On TikTok it says when posts go out SELF_ONLY (an app TikTok hasn't audited yet).
+ * platform's native ratio (a carousel steps through its slides; a video plays, live as the
+ * EnmoReel where the assembler didn't burn its overlays in), the text that goes out there counted
+ * against the platform's limits, and that platform's publish state: LIVE with its link, DRY RUN,
+ * or the last error. On TikTok it says when posts go out SELF_ONLY (an app TikTok hasn't audited yet).
  * VariantStrip is the card's row of small cuts, each opening the drawer on its tab.
  */
 
 export function VariantTabs({
   post,
   visualStyle,
+  clientName,
   timeZone,
   initialPlatform,
 }: {
   post: PostDto;
   visualStyle?: VisualStyleTokens | null;
+  /** The client's name, which closes a reel's live preview. */
+  clientName?: string | null;
   /** The client's zone: publish times are the client's. */
   timeZone: string;
   initialPlatform?: Platform | null;
@@ -62,7 +65,13 @@ export function VariantTabs({
         id: tabId(tab.platform),
         label: <TabLabel tab={tab} />,
         content: (
-          <VariantPanel tab={tab} post={post} visualStyle={visualStyle} timeZone={timeZone} />
+          <VariantPanel
+            tab={tab}
+            post={post}
+            visualStyle={visualStyle}
+            clientName={clientName}
+            timeZone={timeZone}
+          />
         ),
       }))}
     />
@@ -101,17 +110,19 @@ function VariantPanel({
   tab,
   post,
   visualStyle,
+  clientName,
   timeZone,
 }: {
   tab: VariantTab;
   post: PostDto;
   visualStyle?: VisualStyleTokens | null;
+  clientName?: string | null;
   timeZone: string;
 }) {
   const frames = tab.variant?.frames ?? [];
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <VariantPreview tab={tab} post={post} visualStyle={visualStyle} />
+      <VariantPreview tab={tab} post={post} visualStyle={visualStyle} clientName={clientName} />
       {tab.format ? (
         <div className="flex min-w-[15rem] flex-1 flex-col gap-5">
           <p className="font-mono text-[11px] tracking-[0.08em] text-steel uppercase">
