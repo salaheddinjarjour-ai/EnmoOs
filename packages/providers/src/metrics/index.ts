@@ -31,8 +31,6 @@ export {
 export {
   TIKTOK_VIDEO_FIELDS,
   TIKTOK_VIDEO_LIST_MAX_COUNT,
-  TIKTOK_VIDEO_LIST_PATH,
-  TIKTOK_VIDEO_QUERY_PATH,
   TikTokMetrics,
   toTikTokMetricsError,
   type TikTokMetricsOptions,

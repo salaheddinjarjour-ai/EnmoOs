@@ -8,7 +8,7 @@ import {
   isTikTokError,
 } from "../publish/tiktok-client";
 import type { DecryptedAccount } from "../publish/types";
-import { tiktokUrl, type TikTokConfig } from "../tiktok/config";
+import { TIKTOK_PATHS, tiktokUrl, type TikTokConfig } from "../tiktok/config";
 import { MetricsError, type MetricsErrorCode } from "./errors";
 import { HISTORY_MEDIA_MAX, accountOf, countOf, historyOf, historyWindow } from "./live";
 import type {
@@ -29,8 +29,6 @@ import type {
  * cursor = the create time to continue before) for a platform_history baseline.
  */
 
-export const TIKTOK_VIDEO_QUERY_PATH = "/v2/video/query/";
-export const TIKTOK_VIDEO_LIST_PATH = "/v2/video/list/";
 /** What a capture asks /v2/video/query/ for. */
 export const TIKTOK_VIDEO_FIELDS = [
   "id",
@@ -159,7 +157,7 @@ export class TikTokMetrics implements MetricsProvider {
       const page = await this.#client.envelope(
         {
           method: "POST",
-          url: tiktokUrl(this.options.baseUrl, TIKTOK_VIDEO_QUERY_PATH, {
+          url: tiktokUrl(this.options.baseUrl, TIKTOK_PATHS.videoQuery, {
             fields: TIKTOK_VIDEO_FIELDS.join(","),
           }),
           token,
@@ -200,7 +198,7 @@ export class TikTokMetrics implements MetricsProvider {
         const listed = await this.#client.envelope(
           {
             method: "POST",
-            url: tiktokUrl(this.options.baseUrl, TIKTOK_VIDEO_LIST_PATH, {
+            url: tiktokUrl(this.options.baseUrl, TIKTOK_PATHS.videoList, {
               fields: [...TIKTOK_VIDEO_FIELDS, "create_time"].join(","),
             }),
             token,

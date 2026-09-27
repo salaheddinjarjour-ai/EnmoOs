@@ -216,7 +216,12 @@ function scopeOf(split: Split, rows: readonly AnalystPost[]): LearningAppliesTo 
         return evidence.has(row.postId);
       case "time_bucket":
         return evidencePlatforms.has(row.platform);
-      default:
+      case "hook_sec":
+      case "hook_type":
+      case "pillar":
+      case "caption_length":
+      case "hashtag_count":
+      case "scene_count":
         return learningMetricValue(row, split.metric) !== null;
     }
   });

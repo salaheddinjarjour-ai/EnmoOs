@@ -69,13 +69,16 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       ];
     case "post.updated":
       // The calendar's ghost slots show the planned post's status and hook; the Command Center's
-      // kanban and growth tiles count posts by status (live, scored).
+      // kanban and growth tiles count posts by status (live, scored). The Strategist marks the
+      // learnings it acted on applied in the transaction that sets its posts' angles, and those
+      // post updates are the only event it sends, so the learnings feed's APPLIED badges follow them.
       return [
         { kind: "patchPost", post: event.payload },
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.calendar.all),
         invalidate(queryKeys.dashboard.pipelines()),
         invalidate(queryKeys.dashboard.growths()),
+        invalidate(queryKeys.dashboard.learningLists()),
       ];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar

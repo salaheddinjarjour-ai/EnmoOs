@@ -469,6 +469,53 @@ describe("runAnalyst", () => {
     expect(result).toMatchObject({ status: "skipped" });
     expect(result.reason).toContain("Only 2 posts went live in the week of 2027-03-01");
   });
+
+  it("completes the week before with the posts that went out late in it, once", async () => {
+    const h = await start();
+    const attempt = { isLast: true };
+    const db = testDb();
+    const BEFORE = "2027-02-22";
+    // Its Friday and Saturday posts had no 72h score yet when the Monday tick read the week.
+    const late = WEEK.map((spec, index) => (index >= 4 ? { ...spec, unscored: true } : spec));
+    const before = await seedScoredWeek(late, { weekOf: BEFORE });
+    const { client } = before;
+    const first = await analyzeWeek(h.deps, subjectOf(client), BEFORE, before.baselines);
+    expect(first.status).toBe("analyzed");
+    const statsOf = async (weekOf: string) =>
+      AnalystReportStats.parse(
+        (
+          await db.analystReport.findUniqueOrThrow({
+            where: {
+              clientId_weekOf: {
+                clientId: client.id,
+                weekOf: new Date(`${weekOf}T00:00:00.000Z`),
+              },
+            },
+          })
+        ).stats,
+      );
+    expect(await statsOf(BEFORE)).toMatchObject({ scoredPosts: 4, scoredVariants: 10 });
+    // tick.metrics scored them during the week after.
+    await db.postVariant.updateMany({
+      where: { post: { clientId: client.id }, score: null },
+      data: { score: 1, engagementRate: 0.04, baselineRate: 0.04, scoredAt: h.clock.now() },
+    });
+    await seedScoredWeek(WEEK, { client });
+    const analystReads = () => db.agentRun.count({ where: { agent: "ANALYST" } });
+
+    const result = await runAnalyst(h.deps, { clientId: client.id, weekOf: WEEK_OF }, attempt);
+    expect(result).toMatchObject({ weekOf: WEEK_OF, status: "analyzed" });
+    expect(await statsOf(BEFORE)).toMatchObject({ scoredPosts: 6, scoredVariants: 14 });
+    expect(await statsOf(WEEK_OF)).toMatchObject({ scoredPosts: 6, scoredVariants: 14 });
+    expect(await analystReads()).toBe(3);
+
+    // The week before is complete now: running this week again reads only this week.
+    await runAnalyst(h.deps, { clientId: client.id, weekOf: WEEK_OF }, attempt);
+    expect(await analystReads()).toBe(4);
+    // Nor does a week a manager names complete the one before it.
+    await runAnalyst(h.deps, { clientId: client.id, weekOf: BEFORE }, attempt);
+    expect(await analystReads()).toBe(5);
+  });
 });
 
 describe("the Monday tick and the run-now service", () => {

@@ -1,12 +1,16 @@
-import type { AnalystReport, Client, LearningLog, Post, User } from "@enmo/db";
+import type { AnalystReport, Client, LearningLog, Post, PublishJob, User } from "@enmo/db";
 import {
   COPY_SHAPE_BY_POST_TYPE,
+  CopywriterInput,
   CopywriterOutput,
+  STRATEGIST_LIMITS,
   StrategistInput,
   StrategistOutput,
   addIsoDays,
   canonicalGraph,
+  captureAgesFor,
   estimatePlan,
+  scoringAgesFor,
   type Brief,
   type GrowthDto,
   type LearningCreatedPayload,
@@ -18,7 +22,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_PIPELINE_ACTIONS } from "../../src/config";
 import { analysisWeekOf } from "../../src/learning/analyst";
 import { AnalystReportStats } from "../../src/learning/analyst-report";
-import { FakeClock } from "../../src/lib/clock";
+import { FakeClock, HOUR_MS } from "../../src/lib/clock";
 import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
 import { createClient, createUser } from "../helpers/factories";
@@ -30,14 +34,18 @@ import { apiFor, eventsOfType } from "./phase4.fixtures";
  * phase6.week-over-week), on the harness with MockLlm, MockProvider, dry-run publishers,
  * SyntheticMetrics (hooks under 1.2s earn about 3× the engagement rate) and a FakeClock, on the
  * default pipeline (strategy, then write → direct → adapt → qa per post). One client in Riyadh
- * runs a six-post campaign a week for three weeks, each published Monday to Thursday so that every
- * variant has its 72h numbers by the next Monday's 06:00 UTC Analyst tick:
- *   week 1  the Strategist spreads video hooks on both sides of 1.2s; the posts go out, tick.metrics
- *           scores them, and the Monday Analyst writes a hook-timing learning with lift > 1.5,
+ * runs a twelve-post campaign a week for three weeks on Instagram, Facebook and TikTok, each
+ * published Monday to Thursday so that every variant has its 72h numbers by the next Monday's
+ * 06:00 UTC Analyst tick:
+ *   week 1  the Strategist has nothing to go on and spreads video hooks on both sides of 1.2s; the
+ *           posts go out, tick.metrics takes the 24h (IG stories: 20h) checkpoints on Friday and the
+ *           72h ones by Monday, scoring every variant against the account's baseline until every
+ *           post is SCORED, and the Monday Analyst writes a hook-timing learning with lift > 1.5,
  *           announced (learning.created) and signed in the campaign thread;
- *   week 2  the Strategist is offered that learning, applies it (every video's hook at 1.0s, which
- *           the Copywriter honours), the learning becomes applied in this campaign, and the week's
- *           mean score rises to at least 1.2× week 1's;
+ *   week 2  the Strategist runs before any Copywriter, is offered that learning, applies it (every
+ *           video's hook at 1.0s, which the Copywriter honours), the learning becomes applied in
+ *           this campaign, week 1 is re-scored from its 168h numbers, and the week's mean score
+ *           rises to at least 1.2× week 1's;
  *   week 3  the learning is offered only as recently applied context, never again as unapplied,
  *           the hooks stay fast, and the Analyst doesn't repeat it;
  * and the growth API's weekly scores rise from week 1. This proves the loop closes on synthetic
@@ -48,22 +56,33 @@ import { apiFor, eventsOfType } from "./phase4.fixtures";
 const WEEK_1 = "2027-03-01";
 const RIYADH = "Asia/Riyadh";
 const PLATFORMS: readonly Platform[] = ["INSTAGRAM", "FACEBOOK", "TIKTOK"];
+const FEEDS: readonly Platform[] = ["INSTAGRAM", "FACEBOOK"];
 const FAST_HOOK_SEC = 1.2;
 
 /**
- * A reel-heavy week (the TikTok is posted to TikTok only). With the default hook spread by ref,
- * the reels p2 and p5 land their hooks early and the other videos late; the carousel has none.
+ * Each post on every brief platform that takes its type (TikTok has no stories; a TikTok goes to
+ * TikTok only): seven variants on Instagram and Facebook and eight on TikTok, which fits the slot
+ * rules (two a day per platform, Monday to Thursday). With the default hook spread by ref, the
+ * TikToks p2 and p5 land their hooks early and the other six videos late.
  */
 const POSTS: readonly { type: PostType; platforms: readonly Platform[]; day: number }[] = [
   { type: "REEL", platforms: PLATFORMS, day: 0 },
-  { type: "REEL", platforms: PLATFORMS, day: 0 },
+  { type: "TIKTOK", platforms: ["TIKTOK"], day: 0 },
+  { type: "STORY", platforms: FEEDS, day: 0 },
+  { type: "REEL", platforms: PLATFORMS, day: 1 },
   { type: "TIKTOK", platforms: ["TIKTOK"], day: 1 },
-  { type: "REEL", platforms: PLATFORMS, day: 2 },
-  { type: "REEL", platforms: PLATFORMS, day: 2 },
-  { type: "CAROUSEL", platforms: PLATFORMS, day: 3 },
+  { type: "REEL", platforms: PLATFORMS, day: 1 },
+  { type: "STORY", platforms: FEEDS, day: 2 },
+  { type: "TIKTOK", platforms: ["TIKTOK"], day: 2 },
+  { type: "TIKTOK", platforms: ["TIKTOK"], day: 2 },
+  { type: "STORY", platforms: FEEDS, day: 3 },
+  { type: "TIKTOK", platforms: ["TIKTOK"], day: 3 },
+  { type: "STORY", platforms: FEEDS, day: 3 },
 ];
 const PUBLISHING_DAYS = 4;
-const VARIANTS_PER_WEEK = 16;
+const VARIANTS_PER_WEEK = POSTS.reduce((sum, post) => sum + post.platforms.length, 0);
+const VIDEO_COUNT = POSTS.filter((post) => COPY_SHAPE_BY_POST_TYPE[post.type] === "script").length;
+const FAST_WEEK_1 = ["p2", "p5"];
 
 const isVideo = (type: PostType) => COPY_SHAPE_BY_POST_TYPE[type] === "script";
 const mondayAt0600Utc = (monday: string) => `${monday}T06:00:00.000Z`;
@@ -89,6 +108,7 @@ interface CampaignWeek {
   threadId: string;
   graphId: string;
   posts: Post[];
+  jobs: PublishJob[];
 }
 
 /** The week's campaign: brief locked, plan v1 (strategy first) waiting for approval. */
@@ -153,6 +173,7 @@ async function seedCampaign(loop: Loop, weekOf: string): Promise<CampaignWeek> {
     threadId: campaign.thread!.id,
     graphId: graph.id,
     posts: [],
+    jobs: [],
   };
 }
 
@@ -160,12 +181,12 @@ function waitForPosts(loop: Loop, week: CampaignWeek, status: Post["status"]): P
   return loop.h.waitFor(async () => {
     const posts = await testDb().post.findMany({
       where: { campaignId: week.campaignId },
-      orderBy: { ref: "asc" },
+      orderBy: { createdAt: "asc" },
     });
     return posts.length === POSTS.length && posts.every((post) => post.status === status)
-      ? posts
+      ? posts.sort((a, b) => Number(a.ref.slice(1)) - Number(b.ref.slice(1)))
       : null;
-  }, 90_000);
+  }, 150_000);
 }
 
 /**
@@ -201,11 +222,13 @@ async function produceAndPublish(loop: Loop, week: CampaignWeek): Promise<void> 
     }, 30_000);
   }
   week.posts = await waitForPosts(loop, week, "LIVE");
-  const published = await testDb().publishJob.findMany({
+  week.jobs = await testDb().publishJob.findMany({
     where: { id: { in: jobs.map((job) => job.id) } },
+    orderBy: { publishedAt: "asc" },
   });
   // Every variant went out in the week it is analysed for, Monday to Thursday.
-  for (const job of published) {
+  for (const job of week.jobs) {
+    expect(job.dryRun).toBe(true);
     expect(job.publishedAt!.toISOString()).toBe(job.scheduledFor.toISOString());
     expect(job.publishedAt!.getTime()).toBeLessThan(
       Date.parse(`${addIsoDays(week.weekOf, PUBLISHING_DAYS)}T00:00:00+03:00`),
@@ -213,9 +236,71 @@ async function produceAndPublish(loop: Loop, week: CampaignWeek): Promise<void> 
   }
 }
 
+/** Each variant of the week with its type, publication and the capture ages it has. */
+async function capturesOf(week: CampaignWeek) {
+  const variants = await testDb().postVariant.findMany({
+    where: { post: { campaignId: week.campaignId } },
+    include: {
+      post: { select: { type: true } },
+      publishJob: { select: { publishedAt: true } },
+      metrics: { orderBy: { ageHours: "asc" } },
+    },
+  });
+  return variants.map((variant) => ({
+    variant,
+    publishedAt: variant.publishJob!.publishedAt!,
+    ages: variant.metrics.map((metric) => metric.ageHours),
+    metricAt: (age: number) => variant.metrics.find((metric) => metric.ageHours === age)!,
+    captureAges: captureAgesFor(variant.platform, variant.post.type),
+    scoringAge: scoringAgesFor(variant.platform, variant.post.type)[0]!,
+  }));
+}
+
+/** The ages of `capture.captureAges` due by `now`. */
+const dueBy = (capture: { publishedAt: Date; captureAges: readonly number[] }, now: Date) =>
+  capture.captureAges.filter(
+    (age) => capture.publishedAt.getTime() + age * HOUR_MS <= now.getTime(),
+  );
+
+/**
+ * The Friday after the week's last post went out: tick.metrics takes every variant's first
+ * checkpoint (24h, an Instagram story's 20h) and the 72h ones already due, and scores exactly
+ * the variants whose scoring capture is in.
+ */
+async function midweekCheckpoints(loop: Loop, week: CampaignWeek): Promise<void> {
+  const { h } = loop;
+  const lastOut = week.jobs.at(-1)!.publishedAt!.getTime();
+  h.clock.set(lastOut + 24 * HOUR_MS);
+  const now = h.clock.now();
+  await h.runTick("tick.metrics");
+  // Each checkpoint due is stored, and scored (a job stores its capture, then scores it) when it
+  // is the variant's scoring one.
+  const captures = await h.waitFor(async () => {
+    const all = await capturesOf(week);
+    return all.every(
+      (capture) =>
+        capture.ages.join() === dueBy(capture, now).join() &&
+        (capture.variant.score !== null || !capture.ages.includes(capture.scoringAge)),
+    )
+      ? all
+      : null;
+  }, 60_000);
+  let early = 0;
+  for (const capture of captures) {
+    const due = dueBy(capture, now);
+    expect(due[0]).toBe(capture.captureAges[0]);
+    expect(capture.metricAt(due[0]!).source).toBe("synthetic");
+    const scored = due.includes(capture.scoringAge);
+    expect(capture.variant.score !== null, `${capture.variant.id}`).toBe(scored);
+    if (!scored) early += 1;
+  }
+  // Some variants are still waiting for their 72h numbers.
+  expect(early).toBeGreaterThan(0);
+}
+
 /**
  * The next Monday at 06:00 UTC: tick.metrics captures and scores every variant (72h is due for
- * all of them by then), then tick.analyst reads the week.
+ * all of them by then, and 168h for the week before), then tick.analyst reads the week.
  */
 async function analyse(
   loop: Loop,
@@ -233,6 +318,7 @@ async function analyse(
     60_000,
   );
   week.posts = await waitForPosts(loop, week, "SCORED");
+  await expectScoredFrom(loop, week, (capture) => capture.scoringAge);
 
   await h.runTick("tick.analyst");
   const report = await h.waitFor(
@@ -251,12 +337,85 @@ async function analyse(
   return { report, learnings, stats: AnalystReportStats.parse(report.stats) };
 }
 
+/**
+ * Every variant of the week scored from its capture at `ageOf(capture)`: score = that capture's
+ * engagement rate ÷ the client's platform baseline (here the simulated account's own history).
+ */
+async function expectScoredFrom(
+  loop: Loop,
+  week: CampaignWeek,
+  ageOf: (capture: Awaited<ReturnType<typeof capturesOf>>[number]) => number,
+): Promise<void> {
+  const db = testDb();
+  // A capture is stored before its job scores it: wait for the scores to have caught up.
+  const captures = await loop.h.waitFor(async () => {
+    const all = await capturesOf(week);
+    return all.every(
+      (capture) =>
+        capture.ages.includes(ageOf(capture)) &&
+        capture.variant.engagementRate === capture.metricAt(ageOf(capture)).engagementRate,
+    )
+      ? all
+      : null;
+  }, 60_000);
+  for (const capture of captures) {
+    const { variant } = capture;
+    const metric = capture.metricAt(ageOf(capture));
+    const baseline = await db.accountBaseline.findFirstOrThrow({
+      where: { clientId: loop.client.id, platform: variant.platform },
+      orderBy: [{ computedAt: "desc" }, { id: "desc" }],
+    });
+    expect(baseline.source).toBe("platform_history");
+    expect(variant.baselineRate).toBeCloseTo(baseline.engagementRate, 12);
+    expect(variant.engagementRate).toBeCloseTo(metric.engagementRate!, 12);
+    expect(variant.score).toBeCloseTo(metric.engagementRate! / baseline.engagementRate, 12);
+  }
+}
+
+/**
+ * The week's strategy task, checked to have run before every Copywriter: each write waits on it,
+ * the Strategist's LLM calls all came before the first Copywriter's (AgentRun rows are stamped by
+ * the database, not the FakeClock), and each Copywriter was handed its post's angle and timing.
+ */
 async function strategyOf(week: CampaignWeek) {
-  const task = await testDb().agentTask.findFirstOrThrow({
+  const db = testDb();
+  const task = await db.agentTask.findFirstOrThrow({
     where: { graphId: week.graphId, action: "strategy" },
   });
   expect(task.status).toBe("SUCCEEDED");
-  return { input: StrategistInput.parse(task.input), output: StrategistOutput.parse(task.output) };
+  const strategy = {
+    input: StrategistInput.parse(task.input),
+    output: StrategistOutput.parse(task.output),
+  };
+  const writes = await db.agentTask.findMany({
+    where: { graphId: week.graphId, action: "write" },
+    include: { post: { select: { ref: true } } },
+  });
+  expect(new Set(writes.map((write) => write.postId)).size).toBe(POSTS.length);
+  for (const write of writes) {
+    // A revision's rewrite (n3.r1) follows its QA instead; the planned ones wait on the strategy.
+    if (!write.nodeKey.includes(".")) expect(write.dependsOn).toContain(task.id);
+    const angle = strategy.output.angles.find((a) => a.postRef === write.post!.ref)!;
+    const { post } = CopywriterInput.parse(write.input);
+    expect(post, write.post!.ref).toMatchObject({
+      angle: angle.angle,
+      hook: angle.hook,
+      pillar: angle.pillar,
+      targetHookSec: angle.targetHookSec,
+    });
+  }
+  const runs = await db.agentRun.findMany({
+    where: { task: { graphId: week.graphId }, agent: { in: ["STRATEGIST", "COPYWRITER"] } },
+    select: { agent: true, createdAt: true },
+  });
+  const lastStrategist = Math.max(
+    ...runs.filter((run) => run.agent === "STRATEGIST").map((run) => run.createdAt.getTime()),
+  );
+  const firstCopywriter = Math.min(
+    ...runs.filter((run) => run.agent === "COPYWRITER").map((run) => run.createdAt.getTime()),
+  );
+  expect(lastStrategist).toBeLessThanOrEqual(firstCopywriter);
+  return strategy;
 }
 
 /** Each video's hook timing as written, by ref. */
@@ -294,20 +453,39 @@ describe("phase6.week-over-week", () => {
     await produceAndPublish(loop, week1);
     const strategy1 = await strategyOf(week1);
     expect(strategy1.input.learnings).toEqual({ unapplied: [], recentlyApplied: [] });
+    expect(strategy1.input.analystBrief).toBeNull();
     const hooks1 = hookTimings(week1.posts);
+    expect(Object.keys(hooks1)).toHaveLength(VIDEO_COUNT);
     const fast1 = Object.keys(hooks1).filter((ref) => hooks1[ref]! < FAST_HOOK_SEC);
-    expect(fast1).toEqual(["p2", "p5"]);
+    // The Copywriter wrote the hooks the Strategist timed, on both sides of 1.2s.
+    expect(fast1).toEqual(FAST_WEEK_1);
+    expect(Object.values(hooks1).some((sec) => sec >= FAST_HOOK_SEC)).toBe(true);
+    for (const post of week1.posts.filter((candidate) => isVideo(candidate.type))) {
+      expect(post.targetHookSec, post.ref).toBe(hooks1[post.ref]);
+    }
 
+    await midweekCheckpoints(loop, week1);
     const analysis1 = await analyse(loop, week1);
-    expect(analysis1.stats).toMatchObject({ scoredPosts: 6, scoredVariants: VARIANTS_PER_WEEK });
+    expect(analysis1.stats).toMatchObject({
+      scoredPosts: POSTS.length,
+      scoredVariants: VARIANTS_PER_WEEK,
+    });
+    for (const capture of await capturesOf(week1)) {
+      // 24h and 72h in (an IG story's one 20h capture), 168h not yet due.
+      expect(capture.ages).toEqual(
+        capture.captureAges.length === 1 ? capture.captureAges : [24, 72],
+      );
+    }
     const hookLearning = analysis1.learnings.find(isHookLearning)!;
     expect(hookLearning).toMatchObject({
       clientId: client.id,
       threshold: FAST_HOOK_SEC,
       applied: false,
+      appliedAt: null,
       appliesTo: { platforms: PLATFORMS, postTypes: ["REEL", "TIKTOK"] },
     });
     expect(hookLearning.computedLift).toBeGreaterThan(1.5);
+    expect(hookLearning.evidencePostIds.length).toBeGreaterThanOrEqual(2);
     expect([...hookLearning.evidencePostIds].sort()).toEqual(
       week1.posts
         .filter((post) => fast1.includes(post.ref))
@@ -323,29 +501,48 @@ describe("phase6.week-over-week", () => {
     const note1 = await db.chatMessage.findFirst({
       where: { threadId: week1.threadId, agent: "ANALYST" },
     });
-    expect(note1?.content).toContain(`week of ${WEEK_1}: 6 posts scored`);
+    expect(note1?.content).toContain(`week of ${WEEK_1}: ${POSTS.length} posts scored`);
 
     /* ─── week 2: the Strategist applies it ───────────────────────────────────────────────── */
     const week2 = await seedCampaign(loop, addIsoDays(WEEK_1, 7));
+    const strategisedAt = h.clock.now();
     await produceAndPublish(loop, week2);
     const strategy2 = await strategyOf(week2);
-    expect(strategy2.input.learnings.unapplied.map((learning) => learning.id)).toContain(
-      hookLearning.id,
+    const offered = strategy2.input.learnings.unapplied.find(
+      (learning) => learning.id === hookLearning.id,
     );
+    expect(offered).toMatchObject({ metric: "hook_sec", direction: "lower", threshold: 1.2 });
     expect(strategy2.input.analystBrief).toBe(analysis1.report.strategistBrief);
     expect(strategy2.output.appliedLearningIds).toContain(hookLearning.id);
+    const videoAngles = strategy2.output.angles.filter(
+      (angle) => week2.posts.find((post) => post.ref === angle.postRef)!.type !== "STORY",
+    );
+    expect(videoAngles).toHaveLength(VIDEO_COUNT);
+    for (const angle of videoAngles) {
+      expect(angle.targetHookSec!, angle.postRef).toBeLessThanOrEqual(FAST_HOOK_SEC);
+      expect(angle.learningIds, angle.postRef).toContain(hookLearning.id);
+    }
     const applied = await db.learningLog.findUniqueOrThrow({ where: { id: hookLearning.id } });
-    expect(applied).toMatchObject({ applied: true, appliedInCampaignId: week2.campaignId });
+    expect(applied).toMatchObject({
+      applied: true,
+      appliedAt: strategisedAt,
+      appliedInCampaignId: week2.campaignId,
+    });
     for (const post of week2.posts.filter((candidate) => isVideo(candidate.type))) {
       expect(post.targetHookSec, post.ref).toBe(1);
     }
-    expect(Object.values(hookTimings(week2.posts))).toEqual([1, 1, 1, 1, 1]);
+    // The Copywriter's scripts honour it.
+    expect(Object.values(hookTimings(week2.posts))).toEqual(Array(VIDEO_COUNT).fill(1));
     const note2 = await db.chatMessage.findFirst({
       where: { threadId: week2.threadId, agent: "STRATEGIST", content: { startsWith: "Strategy" } },
     });
     expect(note2?.content).toContain(hookLearning.takeaway.replace(/\.$/, ""));
 
     const analysis2 = await analyse(loop, week2);
+    // Week 1 is re-scored from its 168h numbers (an IG story keeps its 20h score).
+    await expectScoredFrom(loop, week1, (capture) =>
+      capture.captureAges.length === 1 ? capture.scoringAge : 168,
+    );
     expect(analysis2.stats.meanScore!).toBeGreaterThanOrEqual(1.2 * analysis1.stats.meanScore!);
     // Hook timing no longer splits anything, and it was said: the Analyst doesn't repeat it.
     expect(analysis2.learnings.filter(isHookLearning)).toEqual([]);
@@ -357,13 +554,20 @@ describe("phase6.week-over-week", () => {
     expect(strategy3.input.learnings.unapplied.map((learning) => learning.id)).not.toContain(
       hookLearning.id,
     );
+    expect(strategy3.input.learnings.recentlyApplied.length).toBeLessThanOrEqual(
+      STRATEGIST_LIMITS.recentlyAppliedMax,
+    );
+    expect(STRATEGIST_LIMITS.recentlyAppliedMax).toBe(3);
     expect(strategy3.input.learnings.recentlyApplied.map((learning) => learning.id)).toContain(
       hookLearning.id,
     );
     expect(strategy3.output.appliedLearningIds).not.toContain(hookLearning.id);
-    expect(Object.values(hookTimings(week3.posts))).toEqual([1, 1, 1, 1, 1]);
+    expect(Object.values(hookTimings(week3.posts))).toEqual(Array(VIDEO_COUNT).fill(1));
     const still = await db.learningLog.findUniqueOrThrow({ where: { id: hookLearning.id } });
-    expect(still.appliedInCampaignId).toBe(week2.campaignId);
+    expect(still).toMatchObject({
+      appliedAt: strategisedAt,
+      appliedInCampaignId: week2.campaignId,
+    });
 
     const analysis3 = await analyse(loop, week3);
     expect(analysis3.learnings.filter(isHookLearning)).toEqual([]);
@@ -387,8 +591,11 @@ describe("phase6.week-over-week", () => {
     const [first, second, third] = series as number[];
     expect(second!).toBeGreaterThanOrEqual(1.2 * first!);
     expect(third!).toBeGreaterThanOrEqual(1.2 * first!);
+    expect(
+      growth.weeklyScores.filter((point) => weeks.includes(point.weekOf)).map((p) => p.posts),
+    ).toEqual([POSTS.length, POSTS.length, POSTS.length]);
     expect(growth.weeklyScores.map((point) => point.weekOf)).toEqual(
       [...growth.weeklyScores.map((point) => point.weekOf)].sort(),
     );
-  }, 240_000);
+  }, 480_000);
 });

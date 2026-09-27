@@ -770,4 +770,52 @@ describe("live accounts", () => {
     });
     expect(row.engagementRate).toBeCloseTo(0.1, 12);
   });
+
+  it("never simulates a live post whose account was removed", async () => {
+    const { h, clock, admin, client } = await startLive();
+    const db = testDb();
+    const page = FAKE_META_PAGES[0]!;
+    const account = await db.socialAccount.create({
+      data: {
+        clientId: client.id,
+        platform: "FACEBOOK",
+        externalId: page.id,
+        handle: page.name,
+        accessTokenEnc: h.deps.tokenCipher.encrypt(page.accessToken),
+        scopes: [...META_OAUTH_SCOPES],
+        status: "ACTIVE",
+        isPrimary: true,
+        meta: { pageId: page.id, source: "oauth" },
+      },
+    });
+    const { post, variants, publishedAt } = await seedLive({
+      admin,
+      client,
+      platforms: ["FACEBOOK"],
+      hookSec: 1,
+    });
+    const variantId = variants.FACEBOOK!.id;
+    await goLive(variantId, account.id, `${page.id}_900`);
+    // Removing the account nulls the job's socialAccountId; the post itself really went out.
+    await db.socialAccount.delete({ where: { id: account.id } });
+    expect(await db.publishJob.findUniqueOrThrow({ where: { variantId } })).toMatchObject({
+      dryRun: false,
+      socialAccountId: null,
+    });
+
+    clock.set(publishedAt.getTime() + 169 * HOUR_MS);
+    expect(await metricsTick(h.deps)).toEqual({ queued: 0, requeued: 0 });
+    expect(await captureDueMetrics(h.deps, client.id)).toBe(0);
+    await pullMetrics(h.deps, { variantId, ageHours: 72 }, RUN);
+    expect(await db.performanceMetric.count({ where: { variantId } })).toBe(0);
+    expect(await db.post.findUniqueOrThrow({ where: { id: post.id } })).toMatchObject({
+      status: "LIVE",
+      scoredAt: null,
+    });
+    // Nor does its simulated account stand in for the platform's history.
+    expect(await refreshBaseline(h.deps, client.id, "FACEBOOK")).toMatchObject({
+      source: "default_benchmark",
+    });
+    expect(graph.sequence()).toEqual([]);
+  });
 });

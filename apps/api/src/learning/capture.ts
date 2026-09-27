@@ -10,7 +10,7 @@ import { engagementRate, engagementsOf, scoringAgesFor, type EngagementCounts } 
 import type { Deps } from "../deps";
 import { HOUR_MS } from "../lib/clock";
 import { copyOf } from "../publishing/context";
-import { metricsAccount, refusedToken } from "./accounts";
+import { metricsAccount, metricsProviderFor, refusedToken } from "./accounts";
 
 /*
  * One capture checkpoint of one published variant (DESIGN §F "Metrics"): the variant's
@@ -23,7 +23,8 @@ import { metricsAccount, refusedToken } from "./accounts";
 
 /**
  * What became of a checkpoint: stored now, already there, or skipped (the variant isn't out, the
- * checkpoint isn't due yet, or its account can't be read through until someone reconnects it).
+ * checkpoint isn't due yet, its account can't be read through until someone reconnects it, or it
+ * went out for real and can't be measured any more: metricsProviderFor).
  */
 export type CaptureOutcome = "stored" | "existing" | "skipped";
 
@@ -110,10 +111,11 @@ export async function captureCheckpoint(
     return { outcome: "skipped", scoring: false };
   }
 
-  const provider = deps.metricsProviders.for(platform, {
+  const provider = metricsProviderFor(deps, platform, {
     dryRun: job.dryRun,
     hasAccount: job.socialAccountId !== null,
   });
+  if (!provider) return { outcome: "skipped", scoring: false };
   const live = provider.source !== "synthetic";
   const externalId = job.externalId ?? (live ? null : dryRunExternalId(variant.id));
   const account = live ? await metricsAccount(deps, job.socialAccountId, platform) : null;

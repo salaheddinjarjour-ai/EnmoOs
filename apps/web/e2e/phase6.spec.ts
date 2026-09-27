@@ -417,3 +417,57 @@ test("week 3: the learning stays applied once, and the score line stays up", asy
     await context.close();
   }
 });
+
+test("the alerts panel points at the fix, and only MANAGER+ may run the Analyst", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { context, page } = await openAsAdmin(browser);
+  try {
+    const clientId = shared.client!.id;
+    // A pasted Instagram token that runs out in three days: an open alert until it is reconnected.
+    await apiPost(page, `/clients/${clientId}/social-accounts`, {
+      platform: "INSTAGRAM",
+      externalId: "17841400000000606",
+      handle: "halwa.house",
+      accessToken: "e2e-phase6-expiring-page-token",
+      tokenExpiresAt: new Date((await clockNow(page)) + 3 * DAY_MS).toISOString(),
+    });
+    const panel = await openClientTab(page);
+    const alert = panel
+      .getByRole("region", { name: "Alerts" })
+      .getByRole("listitem")
+      .filter({ hasText: "Instagram account halwa.house: its token expires in 3 days" });
+    await expect(alert).toBeVisible();
+    await alert.getByRole("link", { name: "Open client" }).click();
+    await expect(page).toHaveURL(new RegExp(`/clients/${clientId}\\?tab=accounts$`));
+    await expect(page.getByRole("tabpanel", { name: "Accounts" })).toContainText("halwa.house");
+
+    // A MANAGER sees "Run analysis now" beside the learnings; an EDITOR reads them without it.
+    for (const role of ["MANAGER", "EDITOR"] as const) {
+      const person = `${role.toLowerCase()}.phase6@enmo.test`;
+      const { token } = await apiPost<{ token: string }>(page, "/invites", {
+        email: person,
+        role,
+      });
+      const invited = await browser.newContext();
+      try {
+        const accepted = await invited.request.post(`${API_URL}/v1/invites/${token}/accept`, {
+          data: { name: `Phase six ${role.toLowerCase()}`, password: "enmo-phase6-pass-123" },
+          headers: { origin: WEB_URL },
+        });
+        expect(accepted.ok(), await accepted.text()).toBe(true);
+        const other = await invited.newPage();
+        const theirPanel = await openClientTab(other);
+        await expect(hookLearning(theirPanel)).toBeVisible();
+        const run = theirPanel.getByRole("button", { name: "Run analysis now" });
+        if (role === "MANAGER") await expect(run).toBeVisible();
+        else await expect(run).toHaveCount(0);
+      } finally {
+        await invited.close();
+      }
+    }
+  } finally {
+    await context.close();
+  }
+});

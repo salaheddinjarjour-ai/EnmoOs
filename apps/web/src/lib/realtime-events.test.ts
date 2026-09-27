@@ -112,6 +112,8 @@ describe("effectsOf", () => {
       { kind: "invalidate", queryKey: queryKeys.calendar.all },
       { kind: "invalidate", queryKey: queryKeys.dashboard.pipelines() },
       { kind: "invalidate", queryKey: queryKeys.dashboard.growths() },
+      // The Strategist's applied learnings arrive with its post updates.
+      { kind: "invalidate", queryKey: queryKeys.dashboard.learningLists() },
     ]);
   });
 

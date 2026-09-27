@@ -1,5 +1,5 @@
 import type { AccountStatus } from "@enmo/db";
-import type { DecryptedAccount } from "@enmo/providers";
+import type { DecryptedAccount, MetricsProvider, MetricsTargetMode } from "@enmo/providers";
 import { PLATFORM_LABEL, type Platform } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { EventBatch } from "../orchestrator/events";
@@ -15,6 +15,23 @@ import { renewTikTokToken, type TikTokRenewal } from "../publishing/tiktok-token
  * that no longer decrypts leaves it ERROR, as tick.tokens does. Nothing here throws for the account
  * itself: a read without a usable account is simply not taken until someone reconnects it.
  */
+
+/**
+ * The provider a published variant is measured with (deps.metricsProviders), or null when it can't
+ * be measured at all. createMetricsProvider simulates any job without an account or app
+ * credentials, which is right for a dry run; but a post that really went out and has since lost
+ * its account (deleted: PublishJob.socialAccountId went null) or its platform's credentials must
+ * not be given simulated numbers, which would feed the baselines, scores and the Analyst as if
+ * they were real.
+ */
+export function metricsProviderFor(
+  deps: Deps,
+  platform: Platform,
+  target: MetricsTargetMode,
+): MetricsProvider | null {
+  const provider = deps.metricsProviders.for(platform, target);
+  return !target.dryRun && provider.source === "synthetic" ? null : provider;
+}
 
 /**
  * The account decrypted for one read: null when it is gone, not ACTIVE, or its token can't be

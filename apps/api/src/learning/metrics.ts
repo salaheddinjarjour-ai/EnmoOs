@@ -13,6 +13,7 @@ import {
 } from "../jobs/queues";
 import type { RunAttempt } from "../jobs/types";
 import { DAY_MS, HOUR_MS } from "../lib/clock";
+import { metricsProviderFor } from "./accounts";
 import { captureCheckpoint, type CaptureOutcome } from "./capture";
 import { scoreVariant } from "./scoring";
 
@@ -113,14 +114,17 @@ function publishedInWindow(deps: Deps, now: Date, clientId?: string): Promise<Pu
 
 /**
  * The job's checkpoints due by `now` and not captured yet, oldest first. A live job whose
- * account left ACTIVE has none until someone reconnects it.
+ * account left ACTIVE has none until someone reconnects it, and one that can't be measured at all
+ * (metricsProviderFor) has none.
  */
 function dueAges(deps: Deps, job: PublishedJob, now: Date): number[] {
   if (!job.publishedAt) return [];
-  const hasAccount = job.socialAccountId !== null;
-  const live =
-    deps.metricsProviders.for(job.platform, { dryRun: job.dryRun, hasAccount }).source !==
-    "synthetic";
+  const provider = metricsProviderFor(deps, job.platform, {
+    dryRun: job.dryRun,
+    hasAccount: job.socialAccountId !== null,
+  });
+  if (!provider) return [];
+  const live = provider.source !== "synthetic";
   if (live && job.socialAccount?.status !== "ACTIVE") return [];
   return dueCaptureAges(
     { platform: job.platform, postType: job.variant.post.type, publishedAt: job.publishedAt },

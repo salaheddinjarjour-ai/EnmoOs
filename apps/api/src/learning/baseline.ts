@@ -4,7 +4,7 @@ import { Platform, chooseBaseline, type BaselineEvidence } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { DAY_MS } from "../lib/clock";
 import { activeAccountOf, publishesLive } from "../publishing/context";
-import { metricsAccount } from "./accounts";
+import { metricsAccount, metricsProviderFor } from "./accounts";
 
 /*
  * Account baselines (DESIGN §F "Scoring"): the engagement rate an ordinary post of the client's
@@ -59,7 +59,9 @@ async function platformHistory(
   now: Date,
 ): Promise<AccountHistory | null> {
   const { target, accountId } = await historyTarget(deps, client.id, platform);
-  const provider = deps.metricsProviders.for(platform, target);
+  // A live account that can't be read any more has no history to offer, not a simulated one.
+  const provider = metricsProviderFor(deps, platform, target);
+  if (!provider) return null;
   const account =
     provider.source === "synthetic" ? null : await metricsAccount(deps, accountId, platform);
   if (provider.source !== "synthetic" && !account) return null;

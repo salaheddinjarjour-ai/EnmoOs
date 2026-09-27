@@ -19,10 +19,12 @@ import { MINUTE_MS } from "../lib/clock";
 import { notFound } from "../lib/errors";
 import { afterCommit } from "../orchestrator/after-commit";
 import { runAgentFor } from "../orchestrator/agent-run";
+import { dateFromIsoDate } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
 import type { ServiceUser } from "../services/actor";
 import { recordAudit } from "../services/audit";
 import {
+  AnalystReportStats,
   announceReport,
   measureLearnings,
   priorLearningsFor,
@@ -48,7 +50,9 @@ import { rescoreClient } from "./scoring";
  *      LearningLogs (direction and threshold included; analyst-report.ts),
  *   6. emits learning.created for each new learning, and the Analyst signs a note in the threads
  *      of the campaigns it read.
- * Running a week again replaces its report and the learnings no Strategist has applied yet.
+ * Running a week again replaces its report and the learnings no Strategist has applied yet. The run
+ * for the latest full week first completes the week before when that week's report left out
+ * variants scored since (weekToComplete): posts that went out Friday to Sunday.
  */
 
 /** What one tick.analyst pass did. */
@@ -235,13 +239,57 @@ export async function runAnalyst(
   if (!client || client.archivedAt) {
     return outcome(job, "skipped", "The client is archived or no longer exists.");
   }
+  const completes = await weekToComplete(deps, client, job.weekOf);
   const blocked = await precheck(deps, job, client.timezone);
-  if (blocked) return outcome(job, "skipped", blocked);
+  if (blocked && !completes) return outcome(job, "skipped", blocked);
 
   await captureDueMetrics(deps, client.id);
   const baselines = await refreshBaselines(deps, client.id);
   await rescoreClient(deps, client.id);
+  // The week before first, so this week's Analyst reads what it learned as prior learnings.
+  if (completes) await analyzeWeek(deps, client, completes, baselines);
+  if (blocked) return outcome(job, "skipped", blocked);
   return analyzeWeek(deps, client, job.weekOf, baselines);
+}
+
+/** Scored variants of the client published in the client-local week of `weekOf`. */
+function scoredVariantCount(deps: Deps, client: AnalystSubject, weekOf: string): Promise<number> {
+  const range = localWeekRange(weekOf, client.timezone, deps.config.ANALYST_LOOKBACK_DAYS);
+  return deps.prisma.postVariant.count({
+    where: {
+      score: { not: null },
+      engagementRate: { not: null },
+      post: { clientId: client.id },
+      publishJob: { status: "PUBLISHED", publishedAt: { gte: range.start, lt: range.end } },
+    },
+  });
+}
+
+/**
+ * The week before `weekOf` when the run for `weekOf` should complete it, else null. A post that
+ * goes out late in a week (Friday to Sunday, client-local) has no 72h score yet at the Monday tick
+ * that reads that week, so its report leaves it out; a week whose posts all went out late has no
+ * report at all. The run for the latest full week (the Monday tick's, or Run analysis now's) reads
+ * the week before again when more of its variants are scored now than its report counted: once,
+ * since the new report counts them. An older week is left to a manager naming it.
+ */
+async function weekToComplete(
+  deps: Deps,
+  client: AnalystSubject,
+  weekOf: string,
+): Promise<string | null> {
+  if (weekOf !== analysisWeekOf(deps.clock.now(), client.timezone)) return null;
+  const before = addIsoDays(weekOf, -7);
+  const scored = await scoredVariantCount(deps, client, before);
+  if (scored < ANALYST_LIMITS.minScoredPosts) return null;
+  const report = await deps.prisma.analystReport.findUnique({
+    where: { clientId_weekOf: { clientId: client.id, weekOf: dateFromIsoDate(before) } },
+    select: { stats: true },
+  });
+  const counted = report
+    ? (AnalystReportStats.safeParse(report.stats).data?.scoredVariants ?? 0)
+    : 0;
+  return scored > counted ? before : null;
 }
 
 /** The client as the Analyst reads it. */
