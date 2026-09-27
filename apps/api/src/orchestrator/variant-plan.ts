@@ -87,10 +87,7 @@ function cutFromOf(overlay: Prisma.JsonValue | null): string | null {
  * frames' words edited since, or it doesn't say what it was planned from. A post without cut
  * variants is trivially in step.
  */
-export async function variantsInStep(
-  db: Db,
-  post: Pick<Post, "id" | "copy">,
-): Promise<boolean> {
+export async function variantsInStep(db: Db, post: Pick<Post, "id" | "copy">): Promise<boolean> {
   const variants = await db.postVariant.findMany({
     where: { postId: post.id, frames: { some: CURRENT_FRAME_WHERE } },
     select: { overlay: true },
@@ -283,7 +280,11 @@ export function videoMatchesFrames(
  * video variant also needs its video assembled from those frames' masters, timed as the script's
  * scenes are now.
  */
-function keepsFrames(write: PlanWrite, variant: VariantWithFrames, planned: AdapterVariant): boolean {
+function keepsFrames(
+  write: PlanWrite,
+  variant: VariantWithFrames,
+  planned: AdapterVariant,
+): boolean {
   if (variant.format !== planned.format || variant.frames.length !== planned.frames.length) {
     return false;
   }

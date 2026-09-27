@@ -387,7 +387,9 @@ describe("phase5.three-platforms", () => {
     // MockProvider take is its own poster, so no separate cover goes with it.
     for (const platform of PLATFORMS) {
       const job = reelJobs[platform]!;
-      const variant = await testDb().postVariant.findUniqueOrThrow({ where: { id: job.variantId } });
+      const variant = await testDb().postVariant.findUniqueOrThrow({
+        where: { id: job.variantId },
+      });
       const video = PostVariantOverlay.parse(variant.overlay).video!;
       const payload = await payloadOfJob(h, job.id);
       expect(payload.media).toEqual([

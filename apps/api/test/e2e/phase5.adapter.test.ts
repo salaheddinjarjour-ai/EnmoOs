@@ -570,7 +570,9 @@ async function recutWords(postId: string): Promise<Set<string | null>> {
   const frames = await testDb().asset.findMany({
     where: { postId, role: "VARIANT_FRAME", version: { gt: 1 } },
   });
-  return new Set(frames.map((frame) => VariantFrameParams.parse(frame.params).overlay?.text ?? null));
+  return new Set(
+    frames.map((frame) => VariantFrameParams.parse(frame.params).overlay?.text ?? null),
+  );
 }
 
 describe("re-adapting outside any plan", () => {
@@ -785,7 +787,7 @@ describe("re-adapting outside any plan", () => {
       return row.isCurrent ? row : null;
     }, 45_000);
     const reCuts = () => adds.mock.calls.filter(([name]) => name === JOB.variantReAdapt);
-    await h.waitFor(async () => (reCuts().length > 0 ? true : null));
+    await h.waitFor(() => Promise.resolve(reCuts().length > 0 ? true : null));
 
     // The approval stays held: nothing can approve frames of the take the post no longer shows.
     const post = await testDb().post.findUniqueOrThrow({ where: { id: seeded.postId } });
@@ -1097,9 +1099,7 @@ describe("when the Adapter has nothing to cut, or can't cut", () => {
       () =>
         h.deps.queues
           .queue("agents")
-          .getJob(
-            jobIds.variantReAdapt({ postId: seeded.postId }, `budget-${utcDay(resumeAt)}`),
-          ),
+          .getJob(jobIds.variantReAdapt({ postId: seeded.postId }, `budget-${utcDay(resumeAt)}`)),
       30_000,
     );
     expect(await deferred.isDelayed()).toBe(true);

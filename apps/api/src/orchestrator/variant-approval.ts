@@ -93,7 +93,8 @@ export async function openReCutApproval(
     where: { id: postId },
     include: { campaign: { select: { status: true } } },
   });
-  if (current.campaign.status === "ARCHIVED" || !REVIEWABLE_STATUSES.has(current.status)) return false;
+  if (current.campaign.status === "ARCHIVED" || !REVIEWABLE_STATUSES.has(current.status))
+    return false;
   if ((await plannedGraphOf(tx, postId)) !== null) return false;
   if (!(await variantsReady(tx, postId))) return false;
   if (!options.keepFrames && !(await variantsInStep(tx, current))) return false;

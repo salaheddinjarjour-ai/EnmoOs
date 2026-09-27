@@ -189,7 +189,7 @@ describe("provider swap", () => {
     // An answer that never comes: given up after the timeout.
     const hanging: typeof globalThis.fetch = (_url, init) =>
       new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason as Error));
       });
     await expect(downloadOutput(png, hanging, { timeoutMs: 20 })).rejects.toThrow(
       "timed out after 20 ms",

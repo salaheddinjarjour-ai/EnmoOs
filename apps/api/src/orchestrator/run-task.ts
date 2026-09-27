@@ -419,10 +419,7 @@ async function runQa(deps: Deps, task: TaskWithContext): Promise<void> {
  * revision re-runs every specialist a gate needs (a take rendered too short goes back to the Visual
  * Director even when QA only asked the Copywriter to lengthen the scene).
  */
-function withGateSpecialists(
-  qaIssues: readonly QaIssue[],
-  gates: readonly QaIssue[],
-): QaIssue[] {
+function withGateSpecialists(qaIssues: readonly QaIssue[], gates: readonly QaIssue[]): QaIssue[] {
   const named = new Set(qaIssues.map((issue) => issue.target));
   return [...qaIssues, ...gates.filter((issue) => !named.has(issue.target))];
 }
