@@ -32,7 +32,7 @@ The deploy branch has these commits, oldest first:
    - `phase6-args.json`: the Phase 6 spec (`phase5-args.json` is kept for reference)
 2. **Start the local services.** Run `scripts/services.sh up` from the repo root. It starts Postgres on :54329 and Redis on :63799.
 3. **Resume the running phase (now Phase 6, run `wf_e2b1b5a5-a63`, args `phase6-args.json`).**
-   - If the workflow journal still exists, resume with `Workflow({scriptPath: <scratchpad>/enmo-phase.js, resumeFromRunId: "wf_53d57310-dd6", args: <phase5-args.json>})`. The args must be identical to the original run's.
+   - If the workflow journal still exists, resume with `Workflow({scriptPath: <scratchpad>/enmo-phase.js, resumeFromRunId: "wf_e2b1b5a5-a63", args: <phase6-args.json>})`. The args must be identical to the original run's.
    - If the journal is gone, start a new run with the same args. The tree already holds the units' work, so Step A and the units will mostly confirm what is already there.
 4. **When the workflow finishes:**
    1. Run `orchestrator-verify.sh`. It covers lint, typecheck, prettier, tests, builds, build:cf, the API smoke test and Playwright.
@@ -43,7 +43,7 @@ The deploy branch has these commits, oldest first:
       git checkout --detach origin/claude/new-session-cwfhi7
       git merge --squash origin/claude/new-session-cwfhi7-wip
       git rm -r --cached .handoff && rm -rf .handoff
-      git commit -m "Phase 5: Everywhere"
+      git commit -m "Phase 6: The loop"
       git push origin HEAD:claude/new-session-cwfhi7
       ```
 
