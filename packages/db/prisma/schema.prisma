@@ -317,6 +317,8 @@ model Campaign {
   /// Starts the North Star Brief → Live clock.
   briefAt       DateTime       @default(now())
   briefLockedAt DateTime?
+  /// The Strategist's content pillars (ContentPillar[]), once its strategy node has run.
+  pillars       Json?
   createdById   String
   createdBy     User           @relation("CampaignCreator", fields: [createdById], references: [id])
   createdAt     DateTime       @default(now())
@@ -485,6 +487,9 @@ model Post {
   pillar          String?
   angle           String?
   hook            String?
+  /// From the Strategist: the HookType it chose and when a video's hook must land (seconds).
+  hookType        String?
+  targetHookSec   Float?
   /// The current CopywriterOutput.
   copy            Json?
   humanEditCount  Int        @default(0)
@@ -698,6 +703,8 @@ model PerformanceMetric {
   raw            Json?
   createdAt      DateTime    @default(now())
 
+  /// One capture per checkpoint, so a retried or duplicated pull never counts twice.
+  @@unique([variantId, ageHours])
   @@index([variantId, capturedAt])
 }
 
@@ -743,6 +750,9 @@ model LearningLog {
   takeaway            String
   recommendation      String
   metric              String
+  /// higher | lower | equals, relative to threshold (null for categorical metrics).
+  direction           String
+  threshold           Float?
   claimedLift         Float
   /// Recomputed in code from the evidence posts; the model's claim is kept for comparison.
   computedLift        Float

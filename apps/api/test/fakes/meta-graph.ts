@@ -2,6 +2,7 @@ import type { AddressInfo } from "node:net";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import type { EnvSource } from "../../src/config";
 import { registerFacebook } from "./meta-graph/facebook";
+import { registerInsights } from "./meta-graph/insights";
 import { registerInstagram } from "./meta-graph/instagram";
 import { registerNodes } from "./meta-graph/nodes";
 import { registerOAuth } from "./meta-graph/oauth";
@@ -25,6 +26,7 @@ import {
  *   - Facebook (meta-graph/facebook.ts): photos, feed, photo_stories, video_reels and
  *     video_stories with the rupload upload; `videoPolls`, `videoOutcome`
  *   - GET /{id} (meta-graph/nodes.ts): container status, permalinks, video status
+ *   - GET /{id}/insights (meta-graph/insights.ts): media, post and video insights; `insights`
  *   - `failNext`: any call answers a Graph error (rate limits, outages, a token revoked mid-flow)
  * Tokens it never issued are accepted as Page tokens with every scope (acceptUnknownTokens), so
  * tests can seed SocialAccounts with any token; user and Page token calls need appsecret_proof.
@@ -41,6 +43,7 @@ export {
   type FakeCode,
   type FakeContainer,
   type FakeGraphState,
+  type FakeInsights,
   type FakeInstagramAccount,
   type FakeInstagramMedia,
   type FakePage,
@@ -129,6 +132,7 @@ function registerEndpoints(app: FastifyInstance, state: FakeGraphState): void {
   registerOAuth(app, state);
   registerInstagram(app, state);
   registerFacebook(app, state);
+  registerInsights(app, state);
   registerNodes(app, state);
 }
 

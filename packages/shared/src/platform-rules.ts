@@ -268,9 +268,15 @@ export const META_OAUTH_SCOPES = [
 
 /**
  * What the TikTok consent screen asks for (DESIGN §F "TikTok"): the profile (open_id and
- * username for the live URL), direct posting and uploads.
+ * username for the live URL), direct posting and uploads, and reading the account's videos
+ * (video.list: /v2/video/query/, which the metrics pull reads its numbers from).
  */
-export const TIKTOK_SCOPES = ["user.info.basic", "video.publish", "video.upload"] as const;
+export const TIKTOK_SCOPES = [
+  "user.info.basic",
+  "video.publish",
+  "video.upload",
+  "video.list",
+] as const;
 
 /**
  * TikTok token lifetimes (DESIGN §F "TikTok OAuth"): the access token lasts 24 hours and the

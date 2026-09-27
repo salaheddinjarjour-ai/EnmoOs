@@ -39,7 +39,11 @@ describe("loadConfig", () => {
       VISUAL_PROVIDER: "mock",
       PUBLISH_MODE: "dry-run",
       STORAGE_DRIVER: "local",
-      PIPELINE_ACTIONS: ["write", "direct", "adapt", "qa"],
+      PIPELINE_ACTIONS: ["strategy", "write", "direct", "adapt", "qa"],
+      METRICS_CAPTURE_AGES: [24, 72, 168],
+      ANALYST_CRON: "0 6 * * 1",
+      ANALYST_LOOKBACK_DAYS: 7,
+      BASELINE_WINDOW_DAYS: 90,
       META_GRAPH_VERSION: "v26.0",
       API_PUBLIC_URL: "http://localhost:4000",
       STORAGE_LOCAL_DIR: ".data/assets",
@@ -114,6 +118,42 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ NODE_ENV: "test", PIPELINE_ACTIONS: "write,adapt,qa" })).toThrow(
       /adapt .* needs direct/,
     );
+  });
+
+  it("parses the learning loop's schedule and windows", () => {
+    const config = loadConfig({
+      NODE_ENV: "test",
+      METRICS_CAPTURE_AGES: "168, 24,72,48,24",
+      ANALYST_CRON: "  30 7 * * 2 ",
+      ANALYST_LOOKBACK_DAYS: "14",
+      BASELINE_WINDOW_DAYS: "30",
+    });
+    expect(config).toMatchObject({
+      METRICS_CAPTURE_AGES: [24, 48, 72, 168],
+      ANALYST_CRON: "30 7 * * 2",
+      ANALYST_LOOKBACK_DAYS: 14,
+      BASELINE_WINDOW_DAYS: 30,
+    });
+  });
+
+  it("refuses capture ages that skip a scoring checkpoint, and malformed schedules", () => {
+    expect(() => loadConfig({ NODE_ENV: "test", METRICS_CAPTURE_AGES: "24,72" })).toThrow(
+      /METRICS_CAPTURE_AGES must include 168/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", METRICS_CAPTURE_AGES: "24,1.5,72,168" })).toThrow(
+      ConfigError,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", METRICS_CAPTURE_AGES: "0,72,168" })).toThrow(
+      ConfigError,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", ANALYST_CRON: "every monday" })).toThrow(
+      /five-field cron/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", ANALYST_CRON: "0 6 * *" })).toThrow(
+      /five-field cron/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", ANALYST_LOOKBACK_DAYS: "0" })).toThrow(ConfigError);
+    expect(() => loadConfig({ NODE_ENV: "test", BASELINE_WINDOW_DAYS: "3" })).toThrow(ConfigError);
   });
 
   it("parses the LLM pipeline knobs", () => {

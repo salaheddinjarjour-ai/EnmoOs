@@ -110,6 +110,8 @@ describe("effectsOf", () => {
       { kind: "patchPost", post: payload },
       { kind: "invalidate", queryKey: queryKeys.posts.all },
       { kind: "invalidate", queryKey: queryKeys.calendar.all },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.pipelines() },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.growths() },
     ]);
   });
 
@@ -192,7 +194,23 @@ describe("effectsOf", () => {
           liveUrl: null,
         },
       }),
-    ).toEqual([queryKeyId(queryKeys.posts.all), queryKeyId(queryKeys.calendar.all)]);
+    ).toEqual([
+      queryKeyId(queryKeys.posts.all),
+      queryKeyId(queryKeys.calendar.all),
+      queryKeyId(queryKeys.dashboard.alertLists()),
+    ]);
+  });
+
+  it("refreshes the learnings feed and the growth tiles when the Analyst learns something", () => {
+    expect(
+      invalidated({
+        type: "learning.created",
+        payload: { learningId: "l1", clientId: "cl1", takeaway: "Hooks under 1.2s scored 3×." },
+      }),
+    ).toEqual([
+      queryKeyId(queryKeys.dashboard.learningLists()),
+      queryKeyId(queryKeys.dashboard.growths()),
+    ]);
   });
 });
 

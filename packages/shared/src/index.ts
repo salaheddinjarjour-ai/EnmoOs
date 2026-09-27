@@ -9,6 +9,8 @@ export * from "./platform-rules";
 export * from "./banned-words";
 export * from "./progress";
 export * from "./events";
+export * from "./metrics";
+export * from "./platform-notes";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";
@@ -17,6 +19,9 @@ export * from "./contracts/copywriter";
 export * from "./contracts/visual-director";
 export * from "./contracts/publisher";
 export * from "./contracts/adapter";
+export * from "./contracts/learning";
+export * from "./contracts/strategist";
+export * from "./contracts/analyst";
 
 export * from "./dto/common";
 export * from "./dto/user";
@@ -38,3 +43,4 @@ export * from "./dto/publish-job";
 export * from "./dto/calendar";
 export * from "./dto/oauth";
 export * from "./dto/variant";
+export * from "./dto/dashboard";

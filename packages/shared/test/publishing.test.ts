@@ -141,7 +141,12 @@ describe("publishing limits", () => {
   });
 
   it("asks TikTok for the profile, direct posting and uploads, and refreshes 2h before expiry", () => {
-    expect(TIKTOK_SCOPES).toEqual(["user.info.basic", "video.publish", "video.upload"]);
+    expect(TIKTOK_SCOPES).toEqual([
+      "user.info.basic",
+      "video.publish",
+      "video.upload",
+      "video.list",
+    ]);
     expect(missingPublishScopes("TIKTOK", [...TIKTOK_SCOPES])).toEqual([]);
     expect(TIKTOK_TOKEN_RULES).toEqual({
       accessTokenTtlSec: 86_400,

@@ -1,15 +1,19 @@
 import { EFFORT_LEVELS, parseMockFaults, type Effort } from "@enmo/agents";
 import {
   AgentName,
+  BASELINE_WINDOW_DAYS as DEFAULT_BASELINE_WINDOW_DAYS,
   DEFAULT_LLM_MODEL,
   Email,
   LlmProviderName,
   MAX_QA_REVISIONS as DEFAULT_MAX_QA_REVISIONS,
   MAX_VISUAL_REGENERATIONS as DEFAULT_MAX_VISUAL_REGENERATIONS,
+  METRIC_CAPTURE_AGES,
   NewPassword,
   orderPipelineActions,
   PipelineAction,
   PublishMode,
+  RESCORE_AGE_HOURS,
+  SCORE_AGE_HOURS,
   StorageDriver,
   VisualProviderName,
 } from "@enmo/shared";
@@ -33,15 +37,23 @@ export class ConfigError extends Error {
 export const REQUIRED_PIPELINE_ACTIONS: readonly PipelineAction[] = ["write", "qa"];
 
 /**
- * The per-post actions whose agents exist so far (Phase 5: copy, the Visual Director's masters, the
- * Adapter's native platform variants, then Manager QA).
+ * The whole pipeline (Phase 6): the Strategist's pillars, angles and hooks for the campaign, then
+ * per post copy, the Visual Director's masters, the Adapter's native platform variants and Manager
+ * QA.
  */
 export const DEFAULT_PIPELINE_ACTIONS: readonly PipelineAction[] = [
+  "strategy",
   "write",
   "direct",
   "adapt",
   "qa",
 ];
+
+/** tick.analyst's schedule: Mondays 06:00 UTC (DESIGN §D), after the weekend's posts settle. */
+export const DEFAULT_ANALYST_CRON = "0 6 * * 1";
+
+/** The longest capture checkpoint METRICS_CAPTURE_AGES may name: 60 days after publishing. */
+export const METRICS_CAPTURE_AGE_MAX_HOURS = 60 * 24;
 
 /**
  * Where the API serves STORAGE_DRIVER=local files: unversioned, because the URL is stored on every
@@ -115,6 +127,20 @@ const TrustProxy = z.union([
   ),
 ]);
 
+/*
+ * A standard five-field cron expression (minute hour day-of-month month day-of-week), read in UTC.
+ * Only its shape is checked here; BullMQ's parser rejects an impossible schedule when the worker
+ * registers it.
+ */
+const CRON_FIELD = /^[0-9A-Za-z*?/,#LW-]+$/;
+const CronExpression = z
+  .string()
+  .trim()
+  .refine((value) => {
+    const fields = value.split(/\s+/);
+    return fields.length === 5 && fields.every((field) => CRON_FIELD.test(field));
+  }, 'Expected a five-field cron expression such as "0 6 * * 1" (UTC)');
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /** Defaults to "silent" under test, "info" otherwise. */
@@ -181,6 +207,25 @@ const EnvSchema = z.object({
   PIPELINE_ACTIONS: commaList(PipelineAction).default([...DEFAULT_PIPELINE_ACTIONS]),
   /** Automatic QA → revision loops per post before it goes to humans with qaNotes anyway. */
   MAX_QA_REVISIONS: int(0, 3).default(DEFAULT_MAX_QA_REVISIONS),
+
+  // ── Learning loop ──
+  /**
+   * Hours after publishing at which each variant's metrics are captured (Instagram stories are
+   * captured once at 20h whatever this says). Must include the scoring checkpoints, 72 and 168.
+   */
+  METRICS_CAPTURE_AGES: commaList(
+    z
+      .string()
+      .regex(/^\d+$/, "Expected whole hours")
+      .transform(Number)
+      .pipe(z.int().min(1).max(METRICS_CAPTURE_AGE_MAX_HOURS)),
+  ).default([...METRIC_CAPTURE_AGES]),
+  /** When tick.analyst runs the weekly Analyst for every client, as a five-field cron in UTC. */
+  ANALYST_CRON: CronExpression.default(DEFAULT_ANALYST_CRON),
+  /** Days of scored posts the weekly Analyst reads (the week just ended). */
+  ANALYST_LOOKBACK_DAYS: int(1, 90).default(7),
+  /** The trailing window an account's baseline engagement rate averages over. */
+  BASELINE_WINDOW_DAYS: int(7, 365).default(DEFAULT_BASELINE_WINDOW_DAYS),
   /** MockLlm fault injection, e.g. "COPYWRITER.write:invalid*2,VISUAL_DIRECTOR.review:weak*3". */
   MOCK_LLM_FAULTS: z.string().trim().min(1).optional(),
   /** MockLlm latency per call, so local demos show progress arriving live instead of at once. */
@@ -323,6 +368,22 @@ function resolvePipelineActions(listed: readonly PipelineAction[]) {
 }
 
 /**
+ * METRICS_CAPTURE_AGES de-duplicated and ascending. A variant is scored from its 72h capture and
+ * re-scored from its 168h one, so a list without them would never score anything.
+ */
+function resolveCaptureAges(listed: readonly number[]) {
+  const ages = [...new Set(listed)].sort((a, b) => a - b);
+  const missing = [SCORE_AGE_HOURS, RESCORE_AGE_HOURS].filter((age) => !ages.includes(age));
+  const problems =
+    missing.length > 0
+      ? [
+          `METRICS_CAPTURE_AGES must include ${missing.join(" and ")}: variants are scored at ${SCORE_AGE_HOURS}h and re-scored at ${RESCORE_AGE_HOURS}h`,
+        ]
+      : [];
+  return { ages, problems };
+}
+
+/**
  * HIGGSFIELD_CREDENTIALS ("<id>:<secret>") or the HIGGSFIELD_KEY_ID + HIGGSFIELD_KEY_SECRET pair;
  * setting both forms would leave it unclear which key is live.
  */
@@ -386,6 +447,8 @@ function resolveConfig(env: Env) {
 
   const pipeline = resolvePipelineActions(env.PIPELINE_ACTIONS);
   problems.push(...pipeline.problems);
+  const captureAges = resolveCaptureAges(env.METRICS_CAPTURE_AGES);
+  problems.push(...captureAges.problems);
 
   const llmProvider = env.LLM_PROVIDER ?? (env.ANTHROPIC_API_KEY ? "anthropic" : "mock");
   if (llmProvider === "anthropic" && !env.ANTHROPIC_API_KEY) {
@@ -472,6 +535,8 @@ function resolveConfig(env: Env) {
     LLM_PROVIDER: llmProvider,
     /** In pipeline order, de-duplicated. */
     PIPELINE_ACTIONS: pipeline.actions,
+    /** Ascending, de-duplicated; always includes SCORE_AGE_HOURS and RESCORE_AGE_HOURS. */
+    METRICS_CAPTURE_AGES: captureAges.ages,
     /** AGENT_EFFORT_<AGENT> overrides by agent; unset agents keep their definition's effort. */
     AGENT_EFFORT: agentEffortOverrides(env),
     API_PUBLIC_URL: apiPublicUrl,

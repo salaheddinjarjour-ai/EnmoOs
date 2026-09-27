@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarDay, DAY_MS, FakeClock, MINUTE_MS, systemClock } from "./clock";
+import { calendarDay, DAY_MS, FakeClock, MINUTE_MS, OffsetClock, systemClock } from "./clock";
 
 describe("FakeClock", () => {
   it("starts at the given instant and only moves when told to", () => {
@@ -51,5 +51,33 @@ describe("calendarDay", () => {
 
   it("rejects an unknown zone", () => {
     expect(() => calendarDay(new Date(0), "Mars/Olympus_Mons")).toThrow(RangeError);
+  });
+});
+
+describe("OffsetClock", () => {
+  it("runs with the real clock until an offset moves it", () => {
+    const clock = new OffsetClock();
+    const before = Date.now();
+    const now = clock.now().getTime();
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(Date.now());
+    expect(clock.offsetMs).toBe(0);
+  });
+
+  it("jumps ahead by the offset and keeps running from there", () => {
+    const clock = new OffsetClock();
+    clock.setOffset(7 * DAY_MS);
+    const ahead = clock.now().getTime() - Date.now();
+    expect(ahead).toBeGreaterThan(7 * DAY_MS - 1_000);
+    expect(ahead).toBeLessThanOrEqual(7 * DAY_MS);
+    expect(clock.offsetMs).toBe(7 * DAY_MS);
+  });
+
+  it("can be set to read a given instant, and refuses a non-finite offset", () => {
+    const clock = new OffsetClock();
+    const target = Date.now() + 21 * DAY_MS;
+    const read = clock.set(new Date(target)).getTime();
+    expect(Math.abs(read - target)).toBeLessThan(1_000);
+    expect(() => clock.setOffset(Number.NaN)).toThrow(RangeError);
   });
 });

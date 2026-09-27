@@ -1,6 +1,8 @@
 import type {
   AdapterInput,
   AdapterOutput,
+  AnalystInput,
+  AnalystOutput,
   CopywriterInput,
   CopywriterOutput,
   ManagerIntakeInput,
@@ -11,6 +13,8 @@ import type {
   ManagerQaOutput,
   PublisherInput,
   PublisherOutput,
+  StrategistInput,
+  StrategistOutput,
   VisualDirectInput,
   VisualDirectOutput,
   VisualReviewInput,
@@ -18,12 +22,15 @@ import type {
 } from "@enmo/shared";
 import type { AgentDefinition } from "../definition";
 import { adapterAdapt } from "./adapter";
+import { analystWeekly } from "./analyst";
 import { copywriterWrite } from "./copywriter";
 import { managerIntake, managerPlan, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
+import { strategistPlan } from "./strategist";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
+export { analystWeekly } from "./analyst";
 export { copywriterWrite } from "./copywriter";
 export {
   DEFAULT_MAX_TOKENS,
@@ -33,6 +40,7 @@ export {
   managerQa,
 } from "./manager";
 export { publisherSchedule } from "./publisher";
+export { strategistPlan } from "./strategist";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 /** Every agent action the orchestrator runs, by `${agent}.${action}`. Later phases add theirs. */
@@ -45,6 +53,8 @@ export interface AgentDefinitions {
   "VISUAL_DIRECTOR.review": AgentDefinition<VisualReviewInput, VisualReviewOutput>;
   "ADAPTER.adapt": AgentDefinition<AdapterInput, AdapterOutput>;
   "PUBLISHER.schedule": AgentDefinition<PublisherInput, PublisherOutput>;
+  "STRATEGIST.plan": AgentDefinition<StrategistInput, StrategistOutput>;
+  "ANALYST.weekly": AgentDefinition<AnalystInput, AnalystOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -60,6 +70,8 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "VISUAL_DIRECTOR.review": visualDirectorReview,
   "ADAPTER.adapt": adapterAdapt,
   "PUBLISHER.schedule": publisherSchedule,
+  "STRATEGIST.plan": strategistPlan,
+  "ANALYST.weekly": analystWeekly,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */

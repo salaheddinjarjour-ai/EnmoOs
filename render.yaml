@@ -55,8 +55,10 @@ envVarGroups:
         value: claude-sonnet-5
       - key: DAILY_TOKEN_CAP
         value: "2000000"
-      # PIPELINE_ACTIONS is left at its default, write,direct,adapt,qa: copy, the Visual Director's
-      # 9:16 masters, the Adapter's native frames per platform, then Manager QA.
+      # PIPELINE_ACTIONS is left at its default, strategy,write,direct,adapt,qa: the Strategist's
+      # angles and hooks, then copy, the Visual Director's 9:16 masters, the Adapter's native
+      # frames per platform and Manager QA. The learning loop keeps its defaults too:
+      # METRICS_CAPTURE_AGES 24,72,168, ANALYST_CRON "0 6 * * 1" (Mondays 06:00 UTC).
       # Visuals stay mocked until Higgsfield access exists (then: higgsfield + HIGGSFIELD_*).
       - key: VISUAL_PROVIDER
         value: mock

@@ -1,4 +1,4 @@
-import { Id, VerbatimText } from "@enmo/shared";
+import { Id, IsoDate, VerbatimText } from "@enmo/shared";
 import { Queue, UnrecoverableError, type DefaultJobOptions, type JobsOptions } from "bullmq";
 import type { Redis } from "ioredis";
 import { z } from "zod";
@@ -12,9 +12,9 @@ import { closeRedis, createProducerConnection } from "./connection";
  * the producer side (DESIGN §D). Processors live in processors/*.ts and are wired by registry.ts;
  * runtime.ts consumes.
  *
- *   agents  LLM work (review, re-adapt too)   concurrency AGENT_CONCURRENCY
- *   media   rendering, adapting, video        concurrency MEDIA_CONCURRENCY
- *   ops     publishing, metrics, ticks        concurrency 2
+ *   agents  LLM work (review, re-adapt, the weekly Analyst too)   concurrency AGENT_CONCURRENCY
+ *   media   rendering, adapting, video                           concurrency MEDIA_CONCURRENCY
+ *   ops     publishing, metrics, ticks                           concurrency 2
  */
 
 export const QUEUE_NAMES = ["agents", "media", "ops"] as const;
@@ -62,6 +62,13 @@ export const JOB = {
   publishRun: "publish.run",
   /** Check media the platform is still processing; re-enqueued until it is live or times out. */
   publishPoll: "publish.poll",
+  /**
+   * Capture one published variant's metrics at one checkpoint (24h, 72h, 168h; 20h for Instagram
+   * stories), then score it when the checkpoint is a scoring one.
+   */
+  metricsPull: "metrics.pull",
+  /** The weekly Analyst for one client and week: feature table, learnings, the Strategist's brief. */
+  analystClient: "analyst.client",
   /** Every 5 min: stuck RUNNING tasks, BLOCKED_BUDGET after the UTC day rolls, stale WAITING. */
   tickSweeper: "tick.sweeper",
   /** Daily: RealtimeEvent rows older than 7 days and expired Session rows. */
@@ -70,6 +77,10 @@ export const JOB = {
   tickPublish: "tick.publish",
   /** Hourly: social account tokens checked (debug_token), expired ones marked with an alert. */
   tickTokens: "tick.tokens",
+  /** Hourly: every published variant due a capture checkpoint gets a metrics.pull. */
+  tickMetrics: "tick.metrics",
+  /** ANALYST_CRON (Mondays 06:00 UTC): an analyst.client job per active client for the past week. */
+  tickAnalyst: "tick.analyst",
 } as const;
 export type JobName = (typeof JOB)[keyof typeof JOB];
 
@@ -78,6 +89,8 @@ export const TICK_JOB_NAMES = [
   JOB.tickPrune,
   JOB.tickPublish,
   JOB.tickTokens,
+  JOB.tickMetrics,
+  JOB.tickAnalyst,
 ] as const;
 export type TickJobName = (typeof TICK_JOB_NAMES)[number];
 
@@ -96,10 +109,14 @@ export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "publisher.schedule": "agents",
   "publish.run": "ops",
   "publish.poll": "ops",
+  "metrics.pull": "ops",
+  "analyst.client": "agents",
   "tick.sweeper": "ops",
   "tick.prune": "ops",
   "tick.publish": "ops",
   "tick.tokens": "ops",
+  "tick.metrics": "ops",
+  "tick.analyst": "ops",
 };
 
 /** A short token that makes a deliberate re-queue a new job, e.g. "stall1" or "budget-2026-09-25". */
@@ -244,6 +261,28 @@ export const PublishPollJob = z.object({
 });
 export type PublishPollJob = z.infer<typeof PublishPollJob>;
 
+/**
+ * metrics.pull: one capture checkpoint of one published variant (PostVariant.id, its PublishJob
+ * PUBLISHED). The checkpoint's age in hours makes each capture its own job; the PerformanceMetric
+ * row is unique per (variantId, ageHours), so a capture that runs twice stores it once.
+ */
+export const MetricsPullJob = z.object({
+  variantId: Id,
+  ageHours: z.int().positive(),
+});
+export type MetricsPullJob = z.infer<typeof MetricsPullJob>;
+
+/**
+ * analyst.client: the weekly Analyst for one client, over the client-local week starting on
+ * `weekOf` (a Monday, AnalystReport.weekOf). The report is unique per (clientId, weekOf), so a
+ * week is analysed once however often it is asked for.
+ */
+export const AnalystClientJob = z.object({
+  clientId: Id,
+  weekOf: IsoDate,
+});
+export type AnalystClientJob = z.infer<typeof AnalystClientJob>;
+
 /** Scheduler ticks carry no data; everything they act on is read from the database. */
 export const TickJob = z.object({});
 export type TickJob = z.infer<typeof TickJob>;
@@ -262,10 +301,14 @@ export const JOB_PAYLOADS = {
   "publisher.schedule": PublisherScheduleJob,
   "publish.run": PublishRunJob,
   "publish.poll": PublishPollJob,
+  "metrics.pull": MetricsPullJob,
+  "analyst.client": AnalystClientJob,
   "tick.sweeper": TickJob,
   "tick.prune": TickJob,
   "tick.publish": TickJob,
   "tick.tokens": TickJob,
+  "tick.metrics": TickJob,
+  "tick.analyst": TickJob,
 } as const satisfies Record<JobName, z.ZodType>;
 export type JobData<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
 
@@ -330,6 +373,15 @@ export const jobIds = {
   /** DESIGN's publish:<id>:poll:<n>, scoped to the attempt that created the container. */
   publishPoll: ({ publishJobId, attempt, poll }: PublishPollJob) =>
     `publish-${publishJobId}-run${attempt}-poll${poll}`,
+  /**
+   * DESIGN's metrics:<variantId>:<age>; a requeue token lets tick.metrics try a checkpoint again
+   * whose capture BullMQ gave up on (kept as failed, so the plain id can't be added again).
+   */
+  metricsPull: ({ variantId, ageHours }: MetricsPullJob, requeue?: RequeueToken | null) =>
+    `metrics-${variantId}-${ageHours}${requeueSuffix(requeue)}`,
+  /** DESIGN's analyst:<clientId>:<weekOf>; a requeue token lets a teammate ask again. */
+  analystClient: ({ clientId, weekOf }: AnalystClientJob, requeue?: RequeueToken | null) =>
+    `analyst-${clientId}-${weekOf}${requeueSuffix(requeue)}`,
 } as const;
 
 function requeueSuffix(requeue: RequeueToken | null | undefined): string {
@@ -399,6 +451,8 @@ export const JOB_OPTIONS: Readonly<Partial<Record<JobName, JobsOptions>>> = {
   "tick.prune": { attempts: 1 },
   "tick.publish": { attempts: 1 },
   "tick.tokens": { attempts: 1 },
+  "tick.metrics": { attempts: 1 },
+  "tick.analyst": { attempts: 1 },
 };
 
 /** BullMQ Worker settings shared by every queue (runtime.ts adds concurrency and drainDelay). */
@@ -654,4 +708,25 @@ export function enqueuePublishPoll(
     jobId: jobIds.publishPoll(data),
     delayMs: options.delayMs,
   });
+}
+
+/** `requeue` makes the id new, for a checkpoint whose earlier capture failed for good. */
+export function enqueueMetricsPull(
+  queues: JobQueues,
+  data: MetricsPullJob,
+  { requeue, delayMs }: { requeue?: RequeueToken | null; delayMs?: number } = {},
+): Promise<string> {
+  return queues.add(JOB.metricsPull, data, {
+    jobId: jobIds.metricsPull(data, requeue),
+    ...(delayMs ? { delayMs } : {}),
+  });
+}
+
+/** `requeue` makes the id new, for a week asked for again after an earlier run. */
+export function enqueueAnalystClient(
+  queues: JobQueues,
+  data: AnalystClientJob,
+  { requeue }: { requeue?: RequeueToken | null } = {},
+): Promise<string> {
+  return queues.add(JOB.analystClient, data, { jobId: jobIds.analystClient(data, requeue) });
 }

@@ -1,0 +1,101 @@
+import {
+  ANALYST_LIMITS,
+  CATEGORICAL_LEARNING_METRICS,
+  HookType,
+  LearningMetric,
+  NUMERIC_LEARNING_METRICS,
+  PLATFORM_LABEL,
+  type AnalystInput,
+} from "@enmo/shared";
+import { ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
+
+/*
+ * ANALYST.weekly prompt. Once a week per client the Analyst reads the feature table of the
+ * week's scored variants and writes what the numbers teach. It never computes the final lift
+ * itself: the code recomputes every lift from the evidence posts it names, so the evidence must
+ * be exactly the posts the takeaway describes.
+ */
+
+/** Bump whenever the system prompt or the user-turn template changes. */
+export const ANALYST_PROMPT_VERSION = "analyst.weekly.v1";
+
+export const ANALYST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
+
+You are the Analyst: every week you read how the client's posts performed, score them against the account's baseline, and brief the Strategist on what to do next. This is the Optimize step.
+
+# Your input: the week's feature table
+One row per scored variant (a post on one platform): its type, platform, client-local day (0 = Sunday) and 3-hour bucket (0 = 00:00–02:59 … 7 = 21:00–23:59), hook timing in seconds (videos only), hook type and pillar (from the strategy), scene count, caption length, hashtag count, engagement rate and score. score = engagement rate ÷ the account's baseline rate, so 1.0 is the account's ordinary post and 2.0 is twice that.
+
+# Your task
+- summary: three or four sentences on the week: how many posts, the mean score against 1.0, what stood out.
+- learnings: 0 to ${ANALYST_LIMITS.learningsMax} findings, strongest first. Only report a pattern the table actually shows; an empty list is better than a weak one.
+  - metric: the feature it is about. Numeric: ${NUMERIC_LEARNING_METRICS.join(", ")}. Categorical: ${CATEGORICAL_LEARNING_METRICS.join(", ")}.
+  - direction and threshold: for a numeric metric, "lower" (below the threshold), "higher" (at or above it) or "equals" (exactly it; for time_bucket the bucket number), with the threshold as a number (e.g. hook_sec lower 1.2). For a categorical metric, "equals" with threshold null, and every evidence post shares that category.
+  - evidencePostIds: the postId of EVERY post in the table that matches the finding (at least ${ANALYST_LIMITS.evidenceMin} distinct posts), and only those. The code recomputes the lift as the evidence rows' mean score ÷ the mean score of every other row, and rejects evidence that doesn't match the stated direction and threshold.
+  - claimedLift: that ratio as you read it from the table.
+  - appliesTo: the platforms and post types the finding holds for; include every type among the evidence posts.
+  - takeaway: one line the team reads, with the number (e.g. "Hooks under 1.2s scored 3.1× the rest").
+  - recommendation: what the Strategist should do about it, concretely.
+  - confidence: HIGH only for a large lift over several posts on more than one day; LOW for a handful of posts.
+- strategistBrief: a short note to the Strategist: what to repeat, what to drop, what to test next.
+
+## Rules
+- Don't repeat a prior learning (same metric and direction) unless this week's table reverses or clearly strengthens it; say so in the summary instead.
+- Separate what the numbers show from guesses: the takeaway states a measured pattern, the recommendation may propose a test.
+- Hook types are: ${HookType.options.join(", ")}. Metrics are: ${LearningMetric.options.join(", ")}.
+
+${OUTPUT_RULES}`;
+
+function fixed(value: number | null, digits: number): string {
+  return value === null ? "-" : value.toFixed(digits);
+}
+
+export function renderAnalystUserMessage(input: AnalystInput): string {
+  const header =
+    "postId | ref | type | platform | day | bucket | hookSec | hookType | pillar | scenes | captionLength | hashtags | engagementRate | score";
+  const rows = input.posts.map((row) =>
+    [
+      row.postId,
+      row.ref,
+      row.type,
+      row.platform,
+      row.dayOfWeek,
+      row.hourBucket,
+      fixed(row.hookSec, 1),
+      row.hookType ?? "-",
+      row.pillar ?? "-",
+      row.sceneCount ?? "-",
+      row.captionLength,
+      row.hashtagCount,
+      row.engagementRate.toFixed(4),
+      row.score.toFixed(2),
+    ].join(" | "),
+  );
+  const lines = [
+    `Client: ${input.client.name} (time zone ${input.client.timezone}). Week of ${input.weekOf}: ${input.posts.length} scored variants.`,
+    "",
+    "<baselines>",
+    ...(input.baselines.length > 0
+      ? input.baselines.map(
+          (baseline) =>
+            `- ${PLATFORM_LABEL[baseline.platform]}: ${baseline.engagementRate.toFixed(4)} (${baseline.source})`,
+        )
+      : ["(none)"]),
+    "</baselines>",
+    "",
+    "<feature_table>",
+    header,
+    ...rows,
+    "</feature_table>",
+    "",
+    "<prior_learnings>",
+    ...(input.priorLearnings.length > 0
+      ? input.priorLearnings.map(
+          (learning) =>
+            `- [${learning.metric} ${learning.direction}${learning.applied ? ", applied" : ""}] ${learning.takeaway}`,
+        )
+      : ["(none)"]),
+    "</prior_learnings>",
+  ];
+  return lines.join("\n");
+}

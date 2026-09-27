@@ -12,13 +12,15 @@ import {
   type Slide,
 } from "@enmo/shared";
 import { COPY_BANNED_SCAN_IGNORE } from "../../validators/copy";
+import { spreadHookSec } from "./hooks";
 import { createRng, hashOf, type Rng } from "./seed";
 import { capitalize, clip, hashtag, scrubBannedWords, sentence, titleCase } from "./text";
 
 /*
  * copywriter.write for MockLlm: on-brief, brand-named copy in the right shape for the post type,
- * scene timings built in tenths of a second so they are exactly contiguous, the hook landing by
- * targetHookSec (or within 3s) inside the first scene, and every banned word scrubbed out. A
+ * scene timings built in tenths of a second so they are exactly contiguous, the hook landing at
+ * targetHookSec (else at the post's place in the default spread) inside the first scene, and
+ * every banned word scrubbed out. A
  * revision is re-seeded by the feedback, prefixed "[rev] " and quotes the feedback it applied.
  */
 
@@ -135,10 +137,14 @@ function platformCaptions(
 const FIRST_SCENE_MIN_TENTHS =
   Math.max(...Object.values(PLATFORM_LIMITS).map((limits) => limits.videoMinSec)) * 10;
 
-/** Tenths of a second, so starts and durations add up exactly. */
-function script(c: CopyContext, targetHookSec: number | null): Script {
+/**
+ * Tenths of a second, so starts and durations add up exactly. The hook lands at the strategy's
+ * targetHookSec, or at the post's place in the default spread when there is no strategy.
+ */
+function script(c: CopyContext, post: CopywriterInput["post"]): Script {
   const hookTenths = Math.round(
-    Math.min(COPY_LIMITS.hookMaxSec, Math.max(0, targetHookSec ?? c.rng.pick([1, 1.5, 2]))) * 10,
+    Math.min(COPY_LIMITS.hookMaxSec, Math.max(0, post.targetHookSec ?? spreadHookSec(post.ref))) *
+      10,
   );
   const firstTenths = Math.max(FIRST_SCENE_MIN_TENTHS, hookTenths + 10);
   const middle = [
@@ -245,7 +251,7 @@ export function mockCopy(input: CopywriterInput): CopywriterOutput {
     cta: c.cta,
     altText: clip(`The ${c.focus} from ${c.brand}. ${c.angleLine}`, 250),
     platformCaptions: platformCaptions(input.post.platforms, full, c),
-    script: shape === "script" ? script(c, input.post.targetHookSec) : null,
+    script: shape === "script" ? script(c, input.post) : null,
     slides: shape === "slides" ? slides(c) : null,
     onScreenText:
       shape === "onScreenText"

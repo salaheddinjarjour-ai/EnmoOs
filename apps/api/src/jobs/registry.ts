@@ -1,12 +1,16 @@
 import { adaptRenderProcessor } from "./processors/adapt-render";
+import { analystClientProcessor } from "./processors/analyst-client";
 import { managerIntakeProcessor } from "./processors/manager-intake";
 import { managerPlanProcessor } from "./processors/manager-plan";
+import { metricsPullProcessor } from "./processors/metrics-pull";
 import { publishPollProcessor } from "./processors/publish-poll";
 import { publishRunProcessor } from "./processors/publish-run";
 import { publisherScheduleProcessor } from "./processors/publisher-schedule";
 import { renderPollProcessor } from "./processors/render-poll";
 import { renderSubmitProcessor } from "./processors/render-submit";
 import { taskRunProcessor } from "./processors/task-run";
+import { tickAnalystProcessor } from "./processors/tick-analyst";
+import { tickMetricsProcessor } from "./processors/tick-metrics";
 import { tickPruneProcessor } from "./processors/tick-prune";
 import { tickPublishProcessor } from "./processors/tick-publish";
 import { tickSweeperProcessor } from "./processors/tick-sweeper";
@@ -40,6 +44,7 @@ export const processors: ProcessorRegistry = {
     [JOB.visualRegenerate]: visualRegenerateProcessor,
     [JOB.variantReAdapt]: variantReAdaptProcessor,
     [JOB.publisherSchedule]: publisherScheduleProcessor,
+    [JOB.analystClient]: analystClientProcessor,
   },
   media: {
     [JOB.renderSubmit]: renderSubmitProcessor,
@@ -50,10 +55,13 @@ export const processors: ProcessorRegistry = {
   ops: {
     [JOB.publishRun]: publishRunProcessor,
     [JOB.publishPoll]: publishPollProcessor,
+    [JOB.metricsPull]: metricsPullProcessor,
     [JOB.tickSweeper]: tickSweeperProcessor,
     [JOB.tickPrune]: tickPruneProcessor,
     [JOB.tickPublish]: tickPublishProcessor,
     [JOB.tickTokens]: tickTokensProcessor,
+    [JOB.tickMetrics]: tickMetricsProcessor,
+    [JOB.tickAnalyst]: tickAnalystProcessor,
   },
 };
 

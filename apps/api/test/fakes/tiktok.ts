@@ -18,6 +18,7 @@ import type { EnvSource } from "../../src/config";
  *   - Content Posting API: POST /v2/post/publish/creator_info/query/ (`creator`), /video/init/,
  *     /content/init/ (`verifiedUrlPrefixes` for url_ownership_unverified), /status/fetch/
  *     (`statusPolls` PROCESSING answers before `outcome`)
+ *   - Display API: POST /v2/video/query/ (the metrics pull; `state.videoStats`)
  *   - `failNext`: any call answers a TikTok error (TIKTOK_ERRORS: token invalid, rate limit, …)
  * The posting and user APIs answer TikTok's envelope `{data, error: {code, message, log_id}}`, code
  * "ok" on success; the token endpoint answers flat, `{access_token, …}` or `{error,
@@ -191,8 +192,21 @@ export interface FakeTikTokState {
   revoked: Set<string>;
   /** In init order. */
   posts: Map<string, FakeTikTokPost>;
+  /**
+   * What /v2/video/query/ reports per public post id: a test scripts the counts; a published post
+   * nothing was scripted for reports zeros.
+   */
+  videoStats: Map<string, Partial<FakeTikTokVideoStats>>;
   /** Ids handed out so far. */
   counter: number;
+}
+
+/** A video's counts as /v2/video/query/ names them. */
+export interface FakeTikTokVideoStats {
+  view_count: number;
+  like_count: number;
+  comment_count: number;
+  share_count: number;
 }
 
 export interface FakeTikTok {
@@ -223,6 +237,7 @@ const PATHS = {
   videoInit: "/v2/post/publish/video/init/",
   contentInit: "/v2/post/publish/content/init/",
   statusFetch: "/v2/post/publish/status/fetch/",
+  videoQuery: "/v2/video/query/",
 } as const;
 
 /**
@@ -288,6 +303,7 @@ function initialState(): FakeTikTokState {
     refreshTokens: new Map(),
     revoked: new Set(),
     posts: new Map(),
+    videoStats: new Map(),
     counter: 0,
   };
 }
@@ -686,6 +702,43 @@ function statusFetch(world: World, request: FastifyRequest, reply: FastifyReply)
   return sendData(reply, { status: "PUBLISH_COMPLETE", publicaly_available_post_id: ids });
 }
 
+/* ─── Display API ───────────────────────────────────────────────────────────────────────────── */
+
+const VIDEO_STAT_FIELDS = ["view_count", "like_count", "comment_count", "share_count"] as const;
+
+/**
+ * POST /v2/video/query/?fields=id,view_count,… {filters: {video_ids}}: the requested fields of the
+ * creator's videos among `video_ids` (ids TikTok doesn't know are left out, as TikTok does).
+ *
+ * Phase 6 Step A skeleton for the metrics contract tests: Phase 6 unit U1 completes it (field
+ * validation, the id limit, cursor paging for account history).
+ */
+function videoQuery(world: World, request: FastifyRequest, reply: FastifyReply) {
+  if (!authenticate(world, request, reply, "video.list")) return reply;
+  const fields = (text(objectOf(request.query), "fields") ?? "").split(",").filter(Boolean);
+  if (fields.length === 0) return invalidParams(reply, "fields is required");
+  const ids = objectOf(objectOf(request.body).filters).video_ids;
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return invalidParams(reply, "filters.video_ids takes 1 to 20 video ids");
+  }
+  const published = new Set([...world.state.posts.values()].map((post) => post.postId));
+  const videos = ids
+    .filter((id): id is string => typeof id === "string")
+    .filter((id) => published.has(id) || world.state.videoStats.has(id))
+    .map((id) => {
+      const stats = world.state.videoStats.get(id) ?? {};
+      const video: Record<string, unknown> = {};
+      for (const field of fields) {
+        if (field === "id") video.id = int64(id);
+        else if ((VIDEO_STAT_FIELDS as readonly string[]).includes(field)) {
+          video[field] = stats[field as keyof FakeTikTokVideoStats] ?? 0;
+        }
+      }
+      return video;
+    });
+  return sendData(reply, { videos, cursor: 0, has_more: false });
+}
+
 /** The TikTok endpoints the fake serves. */
 function registerEndpoints(app: FastifyInstance, world: World): void {
   app.get(PATHS.authorize, (request, reply) => authorize(world, request, reply));
@@ -695,6 +748,7 @@ function registerEndpoints(app: FastifyInstance, world: World): void {
   app.post(PATHS.videoInit, (request, reply) => videoInit(world, request, reply));
   app.post(PATHS.contentInit, (request, reply) => contentInit(world, request, reply));
   app.post(PATHS.statusFetch, (request, reply) => statusFetch(world, request, reply));
+  app.post(PATHS.videoQuery, (request, reply) => videoQuery(world, request, reply));
 }
 
 export async function startFakeTikTok(): Promise<FakeTikTok> {

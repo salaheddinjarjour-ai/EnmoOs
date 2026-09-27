@@ -5,14 +5,18 @@ import {
   META_GRAPH_DEFAULT_BASE_URL,
   META_GRAPH_DEFAULT_VERSION,
   META_RUPLOAD_DEFAULT_BASE_URL,
+  MetaMetrics,
   MetaOAuthProvider,
   MetaPublisher,
   NoopAssembler,
   FfmpegAssembler,
+  SyntheticMetrics,
   TIKTOK_API_DEFAULT_BASE_URL,
   TIKTOK_AUTH_DEFAULT_BASE_URL,
+  TikTokMetrics,
   TikTokOAuthProvider,
   TikTokPublisher,
+  type MetricsProvider,
   type OAuthProvider,
   type Publisher,
   type Storage,
@@ -25,6 +29,7 @@ import {
   createDeps,
   metaConfigFrom,
   metaOAuthConfigFrom,
+  metricsConfigFrom,
   publisherConfigFrom,
   tiktokConfigFrom,
   type Deps,
@@ -177,5 +182,37 @@ describe("createDeps video assembly", () => {
   it("takes an assembler override for tests", () => {
     const assembler: VideoAssembler = new NoopAssembler();
     expect(track(depsFor({}, { videoAssembler: assembler })).videoAssembler).toBe(assembler);
+  });
+});
+
+describe("createDeps metrics providers", () => {
+  const LIVE_TARGET = { dryRun: false, hasAccount: true } as const;
+
+  it("simulates every dry-run job, account-less job and platform without an app", () => {
+    const deps = track(depsFor({ ...META_APP }));
+    expect(
+      deps.metricsProviders.for("INSTAGRAM", { dryRun: true, hasAccount: true }),
+    ).toBeInstanceOf(SyntheticMetrics);
+    expect(
+      deps.metricsProviders.for("FACEBOOK", { dryRun: false, hasAccount: false }),
+    ).toBeInstanceOf(SyntheticMetrics);
+    expect(deps.metricsProviders.for("TIKTOK", LIVE_TARGET)).toBeInstanceOf(SyntheticMetrics);
+  });
+
+  it("measures a live job through its platform's app, whatever PUBLISH_MODE says now", () => {
+    const deps = track(depsFor({ ...META_APP, ...TIKTOK_APP }));
+    expect(deps.metricsProviders.for("INSTAGRAM", LIVE_TARGET)).toBeInstanceOf(MetaMetrics);
+    expect(deps.metricsProviders.for("FACEBOOK", LIVE_TARGET)).toBeInstanceOf(MetaMetrics);
+    expect(deps.metricsProviders.for("TIKTOK", LIVE_TARGET)).toBeInstanceOf(TikTokMetrics);
+    expect(metricsConfigFrom(deps.config)).toEqual({
+      meta: metaConfigFrom(deps.config),
+      tiktok: tiktokConfigFrom(deps.config),
+    });
+  });
+
+  it("takes a picker override for tests", () => {
+    const provider = new SyntheticMetrics() as MetricsProvider;
+    const deps = track(depsFor({}, { metricsProviders: { for: () => provider } }));
+    expect(deps.metricsProviders.for("INSTAGRAM", LIVE_TARGET)).toBe(provider);
   });
 });

@@ -68,11 +68,14 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.taskGraphs.all),
       ];
     case "post.updated":
-      // The calendar's ghost slots show the planned post's status and hook.
+      // The calendar's ghost slots show the planned post's status and hook; the Command Center's
+      // kanban and growth tiles count posts by status (live, scored).
       return [
         { kind: "patchPost", post: event.payload },
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.calendar.all),
+        invalidate(queryKeys.dashboard.pipelines()),
+        invalidate(queryKeys.dashboard.growths()),
       ];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
@@ -83,11 +86,21 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.calendar.all),
       ];
     case "publish.updated":
-      // Cards read PostDto.publishing; the calendar places the job on its day.
-      return [invalidate(queryKeys.posts.all), invalidate(queryKeys.calendar.all)];
+      // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
+      // alert on the Command Center.
+      return [
+        invalidate(queryKeys.posts.all),
+        invalidate(queryKeys.calendar.all),
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
     case "approval.created":
     case "approval.resolved":
-      return [invalidate(queryKeys.approvals.all), invalidate(queryKeys.posts.all)];
+      // The growth tiles' approval pass rate counts resolved rounds.
+      return [
+        invalidate(queryKeys.approvals.all),
+        invalidate(queryKeys.posts.all),
+        invalidate(queryKeys.dashboard.growths()),
+      ];
     case "alert":
       return [
         { kind: "alert", alert: event.payload },
@@ -95,10 +108,14 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
           ? invalidate(queryKeys.budget)
           : invalidate(queryKeys.posts.all),
         invalidate(queryKeys.campaigns.all),
+        invalidate(queryKeys.dashboard.alertLists()),
       ];
     case "learning.created":
-      // The learnings feed arrives with the Phase 6 Command Center; nothing caches them yet.
-      return [];
+      // A new weekly report: the learnings feed, and the growth tiles' score series with it.
+      return [
+        invalidate(queryKeys.dashboard.learningLists()),
+        invalidate(queryKeys.dashboard.growths()),
+      ];
     case "budget.updated":
       return [{ kind: "setBudget", budget: event.payload }];
     case "resync":

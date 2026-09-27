@@ -1,12 +1,14 @@
 import type { z } from "zod";
 import {
   AdapterInput,
+  AnalystInput,
   CopywriterInput,
   DEFAULT_LLM_MODEL,
   ManagerIntakeInput,
   ManagerPlanInput,
   ManagerQaInput,
   PublisherInput,
+  StrategistInput,
   VisualDirectInput,
   VisualReviewInput,
   type Brief,
@@ -14,6 +16,7 @@ import {
 } from "@enmo/shared";
 import type { LlmClient, LlmRefusal, LlmRequest, LlmResponse, LlmStopReason } from "../types";
 import { adapterSubject, mockAdapt, mockAdaptWithBannedWord } from "./adapter";
+import { analystSubject, mockAnalysis } from "./analyst";
 import { mockCallOf, type MockCall } from "./call";
 import { mockCopy, mockCopyWithBannedWord } from "./copywriter";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
@@ -22,6 +25,7 @@ import { mockPlan } from "./plan";
 import { mockPublisherSchedule, publisherSubject } from "./publisher";
 import { mockQa, mockWeakQa } from "./qa";
 import { hashOf } from "./seed";
+import { mockStrategy, strategistSubject } from "./strategist";
 import {
   mockVisualDirect,
   mockVisualDirectWithBannedWord,
@@ -39,6 +43,7 @@ export {
   type MockFaultKind,
 } from "./faults";
 export { REVISION_PREFIX } from "./copywriter";
+export { MOCK_HOOK_SPREAD, spreadHookSec } from "./hooks";
 export type { MockCall } from "./call";
 
 /** Synthetic usage: one token per four characters. */
@@ -126,6 +131,14 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
   "PUBLISHER.schedule": fixture(PublisherInput, {
     subject: publisherSubject,
     build: mockPublisherSchedule,
+  }),
+  "STRATEGIST.plan": fixture(StrategistInput, {
+    subject: strategistSubject,
+    build: mockStrategy,
+  }),
+  "ANALYST.weekly": fixture(AnalystInput, {
+    subject: analystSubject,
+    build: mockAnalysis,
   }),
 };
 

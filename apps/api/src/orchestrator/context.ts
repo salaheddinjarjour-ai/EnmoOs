@@ -58,7 +58,11 @@ export function baseNodeId(nodeKey: string): string {
   return nodeKey.split(".")[0] ?? nodeKey;
 }
 
-/** The post as an agent sees it; `instructions` come from the task's plan node. */
+/**
+ * The post as an agent sees it; `instructions` come from the task's plan node. The angle, hook,
+ * pillar and hook timing are the Strategist's once its strategy node has run (strategy.ts stores
+ * them on the post), otherwise the plan's angle and pillar hint.
+ */
 export function postContextOf(post: Post, instructions: string | null): PostContext {
   return {
     ref: post.ref,
@@ -69,7 +73,7 @@ export function postContextOf(post: Post, instructions: string | null): PostCont
     angle: post.angle ?? "",
     hook: post.hook,
     pillar: post.pillar,
-    targetHookSec: null,
+    targetHookSec: post.targetHookSec,
     instructions,
   };
 }

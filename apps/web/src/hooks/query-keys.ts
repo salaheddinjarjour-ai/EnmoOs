@@ -3,6 +3,7 @@ import type {
   AssetListQuery,
   CalendarQuery,
   CampaignListQuery,
+  DashboardQuery,
   PostListQuery,
 } from "@enmo/shared";
 
@@ -78,5 +79,21 @@ export const queryKeys = {
   publishJobs: {
     all: ["publish-jobs"] as const,
     detail: (jobId: string) => ["publish-jobs", jobId] as const,
+  },
+  /**
+   * The Command Center (GET /dashboard/{pipeline,alerts,learnings,growth}?clientId), one query per
+   * client filter. Each read's second element is its root, which realtime events invalidate.
+   */
+  dashboard: {
+    all: ["dashboard"] as const,
+    pipelines: () => ["dashboard", "pipeline"] as const,
+    pipeline: (query: DashboardQuery = {}) => ["dashboard", "pipeline", query] as const,
+    alertLists: () => ["dashboard", "alerts"] as const,
+    alerts: (query: DashboardQuery = {}) => ["dashboard", "alerts", query] as const,
+    learningLists: () => ["dashboard", "learnings"] as const,
+    /** The client filter without the cursor: an infinite query pages through the feed. */
+    learnings: (query: DashboardQuery = {}) => ["dashboard", "learnings", query] as const,
+    growths: () => ["dashboard", "growth"] as const,
+    growth: (query: DashboardQuery = {}) => ["dashboard", "growth", query] as const,
   },
 };

@@ -315,6 +315,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - `clarifyCount Int`: enforces the one-question rule
   - `briefAt`: when the North Star clock starts
   - `briefLockedAt?`, `createdById`
+  - `pillars Json?`: the Strategist's content pillars (migration `0005_learning_loop`)
 - **ChatThread**: `campaignId @unique`.
 - **ChatMessage**:
   - `threadId`, `role`, `kind`, `agent AgentName?` (so agents can sign their messages), `userId?`
@@ -342,6 +343,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **Post**:
   - `campaignId`, `clientId`, `ref` ("p1"), `type`, `platforms[]`, `status`, `targetDate? @db.Date`
   - `pillar?`, `angle?`, `hook?`, `copy Json?` (the current CopywriterOutput)
+  - `hookType?`, `targetHookSec Float?`: the Strategist's hook plan, which the Copywriter input carries (`0005_learning_loop`)
   - `humanEditCount`, `revision`, `needsAttention`, `attentionReason?`, `qaNotes?`
   - timestamps: `approvedAt?`, `liveAt?`, `scoredAt?`
   - `@@unique([campaignId, ref])`; index on `[clientId, status]`
@@ -372,11 +374,12 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **SlotScore**: `clientId`, `platform`, `dayOfWeek` (0–6, client-local), `hourBucket` (0–7, 3-hour buckets), `meanScore`, `samples`. Unique on the first four.
 
 **Metrics and learning**
-- **PerformanceMetric**: `variantId`, `platform`, `capturedAt`, `ageHours`; views, reach, likes, comments, shares and saves (all nullable); `engagements`, `engagementRate?`, `source` (meta|tiktok|synthetic), `raw Json?`.
+- **PerformanceMetric**: `variantId`, `platform`, `capturedAt`, `ageHours`; views, reach, likes, comments, shares and saves (all nullable); `engagements`, `engagementRate?`, `source` (meta|tiktok|synthetic), `raw Json?`. `@@unique([variantId, ageHours])` (`0005_learning_loop`), so a capture is idempotent per checkpoint.
 - **AccountBaseline**: `clientId`, `platform`, `computedAt`, `windowDays`, `engagementRate`, `sampleSize`, `source` (platform_history|enmo_history|default_benchmark).
 - **AnalystReport**: `clientId`, `weekOf @db.Date`, `summary`, `strategistBrief`, `stats Json`, `agentRunId?`. `@@unique([clientId, weekOf])`.
 - **LearningLog**:
   - `clientId`, `reportId?`, `takeaway`, `recommendation`, `metric`
+  - `direction` (higher|lower|equals) and `threshold Float?` (null for categorical metrics) (`0005_learning_loop`)
   - `claimedLift`, `computedLift`, `confidence`, `evidencePostIds[]`, `appliesTo Json` (platforms[], postTypes[])
   - `applied` (default false), `appliedAt?`, `appliedInCampaignId?`
   - index on `[clientId, applied, createdAt]`
@@ -509,9 +512,9 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - Everything uses `prefix: BULLMQ_PREFIX`; tests use a unique prefix per file.
 
 **Queues and schedulers:**
-- `agents` (concurrency 4): manager.intake, manager.plan, task.run, visual.review, visual.regenerate, variant.readapt `{postId, reason}` (job id `readapt-<postId>-<change>`), publisher.schedule, analyst.client
+- `agents` (concurrency 4): manager.intake, manager.plan, task.run, visual.review, visual.regenerate, variant.readapt `{postId, reason}` (job id `readapt-<postId>-<change>`), publisher.schedule, analyst.client `{clientId, weekOf}` (`analyst-<clientId>-<weekOf>`)
 - `media` (4): render.submit, render.poll (re-enqueued with a 3–10s delay), adapt.render `{taskId|null, variantId, position, version}` (job id `adapt-<variantId>-<position>-v<version>`), video.assemble `{variantId, version}` (`video-<variantId>-v<version>`); BullMQ refuses `:` in custom ids, so every job id uses `-`
-- `ops` (2): publish.run, publish.poll, metrics.pull
+- `ops` (2): publish.run, publish.poll, metrics.pull `{variantId, ageHours}` (`metrics-<variantId>-<ageHours>`, plus a requeue token for a checkpoint whose capture failed for good)
 - Schedulers are registered with `upsertJobScheduler` on worker boot, and are off when `SCHEDULERS_ENABLED=false`, which tests call directly:
 
   | Scheduler | Frequency |
@@ -519,7 +522,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   | tick.publish | every 60s |
   | tick.metrics | hourly |
   | tick.tokens | hourly |
-  | tick.analyst | Mondays 06:00 UTC |
+  | tick.analyst | `ANALYST_CRON` (default `0 6 * * 1`: Mondays 06:00 UTC) |
   | tick.sweeper | every 5 min |
   | tick.prune | daily (RealtimeEvent rows older than 7 days, and Session rows past `expiresAt`) |
 
@@ -540,6 +543,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - enqueues `task.run` with `jobId = task:<id>:r<revision>`, which gives idempotency
 - **`task.run`**:
   - does nothing unless the task is QUEUED or RUNNING
+  - `strategy` (the campaign-wide STRATEGIST node, `orchestrator/strategy.ts`) runs first: its output is stored on the task, the pillars on `Campaign.pillars`, and each post's angle, hook, pillar, hookType and targetHookSec on the Post, where `postContextOf` hands them to every Copywriter input (and its revisions); the learnings it applied are marked in the same transaction
   - marks it RUNNING and updates the post status (write → DRAFTING, direct → VISUALIZING, adapt → ADAPTING, qa → QA)
   - builds the agent input from the database (brief, brand, post, upstream outputs, feedback) and calls `runAgent`
   - saves the output: `Post.copy`, shot Assets, or variants
@@ -729,12 +733,16 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - FB: reactions, comments and shares, plus insights
 - TikTok: `POST /v2/video/query/`
 - Dry-run: `SyntheticMetrics`, which is deterministic and has a known bias: hooks under 1.2s get about 3× the engagement rate, and the best time buckets get +20%.
+  - It also answers `accountHistory()` with the simulated account's organic rate, so a dry-run client's baseline is its platform history and stays put from week to week (scores stay comparable across weeks).
+  - `createMetricsProvider(platform, config, deps, {dryRun, hasAccount})` picks it whenever the job was a dry run or has no account or app credentials.
 
 **Scoring:**
 - engagements = likes + comments + shares + saves
 - engagement rate = engagements / reach, falling back to views and then followers
-- baseline = the average engagement rate over the trailing 90 days. The sources, in order of preference, are the platform's media history, ENMO's own history, then default benchmarks.
+- baseline = the average engagement rate over the trailing 90 days. The sources, in order of preference, are the platform's media history, ENMO's own history (from 5 scored variants), then default benchmarks (`shared/metrics.ts chooseBaseline`).
 - score = engagement rate / baseline, measured at 72h and re-scored at 168h. A post becomes SCORED once all its variants are scored. SlotScore is updated at the same time.
+
+**Wiring** (`apps/api/src/learning/*`): `metrics.ts` (tick.metrics, metrics.pull, `captureDueMetrics`), `baseline.ts` (`refreshBaseline`, `currentBaseline`, `refreshBaselines`), `scoring.ts` (`scoreVariant`, `rescoreClient`), `features.ts` (`buildFeatureTable`), `analyst.ts` (tick.analyst, analyst.client, `analyzeClient` behind `POST /clients/:id/analyze`). `deps.metricsProviders.for(platform, {dryRun, hasAccount})` picks each variant's MetricsProvider. Config: `METRICS_CAPTURE_AGES` (24,72,168; must include 72 and 168), `ANALYST_CRON`, `ANALYST_LOOKBACK_DAYS` (7), `BASELINE_WINDOW_DAYS` (90).
 
 **Weekly Analyst:**
 1. Pull any overdue metrics.
@@ -858,6 +866,7 @@ Env is loaded with `node --env-file-if-exists=.env`.
 - **Pipeline e2e** (`apps/api/test/e2e/phaseN.*`): `startHarness()` wires up the app plus in-process workers, MockLlm, MockProvider, a temporary LocalStorage, dry-run publishers and a FakeClock. Scheduler ticks are called directly, and `waitFor(predicate)` polls the database.
 - **Contract fakes:** small Fastify servers for Meta Graph, TikTok and Higgsfield. They run the **real** provider code and record the call sequence.
 - **Playwright 1.56.1** (`apps/web/e2e/phaseN.spec.ts`): `webServer` starts the API with tsx (embedded worker, mock LLM) and the web app with `next build && next start`.
+  - Browser-test hooks (`routes/e2e-hooks.ts`) exist only with `ENMO_E2E=1` outside production (the API then runs on an `OffsetClock`): `POST /e2e/ticks/publish {at?}`, `GET|POST /e2e/clock {offsetMs|advanceMs}` (moves the API clock the routes, embedded worker and ticks read, forward only), and `POST /e2e/ticks/{metrics,analyst}`, so a spec can move through weeks.
 
 ## I. Parallel-unit file ownership (Step B)
 - **Rule:** B-units never edit `schema.prisma`, `package.json` files, the lockfile, `packages/shared/src/index.ts`, `routes/index.ts`, `jobs/registry.ts`, `deps.ts` or the Sidebar. Step A creates stubs for all of those.
@@ -888,10 +897,11 @@ Env is loaded with `node --env-file-if-exists=.env`.
   - U4: web variant tabs and carousel, TikTok connect, capability badges, `e2e/phase5`
   - Step A keeps the seams: `orchestrator/variant-frames`, `approval-round`, `publishing/{payload,context,schedule}`, `feedback`, `run-task`, `sweeper`, `services/posts`, `jobs/{queues,registry}`, `deps`, `config`
 - **Phase 6:**
-  - U1: `providers/metrics/*`, `learning/{metrics,baseline,scoring}`, processors `metrics-pull` and `tick-metrics`
-  - U2: Analyst and Strategist agent files, `learning/features`, `orchestrator/strategy`, `analyst-client`, `tick-analyst`
-  - U3: `services/dashboard/*`, `routes/dashboard`
-  - U4: web command center, `e2e/phase6`
+  - U1: `providers/metrics/*` (not `types.ts`), `learning/{metrics,baseline,scoring}`, processors `metrics-pull` and `tick-metrics`, the fakes' metrics endpoints (`test/fakes/meta-graph/insights.ts`, the TikTok fake's `/v2/video/query/`), their tests
+  - U2: Analyst and Strategist agent files (not `llm/mock/{hooks,copywriter}`), `learning/{features,analyst}`, `orchestrator/strategy`, processors `analyst-client` and `tick-analyst`, `test/e2e/phase6.*`
+  - U3: `services/dashboard/*`, `routes/dashboard` (the four reads and `POST /clients/:id/analyze`, which calls U2's `analyzeClient`)
+  - U4: web command center (`components/{command,dashboard,kanban}/*`, new `hooks/useDashboard*`), `e2e/phase6.spec`
+  - Step A keeps the seams: `config`, `deps` (`metricsProviders`), `jobs/{queues,registry,schedulers}`, `orchestrator/{run-task,task-outcome,context}`, `routes/{index,e2e-hooks}`, `lib/clock`, the RBAC matrix, web `hooks/query-keys` and `lib/realtime-events` (dashboard keys and invalidations)
 
 ## J. Full pin table
 Pinned versions:

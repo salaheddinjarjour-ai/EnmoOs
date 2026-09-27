@@ -237,8 +237,16 @@ export interface FakeGraphState {
   photos: Map<string, FakePhoto>;
   posts: Map<string, FakePost>;
   videos: Map<string, FakeVideo>;
+  /**
+   * Insights a test scripts per media, post or video id (metric name → value), for
+   * GET /{id}/insights (meta-graph/insights.ts); an unscripted metric answers 0.
+   */
+  insights: Map<string, FakeInsights>;
   nextId: number;
 }
+
+/** Scripted insight values of one media, post or video, by Graph metric name. */
+export type FakeInsights = Readonly<Record<string, number>>;
 
 const PAGE_SCOPES = [...META_OAUTH_SCOPES];
 
@@ -282,6 +290,7 @@ export function initialState(): FakeGraphState {
     photos: new Map(),
     posts: new Map(),
     videos: new Map(),
+    insights: new Map(),
     nextId: 1,
   };
 }
