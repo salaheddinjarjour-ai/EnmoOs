@@ -20,10 +20,13 @@ function oneDecimalUnder10(value: number): string {
   return value < 10 ? value.toFixed(1).replace(/\.0$/, "") : String(Math.round(value));
 }
 
-/** 4.5 → "4.5 h", 36.2 → "36 h", 100 → "4.2 d"; null → "—". */
+const minutesOf = (hours: number) => Math.max(1, Math.round(hours * 60));
+
+/** 0.2 → "12 min", 4.5 → "4.5 h", 36.2 → "36 h", 100 → "4.2 d"; null → "—". */
 export function formatDuration(hours: number | null): string {
   if (hours === null) return EMPTY;
   if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} d`;
+  if (hours < 1) return `${minutesOf(hours)} min`;
   return `${oneDecimalUnder10(hours)} h`;
 }
 
@@ -31,6 +34,7 @@ export function formatDuration(hours: number | null): string {
 export function describeDuration(hours: number | null): string {
   if (hours === null) return "not measured yet";
   if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} days`;
+  if (hours < 1) return `${minutesOf(hours)} minutes`;
   return `${oneDecimalUnder10(hours)} hours`;
 }
 
@@ -114,6 +118,8 @@ const PADDING = { top: 16, right: 56, bottom: 28, left: 40 } as const;
 const MIN_Y_MAX = 1.5;
 const HEADROOM = 1.1;
 const MAX_TICKS = 5;
+/** More weeks than this and their dates would touch: the axis names every other one. */
+const MAX_WEEK_LABELS = 6;
 const TICK_STEPS = [0.25, 0.5, 1, 2, 5, 10, 20] as const;
 
 export interface ChartPoint {
@@ -122,6 +128,8 @@ export interface ChartPoint {
   x: number;
   /** Null for a week without scored variants: the line breaks there. */
   y: number | null;
+  /** Whether the x axis names this week: every other one when there are many, always the newest scored. */
+  labelled: boolean;
 }
 
 export interface ChartTick {
@@ -171,11 +179,16 @@ export function scoreChartModel(
       ? round1((plot.left + plot.right) / 2)
       : round1(plot.left + (index * (plot.right - plot.left)) / (weeks.length - 1));
 
+  const labelEvery = weeks.length > MAX_WEEK_LABELS ? 2 : 1;
+  // Counted back from the newest scored week, so the latest data point always has its date.
+  const anchor = weeks.findLastIndex((week) => week.meanScore !== null);
+  const labelFrom = anchor >= 0 ? anchor : weeks.length - 1;
   const points = weeks.map((week, index): ChartPoint => ({
     index,
     week,
     x: xOf(index),
     y: week.meanScore === null ? null : yOf(week.meanScore),
+    labelled: Math.abs(labelFrom - index) % labelEvery === 0,
   }));
 
   const segments: string[] = [];

@@ -10,7 +10,7 @@ import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
-import { RelativeTime } from "@/components/ui/time";
+import { formatDate, formatDateTime } from "@/components/ui/time";
 import { useAnalyzeClient, useLearnings } from "@/hooks/useDashboard";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
@@ -66,7 +66,10 @@ export function LearningsFeed({
         <h3 className="flex items-baseline gap-2.5 font-mono text-[10px] tracking-[0.16em] text-steel uppercase">
           Learnings
           {learnings.isSuccess ? (
-            <span className="text-[11px] tracking-normal tabular-nums">{items.length}</span>
+            <span className="text-[11px] tracking-normal tabular-nums">
+              {items.length}
+              {learnings.hasNextPage ? "+" : ""}
+            </span>
           ) : null}
         </h3>
         {client && canRun ? <RunAnalysisButton client={client} /> : null}
@@ -241,7 +244,15 @@ function AppliedState({ learning }: { learning: LearningDto }) {
           </Link>
         </>
       ) : null}
-      {learning.appliedAt ? <RelativeTime iso={learning.appliedAt} className="font-mono" /> : null}
+      {learning.appliedAt ? (
+        <time
+          dateTime={learning.appliedAt}
+          title={formatDateTime(learning.appliedAt)}
+          className="font-mono text-[11px]"
+        >
+          {formatDate(learning.appliedAt)}
+        </time>
+      ) : null}
     </span>
   );
 }

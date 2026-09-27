@@ -10,6 +10,7 @@ import {
   scoreChartModel,
   scoreSummary,
   type ChartPoint,
+  type ChartSize,
 } from "./growth-model";
 
 /*
@@ -88,18 +89,20 @@ export function ScoreChart({ weeks }: { weeks: readonly WeeklyScoreDto[] }) {
             </g>
           ))}
 
-          {model.points.map((point) => (
-            <text
-              key={point.week.weekOf}
-              x={point.x}
-              y={plot.bottom + 18}
-              textAnchor="middle"
-              fill={STEEL}
-              opacity={point.y === null ? 0.5 : 1}
-            >
-              {formatWeek(point.week.weekOf)}
-            </text>
-          ))}
+          {model.points
+            .filter((point) => point.labelled)
+            .map((point) => (
+              <text
+                key={point.week.weekOf}
+                x={point.x}
+                y={plot.bottom + 18}
+                textAnchor="middle"
+                fill={STEEL}
+                opacity={point.y === null ? 0.5 : 1}
+              >
+                {formatWeek(point.week.weekOf)}
+              </text>
+            ))}
 
           <line
             x1={plot.left}
@@ -165,7 +168,7 @@ export function ScoreChart({ weeks }: { weeks: readonly WeeklyScoreDto[] }) {
             </text>
           ) : null}
         </svg>
-        {activePoint ? <Readout point={activePoint} width={size.width} /> : null}
+        {activePoint ? <Readout point={activePoint} size={size} /> : null}
       </div>
 
       <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-steel">
@@ -173,42 +176,48 @@ export function ScoreChart({ weeks }: { weeks: readonly WeeklyScoreDto[] }) {
         <LegendKey dashed>Baseline: the account&apos;s ordinary post (1×)</LegendKey>
       </figcaption>
 
-      <table className="sr-only">
-        <caption>Weekly mean score against the baseline</caption>
-        <thead>
-          <tr>
-            <th scope="col">Week of</th>
-            <th scope="col">Mean score</th>
-            <th scope="col">Engagement rate</th>
-            <th scope="col">Baseline rate</th>
-            <th scope="col">Scored posts</th>
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={week.weekOf}>
-              <th scope="row">{week.weekOf}</th>
-              <td>{formatScore(week.meanScore)}</td>
-              <td>{formatRate(week.meanEngagementRate)}</td>
-              <td>{formatRate(week.baseline)}</td>
-              <td>{week.posts}</td>
+      {/* A table ignores the 1px box sr-only gives it and would widen the page: its wrapper clips it. */}
+      <div className="sr-only">
+        <table>
+          <caption>Weekly mean score against the baseline</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week of</th>
+              <th scope="col">Mean score</th>
+              <th scope="col">Engagement rate</th>
+              <th scope="col">Baseline rate</th>
+              <th scope="col">Scored posts</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {weeks.map((week) => (
+              <tr key={week.weekOf}>
+                <th scope="row">{week.weekOf}</th>
+                <td>{formatScore(week.meanScore)}</td>
+                <td>{formatRate(week.meanEngagementRate)}</td>
+                <td>{formatRate(week.baseline)}</td>
+                <td>{week.posts}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
 
-function Readout({ point, width }: { point: ChartPoint; width: number }) {
+function Readout({ point, size }: { point: ChartPoint; size: ChartSize }) {
   const { week } = point;
-  const fraction = point.x / width;
+  const fraction = point.x / size.width;
+  // Beside the crosshair, on the side away from the point, so the readout never hides the line.
+  const high = point.y !== null && point.y < size.height / 2;
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs shadow-[0_12px_32px_-16px_rgb(0_0_0/0.9)] backdrop-blur"
+      className="pointer-events-none absolute z-10 min-w-40 rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs shadow-[0_12px_32px_-16px_rgb(0_0_0/0.9)] backdrop-blur"
       style={{
         left: `${fraction * 100}%`,
+        ...(high ? { bottom: "2.5rem" } : { top: 0 }),
         transform: `translateX(${fraction > 0.6 ? "calc(-100% - 12px)" : "12px"})`,
       }}
     >

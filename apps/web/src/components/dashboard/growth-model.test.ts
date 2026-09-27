@@ -39,6 +39,9 @@ const EMPTY_GROWTH: GrowthDto = {
 describe("number formats", () => {
   it("reads durations in hours, and in days from three days on", () => {
     expect(formatDuration(null)).toBe("—");
+    expect(formatDuration(0.2)).toBe("12 min");
+    expect(formatDuration(0.001)).toBe("1 min");
+    expect(describeDuration(0.5)).toBe("30 minutes");
     expect(formatDuration(4.54)).toBe("4.5 h");
     expect(formatDuration(6)).toBe("6 h");
     expect(formatDuration(36.4)).toBe("36 h");
@@ -121,6 +124,21 @@ describe("scoreChartModel", () => {
     expect(nearestPoint(model, 0)?.index).toBe(0);
     expect(nearestPoint(model, 200)?.index).toBe(2);
     expect(nearestPoint(model, 1000)?.index).toBe(4);
+  });
+
+  it("names every other week on a crowded axis, always the newest", () => {
+    expect(model.points.every((point) => point.labelled)).toBe(true);
+    const twelve = Array.from({ length: 12 }, (_, index) =>
+      week(`2027-01-${String(index + 1).padStart(2, "0")}`, index > 8 ? 1.5 : null),
+    );
+    const labelled = scoreChartModel(twelve).points.filter((point) => point.labelled);
+    expect(labelled.map((point) => point.index)).toEqual([1, 3, 5, 7, 9, 11]);
+    const latestScored = [...twelve.slice(0, 11), week("2027-01-12", null)];
+    expect(
+      scoreChartModel(latestScored)
+        .points.filter((point) => point.labelled)
+        .map((point) => point.index),
+    ).toEqual([0, 2, 4, 6, 8, 10]);
   });
 
   it("centres a lone week", () => {
