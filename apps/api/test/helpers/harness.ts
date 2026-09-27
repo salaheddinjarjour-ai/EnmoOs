@@ -13,7 +13,7 @@ import {
 } from "@enmo/shared";
 import { buildApp } from "../../src/app";
 import type { Config, EnvSource } from "../../src/config";
-import { createDeps, type Deps } from "../../src/deps";
+import { createDeps, type Deps, type MetricsProviders } from "../../src/deps";
 import { JOB_QUEUE, QUEUE_NAMES, type TickJobName } from "../../src/jobs/queues";
 import { processorFor, processors } from "../../src/jobs/registry";
 import { startWorkers, type WorkerRuntime } from "../../src/jobs/runtime";
@@ -67,6 +67,11 @@ export interface HarnessOptions extends PublishingOptions {
   videoAssembler?: VideoAssembler;
   /** deps.fetch: what the providers call and renders download through (e.g. a fake Higgsfield). */
   fetch?: typeof globalThis.fetch;
+  /**
+   * Replaces how each published variant's MetricsProvider is picked (SyntheticMetrics for dry
+   * runs otherwise), e.g. a spy or a provider with scripted numbers.
+   */
+  metricsProviders?: MetricsProviders;
   /** PIPELINE_ACTIONS for this harness (the config default otherwise); `env` may also set it. */
   pipeline?: readonly PipelineAction[];
   /** Start the in-process queue workers (default true). */
@@ -168,6 +173,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
       ...(options.storage ? { storage: options.storage } : {}),
       ...(options.videoAssembler ? { videoAssembler: options.videoAssembler } : {}),
       ...(options.fetch ? { fetch: options.fetch } : {}),
+      ...(options.metricsProviders ? { metricsProviders: options.metricsProviders } : {}),
       ...publishingOverrides(options),
     });
   } catch (error) {

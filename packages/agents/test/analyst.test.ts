@@ -32,11 +32,14 @@ const wobble = (i: number) => 1 + ((i * 37) % 11) / 100 - 0.05;
  * A week of 12 posts scored the way SyntheticMetrics would: hooks under 1.2s earn 3×, everything
  * else the account's ordinary rate. Hook timings follow the MockLlm default spread.
  */
-function weekOfRows(hookFor: (ref: string) => number = spreadHookSec): AnalystPost[] {
+function weekOfRows(
+  hookFor: (ref: string) => number = spreadHookSec,
+  rotation: readonly PostType[] = ROTATION,
+): AnalystPost[] {
   const rows: AnalystPost[] = [];
   for (let i = 0; i < 12; i++) {
     const ref = `p${i + 1}`;
-    const type = ROTATION[i % ROTATION.length]!;
+    const type = rotation[i % rotation.length]!;
     const platforms: Platform[] =
       type === "TIKTOK" ? ["TIKTOK"] : ["INSTAGRAM", "FACEBOOK", "TIKTOK"];
     const hookSec = COPY_SHAPE_BY_POST_TYPE[type] === "script" ? hookFor(ref) : null;
@@ -131,6 +134,39 @@ describe("ANALYST.weekly", () => {
       `Hooks landing under 1.2s scored ${computed.toFixed(1)}× the rest.`,
     );
     expect(output.strategistBrief).toContain(first!.recommendation);
+  });
+
+  it("scopes a hook-timing learning to every video the week timed, not only its evidence", async () => {
+    // Only reels land their hook early this week (p2, p5, p7, p10, p12), yet TikTok videos were
+    // timed too: the learning is about hook timing, so it holds for them as well.
+    const rotation: PostType[] = ["REEL", "REEL", "TIKTOK", "REEL", "REEL", "CAROUSEL"];
+    const input = analystInput({ posts: weekOfRows(spreadHookSec, rotation) });
+    const fast = input.posts.filter((row) => row.hookSec !== null && row.hookSec < 1.2);
+    expect(new Set(fast.map((row) => row.type))).toEqual(new Set(["REEL"]));
+
+    const [first] = (await analyse(input)).learnings;
+    expect(first).toMatchObject({
+      metric: "hook_sec",
+      direction: "lower",
+      threshold: 1.2,
+      appliesTo: { platforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"], postTypes: ["REEL", "TIKTOK"] },
+    });
+  });
+
+  it("scopes a post-type learning to that type where it ran", async () => {
+    // Every video is fast, so hook timing no longer splits anything; reels still beat the rest.
+    const input = analystInput({ posts: weekOfRows(() => 1) });
+    const output = await analyse(input);
+    expect(output.learnings.some((learning) => learning.metric === "hook_sec")).toBe(false);
+    const reels = output.learnings.find(
+      (learning) =>
+        learning.metric === "post_type" &&
+        input.posts.find((row) => row.postId === learning.evidencePostIds[0])?.type === "REEL",
+    );
+    expect(reels?.appliesTo).toEqual({
+      platforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
+      postTypes: ["REEL"],
+    });
   });
 
   it("doesn't repeat what earlier reports said", async () => {

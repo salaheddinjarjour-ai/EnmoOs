@@ -2,6 +2,8 @@ import {
   ANALYST_LIMITS,
   HOOK_TYPE_LABEL,
   PLATFORM_LABEL,
+  Platform,
+  PostType,
   SLOT_RULES,
   computeLift,
   learningMetricValue,
@@ -13,10 +15,9 @@ import {
   type AnalystPost,
   type Confidence,
   type HookType,
+  type LearningAppliesTo,
   type LearningCondition,
   type LearningMetric,
-  type Platform,
-  type PostType,
 } from "@enmo/shared";
 import { joinList } from "./text";
 
@@ -26,7 +27,8 @@ import { joinList } from "./text";
  * time bucket, caption length, hashtags, scenes), measures each split's lift exactly as the code
  * will recompute it (computeLift over the same evidence), and reports the strongest split per
  * metric, strongest first, skipping what earlier reports already said. On SyntheticMetrics data
- * the hook-timing split under 1.2s comes out on top, as it should.
+ * the hook-timing split under 1.2s comes out on top, as it should, and it holds for every video
+ * type and platform the week measured a hook on, not only the ones its evidence happened to be.
  */
 
 /** Round thresholds a hook-timing learning may name, in seconds. */
@@ -198,11 +200,35 @@ function confidenceOf(lift: number, evidencePosts: number): Confidence {
   return "LOW";
 }
 
-function toLearning(split: Split, rows: readonly AnalystPost[]): AnalystLearning {
+/**
+ * Where a split holds. A post type's finding is about that type where it ran; a time bucket's about
+ * the platforms it was seen on, for any type; any other feature's about every post that has it
+ * (hook timing and scenes are a video's), since the split compared exactly those posts.
+ */
+function scopeOf(split: Split, rows: readonly AnalystPost[]): LearningAppliesTo {
   const evidence = new Set(split.evidencePostIds);
-  const evidenceRows = rows.filter((row) => evidence.has(row.postId));
-  const platforms = [...new Set(evidenceRows.map((row) => row.platform))] as Platform[];
-  const postTypes = [...new Set(evidenceRows.map((row) => row.type))] as PostType[];
+  const evidencePlatforms = new Set(
+    rows.filter((row) => evidence.has(row.postId)).map((row) => row.platform),
+  );
+  const scoped = rows.filter((row) => {
+    switch (split.metric) {
+      case "post_type":
+        return evidence.has(row.postId);
+      case "time_bucket":
+        return evidencePlatforms.has(row.platform);
+      default:
+        return learningMetricValue(row, split.metric) !== null;
+    }
+  });
+  return {
+    platforms: Platform.options.filter((platform) =>
+      scoped.some((row) => row.platform === platform),
+    ),
+    postTypes: PostType.options.filter((type) => scoped.some((row) => row.type === type)),
+  };
+}
+
+function toLearning(split: Split, rows: readonly AnalystPost[]): AnalystLearning {
   const { takeaway, recommendation } = describe(split, split.lift.toFixed(1));
   return {
     takeaway,
@@ -211,7 +237,7 @@ function toLearning(split: Split, rows: readonly AnalystPost[]): AnalystLearning
     threshold: split.threshold,
     claimedLift: round2(split.lift),
     evidencePostIds: split.evidencePostIds,
-    appliesTo: { platforms, postTypes },
+    appliesTo: scopeOf(split, rows),
     recommendation,
     confidence: confidenceOf(split.lift, split.evidencePostIds.length),
   };

@@ -12,6 +12,7 @@ import {
 } from "@enmo/shared";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_PIPELINE_ACTIONS } from "../../src/config";
 import { FakeClock } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { takeParams } from "../../src/orchestrator/takes";
@@ -41,9 +42,9 @@ import {
 
 /*
  * Phase 5 exit check (d), "the provider swap is one file" (DESIGN "Phase 5", §F): the whole
- * default pipeline (write → direct → adapt → qa) with VISUAL_PROVIDER=higgsfield, the real
- * HiggsfieldProvider against the fake Higgsfield server (test/fakes/higgsfield.ts), nothing else
- * changed:
+ * default pipeline (strategy → write → direct → adapt → qa) with VISUAL_PROVIDER=higgsfield, the
+ * real HiggsfieldProvider against the fake Higgsfield server (test/fakes/higgsfield.ts), nothing
+ * else changed:
  *   - every master is rendered by Higgsfield with the model input its shot asks for (prompt with
  *     the brand's keywords, negative prompt, 9:16, seed, a clip's whole seconds on the video
  *     model), downloaded from Higgsfield's CDN into our Storage and reviewed;
@@ -244,7 +245,7 @@ async function expectVariantsFromMasters(
 describe("phase5 on Higgsfield: VISUAL_PROVIDER=higgsfield against the fake server", () => {
   it("(d) renders every master on Higgsfield, cuts the three platforms' variants from them and publishes", async () => {
     const h = await start();
-    expect(h.deps.config.PIPELINE_ACTIONS).toEqual(["write", "direct", "adapt", "qa"]);
+    expect(h.deps.config.PIPELINE_ACTIONS).toEqual(DEFAULT_PIPELINE_ACTIONS);
     // The swap is the env alone: createVisualProvider built the Higgsfield provider.
     expect(h.deps.visual).toBeInstanceOf(HiggsfieldProvider);
     expect(h.deps.visual.capabilities()).toEqual({ image: true, video: true, maxVideoSec: 10 });

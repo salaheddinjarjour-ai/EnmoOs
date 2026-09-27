@@ -17,7 +17,7 @@ import { ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const ANALYST_PROMPT_VERSION = "analyst.weekly.v1";
+export const ANALYST_PROMPT_VERSION = "analyst.weekly.v2";
 
 export const ANALYST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -33,7 +33,7 @@ One row per scored variant (a post on one platform): its type, platform, client-
   - direction and threshold: for a numeric metric, "lower" (below the threshold), "higher" (at or above it) or "equals" (exactly it; for time_bucket the bucket number), with the threshold as a number (e.g. hook_sec lower 1.2). For a categorical metric, "equals" with threshold null, and every evidence post shares that category.
   - evidencePostIds: the postId of EVERY post in the table that matches the finding (at least ${ANALYST_LIMITS.evidenceMin} distinct posts), and only those. The code recomputes the lift as the evidence rows' mean score ÷ the mean score of every other row, and rejects evidence that doesn't match the stated direction and threshold.
   - claimedLift: that ratio as you read it from the table.
-  - appliesTo: the platforms and post types the finding holds for; include every type among the evidence posts.
+  - appliesTo: the platforms and post types the finding holds for; include every type among the evidence posts. A finding about a feature only some posts have (hook timing and scenes belong to videos) holds for every type and platform that has it, not just the ones the evidence happened to be; a finding about a post type holds for that type; a time bucket's for the platforms it was seen on.
   - takeaway: one line the team reads, with the number (e.g. "Hooks under 1.2s scored 3.1× the rest").
   - recommendation: what the Strategist should do about it, concretely.
   - confidence: HIGH only for a large lift over several posts on more than one day; LOW for a handful of posts.

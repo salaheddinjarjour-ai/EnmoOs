@@ -490,7 +490,8 @@ native format, and TikTok publishes through its Content Posting API.
 apps/
   api/          @enmo/api     Fastify API + BullMQ worker (tsup bundle: server, worker, create-admin)
     src/        config.ts (all env), app.ts, deps.ts, plugins/, routes/, services/, orchestrator/,
-                jobs/ (queues, processors, schedulers), realtime/ (publisher, SSE hub), lib/
+                jobs/ (queues, processors, schedulers), publishing/, learning/ (metrics, baselines,
+                scoring, the Analyst's feature table), realtime/ (publisher, SSE hub), lib/
     test/       integration (real Postgres + Redis, app.inject), e2e (pipeline harness), helpers
   web/          @enmo/web     Next.js 16 → Cloudflare Workers via @opennextjs/cloudflare
     src/        app/ (routes), components/, hooks/ (TanStack Query), lib/ (api client, auth)
@@ -500,7 +501,7 @@ packages/
   shared/       @enmo/shared  zod enums + DTOs, RBAC matrix, approval-chain walk, status maps (no Node deps)
   db/           @enmo/db      Prisma 7 schema + migrations, createPrisma(), seed, test helpers
   agents/       @enmo/agents  agent runner, Anthropic + MockLlm clients, prompts, definitions, validators
-  providers/    @enmo/providers  visual providers (mock, Higgsfield), storage (local / R2), imaging; publishers, OAuth, metrics later
+  providers/    @enmo/providers  visual providers (mock, Higgsfield), storage (local / R2), imaging; publishers, OAuth, metrics (Meta, TikTok, Synthetic)
 scripts/
   services.sh   local Postgres :54329 + Redis :63799 (up | down | status | env | createdb <name>)
   smoke-api.mjs boots the built API and checks /healthz, /readyz and a clean shutdown

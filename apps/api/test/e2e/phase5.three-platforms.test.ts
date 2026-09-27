@@ -17,6 +17,7 @@ import {
 } from "@enmo/shared";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_PIPELINE_ACTIONS } from "../../src/config";
 import { FakeClock } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { takeParams } from "../../src/orchestrator/takes";
@@ -41,7 +42,8 @@ import {
 /*
  * Phase 5 exit test "one brief → three platforms, in native formats" (DESIGN "Phase 5",
  * phase5.three-platforms), on the harness with MockLlm, MockProvider, LocalStorage, the
- * NoopAssembler and dry-run publishers, on the default pipeline write → direct → adapt → qa:
+ * NoopAssembler and dry-run publishers, on the default pipeline (strategy, then write → direct →
+ * adapt → qa per post):
  *   (a) every post of one brief for Instagram, Facebook and TikTok reaches approval with one
  *       variant per platform that takes its type, in that platform's native format (variantFormat):
  *       every frame a READY JPEG of exactly FORMAT_PIXELS[format] served from /files, cut from the
@@ -65,7 +67,7 @@ afterEach(async () => {
 
 async function start(): Promise<Harness> {
   harness = await startHarness({ clock: new FakeClock(NOW) });
-  expect(harness.deps.config.PIPELINE_ACTIONS).toEqual(["write", "direct", "adapt", "qa"]);
+  expect(harness.deps.config.PIPELINE_ACTIONS).toEqual(DEFAULT_PIPELINE_ACTIONS);
   return harness;
 }
 
