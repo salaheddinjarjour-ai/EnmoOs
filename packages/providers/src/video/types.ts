@@ -3,9 +3,10 @@ import type { AssetKind, FrameOverlay, VideoAssemblerName, VisualStyleTokens } f
 /*
  * Video assembly (DESIGN §F "Adapter formats"): a video variant's scene clips become one 9:16
  * video. FfmpegAssembler (FFMPEG_PATH set) joins the clips in scene order, trims each to its scene,
- * scales to 1080×1920 and burns the overlays in with the brand fonts. NoopAssembler, the default
- * (no ffmpeg on the host), keeps the first clip and leaves the overlays as metadata that the web
- * preview draws with CSS.
+ * scales to 1080×1920 and burns the overlays in with the brand fonts. RemotionAssembler
+ * (VIDEO_ASSEMBLER=remotion) renders them as @enmo/motion's EnmoReel: the same scenes and timing,
+ * with transitions, animated overlays and an end card. NoopAssembler, the default without ffmpeg,
+ * keeps the first clip and leaves the overlays as metadata that the web preview draws with CSS.
  */
 
 /** One scene's footage. */
@@ -44,6 +45,8 @@ export interface VideoAssembleRequest {
   /** The client's typography tokens for burned-in overlays (headline: display, else body). */
   fonts: VisualStyleTokens["typography"];
   palette: VisualStyleTokens["palette"];
+  /** The client's name, for an assembler that closes the video on it (RemotionAssembler). */
+  brandName?: string | null;
 }
 
 export interface VideoAssembleResult {

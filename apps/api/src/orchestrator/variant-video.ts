@@ -26,8 +26,9 @@ import { assembledFromFrames, sceneClipSeconds, videoMatchesFrames } from "./var
 
 /*
  * video.assemble (DESIGN §F "Adapter formats"): a video variant's (REEL, TIKTOK) scene clips joined
- * into one 9:16 video by deps.videoAssembler (ffmpeg when FFMPEG_PATH is set, else the Noop
- * assembler's first clip with the overlays left as metadata).
+ * into one 9:16 video by deps.videoAssembler (VIDEO_ASSEMBLER: ffmpeg when FFMPEG_PATH is set, else
+ * the Noop assembler's first clip with the overlays left as metadata; or Remotion's animated reel,
+ * which closes on the client's name).
  *
  * The variant's current frames, in reading order, name the clips: each frame's parentAssetId is
  * its scene's master take (kind, storageKey or url, mimeType, poster, its rendered length), held
@@ -60,7 +61,7 @@ type VideoVariant = Prisma.PostVariantGetPayload<{
         type: true;
         copy: true;
         clientId: true;
-        client: { select: { visualStyle: true } };
+        client: { select: { name: true; visualStyle: true } };
         campaign: { select: { status: true } };
       };
     };
@@ -90,7 +91,7 @@ async function loadSubject(deps: Deps, job: VideoAssembleJob): Promise<Subject |
           type: true,
           copy: true,
           clientId: true,
-          client: { select: { visualStyle: true } },
+          client: { select: { name: true, visualStyle: true } },
           campaign: { select: { status: true } },
         },
       },
@@ -173,6 +174,7 @@ async function assemblyRequest(
     outKey: variantVideoKey(post.clientId, variant.id, version),
     fonts: style.typography,
     palette: style.palette,
+    brandName: post.client.name,
   };
 }
 

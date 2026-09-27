@@ -220,6 +220,7 @@ function DrawerBody({
                 <VariantTabs
                   post={post}
                   visualStyle={client.data?.visualStyle}
+                  clientName={client.data?.name}
                   timeZone={client.data?.timezone ?? viewerTimeZone()}
                   initialPlatform={initialPlatform}
                 />

@@ -10,12 +10,21 @@ import {
   type VariantFrameDto,
   type VisualStyleTokens,
 } from "@enmo/shared";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import {
+  Component,
+  useCallback,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { cx } from "@/components/ui/cx";
 import { isRendering, stillUrlOf } from "@/components/vault/media";
 import { VideoBadge } from "@/components/vault/TakeBadges";
 import { TakeImage } from "@/components/vault/TakeFrame";
 import { CarouselViewer } from "./CarouselViewer";
+import { reelRequestOf } from "./reel";
 import {
   frameName,
   hexAlpha,
@@ -34,12 +43,18 @@ import {
 /*
  * One platform's cut of a post, framed at that platform's native aspect ratio (FORMAT_PIXELS:
  * 4:5, 1:1 or 9:16) so the shape on screen is the shape that goes out. Photo variants show the
- * Adapter's frames, a carousel through CarouselViewer. A video variant plays its assembled video;
- * until there is one, or when the noop assembler kept only the first clip, it shows that clip (or
- * its poster) with the frame's overlay drawn by CSS inside the same safe area the renderer uses.
- * Without frames it shows the master the variant publishes from. `thumb` is the card's small cut:
- * the first frame only, decorative (its button names it).
+ * Adapter's frames, a carousel through CarouselViewer. A video variant plays its assembled video
+ * once one has the overlays burned in. Until then, or when the noop assembler kept only the first
+ * clip, it plays the reel live: @enmo/motion's EnmoReel in Remotion's Player (ReelPlayer, loaded
+ * on demand), every scene with its overlay, as the Remotion engine renders it. While the Player
+ * loads, or if it can't, it shows the first clip (or its poster) with the frame's overlay drawn by
+ * CSS inside the same safe area the renderer uses. Without frames it shows the master the variant
+ * publishes from. `thumb` is the card's small cut: the first frame only, decorative (its button
+ * names it).
  */
+
+/** Remotion's Player and the composition: client-only, in their own chunk. */
+const ReelPlayer = dynamic(() => import("./ReelPlayer"), { ssr: false });
 
 export type VariantPreviewSize = "full" | "thumb";
 
@@ -73,12 +88,15 @@ export function VariantPreview({
   tab,
   post,
   visualStyle,
+  clientName,
   size = "full",
   className,
 }: {
   tab: VariantTab;
   post: PreviewPost;
   visualStyle?: VisualStyleTokens | null;
+  /** The client's name, which closes a reel's live preview. */
+  clientName?: string | null;
   size?: VariantPreviewSize;
   className?: string;
 }) {
@@ -121,7 +139,14 @@ export function VariantPreview({
 
   return (
     <div style={style} className={box}>
-      <StageContent tab={tab} stage={stage} pixels={pixels} visualStyle={visualStyle} size={size} />
+      <StageContent
+        tab={tab}
+        stage={stage}
+        pixels={pixels}
+        visualStyle={visualStyle}
+        size={size}
+        reel={{ masters: post.currentAssets, scenes, clientName: clientName ?? null }}
+      />
     </div>
   );
 }
@@ -151,18 +176,27 @@ function frameAlt(tab: VariantTab, frame: VariantFrameDto, index: number, count:
   return frame.overlay ? `${name}: “${frame.overlay.text}”` : name;
 }
 
+/** What a video's live preview is made from, besides the variant itself. */
+interface ReelSource {
+  masters: PreviewPost["currentAssets"];
+  scenes: SceneTiming[] | null;
+  clientName: string | null;
+}
+
 function StageContent({
   tab,
   stage,
   pixels,
   visualStyle,
   size,
+  reel,
 }: {
   tab: VariantTab;
   stage: Exclude<VariantStage, { mode: "unsupported" }>;
   pixels: PixelSize;
   visualStyle?: VisualStyleTokens | null;
   size: VariantPreviewSize;
+  reel: ReelSource;
 }) {
   const full = size === "full";
   switch (stage.mode) {
@@ -183,7 +217,15 @@ function StageContent({
       const first = tab.variant?.frames[0];
       // A thumbnail shows the first scene's frame, its overlay already set on it.
       if (!full && first) return <FrameImage frame={first} alt="" labelled={false} eager />;
-      return <VideoView tab={tab} video={stage.video} pixels={pixels} visualStyle={visualStyle} />;
+      return (
+        <VideoView
+          tab={tab}
+          video={stage.video}
+          pixels={pixels}
+          visualStyle={visualStyle}
+          reel={reel}
+        />
+      );
     }
     case "master": {
       const still = stillUrlOf(stage.take)!;
@@ -267,20 +309,109 @@ function FrameImage({
   return <TakeImage src={frame.url} alt={alt} eager={eager} />;
 }
 
+type PlayerState = "loading" | "ready" | "failed";
+
 function VideoView({
   tab,
   video,
   pixels,
   visualStyle,
+  reel,
 }: {
   tab: VariantTab;
+  video: VideoStage;
+  pixels: PixelSize;
+  visualStyle?: VisualStyleTokens | null;
+  reel: ReelSource;
+}) {
+  const name = `${tabName(tab)} video`;
+  const variant = tab.variant;
+  // A video with the overlays burned in is what goes out: it plays as it is.
+  const burned = variant?.video?.overlaysBurned === true;
+  const { masters, scenes, clientName } = reel;
+  const request = useMemo(
+    () =>
+      variant && !burned ? reelRequestOf(variant, masters, scenes, visualStyle, clientName) : null,
+    [variant, burned, masters, scenes, visualStyle, clientName],
+  );
+  const [player, setPlayer] = useState<PlayerState>("loading");
+  const onReady = useCallback(() => setPlayer("ready"), []);
+  const onError = useCallback(() => setPlayer("failed"), []);
+  const live = request !== null && player !== "failed";
+
+  return (
+    <>
+      {live && player === "ready" ? null : (
+        <CssVideo name={name} video={video} pixels={pixels} visualStyle={visualStyle} />
+      )}
+      {live ? (
+        <ReelBoundary onError={onError}>
+          <ReelPlayer
+            request={request}
+            label={`${name}, motion preview`}
+            onReady={onReady}
+            onError={onError}
+          />
+        </ReelBoundary>
+      ) : null}
+      <span className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1.5">
+        {video.assembler === "noop" ? (
+          <StageChip
+            title={
+              live
+                ? "Without a video engine on the API the video goes out as its first scene's clip; this preview plays every scene as the Remotion engine renders them"
+                : "Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in"
+            }
+          >
+            First clip only
+          </StageChip>
+        ) : video.assembler === null ? (
+          <StageChip title="The scenes are joined into one video once every frame is cut">
+            Assembling
+          </StageChip>
+        ) : (
+          <span />
+        )}
+        {video.durationSec ? <VideoBadge durationSec={video.durationSec} onMedia /> : null}
+      </span>
+    </>
+  );
+}
+
+/** Puts the CSS preview back when the Player's chunk or the composition fails to load. */
+class ReelBoundary extends Component<
+  { onError: (error: Error) => void; children: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error): void {
+    this.props.onError(error);
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** The video (or its still) with the overlay of the scene playing drawn over it by CSS. */
+function CssVideo({
+  name,
+  video,
+  pixels,
+  visualStyle,
+}: {
+  name: string;
   video: VideoStage;
   pixels: PixelSize;
   visualStyle?: VisualStyleTokens | null;
 }) {
   const [seconds, setSeconds] = useState(0);
   const overlay = overlayAt(video.overlays, seconds);
-  const name = `${tabName(tab)} video`;
   const { source } = video;
 
   return (
@@ -299,7 +430,7 @@ function VideoView({
       ) : source.kind === "still" ? (
         <TakeImage
           src={source.url}
-          alt={`${name}, ${video.assembler === "ffmpeg" ? "poster" : "first clip"}`}
+          alt={`${name}, ${video.assembler === null || video.assembler === "noop" ? "first clip" : "poster"}`}
           eager
         />
       ) : (
@@ -308,20 +439,6 @@ function VideoView({
       {overlay ? (
         <OverlayText overlay={overlay.overlay} pixels={pixels} visualStyle={visualStyle} />
       ) : null}
-      <span className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1.5">
-        {video.assembler === "noop" ? (
-          <StageChip title="Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in">
-            First clip only
-          </StageChip>
-        ) : video.assembler === null ? (
-          <StageChip title="The scenes are joined into one video once every frame is cut">
-            Assembling
-          </StageChip>
-        ) : (
-          <span />
-        )}
-        {video.durationSec ? <VideoBadge durationSec={video.durationSec} onMedia /> : null}
-      </span>
     </>
   );
 }

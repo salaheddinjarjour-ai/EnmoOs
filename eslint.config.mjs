@@ -23,6 +23,7 @@ export default defineConfig(
     "**/.open-next/",
     "**/.turbo/",
     "**/.wrangler/",
+    "packages/motion/build/",
     "**/src/generated/",
     "**/coverage/",
     "**/playwright-report/",

@@ -390,6 +390,41 @@ describe("preparePayload with the Adapter's frames", () => {
       });
     });
 
+    it("publishes a Remotion reel of every scene as an MP4, even when every take is a still", () => {
+      const still = take({ kind: "IMAGE", sceneIndex: 0, mimeType: "image/png" });
+      const prepared = preparePayload({
+        ...reel,
+        takes: [still, second],
+        frames: [still, second].map((clip, position) => frame(clip, position)),
+        video: {
+          ...noop,
+          assembler: "remotion",
+          storageKey: "clients/c1/videos/variant_1-v1.mp4",
+          url: "https://files.enmo.test/clients/c1/videos/variant_1-v1.mp4",
+          posterUrl: "https://files.enmo.test/clients/c1/videos/variant_1-v1-poster.jpg",
+          durationSec: 16.5,
+          overlaysBurned: true,
+          clipAssetIds: [still.id, second.id],
+          clipDurationsSec: [4, 11],
+        },
+      });
+      expect(prepared.ok || describeIssues(prepared.issues)).toBe(true);
+      if (!prepared.ok) return;
+      expect(prepared.payload.media).toEqual([
+        {
+          kind: "VIDEO",
+          url: "https://files.enmo.test/clients/c1/videos/variant_1-v1.mp4",
+          width: 1080,
+          height: 1920,
+          durationSec: 16.5,
+          mimeType: "video/mp4",
+        },
+      ]);
+      expect(prepared.payload.coverUrl).toBe(
+        "https://files.enmo.test/clients/c1/videos/variant_1-v1-poster.jpg",
+      );
+    });
+
     it("refuses a first clip too short to go out alone, and hands TikTok the clip's own length", () => {
       const short = preparePayload({ ...reel, video: { ...noop, durationSec: 2 } });
       expect(short.ok || describeIssues(short.issues)).toBe(

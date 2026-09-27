@@ -26,7 +26,14 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "env": ["LLM_PROVIDER", "VISUAL_PROVIDER", "PUBLISH_MODE", "MOCK_LLM_FAULTS"],
+      "env": [
+        "LLM_PROVIDER",
+        "VISUAL_PROVIDER",
+        "PUBLISH_MODE",
+        "MOCK_LLM_FAULTS",
+        "REMOTION_BROWSER_EXECUTABLE",
+        "ENMO_REMOTION_SMOKE"
+      ],
       "passThroughEnv": ["DATABASE_URL", "TEST_DATABASE_URL", "REDIS_URL", "BULLMQ_PREFIX"],
       "outputs": []
     },

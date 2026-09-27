@@ -240,7 +240,8 @@ apps/web/{next.config.ts,open-next.config.ts,wrangler.jsonc,worker.ts,postcss.co
 packages/shared/src/{enums,dto/*,contracts/*,task-graph,events,approval-chain,status,platform-rules,platform-notes,banned-words,progress,rbac}.ts
 packages/db/{prisma/schema.prisma,prisma/migrations,prisma.config.ts,src/index.ts,src/seed.ts}
 packages/agents/src/{runner.ts,llm/{types,anthropic}.ts,llm/mock/**,prompts/*,definitions/*,validators/*}
-packages/providers/src/{visual,storage,imaging,publish,oauth,metrics}/*  fonts/ (OFL TTFs: SpaceGrotesk-Bold, Inter-SemiBold, JetBrainsMono)
+packages/providers/src/{visual,storage,imaging,video,publish,oauth,metrics}/*  fonts/ (OFL TTFs: SpaceGrotesk-Bold, Inter-SemiBold, JetBrainsMono)
+packages/motion/src/{EnmoReel,SceneOverlay,EndCard,Root}.tsx + {props,timeline,layout,constants,fonts}.ts (pure: `@enmo/motion/props`), scripts/build.ts → build/ (the Remotion bundle)
 ```
 - Internal packages are TS-source (`exports: ./src/index.ts`, ESM, `moduleResolution: Bundler`). The web app uses `transpilePackages: ["@enmo/shared"]`.
 - The API is bundled with tsup: entries `server`, `worker` and `create-admin`; `noExternal: [/^@enmo\//]`; ESM, targeting node22.
@@ -689,6 +690,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - Every variant is cut from the post's 9:16 master (1080×1920, Phase 3): 4:5 and 1:1 frames are crops, 9:16 frames are the master as is, so nothing is upscaled.
 - sharp does the extract and resize around the focus point and zoom, then renders overlay text with the brand fonts over an SVG scrim.
 - Video targets are always 9:16. Multi-scene assembly needs ffmpeg (set `FFMPEG_PATH`); otherwise `NoopAssembler` uses the first clip as it was rendered (the video runs as long as that take, whatever the script's scene 0 says), and the overlays stay as metadata that CSS draws in the preview.
+- `VIDEO_ASSEMBLER` (`auto` | `noop` | `ffmpeg` | `remotion`, default `auto` = ffmpeg when `FFMPEG_PATH` is set, else noop) picks the engine. `remotion` (`video/remotion.ts`) renders `packages/motion`'s `EnmoReel` composition (Remotion 4.0.529) in a headless Chromium from the bundle `@enmo/motion`'s build writes once (`packages/motion/build`): the scenes at the script's timing (stills with a Ken Burns push), crossfades on the ENMO ease, overlays animated by style in the 9:16 safe zone, the brand TTFs from `packages/providers/fonts`, an end card with the client's name (while the reel stays within 90 s); H.264 CRF 20 yuv420p 30 fps 1080×1920 with silent AAC, JPEG poster from frame 15. Clips reach the browser from a scratch directory served on 127.0.0.1; one render per process, bounded by `REMOTION_TIMEOUT_MS`. The web preview plays the same composition with `@remotion/player` (lazy, client-only).
 - Storage (`apps/api/src/orchestrator/variant-frames.ts`): a frame is an Asset with role `VARIANT_FRAME`, the post's client/campaign/post, `variantId` + `position`, `parentAssetId` = the master it is cut from and `params` = `VariantFrameParams`; a variant's current frames are what it shows and publishes. `PostVariant.overlay` = `PostVariantOverlay {video, videoFailure, cutFrom}` holds a video variant's `StoredVariantVideo` (its clips, and for an assembler that joins them the length each was held for, so a retimed script is assembled again), an assembly that gave up, and what the frames were planned from. The Adapter writes each variant's caption and hashtags from `variantTextOf(copy)`, as `publisher.schedule` would, and `publisher.schedule` reuses its variants.
 - The approval `contentHash` covers each variant's current frame ids in order and its video's storage key (a variant without them hashes as before), and the masters (role SHOT). Publishing sends a variant's READY frames (a carousel all of them, otherwise the one frame) or, for REEL/TIKTOK, its assembled video with the poster as cover; only a variant without frames falls back to the post's takes and the Phase 4 renditions. The Vault lists role SHOT unless `role=VARIANT_FRAME` is asked for.
 
@@ -841,7 +843,7 @@ Steps 1–2 run even for a week with too little to analyse (they are the fallbac
   - server: PORT=4000, APP_ORIGINS, COOKIE_DOMAIN, COOKIE_SECURE, SESSION_TTL_DAYS
   - data: DATABASE_URL, REDIS_URL, BULLMQ_PREFIX, EMBEDDED_WORKER, SCHEDULERS_ENABLED
   - LLM: LLM_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, DAILY_TOKEN_CAP, AGENT_CONCURRENCY, MEDIA_CONCURRENCY, PIPELINE_ACTIONS, MOCK_LLM_FAULTS
-  - visuals: VISUAL_PROVIDER, HIGGSFIELD_*, FFMPEG_PATH
+  - visuals: VISUAL_PROVIDER, HIGGSFIELD_*, FFMPEG_PATH, VIDEO_ASSEMBLER, REMOTION_BROWSER_EXECUTABLE, REMOTION_CONCURRENCY, REMOTION_TIMEOUT_MS, REMOTION_LICENSE_KEY
   - storage: STORAGE_DRIVER, STORAGE_LOCAL_DIR, PUBLIC_ASSET_BASE_URL, R2_*
   - publishing: PUBLISH_MODE, META_*, TIKTOK_*
   - secrets and seed: TOKEN_ENC_KEY, SEED_ADMIN_*
@@ -921,5 +923,6 @@ Pinned versions:
 - **Services and media:** @anthropic-ai/sdk 0.128.0, @node-rs/argon2 2.2.1, sharp 0.35.4, @aws-sdk/client-s3 3.x, date-fns 4.4.0, @date-fns/tz 1.5.0
 - **Build, test and lint:** pino 10.3.1, tsup 8.5.1, tsx 4.23.15, vitest 5.0.1, @playwright/test 1.56.1, eslint 9.39.5, typescript-eslint 8.70.1, eslint-config-next 16.3.6, prettier 3.9.9
 - **Fonts:** @fontsource-variable/{space-grotesk,inter,jetbrains-mono} 5.3.0
+- **Video:** remotion, @remotion/{bundler,renderer,player,transitions,fonts} 4.0.529 (all Remotion packages on one version)
 
 Step A of Phase 1 re-checks each one with `npm view` before writing `package.json`.
