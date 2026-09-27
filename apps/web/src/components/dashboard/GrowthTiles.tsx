@@ -7,7 +7,7 @@ import {
   type BaselineSource,
   type GrowthDto,
 } from "@enmo/shared";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge } from "@/components/ui/Badge";
 import {
@@ -147,14 +147,20 @@ function Tile({
   );
 }
 
-/** The weekly score line with the newest week up front. */
+/**
+ * The weekly score line with the newest scored week up front; pointing at (or arrowing to) a week
+ * reads that week out here instead, so no readout ever sits on the line.
+ */
 export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
   const headingId = useId();
+  const [active, setActive] = useState<number | null>(null);
   const scored = scoredWeeks(growth.weeklyScores);
   const first = scored[0];
-  const latest = scored.at(-1);
+  const shown = (active === null ? null : growth.weeklyScores[active]) ?? scored.at(-1);
   const change =
-    first && latest && first !== latest ? latest.meanScore! / first.meanScore! - 1 : null;
+    first && shown?.meanScore != null && shown !== first
+      ? shown.meanScore / first.meanScore! - 1
+      : null;
 
   return (
     <section
@@ -169,16 +175,18 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
           >
             Engagement vs baseline
           </h3>
-          <p className="text-sm text-steel">
-            {latest
-              ? `Week of ${formatWeek(latest.weekOf)} · ${plural(latest.posts, "scored post")} · ${formatRate(latest.meanEngagementRate)} against ${formatRate(latest.baseline)}`
-              : "Scores arrive 72 hours after a post goes live."}
+          <p aria-live="polite" className="text-sm text-steel tabular-nums">
+            {shown === undefined
+              ? "Scores arrive 72 hours after a post goes live."
+              : shown.meanScore === null
+                ? `Week of ${formatWeek(shown.weekOf)} · no scored posts`
+                : `Week of ${formatWeek(shown.weekOf)} · ${plural(shown.posts, "scored post")} · ${formatRate(shown.meanEngagementRate)} against ${formatRate(shown.baseline)}`}
           </p>
         </div>
-        {latest ? (
+        {shown ? (
           <div className="flex items-baseline gap-3 tabular-nums">
             <span className="font-display text-4xl leading-none font-medium tracking-tight text-paper">
-              {formatScore(latest.meanScore)}
+              {formatScore(shown.meanScore)}
             </span>
             {change !== null ? (
               <span className="font-mono text-xs text-steel">
@@ -190,7 +198,7 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
         ) : null}
       </header>
 
-      <ScoreChart weeks={growth.weeklyScores} />
+      <ScoreChart weeks={growth.weeklyScores} active={active} onActiveChange={setActive} />
 
       {growth.baselines.length > 0 ? (
         <ul aria-label="Baselines" className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">

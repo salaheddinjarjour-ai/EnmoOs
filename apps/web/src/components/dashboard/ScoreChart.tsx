@@ -1,7 +1,7 @@
 "use client";
 
 import type { WeeklyScoreDto } from "@enmo/shared";
-import { useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useMemo, type KeyboardEvent, type PointerEvent } from "react";
 import {
   formatRate,
   formatScore,
@@ -9,15 +9,14 @@ import {
   nearestPoint,
   scoreChartModel,
   scoreSummary,
-  type ChartPoint,
-  type ChartSize,
 } from "./growth-model";
 
 /*
  * Weekly mean score against the baseline, in plain SVG (no chart library): the score as a 2px
  * paper line with ringed markers, the baseline (1×, the account's ordinary post) dashed in steel,
  * hairline gridlines, the newest week labelled at the line's end. A pointer or the arrow keys pick
- * a week for the readout; the same numbers sit in a visually hidden table for screen readers.
+ * a week (a crosshair marks it) and the caller reads it out beside the chart, never over the line;
+ * the same numbers sit in a visually hidden table for screen readers.
  */
 
 const PAPER = "var(--color-paper)";
@@ -25,10 +24,18 @@ const STEEL = "var(--color-steel)";
 const PANEL = "var(--color-panel)";
 const GRID = "var(--color-line)";
 
-export function ScoreChart({ weeks }: { weeks: readonly WeeklyScoreDto[] }) {
+export function ScoreChart({
+  weeks,
+  active,
+  onActiveChange: setActive,
+}: {
+  weeks: readonly WeeklyScoreDto[];
+  /** The week picked by pointer or keyboard (an index into `weeks`), or null. */
+  active: number | null;
+  onActiveChange: (index: number | null) => void;
+}) {
   const model = useMemo(() => scoreChartModel(weeks), [weeks]);
   const summary = useMemo(() => scoreSummary(weeks), [weeks]);
-  const [active, setActive] = useState<number | null>(null);
   const activePoint = active === null ? null : (model.points[active] ?? null);
   const { size, plot } = model;
 
@@ -168,7 +175,6 @@ export function ScoreChart({ weeks }: { weeks: readonly WeeklyScoreDto[] }) {
             </text>
           ) : null}
         </svg>
-        {activePoint ? <Readout point={activePoint} size={size} /> : null}
       </div>
 
       <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-steel">
@@ -203,48 +209,6 @@ export function ScoreChart({ weeks }: { weeks: readonly WeeklyScoreDto[] }) {
         </table>
       </div>
     </figure>
-  );
-}
-
-function Readout({ point, size }: { point: ChartPoint; size: ChartSize }) {
-  const { week } = point;
-  const fraction = point.x / size.width;
-  // Beside the crosshair, on the side away from the point, so the readout never hides the line.
-  const high = point.y !== null && point.y < size.height / 2;
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute z-10 min-w-40 rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs shadow-[0_12px_32px_-16px_rgb(0_0_0/0.9)] backdrop-blur"
-      style={{
-        left: `${fraction * 100}%`,
-        ...(high ? { bottom: "2.5rem" } : { top: 0 }),
-        transform: `translateX(${fraction > 0.6 ? "calc(-100% - 12px)" : "12px"})`,
-      }}
-    >
-      <p className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">
-        Week of {formatWeek(week.weekOf)}
-      </p>
-      {week.meanScore === null ? (
-        <p className="mt-1 text-steel">No scored posts</p>
-      ) : (
-        <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 tabular-nums">
-          <dt className="flex items-center gap-1.5 text-steel">
-            <span aria-hidden className="h-0.5 w-3 rounded-full bg-paper" />
-            Score
-          </dt>
-          <dd className="text-right font-medium text-paper">{formatScore(week.meanScore)}</dd>
-          <dt className="text-steel">Engagement</dt>
-          <dd className="text-right text-paper">{formatRate(week.meanEngagementRate)}</dd>
-          <dt className="flex items-center gap-1.5 text-steel">
-            <span aria-hidden className="w-3 border-t border-dashed border-steel" />
-            Baseline
-          </dt>
-          <dd className="text-right text-paper">{formatRate(week.baseline)}</dd>
-          <dt className="text-steel">Posts</dt>
-          <dd className="text-right text-paper">{week.posts}</dd>
-        </dl>
-      )}
-    </div>
   );
 }
 
