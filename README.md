@@ -47,10 +47,11 @@ mock or dry-run mode.
 | 3 · Eyes           | Visual provider abstraction + MockProvider, Visual Director, Vault, asset versioning                                                                                                   | Brief → approvable post card with a placeholder visual | **Done** |
 | 4 · Go live (Meta) | Meta Graph publishing, Publisher agent, Calendar + slot optimizer, Approvals Queue                                                                                                     | An approved post publishes itself to IG/FB             | **Done** |
 | 5 · Everywhere     | TikTok publishing, Adapter agent, Higgsfield provider                                                                                                                                  | One brief → three platforms, in native formats         | **Done** |
-| 6 · The loop       | Metrics pull, Analyst, LearningLog, Strategist, growth dashboard                                                                                                                       | Content visibly improves week over week                | Planned  |
+| 6 · The loop       | Metrics pull, Analyst, LearningLog, Strategist, growth dashboard                                                                                                                       | Content visibly improves week over week                | **Done** |
 
-Until live accounts are connected, Phase 6 can only show the loop closing on synthetic dry-run
-metrics. Real improvement can only be measured with live accounts.
+Phase 6 proves the loop closes on **synthetic data only**: dry-run posts, the mock LLM and
+SyntheticMetrics, whose bias (hooks under 1.2s earn about 3× the engagement) was put there to be
+learned. Whether real content improves can only be measured once live accounts are connected.
 
 ### Phase 1: what works today
 
@@ -441,6 +442,104 @@ native format, and TikTok publishes through its Content Posting API.
 - `PUBLISH_MODE=dry-run` remains the default. Metrics pull-back, scoring and the Analyst arrive in
   Phase 6.
 
+### Phase 6: what works today
+
+Published posts are measured, scored against the account's own baseline, and what the Analyst
+learns from a week shapes the next campaign's strategy. On synthetic data, the loop closes: the
+exit test's week 2 scores about 1.4× week 1 (at least 1.2× is required), and week 3 holds it.
+
+- **Metrics pull.** `tick.metrics` (hourly) queues a `metrics.pull` for every published variant
+  whose checkpoint has come due: 24h, 72h and 168h after it went out (`METRICS_CAPTURE_AGES`), or
+  once at 20h for an Instagram story, which expires at 24h. Each capture is stored once per
+  variant and age as a `PerformanceMetric` (views, reach, likes, comments, shares, saves, the
+  engagements, the engagement rate, the source and the platform's raw answer); a count the
+  platform doesn't report is null. A capture that fails for good is queued again up to three
+  times, one tick apart, and the Monday Analyst catches up on anything still missing.
+- **Where the numbers come from.** A dry-run post (or one without an account or app credentials)
+  is measured by `SyntheticMetrics`: deterministic per variant and age, with a known bias (a hook
+  before 1.2s earns about 3× the engagement rate, a post in its platform's best-time bucket about
+  1.2×). A live post is read on its platform: Instagram media
+  `GET /{media}/insights?metric=views,reach,likes,comments,shares,saved,total_interactions`
+  (stories: `reach,replies,navigation,total_interactions`), Facebook posts
+  `GET /{post}?fields=reactions.summary(true),comments.summary(true),shares` plus
+  `/{post}/insights`, Facebook reels `/{video}/video_insights`, and TikTok
+  `POST /v2/video/query/?fields=id,view_count,like_count,comment_count,share_count`. A refused
+  token takes the Phase 4/5 path (a TikTok token is renewed once; otherwise the account goes
+  EXPIRED with a `token_expiring` alert), and nothing is read through an account until it is
+  reconnected. A live post whose account was later removed is not measured at all, rather than
+  given simulated numbers.
+- **Baselines and scores.** Engagement rate = (likes + comments + shares + saves) ÷ reach, falling
+  back to views, then followers. Each client and platform has a baseline, the average engagement
+  rate over the trailing `BASELINE_WINDOW_DAYS` (90): from the platform's own media history, else
+  ENMO's scored variants (at least 5), else a default benchmark; every refresh is stored as an
+  `AccountBaseline` with its source. A variant's score is its rate ÷ that baseline, taken at 72h
+  and re-scored at 168h (an Instagram story at 20h). A post becomes SCORED once every variant
+  that went out is scored.
+- **Slot learning.** Each score updates the `SlotScore` of the client-local day and 3-hour bucket
+  it went out in (a running mean; a re-score replaces the variant's earlier score rather than
+  counting twice), and the slot optimizer blends it with its priors as
+  `(prior·5 + mean·n) / (5 + n)`.
+- **The weekly Analyst.** Every Monday at 06:00 UTC (`ANALYST_CRON`) `tick.analyst` queues each
+  active client's last full client-local week. The run pulls overdue metrics, refreshes the
+  baselines and scores, builds the feature table (one row per scored variant: hook timing, hook
+  type, pillar, post type, time bucket, caption length, hashtags, scenes, score) and calls the
+  Analyst. Code recomputes every learning's lift from its evidence posts (claimed and measured
+  lifts are both kept; a learning whose lift can't be measured is dropped), then stores the
+  `AnalystReport` (one per client and week; a re-run replaces the learnings no Strategist has used
+  yet) with its `LearningLog`s, emits `learning.created`, and signs a note in the week's campaign
+  threads. A week with fewer than 4 scored posts is skipped with the reason. Posts that went out
+  Friday to Sunday have no 72h score at that Monday's tick, so the next Monday's run first reads
+  the week before again to include them. A spent token budget defers the run to after UTC
+  midnight; an Analyst that can't meet its contract raises an escalated alert. MANAGER and ADMIN
+  can run it now: `POST /v1/clients/:id/analyze {weekOf?}` (202 queued, or 200 skipped with the
+  reason; EDITOR gets 403).
+- **The Strategist.** `PIPELINE_ACTIONS=strategy,write,direct,adapt,qa` is the new default: a
+  campaign's `strategy` node runs once, before any Copywriter. It gets the brief, the plan's
+  posts, the client's unapplied learnings that bear on the brief's platforms and post types
+  (newest first, at most 20), the 3 it applied most recently as context, and the latest Analyst
+  brief. It sets the pillars and, per post, the angle, hook, hook type and hook timing
+  (`targetHookSec`), which the Copywriter's scripts honour. The learnings it acted on are marked
+  applied (`appliedAt`, `appliedInCampaignId`) in the same transaction, so each insight is offered
+  as unapplied exactly once, and it signs a note saying which learnings shaped which posts.
+- **Dashboard API.** `GET /v1/dashboard/pipeline`, `/alerts`, `/learnings` and `/growth`, each
+  with an optional `clientId`, for every role (`dashboard.read`). The pipeline has the seven
+  kanban columns with their counts and the newest 24 cards each. Alerts are what is open now:
+  escalated, failed and stuck tasks, failed publishing, flagged posts, the token budget, and
+  accounts that expired or expire within 7 days, each linked to where it gets fixed. Learnings are
+  paged newest first. Growth has the Brief→Live and Brief→Ready medians per campaign, the
+  approval pass rate (approved in round 1 with no human edit), 12 client-local weeks of mean
+  score and engagement against the baseline, the current baselines, and hours saved
+  (Σ manual minutes per post type, less 10 minutes per approval round), always labelled an
+  estimate.
+- **Command Center.** Each client tab (and All clients) shows the alerts panel, the growth tiles,
+  the weekly score against the baseline as a plain SVG line chart (with a text summary and a data
+  table for screen readers), the learnings feed (claimed against measured lift, confidence,
+  scope, and APPLIED with the campaign it went into; "Run analysis now" for MANAGER+), and the
+  pipeline kanban. `learning.created` and the Strategist's post updates refresh it live.
+- **Live updates.** Opening a brand-new brief no longer sticks on "Manager is thinking": messages
+  the stream delivers for the open thread are kept and merged into any read of it that lands
+  later, and a read still in flight when an event arrives is read again once it lands.
+- **Browser-test hooks.** With `ENMO_E2E=1` (never in production) the API runs on a clock the
+  tests can move forward (`POST /e2e/clock`) and runs `tick.publish`, `tick.metrics` and
+  `tick.analyst` on request, so the Playwright spec can live through three weeks.
+
+**Mocked, dry-run or not there yet (as of Phase 6).**
+
+- The improvement shown here is on synthetic data. The mock Analyst finds the strongest split in
+  the week's table and the mock Strategist applies what it is given, but the numbers they read
+  come from `SyntheticMetrics`, whose bias the loop was built to find. It proves that metrics,
+  scores, learnings and strategy connect end to end, not that real content will improve. That
+  needs live accounts and the real Anthropic model.
+- The Meta and TikTok metrics readers have only run against the fake servers in
+  `apps/api/test/fakes/`. Live insights need Meta's `instagram_manage_insights`, `read_insights`
+  and `pages_read_engagement`, and TikTok's `video.list` (all requested at connect time). A
+  TikTok post that went out SELF_ONLY (an unaudited app) has no public video id, so it can't be
+  measured and its post never becomes SCORED.
+- Hours saved is an estimate from fixed manual-effort minutes per post type, not a measurement.
+- There is no alert table: an alert is open for exactly as long as its cause lasts, and one only
+  sent live (a Manager step that failed before any post existed) shows only in the session that
+  received it.
+
 ## Architecture
 
 ```
@@ -606,7 +705,9 @@ pnpm format:check
   `phase4.self-publish` is the Phase 4 exit test. `phase5.three-platforms` is the Phase 5 exit
   test; `phase5.tiktok-live`, `phase5.higgsfield`, `phase5.video` and `phase5.adapter` cover
   TikTok's live flow against its fake, the Higgsfield swap, video assembly and the Adapter's
-  revisions.
+  revisions. `phase6.week-over-week` is the Phase 6 exit test: three weeks of a twelve-post
+  campaign on SyntheticMetrics, from the first hook-timing learning to its use and the rising
+  weekly score.
 - **Playwright.** The config starts the API from source on port 4100 (tsx, embedded worker, mock
   LLM, dry-run publishing) against a fresh `enmo_e2e` database. It starts the web app on port 3100
   with `next build && next start`. Every run starts its own servers: if port 4100 or 3100 is
