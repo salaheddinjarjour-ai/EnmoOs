@@ -91,7 +91,10 @@ services:
       # Paces the mock agents so live progress is visible in the Brief.
       - key: MOCK_LLM_DELAY_MS
         value: "300"
-      # mock or higgsfield. higgsfield needs HIGGSFIELD_CREDENTIALS and HIGGSFIELD_IMAGE_MODEL.
+      # mock or higgsfield. higgsfield needs HIGGSFIELD_CREDENTIALS and HIGGSFIELD_IMAGE_MODEL;
+      # higgsfield-ai/soul/v2/standard is the model checked against the live API (about $0.004 an
+      # image at 720p). Leave HIGGSFIELD_VIDEO_MODEL blank to keep reels as stills: video costs far
+      # more (Seedance 2.5 is about $0.46 a second at 720p).
       - key: VISUAL_PROVIDER
         sync: false
       - key: HIGGSFIELD_CREDENTIALS
