@@ -33,8 +33,10 @@ import {
   UpdatePostCopyRequest,
   VisualDirectOutput,
   VisualReviewOutput,
+  EPHEMERAL_EVENT_TYPES,
   defaultVisualStyle,
   formatSseFrame,
+  isEphemeralEventType,
   isRealtimeChannel,
   issuesFromZodError,
   nestIssues,
@@ -731,6 +733,7 @@ describe("realtime events", () => {
     expect(RealtimeEvent.options.map((option) => option.shape.type.value).sort()).toEqual(types);
     expect(types).toEqual([
       "agent.status",
+      "agent.stream",
       "alert",
       "alert.resolved",
       "approval.created",
@@ -746,6 +749,15 @@ describe("realtime events", () => {
       "resync",
       "scores.updated",
     ]);
+  });
+
+  it("keeps agent.stream live-only: no id line, and only it is ephemeral", () => {
+    expect([...EPHEMERAL_EVENT_TYPES]).toEqual(["agent.stream"]);
+    expect(isEphemeralEventType("agent.stream")).toBe(true);
+    expect(isEphemeralEventType("agent.status")).toBe(false);
+    const frame = formatSseFrame({ id: "", type: "agent.stream", payload: { seq: 0 } });
+    expect(frame).toBe('event: agent.stream\ndata: {"seq":0}\n\n');
+    expect(formatSseFrame({ id: "7", type: "resync", payload: {} })).toMatch(/^id: 7\n/);
   });
 
   it("parses typed events and rejects unknown ones", () => {

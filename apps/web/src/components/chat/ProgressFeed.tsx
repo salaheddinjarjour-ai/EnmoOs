@@ -42,7 +42,7 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
         </p>
         {activity ? (
           <span className="hidden shrink-0 font-mono text-[10px] tracking-[0.14em] text-steel/80 uppercase sm:inline">
-            Tap an agent to watch
+            Click an agent to watch
           </span>
         ) : null}
       </div>
