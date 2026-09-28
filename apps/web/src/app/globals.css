@@ -22,6 +22,7 @@
   --animate-nav-in: nav-in 480ms var(--ease-enmo) both;
   --animate-badge-in: badge-in 320ms var(--ease-enmo) both;
   --animate-fade-in: fade-in 260ms var(--ease-enmo) both;
+  --animate-caret: caret 1.05s steps(1) infinite;
 
   /* Sidebar rows arriving (staggered by animation-delay): a short slide, no overshoot. */
   @keyframes nav-in {
@@ -68,6 +69,17 @@
     }
     100% {
       box-shadow: 0 0 0 0 rgb(74 222 128 / 0);
+    }
+  }
+
+  /* The cursor at the end of text an agent is still writing. */
+  @keyframes caret {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
     }
   }
 

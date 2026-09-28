@@ -56,10 +56,17 @@ function sse(events: readonly Record<string, unknown>[]): Response {
 
 function messageEvents(options: {
   text: string;
+  /** Summarized thinking, one thinking_delta per piece. */
+  thinking?: readonly string[];
   stopReason?: string;
   stopDetails?: Record<string, unknown> | null;
 }): Record<string, unknown>[] {
   const half = Math.floor(options.text.length / 2);
+  const thinking = (options.thinking ?? []).map((piece) => ({
+    type: "content_block_delta",
+    index: 0,
+    delta: { type: "thinking_delta", thinking: piece },
+  }));
   return [
     {
       type: "message_start",
@@ -86,6 +93,7 @@ function messageEvents(options: {
       index: 0,
       content_block: { type: "thinking", thinking: "", signature: "" },
     },
+    ...thinking,
     { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sig" } },
     { type: "content_block_stop", index: 0 },
     { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
@@ -225,7 +233,7 @@ describe("AnthropicLlm", () => {
       model: "claude-sonnet-5",
       max_tokens: 16_000,
       stream: true,
-      thinking: { type: "adaptive" },
+      thinking: { type: "adaptive", display: "summarized" },
       output_config: { effort: "low", format: { type: "json_schema" } },
     });
     expect(call!.body).not.toHaveProperty("temperature");
@@ -240,6 +248,42 @@ describe("AnthropicLlm", () => {
       usage: { inputTokens: 120, outputTokens: 42, cacheReadTokens: 2000, cacheWriteTokens: 30 },
     });
     expect(response.latencyMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("streams thinking and text through onDelta, and returns the summarized thinking", async () => {
+    const text = JSON.stringify(qaReply);
+    const { fetch } = fakeFetch([
+      () => sse(messageEvents({ text, thinking: ["Checking the hook ", "against the brief."] })),
+    ]);
+    const deltas: { kind: string; text: string }[] = [];
+
+    const response = await client(fetch).complete({
+      ...llmRequest(),
+      onDelta: (delta) => deltas.push(delta),
+    });
+
+    expect(response.thinking).toBe("Checking the hook against the brief.");
+    expect(response.text).toBe(text);
+    expect(deltas.filter((d) => d.kind === "thinking").map((d) => d.text)).toEqual([
+      "Checking the hook ",
+      "against the brief.",
+    ]);
+    expect(
+      deltas
+        .filter((d) => d.kind === "text")
+        .map((d) => d.text)
+        .join(""),
+    ).toBe(text);
+    // Thinking first, then the reply.
+    expect(deltas.findIndex((d) => d.kind === "text")).toBeGreaterThan(
+      deltas.findLastIndex((d) => d.kind === "thinking"),
+    );
+  });
+
+  it("returns an empty thinking when the reply had none", async () => {
+    const { fetch } = fakeFetch([() => sse(messageEvents({ text: JSON.stringify(qaReply) }))]);
+    const response = await client(fetch).complete(llmRequest());
+    expect(response.thinking).toBe("");
   });
 
   it("returns a refusal with its stop details instead of throwing", async () => {

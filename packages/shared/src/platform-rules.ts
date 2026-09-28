@@ -268,9 +268,15 @@ export const META_OAUTH_SCOPES = [
 
 /**
  * What the TikTok consent screen asks for (DESIGN §F "TikTok"): the profile (open_id and
- * username for the live URL), direct posting and uploads.
+ * username for the live URL), direct posting and uploads, and reading the account's videos
+ * (video.list: /v2/video/query/, which the metrics pull reads its numbers from).
  */
-export const TIKTOK_SCOPES = ["user.info.basic", "video.publish", "video.upload"] as const;
+export const TIKTOK_SCOPES = [
+  "user.info.basic",
+  "video.publish",
+  "video.upload",
+  "video.list",
+] as const;
 
 /**
  * TikTok token lifetimes (DESIGN §F "TikTok OAuth"): the access token lasts 24 hours and the
@@ -322,6 +328,23 @@ export const PUBLISH_SCOPES: Readonly<Record<Platform, readonly string[]>> = dee
 export function missingPublishScopes(platform: Platform, granted: readonly string[]): string[] {
   const have = new Set(granted);
   return PUBLISH_SCOPES[platform].filter((scope) => !have.has(scope));
+}
+
+/**
+ * The scopes a live metrics read needs on top of publishing's (DESIGN §F "Metrics"): media and
+ * post insights on Instagram and Facebook, and video.list for TikTok's /v2/video/query/. Without
+ * them an account still publishes, but its posts can't be measured, so they are never scored.
+ */
+export const METRICS_SCOPES: Readonly<Record<Platform, readonly string[]>> = deepFreeze({
+  INSTAGRAM: ["instagram_manage_insights"],
+  FACEBOOK: ["read_insights"],
+  TIKTOK: ["video.list"],
+});
+
+/** The metrics scopes `granted` lacks, in METRICS_SCOPES order ([] when its posts can be read). */
+export function missingMetricsScopes(platform: Platform, granted: readonly string[]): string[] {
+  const have = new Set(granted);
+  return METRICS_SCOPES[platform].filter((scope) => !have.has(scope));
 }
 
 const HASHTAG = /(?<![\p{L}\p{M}\p{N}_&#])#[\p{L}\p{M}\p{N}_]+/gu;

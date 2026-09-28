@@ -100,6 +100,9 @@ services:
         sync: false
       - key: HIGGSFIELD_VIDEO_MODEL
         sync: false
+      # VIDEO_ASSEMBLER stays at its default (auto: no ffmpeg here, so the noop assembler): the
+      # Remotion engine drives a Chromium that needs ~1-2 GB RAM, more than this free 512 MB
+      # instance has. The web preview still plays the animated reel live in the browser.
       - key: PUBLISH_MODE
         value: dry-run
       # Preview only: renders live on the instance's disk and are lost on the next deploy.

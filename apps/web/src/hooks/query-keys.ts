@@ -3,6 +3,7 @@ import type {
   AssetListQuery,
   CalendarQuery,
   CampaignListQuery,
+  DashboardQuery,
   PostListQuery,
 } from "@enmo/shared";
 
@@ -34,6 +35,17 @@ export const queryKeys = {
     detail: (campaignId: string) => ["campaigns", "detail", campaignId] as const,
     /** GET /campaigns/:id/tasks */
     tasks: (campaignId: string) => ["campaigns", "detail", campaignId, "tasks"] as const,
+  },
+  /**
+   * The activity drawer: a campaign's stored attempts (GET /campaigns/:id/agent-runs), the
+   * attempts being written now (GET /campaigns/:id/agent-streams, kept current by agent.stream
+   * frames), and one attempt in full (GET /agent-runs/:id).
+   */
+  agentActivity: {
+    all: ["agent-activity"] as const,
+    runs: (campaignId: string) => ["agent-activity", campaignId, "runs"] as const,
+    live: (campaignId: string) => ["agent-activity", campaignId, "live"] as const,
+    run: (runId: string) => ["agent-activity", "run", runId] as const,
   },
   threads: {
     all: ["threads"] as const,
@@ -78,5 +90,21 @@ export const queryKeys = {
   publishJobs: {
     all: ["publish-jobs"] as const,
     detail: (jobId: string) => ["publish-jobs", jobId] as const,
+  },
+  /**
+   * The Command Center (GET /dashboard/{pipeline,alerts,learnings,growth}?clientId), one query per
+   * client filter. Each read's second element is its root, which realtime events invalidate.
+   */
+  dashboard: {
+    all: ["dashboard"] as const,
+    pipelines: () => ["dashboard", "pipeline"] as const,
+    pipeline: (query: DashboardQuery = {}) => ["dashboard", "pipeline", query] as const,
+    alertLists: () => ["dashboard", "alerts"] as const,
+    alerts: (query: DashboardQuery = {}) => ["dashboard", "alerts", query] as const,
+    learningLists: () => ["dashboard", "learnings"] as const,
+    /** The client filter without the cursor: an infinite query pages through the feed. */
+    learnings: (query: DashboardQuery = {}) => ["dashboard", "learnings", query] as const,
+    growths: () => ["dashboard", "growth"] as const,
+    growth: (query: DashboardQuery = {}) => ["dashboard", "growth", query] as const,
   },
 };

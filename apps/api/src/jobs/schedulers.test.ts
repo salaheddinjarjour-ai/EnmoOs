@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_ANALYST_CRON } from "../config";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../lib/clock";
 import { createLogger } from "../lib/logger";
 import type { JobQueues } from "./queues";
-import { registerSchedulers, TICK_SCHEDULES } from "./schedulers";
+import { registerSchedulers, tickSchedules } from "./schedulers";
 
 describe("registerSchedulers", () => {
   it("upserts every tick on the ops queue at its DESIGN §D interval", async () => {
@@ -10,33 +11,30 @@ describe("registerSchedulers", () => {
     const queue = vi.fn(() => ({ upsertJobScheduler }));
     const queues = { queue } as unknown as JobQueues;
 
-    await registerSchedulers(queues, createLogger({ level: "silent", name: "schedulers-test" }));
+    await registerSchedulers(
+      queues,
+      { ANALYST_CRON: DEFAULT_ANALYST_CRON },
+      createLogger({ level: "silent", name: "schedulers-test" }),
+    );
 
-    expect(queue.mock.calls.map((call) => call as unknown[])).toEqual([
-      ["ops"],
-      ["ops"],
-      ["ops"],
-      ["ops"],
-    ]);
+    expect(queue.mock.calls.map((call) => call as unknown[])).toEqual(
+      Array.from({ length: 6 }, () => ["ops"]),
+    );
+    const template = (name: string) => ({ name, data: {}, opts: { attempts: 1 } });
     expect(upsertJobScheduler.mock.calls).toEqual([
-      [
-        "tick.sweeper",
-        { every: 5 * MINUTE_MS },
-        { name: "tick.sweeper", data: {}, opts: { attempts: 1 } },
-      ],
-      ["tick.prune", { every: DAY_MS }, { name: "tick.prune", data: {}, opts: { attempts: 1 } }],
-      [
-        "tick.publish",
-        { every: MINUTE_MS },
-        { name: "tick.publish", data: {}, opts: { attempts: 1 } },
-      ],
-      ["tick.tokens", { every: HOUR_MS }, { name: "tick.tokens", data: {}, opts: { attempts: 1 } }],
+      ["tick.sweeper", { every: 5 * MINUTE_MS }, template("tick.sweeper")],
+      ["tick.prune", { every: DAY_MS }, template("tick.prune")],
+      ["tick.publish", { every: MINUTE_MS }, template("tick.publish")],
+      ["tick.tokens", { every: HOUR_MS }, template("tick.tokens")],
+      ["tick.metrics", { every: HOUR_MS }, template("tick.metrics")],
+      ["tick.analyst", { pattern: "0 6 * * 1", tz: "UTC" }, template("tick.analyst")],
     ]);
-    expect(TICK_SCHEDULES.map((schedule) => schedule.name)).toEqual([
-      "tick.sweeper",
-      "tick.prune",
-      "tick.publish",
-      "tick.tokens",
-    ]);
+  });
+
+  it("runs the weekly Analyst on ANALYST_CRON, read in UTC", () => {
+    const analyst = tickSchedules({ ANALYST_CRON: "30 7 * * 2" }).find(
+      (schedule) => schedule.name === "tick.analyst",
+    );
+    expect(analyst?.repeat).toEqual({ pattern: "30 7 * * 2", tz: "UTC" });
   });
 });

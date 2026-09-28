@@ -110,7 +110,26 @@ describe("effectsOf", () => {
       { kind: "patchPost", post: payload },
       { kind: "invalidate", queryKey: queryKeys.posts.all },
       { kind: "invalidate", queryKey: queryKeys.calendar.all },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.pipelines() },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.growths() },
+      // The Strategist's applied learnings arrive with its post updates.
+      { kind: "invalidate", queryKey: queryKeys.dashboard.learningLists() },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.alertLists() },
     ]);
+  });
+
+  it("drops a resolved alert's live row and refreshes the open list", () => {
+    const resolved = { entityType: "PostVariant", entityId: "v1", clientId: "cl1" };
+    expect(effectsOf({ type: "alert.resolved", payload: resolved })).toEqual([
+      { kind: "resolveAlert", alert: resolved },
+      { kind: "invalidate", queryKey: queryKeys.dashboard.alertLists() },
+    ]);
+  });
+
+  it("refreshes only the score series when scores move", () => {
+    expect(
+      effectsOf({ type: "scores.updated", payload: { clientId: "cl1", variants: 40 } }),
+    ).toEqual([{ kind: "invalidate", queryKey: queryKeys.dashboard.growths() }]);
   });
 
   it("stores budget snapshots, raises alerts and resyncs", () => {
@@ -141,7 +160,7 @@ describe("effectsOf", () => {
     expect(effects).toContainEqual({ kind: "invalidate", queryKey: queryKeys.budget });
   });
 
-  it("refreshes the campaign's tasks on agent status", () => {
+  it("refreshes the campaign's tasks and stored attempts on agent status", () => {
     expect(
       invalidated({
         type: "agent.status",
@@ -154,7 +173,35 @@ describe("effectsOf", () => {
           line: "Copywriter writing 0/1…",
         },
       }),
-    ).toEqual([queryKeyId(queryKeys.campaigns.tasks("c1"))]);
+    ).toEqual([
+      queryKeyId(queryKeys.campaigns.tasks("c1")),
+      queryKeyId(queryKeys.agentActivity.runs("c1")),
+    ]);
+  });
+
+  it("folds agent.stream frames into the live attempts, and refreshes the stored ones on end", () => {
+    const frame = {
+      campaignId: "c1",
+      taskId: "k1",
+      agent: "COPYWRITER" as const,
+      action: "write",
+      postRef: "p1",
+      streamId: "st_1",
+      attempt: 1,
+      seq: 3,
+      phase: "delta" as const,
+      thinking: "The hook ",
+      text: "{",
+      outcome: null,
+    };
+    expect(effectsOf({ type: "agent.stream", payload: frame })).toEqual([
+      { kind: "agentStream", frame },
+    ]);
+    const end = { ...frame, phase: "end" as const, outcome: "OK" as const };
+    expect(effectsOf({ type: "agent.stream", payload: end })).toEqual([
+      { kind: "agentStream", frame: end },
+      { kind: "invalidate", queryKey: queryKeys.agentActivity.runs("c1") },
+    ]);
   });
 
   it("refreshes post cards, the Vault and the calendar when a take changes", () => {
@@ -192,7 +239,23 @@ describe("effectsOf", () => {
           liveUrl: null,
         },
       }),
-    ).toEqual([queryKeyId(queryKeys.posts.all), queryKeyId(queryKeys.calendar.all)]);
+    ).toEqual([
+      queryKeyId(queryKeys.posts.all),
+      queryKeyId(queryKeys.calendar.all),
+      queryKeyId(queryKeys.dashboard.alertLists()),
+    ]);
+  });
+
+  it("refreshes the learnings feed and the growth tiles when the Analyst learns something", () => {
+    expect(
+      invalidated({
+        type: "learning.created",
+        payload: { learningId: "l1", clientId: "cl1", takeaway: "Hooks under 1.2s scored 3×." },
+      }),
+    ).toEqual([
+      queryKeyId(queryKeys.dashboard.learningLists()),
+      queryKeyId(queryKeys.dashboard.growths()),
+    ]);
   });
 });
 

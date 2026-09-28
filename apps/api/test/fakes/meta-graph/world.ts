@@ -237,8 +237,26 @@ export interface FakeGraphState {
   photos: Map<string, FakePhoto>;
   posts: Map<string, FakePost>;
   videos: Map<string, FakeVideo>;
+  /**
+   * What a test scripts per media, post or video id for the metrics reads (meta-graph/insights.ts):
+   * insight values by Graph metric name for GET /{id}/insights and /{id}/video_insights, and a
+   * Facebook post's `reactions`, `comments` and `shares` counts for GET /{post}?fields=…; an
+   * unscripted count answers 0 (a breakdown metric, {}).
+   */
+  insights: Map<string, FakeInsights>;
+  /**
+   * When each media or post went out (ISO), for the account-history listings GET /{ig}/media and
+   * GET /{page}/posts and their since/until; an unscripted one went out "now".
+   */
+  mediaTimes: Map<string, string>;
   nextId: number;
 }
+
+/** One insight's lifetime value: a count, or a breakdown such as reactions by type. */
+export type FakeInsightValue = number | Readonly<Record<string, number>>;
+
+/** Scripted insight values of one media, post or video, by Graph metric (or field) name. */
+export type FakeInsights = Readonly<Record<string, FakeInsightValue>>;
 
 const PAGE_SCOPES = [...META_OAUTH_SCOPES];
 
@@ -282,6 +300,8 @@ export function initialState(): FakeGraphState {
     photos: new Map(),
     posts: new Map(),
     videos: new Map(),
+    insights: new Map(),
+    mediaTimes: new Map(),
     nextId: 1,
   };
 }

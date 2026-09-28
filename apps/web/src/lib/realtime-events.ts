@@ -2,6 +2,8 @@ import {
   COPY_EDITABLE_STATUSES,
   postPlacement,
   type AlertPayload,
+  type AgentStreamPayload,
+  type AlertResolvedPayload,
   type BudgetDto,
   type ChatMessageDto,
   type PostDto,
@@ -23,6 +25,8 @@ export type CacheEffect =
   | { kind: "patchPost"; post: PostUpdatedPayload }
   | { kind: "setBudget"; budget: BudgetDto }
   | { kind: "alert"; alert: AlertPayload }
+  | { kind: "resolveAlert"; alert: AlertResolvedPayload }
+  | { kind: "agentStream"; frame: AgentStreamPayload }
   | { kind: "resync" };
 
 const invalidate = (queryKey: QueryKey): CacheEffect => ({ kind: "invalidate", queryKey });
@@ -60,7 +64,20 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         ...messageEffects(event.payload.message),
       ];
     case "agent.status":
-      return [invalidate(queryKeys.campaigns.tasks(event.payload.campaignId))];
+      // A task that finishes has stored its attempts; the activity drawer lists them.
+      return [
+        invalidate(queryKeys.campaigns.tasks(event.payload.campaignId)),
+        invalidate(queryKeys.agentActivity.runs(event.payload.campaignId)),
+      ];
+    case "agent.stream":
+      // Folded into the live attempts only while a drawer holds them; an attempt's end means its
+      // AgentRun row now exists.
+      return event.payload.phase === "end"
+        ? [
+            { kind: "agentStream", frame: event.payload },
+            invalidate(queryKeys.agentActivity.runs(event.payload.campaignId)),
+          ]
+        : [{ kind: "agentStream", frame: event.payload }];
     case "plan.proposed":
       return [
         invalidate(queryKeys.campaigns.detail(event.payload.campaignId)),
@@ -68,12 +85,23 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.taskGraphs.all),
       ];
     case "post.updated":
-      // The calendar's ghost slots show the planned post's status and hook.
+      // The calendar's ghost slots show the planned post's status and hook; the Command Center's
+      // kanban and growth tiles count posts by status (live, scored), and its alerts list flagged
+      // and failed posts. The Strategist marks the learnings it acted on applied in the
+      // transaction that sets its posts' angles, and those post updates are the only event it
+      // sends, so the learnings feed's APPLIED badges follow them.
       return [
         { kind: "patchPost", post: event.payload },
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.calendar.all),
+        invalidate(queryKeys.dashboard.pipelines()),
+        invalidate(queryKeys.dashboard.growths()),
+        invalidate(queryKeys.dashboard.learningLists()),
+        invalidate(queryKeys.dashboard.alertLists()),
       ];
+    case "scores.updated":
+      // Scores only show in the growth tiles' weekly series.
+      return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
       // items show the post's first current take.
@@ -83,11 +111,21 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.calendar.all),
       ];
     case "publish.updated":
-      // Cards read PostDto.publishing; the calendar places the job on its day.
-      return [invalidate(queryKeys.posts.all), invalidate(queryKeys.calendar.all)];
+      // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
+      // alert on the Command Center.
+      return [
+        invalidate(queryKeys.posts.all),
+        invalidate(queryKeys.calendar.all),
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
     case "approval.created":
     case "approval.resolved":
-      return [invalidate(queryKeys.approvals.all), invalidate(queryKeys.posts.all)];
+      // The growth tiles' approval pass rate counts resolved rounds.
+      return [
+        invalidate(queryKeys.approvals.all),
+        invalidate(queryKeys.posts.all),
+        invalidate(queryKeys.dashboard.growths()),
+      ];
     case "alert":
       return [
         { kind: "alert", alert: event.payload },
@@ -95,10 +133,20 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
           ? invalidate(queryKeys.budget)
           : invalidate(queryKeys.posts.all),
         invalidate(queryKeys.campaigns.all),
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
+    case "alert.resolved":
+      // Its live alert goes, and the open list with it: a resolved alert never comes back.
+      return [
+        { kind: "resolveAlert", alert: event.payload },
+        invalidate(queryKeys.dashboard.alertLists()),
       ];
     case "learning.created":
-      // The learnings feed arrives with the Phase 6 Command Center; nothing caches them yet.
-      return [];
+      // A new weekly report: the learnings feed, and the growth tiles' score series with it.
+      return [
+        invalidate(queryKeys.dashboard.learningLists()),
+        invalidate(queryKeys.dashboard.growths()),
+      ];
     case "budget.updated":
       return [{ kind: "setBudget", budget: event.payload }];
     case "resync":

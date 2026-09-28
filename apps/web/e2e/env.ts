@@ -9,8 +9,9 @@ export const WEB_URL = `http://localhost:${WEB_PORT}`;
 export const E2E_ADMIN = { email: "admin@enmo.test", password: "enmo-admin-pass-123" } as const;
 
 /**
- * The API's PIPELINE_ACTIONS: the whole Phase 5 pipeline (copy, the Visual Director's masters, the
- * Adapter's platform variants, then Manager QA). E2E_PIPELINE_ACTIONS narrows it, e.g. write,qa to
- * replay the Phase 2 story alone.
+ * The API's PIPELINE_ACTIONS: the whole pipeline (the Strategist's angles and hooks for the
+ * campaign, then per post copy, the Visual Director's masters, the Adapter's platform variants and
+ * Manager QA). E2E_PIPELINE_ACTIONS narrows it, e.g. write,qa to replay the Phase 2 story alone.
  */
-export const PIPELINE_ACTIONS = process.env.E2E_PIPELINE_ACTIONS ?? "write,direct,adapt,qa";
+export const PIPELINE_ACTIONS =
+  process.env.E2E_PIPELINE_ACTIONS ?? "strategy,write,direct,adapt,qa";

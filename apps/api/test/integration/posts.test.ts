@@ -275,6 +275,60 @@ describe("PATCH /v1/posts/:id/copy", () => {
     }
   });
 
+  it("lets a person time a video's hook later than the Strategist's target", async () => {
+    const client = await createClient();
+    const { posts } = await seedPipeline({ createdBy: team.manager, client, postCount: 1 });
+    const postId = posts[0]?.id ?? "";
+    const reel = (hookTimestampSec: number): CopywriterOutput => ({
+      ...testCopy("Slow evenings, cold coffee."),
+      onScreenText: null,
+      script: {
+        totalDurationSec: 12,
+        hookTimestampSec,
+        hookText: "Wait for the pour",
+        scenes: [
+          {
+            index: 0,
+            startSec: 0,
+            durationSec: 5,
+            voiceover: "Wait for it.",
+            overlayText: "The pour",
+            visualNote: "Glass",
+          },
+          {
+            index: 1,
+            startSec: 5,
+            durationSec: 7,
+            voiceover: "Cold, slow, silky.",
+            overlayText: "",
+            visualNote: "Hands",
+          },
+        ],
+      },
+    });
+    await testDb().post.update({
+      where: { id: postId },
+      data: { type: "REEL", targetHookSec: 1, copy: reel(1) },
+    });
+
+    // The strategy's timing binds the Copywriter, not the team.
+    const response = await send("PATCH", `/v1/posts/${postId}/copy`, team.cookies.editor, {
+      copy: reel(2.5),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json<PostDto>().copy?.script?.hookTimestampSec).toBe(2.5);
+    // The contract's own limit still holds.
+    const late = await send("PATCH", `/v1/posts/${postId}/copy`, team.cookies.editor, {
+      copy: reel(3.5),
+    });
+    expect(late.statusCode).toBe(422);
+    expect(
+      late
+        .json<{ error: { details: CopyRuleErrorDetails } }>()
+        .error.details.issues.map((issue) => issue.path),
+    ).toContain("script.hookTimestampSec");
+  });
+
   it("answers 422 with every broken Copywriter rule for the post, and keeps the old copy", async () => {
     const client = await createClient();
     const { posts, requests } = await seedPipeline({

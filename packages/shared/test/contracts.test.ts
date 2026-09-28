@@ -33,8 +33,10 @@ import {
   UpdatePostCopyRequest,
   VisualDirectOutput,
   VisualReviewOutput,
+  EPHEMERAL_EVENT_TYPES,
   defaultVisualStyle,
   formatSseFrame,
+  isEphemeralEventType,
   isRealtimeChannel,
   issuesFromZodError,
   nestIssues,
@@ -334,6 +336,7 @@ describe("copywriter contract", () => {
         hook: null,
         pillar: null,
         targetHookSec: null,
+        minHookSec: null,
         instructions: null,
       },
       revision: { feedback: { verbatim, source: "HUMAN", decisionId: "d1" }, previous: reelCopy },
@@ -726,9 +729,13 @@ describe("realtime events", () => {
     const types = [...RealtimeEventType.options].sort();
     expect(types).toEqual(Object.keys(REALTIME_PAYLOADS).sort());
     expect(types).toEqual(Object.keys(REALTIME_EVENT_SCOPE).sort());
+    // The union a frame is parsed with, too: a type missing there would be dropped as unreadable.
+    expect(RealtimeEvent.options.map((option) => option.shape.type.value).sort()).toEqual(types);
     expect(types).toEqual([
       "agent.status",
+      "agent.stream",
       "alert",
+      "alert.resolved",
       "approval.created",
       "approval.resolved",
       "asset.updated",
@@ -740,7 +747,17 @@ describe("realtime events", () => {
       "post.updated",
       "publish.updated",
       "resync",
+      "scores.updated",
     ]);
+  });
+
+  it("keeps agent.stream live-only: no id line, and only it is ephemeral", () => {
+    expect([...EPHEMERAL_EVENT_TYPES]).toEqual(["agent.stream"]);
+    expect(isEphemeralEventType("agent.stream")).toBe(true);
+    expect(isEphemeralEventType("agent.status")).toBe(false);
+    const frame = formatSseFrame({ id: "", type: "agent.stream", payload: { seq: 0 } });
+    expect(frame).toBe('event: agent.stream\ndata: {"seq":0}\n\n');
+    expect(formatSseFrame({ id: "7", type: "resync", payload: {} })).toMatch(/^id: 7\n/);
   });
 
   it("parses typed events and rejects unknown ones", () => {

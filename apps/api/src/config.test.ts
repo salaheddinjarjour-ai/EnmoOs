@@ -39,7 +39,11 @@ describe("loadConfig", () => {
       VISUAL_PROVIDER: "mock",
       PUBLISH_MODE: "dry-run",
       STORAGE_DRIVER: "local",
-      PIPELINE_ACTIONS: ["write", "direct", "adapt", "qa"],
+      PIPELINE_ACTIONS: ["strategy", "write", "direct", "adapt", "qa"],
+      METRICS_CAPTURE_AGES: [24, 72, 168],
+      ANALYST_CRON: "0 6 * * 1",
+      ANALYST_LOOKBACK_DAYS: 7,
+      BASELINE_WINDOW_DAYS: 90,
       META_GRAPH_VERSION: "v26.0",
       API_PUBLIC_URL: "http://localhost:4000",
       STORAGE_LOCAL_DIR: ".data/assets",
@@ -116,6 +120,42 @@ describe("loadConfig", () => {
     );
   });
 
+  it("parses the learning loop's schedule and windows", () => {
+    const config = loadConfig({
+      NODE_ENV: "test",
+      METRICS_CAPTURE_AGES: "168, 24,72,48,24",
+      ANALYST_CRON: "  30 7 * * 2 ",
+      ANALYST_LOOKBACK_DAYS: "14",
+      BASELINE_WINDOW_DAYS: "30",
+    });
+    expect(config).toMatchObject({
+      METRICS_CAPTURE_AGES: [24, 48, 72, 168],
+      ANALYST_CRON: "30 7 * * 2",
+      ANALYST_LOOKBACK_DAYS: 14,
+      BASELINE_WINDOW_DAYS: 30,
+    });
+  });
+
+  it("refuses capture ages that skip a scoring checkpoint, and malformed schedules", () => {
+    expect(() => loadConfig({ NODE_ENV: "test", METRICS_CAPTURE_AGES: "24,72" })).toThrow(
+      /METRICS_CAPTURE_AGES must include 168/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", METRICS_CAPTURE_AGES: "24,1.5,72,168" })).toThrow(
+      ConfigError,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", METRICS_CAPTURE_AGES: "0,72,168" })).toThrow(
+      ConfigError,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", ANALYST_CRON: "every monday" })).toThrow(
+      /five-field cron/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", ANALYST_CRON: "0 6 * *" })).toThrow(
+      /five-field cron/,
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", ANALYST_LOOKBACK_DAYS: "0" })).toThrow(ConfigError);
+    expect(() => loadConfig({ NODE_ENV: "test", BASELINE_WINDOW_DAYS: "3" })).toThrow(ConfigError);
+  });
+
   it("parses the LLM pipeline knobs", () => {
     const defaults = loadConfig({ NODE_ENV: "test" });
     expect(defaults).toMatchObject({
@@ -126,6 +166,7 @@ describe("loadConfig", () => {
       MEDIA_CONCURRENCY: 4,
       MAX_QA_REVISIONS: 1,
       MOCK_LLM_DELAY_MS: 0,
+      AGENT_STREAM_FLUSH_MS: 400,
       AGENT_EFFORT: {},
     });
     expect(defaults.MOCK_LLM_FAULTS).toBeUndefined();
@@ -136,6 +177,7 @@ describe("loadConfig", () => {
       MAX_QA_REVISIONS: "0",
       MOCK_LLM_FAULTS: "COPYWRITER.write:invalid*2",
       MOCK_LLM_DELAY_MS: "250",
+      AGENT_STREAM_FLUSH_MS: "0",
       AGENT_EFFORT_COPYWRITER: "high",
       AGENT_EFFORT_VISUAL_DIRECTOR: "low",
     });
@@ -143,6 +185,7 @@ describe("loadConfig", () => {
     expect(config.MAX_QA_REVISIONS).toBe(0);
     expect(config.MOCK_LLM_FAULTS).toBe("COPYWRITER.write:invalid*2");
     expect(config.MOCK_LLM_DELAY_MS).toBe(250);
+    expect(config.AGENT_STREAM_FLUSH_MS).toBe(0);
     expect(config.AGENT_EFFORT).toEqual({ COPYWRITER: "high", VISUAL_DIRECTOR: "low" });
 
     expect(() => loadConfig({ NODE_ENV: "test", AGENT_EFFORT_MANAGER: "extreme" })).toThrow(
@@ -403,6 +446,54 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ NODE_ENV: "test", TIKTOK_AUTH_URL: "ftp://tiktok.test" })).toThrow(
       /TIKTOK_AUTH_URL/,
     );
+  });
+
+  it("picks the video engine with VIDEO_ASSEMBLER, auto by default, and bounds Remotion's renders", () => {
+    const defaults = loadConfig({ NODE_ENV: "test" });
+    expect(defaults).toMatchObject({
+      VIDEO_ASSEMBLER: "auto",
+      REMOTION_CONCURRENCY: 1,
+      REMOTION_TIMEOUT_MS: 180_000,
+    });
+    expect(defaults.REMOTION_BROWSER_EXECUTABLE).toBeUndefined();
+    expect(defaults.REMOTION_LICENSE_KEY).toBeUndefined();
+    const remotion = loadConfig({
+      NODE_ENV: "test",
+      VIDEO_ASSEMBLER: "remotion",
+      REMOTION_BROWSER_EXECUTABLE: "/opt/chrome/headless_shell",
+      REMOTION_CONCURRENCY: "4",
+      REMOTION_TIMEOUT_MS: "600000",
+      REMOTION_LICENSE_KEY: "rm-key",
+    });
+    expect(remotion).toMatchObject({
+      VIDEO_ASSEMBLER: "remotion",
+      REMOTION_BROWSER_EXECUTABLE: "/opt/chrome/headless_shell",
+      REMOTION_CONCURRENCY: 4,
+      REMOTION_TIMEOUT_MS: 600_000,
+      REMOTION_LICENSE_KEY: "rm-key",
+    });
+    for (const choice of ["auto", "noop", "remotion"]) {
+      expect(loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: choice }).VIDEO_ASSEMBLER).toBe(
+        choice,
+      );
+    }
+    expect(
+      loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: "ffmpeg", FFMPEG_PATH: "/usr/bin/ffmpeg" })
+        .VIDEO_ASSEMBLER,
+    ).toBe("ffmpeg");
+    expect(() => loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: "ffmpeg" })).toThrow(
+      "VIDEO_ASSEMBLER=ffmpeg requires FFMPEG_PATH",
+    );
+    expect(() => loadConfig({ NODE_ENV: "test", VIDEO_ASSEMBLER: "gstreamer" })).toThrow(
+      /VIDEO_ASSEMBLER/,
+    );
+    for (const [key, value] of [
+      ["REMOTION_CONCURRENCY", "0"],
+      ["REMOTION_CONCURRENCY", "17"],
+      ["REMOTION_TIMEOUT_MS", "9999"],
+    ] as const) {
+      expect(() => loadConfig({ NODE_ENV: "test", [key]: value })).toThrow(new RegExp(key));
+    }
   });
 
   it("assembles video with ffmpeg only when FFMPEG_PATH is set, and cuts frames at JPEG quality 90", () => {

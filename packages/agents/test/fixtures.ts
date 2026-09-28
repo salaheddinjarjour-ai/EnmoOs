@@ -77,6 +77,7 @@ export function post(type: PostType, overrides: Partial<PostContext> = {}): Post
     hook: null,
     pillar: null,
     targetHookSec: null,
+    minHookSec: null,
     instructions: null,
     ...overrides,
   };
@@ -145,7 +146,13 @@ export function recordingHooks(budgetAfter = Infinity): RunnerHooks & {
 export type ScriptedReply =
   | string
   | Error
-  | { text?: string; stopReason?: LlmStopReason; usage?: Partial<LlmUsage>; refusal?: LlmRefusal };
+  | {
+      text?: string;
+      thinking?: string;
+      stopReason?: LlmStopReason;
+      usage?: Partial<LlmUsage>;
+      refusal?: LlmRefusal;
+    };
 
 export const STEP_USAGE: LlmUsage = {
   inputTokens: 100,
@@ -154,7 +161,10 @@ export const STEP_USAGE: LlmUsage = {
   cacheWriteTokens: 5,
 };
 
-/** An LlmClient that plays back `replies` in order and keeps every request it received. */
+/**
+ * An LlmClient that plays back `replies` in order and keeps every request it received. With an
+ * onDelta it streams each reply as one thinking piece, then one text piece.
+ */
 export function scriptedLlm(
   replies: readonly ScriptedReply[],
 ): LlmClient & { requests: LlmRequest[] } {
@@ -172,12 +182,15 @@ export function scriptedLlm(
       const reply = typeof next === "string" ? { text: next } : next;
       const response: LlmResponse = {
         text: reply.text ?? "",
+        thinking: reply.thinking ?? "",
         stopReason: reply.stopReason ?? "end_turn",
         usage: { ...STEP_USAGE, ...reply.usage },
         model: "claude-sonnet-5",
         latencyMs: 7,
         refusal: reply.refusal ?? null,
       };
+      if (response.thinking) request.onDelta?.({ kind: "thinking", text: response.thinking });
+      if (response.text) request.onDelta?.({ kind: "text", text: response.text });
       return Promise.resolve(response);
     },
   };

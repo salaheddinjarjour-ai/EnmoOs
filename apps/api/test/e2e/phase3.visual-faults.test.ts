@@ -113,6 +113,7 @@ class FlakyLlm implements LlmClient {
 function llmResponse(request: LlmRequest, output: unknown): LlmResponse {
   return {
     text: JSON.stringify(output),
+    thinking: "",
     stopReason: "end_turn",
     refusal: null,
     usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },

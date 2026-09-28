@@ -2,6 +2,7 @@ import { createLlm, type LlmClient, type LlmConfig } from "@enmo/agents";
 import { createPrisma, type DbClient } from "@enmo/db";
 import {
   createMetaOAuthProvider,
+  createMetricsProvider,
   createPublisher,
   createStorage,
   createTikTokOAuthProvider,
@@ -9,6 +10,9 @@ import {
   createVisualProvider,
   type MetaConfig,
   type MetaOAuthConfig,
+  type MetricsConfig,
+  type MetricsProvider,
+  type MetricsTargetMode,
   type OAuthProvider,
   type Publisher,
   type PublisherConfig,
@@ -50,6 +54,16 @@ export interface OAuthProviders {
   readonly tiktok: OAuthProvider;
 }
 
+/**
+ * Picks the MetricsProvider for one published variant (DESIGN §F "Metrics"): SyntheticMetrics when
+ * its PublishJob was a dry run, has no account or its platform has no app credentials, otherwise
+ * the platform's live provider (HTTP through deps.fetch, against the META_* / TIKTOK_* URLs).
+ * Picking does no I/O.
+ */
+export interface MetricsProviders {
+  for(platform: Platform, target: MetricsTargetMode): MetricsProvider;
+}
+
 export interface Deps {
   readonly config: Config;
   readonly prisma: DbClient;
@@ -70,8 +84,9 @@ export interface Deps {
   /** STORAGE_DRIVER's file store (local disk served at /files/*, or R2). */
   readonly storage: Storage;
   /**
-   * Joins a video variant's scene clips (DESIGN §F "Adapter formats"): FfmpegAssembler when
-   * FFMPEG_PATH is set, else the NoopAssembler (first clip, overlays kept as metadata).
+   * Joins a video variant's scene clips (DESIGN §F "Adapter formats"), as VIDEO_ASSEMBLER says:
+   * by default FfmpegAssembler when FFMPEG_PATH is set, else the NoopAssembler (first clip,
+   * overlays kept as metadata); RemotionAssembler (the animated EnmoReel) when chosen.
    */
   readonly videoAssembler: VideoAssembler;
   /**
@@ -83,6 +98,8 @@ export interface Deps {
   readonly publishers: Publishers;
   /** OAuth providers by name (their HTTP goes through `fetch` against the META_* / TIKTOK_* URLs). */
   readonly oauth: OAuthProviders;
+  /** tick.metrics' and the baseline refresh's measuring side, per published variant. */
+  readonly metricsProviders: MetricsProviders;
   /** Releases what createDeps opened; injected overrides are left to their owner. */
   close(): Promise<void>;
 }
@@ -108,6 +125,8 @@ export interface DepsOverrides extends Partial<
   publishers?: Partial<Record<Platform, Publisher>>;
   /** Replaces the OAuth providers listed. */
   oauth?: Partial<OAuthProviders>;
+  /** Replaces how metrics providers are picked (e.g. a spy, or a fixed SyntheticMetrics). */
+  metricsProviders?: MetricsProviders;
 }
 
 /** The general-purpose client (lazy: nothing connects until the first command). */
@@ -184,7 +203,16 @@ export function tiktokConfigFrom(config: Config): TikTokConfig {
 
 /** Everything createVideoAssembler needs, taken from the config. */
 export function videoAssemblerConfigFrom(config: Config): VideoAssemblerConfig {
-  return { ffmpegPath: config.FFMPEG_PATH ?? null };
+  return {
+    assembler: config.VIDEO_ASSEMBLER,
+    ffmpegPath: config.FFMPEG_PATH ?? null,
+    remotion: {
+      browserExecutable: config.REMOTION_BROWSER_EXECUTABLE ?? null,
+      concurrency: config.REMOTION_CONCURRENCY,
+      timeoutMs: config.REMOTION_TIMEOUT_MS,
+      licenseKey: config.REMOTION_LICENSE_KEY ?? null,
+    },
+  };
 }
 
 /** Everything createPublisher needs, taken from the config. */
@@ -194,6 +222,11 @@ export function publisherConfigFrom(config: Config): PublisherConfig {
     meta: metaConfigFrom(config),
     tiktok: tiktokConfigFrom(config),
   };
+}
+
+/** Everything createMetricsProvider needs, taken from the config. */
+export function metricsConfigFrom(config: Config): MetricsConfig {
+  return { meta: metaConfigFrom(config), tiktok: tiktokConfigFrom(config) };
 }
 
 /** Everything createMetaOAuthProvider needs, taken from the config. */
@@ -240,6 +273,10 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
       // Token expiries count from the API's clock, which every expiry check reads.
       createTikTokOAuthProvider(tiktokConfigFrom(config), { fetch, now: () => clock.now() }),
   });
+  const metricsConfig = metricsConfigFrom(config);
+  const metricsProviders: MetricsProviders = overrides.metricsProviders ?? {
+    for: (platform, target) => createMetricsProvider(platform, metricsConfig, { fetch }, target),
+  };
   const queues = createJobQueues({
     redisUrl: config.REDIS_URL,
     prefix: overrides.queuePrefix ?? config.BULLMQ_PREFIX,
@@ -283,6 +320,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     fetch,
     publishers,
     oauth,
+    metricsProviders,
     close,
   };
 }

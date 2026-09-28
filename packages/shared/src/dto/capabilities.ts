@@ -16,18 +16,19 @@ export const StorageDriver = z.enum(["local", "r2"]);
 export type StorageDriver = z.infer<typeof StorageDriver>;
 
 /**
- * How a video variant's scene clips become one video: ffmpeg (FFMPEG_PATH set) concatenates them
- * and burns the overlays in; noop keeps the first clip and leaves the overlays as metadata the
- * preview draws.
+ * How a video variant's scene clips become one video (VIDEO_ASSEMBLER): ffmpeg (FFMPEG_PATH set)
+ * concatenates them and burns the overlays in; remotion renders them as the animated EnmoReel
+ * composition (@enmo/motion) in a headless Chromium; noop keeps the first clip and leaves the
+ * overlays as metadata the preview draws.
  */
-export const VideoAssemblerName = z.enum(["noop", "ffmpeg"]);
+export const VideoAssemblerName = z.enum(["noop", "ffmpeg", "remotion"]);
 export type VideoAssemblerName = z.infer<typeof VideoAssemblerName>;
 
 /** GET /v1/capabilities — modes and which integrations have credentials; never secrets. */
 export const CapabilitiesResponse = z.object({
   llm: z.object({ provider: LlmProviderName, model: z.string() }),
   visual: z.object({ provider: VisualProviderName }),
-  /** VideoAssemblerName: "noop" shows as "first clip only". */
+  /** VideoAssemblerName: "noop" shows as "first clip only", "remotion" as "motion · Remotion". */
   videoAssembly: VideoAssemblerName,
   publish: z.object({ mode: PublishMode }),
   /**

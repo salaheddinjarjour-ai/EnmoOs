@@ -168,7 +168,7 @@ describe("TikTok sign-in", () => {
     tiktok.controls.declinedScopes = ["video.publish"];
     const provider = providerFor();
     const { tokens } = await signIn(provider);
-    expect(tokens.scopes).toEqual(["user.info.basic", "video.upload"]);
+    expect(tokens.scopes).toEqual(["user.info.basic", "video.upload", "video.list"]);
     const [account] = await provider.listAccounts(tokens);
     expect(account).toMatchObject({
       handle: FAKE_TIKTOK_USER.displayName,

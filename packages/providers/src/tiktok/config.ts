@@ -21,6 +21,9 @@ export const TIKTOK_PATHS = {
   /** Photo posts (media_type PHOTO). */
   contentInit: "/v2/post/publish/content/init/",
   statusFetch: "/v2/post/publish/status/fetch/",
+  /** Display API (metrics): one video's counts, and the creator's videos newest first. */
+  videoQuery: "/v2/video/query/",
+  videoList: "/v2/video/list/",
 } as const;
 
 export interface TikTokConfig {

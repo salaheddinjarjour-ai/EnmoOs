@@ -2,6 +2,7 @@ import {
   GLOBAL_CHANNEL,
   threadChannel,
   type AlertPayload,
+  type EphemeralEventType,
   type RealtimeChannel,
   type RealtimeEventType,
   type RealtimePayload,
@@ -19,7 +20,10 @@ interface QueuedEvent {
   payload: unknown;
 }
 
-/** REALTIME_EVENT_SCOPE's "thread" types (events.test.ts keeps the two in step). */
+/**
+ * REALTIME_EVENT_SCOPE's stored "thread" types (events.test.ts keeps the two in step). Ephemeral
+ * types (agent.stream) never go through a batch: realtime/agent-stream.ts publishes them.
+ */
 export const THREAD_EVENT_TYPES = [
   "message.created",
   "message.updated",
@@ -27,7 +31,7 @@ export const THREAD_EVENT_TYPES = [
   "plan.proposed",
 ] as const satisfies readonly RealtimeEventType[];
 export type ThreadEventType = (typeof THREAD_EVENT_TYPES)[number];
-export type GlobalEventType = Exclude<RealtimeEventType, ThreadEventType>;
+export type GlobalEventType = Exclude<RealtimeEventType, ThreadEventType | EphemeralEventType>;
 
 export class EventBatch {
   readonly #events: QueuedEvent[] = [];

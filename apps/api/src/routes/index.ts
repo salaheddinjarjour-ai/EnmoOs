@@ -1,5 +1,6 @@
 import { LOCAL_FILES_PATH } from "../config";
 import type { ApiApp, RouteModule } from "../types";
+import { agentRunsRoutes } from "./agent-runs";
 import { agentTasksRoutes } from "./agent-tasks";
 import { approvalsRoutes } from "./approvals";
 import { assetsRoutes } from "./assets";
@@ -9,6 +10,7 @@ import { calendarRoutes } from "./calendar";
 import { campaignsRoutes } from "./campaigns";
 import { capabilitiesRoutes } from "./capabilities";
 import { clientsRoutes } from "./clients";
+import { dashboardRoutes } from "./dashboard";
 import { e2eHooksRoutes } from "./e2e-hooks";
 import { eventsRoutes } from "./events";
 import { filesRoutes } from "./files";
@@ -49,6 +51,10 @@ export const V1_ROUTES: readonly RouteModule[] = [
   oauthMetaRoutes,
   // Phase 5
   oauthTikTokRoutes,
+  // Phase 6
+  dashboardRoutes,
+  // The live activity drawer
+  agentRunsRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

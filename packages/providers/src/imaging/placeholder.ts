@@ -4,7 +4,7 @@ import { brandFontDescription, brandFontFile } from "./fonts";
 
 /*
  * MockProvider's render (DESIGN §F): a gradient from the client's palette with a soft glow and a
- * vignette, the shot's words in the brand's display font, the prompt in its body font and a mono
+ * vignette, an optional headline in the brand's display font (MockProvider passes none), the prompt in its body font and a mono
  * footer such as "MOCK · s2 · v1". A VIDEO shot's poster adds a play glyph and the clip length.
  * Everything is drawn by sharp: the background as SVG shapes (no SVG <text>, which would resolve
  * fonts through fontconfig and silently fall back), the words as Pango text layers built from the
@@ -89,9 +89,11 @@ export async function renderPlaceholder(options: PlaceholderOptions): Promise<Bu
   });
   place(footer, margin, height - margin - footer.height);
 
-  // A poster keeps the upper part of the frame for its play glyph, so its words go to the bottom.
+  // A poster keeps the rest of the frame for its play glyph, so its words go to an edge: the top
+  // when asked for, otherwise the bottom.
   const video = options.video ?? null;
-  const position: OverlayPosition = video ? "BOTTOM" : (options.position ?? "CENTER");
+  const requested = options.position ?? "CENTER";
+  const position: OverlayPosition = video && requested !== "TOP" ? "BOTTOM" : requested;
   const available = contentBottom - contentTop;
   const block = await textBlock(options, palette, {
     px,
@@ -100,6 +102,7 @@ export async function renderPlaceholder(options: PlaceholderOptions): Promise<Bu
   });
 
   let blockTop = contentBottom;
+  let blockBottom = contentBottom;
   let accentBar: Rect | null = null;
   if (block) {
     blockTop =
@@ -109,6 +112,7 @@ export async function renderPlaceholder(options: PlaceholderOptions): Promise<Bu
           ? contentBottom - block.height
           : contentTop + (available - block.height) / 2;
     blockTop = Math.round(Math.max(contentTop, blockTop));
+    blockBottom = Math.min(contentBottom, blockTop + block.height);
     accentBar = { x: margin, y: blockTop, ...block.bar };
     let y = blockTop;
     for (const part of block.parts) {
@@ -119,8 +123,11 @@ export async function renderPlaceholder(options: PlaceholderOptions): Promise<Bu
 
   let glyph = "";
   if (video) {
-    const centreY = (contentTop + blockTop) / 2;
-    const radius = Math.max(px(24), Math.min(px(88), (blockTop - contentTop) / 2 - px(56)));
+    // The glyph sits in the middle of whatever the words leave free.
+    const [freeTop, freeBottom] =
+      block && position === "TOP" ? [blockBottom, contentBottom] : [contentTop, blockTop];
+    const centreY = (freeTop + freeBottom) / 2;
+    const radius = Math.max(px(24), Math.min(px(88), (freeBottom - freeTop) / 2 - px(56)));
     glyph = playGlyph(width / 2, centreY - px(20), radius, palette, px);
     const duration = await textLayer(formatDuration(video.durationSec), {
       font: "JETBRAINS_MONO",

@@ -255,15 +255,16 @@ model Client {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  socialAccounts SocialAccount[]
-  campaigns      Campaign[]
-  posts          Post[]
-  assets         Asset[]
-  agentRuns      AgentRun[]
-  slotScores     SlotScore[]
-  baselines      AccountBaseline[]
-  analystReports AnalystReport[]
-  learnings      LearningLog[]
+  socialAccounts  SocialAccount[]
+  campaigns       Campaign[]
+  posts           Post[]
+  assets          Asset[]
+  agentRuns       AgentRun[]
+  slotScores      SlotScore[]
+  baselines       AccountBaseline[]
+  analystReports  AnalystReport[]
+  analystFailures AnalystFailure[]
+  learnings       LearningLog[]
 
   @@index([archivedAt])
 }
@@ -317,6 +318,8 @@ model Campaign {
   /// Starts the North Star Brief → Live clock.
   briefAt       DateTime       @default(now())
   briefLockedAt DateTime?
+  /// The Strategist's content pillars (ContentPillar[]), once its strategy node has run.
+  pillars       Json?
   createdById   String
   createdBy     User           @relation("CampaignCreator", fields: [createdById], references: [id])
   createdAt     DateTime       @default(now())
@@ -440,6 +443,10 @@ model AgentRun {
   inputSnapshot    Json?
   /// Capped at 64 KB.
   responseText     String?
+  /// The attempt's summarized thinking (MockLlm: its narrative); capped at 32 KB.
+  thinkingText     String?
+  /// The live stream (one runAgent call) this attempt was shown on; see agent.stream.
+  streamId         String?
   validationErrors Json?
   inputTokens      Int        @default(0)
   outputTokens     Int        @default(0)
@@ -485,6 +492,12 @@ model Post {
   pillar          String?
   angle           String?
   hook            String?
+  /// From the Strategist: the HookType it chose and when a video's hook must land (seconds).
+  hookType        String?
+  targetHookSec   Float?
+  /// The earliest second the hook may land, when a learning the Strategist acted on favours later
+  /// hooks; null when any time up to targetHookSec will do.
+  minHookSec      Float?
   /// The current CopywriterOutput.
   copy            Json?
   humanEditCount  Int        @default(0)
@@ -521,6 +534,14 @@ model PostVariant {
   baselineRate   Float?
   score          Float?
   scoredAt       DateTime?
+  /// The SlotScore (client-local day 0–6 and 3-hour bucket 0–7) its score counts in, so a re-score
+  /// after the client's time zone changed moves it rather than counting it twice (0006).
+  slotDayOfWeek  Int?
+  slotHourBucket Int?
+  /// Why its metrics can't be read (a capture that failed for good), for the Command Center's
+  /// alerts; cleared once a capture is stored (0006).
+  metricsError   String?
+  metricsErrorAt DateTime?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -650,6 +671,9 @@ model PublishJob {
   liveUrl         String?
   lastError       String?
   publishedAt     DateTime?
+  /// When it was put on its slot (the API clock), by the Publisher or a teammate: the last one of
+  /// a campaign's is when it became ready. Null for jobs slotted before this was kept.
+  slottedAt       DateTime?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -698,6 +722,8 @@ model PerformanceMetric {
   raw            Json?
   createdAt      DateTime    @default(now())
 
+  /// One capture per checkpoint, so a retried or duplicated pull never counts twice.
+  @@unique([variantId, ageHours])
   @@index([variantId, capturedAt])
 }
 
@@ -734,6 +760,24 @@ model AnalystReport {
   @@unique([clientId, weekOf])
 }
 
+/// A weekly analysis that couldn't finish: the Analyst escalated, or its job ran out of retries.
+/// An open alert in the Command Center until a run of that week finishes (0007).
+model AnalystFailure {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  weekOf    DateTime @db.Date
+  /// escalated | failed (an AlertKind)
+  kind      String
+  reason    String
+  /// When the week's latest run failed.
+  failedAt  DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([clientId, weekOf])
+}
+
 model LearningLog {
   id                  String         @id @default(cuid())
   clientId            String
@@ -743,6 +787,11 @@ model LearningLog {
   takeaway            String
   recommendation      String
   metric              String
+  /// higher | lower | equals, relative to threshold (null for categorical metrics).
+  direction           String
+  threshold           Float?
+  /// Categorical metrics: the one value its evidence posts share (a hook type, pillar or post type).
+  category            String?
   claimedLift         Float
   /// Recomputed in code from the evidence posts; the model's claim is kept for comparison.
   computedLift        Float

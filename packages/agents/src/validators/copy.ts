@@ -91,7 +91,7 @@ function shapeIssues(copy: CopywriterOutput, post: PostContext): Issue[] {
   return issues;
 }
 
-function scriptIssues(script: Script, post: PostContext): Issue[] {
+function scriptIssues(script: Script): Issue[] {
   const issues: Issue[] = [];
   const { scenes } = script;
 
@@ -151,14 +151,6 @@ function scriptIssues(script: Script, post: PostContext): Issue[] {
     issues.push({
       path: "script.hookTimestampSec",
       message: `The hook lands at ${script.hookTimestampSec}s; it must land within the first ${hookLimit}s.`,
-    });
-  } else if (
-    post.targetHookSec !== null &&
-    script.hookTimestampSec > post.targetHookSec + TOLERANCE
-  ) {
-    issues.push({
-      path: "script.hookTimestampSec",
-      message: `The hook lands at ${script.hookTimestampSec}s; the strategy calls for it by ${post.targetHookSec}s.`,
     });
   }
   const first = scenes[0];
@@ -375,6 +367,60 @@ function bannedWordIssues(copy: CopywriterOutput, matcher: BannedWordMatcher): I
   }));
 }
 
+/** Float rounding only: the hook lands inside the strategy's timing or it doesn't. */
+const HOOK_TARGET_EPSILON_SEC = 1e-9;
+
+type HookTiming = Pick<PostContext, "targetHookSec" | "minHookSec">;
+
+/** Whether a hook at `hookSec` keeps to the strategy: by targetHookSec, and not before minHookSec. */
+function hookInTiming(hookSec: number, timing: HookTiming): boolean {
+  const { targetHookSec: target, minHookSec: floor } = timing;
+  return (
+    (target === null || hookSec <= target + HOOK_TARGET_EPSILON_SEC) &&
+    (floor === null || hookSec >= floor - HOOK_TARGET_EPSILON_SEC)
+  );
+}
+
+/** "at 1s or earlier", "between 2s and 2.3s", "at 2s or later". */
+function timingWanted({ targetHookSec: target, minHookSec: floor }: HookTiming): string {
+  if (floor === null) return `at ${target}s or earlier`;
+  if (target === null) return `at ${floor}s or later`;
+  return floor >= target ? `at ${target}s` : `between ${floor}s and ${target}s`;
+}
+
+/**
+ * The strategy's hook timing, held without slack at both ends: post.targetHookSec is the second
+ * the hook must have landed by (a learning that puts the hook below 1.2s is about hooks below
+ * 1.2s, so landing at 1.25s would undo it), and post.minHookSec, when a learning favours later
+ * hooks, the second it may not land before (landing at 0.8s would undo "hooks at 2s or later"). It
+ * binds what the Copywriter writes on its own (drafts, QA revisions), never a person's call: a
+ * revision a human asked for may move the hook, and a revision of copy already off the timing (a
+ * person's edit or request put it there) keeps their timing. Human edits (editedCopyIssues) and the
+ * Manager's automated checks don't apply it either.
+ */
+export function hookTargetIssues(
+  copy: CopywriterOutput,
+  input: Pick<CopywriterInput, "post" | "revision">,
+): Issue[] {
+  const { post, revision } = input;
+  const hook = copy.script?.hookTimestampSec;
+  if ((post.targetHookSec === null && post.minHookSec === null) || hook === undefined) return [];
+  if (revision?.feedback.source === "HUMAN") return [];
+  const previous = revision?.previous.script?.hookTimestampSec;
+  if (previous !== undefined && !hookInTiming(previous, post)) return [];
+  // A hook past the 3s limit already has its issue under script_timing.
+  if (hookInTiming(hook, post) || hook > COPY_LIMITS.hookMaxSec) return [];
+  const early = post.minHookSec !== null && hook < post.minHookSec;
+  return [
+    {
+      path: "script.hookTimestampSec",
+      message: early
+        ? `The hook lands at ${hook}s; the strategy calls for it ${timingWanted(post)}, since the client's posts did better with later hooks. Land it ${timingWanted(post)}.`
+        : `The hook lands at ${hook}s; the strategy calls for it by ${post.targetHookSec}s. Land it ${timingWanted(post)}.`,
+    },
+  ];
+}
+
 function revisionIssues(copy: CopywriterOutput, revision: CopyRevision | null): Issue[] {
   if (!revision || JSON.stringify(copy) !== JSON.stringify(revision.previous)) return [];
   return [
@@ -392,7 +438,7 @@ function contentIssuesByRule(
 ): Record<ContentRule, Issue[]> {
   return {
     shape: shapeIssues(copy, post),
-    script_timing: copy.script ? scriptIssues(copy.script, post) : [],
+    script_timing: copy.script ? scriptIssues(copy.script) : [],
     slides: copy.slides ? slideIssues(copy.slides) : [],
     captions: captionIssues(copy),
     platform_captions: platformCaptionIssues(copy, post),
@@ -416,7 +462,8 @@ export function copyIssuesByRule(
 /**
  * The Copywriter contract for a human edit (PATCH /posts/:id/copy): the same rules as
  * validateCopy, so stored copy always honours it, except banned words, which the API reports
- * with their offsets, and the unchanged-revision check, which only applies to the agent.
+ * with their offsets, and the agent's own obligations (the strategy's hook timing, the
+ * unchanged-revision check): a person may time the hook as they see fit.
  */
 export function editedCopyIssues(copy: CopywriterOutput, post: PostContext): Issue[] {
   const byRule = contentIssuesByRule(copy, post);
@@ -426,7 +473,11 @@ export function editedCopyIssues(copy: CopywriterOutput, post: PostContext): Iss
 /** COPYWRITER.write business rules; [] when the copy can move on. */
 export function validateCopy(copy: CopywriterOutput, input: CopywriterInput): Issue[] {
   const byRule = copyIssuesByRule(copy, input);
-  return [...COPY_RULES.flatMap((rule) => byRule[rule]), ...revisionIssues(copy, input.revision)];
+  return [
+    ...COPY_RULES.flatMap((rule) => byRule[rule]),
+    ...hookTargetIssues(copy, input),
+    ...revisionIssues(copy, input.revision),
+  ];
 }
 
 /** The same rules as AutomatedCheck rows for manager.qa (one per rule group). */

@@ -1150,10 +1150,13 @@ describe("frames that won't render", () => {
     });
     expect(escalation).toMatchObject({ agent: "MANAGER" });
     expect(escalation.content).toContain("It needs a human: retry it from the task list");
-    const alerts = await eventsOfType<AlertPayload>("alert");
-    expect(alerts).toContainEqual(
-      expect.objectContaining({ kind: "escalated", entityType: "AgentTask", entityId: adapt.id }),
+    // The alert's row is written once the hand-off has committed, just after the task shows it.
+    const alert = await h.waitFor(async () =>
+      (await eventsOfType<AlertPayload>("alert")).find(
+        (candidate) => candidate.entityType === "AgentTask" && candidate.entityId === adapt.id,
+      ),
     );
+    expect(alert).toMatchObject({ kind: "escalated" });
     const failed = await testDb().asset.findMany({
       where: { role: "VARIANT_FRAME", status: "FAILED" },
     });
@@ -1201,10 +1204,13 @@ describe("the sweeper", () => {
     });
     const queued = await testDb().asset.findMany({ where: { role: "VARIANT_FRAME" } });
     expect(queued.map((frame) => frame.status)).toEqual(["QUEUED", "QUEUED", "QUEUED"]);
+    // The renders are queued after the commit that made the task wait, so the rows can be seen
+    // before every enqueue has been tried: Redis comes back only once all three were lost.
+    const rendersQueued = () => adds.mock.calls.filter(([name]) => name === JOB.adaptRender).length;
+    await h.waitFor(() => rendersQueued() >= queued.length);
 
     // Not stale yet: their jobs may still be on the way, so the sweep leaves them alone.
     dropping = false;
-    const rendersQueued = () => adds.mock.calls.filter(([name]) => name === JOB.adaptRender).length;
     const attempted = rendersQueued();
     await h.runTick("tick.sweeper");
     expect(rendersQueued()).toBe(attempted);

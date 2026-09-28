@@ -47,10 +47,11 @@ mock or dry-run mode.
 | 3 · Eyes           | Visual provider abstraction + MockProvider, Visual Director, Vault, asset versioning                                                                                                   | Brief → approvable post card with a placeholder visual | **Done** |
 | 4 · Go live (Meta) | Meta Graph publishing, Publisher agent, Calendar + slot optimizer, Approvals Queue                                                                                                     | An approved post publishes itself to IG/FB             | **Done** |
 | 5 · Everywhere     | TikTok publishing, Adapter agent, Higgsfield provider                                                                                                                                  | One brief → three platforms, in native formats         | **Done** |
-| 6 · The loop       | Metrics pull, Analyst, LearningLog, Strategist, growth dashboard                                                                                                                       | Content visibly improves week over week                | Planned  |
+| 6 · The loop       | Metrics pull, Analyst, LearningLog, Strategist, growth dashboard                                                                                                                       | Content visibly improves week over week                | **Done** |
 
-Until live accounts are connected, Phase 6 can only show the loop closing on synthetic dry-run
-metrics. Real improvement can only be measured with live accounts.
+Phase 6 proves the loop closes on **synthetic data only**: dry-run posts, the mock LLM and
+SyntheticMetrics, whose bias (hooks under 1.2s earn about 3× the engagement) was put there to be
+learned. Whether real content improves can only be measured once live accounts are connected.
 
 ### Phase 1: what works today
 
@@ -114,6 +115,12 @@ A chat brief becomes approved caption drafts, text only, end to end.
 - **Live progress.** `GET /v1/events` streams over SSE: one progress line per plan updated in place
   (`Copywriter ✓ 12/12 …`), agent status, post cards, approvals and alerts. Reconnecting with
   `Last-Event-ID` replays what was missed (up to 500 events, then a `resync`).
+- **Watching an agent work.** Click any agent's progress row (or "Manager is thinking…") to open
+  its activity: every post it worked on, what it thought, what it is writing as it writes it, the
+  finished result, and why an attempt was sent back. The stream is live-only (`agent.stream`,
+  never replayed); a short Redis buffer lets a page that opens mid-attempt catch up, and the
+  thinking is stored with each `AgentRun`. `AGENT_STREAM_FLUSH_MS` sets how often it flushes (0 is
+  off).
 - **Review.** Each card has Approve, Request Changes and Edit. Decisions follow the client's
   approval chain. Request Changes passes the reviewer's words byte-for-byte to the Copywriter's
   revision (recorded in `AgentRun.inputSnapshot`), and the revised draft returns through QA as
@@ -138,7 +145,8 @@ A chat brief becomes approved caption drafts, text only, end to end.
 - The agents run on the deterministic **MockLlm** unless `ANTHROPIC_API_KEY` is set
   (`LLM_PROVIDER=mock` is the default and shows as a Topbar chip). It reads post counts, platforms
   and date phrases with heuristics and goes through the same runner, validation and retries as the
-  real client. `MOCK_LLM_FAULTS` injects faults and `MOCK_LLM_DELAY_MS` adds latency for demos. The
+  real client. `MOCK_LLM_FAULTS` injects faults and `MOCK_LLM_DELAY_MS` adds latency for demos (it
+  also paces the MockLlm's streamed thinking, a stand-in narrative, never the model's own). The
   Anthropic client is written against the real Messages API (streaming, structured JSON output,
   adaptive thinking, prompt caching), but so far it has only been tested against a fake `fetch`.
 - Text only. There are no visuals until Phase 3: the card preview is a text-only 9:16 frame in the
@@ -361,7 +369,8 @@ native format, and TikTok publishes through its Content Posting API.
   silent AAC track and `+faststart`, burns the overlays in with `drawtext` in the brand's font
   files over a scrim, and writes a JPEG poster from the first frame. An assembly that fails for
   good is recorded on the variant, so the sweeper doesn't queue it again until the frames are
-  re-cut.
+  re-cut. `VIDEO_ASSEMBLER=remotion` swaps in the animated Remotion engine instead (see _Video
+  engines_).
 - **Revisions and approval.** A visual change request re-runs direct → adapt → qa, a copy edit
   re-cuts the frames, and Manager QA can send the layout back to the Adapter alone. Only
   variants whose plan changed are re-cut, as their next version. The approval content hash
@@ -404,15 +413,17 @@ native format, and TikTok publishes through its Content Posting API.
   fails the take at once. The whole pipeline passes with `VISUAL_PROVIDER=higgsfield` against the
   fake server (`phase5.higgsfield`), and a static test checks that nothing besides
   `visual/higgsfield.ts`, the one `case` in `visual/index.ts` and the configuration names it.
-- **Web.** The post drawer has a tab per platform, named like "Instagram 4:5", with a preview at
-  the native ratio built from the stored frames. A carousel shows in a viewer (arrows, keys, dots,
-  swipe, "n / N"). A video shows its assembled video, or its first clip with the overlay drawn by
-  CSS in the renderer's safe area and a "First clip only" chip. Each tab also shows its format,
-  publish state, live link with the DRY RUN tag, TikTok's SELF_ONLY and AI-generated rules, and
-  the caption counted against the platform's limit. Post cards show each platform's cut at its
-  ratio. The top bar adds Higgsfield, "First clip only" and "TikTok SELF_ONLY" badges. The Vault's
-  "Variants" chip lists the frames grouped under the master each was cut from. The accounts tab
-  has Connect TikTok and shows a TikTok account's SELF_ONLY state and token lifetimes.
+- **Web.** The post drawer has a tab per platform, named like "Instagram 4:5", with a preview at the
+  native ratio built from the stored frames. A carousel shows in a viewer (arrows, keys, dots,
+  swipe, "n / N"). A video shows its assembled video once the overlays are burned in; until then it
+  plays live as the `EnmoReel` in Remotion's Player (falling back to its first clip with the overlay
+  drawn by CSS in the renderer's safe area), with a "First clip only" chip while the noop assembler
+  runs. Each tab also shows its format, publish state, live link with the DRY RUN tag, TikTok's
+  SELF_ONLY and AI-generated rules, and the caption counted against the platform's limit. Post cards
+  show each platform's cut at its ratio. The top bar adds Higgsfield, "First clip only" (or "Motion
+  · Remotion") and "TikTok SELF_ONLY" badges. The Vault's "Variants" chip lists the frames grouped
+  under the master each was cut from. The accounts tab has Connect TikTok and shows a TikTok
+  account's SELF_ONLY state and token lifetimes.
 
 **Mocked, dry-run or not there yet (as of Phase 5).**
 
@@ -440,6 +451,129 @@ native format, and TikTok publishes through its Content Posting API.
   default). It can't see the pixels.
 - `PUBLISH_MODE=dry-run` remains the default. Metrics pull-back, scoring and the Analyst arrive in
   Phase 6.
+
+### Phase 6: what works today
+
+Published posts are measured, scored against the account's own baseline, and what the Analyst
+learns from a week shapes the next campaign's strategy. On synthetic data, the loop closes: the
+exit test's mean score goes from about 1.4× the baseline in week 1 to about 2.6× in weeks 2 and 3
+(at least 1.2× week 1 is required).
+
+- **Metrics pull.** `tick.metrics` (hourly) queues a `metrics.pull` for every published variant
+  whose checkpoint has come due: 24h, 72h and 168h after it went out (`METRICS_CAPTURE_AGES`), or
+  once at 20h for an Instagram story, which expires at 24h. Each capture is stored once per
+  variant and age as a `PerformanceMetric` (views, reach, likes, comments, shares, saves, the
+  engagements, the engagement rate, the source and the platform's raw answer); a count the
+  platform doesn't report is null. A capture that fails for good is queued again up to three
+  times, one tick apart, and the Monday Analyst catches up on anything still missing.
+- **Where the numbers come from.** A dry-run post (or one without an account or app credentials)
+  is measured by `SyntheticMetrics`: deterministic per variant and age, with a known bias (a hook
+  before 1.2s earns about 3× the engagement rate, a post in its platform's best-time bucket about
+  1.2×). A live post is read on its platform: Instagram media
+  `GET /{media}/insights?metric=views,reach,likes,comments,shares,saved,total_interactions`
+  (stories: `reach,replies,navigation,total_interactions`), Facebook posts
+  `GET /{post}?fields=reactions.summary(true),comments.summary(true),shares` plus
+  `/{post}/insights`, Facebook reels `/{video}/video_insights`, and TikTok
+  `POST /v2/video/query/?fields=id,view_count,like_count,comment_count,share_count`. A refused
+  token takes the Phase 4/5 path (a TikTok token is renewed once; otherwise the account goes
+  EXPIRED with a `token_expiring` alert), and nothing is read through an account until it is
+  reconnected. A live post whose account was later removed is not measured at all, rather than
+  given simulated numbers.
+- **Baselines and scores.** Engagement rate = (likes + comments + shares + saves) ÷ reach, falling
+  back to views, then followers. Each client and platform has a baseline, the average engagement
+  rate over the trailing `BASELINE_WINDOW_DAYS` (90): from the platform's own media history, else
+  ENMO's scored variants (at least 5), else a default benchmark; every refresh is stored as an
+  `AccountBaseline` with its source. A variant's score is its rate ÷ that baseline, taken at 72h
+  and re-scored at 168h (an Instagram story at 20h). A post becomes SCORED once every variant
+  that went out is scored.
+- **Slot learning.** Each score updates the `SlotScore` of the client-local day and 3-hour bucket
+  it went out in (a running mean; a re-score replaces the variant's earlier score rather than
+  counting twice, even when the 72h and 168h scorings and the weekly re-score run at once), and
+  the slot optimizer blends it with its priors as `(prior·5 + mean·n) / (5 + n)`. A scoring
+  announces only what changed: `post.updated` when the post became SCORED, `scores.updated` when a
+  score moved (one for a whole weekly re-score), nothing when a re-score found the same score.
+- **The weekly Analyst.** Every Monday at 06:00 UTC (`ANALYST_CRON`) `tick.analyst` queues each
+  active client's last full client-local week. The run pulls overdue metrics, refreshes the
+  baselines and scores, builds the feature table (one row per scored variant: hook timing, hook
+  type, pillar, post type, time bucket, caption length, hashtags, scenes, score) over the
+  `ANALYST_LOOKBACK_DAYS` ending with the week's Sunday (the week itself by default) and calls the
+  Analyst. Code recomputes every learning's lift from its evidence posts (claimed and measured
+  lifts are both kept) and drops a learning whose lift can't be measured, one the scores don't
+  back (the claim isn't above 1×, or the measured lift is under `LEARNING_MIN_LIFT`, 1.1×), and
+  one that restates a learning a Strategist already applied. It then stores the `AnalystReport`
+  (one per client and week; a re-run replaces the learnings no Strategist has used yet) with its
+  `LearningLog`s (a hook-type, pillar or post-type learning keeps the category its evidence
+  shares), emits `learning.created`, and signs a note in the week's campaign threads. A week with
+  fewer than 4 scored posts is skipped with the reason. Posts that went out Friday to Sunday have
+  no 72h score at that Monday's tick, so the next Monday's run first reads the week before again
+  to include them. A spent token budget defers the run to after UTC midnight. An Analyst that
+  can't meet its contract, or a run that fails on every retry, leaves an open alert for that
+  week (an `AnalystFailure` row) until a run of the week finishes; the alert's **Retry analysis**
+  runs that week again, however old. MANAGER and ADMIN can run it now:
+  `POST /v1/clients/:id/analyze {weekOf?}` (202 queued, or 200 skipped with the reason; EDITOR
+  gets 403).
+- **The Strategist.** `PIPELINE_ACTIONS=strategy,write,direct,adapt,qa` is the new default: a
+  campaign's `strategy` node runs once, before any Copywriter. It gets the brief, the plan's
+  posts, the client's unapplied learnings that bear on the brief's platforms and post types
+  (newest first, at most 20), the 3 it applied most recently as context, and the latest Analyst
+  brief. It is only offered learnings about what a strategy sets: hook timing, hook type and
+  pillar. Post type (the plan's), time of day (the Publisher's; `SlotScore` learns it from the
+  scores) and caption length, hashtags and scenes stay in the feed as "For the team" and are
+  never marked applied. It sets the pillars and, per post, the angle, hook, hook type and hook
+  timing, and an angle that cites a learning must do what it says (the hook type or pillar it
+  favours, a hook timing on its side of the threshold). The timing reaches the Copywriter as
+  `targetHookSec` (land by) and, for a learning that favours later hooks, `minHookSec` (not
+  before), and its scripts are held to both. The learnings it acted on are marked applied
+  (`appliedAt`, `appliedInCampaignId`) in the same transaction, so each insight is offered as
+  unapplied exactly once, and it signs a note saying which learnings shaped which posts.
+- **Dashboard API.** `GET /v1/dashboard/pipeline`, `/alerts`, `/learnings` and `/growth`, each
+  with an optional `clientId`, for every role (`dashboard.read`). The pipeline has the seven
+  kanban columns with their counts and the newest 24 cards each. Alerts are what is open now:
+  escalated, failed and stuck tasks, failed publishing, flagged posts, metrics that can't be read,
+  weekly analyses that escalated or failed, the token budget, and accounts that expired or expire
+  within 7 days, each linked to where it gets fixed (or, for a failed analysis, with the action
+  that retries it). A metrics read that succeeds or an analysis that finishes sends
+  `alert.resolved`, so an open page drops it. Learnings are paged newest first. Growth has the
+  Brief→Live and Brief→Ready (to the last variant slotted, `PublishJob.slottedAt`) medians per
+  campaign, the
+  approval pass rate (approved in round 1 with no human edit), 12 client-local weeks of mean
+  score and engagement against the baseline, the current baselines, and hours saved
+  (Σ manual minutes per post type, less 10 minutes per approval round), always labelled an
+  estimate.
+- **Command Center.** Each client tab (and All clients) shows the alerts panel, the growth tiles,
+  the weekly score against the baseline as a plain SVG line chart (with a text summary and a data
+  table for screen readers), the learnings feed (claimed against measured lift, confidence,
+  scope, and APPLIED with the campaign it went into, or "For the team" for what no strategy sets;
+  "Run analysis now" for MANAGER+), and the pipeline kanban. `learning.created`,
+  `scores.updated`, `alert.resolved` and the Strategist's post updates refresh it live; a live
+  alert the list has carried is retired, so it can't come back once resolved.
+- **Live updates.** Opening a brand-new brief no longer sticks on "Manager is thinking": messages
+  the stream delivers for the open thread are kept and merged into any read of it that lands
+  later, and a read still in flight when an event arrives is read again once it lands.
+- **Browser-test hooks.** With `ENMO_E2E=1` (never in production) the API runs on a clock the
+  tests can move forward (`POST /e2e/clock`) and runs `tick.publish`, `tick.metrics` and
+  `tick.analyst` on request, so the Playwright spec can live through three weeks.
+
+**Mocked, dry-run or not there yet (as of Phase 6).**
+
+- The improvement shown here is on synthetic data. The mock Analyst finds the strongest split in
+  the week's table and the mock Strategist applies what it is given, but the numbers they read
+  come from `SyntheticMetrics`, whose bias the loop was built to find. It proves that metrics,
+  scores, learnings and strategy connect end to end, not that real content will improve. That
+  needs live accounts and the real Anthropic model.
+- The Meta and TikTok metrics readers have only run against the fake servers in
+  `apps/api/test/fakes/`. Live insights need Meta's `instagram_manage_insights`, `read_insights`
+  and `pages_read_engagement`, and TikTok's `video.list` (all requested at connect time). A
+  TikTok post that went out SELF_ONLY (an unaudited app) has no public video id, so it can't be
+  measured and its post never becomes SCORED.
+- Hours saved is an estimate from fixed manual-effort minutes per post type, not a measurement.
+- Alerts are mostly read from the state their causes leave behind, open for exactly as long as
+  the cause lasts. The one alert table is `AnalystFailure`: a weekly analysis that escalated or
+  ran out of retries fires at 06:00 UTC on a Monday, when nobody may be watching, so it is kept per
+  client and week until a run of that week finishes. An alert only sent live (a Manager step that
+  failed before any post existed) shows only in the session that received it.
+- Learnings about caption length, hashtags and scenes have no agent that acts on them yet: the
+  Strategist doesn't write captions, and the Copywriter isn't given them. They are for the team.
 
 ## Architecture
 
@@ -490,7 +624,8 @@ native format, and TikTok publishes through its Content Posting API.
 apps/
   api/          @enmo/api     Fastify API + BullMQ worker (tsup bundle: server, worker, create-admin)
     src/        config.ts (all env), app.ts, deps.ts, plugins/, routes/, services/, orchestrator/,
-                jobs/ (queues, processors, schedulers), realtime/ (publisher, SSE hub), lib/
+                jobs/ (queues, processors, schedulers), publishing/, learning/ (metrics, baselines,
+                scoring, the Analyst's feature table), realtime/ (publisher, SSE hub), lib/
     test/       integration (real Postgres + Redis, app.inject), e2e (pipeline harness), helpers
   web/          @enmo/web     Next.js 16 → Cloudflare Workers via @opennextjs/cloudflare
     src/        app/ (routes), components/, hooks/ (TanStack Query), lib/ (api client, auth)
@@ -500,7 +635,8 @@ packages/
   shared/       @enmo/shared  zod enums + DTOs, RBAC matrix, approval-chain walk, status maps (no Node deps)
   db/           @enmo/db      Prisma 7 schema + migrations, createPrisma(), seed, test helpers
   agents/       @enmo/agents  agent runner, Anthropic + MockLlm clients, prompts, definitions, validators
-  providers/    @enmo/providers  visual providers (mock, Higgsfield), storage (local / R2), imaging; publishers, OAuth, metrics later
+  providers/    @enmo/providers  visual providers (mock, Higgsfield), storage (local / R2), imaging, video assemblers; publishers, OAuth, metrics (Meta, TikTok, Synthetic)
+  motion/       @enmo/motion  the Remotion project: EnmoReel composition, its props (zod) and the pre-built bundle (build/)
 scripts/
   services.sh   local Postgres :54329 + Redis :63799 (up | down | status | env | createdb <name>)
   smoke-api.mjs boots the built API and checks /healthz, /readyz and a clean shutdown
@@ -580,6 +716,9 @@ pnpm --filter @enmo/api test:unit                  # no services needed
 pnpm --filter @enmo/api test:integration           # test/integration + test/e2e against enmo_test
 pnpm --filter @enmo/shared test
 pnpm --filter @enmo/web test                       # web unit tests (pure modules, e.g. safe redirects)
+pnpm --filter @enmo/motion test                    # the reel's props, frame maths and timeline
+REMOTION_BROWSER_EXECUTABLE=/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell \
+  pnpm --filter @enmo/providers test               # includes one real Remotion render
 pnpm --filter @enmo/db test                        # schema drift + seed, in enmo_test_dbpkg (needs services)
 
 pnpm --filter @enmo/web test:e2e                   # Playwright, all specs
@@ -605,7 +744,15 @@ pnpm format:check
   `phase4.self-publish` is the Phase 4 exit test. `phase5.three-platforms` is the Phase 5 exit
   test; `phase5.tiktok-live`, `phase5.higgsfield`, `phase5.video` and `phase5.adapter` cover
   TikTok's live flow against its fake, the Higgsfield swap, video assembly and the Adapter's
-  revisions.
+  revisions. `phase5.remotion` runs the Remotion engine through the pipeline with the renderer
+  mocked. `phase6.week-over-week` is the Phase 6 exit test: three weeks of a twelve-post
+  campaign on SyntheticMetrics, from the first hook-timing learning to its use and the rising
+  weekly score.
+- **Real renders.** The real-ffmpeg test runs only with `FFMPEG_PATH` set, and the real Remotion
+  render (`packages/providers/test/remotion-render.test.ts`: two stills into a 2 s MP4, measured
+  for size, frame rate, codec and length) only with `REMOTION_BROWSER_EXECUTABLE` set (or
+  `ENMO_REMOTION_SMOKE=1` to let Remotion fetch its own browser). Both are reported as skipped
+  otherwise.
 - **Playwright.** The config starts the API from source on port 4100 (tsx, embedded worker, mock
   LLM, dry-run publishing) against a fresh `enmo_e2e` database. It starts the web app on port 3100
   with `next build && next start`. Every run starts its own servers: if port 4100 or 3100 is
@@ -627,6 +774,54 @@ Redis 7 service containers, and the mock/dry-run environment above.
   database → `turbo test` → `turbo build` → `build:cf` → `smoke-api`.
 - `web-e2e` runs once `verify` passes. It installs Chromium and runs Playwright, and uploads the
   report if anything fails.
+
+## Video engines
+
+A reel or TikTok variant's scenes become one 9:16 video through the `VideoAssembler` that
+`VIDEO_ASSEMBLER` picks (DESIGN §F "Adapter formats"). Every engine hands back the same result, so
+publishing, the approval hash and the web preview don't depend on which one ran, and the top bar
+names the one in use.
+
+| Engine     | Picked when                                                           | What goes out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `noop`     | `auto` without `FFMPEG_PATH` (the default), or `VIDEO_ASSEMBLER=noop` | The first scene's clip as the provider rendered it; the overlays stay metadata the preview draws. Top bar: FIRST CLIP ONLY.                                                                                                                                                                                                                                                                                                                                                                                 |
+| `ffmpeg`   | `auto` with `FFMPEG_PATH` set, or `VIDEO_ASSEMBLER=ffmpeg`            | Every scene's clip joined at 30 fps and 1080×1920 (H.264 High, yuv420p, silent AAC), the overlays burned in with `drawtext` in the brand TTFs over a scrim, and a JPEG poster.                                                                                                                                                                                                                                                                                                                              |
+| `remotion` | `VIDEO_ASSEMBLER=remotion` only                                       | `@enmo/motion`'s `EnmoReel` composition rendered in a headless Chromium: every clip in scene order (stills with a slow Ken Burns push), crossfades on ENMO's ease, each overlay animated by its style (a headline slides up, body text fades in, a caption arrives word by word) inside the 9:16 safe zone, and the client's name on an end card when the reel stays within 90 s. H.264 CRF 20, yuv420p BT.709, 30 fps, 1080×1920, silent AAC, and a JPEG poster from frame 15. Top bar: MOTION · REMOTION. |
+
+**How the Remotion engine runs.**
+
+- `pnpm --filter @enmo/motion build` bundles the Remotion project once with `@remotion/bundler`
+  into `packages/motion/build` (gitignored). It is part of `turbo build`, so Render's
+  `build --filter=@enmo/api...` makes it too. The API renders from that static bundle; no webpack
+  runs per render.
+- For each render, `RemotionAssembler` (`packages/providers/src/video/remotion.ts`) copies the
+  scene clips from Storage (or their URLs) into a scratch directory, serves it on `127.0.0.1` for
+  the headless browser, opens one browser for `selectComposition`, `renderMedia` and
+  `renderStill`, uploads the MP4 and its poster, and removes the scratch directory. A process
+  renders one reel at a time and `REMOTION_TIMEOUT_MS` bounds each render. Bad input and media the
+  browser can't decode fail for good; a crashed browser or a timeout is retried.
+- The fonts are the committed TTFs in `packages/providers/fonts` (the bundle's public directory),
+  so a render fetches nothing from Google Fonts or anywhere else.
+- The web app plays the same `EnmoReel` live with `@remotion/player` in the post drawer's video
+  tab (a lazily loaded, client-only chunk), so the preview is the render. Until the Player loads,
+  or if it can't, the CSS overlay preview stands in. A video whose overlays are burned in plays as
+  the file that goes out.
+- Locally: `VIDEO_ASSEMBLER=remotion` and
+  `REMOTION_BROWSER_EXECUTABLE=/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell`,
+  or leave the executable unset and Remotion downloads Chrome Headless Shell on first use.
+
+**What it needs.** Remotion drives a Chromium, so a render takes roughly 1–2 GB of RAM and a few
+CPU seconds per second of video (here, the 2 s smoke render takes about 9 s, browser start
+included). Chrome Headless Shell also needs Chrome's shared libraries (libnss3 and friends) on the
+host. Render's free preview instance (512 MB) can't do that, so `render.preview.yaml` keeps the
+default engine; choose `remotion` on an instance with the memory, and a Docker image with Chrome's
+dependencies when the native runtime lacks them.
+
+**License.** Remotion is source-available, not MIT: it is free for individuals and for companies
+of up to 3 people, and a company beyond that needs a company license
+([remotion.dev/license](https://remotion.dev/license)). The web Player is covered by the same
+terms. With a license, set `REMOTION_LICENSE_KEY` so renders are reported as usage; without it
+nothing is sent to Remotion.
 
 ## Environment variables
 
@@ -668,36 +863,50 @@ combination stops the process at boot with a list of the problems, for example
 
 **LLM**
 
-| Variable                  | Default                                                | Purpose                                                                                                                                                                                            |
-| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LLM_PROVIDER`            | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | `anthropic` or `mock` (deterministic MockLlm).                                                                                                                                                     |
-| `ANTHROPIC_API_KEY`       | none                                                   | Anthropic API key. Required when `LLM_PROVIDER=anthropic`.                                                                                                                                         |
-| `ENMO_ANTHROPIC_BASE_URL` | `https://api.anthropic.com`                            | Anthropic API base URL. It is deliberately not `ANTHROPIC_BASE_URL`, so a developer shell's value is never picked up.                                                                              |
-| `ANTHROPIC_MODEL`         | `claude-sonnet-5`                                      | Model used by every agent.                                                                                                                                                                         |
-| `DAILY_TOKEN_CAP`         | `2000000`                                              | Input + output token budget per UTC day. Once it is reached, tasks wait as `BLOCKED_BUDGET`.                                                                                                       |
-| `AGENT_CONCURRENCY`       | `4`                                                    | Concurrency of the `agents` queue (LLM work).                                                                                                                                                      |
-| `MEDIA_CONCURRENCY`       | `4`                                                    | Concurrency of the `media` queue (renders, adapted frames, video assembly).                                                                                                                        |
-| `PIPELINE_ACTIONS`        | `write,direct,adapt,qa`                                | Comma list of per-post actions the Manager may plan, from `strategy`, `write`, `direct`, `adapt` and `qa`. It must include `write` and `qa`, and `adapt` needs `direct`. It widens phase by phase. |
-| `MAX_QA_REVISIONS`        | `1`                                                    | Automatic Manager QA revisions per post (0–3). After that the post goes to humans with the QA notes.                                                                                               |
-| `MOCK_LLM_FAULTS`         | none                                                   | MockLlm fault injection for tests, e.g. `COPYWRITER.write:invalid*2,VISUAL_DIRECTOR.review:weak*3`.                                                                                                |
-| `MOCK_LLM_DELAY_MS`       | `0`                                                    | MockLlm latency per call (0–60000 ms), so a local demo shows progress arriving live instead of all at once.                                                                                        |
-| `AGENT_EFFORT_<AGENT>`    | per action                                             | `low`, `medium`, `high`, `xhigh` or `max` for every action of one agent, e.g. `AGENT_EFFORT_COPYWRITER=high`.                                                                                      |
+| Variable                  | Default                                                | Purpose                                                                                                                                                                                             |
+| ------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LLM_PROVIDER`            | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | `anthropic` or `mock` (deterministic MockLlm).                                                                                                                                                      |
+| `ANTHROPIC_API_KEY`       | none                                                   | Anthropic API key. Required when `LLM_PROVIDER=anthropic`.                                                                                                                                          |
+| `ENMO_ANTHROPIC_BASE_URL` | `https://api.anthropic.com`                            | Anthropic API base URL. It is deliberately not `ANTHROPIC_BASE_URL`, so a developer shell's value is never picked up.                                                                               |
+| `ANTHROPIC_MODEL`         | `claude-sonnet-5`                                      | Model used by every agent.                                                                                                                                                                          |
+| `DAILY_TOKEN_CAP`         | `2000000`                                              | Input + output token budget per UTC day. Once it is reached, tasks wait as `BLOCKED_BUDGET`.                                                                                                        |
+| `AGENT_CONCURRENCY`       | `4`                                                    | Concurrency of the `agents` queue (LLM work).                                                                                                                                                       |
+| `MEDIA_CONCURRENCY`       | `4`                                                    | Concurrency of the `media` queue (renders, adapted frames, video assembly).                                                                                                                         |
+| `PIPELINE_ACTIONS`        | `strategy,write,direct,adapt,qa`                       | Comma list of actions the Manager may plan, from `strategy` (the Strategist, once per campaign), `write`, `direct`, `adapt` and `qa`. It must include `write` and `qa`, and `adapt` needs `direct`. |
+| `MAX_QA_REVISIONS`        | `1`                                                    | Automatic Manager QA revisions per post (0–3). After that the post goes to humans with the QA notes.                                                                                                |
+| `MOCK_LLM_FAULTS`         | none                                                   | MockLlm fault injection for tests, e.g. `COPYWRITER.write:invalid*2,VISUAL_DIRECTOR.review:weak*3`.                                                                                                 |
+| `MOCK_LLM_DELAY_MS`       | `0`                                                    | MockLlm latency per call (0–60000 ms), so a local demo shows progress arriving live instead of all at once.                                                                                         |
+| `AGENT_EFFORT_<AGENT>`    | per action                                             | `low`, `medium`, `high`, `xhigh` or `max` for every action of one agent, e.g. `AGENT_EFFORT_COPYWRITER=high`.                                                                                       |
+
+**Learning loop**
+
+| Variable                | Default     | Purpose                                                                                                                                                                                 |
+| ----------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `METRICS_CAPTURE_AGES`  | `24,72,168` | Hours after publishing at which `tick.metrics` captures each variant's metrics. Instagram stories are captured once, at 20h. The list must include `72` (scored) and `168` (re-scored). |
+| `ANALYST_CRON`          | `0 6 * * 1` | When `tick.analyst` runs the weekly Analyst for every client: a five-field cron read in UTC (Mondays 06:00).                                                                            |
+| `ANALYST_LOOKBACK_DAYS` | `7`         | Days of scored posts the weekly Analyst reads (1–90), ending with the analysed week's Sunday.                                                                                           |
+| `BASELINE_WINDOW_DAYS`  | `90`        | Trailing window, in days, of an account's baseline engagement rate (7–365). A score is the engagement rate divided by it.                                                               |
 
 **Visuals**
 
-| Variable                   | Default                     | Purpose                                                                                                                                                                                                                      |
-| -------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VISUAL_PROVIDER`          | `mock`                      | `mock` (sharp-rendered branded placeholders) or `higgsfield`.                                                                                                                                                                |
-| `HIGGSFIELD_CREDENTIALS`   | none                        | The Higgsfield key as `<key id>:<key secret>`. `higgsfield` needs either this or both halves below, never both forms.                                                                                                        |
-| `HIGGSFIELD_KEY_ID`        | none                        | The key id, if you set the halves separately.                                                                                                                                                                                |
-| `HIGGSFIELD_KEY_SECRET`    | none                        | The key secret, if you set the halves separately.                                                                                                                                                                            |
-| `HIGGSFIELD_BASE_URL`      | `https://api.higgsfield.ai` | API base URL. Tests override it with a fake server.                                                                                                                                                                          |
-| `HIGGSFIELD_IMAGE_MODEL`   | none                        | Higgsfield model id for stills. `higgsfield` needs it: every post type has stills.                                                                                                                                           |
-| `HIGGSFIELD_VIDEO_MODEL`   | none                        | Higgsfield model id for video. Optional: without it, reel and TikTok shots are stills too.                                                                                                                                   |
-| `FFMPEG_PATH`              | none                        | The ffmpeg binary. With it, a video variant's scene clips are joined into one 9:16 MP4 with the overlays burned in. Without it, the NoopAssembler publishes the first clip and the overlays stay metadata the preview draws. |
-| `ADAPT_JPEG_QUALITY`       | `90`                        | JPEG quality (1–100) of the Adapter's platform frames.                                                                                                                                                                       |
-| `MAX_VISUAL_REGENERATIONS` | `2`                         | How many times (0–2) the Visual Director may regenerate a weak take of one shot, each as a new asset version, before it escalates. Lower it to save cost.                                                                    |
-| `RENDER_POLL_DELAY_MS`     | `3000`                      | Wait before the first `render.poll` after a submit (10–10000 ms). Later polls back off to 10 s. Tests shorten it.                                                                                                            |
+| Variable                      | Default                     | Purpose                                                                                                                                                                                                                      |
+| ----------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VISUAL_PROVIDER`             | `mock`                      | `mock` (sharp-rendered branded placeholders) or `higgsfield`.                                                                                                                                                                |
+| `HIGGSFIELD_CREDENTIALS`      | none                        | The Higgsfield key as `<key id>:<key secret>`. `higgsfield` needs either this or both halves below, never both forms.                                                                                                        |
+| `HIGGSFIELD_KEY_ID`           | none                        | The key id, if you set the halves separately.                                                                                                                                                                                |
+| `HIGGSFIELD_KEY_SECRET`       | none                        | The key secret, if you set the halves separately.                                                                                                                                                                            |
+| `HIGGSFIELD_BASE_URL`         | `https://api.higgsfield.ai` | API base URL. Tests override it with a fake server.                                                                                                                                                                          |
+| `HIGGSFIELD_IMAGE_MODEL`      | none                        | Higgsfield model id for stills. `higgsfield` needs it: every post type has stills.                                                                                                                                           |
+| `HIGGSFIELD_VIDEO_MODEL`      | none                        | Higgsfield model id for video. Optional: without it, reel and TikTok shots are stills too.                                                                                                                                   |
+| `FFMPEG_PATH`                 | none                        | The ffmpeg binary. With it, a video variant's scene clips are joined into one 9:16 MP4 with the overlays burned in. Without it, the NoopAssembler publishes the first clip and the overlays stay metadata the preview draws. |
+| `VIDEO_ASSEMBLER`             | `auto`                      | The video engine (see _Video engines_): `auto` (ffmpeg when `FFMPEG_PATH` is set, else noop), `noop`, `ffmpeg` (needs `FFMPEG_PATH`) or `remotion`.                                                                          |
+| `REMOTION_BROWSER_EXECUTABLE` | none                        | The Chromium or Chrome Headless Shell the Remotion engine drives. Unset, Remotion downloads its own Chrome Headless Shell on the first render.                                                                               |
+| `REMOTION_CONCURRENCY`        | `1`                         | Frames one Remotion render draws in parallel (1–16 browser tabs). A process renders one reel at a time whatever `MEDIA_CONCURRENCY` says.                                                                                    |
+| `REMOTION_TIMEOUT_MS`         | `180000`                    | How long one Remotion render may take (10000–3600000 ms), browser start and poster included; past it the render is cancelled and retried.                                                                                    |
+| `REMOTION_LICENSE_KEY`        | none                        | A Remotion company license key (remotion.dev/license). Set, each render is reported to Remotion as usage; unset, nothing is sent.                                                                                            |
+| `ADAPT_JPEG_QUALITY`          | `90`                        | JPEG quality (1–100) of the Adapter's platform frames.                                                                                                                                                                       |
+| `MAX_VISUAL_REGENERATIONS`    | `2`                         | How many times (0–2) the Visual Director may regenerate a weak take of one shot, each as a new asset version, before it escalates. Lower it to save cost.                                                                    |
+| `RENDER_POLL_DELAY_MS`        | `3000`                      | Wait before the first `render.poll` after a submit (10–10000 ms). Later polls back off to 10 s. Tests shorten it.                                                                                                            |
 
 **Storage**
 

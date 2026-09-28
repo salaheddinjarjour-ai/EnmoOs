@@ -157,6 +157,60 @@ describe("MockLlm", () => {
   });
 });
 
+describe("MockLlm thinking", () => {
+  it("narrates in the first person from the input and the reply, the same every time", async () => {
+    const input = copyInput("REEL");
+    const [a, b] = await Promise.all([
+      new MockLlm().complete(request(input)),
+      new MockLlm().complete(request(input)),
+    ]);
+    expect(a.thinking).toBe(b.thinking);
+    expect(a.thinking).toContain(`Writing ${input.post.ref}, a reel for`);
+    const copy = JSON.parse(a.text) as { script: { scenes: unknown[] } };
+    expect(a.thinking).toContain(`${copy.script.scenes.length} scenes`);
+  });
+
+  it("streams the thinking, then the reply, and the pieces add up to both", async () => {
+    const deltas: { kind: string; text: string }[] = [];
+    const response = await new MockLlm().complete(
+      request(copyInput("CAROUSEL"), { onDelta: (delta) => deltas.push(delta) }),
+    );
+    const joined = (kind: string) =>
+      deltas
+        .filter((d) => d.kind === kind)
+        .map((d) => d.text)
+        .join("");
+    expect(joined("thinking")).toBe(response.thinking);
+    expect(joined("text")).toBe(response.text);
+    expect(deltas.findIndex((d) => d.kind === "text")).toBeGreaterThan(
+      deltas.findLastIndex((d) => d.kind === "thinking"),
+    );
+    expect(deltas.length).toBeLessThanOrEqual(96);
+  });
+
+  it("spreads the stream over delayMs", async () => {
+    const times: number[] = [];
+    const started = performance.now();
+    await new MockLlm({ delayMs: 120 }).complete(
+      request(copyInput("STATIC"), { onDelta: () => times.push(performance.now() - started) }),
+    );
+    expect(times.length).toBeGreaterThan(2);
+    expect(times[0]!).toBeLessThan(90);
+    expect(times.at(-1)!).toBeGreaterThanOrEqual(100);
+  });
+
+  it("thinks nothing on a refusal, and keeps thinking out of usage", async () => {
+    const refused = await new MockLlm({ faults: "COPYWRITER.write:refusal" }).complete(
+      request(copyInput("REEL")),
+    );
+    expect(refused.thinking).toBe("");
+    const response = await new MockLlm().complete(request(copyInput("REEL")));
+    expect(response.usage.outputTokens).toBe(
+      Math.ceil(response.text.length / MOCK_CHARS_PER_TOKEN),
+    );
+  });
+});
+
 describe("MockLlm intake: the Ramadan brief", () => {
   it("asks exactly one consolidated question, then returns the 12-post brief", async () => {
     const llm = new MockLlm();
