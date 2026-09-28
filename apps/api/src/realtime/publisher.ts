@@ -88,8 +88,8 @@ export function createRealtimePublisher({
     },
 
     async publishEphemeral(channel, type, payload) {
-      const parsed = REALTIME_PAYLOADS[type].parse(payload) as RealtimePayload<typeof type>;
-      await send({ id: "", channel, type, payload: parsed } as RealtimeEnvelope);
+      const parsed = REALTIME_PAYLOADS[type].parse(payload);
+      await send({ id: "", channel, type, payload: parsed });
     },
   };
 }

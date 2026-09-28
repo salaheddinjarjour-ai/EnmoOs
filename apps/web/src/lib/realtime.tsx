@@ -28,6 +28,7 @@ import {
 } from "react";
 import { patchPipeline } from "../components/kanban/pipeline-model";
 import { queryKeys } from "../hooks/query-keys";
+import { foldFrame, type LiveAttempt } from "./agent-stream";
 import { apiUrl } from "./api";
 import {
   effectsOf,
@@ -87,6 +88,7 @@ const LIVE_ROOTS: readonly QueryKey[] = [
   queryKeys.calendar.all,
   queryKeys.dashboard.all,
   queryKeys.budget,
+  queryKeys.agentActivity.all,
 ];
 
 const POSTS_ROOT = queryKeyId(queryKeys.posts.all);
@@ -276,6 +278,20 @@ export class LiveStream {
       case "resolveAlert":
         this.callbacks.onAlertResolved(effect.alert);
         return;
+      case "agentStream": {
+        const key = queryKeys.agentActivity.live(effect.frame.campaignId);
+        let gap = false;
+        // Nothing cached means no drawer is reading this campaign: the frame is not needed.
+        this.queryClient.setQueryData<LiveAttempt[]>(key, (current) => {
+          if (!current) return current;
+          const folded = foldFrame(current, effect.frame, new Date().toISOString());
+          gap = folded.gap;
+          return folded.attempts as LiveAttempt[];
+        });
+        // A frame that doesn't follow on: read the buffer again (it holds everything so far).
+        if (gap) this.scheduleInvalidate(key);
+        return;
+      }
       case "resync":
         void this.queryClient.invalidateQueries();
         return;

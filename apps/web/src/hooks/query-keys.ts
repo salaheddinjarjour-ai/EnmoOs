@@ -36,6 +36,17 @@ export const queryKeys = {
     /** GET /campaigns/:id/tasks */
     tasks: (campaignId: string) => ["campaigns", "detail", campaignId, "tasks"] as const,
   },
+  /**
+   * The activity drawer: a campaign's stored attempts (GET /campaigns/:id/agent-runs), the
+   * attempts being written now (GET /campaigns/:id/agent-streams, kept current by agent.stream
+   * frames), and one attempt in full (GET /agent-runs/:id).
+   */
+  agentActivity: {
+    all: ["agent-activity"] as const,
+    runs: (campaignId: string) => ["agent-activity", campaignId, "runs"] as const,
+    live: (campaignId: string) => ["agent-activity", campaignId, "live"] as const,
+    run: (runId: string) => ["agent-activity", "run", runId] as const,
+  },
   threads: {
     all: ["threads"] as const,
     /** GET /threads/:id/messages, the whole thread (the `after` cursor only fetches the tail). */

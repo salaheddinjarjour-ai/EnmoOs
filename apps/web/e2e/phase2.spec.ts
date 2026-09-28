@@ -186,6 +186,43 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
   }
 });
 
+test("a progress row opens what the agent thought and wrote, attempt by attempt", async ({
+  browser,
+}) => {
+  const { context, page } = await openCampaign(browser);
+  try {
+    const progress = page.getByRole("region", { name: "Live progress" });
+    await progress.getByRole("button", { name: /^Copywriter: 12 of 12 done/ }).click();
+
+    const drawer = page.getByRole("dialog", { name: "Copywriter" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("12 done");
+    const work = drawer.getByRole("navigation", { name: "This agent's work" });
+    await expect(work.getByRole("button")).toHaveCount(12);
+
+    await work.getByRole("button", { name: /p3.*Writing the copy/ }).click();
+    await expect(drawer.getByRole("heading", { name: "Writing the copy" })).toBeVisible();
+    // The mock's stand-in for Claude's summarized thinking, stored with the attempt.
+    await expect(drawer).toContainText("Writing p3, a");
+    // A finished reply reads as labelled fields, not raw JSON.
+    await expect(drawer.getByText("caption", { exact: true }).first()).toBeVisible();
+    await expect(drawer.getByText("hashtags", { exact: true })).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+
+    // The Manager's row shows its checks the same way.
+    await progress.getByRole("button", { name: /^Manager:/ }).click();
+    const manager = page.getByRole("dialog", { name: "Manager" });
+    await expect(manager.getByRole("navigation", { name: "This agent's work" })).toContainText(
+      "Checking the post",
+    );
+    await page.keyboard.press("Escape");
+  } finally {
+    await context.close();
+  }
+});
+
 test("one post is approved on its own; Request Changes reaches the Copywriter verbatim and opens round 2; banned words are refused", async ({
   browser,
 }) => {

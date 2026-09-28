@@ -68,7 +68,7 @@ export function narrateIntake(input: ManagerIntakeInput, output: object): string
     return lines(
       opening,
       `I have what I need: ${plural(brief.postCount, "post")} (${list(mix)}) on ${platforms(brief.platforms)}, ${brief.window.start} to ${brief.window.end}.`,
-      brief.productFocus ? `The focus is ${brief.productFocus}.` : null,
+      brief.productFocus ? `What to push: ${brief.productFocus}.` : null,
       brief.assumptions.length > 0
         ? `I'm assuming ${brief.assumptions.length === 1 ? "one thing" : `${brief.assumptions.length} things`} the brief doesn't say, and I'll write ${brief.assumptions.length === 1 ? "it" : "them"} on the brief card.`
         : null,

@@ -81,10 +81,9 @@ export function newStreamId(): string {
 /** The post a run is about: its task's post, else the `post.ref` its input names. */
 function postRefOfInput(input: unknown): string | null {
   if (typeof input !== "object" || input === null || !("post" in input)) return null;
-  const post = (input as { post: unknown }).post;
+  const { post } = input;
   if (typeof post !== "object" || post === null || !("ref" in post)) return null;
-  const ref = (post as { ref: unknown }).ref;
-  return typeof ref === "string" ? ref : null;
+  return typeof post.ref === "string" ? post.ref : null;
 }
 
 /**

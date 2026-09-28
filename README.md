@@ -115,6 +115,12 @@ A chat brief becomes approved caption drafts, text only, end to end.
 - **Live progress.** `GET /v1/events` streams over SSE: one progress line per plan updated in place
   (`Copywriter ✓ 12/12 …`), agent status, post cards, approvals and alerts. Reconnecting with
   `Last-Event-ID` replays what was missed (up to 500 events, then a `resync`).
+- **Watching an agent work.** Click any agent's progress row (or "Manager is thinking…") to open
+  its activity: every post it worked on, what it thought, what it is writing as it writes it, the
+  finished result, and why an attempt was sent back. The stream is live-only (`agent.stream`,
+  never replayed); a short Redis buffer lets a page that opens mid-attempt catch up, and the
+  thinking is stored with each `AgentRun`. `AGENT_STREAM_FLUSH_MS` sets how often it flushes (0 is
+  off).
 - **Review.** Each card has Approve, Request Changes and Edit. Decisions follow the client's
   approval chain. Request Changes passes the reviewer's words byte-for-byte to the Copywriter's
   revision (recorded in `AgentRun.inputSnapshot`), and the revised draft returns through QA as
@@ -139,7 +145,8 @@ A chat brief becomes approved caption drafts, text only, end to end.
 - The agents run on the deterministic **MockLlm** unless `ANTHROPIC_API_KEY` is set
   (`LLM_PROVIDER=mock` is the default and shows as a Topbar chip). It reads post counts, platforms
   and date phrases with heuristics and goes through the same runner, validation and retries as the
-  real client. `MOCK_LLM_FAULTS` injects faults and `MOCK_LLM_DELAY_MS` adds latency for demos. The
+  real client. `MOCK_LLM_FAULTS` injects faults and `MOCK_LLM_DELAY_MS` adds latency for demos (it
+  also paces the MockLlm's streamed thinking, a stand-in narrative, never the model's own). The
   Anthropic client is written against the real Messages API (streaming, structured JSON output,
   adaptive thinking, prompt caching), but so far it has only been tested against a fake `fetch`.
 - Text only. There are no visuals until Phase 3: the card preview is a text-only 9:16 frame in the

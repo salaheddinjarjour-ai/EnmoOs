@@ -1,0 +1,498 @@
+"use client";
+
+import { AGENT_LABEL, type AgentName, type AgentRunDto, type Issue } from "@enmo/shared";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { AgentAvatar } from "@/components/agent/AgentAvatar";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { cx } from "@/components/ui/cx";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useAgentRun, useAgentRuns, useLiveAttempts } from "@/hooks/useAgentActivity";
+import { useCampaignTasks } from "@/hooks/useCampaigns";
+import {
+  actionLabel,
+  defaultSelection,
+  outcomeOf,
+  OUTCOME_LABEL,
+  parsedReply,
+  summaryLine,
+  workItems,
+  type AttemptView,
+  type WorkItem,
+  type WorkState,
+} from "./activity-model";
+import { JsonView } from "./JsonView";
+
+/*
+ * What one agent is doing on a campaign (DESIGN §G "activity drawer"), opened from its progress
+ * row or the Manager's thinking line. Left: its work, one entry per call (the post, what it was
+ * doing, live / done / sent back), queued work last. Right: the chosen call, attempt by attempt:
+ * what the agent thought, what it wrote (live, with a cursor, while it streams) and, once it
+ * finished, the result as a readable tree and why an attempt was sent back. Built on the native
+ * <dialog> anchored right, like PostDetailDrawer.
+ */
+
+export function AgentActivityDrawer({
+  campaignId,
+  agent,
+  open,
+  onClose,
+}: {
+  campaignId: string;
+  agent: AgentName | null;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className={cx(
+        "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-4xl overflow-visible bg-transparent p-0 text-paper",
+        "backdrop:bg-void/70 backdrop:backdrop-blur-sm",
+        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0",
+      )}
+    >
+      {open && agent ? (
+        <DrawerBody campaignId={campaignId} agent={agent} titleId={titleId} onClose={onClose} />
+      ) : null}
+    </dialog>
+  );
+}
+
+const STATE_BADGE: Readonly<Record<WorkState, { tone: BadgeTone; label: string }>> = {
+  live: { tone: "positive", label: "Live" },
+  waiting: { tone: "neutral", label: "Rendering" },
+  queued: { tone: "muted", label: "Queued" },
+  done: { tone: "neutral", label: "Done" },
+  retrying: { tone: "warning", label: "Retrying" },
+  stopped: { tone: "negative", label: "Needs a human" },
+};
+
+function DrawerBody({
+  campaignId,
+  agent,
+  titleId,
+  onClose,
+}: {
+  campaignId: string;
+  agent: AgentName;
+  titleId: string;
+  onClose: () => void;
+}) {
+  const tasks = useCampaignTasks(campaignId);
+  const runs = useAgentRuns(campaignId);
+  const live = useLiveAttempts(campaignId);
+  const loading = tasks.isPending || runs.isPending || live.isPending;
+  const failed = tasks.isError || runs.isError;
+
+  const items = useMemo(
+    () =>
+      workItems(agent, {
+        tasks: tasks.data ?? [],
+        runs: runs.data ?? [],
+        live: live.data ?? [],
+      }),
+    [agent, tasks.data, runs.data, live.data],
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const pinned = picked && items.some((item) => item.id === picked) ? picked : null;
+  const selectedId = pinned ?? defaultSelection(items);
+  const selected = items.find((item) => item.id === selectedId) ?? null;
+  // Once the chosen work has something to show it stays chosen, so the pane doesn't jump away
+  // when it finishes; until then (queued work) it follows whatever starts first.
+  if (!pinned && selected && selected.attempts.length > 0) setPicked(selected.id);
+  const working = items.some((item) => item.state === "live");
+
+  return (
+    <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
+      <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <AgentAvatar agent={agent} size="lg" active={working} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="font-mono text-[11px] tracking-[0.2em] text-steel uppercase">
+              Agent activity
+            </p>
+            <h2 id={titleId} className="font-display text-xl font-medium tracking-tight">
+              {AGENT_LABEL[agent]}
+            </h2>
+            <p aria-live="polite" className="font-mono text-[11px] text-steel">
+              {loading ? "Loading…" : summaryLine(items)}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="-mr-2 rounded-md p-2 text-steel transition-colors duration-200 hover:text-paper"
+        >
+          <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor">
+            <path d="M3.5 3.5l9 9m0-9l-9 9" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      {failed ? (
+        <p className="px-6 py-8 text-sm text-steel">
+          Couldn&apos;t load this agent&apos;s work. Close the panel and try again.
+        </p>
+      ) : loading ? (
+        <div className="flex flex-col gap-3 px-6 py-6">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-5/6" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : items.length === 0 ? (
+        <p className="px-6 py-8 text-sm text-steel">
+          {AGENT_LABEL[agent]} has nothing on this campaign yet.
+        </p>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-rows-[auto_1fr] md:grid-cols-[15rem_1fr] md:grid-rows-1">
+          <WorkList items={items} selectedId={selectedId} onPick={setPicked} />
+          {selected ? <WorkDetail key={selected.id} item={selected} /> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WorkList({
+  items,
+  selectedId,
+  onPick,
+}: {
+  items: readonly WorkItem[];
+  selectedId: string | null;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <nav
+      aria-label="This agent's work"
+      className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-3 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4"
+    >
+      {items.map((item) => {
+        const selected = item.id === selectedId;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={selected ? "true" : undefined}
+            onClick={() => onPick(item.id)}
+            className={cx(
+              "flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-200 md:shrink",
+              selected
+                ? "border-paper/15 bg-paper/[0.06] text-paper"
+                : "border-transparent text-paper/75 hover:bg-paper/[0.03] hover:text-paper",
+            )}
+          >
+            <StateDot state={item.state} />
+            {item.postRef ? (
+              <span className="font-mono text-[11px] text-steel">{item.postRef}</span>
+            ) : null}
+            <span className="truncate text-[13px]">{actionLabel(item.agent, item.action)}</span>
+            {item.attempts.length > 1 ? (
+              <span className="ml-auto font-mono text-[10px] text-steel">
+                ×{item.attempts.length}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function StateDot({ state }: { state: WorkState }) {
+  return (
+    <span
+      aria-label={STATE_BADGE[state].label}
+      role="img"
+      className={cx(
+        "size-2 shrink-0 rounded-full",
+        state === "live" && "animate-agent-pulse bg-enmo",
+        state === "waiting" && "bg-paper/60",
+        state === "queued" && "border border-steel/60",
+        state === "done" && "bg-paper/35",
+        state === "retrying" && "bg-amber-300/80",
+        state === "stopped" && "bg-red-400/80",
+      )}
+    />
+  );
+}
+
+function WorkDetail({ item }: { item: WorkItem }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const current =
+    item.attempts.find((attempt) => attempt.key === picked) ?? item.attempts.at(-1) ?? null;
+  const badge = STATE_BADGE[item.state];
+
+  return (
+    <section className="flex min-h-0 flex-col overflow-y-auto px-6 py-5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {item.postRef ? <span className="font-mono text-sm text-steel">{item.postRef}</span> : null}
+        <h3 className="font-display text-lg font-medium tracking-tight">
+          {actionLabel(item.agent, item.action)}
+        </h3>
+        <Badge tone={badge.tone} dot={item.state === "live"}>
+          {badge.label}
+        </Badge>
+      </div>
+
+      {item.attempts.length > 1 ? (
+        <div role="tablist" aria-label="Attempts" className="mt-4 flex flex-wrap gap-1.5">
+          {item.attempts.map((attempt) => {
+            const outcome = outcomeOf(attempt);
+            const selected = attempt.key === current?.key;
+            return (
+              <button
+                key={attempt.key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setPicked(attempt.key)}
+                className={cx(
+                  "rounded-full border px-3 py-1 font-mono text-[11px] transition-colors duration-200",
+                  selected
+                    ? "border-paper/25 bg-paper/[0.07] text-paper"
+                    : "border-line text-steel hover:text-paper",
+                )}
+              >
+                Attempt {attempt.attempt}
+                <span className="text-steel">
+                  {" · "}
+                  {outcome ? OUTCOME_LABEL[outcome] : "writing"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {current ? <AttemptPanel key={current.key} attempt={current} /> : <QueuedNote item={item} />}
+    </section>
+  );
+}
+
+function QueuedNote({ item }: { item: WorkItem }) {
+  return (
+    <p className="mt-6 max-w-prose text-sm leading-relaxed text-steel">
+      {item.state === "stopped"
+        ? "This step stopped before the agent wrote anything. Its card in the thread says why."
+        : `${AGENT_LABEL[item.agent]} starts on this once the steps before it are done. What it thinks and writes will stream in here.`}
+    </p>
+  );
+}
+
+/** What one attempt shows, whichever source it comes from. */
+interface AttemptContent {
+  thinking: string;
+  text: string;
+  streaming: boolean;
+  issues: readonly Issue[] | null;
+  input: unknown;
+  meta: string | null;
+}
+
+function contentOf(attempt: AttemptView, detail: AgentRunDto | undefined): AttemptContent | null {
+  if (attempt.kind === "live") {
+    return {
+      thinking: attempt.live.thinking,
+      text: attempt.live.text,
+      streaming: !attempt.live.ended,
+      issues: null,
+      input: undefined,
+      meta: null,
+    };
+  }
+  const { run } = attempt;
+  const meta = `${run.model} · ${run.inputTokens.toLocaleString()} in · ${run.outputTokens.toLocaleString()} out · ${(run.latencyMs / 1000).toFixed(1)}s`;
+  if (detail) {
+    return {
+      thinking: detail.thinking ?? "",
+      text: detail.responseText ?? "",
+      streaming: false,
+      issues: detail.validationErrors,
+      input: detail.input,
+      meta,
+    };
+  }
+  // While the stored copy loads, the text this page watched stream in stands in for it.
+  if (attempt.live) {
+    return {
+      thinking: attempt.live.thinking,
+      text: attempt.live.text,
+      streaming: false,
+      issues: null,
+      input: undefined,
+      meta,
+    };
+  }
+  return null;
+}
+
+function AttemptPanel({ attempt }: { attempt: AttemptView }) {
+  const detail = useAgentRun(attempt.kind === "stored" ? attempt.run.id : null);
+  const content = contentOf(attempt, detail.data);
+  const outcome = outcomeOf(attempt);
+
+  if (!content) {
+    return detail.isError ? (
+      <p className="mt-6 text-sm text-steel">Couldn&apos;t load this attempt.</p>
+    ) : (
+      <div className="mt-6 flex flex-col gap-3">
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    );
+  }
+
+  const result = !content.streaming && outcome === "OK" ? parsedReply(content.text) : null;
+
+  return (
+    <div className="mt-6 flex flex-col gap-7 animate-fade-in">
+      <Block label="Thinking">
+        {content.thinking ? (
+          <StreamingProse text={content.thinking} streaming={content.streaming && !content.text} />
+        ) : (
+          <p className="text-sm text-steel">
+            {content.streaming ? "Thinking…" : "No thinking was shared for this attempt."}
+          </p>
+        )}
+      </Block>
+
+      {content.issues && content.issues.length > 0 ? (
+        <Block label="Sent back because">
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {content.issues.map((issue, index) => (
+              <li key={index} className="flex gap-2.5 leading-relaxed">
+                <span className="shrink-0 font-mono text-[12px] text-amber-200">
+                  {issue.path || "reply"}
+                </span>
+                <span className="text-paper/85">{issue.message}</span>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      ) : null}
+
+      {result !== null ? (
+        <Block label="Result">
+          <JsonView value={result} />
+        </Block>
+      ) : (
+        <Block label={content.streaming ? "Writing" : "Reply"}>
+          <StreamingCode text={content.text} streaming={content.streaming} />
+        </Block>
+      )}
+
+      {content.input !== undefined && content.input !== null ? (
+        <details className="group">
+          <summary className="cursor-pointer font-mono text-[11px] tracking-[0.16em] text-steel uppercase transition-colors duration-200 hover:text-paper">
+            What it was given
+          </summary>
+          <div className="mt-3">
+            <JsonView value={content.input} />
+          </div>
+        </details>
+      ) : null}
+
+      {content.meta ? <p className="font-mono text-[11px] text-steel/80">{content.meta}</p> : null}
+    </div>
+  );
+}
+
+function Block({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">{label}</h4>
+      {children}
+    </div>
+  );
+}
+
+function Caret() {
+  return (
+    <span
+      aria-hidden
+      className="ml-0.5 inline-block h-[1.05em] w-[0.5ch] translate-y-[0.15em] animate-caret bg-enmo"
+    />
+  );
+}
+
+/** Keeps a growing box scrolled to its end while the reader hasn't scrolled away. */
+function useFollow(dependency: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  useEffect(() => {
+    const box = ref.current;
+    if (box && following.current) box.scrollTop = box.scrollHeight;
+  }, [dependency]);
+  const onScroll = () => {
+    const box = ref.current;
+    if (box) following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+  };
+  return { ref, onScroll };
+}
+
+function StreamingProse({ text, streaming }: { text: string; streaming: boolean }) {
+  const { ref, onScroll } = useFollow(text);
+  const paragraphs = text.split(/\n{2,}/);
+  return (
+    <div
+      ref={ref}
+      onScroll={onScroll}
+      aria-live={streaming ? "polite" : undefined}
+      className="max-h-72 overflow-y-auto rounded-lg border border-line bg-void/40 px-4 py-3.5"
+    >
+      {paragraphs.map((paragraph, index) => (
+        <p
+          key={index}
+          className="text-[14px] leading-relaxed text-paper/85 [&:not(:first-child)]:mt-3"
+        >
+          {paragraph}
+          {streaming && index === paragraphs.length - 1 ? <Caret /> : null}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function StreamingCode({ text, streaming }: { text: string; streaming: boolean }) {
+  const { ref, onScroll } = useFollow(text);
+  if (!text) {
+    return (
+      <p className="text-sm text-steel">
+        {streaming ? "Waiting for the first words…" : "Nothing was written."}
+      </p>
+    );
+  }
+  return (
+    <div
+      ref={ref}
+      onScroll={onScroll}
+      className="max-h-96 overflow-y-auto rounded-lg border border-line bg-void/40 px-4 py-3.5"
+    >
+      <pre className="font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-paper/80">
+        {text}
+        {streaming ? <Caret /> : null}
+      </pre>
+    </div>
+  );
+}

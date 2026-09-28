@@ -2,6 +2,7 @@ import {
   COPY_EDITABLE_STATUSES,
   postPlacement,
   type AlertPayload,
+  type AgentStreamPayload,
   type AlertResolvedPayload,
   type BudgetDto,
   type ChatMessageDto,
@@ -25,6 +26,7 @@ export type CacheEffect =
   | { kind: "setBudget"; budget: BudgetDto }
   | { kind: "alert"; alert: AlertPayload }
   | { kind: "resolveAlert"; alert: AlertResolvedPayload }
+  | { kind: "agentStream"; frame: AgentStreamPayload }
   | { kind: "resync" };
 
 const invalidate = (queryKey: QueryKey): CacheEffect => ({ kind: "invalidate", queryKey });
@@ -62,7 +64,20 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         ...messageEffects(event.payload.message),
       ];
     case "agent.status":
-      return [invalidate(queryKeys.campaigns.tasks(event.payload.campaignId))];
+      // A task that finishes has stored its attempts; the activity drawer lists them.
+      return [
+        invalidate(queryKeys.campaigns.tasks(event.payload.campaignId)),
+        invalidate(queryKeys.agentActivity.runs(event.payload.campaignId)),
+      ];
+    case "agent.stream":
+      // Folded into the live attempts only while a drawer holds them; an attempt's end means its
+      // AgentRun row now exists.
+      return event.payload.phase === "end"
+        ? [
+            { kind: "agentStream", frame: event.payload },
+            invalidate(queryKeys.agentActivity.runs(event.payload.campaignId)),
+          ]
+        : [{ kind: "agentStream", frame: event.payload }];
     case "plan.proposed":
       return [
         invalidate(queryKeys.campaigns.detail(event.payload.campaignId)),

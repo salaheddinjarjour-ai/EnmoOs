@@ -160,7 +160,7 @@ describe("effectsOf", () => {
     expect(effects).toContainEqual({ kind: "invalidate", queryKey: queryKeys.budget });
   });
 
-  it("refreshes the campaign's tasks on agent status", () => {
+  it("refreshes the campaign's tasks and stored attempts on agent status", () => {
     expect(
       invalidated({
         type: "agent.status",
@@ -173,7 +173,35 @@ describe("effectsOf", () => {
           line: "Copywriter writing 0/1…",
         },
       }),
-    ).toEqual([queryKeyId(queryKeys.campaigns.tasks("c1"))]);
+    ).toEqual([
+      queryKeyId(queryKeys.campaigns.tasks("c1")),
+      queryKeyId(queryKeys.agentActivity.runs("c1")),
+    ]);
+  });
+
+  it("folds agent.stream frames into the live attempts, and refreshes the stored ones on end", () => {
+    const frame = {
+      campaignId: "c1",
+      taskId: "k1",
+      agent: "COPYWRITER" as const,
+      action: "write",
+      postRef: "p1",
+      streamId: "st_1",
+      attempt: 1,
+      seq: 3,
+      phase: "delta" as const,
+      thinking: "The hook ",
+      text: "{",
+      outcome: null,
+    };
+    expect(effectsOf({ type: "agent.stream", payload: frame })).toEqual([
+      { kind: "agentStream", frame },
+    ]);
+    const end = { ...frame, phase: "end" as const, outcome: "OK" as const };
+    expect(effectsOf({ type: "agent.stream", payload: end })).toEqual([
+      { kind: "agentStream", frame: end },
+      { kind: "invalidate", queryKey: queryKeys.agentActivity.runs("c1") },
+    ]);
   });
 
   it("refreshes post cards, the Vault and the calendar when a take changes", () => {

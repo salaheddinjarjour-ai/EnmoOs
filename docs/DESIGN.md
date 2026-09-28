@@ -337,6 +337,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 - **AgentRun**: a ledger with one row per LLM attempt.
   - `taskId?`, `campaignId?`, `clientId?`, `agent`, `action`, `attempt`, `model`, `promptVersion`, `outcome`, `stopReason?`
   - `inputSnapshot Json?`, `responseText?` (capped at 64 KB), `validationErrors Json?`
+  - `thinkingText?`: the attempt's summarized thinking (MockLlm: its narrative), capped at 32 KB; `streamId?`: the live stream it was shown on (migration `0009_agent_run_thinking`)
   - token counts: input, output, cacheRead, cacheWrite; plus `latencyMs`
 - **TokenUsage**: `day @id @db.Date` (UTC); BigInt counters for input, output, cacheRead and cacheWrite; `calls`; `costUsdMicros`.
 
@@ -589,7 +590,14 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - `learning.created`
   - `budget.updated`
   - `resync`
-- **Publisher** (`realtime/publisher.ts`): `publish(channel, type, payload)` inserts a RealtimeEvent row, then `PUBLISH <BULLMQ_PREFIX>:rt {id, channel, type, payload}` (`enmo:rt` by default; scoped by the prefix so deployments or test runs sharing a Redis never receive each other's events). It works from both the worker and the API.
+  - `agent.stream` {campaignId, taskId, agent, action, postRef, streamId, attempt, seq, phase: start|delta|end, thinking, text, outcome}: what an agent is thinking and writing, live (see "Agent activity" below). **Ephemeral**: never stored or replayed, sent without an `id:` line
+- **Agent activity** (`realtime/agent-stream.ts`, the activity drawer):
+  - the Anthropic client asks for `thinking: {type: "adaptive", display: "summarized"}` and streams `thinking_delta` / `text_delta` to the runner's observer; MockLlm narrates a few first-person sentences per agent from the input and its reply, and plays them out over `MOCK_LLM_DELAY_MS`
+  - one stream per `runAgentFor` call on a campaign: every `AGENT_STREAM_FLUSH_MS` (400; 0 turns it off) the new pieces go out as one `agent.stream` frame on the campaign's thread channel, `seq` counting per stream across its attempts
+  - each flush also rewrites the attempt's Redis key (`<prefix>:agent-stream:<streamId>:<attempt>`, 10-minute TTL) and the campaign's live set, so `GET /v1/campaigns/:id/agent-streams` serves a page that opens mid-attempt; an `end` frame follows the attempt's AgentRun row
+  - the web folds frames into the live query only while a drawer or the Manager's thinking line holds it; a frame that doesn't follow on (`seq` gap) reads the buffer again
+  - `GET /v1/campaigns/:id/agent-runs?agent=` lists stored attempts, `GET /v1/agent-runs/:id` returns one with its thinking, reply, issues and input (all `campaigns.read`)
+- **Publisher** (`realtime/publisher.ts`): `publish(channel, type, payload)` inserts a RealtimeEvent row, then `PUBLISH <BULLMQ_PREFIX>:rt {id, channel, type, payload}` (`enmo:rt` by default; scoped by the prefix so deployments or test runs sharing a Redis never receive each other's events). It works from both the worker and the API. `publishEphemeral` PUBLISHes an ephemeral type with `id: ""` and no row.
 - **Hub** (`realtime/hub.ts`): one SUBSCRIBE connection per API process, fanning out to in-memory subscriber sets keyed by channel.
 - **Endpoint** `GET /v1/events?threadId=` (needs a session):
   - subscribes to `global`, plus `thread:<id>` when a thread is given
@@ -794,6 +802,7 @@ Steps 1–2 run even for a week with too little to analyse (they are the fallbac
   - gets a green border once approved
 - Other post components: `post/StatusPill` (mono, 11px), `RequestChangesDialog` (verbatim text plus a Copy/Visual/Both target), `CopyEditor` (inline banned-word warnings), `PostDetailDrawer`
 - Chat: `chat/{MessageList, Composer, ClarifyCard, PlanCard (summary, posts, estimate vs budget), ProgressFeed, ApproveAllBar}`
+- Agent activity: `agent-activity/AgentActivityDrawer`, opened from a ProgressFeed row or the Manager's thinking line (which previews the latest of its thinking). It lists the agent's work on the campaign post by post (live, rendering, done, retrying, needs a human, queued) and shows the chosen call attempt by attempt: its thinking, what it is writing (streaming, with a cursor), the finished result as a readable tree (`JsonView`), why an attempt was sent back, and what it was given
 - Screens:
   - `approvals/*`, `kanban/PipelineKanban` (7 columns)
   - `calendar/MonthGrid`: dnd-kit, draggable only when SCHEDULED; ghost slots are dashed at 40% opacity
