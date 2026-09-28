@@ -100,20 +100,42 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/*
+ * Light appearance, the default. The @theme block above stays the dark appearance, which people
+ * choose from the account menu (it sets data-theme="dark" on <html>; see src/lib/theme.ts). Only
+ * the token values change, so every utility keeps working in both.
+ */
+:root:not([data-theme="dark"]) {
+  color-scheme: light;
+  --color-void: #f5f5f7;
+  --color-panel: #ffffff;
+  --color-paper: #1d1d1f;
+  --color-steel: #6e6e73;
+  --color-line: rgb(0 0 0 / 0.09);
+  /* Darker green so the light text on primary buttons stays readable. */
+  --color-enmo: #1f8a4c;
+
+  /* Warning and error text is tuned for a dark page; use deeper shades of the same hues here. */
+  --color-red-200: oklch(44.4% 0.177 26.899);
+  --color-red-300: oklch(50.5% 0.213 27.518);
+  --color-amber-100: oklch(41.4% 0.112 45.904);
+  --color-amber-200: oklch(47.3% 0.137 46.201);
+}
+
 /* Skeleton surface for anything still rendering (post previews, lists). */
 @utility shimmer {
   background-image: linear-gradient(
     100deg,
-    rgb(245 245 244 / 0.03) 20%,
-    rgb(245 245 244 / 0.09) 50%,
-    rgb(245 245 244 / 0.03) 80%
+    color-mix(in srgb, var(--color-paper) 3%, transparent) 20%,
+    color-mix(in srgb, var(--color-paper) 9%, transparent) 50%,
+    color-mix(in srgb, var(--color-paper) 3%, transparent) 80%
   );
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
 }
 
 @layer base {
-  :root {
+  :root[data-theme="dark"] {
     color-scheme: dark;
   }
 
@@ -137,7 +159,7 @@
   }
 
   ::selection {
-    background-color: rgb(245 245 244 / 0.16);
+    background-color: color-mix(in srgb, var(--color-paper) 16%, transparent);
   }
 
   :focus-visible {
