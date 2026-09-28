@@ -14,7 +14,14 @@ import {
   type Brief,
   type PostContext,
 } from "@enmo/shared";
-import type { LlmClient, LlmRefusal, LlmRequest, LlmResponse, LlmStopReason } from "../types";
+import type {
+  LlmClient,
+  LlmDelta,
+  LlmRefusal,
+  LlmRequest,
+  LlmResponse,
+  LlmStopReason,
+} from "../types";
 import { adapterSubject, mockAdapt, mockAdaptWithBannedWord } from "./adapter";
 import { analystSubject, mockAnalysis } from "./analyst";
 import { mockCallOf, type MockCall } from "./call";
@@ -26,6 +33,18 @@ import { mockPublisherSchedule, publisherSubject } from "./publisher";
 import { mockQa, mockWeakQa } from "./qa";
 import { hashOf } from "./seed";
 import { mockStrategy, strategistSubject } from "./strategist";
+import {
+  narrateAdapt,
+  narrateAnalysis,
+  narrateCopy,
+  narrateDirect,
+  narrateIntake,
+  narratePlan,
+  narrateQa,
+  narrateReview,
+  narrateSchedule,
+  narrateStrategy,
+} from "./thinking";
 import {
   mockVisualDirect,
   mockVisualDirectWithBannedWord,
@@ -71,6 +90,8 @@ interface BoundFixture {
   withBannedWord(): object | null;
   /** A valid but negative verdict; null when the fixture has none. */
   weak(): object | null;
+  /** The stand-in for Claude's summarized thinking behind `output` (see thinking.ts). */
+  narrate(output: object): string;
 }
 
 function fixture<I>(
@@ -80,6 +101,7 @@ function fixture<I>(
     build(input: I, call: MockCall): object;
     banned?(input: I, call: MockCall): object | null;
     weak?(input: I, call: MockCall): object | null;
+    narrate(input: I, output: object): string;
   },
 ): (rawInput: unknown, call: MockCall) => BoundFixture {
   return (rawInput, call) => {
@@ -89,6 +111,7 @@ function fixture<I>(
       build: () => spec.build(input, call),
       withBannedWord: () => spec.banned?.(input, call) ?? null,
       weak: () => spec.weak?.(input, call) ?? null,
+      narrate: (output) => spec.narrate(input, output),
     };
   };
 }
@@ -105,40 +128,60 @@ function postSubject(input: { brief: Brief; post: PostContext }): unknown {
 }
 
 const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => BoundFixture>> = {
-  "MANAGER.intake": fixture(ManagerIntakeInput, { subject: (input) => input, build: mockIntake }),
-  "MANAGER.plan": fixture(ManagerPlanInput, { subject: (input) => input, build: mockPlan }),
-  "MANAGER.qa": fixture(ManagerQaInput, { subject: postSubject, build: mockQa, weak: mockWeakQa }),
+  "MANAGER.intake": fixture(ManagerIntakeInput, {
+    subject: (input) => input,
+    build: mockIntake,
+    narrate: narrateIntake,
+  }),
+  "MANAGER.plan": fixture(ManagerPlanInput, {
+    subject: (input) => input,
+    build: mockPlan,
+    narrate: narratePlan,
+  }),
+  "MANAGER.qa": fixture(ManagerQaInput, {
+    subject: postSubject,
+    build: mockQa,
+    weak: mockWeakQa,
+    narrate: narrateQa,
+  }),
   "COPYWRITER.write": fixture(CopywriterInput, {
     subject: postSubject,
     build: mockCopy,
     banned: mockCopyWithBannedWord,
+    narrate: narrateCopy,
   }),
   "VISUAL_DIRECTOR.direct": fixture(VisualDirectInput, {
     subject: visualDirectSubject,
     build: mockVisualDirect,
     banned: mockVisualDirectWithBannedWord,
+    narrate: narrateDirect,
   }),
   "VISUAL_DIRECTOR.review": fixture(VisualReviewInput, {
     subject: visualReviewSubject,
     build: mockVisualReview,
     weak: mockWeakVisualReview,
+    narrate: narrateReview,
   }),
   "ADAPTER.adapt": fixture(AdapterInput, {
     subject: adapterSubject,
     build: mockAdapt,
     banned: mockAdaptWithBannedWord,
+    narrate: narrateAdapt,
   }),
   "PUBLISHER.schedule": fixture(PublisherInput, {
     subject: publisherSubject,
     build: mockPublisherSchedule,
+    narrate: narrateSchedule,
   }),
   "STRATEGIST.plan": fixture(StrategistInput, {
     subject: strategistSubject,
     build: mockStrategy,
+    narrate: narrateStrategy,
   }),
   "ANALYST.weekly": fixture(AnalystInput, {
     subject: analystSubject,
     build: mockAnalysis,
+    narrate: narrateAnalysis,
   }),
 };
 
@@ -153,6 +196,8 @@ function breakContract(output: object): object {
 
 interface Reply {
   text: string;
+  /** The output the text was written from; null for a refusal. */
+  value: object | null;
   stopReason: LlmStopReason;
   refusal: LlmRefusal | null;
 }
@@ -160,6 +205,7 @@ interface Reply {
 function reply(bound: BoundFixture, fault: MockFaultKind | null): Reply {
   const ok = (value: object): Reply => ({
     text: JSON.stringify(value),
+    value,
     stopReason: "end_turn",
     refusal: null,
   });
@@ -174,9 +220,11 @@ function reply(bound: BoundFixture, fault: MockFaultKind | null): Reply {
     case "weak":
       return ok(bound.weak() ?? bound.build());
     case "truncated": {
-      const full = JSON.stringify(bound.build());
+      const value = bound.build();
+      const full = JSON.stringify(value);
       return {
         text: full.slice(0, Math.ceil(full.length / 2)),
+        value,
         stopReason: "max_tokens",
         refusal: null,
       };
@@ -184,9 +232,54 @@ function reply(bound: BoundFixture, fault: MockFaultKind | null): Reply {
     case "refusal":
       return {
         text: "",
+        value: null,
         stopReason: "refusal",
         refusal: { category: null, explanation: "MockLlm refusal fault (MOCK_LLM_FAULTS)." },
       };
+  }
+}
+
+/** At most this many streamed pieces per kind, so a long reply doesn't turn into thousands of frames. */
+const MAX_PIECES = 48;
+
+/** A few words per piece (whitespace kept), the way thinking arrives. */
+function wordPieces(text: string): string[] {
+  const words = text.match(/\S+\s*/g) ?? [];
+  const per = Math.max(3, Math.ceil(words.length / MAX_PIECES));
+  const pieces: string[] = [];
+  for (let i = 0; i < words.length; i += per) pieces.push(words.slice(i, i + per).join(""));
+  return pieces;
+}
+
+/** Even slices of the JSON reply. */
+function charPieces(text: string): string[] {
+  const size = Math.max(32, Math.ceil(text.length / MAX_PIECES));
+  const pieces: string[] = [];
+  for (let i = 0; i < text.length; i += size) pieces.push(text.slice(i, i + size));
+  return pieces;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Plays the thinking, then the text, through onDelta, spread evenly over delayMs. */
+async function stream(
+  onDelta: (delta: LlmDelta) => void,
+  thinking: string,
+  text: string,
+  delayMs: number,
+): Promise<void> {
+  const deltas: LlmDelta[] = [
+    ...wordPieces(thinking).map((piece): LlmDelta => ({ kind: "thinking", text: piece })),
+    ...charPieces(text).map((piece): LlmDelta => ({ kind: "text", text: piece })),
+  ];
+  if (deltas.length === 0) {
+    if (delayMs > 0) await sleep(delayMs);
+    return;
+  }
+  const pause = delayMs / deltas.length;
+  for (const delta of deltas) {
+    if (pause > 0) await sleep(pause);
+    onDelta(delta);
   }
 }
 
@@ -240,7 +333,6 @@ export class MockLlm implements LlmClient {
   async complete(request: LlmRequest): Promise<LlmResponse> {
     if (this.faultsError) throw this.faultsError;
     const started = performance.now();
-    if (this.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
 
     const key = `${request.meta.agent}.${request.meta.action}`;
     const bind = FIXTURES[key];
@@ -250,20 +342,27 @@ export class MockLlm implements LlmClient {
     const callIndex = this.calls.get(counterKey) ?? 0;
     this.calls.set(counterKey, callIndex + 1);
 
-    const { refusal, ...generated } = reply(bound, faultAt(this.faults, key, callIndex));
+    const { refusal, value, ...generated } = reply(bound, faultAt(this.faults, key, callIndex));
     let { text, stopReason } = generated;
     const budgetChars = request.maxTokens * MOCK_CHARS_PER_TOKEN;
     if (stopReason !== "refusal" && text.length > budgetChars) {
       text = text.slice(0, budgetChars);
       stopReason = "max_tokens";
     }
+    const thinking = value ? bound.narrate(value) : "";
+
+    // The latency is spent streaming when someone is watching, so the reply arrives over time.
+    if (request.onDelta) await stream(request.onDelta, thinking, text, this.delayMs);
+    else if (this.delayMs > 0) await sleep(this.delayMs);
 
     return {
       text,
+      thinking,
       stopReason,
       refusal,
       usage: {
         inputTokens: Math.ceil(inputChars(request) / MOCK_CHARS_PER_TOKEN),
+        // The narrative is a stand-in, so it stays out of usage (budgets and estimates are unchanged).
         outputTokens: Math.ceil(text.length / MOCK_CHARS_PER_TOKEN),
         cacheReadTokens: 0,
         cacheWriteTokens: 0,

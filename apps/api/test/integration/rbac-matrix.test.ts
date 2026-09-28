@@ -255,6 +255,26 @@ const ROUTES: readonly RouteCase[] = [
     payload: () => ({ action: "retry" }),
   },
 
+  // ── the live activity drawer ──
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/agent-runs",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/agent-runs`,
+  },
+  {
+    method: "GET",
+    route: "/v1/agent-runs/:id",
+    access: "campaigns.read",
+    url: `/v1/agent-runs/${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/agent-streams",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/agent-streams`,
+  },
+
   // ── posts and approvals (Phase 2) ──
   { method: "GET", route: "/v1/posts", access: "posts.read" },
   { method: "GET", route: "/v1/posts/:id", access: "posts.read", url: `/v1/posts/${MISSING}` },

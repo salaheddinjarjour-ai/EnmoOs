@@ -1,6 +1,8 @@
 import type { DbClient } from "@enmo/db";
 import {
+  isEphemeralEventType,
   REALTIME_PAYLOADS,
+  type EphemeralEventType,
   type RealtimeChannel,
   type RealtimeEnvelope,
   type RealtimeEventType,
@@ -19,6 +21,15 @@ import type { Logger } from "../lib/logger";
  */
 export interface RealtimePublisher {
   publish<T extends RealtimeEventType>(
+    channel: RealtimeChannel,
+    type: T,
+    payload: RealtimePayload<T>,
+  ): Promise<void>;
+  /**
+   * PUBLISH only, for EPHEMERAL_EVENT_TYPES: no row and an empty id, so the event is live-only and
+   * never replayed. Never fails the caller either.
+   */
+  publishEphemeral<T extends EphemeralEventType>(
     channel: RealtimeChannel,
     type: T,
     payload: RealtimePayload<T>,
@@ -46,8 +57,19 @@ export function createRealtimePublisher({
   logger,
   redisChannel,
 }: RealtimePublisherDeps): RealtimePublisher {
+  const send = async (envelope: RealtimeEnvelope) => {
+    try {
+      // The general client queues commands through an outage; don't hold the caller that long.
+      await withTimeout(redis.publish(redisChannel, JSON.stringify(envelope)), PUBLISH_TIMEOUT_MS);
+    } catch (error) {
+      const { channel, type, id } = envelope;
+      logger.warn({ err: error, channel, type, id }, "realtime PUBLISH failed");
+    }
+  };
+
   return {
     async publish(channel, type, payload) {
+      if (isEphemeralEventType(type)) throw new Error(`${type} is ephemeral: use publishEphemeral`);
       const parsed = REALTIME_PAYLOADS[type].parse(payload) as RealtimePayload<typeof type>;
 
       let id: bigint;
@@ -62,16 +84,12 @@ export function createRealtimePublisher({
         return;
       }
 
-      const envelope = { id: id.toString(), channel, type, payload: parsed } as RealtimeEnvelope;
-      try {
-        // The general client queues commands through an outage; don't hold the caller that long.
-        await withTimeout(
-          redis.publish(redisChannel, JSON.stringify(envelope)),
-          PUBLISH_TIMEOUT_MS,
-        );
-      } catch (error) {
-        logger.warn({ err: error, channel, type, id: envelope.id }, "realtime PUBLISH failed");
-      }
+      await send({ id: id.toString(), channel, type, payload: parsed } as RealtimeEnvelope);
+    },
+
+    async publishEphemeral(channel, type, payload) {
+      const parsed = REALTIME_PAYLOADS[type].parse(payload) as RealtimePayload<typeof type>;
+      await send({ id: "", channel, type, payload: parsed } as RealtimeEnvelope);
     },
   };
 }

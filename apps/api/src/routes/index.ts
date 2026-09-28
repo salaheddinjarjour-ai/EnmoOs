@@ -1,5 +1,6 @@
 import { LOCAL_FILES_PATH } from "../config";
 import type { ApiApp, RouteModule } from "../types";
+import { agentRunsRoutes } from "./agent-runs";
 import { agentTasksRoutes } from "./agent-tasks";
 import { approvalsRoutes } from "./approvals";
 import { assetsRoutes } from "./assets";
@@ -52,6 +53,8 @@ export const V1_ROUTES: readonly RouteModule[] = [
   oauthTikTokRoutes,
   // Phase 6
   dashboardRoutes,
+  // The live activity drawer
+  agentRunsRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

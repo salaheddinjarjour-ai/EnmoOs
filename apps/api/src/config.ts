@@ -231,6 +231,11 @@ const EnvSchema = z.object({
   MOCK_LLM_FAULTS: z.string().trim().min(1).optional(),
   /** MockLlm latency per call, so local demos show progress arriving live instead of at once. */
   MOCK_LLM_DELAY_MS: int(0, 60_000).default(0),
+  /**
+   * How often a running agent's new thinking and writing go out live (agent.stream, the activity
+   * drawer); each flush is one PUBLISH plus one buffer write. 0 turns live streaming off.
+   */
+  AGENT_STREAM_FLUSH_MS: int(0, 10_000).default(400),
   /** `output_config.effort` for every action of one agent, over the DESIGN §C defaults. */
   AGENT_EFFORT_MANAGER: EffortLevel.optional(),
   AGENT_EFFORT_STRATEGIST: EffortLevel.optional(),

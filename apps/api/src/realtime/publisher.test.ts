@@ -73,4 +73,36 @@ describe("createRealtimePublisher", () => {
       createRealtimePublisher(publishFails.deps).publish("global", "alert", alert),
     ).resolves.toBeUndefined();
   });
+
+  it("publishes an ephemeral event without storing it, with an empty id", async () => {
+    const { deps, create, publish } = fakes();
+    const frame = {
+      campaignId: "cmp_1",
+      taskId: null,
+      agent: "COPYWRITER" as const,
+      action: "write",
+      postRef: "p1",
+      streamId: "st_1",
+      attempt: 1,
+      seq: 0,
+      phase: "start" as const,
+      thinking: "",
+      text: "",
+      outcome: null,
+    };
+    const publisher = createRealtimePublisher(deps);
+    await publisher.publishEphemeral("thread:thr_1", "agent.stream", frame);
+
+    expect(create).not.toHaveBeenCalled();
+    expect(JSON.parse(publish.mock.calls[0]?.[1] ?? "")).toEqual({
+      id: "",
+      channel: "thread:thr_1",
+      type: "agent.stream",
+      payload: frame,
+    });
+    // Ephemeral types never get a row, not even by mistake.
+    await expect(publisher.publish("thread:thr_1", "agent.stream", frame)).rejects.toThrow(
+      /ephemeral/,
+    );
+  });
 });

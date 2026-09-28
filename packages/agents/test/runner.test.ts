@@ -13,10 +13,12 @@ import {
   LlmRequestRejected,
   MAX_TOKENS_CAP,
   RESPONSE_TEXT_CAP,
+  THINKING_TEXT_CAP,
   copywriterWrite,
   managerIntake,
   runAgent,
   type AgentDefinition,
+  type AgentRunObserver,
 } from "../src";
 import { mockCopy } from "../src/llm/mock/copywriter";
 import { mockIntake } from "../src/llm/mock/intake";
@@ -379,5 +381,98 @@ describe("runAgent: intake without the clarify branch", () => {
     const result = await runAgent(managerIntake, intakeInput(), { llm, ...recordingHooks() });
     expect(llm.requests[0]!.outputSchema).toBe(ManagerIntakeOutput);
     expect(result.output.result.kind).toBe("clarify");
+  });
+});
+
+/** An observer that writes down every call, in order. */
+function recordingObserver(streamId = "st_1") {
+  const events: string[] = [];
+  const observer: AgentRunObserver = {
+    streamId,
+    attemptStarted: (attempt) => events.push(`start ${attempt}`),
+    delta: (attempt, delta) => events.push(`${delta.kind} ${attempt}: ${delta.text}`),
+    attemptEnded: (attempt, outcome) => events.push(`end ${attempt} ${outcome}`),
+  };
+  return { observer, events };
+}
+
+describe("runAgent: watching a run", () => {
+  it("reports each attempt's start, thinking, text and outcome, and stores thinking and streamId", async () => {
+    const llm = scriptedLlm([
+      { text: missingCta, thinking: "Forgot the CTA." },
+      { text: goodText, thinking: "Adding the CTA back." },
+    ]);
+    const hooks = recordingHooks();
+    const { observer, events } = recordingObserver();
+
+    await runAgent(copywriterWrite, input, { llm, ...hooks, observer });
+
+    expect(events).toEqual([
+      "start 1",
+      "thinking 1: Forgot the CTA.",
+      `text 1: ${missingCta}`,
+      "end 1 INVALID_OUTPUT",
+      "start 2",
+      "thinking 2: Adding the CTA back.",
+      `text 2: ${goodText}`,
+      "end 2 OK",
+    ]);
+    expect(hooks.runs.map((run) => [run.thinking, run.streamId])).toEqual([
+      ["Forgot the CTA.", "st_1"],
+      ["Adding the CTA back.", "st_1"],
+    ]);
+  });
+
+  it("ends the attempt as API_ERROR when the call fails", async () => {
+    const { observer, events } = recordingObserver();
+    const error = await runAgent(copywriterWrite, input, {
+      llm: scriptedLlm([new TransportError("slow down")]),
+      ...recordingHooks(),
+      observer,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TransportError);
+    expect(events).toEqual(["start 1", "end 1 API_ERROR"]);
+  });
+
+  it("ignores an observer that throws", async () => {
+    const hooks = recordingHooks();
+    const broken: AgentRunObserver = {
+      streamId: "st_broken",
+      attemptStarted: () => {
+        throw new Error("redis down");
+      },
+      delta: () => {
+        throw new Error("redis down");
+      },
+      attemptEnded: () => {
+        throw new Error("redis down");
+      },
+    };
+    const result = await runAgent(copywriterWrite, input, {
+      llm: scriptedLlm([{ text: goodText, thinking: "Fine." }]),
+      ...hooks,
+      observer: broken,
+    });
+    expect(result.output).toEqual(good);
+    expect(hooks.runs[0]!.streamId).toBe("st_broken");
+  });
+
+  it("stores no thinking or streamId for an unwatched run without thinking, and caps long thinking", async () => {
+    const hooks = recordingHooks();
+    await runAgent(copywriterWrite, input, {
+      llm: scriptedLlm([
+        goodText,
+        { text: goodText, thinking: "y".repeat(THINKING_TEXT_CAP + 10) },
+      ]),
+      ...hooks,
+    });
+    expect(hooks.runs[0]).toMatchObject({ thinking: null, streamId: null });
+
+    const capped = recordingHooks();
+    await runAgent(copywriterWrite, input, {
+      llm: scriptedLlm([{ text: goodText, thinking: "y".repeat(THINKING_TEXT_CAP + 10) }]),
+      ...capped,
+    });
+    expect(capped.runs[0]!.thinking).toHaveLength(THINKING_TEXT_CAP);
   });
 });

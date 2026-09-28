@@ -6,6 +6,7 @@ import {
   Platform,
   PostStatus,
   PublishStatus,
+  RunOutcome,
 } from "./enums";
 import { KanbanColumn, StatusPill } from "./status";
 import { BudgetDto } from "./dto/budget";
@@ -177,6 +178,38 @@ export const ResyncPayload = z.object({
 });
 export type ResyncPayload = z.infer<typeof ResyncPayload>;
 
+/** Where one agent.stream frame sits in its attempt. */
+export const AgentStreamPhase = z.enum(["start", "delta", "end"]);
+export type AgentStreamPhase = z.infer<typeof AgentStreamPhase>;
+
+/**
+ * What an agent is thinking and writing, live (the activity drawer). One stream is one runAgent
+ * call; each contract attempt inside it starts at `start`, sends `delta` frames whose `thinking`
+ * and `text` are appended to what came before (in `seq` order, per stream), and ends with `end`
+ * and the attempt's outcome. Ephemeral: never stored or replayed, so a page that joins late reads
+ * the text so far from GET /v1/campaigns/:id/agent-streams, and a finished attempt from its
+ * AgentRun (matched by streamId and attempt).
+ */
+export const AgentStreamPayload = z.object({
+  campaignId: Id,
+  taskId: Id.nullable(),
+  agent: AgentName,
+  action: z.string(),
+  postRef: z.string().nullable(),
+  streamId: z.string().min(1).max(64),
+  attempt: z.int().positive(),
+  /** Per stream, from 0; a gap means a frame was missed. */
+  seq: z.int().nonnegative(),
+  phase: AgentStreamPhase,
+  /** Appended to the attempt's thinking. */
+  thinking: z.string(),
+  /** Appended to the attempt's reply (the JSON the agent writes). */
+  text: z.string(),
+  /** Set on `end`. */
+  outcome: RunOutcome.nullable(),
+});
+export type AgentStreamPayload = z.infer<typeof AgentStreamPayload>;
+
 /** Payload schema per event type. */
 export const REALTIME_PAYLOADS = {
   "message.created": MessageEventPayload,
@@ -194,6 +227,7 @@ export const REALTIME_PAYLOADS = {
   "learning.created": LearningCreatedPayload,
   "budget.updated": BudgetDto,
   resync: ResyncPayload,
+  "agent.stream": AgentStreamPayload,
 } as const;
 
 export type RealtimeEventType = keyof typeof REALTIME_PAYLOADS;
@@ -223,7 +257,21 @@ export const REALTIME_EVENT_SCOPE: Readonly<Record<RealtimeEventType, "thread" |
   "learning.created": "global",
   "budget.updated": "global",
   resync: "global",
+  "agent.stream": "thread",
 };
+
+/**
+ * Types that are published live only: no RealtimeEvent row, no event id, never replayed. They are
+ * high-frequency and their state is readable elsewhere (agent.stream: the live buffers and AgentRun).
+ */
+export type EphemeralEventType = "agent.stream";
+export const EPHEMERAL_EVENT_TYPES: ReadonlySet<RealtimeEventType> = new Set<EphemeralEventType>([
+  "agent.stream",
+]);
+
+export function isEphemeralEventType(type: string): type is EphemeralEventType {
+  return EPHEMERAL_EVENT_TYPES.has(type as RealtimeEventType);
+}
 
 function eventSchema<T extends RealtimeEventType, P extends z.ZodType>(type: T, payload: P) {
   return z.object({ type: z.literal(type), payload });
@@ -246,10 +294,14 @@ export const RealtimeEvent = z.discriminatedUnion("type", [
   eventSchema("learning.created", LearningCreatedPayload),
   eventSchema("budget.updated", BudgetDto),
   eventSchema("resync", ResyncPayload),
+  eventSchema("agent.stream", AgentStreamPayload),
 ]);
 export type RealtimeEvent = z.infer<typeof RealtimeEvent>;
 
-/** What travels over Redis and is replayed from the RealtimeEvent table (id = row id as a string). */
+/**
+ * What travels over Redis and is replayed from the RealtimeEvent table (id = row id as a string;
+ * "" for an ephemeral type, which has no row).
+ */
 export type RealtimeEnvelope = RealtimeEvent & { id: string; channel: string };
 
 /** Validates an SSE frame (`event:` type + parsed `data:`) into a typed event. */
@@ -257,7 +309,11 @@ export function parseRealtimeEvent(type: string, payload: unknown) {
   return RealtimeEvent.safeParse({ type, payload });
 }
 
-/** One SSE frame. JSON.stringify never emits a raw newline, so `data:` stays one line. */
+/**
+ * One SSE frame. JSON.stringify never emits a raw newline, so `data:` stays one line. An ephemeral
+ * event (id "") has no `id:` line, so the browser's Last-Event-ID stays on the last stored event.
+ */
 export function formatSseFrame(event: { id: string; type: string; payload: unknown }): string {
-  return `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event.payload)}\n\n`;
+  const id = event.id ? `id: ${event.id}\n` : "";
+  return `${id}event: ${event.type}\ndata: ${JSON.stringify(event.payload)}\n\n`;
 }

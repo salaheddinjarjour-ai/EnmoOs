@@ -11,6 +11,7 @@ import type {
   Effort,
   LlmClient,
   LlmContentBlock,
+  LlmDelta,
   LlmImageBlock,
   LlmMessage,
   LlmRequest,
@@ -27,6 +28,8 @@ export const MAX_TOKENS_GROWTH = 1.5;
 export const MAX_TOKENS_CAP = 32_000;
 /** AgentRun.responseText is truncated to this many characters. */
 export const RESPONSE_TEXT_CAP = 64 * 1024;
+/** AgentRun.thinkingText is truncated to this many characters. */
+export const THINKING_TEXT_CAP = 32 * 1024;
 /** Issues listed in one correction turn; the rest are summarised (the escalation keeps them all). */
 export const CORRECTION_ISSUE_LIMIT = 40;
 
@@ -44,6 +47,10 @@ export interface AgentRunRecord {
   inputSnapshot: unknown;
   /** Capped at RESPONSE_TEXT_CAP; null when the call failed before a reply. */
   responseText: string | null;
+  /** The reply's thinking, capped at THINKING_TEXT_CAP; null when it had none or never came. */
+  thinking: string | null;
+  /** The observer's streamId when the attempt was streamed live; null otherwise. */
+  streamId: string | null;
   /** Schema and business-rule issues of this attempt; null when it passed. */
   validationErrors: Issue[] | null;
   usage: LlmUsage;
@@ -66,6 +73,19 @@ export interface RunnerHooks {
   };
 }
 
+/**
+ * Watches a run as it happens (the live activity drawer): each attempt starts, streams its
+ * thinking and text, and ends with the outcome the recorder stores. Calls are best effort: an
+ * observer that throws is ignored, the run goes on.
+ */
+export interface AgentRunObserver {
+  /** Names this run's stream; stored on each AgentRun so the live view can match the rows. */
+  streamId: string;
+  attemptStarted(attempt: number): void;
+  delta(attempt: number, delta: LlmDelta): void;
+  attemptEnded(attempt: number, outcome: RunOutcome): void;
+}
+
 export interface RunAgentOptions extends RunnerHooks {
   llm: LlmClient;
   /** Defaults to DEFAULT_MAX_RETRIES. */
@@ -82,6 +102,7 @@ export interface RunAgentOptions extends RunnerHooks {
    * fixtures see them through MockCall.images.
    */
   images?: readonly LlmImageBlock[];
+  observer?: AgentRunObserver;
 }
 
 export interface AgentResult<O> {
@@ -135,14 +156,24 @@ export async function runAgent<I, O>(
     issues: [],
   };
 
+  const observer = options.observer;
+  const observe = (call: (observer: AgentRunObserver) => void) => {
+    if (!observer) return;
+    try {
+      call(observer);
+    } catch {
+      // Watching must never break the run.
+    }
+  };
   const record = (
-    run: Omit<AgentRunRecord, "agent" | "action" | "promptVersion" | "inputSnapshot">,
+    run: Omit<AgentRunRecord, "agent" | "action" | "promptVersion" | "inputSnapshot" | "streamId">,
   ) =>
     options.recorder.recordRun({
       agent: def.agent,
       action: def.action,
       promptVersion: def.promptVersion,
       inputSnapshot: input,
+      streamId: observer?.streamId ?? null,
       ...run,
     });
 
@@ -157,13 +188,18 @@ export async function runAgent<I, O>(
       messages: [...messages],
       outputSchema,
       meta: { agent: def.agent, action: def.action, attempt, input },
+      ...(observer && {
+        onDelta: (delta: LlmDelta) => observe((o) => o.delta(attempt, delta)),
+      }),
     };
 
+    observe((o) => o.attemptStarted(attempt));
     const started = Date.now();
     let response: LlmResponse;
     try {
       response = await options.llm.complete(request);
     } catch (error) {
+      observe((o) => o.attemptEnded(attempt, "API_ERROR"));
       // Recording is best effort here: the caller must see the provider's error, not ours.
       await record({
         attempt,
@@ -171,6 +207,7 @@ export async function runAgent<I, O>(
         outcome: "API_ERROR",
         stopReason: null,
         responseText: null,
+        thinking: null,
         validationErrors: null,
         usage: { ...ZERO_USAGE },
         latencyMs: Date.now() - started,
@@ -190,17 +227,21 @@ export async function runAgent<I, O>(
 
     usage = addUsage(usage, response.usage);
     const verdict = judge(def, outputSchema, input, response, maxTokens);
+    const outcome = outcomeOf(verdict);
 
     await record({
       attempt,
       model: response.model,
-      outcome: outcomeOf(verdict),
+      outcome,
       stopReason: response.stopReason,
       responseText: response.text.slice(0, RESPONSE_TEXT_CAP),
+      thinking: response.thinking ? response.thinking.slice(0, THINKING_TEXT_CAP) : null,
       validationErrors: verdict.kind === "ok" || verdict.kind === "refused" ? null : verdict.issues,
       usage: response.usage,
       latencyMs: response.latencyMs,
     });
+    // After the row exists, so a viewer that fetches it on `end` finds it.
+    observe((o) => o.attemptEnded(attempt, outcome));
     await options.budget.record(response.usage);
 
     switch (verdict.kind) {

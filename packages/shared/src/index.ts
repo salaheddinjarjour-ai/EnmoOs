@@ -38,6 +38,7 @@ export * from "./dto/post";
 export * from "./dto/approval";
 export * from "./dto/budget";
 export * from "./dto/agent-task";
+export * from "./dto/agent-run";
 export * from "./dto/asset";
 export * from "./dto/publish-job";
 export * from "./dto/calendar";

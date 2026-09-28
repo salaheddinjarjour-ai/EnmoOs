@@ -166,6 +166,7 @@ describe("loadConfig", () => {
       MEDIA_CONCURRENCY: 4,
       MAX_QA_REVISIONS: 1,
       MOCK_LLM_DELAY_MS: 0,
+      AGENT_STREAM_FLUSH_MS: 400,
       AGENT_EFFORT: {},
     });
     expect(defaults.MOCK_LLM_FAULTS).toBeUndefined();
@@ -176,6 +177,7 @@ describe("loadConfig", () => {
       MAX_QA_REVISIONS: "0",
       MOCK_LLM_FAULTS: "COPYWRITER.write:invalid*2",
       MOCK_LLM_DELAY_MS: "250",
+      AGENT_STREAM_FLUSH_MS: "0",
       AGENT_EFFORT_COPYWRITER: "high",
       AGENT_EFFORT_VISUAL_DIRECTOR: "low",
     });
@@ -183,6 +185,7 @@ describe("loadConfig", () => {
     expect(config.MAX_QA_REVISIONS).toBe(0);
     expect(config.MOCK_LLM_FAULTS).toBe("COPYWRITER.write:invalid*2");
     expect(config.MOCK_LLM_DELAY_MS).toBe(250);
+    expect(config.AGENT_STREAM_FLUSH_MS).toBe(0);
     expect(config.AGENT_EFFORT).toEqual({ COPYWRITER: "high", VISUAL_DIRECTOR: "low" });
 
     expect(() => loadConfig({ NODE_ENV: "test", AGENT_EFFORT_MANAGER: "extreme" })).toThrow(
