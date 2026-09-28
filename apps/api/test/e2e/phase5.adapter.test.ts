@@ -1150,10 +1150,13 @@ describe("frames that won't render", () => {
     });
     expect(escalation).toMatchObject({ agent: "MANAGER" });
     expect(escalation.content).toContain("It needs a human: retry it from the task list");
-    const alerts = await eventsOfType<AlertPayload>("alert");
-    expect(alerts).toContainEqual(
-      expect.objectContaining({ kind: "escalated", entityType: "AgentTask", entityId: adapt.id }),
+    // The alert's row is written once the hand-off has committed, just after the task shows it.
+    const alert = await h.waitFor(async () =>
+      (await eventsOfType<AlertPayload>("alert")).find(
+        (candidate) => candidate.entityType === "AgentTask" && candidate.entityId === adapt.id,
+      ),
     );
+    expect(alert).toMatchObject({ kind: "escalated" });
     const failed = await testDb().asset.findMany({
       where: { role: "VARIANT_FRAME", status: "FAILED" },
     });
