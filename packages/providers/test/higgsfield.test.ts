@@ -150,10 +150,32 @@ describe("HiggsfieldProvider.submit", () => {
     expect(call!.headers.get("content-type")).toBe("application/json");
     expect(call!.body).toEqual({
       prompt: "Cold brew on dark marble, golden hour",
-      aspect_ratio: "4:5",
+      // Higgsfield has no 4:5: the shot renders at 3:4 and the Adapter crops it.
+      aspect_ratio: "3:4",
       negative_prompt: "text, watermark",
-      seed: 42,
+      seed: 43,
     });
+  });
+
+  it("fits the aspect ratio and seed to what Higgsfield accepts", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "req-9", status: "queued" }));
+    for (const seed of [0, 999_999, 1_000_000, 4_294_967_295]) {
+      await higgsfield.submit(request({ aspectRatio: "9:16", seed }));
+    }
+    await higgsfield.submit(request({ aspectRatio: "1:1" }));
+    await higgsfield.submit(request({ aspectRatio: "4:5" }));
+
+    const bodies = calls.map((call) => call.body as { aspect_ratio: string; seed: number });
+    // SOUL V2 takes seeds 1..1,000,000; one seed still maps to one value.
+    expect(bodies.slice(0, 4).map((body) => body.seed)).toEqual([1, 1_000_000, 1, 967_296]);
+    expect(bodies.map((body) => body.aspect_ratio)).toEqual([
+      "9:16",
+      "9:16",
+      "9:16",
+      "9:16",
+      "1:1",
+      "3:4",
+    ]);
   });
 
   it("sends a video shot to the video model with its length and source image", async () => {
@@ -203,7 +225,7 @@ describe("HiggsfieldProvider.submit", () => {
       prompt: "Cold brew on dark marble, golden hour. Style: Cinematic, grain.",
       aspect_ratio: "9:16",
       negative_prompt: "text, watermark, logos, plastic cups",
-      seed: 42,
+      seed: 43,
       duration: 4,
     });
 
@@ -217,8 +239,8 @@ describe("HiggsfieldProvider.submit", () => {
     );
     expect(calls[1]!.body).toEqual({
       prompt: "Grain, cinematic, golden hour light.",
-      aspect_ratio: "4:5",
-      seed: 42,
+      aspect_ratio: "3:4",
+      seed: 43,
     });
   });
 

@@ -72,12 +72,16 @@ export interface FakeHiggsfieldControls {
   videoStill: boolean;
 }
 
-/** The model input the fake accepts, as HiggsfieldProvider sends it. */
+/**
+ * The model input the fake accepts, as HiggsfieldProvider sends it. Aspect ratios and seeds follow
+ * the real SOUL V2 (higgsfield-ai/soul/v2/standard), which answers 422 for 4:5 or a seed above
+ * 1,000,000 (checked against the live API on 2026-09-28).
+ */
 export const HiggsfieldInput = z.strictObject({
   prompt: z.string().min(1),
-  aspect_ratio: z.enum(["9:16", "4:5", "1:1", "3:4", "2:3", "16:9", "4:3", "3:2"]),
+  aspect_ratio: z.enum(["9:16", "16:9", "4:3", "3:4", "1:1", "2:3", "3:2"]),
   negative_prompt: z.string().min(1).optional(),
-  seed: z.int().min(0).max(4_294_967_295).optional(),
+  seed: z.int().min(1).max(1_000_000).optional(),
   duration: z.int().min(1).max(30).optional(),
   input_images: z
     .array(z.strictObject({ type: z.literal("image_url"), image_url: z.url() }))

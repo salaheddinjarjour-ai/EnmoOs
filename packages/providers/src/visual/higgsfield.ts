@@ -209,7 +209,8 @@ export class HiggsfieldProvider implements VisualProvider {
  * seconds, within the model's longest clip) and source image. The Visual Director writes the
  * post's shared look into every prompt; the brand's style keywords and avoid list are added where
  * a prompt left one out, so every render of the client carries them, whichever shot or Vault
- * regenerate asked for it.
+ * regenerate asked for it. The aspect ratio and seed are fitted to what Higgsfield's models accept
+ * (see higgsfieldAspectRatio and higgsfieldSeed); anything else is refused with a 422.
  */
 function requestBody(request: VisualRequest, maxVideoSec: number): Record<string, unknown> {
   const { keywords, avoid } = request.brand.tokens;
@@ -221,9 +222,9 @@ function requestBody(request: VisualRequest, maxVideoSec: number): Record<string
     .join(", ");
   return {
     prompt: withStyleKeywords(request.prompt, keywords),
-    aspect_ratio: request.aspectRatio,
+    aspect_ratio: higgsfieldAspectRatio(request.aspectRatio),
     ...(negativePrompt ? { negative_prompt: negativePrompt } : {}),
-    ...(request.seed === null ? {} : { seed: request.seed }),
+    ...(request.seed === null ? {} : { seed: higgsfieldSeed(request.seed) }),
     ...(request.kind === "VIDEO" && request.durationSec !== null
       ? { duration: clipSeconds(request.durationSec, maxVideoSec) }
       : {}),
@@ -231,6 +232,23 @@ function requestBody(request: VisualRequest, maxVideoSec: number): Record<string
       ? { input_images: [{ type: "image_url", image_url: request.referenceImageUrl }] }
       : {}),
   };
+}
+
+/**
+ * Higgsfield's models have no 4:5 (SOUL V2 takes 9:16, 16:9, 4:3, 3:4, 1:1, 2:3 and 3:2), so a
+ * 4:5 shot renders at 3:4, the nearest taller ratio, and the Adapter crops it to 4:5 like any
+ * other master.
+ */
+function higgsfieldAspectRatio(aspectRatio: VisualRequest["aspectRatio"]): string {
+  return aspectRatio === "4:5" ? "3:4" : aspectRatio;
+}
+
+/** Higgsfield's largest seed. SOUL V2 takes 1 to 1,000,000; the Visual Director's go to 2^32 - 1. */
+export const HIGGSFIELD_MAX_SEED = 1_000_000;
+
+/** The shot's seed folded into 1..HIGGSFIELD_MAX_SEED, so one seed still means one look. */
+function higgsfieldSeed(seed: number): number {
+  return (seed % HIGGSFIELD_MAX_SEED) + 1;
 }
 
 /** The prompt, with the brand's style keywords it doesn't already mention appended. */

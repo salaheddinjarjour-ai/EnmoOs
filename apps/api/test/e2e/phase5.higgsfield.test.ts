@@ -1,5 +1,5 @@
 import type { Asset } from "@enmo/db";
-import { HiggsfieldProvider, NoopAssembler } from "@enmo/providers";
+import { HIGGSFIELD_MAX_SEED, HiggsfieldProvider, NoopAssembler } from "@enmo/providers";
 import {
   AssetParams,
   AssetReview,
@@ -151,7 +151,8 @@ async function expectHiggsfieldTake(h: Harness, take: Asset): Promise<void> {
     prompt: `${take.prompt}${/[.!?]$/.test(take.prompt) ? " " : ". "}Style: terrazzo.`,
     aspect_ratio: "9:16",
     ...(take.negativePrompt ? { negative_prompt: take.negativePrompt } : {}),
-    ...(shot.seed === null ? {} : { seed: shot.seed }),
+    // Higgsfield takes seeds up to HIGGSFIELD_MAX_SEED, so the shot's seed is folded.
+    ...(shot.seed === null ? {} : { seed: (shot.seed % HIGGSFIELD_MAX_SEED) + 1 }),
     ...(video ? { duration: Math.ceil(shot.durationSec!) } : {}),
   };
   expect(request.input).toEqual(input);

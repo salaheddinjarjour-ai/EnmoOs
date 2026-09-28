@@ -7,8 +7,8 @@
 # (EMBEDDED_WORKER) and a free Key Value instance for BullMQ and realtime. Postgres comes from
 # DATABASE_URL: any Postgres 14+ works, including one shared with another app, because ENMO keeps
 # its tables in its own schema (`?schema=enmo`). A workspace gets only one free Render database.
-# The agents run on the mock LLM, visuals are mock renders, and publishing is dry-run, so no API
-# keys are needed. Limits of the free plan: the service sleeps after 15 idle minutes (the Worker's
+# By default the agents run on the mock LLM, visuals are mock renders, and publishing is dry-run,
+# so no API keys are needed; Anthropic and Higgsfield can be switched on from the Dashboard. Limits of the free plan: the service sleeps after 15 idle minutes (the Worker's
 # cron pings /healthz every 5 minutes to prevent it), the disk is wiped on every deploy (rendered
 # visuals vanish then), Key Value keeps nothing across restarts, and a free Render database is
 # deleted after 30 days. Production uses render.yaml instead.
@@ -77,13 +77,32 @@ services:
         value: "true"
       - key: TRUST_PROXY
         value: loopback,uniquelocal,cloudflare
+      # Real providers are opt-in from the Dashboard. `sync: false` keys are never touched by a
+      # Blueprint sync, so a key or provider set there survives the next push. Left blank, the
+      # agents run on the mock LLM and visuals are mock renders, as before.
+      # LLM_PROVIDER blank means anthropic when ANTHROPIC_API_KEY is set, else mock.
       - key: LLM_PROVIDER
-        value: mock
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Input + output tokens per UTC day across all agents; tasks wait once it is reached.
+      - key: DAILY_TOKEN_CAP
+        value: "300000"
       # Paces the mock agents so live progress is visible in the Brief.
       - key: MOCK_LLM_DELAY_MS
         value: "300"
+      # mock or higgsfield. higgsfield needs HIGGSFIELD_CREDENTIALS and HIGGSFIELD_IMAGE_MODEL;
+      # higgsfield-ai/soul/v2/standard is the model checked against the live API (about $0.004 an
+      # image at 720p). Leave HIGGSFIELD_VIDEO_MODEL blank to keep reels as stills: video costs far
+      # more (Seedance 2.5 is about $0.46 a second at 720p).
       - key: VISUAL_PROVIDER
-        value: mock
+        sync: false
+      - key: HIGGSFIELD_CREDENTIALS
+        sync: false
+      - key: HIGGSFIELD_IMAGE_MODEL
+        sync: false
+      - key: HIGGSFIELD_VIDEO_MODEL
+        sync: false
       # VIDEO_ASSEMBLER stays at its default (auto: no ffmpeg here, so the noop assembler): the
       # Remotion engine drives a Chromium that needs ~1-2 GB RAM, more than this free 512 MB
       # instance has. The web preview still plays the animated reel live in the browser.

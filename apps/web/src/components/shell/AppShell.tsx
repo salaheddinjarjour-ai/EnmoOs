@@ -3,6 +3,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { BudgetMeter } from "@/components/dashboard/BudgetMeter";
 import { LiveStatus } from "@/components/dashboard/LiveStatus";
+import { HiggsfieldTour } from "@/components/onboarding/HiggsfieldTour";
 import { Sidebar } from "@/components/ui/Sidebar";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Topbar } from "@/components/ui/Topbar";
@@ -57,6 +58,7 @@ function SignedInLayout({ children }: { children: ReactNode }) {
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </div>
+      <HiggsfieldTour />
     </div>
   );
 }
