@@ -113,7 +113,8 @@ describe("HiggsfieldProvider against the fake Higgsfield", () => {
         "Iced cold brew on dark marble after iftar, warm low light. Style: cinematic, intimate.",
       aspect_ratio: "9:16",
       negative_prompt: "text, watermarks, logos",
-      seed: 1234,
+      // Seeds fold into Higgsfield's 1..1,000,000.
+      seed: 1235,
     });
 
     // What the render loop downloads into Storage: the CDN's own bytes, a 1080×1920 PNG.
@@ -132,7 +133,7 @@ describe("HiggsfieldProvider against the fake Higgsfield", () => {
     expect(higgsfield.calls[0]).toMatchObject({
       method: "POST",
       path: `/${FAKE_HIGGSFIELD.videoModel}`,
-      body: { aspect_ratio: "9:16", seed: 1234, duration: 4 },
+      body: { aspect_ratio: "9:16", seed: 1235, duration: 4 },
     });
     const outputs = (await pollToEnd(provider, submitted.jobId)).at(-1)!.outputs!;
     expect(outputs).toEqual([

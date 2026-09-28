@@ -7,6 +7,7 @@ export { downloadOutput, type DownloadedOutput } from "./download";
 export {
   HIGGSFIELD_DEFAULT_MAX_VIDEO_SEC,
   HIGGSFIELD_DEFAULT_TIMEOUT_MS,
+  HIGGSFIELD_MAX_SEED,
   HiggsfieldError,
   HiggsfieldProvider,
   type HiggsfieldConfig,

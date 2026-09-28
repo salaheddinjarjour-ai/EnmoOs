@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
@@ -17,12 +17,11 @@ import {
  */
 export function HiggsfieldTour() {
   const capabilities = useRuntimeCapabilities();
-  const [seen, setSeen] = useState(true);
+  // The shell renders only in the browser (behind AuthGate), so storage is readable up front.
+  const [seen, setSeen] = useState(
+    () => typeof window === "undefined" || readTourSeen(window.localStorage),
+  );
   const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    setSeen(readTourSeen(window.localStorage));
-  }, []);
 
   const open = shouldShowHiggsfieldTour(capabilities.data, seen);
   const current = HIGGSFIELD_TOUR_STEPS[step] ?? HIGGSFIELD_TOUR_STEPS[0]!;
