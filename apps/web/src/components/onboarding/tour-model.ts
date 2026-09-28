@@ -19,7 +19,7 @@ export const HIGGSFIELD_TOUR_STEPS: readonly TourStep[] = [
   },
   {
     title: "1 · Write a brief",
-    body: "Open The Brief, pick a client and describe the post in plain words, for example \"An Instagram post for our new iced coffee, summer mood\". Then press Send brief.",
+    body: 'Open The Brief, pick a client and describe the post in plain words, for example "An Instagram post for our new iced coffee, summer mood". Then press Send brief.',
   },
   {
     title: "2 · Approve the plan",
