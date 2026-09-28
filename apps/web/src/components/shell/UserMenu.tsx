@@ -12,6 +12,7 @@ import { ChangePasswordDialog } from "@/components/auth/ChangePasswordDialog";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { useLogout, useSession } from "@/lib/auth";
+import { applyTheme, currentTheme } from "@/lib/theme";
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -23,7 +24,7 @@ export function initials(name: string): string {
     .slice(0, 2);
 }
 
-/** Account button in the top bar: who is signed in, change password, sign out. */
+/** Account button in the top bar: who is signed in, appearance, change password, sign out. */
 export function UserMenu() {
   const { user } = useSession();
   const logout = useLogout();
@@ -120,6 +121,15 @@ export function UserMenu() {
             onKeyDown={onMenuKeyDown}
             className="flex flex-col p-1.5"
           >
+            {/* The menu only renders after a click, so reading the page's theme here is client-side. */}
+            <MenuItem
+              onSelect={() => {
+                applyTheme(currentTheme() === "dark" ? "light" : "dark");
+                setOpen(false);
+              }}
+            >
+              {currentTheme() === "dark" ? "Use light appearance" : "Use dark appearance"}
+            </MenuItem>
             <MenuItem
               onSelect={() => {
                 setOpen(false);
