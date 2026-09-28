@@ -1,6 +1,7 @@
 import { videoAssemblerNameFor } from "@enmo/providers";
 import type { CapabilitiesResponse } from "@enmo/shared";
 import { configuredIntegrations, type Config } from "../config";
+import { videoAssemblerConfigFrom } from "../deps";
 
 /*
  * GET /v1/capabilities: which runtime modes are active and which integrations have credentials,
@@ -16,7 +17,7 @@ export function describeCapabilities(config: Config): CapabilitiesResponse {
       model: config.LLM_PROVIDER === "anthropic" ? config.ANTHROPIC_MODEL : "mock",
     },
     visual: { provider: config.VISUAL_PROVIDER },
-    videoAssembly: videoAssemblerNameFor({ ffmpegPath: config.FFMPEG_PATH ?? null }),
+    videoAssembly: videoAssemblerNameFor(videoAssemblerConfigFrom(config)),
     publish: { mode: config.PUBLISH_MODE },
     tiktok: { configured: integrations.tiktok, audited: config.TIKTOK_APP_AUDITED },
     storage: { driver: config.STORAGE_DRIVER },

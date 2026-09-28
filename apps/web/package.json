@@ -18,11 +18,13 @@
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
     "@dnd-kit/utilities": "3.2.2",
+    "@enmo/motion": "workspace:*",
     "@enmo/shared": "workspace:*",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@fontsource-variable/space-grotesk": "5.3.0",
     "@opennextjs/cloudflare": "1.20.6",
+    "@remotion/player": "4.0.529",
     "@tanstack/react-query": "5.103.2",
     "date-fns": "4.4.0",
     "next": "16.3.6",

@@ -1,4 +1,5 @@
 import {
+  isEphemeralEventType,
   isRealtimeChannel,
   RealtimeEvent,
   type RealtimeChannel,
@@ -58,12 +59,15 @@ export const HUB_START_TIMEOUT_MS = 5_000;
 /** RealtimeEvent.id is a Postgres BIGINT; envelopes carry it as a decimal string. */
 const EventIdString = z.string().regex(/^\d{1,19}$/);
 
-const EnvelopeFrame = z.object({
-  id: EventIdString,
-  channel: z.string().refine(isRealtimeChannel),
-  type: z.string(),
-  payload: z.unknown(),
-});
+/** Stored types carry their row id; ephemeral ones (agent.stream) carry "", having no row. */
+const EnvelopeFrame = z
+  .object({
+    id: z.union([EventIdString, z.literal("")]),
+    channel: z.string().refine(isRealtimeChannel),
+    type: z.string(),
+    payload: z.unknown(),
+  })
+  .refine((frame) => (frame.id === "") === isEphemeralEventType(frame.type));
 
 /** A PUBLISHed message as a typed envelope, or null when it isn't one. */
 export function parseEnvelope(message: string): RealtimeEnvelope | null {

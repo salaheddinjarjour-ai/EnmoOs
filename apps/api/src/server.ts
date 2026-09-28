@@ -3,12 +3,15 @@ import { loadConfig } from "./config";
 import { createDeps } from "./deps";
 import { startWorkers, type WorkerRuntime } from "./jobs/runtime";
 import { onShutdown } from "./lib/shutdown";
+import { e2eClock } from "./routes/e2e-hooks";
 import { bootstrapSeedAdmin } from "./services/bootstrap";
 
 /* HTTP entrypoint: `node dist/server.js` (Render web service) or `pnpm dev` (tsx watch). */
 
 const config = loadConfig();
-const deps = createDeps(config);
+// A browser-test API (ENMO_E2E=1, never production) runs on a clock its test hooks can move.
+const clock = e2eClock(process.env, config);
+const deps = createDeps(config, clock ? { clock } : {});
 let worker: WorkerRuntime | undefined;
 
 try {

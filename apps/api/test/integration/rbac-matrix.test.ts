@@ -10,11 +10,11 @@ import { testCopy } from "../helpers/route-fixtures";
  * The RBAC matrix (DESIGN §E) against every route: Phase 1's auth, users, audit, invites, clients,
  * social accounts, capabilities and health, Phase 2's campaigns, threads, plans, tasks, posts,
  * approvals, budget and the SSE stream, Phase 3's vault and local files, Phase 4's calendar,
- * publish jobs and Meta OAuth, and Phase 5's TikTok OAuth.
+ * publish jobs and Meta OAuth, Phase 5's TikTok OAuth, and Phase 6's dashboard and on-demand
+ * Analyst.
  *
  * 1. Statically: the access rule each route declares (recorded by plugins/rbac.ts) must equal the
- *    table below, and every registered route must appear in it. A new route (e.g. Phase 6's
- *    POST /clients/:id/analyze) has to be added here.
+ *    table below, and every registered route must appear in it. A new route has to be added here.
  * 2. Behaviourally: for each route, no session → 401; each role → 403 exactly when
  *    ROLE_CAPABILITIES (the shared matrix) lacks the route's capability, otherwise the request gets
  *    past the guard. Requests carry valid bodies and point at missing ids, so an allowed call ends
@@ -255,6 +255,26 @@ const ROUTES: readonly RouteCase[] = [
     payload: () => ({ action: "retry" }),
   },
 
+  // ── the live activity drawer ──
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/agent-runs",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/agent-runs`,
+  },
+  {
+    method: "GET",
+    route: "/v1/agent-runs/:id",
+    access: "campaigns.read",
+    url: `/v1/agent-runs/${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/agent-streams",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/agent-streams`,
+  },
+
   // ── posts and approvals (Phase 2) ──
   { method: "GET", route: "/v1/posts", access: "posts.read" },
   { method: "GET", route: "/v1/posts/:id", access: "posts.read", url: `/v1/posts/${MISSING}` },
@@ -369,6 +389,19 @@ const ROUTES: readonly RouteCase[] = [
   },
   // TikTok redirects the browser here; without a valid state it redirects back with an error.
   { method: "GET", route: "/v1/oauth/tiktok/callback", access: "public" },
+
+  // ── dashboard and the weekly Analyst (Phase 6) ──
+  { method: "GET", route: "/v1/dashboard/pipeline", access: "dashboard.read" },
+  { method: "GET", route: "/v1/dashboard/alerts", access: "dashboard.read" },
+  { method: "GET", route: "/v1/dashboard/learnings", access: "dashboard.read" },
+  { method: "GET", route: "/v1/dashboard/growth", access: "dashboard.read" },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/analyze",
+    access: "analyst.run",
+    url: `/v1/clients/${MISSING}/analyze`,
+    payload: () => ({}),
+  },
 ];
 
 /*

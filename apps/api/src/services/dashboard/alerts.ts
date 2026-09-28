@@ -1,0 +1,458 @@
+import type { Platform } from "@enmo/db";
+import {
+  localSlotOf,
+  missingMetricsScopes,
+  missingPublishScopes,
+  PLATFORM_LABEL,
+  type AlertDto,
+  type AlertKind,
+  type AlertListResponse,
+  type DashboardQuery,
+} from "@enmo/shared";
+import type { Deps } from "../../deps";
+import { metricsAlertMessage } from "../../learning/metrics-failures";
+import { DAY_MS, MINUTE_MS } from "../../lib/clock";
+import { asSentence } from "../../orchestrator/escalation";
+import { STALL_REQUEUE_NOTE, STUCK_AFTER_MS } from "../../orchestrator/sweeper";
+import { describeTask } from "../../orchestrator/tasks";
+import { variantLabel } from "../../publishing/context";
+import { TOKEN_EXPIRY_WARNING_MS } from "../../publishing/tokens";
+import type { ServiceUser } from "../actor";
+import { utcDayStart } from "../budget";
+import { campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
+
+/*
+ * GET /v1/dashboard/alerts (DESIGN §G "AlertsPanel"; Phase 6 unit U3): what needs a person now,
+ * newest first. Alerts are read from the state their sources leave behind, so an alert stays open
+ * exactly as long as its cause and nothing has to dismiss it:
+ *   - AgentTasks ESCALATED (escalated) or FAILED (failed), and those the sweeper found stalled and
+ *     re-queued once (stuck), which it stops, FAILED, if they stall again;
+ *   - PublishJobs FAILED (failed);
+ *   - posts flagged needsAttention or FAILED that no task or job alert above already explains
+ *     (failed: the Publisher couldn't schedule or held back a variant);
+ *   - published variants whose metrics can't be read, which keeps their post from being scored
+ *     (failed);
+ *   - weekly analyses the Analyst escalated (escalated) or whose job ran out of retries (failed),
+ *     until a run of that week finishes;
+ *   - the daily token budget while it is spent or tasks wait in BLOCKED_BUDGET (budget);
+ *   - social accounts EXPIRED, REVOKED or ERROR, and active ones whose sign-in lapses within
+ *     TOKEN_EXPIRY_WARNING_MS or lacks the publishing scopes (token_expiring), as tick.tokens
+ *     judges them: a Meta account by its token's expiry, a TikTok one by its refresh token's
+ *     (its 24-hour access token renews itself); and active ones that lack the insights scopes a
+ *     metrics read needs (METRICS_SCOPES).
+ * Each has a stable id per source and entity and the web route that resolves it. Archived
+ * clients and campaigns raise nothing.
+ */
+
+const STALL_MINUTES = STUCK_AFTER_MS / MINUTE_MS;
+
+function briefHref(campaignId: string): string {
+  return `/brief/${encodeURIComponent(campaignId)}`;
+}
+
+/** The calendar on the month `day` (YYYY-MM-DD) falls in, filtered to the client. */
+function calendarHref(clientId: string, day: string | null): string {
+  const params = new URLSearchParams();
+  if (day) params.set("month", day.slice(0, 7));
+  params.set("client", clientId);
+  return `/calendar?${params.toString()}`;
+}
+
+function accountsHref(clientId: string): string {
+  return `/clients/${encodeURIComponent(clientId)}?tab=accounts`;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
+}
+
+/* ─── agent tasks ───────────────────────────────────────────────────────────────────────────── */
+
+async function taskAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const tasks = await deps.prisma.agentTask.findMany({
+    where: {
+      graph: { campaign: campaignInFlightScope(query) },
+      OR: [
+        { status: { in: ["ESCALATED", "FAILED"] } },
+        { status: { in: ["QUEUED", "RUNNING"] }, error: STALL_REQUEUE_NOTE },
+      ],
+    },
+    select: {
+      id: true,
+      agent: true,
+      action: true,
+      status: true,
+      error: true,
+      postId: true,
+      queuedAt: true,
+      finishedAt: true,
+      updatedAt: true,
+      post: { select: { ref: true } },
+      graph: { select: { campaignId: true, campaign: { select: { clientId: true } } } },
+    },
+  });
+  return tasks.map((task): AlertDto => {
+    const what = describeTask(task);
+    const handedOff = task.status === "ESCALATED" || task.status === "FAILED";
+    const kind: AlertKind =
+      task.status === "ESCALATED" ? "escalated" : task.status === "FAILED" ? "failed" : "stuck";
+    return {
+      id: `agent-task:${task.id}`,
+      kind,
+      entityType: "AgentTask",
+      entityId: task.id,
+      message: handedOff
+        ? (task.error ?? `${what} needs a human.`)
+        : `${what} stalled for more than ${STALL_MINUTES} minutes and was re-queued once; it is stopped if it stalls again.`,
+      clientId: task.graph.campaign.clientId,
+      campaignId: task.graph.campaignId,
+      postId: task.postId,
+      href: briefHref(task.graph.campaignId),
+      action: null,
+      createdAt: ((handedOff ? task.finishedAt : task.queuedAt) ?? task.updatedAt).toISOString(),
+    };
+  });
+}
+
+/* ─── publish jobs ──────────────────────────────────────────────────────────────────────────── */
+
+async function publishJobAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const jobs = await deps.prisma.publishJob.findMany({
+    where: { status: "FAILED", variant: { post: postInFlightScope(query) } },
+    select: {
+      id: true,
+      platform: true,
+      lastError: true,
+      scheduledFor: true,
+      updatedAt: true,
+      variant: {
+        select: {
+          post: {
+            select: {
+              id: true,
+              ref: true,
+              campaignId: true,
+              clientId: true,
+              client: { select: { timezone: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  return jobs.map((job): AlertDto => {
+    const { post } = job.variant;
+    const label = variantLabel(post.ref, PLATFORM_LABEL[job.platform]);
+    return {
+      id: `publish-job:${job.id}`,
+      kind: "failed",
+      entityType: "PublishJob",
+      entityId: job.id,
+      message: asSentence(
+        `Publishing ${label} failed: ${job.lastError ?? "no reason was recorded"}`,
+      ),
+      clientId: post.clientId,
+      campaignId: post.campaignId,
+      postId: post.id,
+      // The calendar is where a failed job is retried or cancelled.
+      href: calendarHref(post.clientId, localSlotOf(job.scheduledFor, post.client.timezone).date),
+      action: null,
+      createdAt: job.updatedAt.toISOString(),
+    };
+  });
+}
+
+/* ─── posts ─────────────────────────────────────────────────────────────────────────────────── */
+
+async function postAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const posts = await deps.prisma.post.findMany({
+    where: { ...postInFlightScope(query), OR: [{ needsAttention: true }, { status: "FAILED" }] },
+    select: {
+      id: true,
+      ref: true,
+      status: true,
+      campaignId: true,
+      clientId: true,
+      attentionReason: true,
+      approvedAt: true,
+      targetDate: true,
+      updatedAt: true,
+    },
+  });
+  return posts.map((post): AlertDto => {
+    const reason =
+      post.attentionReason ?? (post.status === "FAILED" ? "it failed" : "it needs a human");
+    return {
+      id: `post:${post.id}`,
+      kind: "failed",
+      entityType: "Post",
+      entityId: post.id,
+      message: asSentence(`${post.ref}: ${reason}`),
+      clientId: post.clientId,
+      campaignId: post.campaignId,
+      postId: post.id,
+      // An approved post is put on its days from the calendar; anything earlier is the thread's.
+      href: post.approvedAt
+        ? calendarHref(post.clientId, post.targetDate?.toISOString().slice(0, 10) ?? null)
+        : briefHref(post.campaignId),
+      action: null,
+      createdAt: post.updatedAt.toISOString(),
+    };
+  });
+}
+
+/* ─── metrics reads ─────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Published variants whose metrics can't be read (learning/metrics-failures.ts) and so keep their
+ * post from being scored. Resolved from the client's accounts when that is where the fix is (the
+ * account lacks the insights scopes or has left ACTIVE), else from the calendar the post went out on.
+ */
+async function metricsAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const variants = await deps.prisma.postVariant.findMany({
+    where: {
+      metricsError: { not: null },
+      scoredAt: null,
+      post: postInFlightScope(query),
+      publishJob: { is: { status: "PUBLISHED" } },
+    },
+    select: {
+      id: true,
+      platform: true,
+      metricsError: true,
+      metricsErrorAt: true,
+      updatedAt: true,
+      post: {
+        select: {
+          id: true,
+          ref: true,
+          campaignId: true,
+          clientId: true,
+          client: { select: { timezone: true } },
+        },
+      },
+      publishJob: {
+        select: {
+          publishedAt: true,
+          scheduledFor: true,
+          socialAccount: { select: { status: true, scopes: true } },
+        },
+      },
+    },
+  });
+  return variants.map((variant): AlertDto => {
+    const { post } = variant;
+    const account = variant.publishJob?.socialAccount ?? null;
+    const accountTrouble =
+      account !== null &&
+      (account.status !== "ACTIVE" ||
+        (account.scopes.length > 0 &&
+          missingMetricsScopes(variant.platform, account.scopes).length > 0));
+    const wentOut = variant.publishJob?.publishedAt ?? variant.publishJob?.scheduledFor ?? null;
+    return {
+      id: `metrics:${variant.id}`,
+      kind: "failed",
+      entityType: "PostVariant",
+      entityId: variant.id,
+      message: metricsAlertMessage(post.ref, variant.platform, variant.metricsError ?? ""),
+      clientId: post.clientId,
+      campaignId: post.campaignId,
+      postId: post.id,
+      href: accountTrouble
+        ? accountsHref(post.clientId)
+        : calendarHref(
+            post.clientId,
+            wentOut ? localSlotOf(wentOut, post.client.timezone).date : null,
+          ),
+      action: null,
+      createdAt: (variant.metricsErrorAt ?? variant.updatedAt).toISOString(),
+    };
+  });
+}
+
+/* ─── weekly analyses ───────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Weeks whose analysis escalated or ran out of retries (learning/analyst-failures.ts), until a run
+ * of the week finishes. Resolved from the alert itself: its action runs that week again (Run
+ * analysis now on the learnings feed only reads the latest full week and the one before it).
+ */
+async function analystAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const failures = await deps.prisma.analystFailure.findMany({
+    where: { client: clientScope(query) },
+    select: { clientId: true, weekOf: true, kind: true, reason: true, failedAt: true },
+  });
+  return failures.map((failure): AlertDto => {
+    const weekOf = failure.weekOf.toISOString().slice(0, 10);
+    return {
+      id: `analyst:${failure.clientId}:${weekOf}`,
+      kind: failure.kind === "escalated" ? "escalated" : "failed",
+      entityType: "Client",
+      entityId: failure.clientId,
+      message: failure.reason,
+      clientId: failure.clientId,
+      campaignId: null,
+      postId: null,
+      href: null,
+      action: { kind: "analyze", clientId: failure.clientId, weekOf },
+      createdAt: failure.failedAt.toISOString(),
+    };
+  });
+}
+
+/* ─── the daily token budget ────────────────────────────────────────────────────────────────── */
+
+async function budgetAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const now = deps.clock.now();
+  const [blocked, usage] = await Promise.all([
+    deps.prisma.agentTask.aggregate({
+      where: { status: "BLOCKED_BUDGET", graph: { campaign: campaignInFlightScope(query) } },
+      _count: { _all: true },
+      _min: { updatedAt: true },
+    }),
+    deps.prisma.tokenUsage.findUnique({
+      where: { day: utcDayStart(now) },
+      select: { inputTokens: true, outputTokens: true, updatedAt: true },
+    }),
+  ]);
+  const waiting = blocked._count._all;
+  const used = usage ? Number(usage.inputTokens + usage.outputTokens) : 0;
+  const cap = deps.config.DAILY_TOKEN_CAP;
+  const spent = used >= cap;
+  if (!spent && waiting === 0) return [];
+
+  const tasks = plural(waiting, "task waits", "tasks wait");
+  const message = spent
+    ? `Today's token budget is spent (${used.toLocaleString("en-US")}/${cap.toLocaleString("en-US")} tokens). ${
+        waiting > 0
+          ? `${tasks} for the reset at UTC midnight.`
+          : "Agent work resumes after UTC midnight."
+      }`
+    : `${tasks} on the daily token budget; the sweeper re-queues them now that there is room.`;
+  return [
+    {
+      id: "budget",
+      kind: "budget",
+      entityType: "Budget",
+      entityId: null,
+      message,
+      clientId: query.clientId ?? null,
+      campaignId: null,
+      postId: null,
+      href: null,
+      action: null,
+      createdAt: (blocked._min.updatedAt ?? usage?.updatedAt ?? now).toISOString(),
+    },
+  ];
+}
+
+/* ─── social accounts ───────────────────────────────────────────────────────────────────────── */
+
+interface AccountRow {
+  platform: Platform;
+  scopes: string[];
+  tokenExpiresAt: Date | null;
+  refreshExpiresAt: Date | null;
+}
+
+/** What tick.tokens would warn an ACTIVE account about (publishing/tokens, tiktok-tokens). */
+function expiryWarning(account: AccountRow, now: Date): string | null {
+  const tiktok = account.platform === "TIKTOK";
+  const lapsesAt = tiktok ? account.refreshExpiresAt : account.tokenExpiresAt;
+  if (!lapsesAt) return null;
+  const left = lapsesAt.getTime() - now.getTime();
+  if (left > TOKEN_EXPIRY_WARNING_MS) return null;
+  const what = tiktok ? "its sign-in" : "its token";
+  if (left <= 0) return `${what} has run out; reconnect it`;
+  const days = plural(Math.max(1, Math.ceil(left / DAY_MS)), "day", "days");
+  return `${what} ${tiktok ? "runs out" : "expires"} in ${days}; reconnect it before then`;
+}
+
+/**
+ * What an ACTIVE account needs a person for, most urgent first: scopes it can't publish without,
+ * a sign-in about to lapse, then the insights scopes without which its posts are never measured
+ * or scored (a TikTok account connected before video.list was asked for, say). A token with no
+ * scopes written down (pasted by hand) isn't judged on them.
+ */
+function accountWarning(account: AccountRow, now: Date): string | null {
+  const judged = account.scopes.length > 0;
+  const missing = judged ? missingPublishScopes(account.platform, account.scopes) : [];
+  if (missing.length > 0) return `its token lacks ${missing.join(", ")}; reconnect it`;
+  const expiry = expiryWarning(account, now);
+  if (expiry) return expiry;
+  const unread = judged ? missingMetricsScopes(account.platform, account.scopes) : [];
+  if (unread.length > 0) {
+    return `its token lacks ${unread.join(", ")}, so its posts' metrics can't be read or scored; reconnect it and grant ${unread.length === 1 ? "it" : "them"}`;
+  }
+  return null;
+}
+
+async function accountAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const now = deps.clock.now();
+  const accounts = await deps.prisma.socialAccount.findMany({
+    where: { client: clientScope(query) },
+    select: {
+      id: true,
+      clientId: true,
+      platform: true,
+      handle: true,
+      status: true,
+      scopes: true,
+      tokenExpiresAt: true,
+      refreshExpiresAt: true,
+      lastCheckedAt: true,
+      updatedAt: true,
+    },
+  });
+  return accounts.flatMap((account): AlertDto[] => {
+    const label = `${PLATFORM_LABEL[account.platform]} account ${account.handle}`;
+    const warning =
+      account.status === "ACTIVE"
+        ? accountWarning(account, now)
+        : `is ${account.status.toLowerCase()}: reconnect it; nothing can publish through it until then`;
+    if (!warning) return [];
+    return [
+      {
+        id: `social-account:${account.id}`,
+        kind: "token_expiring",
+        entityType: "SocialAccount",
+        entityId: account.id,
+        message: account.status === "ACTIVE" ? `${label}: ${warning}.` : `${label} ${warning}.`,
+        clientId: account.clientId,
+        campaignId: null,
+        postId: null,
+        href: accountsHref(account.clientId),
+        action: null,
+        // When tick.tokens last judged it, which is when it raised the alert.
+        createdAt: (account.lastCheckedAt ?? account.updatedAt).toISOString(),
+      },
+    ];
+  });
+}
+
+/* ─── the list ──────────────────────────────────────────────────────────────────────────────── */
+
+export async function listAlerts(
+  deps: Deps,
+  _user: ServiceUser,
+  query: DashboardQuery,
+): Promise<AlertListResponse> {
+  const [tasks, jobs, flagged, metrics, analyses, budget, accounts] = await Promise.all([
+    taskAlerts(deps, query),
+    publishJobAlerts(deps, query),
+    postAlerts(deps, query),
+    metricsAlerts(deps, query),
+    analystAlerts(deps, query),
+    budgetAlerts(deps, query),
+    accountAlerts(deps, query),
+  ]);
+  // A post a task or job alert is about is already explained by that alert.
+  const explained = new Set(
+    [...tasks, ...jobs].flatMap((alert) => (alert.postId ? [alert.postId] : [])),
+  );
+  const posts = flagged.filter((alert) => !alert.postId || !explained.has(alert.postId));
+  const items = [...tasks, ...jobs, ...posts, ...metrics, ...analyses, ...budget, ...accounts].sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+  );
+  return { items };
+}

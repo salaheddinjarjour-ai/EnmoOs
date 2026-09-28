@@ -10,7 +10,6 @@ import {
   publishLimitIssues,
   shotCoverageIssues,
 } from "@enmo/agents";
-import type { DbTransaction } from "@enmo/db";
 import {
   CopywriterOutput,
   Feedback,
@@ -30,7 +29,7 @@ import type { Deps } from "../deps";
 import type { TaskRunJob } from "../jobs/queues";
 import type { RunAttempt } from "../jobs/types";
 import { parseStored } from "../lib/stored";
-import { runAgentFor, type RunContext } from "./agent-run";
+import { runAgentFor } from "./agent-run";
 import { approvalCreated, openApprovalRound } from "./approval-round";
 import { baseNodeId, brandContextOf, postContextOf, storedBrief, storedPlan } from "./context";
 import {
@@ -50,14 +49,16 @@ import {
   qaRevisionTarget,
   spliceDirectAfter,
 } from "./feedback";
-import { advance, advanceOrRecount } from "./graph";
-import { jsonOrDbNull } from "./messages";
+import { advanceOrRecount } from "./graph";
 import { ACTION_POST_STATUS, postUpdated, requireTransition, transitionPost } from "./post-status";
 import { reportProgress } from "./progress";
+import { runStrategy } from "./strategy";
+import { finish, succeed } from "./task-outcome";
 import {
   RUNNABLE_STATUSES,
   describeTask,
   loadTask,
+  runContextOf,
   taskAction,
   type TaskWithContext,
 } from "./tasks";
@@ -70,9 +71,10 @@ import { planShots, qaVisualsOf } from "./visuals";
  * task.run (DESIGN §D "Graph lifecycle"): one AgentTask of an approved graph. The task goes
  * RUNNING and its post into the action's status, the agent input is built from the database
  * (brief, brand, post, upstream output, revision feedback), the agent runs, and its output is
- * stored before the graph advances. The Visual Director's `direct` lives in visuals.ts and the
- * Adapter's `adapt` in variants.ts: each task waits (WAITING) on the renders it queued, and its
- * loop finishes it. Only QUEUED and RUNNING tasks are acted on, so duplicate and stale jobs are
+ * stored before the graph advances. The Strategist's campaign-wide `strategy` lives in strategy.ts
+ * (it stores each post's angle, hook, pillar and hook timing, which postContextOf hands the
+ * Copywriter), the Visual Director's `direct` in visuals.ts and the Adapter's `adapt` in
+ * variants.ts: each of those two waits (WAITING) on the renders it queued, and its loop finishes it. Only QUEUED and RUNNING tasks are acted on, so duplicate and stale jobs are
  * no-ops; a RUNNING task is picked up again when BullMQ retries after a transport error.
  */
 
@@ -109,12 +111,8 @@ export async function runTask(deps: Deps, job: TaskRunJob, attempt: RunAttempt):
         await runQa(deps, task);
         break;
       case "strategy":
-        await failTask(deps, task.id, {
-          reason: "UNSUPPORTED",
-          issues: [],
-          message: `has no runner yet: "${action}" is not part of this phase's pipeline.`,
-        });
-        return;
+        await runStrategy(deps, task);
+        break;
     }
   } catch (error) {
     if (error instanceof AgentEscalation) {
@@ -154,14 +152,6 @@ async function enterPostStatus(deps: Deps, task: TaskWithContext): Promise<void>
   ]);
 }
 
-function runContext(task: TaskWithContext): RunContext {
-  return {
-    taskId: task.id,
-    campaignId: task.graph.campaignId,
-    clientId: task.graph.campaign.clientId,
-  };
-}
-
 /** The pieces every per-post agent input shares. */
 function postInputs(task: TaskWithContext) {
   const { post } = task;
@@ -183,41 +173,6 @@ function storedCopy(post: { id: string; copy: unknown }): CopywriterOutput | nul
   return post.copy === null
     ? null
     : parseStored(CopywriterOutput, post.copy, `Post ${post.id}.copy`);
-}
-
-/** Marks the task SUCCEEDED unless it left RUNNING meanwhile (e.g. its campaign was archived). */
-async function succeed(
-  deps: Deps,
-  tx: DbTransaction,
-  taskId: string,
-  output: unknown,
-): Promise<boolean> {
-  const { count } = await tx.agentTask.updateMany({
-    where: { id: taskId, status: "RUNNING" },
-    data: {
-      status: "SUCCEEDED",
-      output: jsonOrDbNull(output),
-      error: null,
-      finishedAt: deps.clock.now(),
-    },
-  });
-  return count === 1;
-}
-
-/**
- * After the task's result committed: tell the thread, then queue what became ready. The graph
- * moves on whatever happens to the events; a failed recount still fails the job, so BullMQ's retry
- * recounts (it finds the task SUCCEEDED) and a settled batch is still announced.
- */
-async function finish(deps: Deps, task: TaskWithContext, events: EventBatch): Promise<void> {
-  try {
-    await events.publish(deps);
-    await reportProgress(deps, task.graphId, [
-      { taskId: task.id, agent: task.agent, postRef: task.post?.ref ?? null, state: "done" },
-    ]);
-  } finally {
-    await advance(deps, task.graphId);
-  }
 }
 
 /* ─── write (Copywriter) ─────────────────────────────────────────────────────────────────────── */
@@ -244,7 +199,7 @@ async function runWrite(deps: Deps, task: TaskWithContext): Promise<void> {
   }
   await deps.prisma.agentTask.update({ where: { id: task.id }, data: { input } });
 
-  const result = await runAgentFor(deps, "COPYWRITER.write", input, runContext(task));
+  const result = await runAgentFor(deps, "COPYWRITER.write", input, runContextOf(task));
 
   const events = new EventBatch();
   const stored = await deps.prisma.$transaction(async (tx) => {
@@ -389,7 +344,7 @@ async function runQa(deps: Deps, task: TaskWithContext): Promise<void> {
   };
   await deps.prisma.agentTask.update({ where: { id: task.id }, data: { input } });
 
-  const { output: qa } = await runAgentFor(deps, "MANAGER.qa", input, runContext(task));
+  const { output: qa } = await runAgentFor(deps, "MANAGER.qa", input, runContextOf(task));
 
   const revisionsUsed = await qaRevisionCount(deps.prisma, post.id);
   const canRevise = revisionsUsed < deps.config.MAX_QA_REVISIONS;

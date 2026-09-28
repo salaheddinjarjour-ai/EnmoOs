@@ -31,7 +31,12 @@ function account(overrides: Partial<SocialAccountDto> = {}): SocialAccountDto {
     displayName: null,
     status: "ACTIVE",
     isPrimary: true,
-    scopes: ["instagram_basic", "instagram_content_publish", "pages_read_engagement"],
+    scopes: [
+      "instagram_basic",
+      "instagram_content_publish",
+      "pages_read_engagement",
+      "instagram_manage_insights",
+    ],
     meta: {
       igUserId: "17841400000000001",
       username: "qahwaco",
@@ -90,6 +95,25 @@ describe("scopeCheck", () => {
 
   it("doesn't guess when no scopes were recorded", () => {
     expect(scopeCheck(account({ scopes: [] }))).toEqual({ kind: "unknown" });
+  });
+
+  it("names the insights scopes a publishing token lacks, without which nothing is scored", () => {
+    expect(
+      scopeCheck(
+        account({
+          scopes: ["instagram_basic", "instagram_content_publish", "pages_read_engagement"],
+        }),
+      ),
+    ).toEqual({ kind: "unmeasured", scopes: ["instagram_manage_insights"] });
+    // A TikTok account connected before the metrics pull asked for video.list.
+    expect(
+      scopeCheck(
+        account({
+          platform: "TIKTOK",
+          scopes: ["user.info.basic", "video.publish", "video.upload"],
+        }),
+      ),
+    ).toEqual({ kind: "unmeasured", scopes: ["video.list"] });
   });
 });
 

@@ -18,6 +18,8 @@ import type { EnvSource } from "../../src/config";
  *   - Content Posting API: POST /v2/post/publish/creator_info/query/ (`creator`), /video/init/,
  *     /content/init/ (`verifiedUrlPrefixes` for url_ownership_unverified), /status/fetch/
  *     (`statusPolls` PROCESSING answers before `outcome`)
+ *   - Display API: POST /v2/video/query/ (the metrics pull) and /v2/video/list/ (the account's
+ *     history, newest first with cursor paging); `state.videoStats`
  *   - `failNext`: any call answers a TikTok error (TIKTOK_ERRORS: token invalid, rate limit, …)
  * The posting and user APIs answer TikTok's envelope `{data, error: {code, message, log_id}}`, code
  * "ok" on success; the token endpoint answers flat, `{access_token, …}` or `{error,
@@ -191,8 +193,23 @@ export interface FakeTikTokState {
   revoked: Set<string>;
   /** In init order. */
   posts: Map<string, FakeTikTokPost>;
+  /**
+   * What /v2/video/query/ and /v2/video/list/ report per public post id: a test scripts the counts
+   * (and create_time); a published post nothing was scripted for reports zeros, created "now". A
+   * scripted id counts as one of the creator's videos.
+   */
+  videoStats: Map<string, Partial<FakeTikTokVideoStats>>;
   /** Ids handed out so far. */
   counter: number;
+}
+
+/** A video's counts as the Display API names them, and when it was posted (unix seconds). */
+export interface FakeTikTokVideoStats {
+  view_count: number;
+  like_count: number;
+  comment_count: number;
+  share_count: number;
+  create_time: number;
 }
 
 export interface FakeTikTok {
@@ -223,6 +240,8 @@ const PATHS = {
   videoInit: "/v2/post/publish/video/init/",
   contentInit: "/v2/post/publish/content/init/",
   statusFetch: "/v2/post/publish/status/fetch/",
+  videoQuery: "/v2/video/query/",
+  videoList: "/v2/video/list/",
 } as const;
 
 /**
@@ -288,6 +307,7 @@ function initialState(): FakeTikTokState {
     refreshTokens: new Map(),
     revoked: new Set(),
     posts: new Map(),
+    videoStats: new Map(),
     counter: 0,
   };
 }
@@ -686,6 +706,133 @@ function statusFetch(world: World, request: FastifyRequest, reply: FastifyReply)
   return sendData(reply, { status: "PUBLISH_COMPLETE", publicaly_available_post_id: ids });
 }
 
+/* ─── Display API ───────────────────────────────────────────────────────────────────────────── */
+
+/** The video fields the Display API serves (TikTok refuses any other). */
+const VIDEO_FIELDS: ReadonlySet<string> = new Set([
+  "id",
+  "create_time",
+  "cover_image_url",
+  "share_url",
+  "video_description",
+  "duration",
+  "title",
+  "view_count",
+  "like_count",
+  "comment_count",
+  "share_count",
+]);
+const VIDEO_STAT_FIELDS = ["view_count", "like_count", "comment_count", "share_count"] as const;
+/** /v2/video/query/ takes at most this many ids; /v2/video/list/ pages at most this many. */
+const VIDEO_PAGE_MAX = 20;
+
+/** The requested fields, or null once the error for an empty or unknown one has been sent. */
+function videoFieldsOf(request: FastifyRequest, reply: FastifyReply): string[] | null {
+  const fields = (text(objectOf(request.query), "fields") ?? "")
+    .split(",")
+    .map((field) => field.trim())
+    .filter(Boolean);
+  if (fields.length === 0) {
+    void invalidParams(reply, "fields is required");
+    return null;
+  }
+  const unknown = fields.find((field) => !VIDEO_FIELDS.has(field));
+  if (unknown) {
+    void invalidParams(reply, `${unknown} is not a video field`);
+    return null;
+  }
+  return fields;
+}
+
+/** Every public video of the creator: published posts plus the ones a test scripted. */
+function creatorVideos(world: World): Set<string> {
+  const ids = new Set(world.state.videoStats.keys());
+  for (const post of world.state.posts.values()) {
+    if (post.outcome.status !== "FAILED" && post.postInfo.privacy_level !== "SELF_ONLY") {
+      ids.add(post.postId);
+    }
+  }
+  return ids;
+}
+
+function createTimeOf(world: World, id: string): number {
+  return world.state.videoStats.get(id)?.create_time ?? Math.floor(Date.now() / 1_000);
+}
+
+function videoOf(world: World, id: string, fields: readonly string[]): Record<string, unknown> {
+  const stats = world.state.videoStats.get(id) ?? {};
+  const video: Record<string, unknown> = {};
+  for (const field of fields) {
+    if (field === "id") video.id = int64(id);
+    else if (field === "create_time") video.create_time = createTimeOf(world, id);
+    else if ((VIDEO_STAT_FIELDS as readonly string[]).includes(field)) {
+      video[field] = stats[field as keyof FakeTikTokVideoStats] ?? 0;
+    } else if (field === "share_url") {
+      video.share_url = `https://www.tiktok.com/@${world.controls.user.username}/video/${id}`;
+    }
+  }
+  return video;
+}
+
+/**
+ * POST /v2/video/query/?fields=id,view_count,… {filters: {video_ids}}: the requested fields of the
+ * creator's videos among `video_ids` (1 to 20; ids TikTok doesn't know are left out, as TikTok
+ * does).
+ */
+function videoQuery(world: World, request: FastifyRequest, reply: FastifyReply) {
+  if (!authenticate(world, request, reply, "video.list")) return reply;
+  const fields = videoFieldsOf(request, reply);
+  if (!fields) return reply;
+  const ids = objectOf(objectOf(request.body).filters).video_ids;
+  if (
+    !Array.isArray(ids) ||
+    ids.length === 0 ||
+    ids.length > VIDEO_PAGE_MAX ||
+    !ids.every((id) => typeof id === "string")
+  ) {
+    return invalidParams(reply, `filters.video_ids takes 1 to ${VIDEO_PAGE_MAX} video ids`);
+  }
+  const known = creatorVideos(world);
+  const videos = ids.filter((id) => known.has(id)).map((id) => videoOf(world, id, fields));
+  return sendData(reply, { videos, cursor: 0, has_more: false });
+}
+
+/**
+ * POST /v2/video/list/?fields=… {max_count, cursor}: the creator's videos newest first, at most
+ * max_count (1 to 20), created before `cursor` (unix ms) when given; the answer's cursor is where
+ * the next page starts.
+ */
+function videoList(world: World, request: FastifyRequest, reply: FastifyReply) {
+  if (!authenticate(world, request, reply, "video.list")) return reply;
+  const fields = videoFieldsOf(request, reply);
+  if (!fields) return reply;
+  const body = objectOf(request.body);
+  const maxCount = body.max_count ?? VIDEO_PAGE_MAX;
+  if (
+    typeof maxCount !== "number" ||
+    !Number.isInteger(maxCount) ||
+    maxCount < 1 ||
+    maxCount > VIDEO_PAGE_MAX
+  ) {
+    return invalidParams(reply, `max_count must be from 1 to ${VIDEO_PAGE_MAX}`);
+  }
+  const cursor = body.cursor;
+  if (cursor !== undefined && (typeof cursor !== "number" || !Number.isInteger(cursor))) {
+    return invalidParams(reply, "cursor must be a unix timestamp in milliseconds");
+  }
+  const older = [...creatorVideos(world)]
+    .map((id) => ({ id, at: createTimeOf(world, id) * 1_000 }))
+    .filter((video) => cursor === undefined || video.at < cursor)
+    .sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));
+  const page = older.slice(0, maxCount);
+  const last = page[page.length - 1];
+  return sendData(reply, {
+    videos: page.map((video) => videoOf(world, video.id, fields)),
+    cursor: last ? last.at : (cursor ?? 0),
+    has_more: older.length > page.length,
+  });
+}
+
 /** The TikTok endpoints the fake serves. */
 function registerEndpoints(app: FastifyInstance, world: World): void {
   app.get(PATHS.authorize, (request, reply) => authorize(world, request, reply));
@@ -695,6 +842,8 @@ function registerEndpoints(app: FastifyInstance, world: World): void {
   app.post(PATHS.videoInit, (request, reply) => videoInit(world, request, reply));
   app.post(PATHS.contentInit, (request, reply) => contentInit(world, request, reply));
   app.post(PATHS.statusFetch, (request, reply) => statusFetch(world, request, reply));
+  app.post(PATHS.videoQuery, (request, reply) => videoQuery(world, request, reply));
+  app.post(PATHS.videoList, (request, reply) => videoList(world, request, reply));
 }
 
 export async function startFakeTikTok(): Promise<FakeTikTok> {

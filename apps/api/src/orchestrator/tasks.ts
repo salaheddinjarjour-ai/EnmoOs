@@ -75,3 +75,16 @@ export function taskScope(task: TaskWithContext) {
     threadId: task.graph.campaign.thread?.id ?? null,
   };
 }
+
+/** What the AgentRun rows of a task's agent call belong to (agent-run.ts RunContext). */
+export function runContextOf(task: TaskWithContext): {
+  taskId: string;
+  campaignId: string;
+  clientId: string | null;
+} {
+  return {
+    taskId: task.id,
+    campaignId: task.graph.campaignId,
+    clientId: task.graph.campaign.clientId,
+  };
+}

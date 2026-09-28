@@ -55,7 +55,9 @@ export function toMessageParams(request: LlmRequest): MessageStreamParams {
   return {
     model: request.model,
     max_tokens: request.maxTokens,
-    thinking: { type: "adaptive" },
+    // Summarized so the activity drawer can show what the agent is thinking (the default on
+    // current models is "omitted": thinking blocks with empty text).
+    thinking: { type: "adaptive", display: "summarized" },
     output_config: { effort: request.effort, format: outputFormatFor(request.outputSchema) },
     system,
     messages: request.messages.map(toMessageParam),
@@ -75,13 +77,18 @@ function toMessageParam(message: LlmMessage): MessageParam {
   return { role: message.role, content };
 }
 
-/** Message → LlmResponse: text blocks joined (thinking skipped), usage split as billed. */
+/** Message → LlmResponse: text and thinking blocks joined, usage split as billed. */
 export function toLlmResponse(message: Message, latencyMs: number): LlmResponse {
   let text = "";
-  for (const block of message.content) if (block.type === "text") text += block.text;
+  let thinking = "";
+  for (const block of message.content) {
+    if (block.type === "text") text += block.text;
+    else if (block.type === "thinking") thinking += (thinking ? "\n\n" : "") + block.thinking;
+  }
   const details = message.stop_details;
   return {
     text,
+    thinking,
     // Always set on a finished stream; end_turn keeps the type total if a proxy drops it.
     stopReason: message.stop_reason ?? "end_turn",
     usage: {
@@ -127,7 +134,25 @@ export class AnthropicLlm implements LlmClient {
     const params = toMessageParams(request);
     const started = performance.now();
     try {
-      const message = await client.messages.stream(params).finalMessage();
+      const stream = client.messages.stream(params);
+      if (request.onDelta) {
+        const onDelta = request.onDelta;
+        let thinkingBlocks = 0;
+        for await (const event of stream) {
+          if (event.type === "content_block_start" && event.content_block.type === "thinking") {
+            // Blocks are joined with a blank line in toLlmResponse; the live text matches it.
+            if (thinkingBlocks > 0) onDelta({ kind: "thinking", text: "\n\n" });
+            thinkingBlocks += 1;
+          }
+          if (event.type !== "content_block_delta") continue;
+          if (event.delta.type === "thinking_delta") {
+            onDelta({ kind: "thinking", text: event.delta.thinking });
+          } else if (event.delta.type === "text_delta") {
+            onDelta({ kind: "text", text: event.delta.text });
+          }
+        }
+      }
+      const message = await stream.finalMessage();
       return toLlmResponse(message, Math.round(performance.now() - started));
     } catch (error) {
       if (error instanceof Anthropic.APIError) {

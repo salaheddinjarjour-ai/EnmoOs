@@ -311,7 +311,7 @@ describe("TikTok plumbing", () => {
     expect(`${url.origin}${url.pathname}`).toBe("https://www.tiktok.com/v2/auth/authorize/");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       client_key: "ck",
-      scope: "user.info.basic,video.publish,video.upload",
+      scope: "user.info.basic,video.publish,video.upload,video.list",
       response_type: "code",
       redirect_uri: "https://api.enmo.marketing/v1/oauth/tiktok/callback",
       state: "state-1",

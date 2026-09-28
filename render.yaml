@@ -55,14 +55,21 @@ envVarGroups:
         value: claude-sonnet-5
       - key: DAILY_TOKEN_CAP
         value: "2000000"
-      # PIPELINE_ACTIONS is left at its default, write,direct,adapt,qa: copy, the Visual Director's
-      # 9:16 masters, the Adapter's native frames per platform, then Manager QA.
+      # PIPELINE_ACTIONS is left at its default, strategy,write,direct,adapt,qa: the Strategist's
+      # angles and hooks, then copy, the Visual Director's 9:16 masters, the Adapter's native
+      # frames per platform and Manager QA. The learning loop keeps its defaults too:
+      # METRICS_CAPTURE_AGES 24,72,168, ANALYST_CRON "0 6 * * 1" (Mondays 06:00 UTC).
       # Visuals stay mocked until Higgsfield access exists (then: higgsfield + HIGGSFIELD_*).
       - key: VISUAL_PROVIDER
         value: mock
       # FFMPEG_PATH stays unset: Render's native Node runtime has no ffmpeg, so a reel variant
       # publishes its first clip and the overlays stay metadata (the NoopAssembler). Frames are
       # JPEG at ADAPT_JPEG_QUALITY (default 90).
+      # VIDEO_ASSEMBLER is left at auto. VIDEO_ASSEMBLER=remotion renders reels as @enmo/motion's
+      # animated EnmoReel in a headless Chromium (README "Video engines"): the build already makes
+      # its bundle, but each render needs ~1-2 GB RAM (a bigger plan for enmo-worker), Chrome's
+      # shared libraries on the host (REMOTION_BROWSER_EXECUTABLE, or Remotion's own download) and,
+      # past 3 people, a Remotion company license (REMOTION_LICENSE_KEY; remotion.dev/license).
       # Nothing reaches Instagram, Facebook or TikTok until this is flipped to "live".
       - key: PUBLISH_MODE
         value: dry-run

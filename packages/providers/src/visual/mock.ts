@@ -16,6 +16,9 @@ import type { VisualJobStatus, VisualProvider, VisualRequest, VisualSubmitResult
  * MockProvider (DESIGN §F): renders a branded PNG placeholder with sharp (imaging/placeholder.ts)
  * at the shot's aspect ratio and reports success on the second status() poll, so the async path is
  * exercised. A VIDEO shot gets a poster PNG (the pipeline marks it Asset.params.mockVideo).
+ * Like a real generator's output, the render carries no headline: the shot's words
+ * (meta.sceneText) reach the post as the Adapter's overlay, so drawing them here showed them twice.
+ * The prompt line goes to the edge away from that overlay.
  *
  * Jobs are stateless: the job id carries everything the render needs, so status() answers in any
  * process, e.g. a worker polling a job an API process submitted. The only process-local state is
@@ -71,7 +74,6 @@ const MockJob = z.object({
   fonts: z.object({ display: BrandFont, body: BrandFont }),
   position: OverlayPosition,
   shotId: z.string(),
-  sceneText: z.string().nullable(),
   prompt: z.string(),
   version: z.int().positive(),
   outcome: z.object({ state: z.enum(["failed", "rejected"]), error: z.string() }).nullable(),
@@ -153,7 +155,6 @@ function jobFor(request: VisualRequest, outcome: MockOutcome | null): MockJob {
     fonts: tokens.typography,
     position: tokens.overlay.position,
     shotId: request.meta.shotId,
-    sceneText: request.meta.sceneText,
     prompt: request.prompt.replace(/\s+/g, " ").trim().slice(0, PROMPT_EXCERPT_CHARS),
     version: request.meta.version,
     outcome,
@@ -180,15 +181,20 @@ function renderJob(job: MockJob): Promise<Buffer> {
     height,
     palette: job.palette,
     fonts: job.fonts,
-    text: job.sceneText,
+    text: null,
     detail: job.prompt,
     footer: `MOCK · ${job.shotId} · v${job.version}`,
     label: job.brand,
     tag: job.aspectRatio,
-    position: job.position,
+    position: awayFrom(job.position),
     seed: job.seed,
     video: job.kind === "VIDEO" ? { durationSec: job.durationSec } : null,
   });
+}
+
+/** The edge opposite the brand's overlay, so the prompt line never sits under the Adapter's words. */
+function awayFrom(overlay: OverlayPosition): OverlayPosition {
+  return overlay === "TOP" ? "BOTTOM" : "TOP";
 }
 
 /** Sets key → value as the newest entry, dropping the oldest entries beyond max. */

@@ -40,6 +40,35 @@ function toEpochMs(instant: Instant): number {
   return ms;
 }
 
+/**
+ * The system clock shifted by an adjustable offset: the clock of the browser-test API
+ * (routes/e2e-hooks.ts), where Playwright moves the whole API (its routes, the embedded worker and
+ * every tick) days or weeks ahead while the real clock keeps running. Never used in production.
+ */
+export class OffsetClock implements Clock {
+  #offsetMs = 0;
+
+  now(): Date {
+    return new Date(Date.now() + this.#offsetMs);
+  }
+
+  /** How far ahead of (or, negative, behind) the real clock this one runs. */
+  get offsetMs(): number {
+    return this.#offsetMs;
+  }
+
+  setOffset(ms: number): Date {
+    if (!Number.isFinite(ms)) throw new RangeError(`Invalid offset: ${ms}`);
+    this.#offsetMs = Math.round(ms);
+    return this.now();
+  }
+
+  /** Moves the clock so it reads `instant` now (and runs on from there). */
+  set(instant: Instant): Date {
+    return this.setOffset(toEpochMs(instant) - Date.now());
+  }
+}
+
 /** Manually driven clock for tests. Starts at the real current time unless told otherwise. */
 export class FakeClock implements Clock {
   #epochMs: number;

@@ -69,6 +69,7 @@ class QaSendsVisualsBackLlm implements LlmClient {
     };
     return Promise.resolve({
       text: JSON.stringify(output),
+      thinking: "",
       stopReason: "end_turn",
       refusal: null,
       usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },

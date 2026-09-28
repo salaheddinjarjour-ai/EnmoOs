@@ -1,4 +1,5 @@
 export { validateAdapterOutput } from "./adapter";
+export { validateAnalystOutput } from "./analyst";
 export {
   COPY_BANNED_SCAN_IGNORE,
   COPY_RULES,
@@ -7,6 +8,7 @@ export {
   editedCopyIssues,
   FIRST_TAKE_PATH,
   firstClipIssues,
+  hookTargetIssues,
   publishLimitIssues,
   validateCopy,
   type CopyRule,
@@ -16,6 +18,7 @@ export { validateIntake } from "./intake";
 export { validatePlan } from "./plan";
 export { validatePublisher } from "./publisher";
 export { validateQa } from "./qa";
+export { validateStrategistOutput } from "./strategist";
 export {
   SHOTS_CHECK,
   automatedShotCheck,

@@ -116,8 +116,13 @@ export const PostContext = z.object({
   angle: z.string(),
   hook: z.string().nullable(),
   pillar: z.string().nullable(),
-  /** From the Strategist (Phase 6): where the hook should land, in seconds. */
+  /** From the Strategist (Phase 6): the second by which a video's hook must have landed. */
   targetHookSec: z.number().nullable(),
+  /**
+   * From the Strategist (Phase 6): the earliest second the hook may land, when a learning it acts
+   * on favours later hooks (strategyHookFloor); null when any time up to targetHookSec will do.
+   */
+  minHookSec: z.number().nullable(),
   /** The plan node's instructions for this step. */
   instructions: z.string().nullable(),
 });

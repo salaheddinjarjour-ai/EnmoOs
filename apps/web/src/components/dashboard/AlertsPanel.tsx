@@ -1,18 +1,33 @@
 "use client";
 
-import type { AlertKind, PostDto } from "@enmo/shared";
+import type { AlertAction, AlertKind } from "@enmo/shared";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { RelativeTime } from "@/components/ui/time";
+import { useToast } from "@/components/ui/Toast";
 import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
-import { useLiveAlerts, type LiveAlert } from "@/lib/realtime";
+import { useAnalyzeClient, useDashboardAlerts } from "@/hooks/useDashboard";
+import { errorMessage } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { useLiveAlerts } from "@/lib/realtime";
+import {
+  alertActionLabel,
+  coveredLiveAlerts,
+  liveAlertsToShow,
+  openAlertsToShow,
+} from "./alerts-model";
+import { analysisNotice } from "./learning-model";
 
 /*
  * What needs a human (MASTER_PLAN §03 "failure/stuck alerts"): the daily token budget when work
- * is waiting on it, posts flagged needsAttention (escalations, failures), and alerts that arrived
- * live this session about things the other two don't cover (a Manager step that failed, an
- * expiring token). Dismissing a live alert only hides it here.
+ * waits on it, the API's open alerts for the client (GET /dashboard/alerts: flagged and failed
+ * posts, escalated, failed and stuck tasks, failed publishing, unreadable metrics, failed weekly
+ * analyses, expiring tokens), each with the route or action that resolves it (Retry analysis runs
+ * a failed week again, for MANAGER+), and alerts that arrived live this session about something
+ * the list doesn't carry. A live alert the list has carried is retired, so it can't come back once
+ * the list drops it; dismissing one only hides it here.
  */
 
 const KIND_LABEL: Readonly<Record<AlertKind, string>> = {
@@ -23,58 +38,64 @@ const KIND_LABEL: Readonly<Record<AlertKind, string>> = {
   token_expiring: "Token",
 };
 
-function relevantLiveAlerts(
-  alerts: readonly LiveAlert[],
-  attention: readonly PostDto[],
-  clientId: string | undefined,
-): LiveAlert[] {
-  const campaignsWithAttention = new Set(attention.map((post) => post.campaignId));
-  return alerts.filter((alert) => {
-    if (clientId && alert.clientId !== clientId) return false;
-    // The budget line and the flagged posts already carry these.
-    if (alert.kind === "budget") return false;
-    if (
-      (alert.entityType === "AgentTask" || alert.entityType === "Post") &&
-      alert.campaignId &&
-      campaignsWithAttention.has(alert.campaignId)
-    ) {
-      return false;
-    }
-    return true;
-  });
-}
+const LINK_CLASS =
+  "text-xs whitespace-nowrap text-steel underline decoration-steel/40 underline-offset-4 hover:text-paper";
 
 export function AlertsPanel({
-  posts,
   clientId,
   hideWhenClear = false,
 }: {
-  posts: readonly PostDto[];
   clientId?: string;
   /** Render nothing (rather than "All clear") when no alert is open. */
   hideWhenClear?: boolean;
 }) {
   const budget = useBudget();
-  const { alerts, dismissAlert } = useLiveAlerts();
-  const attention = posts.filter((post) => post.needsAttention || post.failed);
-  const live = relevantLiveAlerts(alerts, attention, clientId);
+  const alerts = useDashboardAlerts(clientId ? { clientId } : {});
+  const { alerts: live, dismissAlert } = useLiveAlerts();
+  const canRun = useCan("analyst.run");
+
+  useEffect(() => {
+    if (!alerts.data) return;
+    for (const id of coveredLiveAlerts(live, alerts.data)) dismissAlert(id);
+  }, [live, alerts.data, dismissAlert]);
+
   const use = budget.data ? budgetUse(budget.data) : null;
   const budgetAlert =
     budget.data && (use?.exhausted || budget.data.blockedTasks > 0) ? budget.data : null;
-  const count = attention.length + live.length + (budgetAlert ? 1 : 0);
-  if (count === 0 && hideWhenClear) return null;
+  const open = openAlertsToShow(alerts.data ?? [], { showsBudget: budgetAlert !== null });
+  const extra = liveAlertsToShow(live, alerts.data ?? [], {
+    clientId,
+    showsBudget: budgetAlert !== null,
+  });
+  const count = open.length + extra.length + (budgetAlert ? 1 : 0);
+  const clear = count === 0 && !alerts.isError;
+  if (hideWhenClear && (clear || alerts.isPending)) return null;
 
   return (
     <section aria-label="Alerts" className="flex flex-col gap-3">
       <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
         Alerts
-        <span className="font-mono text-[11px] text-steel">{count}</span>
+        {alerts.isSuccess ? (
+          <span className="font-mono text-[11px] text-steel tabular-nums">{count}</span>
+        ) : null}
       </h2>
-      {count === 0 ? (
+      {alerts.isError ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/25 bg-red-500/[0.04] px-4 py-3 text-sm text-red-200">
+          <span>Alerts couldn&apos;t load: {errorMessage(alerts.error)}</span>
+          <Button size="sm" variant="ghost" onClick={() => void alerts.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
+      {alerts.isPending ? (
+        <p className="rounded-xl border border-line bg-panel/50 px-4 py-3 text-sm text-steel">
+          Checking what needs a human…
+        </p>
+      ) : clear ? (
         <p className="rounded-xl border border-line bg-panel/50 px-4 py-3 text-sm text-steel">
           All clear. Nothing is waiting on a human.
         </p>
-      ) : (
+      ) : count > 0 ? (
         <ul className="flex flex-col gap-2">
           {budgetAlert ? (
             <AlertRow kind="Budget">
@@ -86,55 +107,80 @@ export function AlertsPanel({
                 : ""}
             </AlertRow>
           ) : null}
-          {attention.map((post) => (
+          {open.map((alert) => (
             <AlertRow
-              key={post.id}
-              kind={post.failed ? "Failed" : "Attention"}
+              key={alert.id}
+              kind={KIND_LABEL[alert.kind]}
+              meta={<RelativeTime iso={alert.createdAt} />}
               action={
-                <Link
-                  href={`/brief/${encodeURIComponent(post.campaignId)}`}
-                  className="text-xs text-steel underline decoration-steel/40 underline-offset-4 hover:text-paper"
-                >
-                  Open thread
-                </Link>
+                alert.action && canRun ? (
+                  <RetryAnalysis action={alert.action} />
+                ) : alert.href ? (
+                  <Link href={alert.href} className={LINK_CLASS}>
+                    {alertActionLabel(alert.href)}
+                  </Link>
+                ) : null
               }
             >
-              <span className="font-mono text-paper">{post.ref}</span>{" "}
-              {post.attentionReason ?? "needs a human."}
+              {alert.message}
             </AlertRow>
           ))}
-          {live.map((alert) => (
+          {extra.map((alert) => (
             <AlertRow
               key={alert.id}
               kind={KIND_LABEL[alert.kind]}
               meta={<RelativeTime iso={alert.receivedAt} />}
               action={
-                <button
-                  type="button"
-                  onClick={() => dismissAlert(alert.id)}
-                  className="text-xs text-steel underline decoration-steel/40 underline-offset-4 hover:text-paper"
-                >
-                  Dismiss
-                </button>
+                <>
+                  {alert.campaignId ? (
+                    <Link
+                      href={`/brief/${encodeURIComponent(alert.campaignId)}`}
+                      className={LINK_CLASS}
+                    >
+                      Open thread
+                    </Link>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => dismissAlert(alert.id)}
+                    className={LINK_CLASS}
+                  >
+                    Dismiss
+                  </button>
+                </>
               }
             >
               {alert.message}
-              {alert.campaignId ? (
-                <>
-                  {" "}
-                  <Link
-                    href={`/brief/${encodeURIComponent(alert.campaignId)}`}
-                    className="text-steel underline decoration-steel/40 underline-offset-4 hover:text-paper"
-                  >
-                    Thread
-                  </Link>
-                </>
-              ) : null}
             </AlertRow>
           ))}
         </ul>
-      )}
+      ) : null}
     </section>
+  );
+}
+
+/** Runs a failed week's analysis again (POST /clients/:id/analyze {weekOf}). */
+function RetryAnalysis({ action }: { action: AlertAction }) {
+  const analyze = useAnalyzeClient(action.clientId);
+  const toast = useToast();
+  return (
+    <button
+      type="button"
+      disabled={analyze.isPending}
+      title={`Run the weekly analysis of the week of ${action.weekOf} again`}
+      onClick={() =>
+        analyze.mutate(
+          { weekOf: action.weekOf },
+          {
+            onSuccess: (result) => toast.show(analysisNotice(result)),
+            onError: (error) => toast.error("The analysis didn't run", errorMessage(error)),
+          },
+        )
+      }
+      className={cx(LINK_CLASS, "disabled:opacity-50")}
+    >
+      {analyze.isPending ? "Asking…" : "Retry analysis"}
+    </button>
   );
 }
 

@@ -43,7 +43,7 @@ export async function startWorkers(
     await Promise.all(workers.map((worker) => worker.waitUntilReady()));
     // The ticks run on the ops queue, so only a runtime consuming it schedules them.
     if ((options.schedulers ?? deps.config.SCHEDULERS_ENABLED) && queues.includes("ops")) {
-      await registerSchedulers(deps.queues, deps.logger);
+      await registerSchedulers(deps.queues, deps.config, deps.logger);
     }
   } catch (error) {
     await close();

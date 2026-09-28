@@ -36,6 +36,12 @@ export interface LlmRequestMeta {
   input: unknown;
 }
 
+/** A piece of a reply as it is generated: appended to the attempt's thinking or its text. */
+export interface LlmDelta {
+  kind: "thinking" | "text";
+  text: string;
+}
+
 export interface LlmRequest {
   model: string;
   maxTokens: number;
@@ -46,6 +52,11 @@ export interface LlmRequest {
   /** The contract's JSON-schema-safe output schema, sent as `output_config.format`. */
   outputSchema: z.ZodType;
   meta: LlmRequestMeta;
+  /**
+   * Called with each piece of thinking and text as the reply is generated, in order. Optional:
+   * without it clients may skip streaming work. It must not throw (the runner wraps its own).
+   */
+  onDelta?: (delta: LlmDelta) => void;
 }
 
 export type LlmStopReason =
@@ -70,6 +81,11 @@ export interface LlmRefusal {
 export interface LlmResponse {
   /** The concatenated text blocks: the JSON the runner parses. */
   text: string;
+  /**
+   * The concatenated thinking blocks: Claude's summarized thinking, or MockLlm's narrative; ""
+   * when the reply has none.
+   */
+  thinking: string;
   stopReason: LlmStopReason;
   usage: LlmUsage;
   /** The model that actually served the call. */

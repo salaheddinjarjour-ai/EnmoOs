@@ -3,6 +3,7 @@
 import type { AgentTaskDto, CampaignDto, ChatMessageDto, PostDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
+import { AgentActivityProvider } from "@/components/agent-activity/AgentActivityProvider";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
@@ -25,7 +26,9 @@ import { agentsAtWork, hasPosts, managerThinking, requestsWithCards } from "./th
 /*
  * One campaign's thread (MASTER_PLAN §03 "The Brief"): the brief conversation, the plan card, live
  * progress, and the post cards landing in approval, with approve-all and the composer pinned to
- * the bottom. The page streams the thread's events while it is open (lib/realtime).
+ * the bottom. The page streams the thread's events while it is open (lib/realtime). The progress
+ * rows and the Manager's thinking line open the activity drawer: what each agent is thinking and
+ * writing, live.
  */
 
 export function CampaignThread({ campaignId }: { campaignId: string }) {
@@ -113,40 +116,42 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
     : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col">
-      <ThreadHeader
-        campaign={campaign}
-        working={campaign.status === "PRODUCING" && agentsAtWork(messages.data ?? [])}
-      />
-      {messages.isPending ? (
-        <LoadingRegion label="Loading the thread">
-          <div className="flex flex-col gap-8">
-            <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
-            <SkeletonText lines={3} className="max-w-xl" />
-          </div>
-        </LoadingRegion>
-      ) : messages.isError ? (
-        <div className="flex flex-col items-start gap-4">
-          <FormAlert>{errorMessage(messages.error)}</FormAlert>
-          <Button size="sm" onClick={() => void messages.refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : (
-        <ThreadBody
+    <AgentActivityProvider campaignId={campaign.id}>
+      <div className="mx-auto flex w-full max-w-4xl flex-col">
+        <ThreadHeader
           campaign={campaign}
-          messages={messages.data}
-          posts={postsById}
-          tasks={tasksById}
-          clarifyReply={clarifyReply}
+          working={campaign.status === "PRODUCING" && agentsAtWork(messages.data ?? [])}
         />
-      )}
+        {messages.isPending ? (
+          <LoadingRegion label="Loading the thread">
+            <div className="flex flex-col gap-8">
+              <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
+              <SkeletonText lines={3} className="max-w-xl" />
+            </div>
+          </LoadingRegion>
+        ) : messages.isError ? (
+          <div className="flex flex-col items-start gap-4">
+            <FormAlert>{errorMessage(messages.error)}</FormAlert>
+            <Button size="sm" onClick={() => void messages.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <ThreadBody
+            campaign={campaign}
+            messages={messages.data}
+            posts={postsById}
+            tasks={tasksById}
+            clarifyReply={clarifyReply}
+          />
+        )}
 
-      <div className="sticky bottom-0 z-10 mt-10 flex flex-col gap-3 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6">
-        {reviewable ? <ApproveAllBar requests={reviewable} /> : null}
-        {messages.data ? <Composer campaign={campaign} messages={messages.data} /> : null}
+        <div className="sticky bottom-0 z-10 mt-10 flex flex-col gap-3 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6">
+          {reviewable ? <ApproveAllBar requests={reviewable} /> : null}
+          {messages.data ? <Composer campaign={campaign} messages={messages.data} /> : null}
+        </div>
       </div>
-    </div>
+    </AgentActivityProvider>
   );
 }
 
@@ -193,6 +198,7 @@ function ThreadBody({
       {thinking ? (
         <div className="mt-8">
           <ThinkingIndicator
+            campaignId={campaign.id}
             label={
               messages.at(-1)?.kind === "BRIEF" || campaign.status === "PLANNING"
                 ? "Manager is drafting the plan…"

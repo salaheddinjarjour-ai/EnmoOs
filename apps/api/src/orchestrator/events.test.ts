@@ -1,11 +1,11 @@
-import { REALTIME_EVENT_SCOPE, type RealtimeEventType } from "@enmo/shared";
+import { isEphemeralEventType, REALTIME_EVENT_SCOPE, type RealtimeEventType } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import { EventBatch, THREAD_EVENT_TYPES } from "./events";
 
 describe("EventBatch", () => {
-  it("knows exactly the thread-scoped event types", () => {
+  it("knows exactly the stored thread-scoped event types", () => {
     const threadTypes = (Object.keys(REALTIME_EVENT_SCOPE) as RealtimeEventType[]).filter(
-      (type) => REALTIME_EVENT_SCOPE[type] === "thread",
+      (type) => REALTIME_EVENT_SCOPE[type] === "thread" && !isEphemeralEventType(type),
     );
     expect([...THREAD_EVENT_TYPES].sort()).toEqual(threadTypes.sort());
   });
@@ -18,6 +18,7 @@ describe("EventBatch", () => {
           published.push([channel, type]);
           return Promise.resolve();
         },
+        publishEphemeral: () => Promise.resolve(),
       },
     };
     const batch = new EventBatch()

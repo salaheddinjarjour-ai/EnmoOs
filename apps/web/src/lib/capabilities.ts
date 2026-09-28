@@ -3,10 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 
 /*
- * Runtime modes from GET /v1/capabilities (which LLM, visual provider, video assembler and publish
+ * Runtime modes from GET /v1/capabilities (which LLM, visual provider, video engine and publish
  * mode the API runs with, and whether TikTok has audited the app). The Topbar turns them into
  * chips so nobody mistakes a dry run for a live post, a placeholder for a render, or a first clip
- * for the whole video. Not to be confused with RBAC capabilities (useCan in lib/auth).
+ * for the whole video, and names the engine when Remotion renders the reels. Not to be confused
+ * with RBAC capabilities (useCan in lib/auth).
  */
 
 export const RUNTIME_QUERY_KEY = ["runtime-capabilities"] as const;
@@ -22,7 +23,7 @@ export function useRuntimeCapabilities() {
 /**
  * simulated: a stand-in for the real thing (mock agents or visuals, dry-run publishing).
  * limited:   real, but short of the full result (the first clip only; SELF_ONLY on TikTok).
- * provider:  which real service does the work, so a swap is visible.
+ * provider:  which real service or engine does the work, so a swap is visible.
  */
 export type ModeChipKind = "simulated" | "limited" | "provider";
 
@@ -69,13 +70,22 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
       description: "Shots are rendered by Higgsfield.",
     });
   }
+  if (capabilities.videoAssembly === "remotion") {
+    chips.push({
+      id: "video",
+      kind: "provider",
+      label: "Motion · Remotion",
+      description:
+        "Reels are rendered by Remotion: every scene in order, with transitions, animated overlays in the brand's fonts and an end card.",
+    });
+  }
   if (capabilities.videoAssembly === "noop") {
     chips.push({
       id: "video",
       kind: "limited",
       label: "First clip only",
       description:
-        "No ffmpeg on the API (FFMPEG_PATH): a video goes out as its first scene's clip, and its overlays are only drawn in previews.",
+        "No video engine on the API (FFMPEG_PATH or VIDEO_ASSEMBLER=remotion): a video goes out as its first scene's clip, and its overlays are only drawn in previews.",
     });
   }
   if (!capabilities.tiktok.audited) {

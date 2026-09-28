@@ -9,13 +9,15 @@ import {
   type LlmImageBlock,
 } from "@enmo/agents";
 import type { Deps } from "../deps";
+import { openAgentStream } from "../realtime/agent-stream";
 import { budgetHooks } from "../services/budget";
 import { jsonOrDbNull } from "./messages";
 
 /*
  * The orchestrator's single way into @enmo/agents: resolves the definition, applies the
  * AGENT_EFFORT_<AGENT> override and binds the runner's hooks to the database (an AgentRun row per
- * attempt, the TokenUsage ledger, AgentTask.contractAttempts).
+ * attempt, the TokenUsage ledger, AgentTask.contractAttempts) and, for a campaign's runs, the live
+ * agent.stream (realtime/agent-stream.ts).
  */
 
 export type AgentInput<K extends AgentKey> =
@@ -35,7 +37,7 @@ export interface RunAgentForOptions {
   images?: readonly LlmImageBlock[];
 }
 
-export function runAgentFor<K extends AgentKey>(
+export async function runAgentFor<K extends AgentKey>(
   deps: Deps,
   key: K,
   input: AgentInput<K>,
@@ -46,13 +48,24 @@ export function runAgentFor<K extends AgentKey>(
     AgentInput<K>,
     AgentOutput<K>
   >;
-  return runAgent(definition, input, {
-    llm: deps.llm,
-    budget: budgetHooks(deps),
-    recorder: { recordRun: (run) => recordAgentRun(deps, run, context) },
-    effort: deps.config.AGENT_EFFORT[definition.agent],
-    ...(options.images ? { images: options.images } : {}),
-  });
+  const stream = await openAgentStream(
+    deps,
+    { agent: definition.agent, action: definition.action },
+    context,
+    input,
+  );
+  try {
+    return await runAgent(definition, input, {
+      llm: deps.llm,
+      budget: budgetHooks(deps),
+      recorder: { recordRun: (run) => recordAgentRun(deps, run, context) },
+      effort: deps.config.AGENT_EFFORT[definition.agent],
+      ...(options.images ? { images: options.images } : {}),
+      ...(stream ? { observer: stream.observer } : {}),
+    });
+  } finally {
+    await stream?.close();
+  }
 }
 
 export async function recordAgentRun(
@@ -74,6 +87,8 @@ export async function recordAgentRun(
       stopReason: run.stopReason,
       inputSnapshot: jsonOrDbNull(run.inputSnapshot),
       responseText: run.responseText,
+      thinkingText: run.thinking,
+      streamId: run.streamId,
       validationErrors: jsonOrDbNull(run.validationErrors),
       inputTokens: run.usage.inputTokens,
       outputTokens: run.usage.outputTokens,

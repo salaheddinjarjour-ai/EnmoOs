@@ -5,14 +5,19 @@ import {
   META_GRAPH_DEFAULT_BASE_URL,
   META_GRAPH_DEFAULT_VERSION,
   META_RUPLOAD_DEFAULT_BASE_URL,
+  MetaMetrics,
   MetaOAuthProvider,
   MetaPublisher,
   NoopAssembler,
   FfmpegAssembler,
+  RemotionAssembler,
+  SyntheticMetrics,
   TIKTOK_API_DEFAULT_BASE_URL,
   TIKTOK_AUTH_DEFAULT_BASE_URL,
+  TikTokMetrics,
   TikTokOAuthProvider,
   TikTokPublisher,
+  type MetricsProvider,
   type OAuthProvider,
   type Publisher,
   type Storage,
@@ -25,6 +30,7 @@ import {
   createDeps,
   metaConfigFrom,
   metaOAuthConfigFrom,
+  metricsConfigFrom,
   publisherConfigFrom,
   tiktokConfigFrom,
   type Deps,
@@ -174,8 +180,66 @@ describe("createDeps video assembly", () => {
     expect(ffmpeg.name).toBe("ffmpeg");
   });
 
+  it("renders with Remotion only when VIDEO_ASSEMBLER=remotion, with its REMOTION_* settings", () => {
+    const remotion = track(
+      depsFor({
+        VIDEO_ASSEMBLER: "remotion",
+        FFMPEG_PATH: "/usr/bin/ffmpeg",
+        REMOTION_BROWSER_EXECUTABLE: "/opt/chrome/headless_shell",
+        REMOTION_CONCURRENCY: "2",
+        REMOTION_TIMEOUT_MS: "90000",
+      }),
+    ).videoAssembler;
+    expect(remotion).toBeInstanceOf(RemotionAssembler);
+    expect(remotion.name).toBe("remotion");
+    expect((remotion as RemotionAssembler).options).toMatchObject({
+      browserExecutable: "/opt/chrome/headless_shell",
+      concurrency: 2,
+      timeoutMs: 90_000,
+      licenseKey: null,
+    });
+    expect(
+      track(depsFor({ VIDEO_ASSEMBLER: "noop", FFMPEG_PATH: "/usr/bin/ffmpeg" })).videoAssembler,
+    ).toBeInstanceOf(NoopAssembler);
+    expect(
+      track(depsFor({ VIDEO_ASSEMBLER: "ffmpeg", FFMPEG_PATH: "/usr/bin/ffmpeg" })).videoAssembler,
+    ).toBeInstanceOf(FfmpegAssembler);
+  });
+
   it("takes an assembler override for tests", () => {
     const assembler: VideoAssembler = new NoopAssembler();
     expect(track(depsFor({}, { videoAssembler: assembler })).videoAssembler).toBe(assembler);
+  });
+});
+
+describe("createDeps metrics providers", () => {
+  const LIVE_TARGET = { dryRun: false, hasAccount: true } as const;
+
+  it("simulates every dry-run job, account-less job and platform without an app", () => {
+    const deps = track(depsFor({ ...META_APP }));
+    expect(
+      deps.metricsProviders.for("INSTAGRAM", { dryRun: true, hasAccount: true }),
+    ).toBeInstanceOf(SyntheticMetrics);
+    expect(
+      deps.metricsProviders.for("FACEBOOK", { dryRun: false, hasAccount: false }),
+    ).toBeInstanceOf(SyntheticMetrics);
+    expect(deps.metricsProviders.for("TIKTOK", LIVE_TARGET)).toBeInstanceOf(SyntheticMetrics);
+  });
+
+  it("measures a live job through its platform's app, whatever PUBLISH_MODE says now", () => {
+    const deps = track(depsFor({ ...META_APP, ...TIKTOK_APP }));
+    expect(deps.metricsProviders.for("INSTAGRAM", LIVE_TARGET)).toBeInstanceOf(MetaMetrics);
+    expect(deps.metricsProviders.for("FACEBOOK", LIVE_TARGET)).toBeInstanceOf(MetaMetrics);
+    expect(deps.metricsProviders.for("TIKTOK", LIVE_TARGET)).toBeInstanceOf(TikTokMetrics);
+    expect(metricsConfigFrom(deps.config)).toEqual({
+      meta: metaConfigFrom(deps.config),
+      tiktok: tiktokConfigFrom(deps.config),
+    });
+  });
+
+  it("takes a picker override for tests", () => {
+    const provider = new SyntheticMetrics() as MetricsProvider;
+    const deps = track(depsFor({}, { metricsProviders: { for: () => provider } }));
+    expect(deps.metricsProviders.for("INSTAGRAM", LIVE_TARGET)).toBe(provider);
   });
 });

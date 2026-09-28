@@ -96,7 +96,8 @@ describe("the publishing jobs", () => {
     expect(JOB_QUEUE[JOB.publishPoll]).toBe("ops");
     expect(JOB_QUEUE[JOB.tickPublish]).toBe("ops");
     expect(JOB_QUEUE[JOB.tickTokens]).toBe("ops");
-    expect(TICK_JOB_NAMES).toEqual(["tick.sweeper", "tick.prune", "tick.publish", "tick.tokens"]);
+    expect(TICK_JOB_NAMES).toContain("tick.publish");
+    expect(TICK_JOB_NAMES).toContain("tick.tokens");
   });
 
   it("have one id per approval round, publish attempt and poll", () => {
@@ -133,5 +134,54 @@ describe("the publishing jobs", () => {
     expect(publishPollMaxPolls({ PUBLISH_POLL_INTERVAL_SEC: 300, PUBLISH_POLL_MAX_MIN: 1 })).toBe(
       1,
     );
+  });
+});
+
+describe("the learning loop's jobs", () => {
+  it("pull metrics on ops and run the Analyst on agents, each with its hourly or weekly tick", () => {
+    expect(JOB_QUEUE[JOB.metricsPull]).toBe("ops");
+    expect(JOB_QUEUE[JOB.analystClient]).toBe("agents");
+    expect(JOB_QUEUE[JOB.tickMetrics]).toBe("ops");
+    expect(JOB_QUEUE[JOB.tickAnalyst]).toBe("ops");
+    expect(TICK_JOB_NAMES).toEqual([
+      "tick.sweeper",
+      "tick.prune",
+      "tick.publish",
+      "tick.tokens",
+      "tick.metrics",
+      "tick.analyst",
+    ]);
+  });
+
+  it("have one id per capture checkpoint and per client week", () => {
+    expect(jobIds.metricsPull({ variantId: "v1", ageHours: 72 })).toBe("metrics-v1-72");
+    expect(jobIds.metricsPull({ variantId: "v1", ageHours: 72 }, "retry-2026092710")).toBe(
+      "metrics-v1-72-retry-2026092710",
+    );
+    expect(jobIds.analystClient({ clientId: "c1", weekOf: "2026-09-21" })).toBe(
+      "analyst-c1-2026-09-21",
+    );
+    expect(jobIds.analystClient({ clientId: "c1", weekOf: "2026-09-21" }, "now1")).toBe(
+      "analyst-c1-2026-09-21-now1",
+    );
+  });
+
+  it("refuse malformed data for good", () => {
+    expect(parseJobData(JOB.metricsPull, { variantId: "v1", ageHours: 24 })).toEqual({
+      variantId: "v1",
+      ageHours: 24,
+    });
+    expect(parseJobData(JOB.analystClient, { clientId: "c1", weekOf: "2026-09-21" })).toEqual({
+      clientId: "c1",
+      weekOf: "2026-09-21",
+    });
+    for (const [name, data] of [
+      [JOB.metricsPull, { variantId: "v1", ageHours: 0 }],
+      [JOB.metricsPull, { variantId: "v1", ageHours: 1.5 }],
+      [JOB.analystClient, { clientId: "c1", weekOf: "21/09/2026" }],
+      [JOB.analystClient, { weekOf: "2026-09-21" }],
+    ] as const) {
+      expect(() => parseJobData(name, data), name).toThrow(UnrecoverableError);
+    }
   });
 });

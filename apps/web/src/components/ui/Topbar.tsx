@@ -10,13 +10,14 @@ import { SIDEBAR_ID } from "./Sidebar";
 
 /*
  * Top bar of the authenticated shell: the runtime's modes as mono chips from GET /capabilities
- * (what is simulated: MOCK LLM, MOCK VISUALS, DRY-RUN; which provider renders: HIGGSFIELD; and what
- * falls short: FIRST CLIP ONLY without ffmpeg, TikTok SELF_ONLY until the app is audited) and the
- * account menu. `children` is a slot for later additions such as the budget meter (Phase 2). No
- * chips means fully live, so that is only shown once the modes are known: a failed lookup shows
- * "Mode unknown" instead of looking live. Narrower screens get one "Simulated" (or "Limited") badge
- * in place of the chips, never nothing (see ROOMY_CHIPS). On the left, where you are (the sidebar's current screen)
- * and, below the lg breakpoint, the button that opens the sidebar.
+ * (what is simulated: MOCK LLM, MOCK VISUALS, DRY-RUN; which provider or engine renders:
+ * HIGGSFIELD, MOTION · REMOTION; and what falls short: FIRST CLIP ONLY without a video engine,
+ * TikTok SELF_ONLY until the app is audited) and the account menu. `children` is a slot for later
+ * additions such as the budget meter (Phase 2). No chips means fully live, so that is only shown
+ * once the modes are known: a failed lookup shows "Mode unknown" instead of looking live. Narrower
+ * screens get one "Simulated" (or "Limited") badge in place of the chips, never nothing (see
+ * ROOMY_CHIPS). On the left, where you are (the sidebar's current screen) and, below the lg
+ * breakpoint, the button that opens the sidebar.
  */
 export function Topbar({
   children,

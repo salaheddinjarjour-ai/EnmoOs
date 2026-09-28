@@ -560,7 +560,11 @@ describe("phase2 faults", () => {
     const runtime = await startWorkers(h.deps, { schedulers: true });
     try {
       const schedulers = await h.deps.queues.queue("ops").getJobSchedulers();
-      expect(schedulers.map((scheduler) => [scheduler.key, scheduler.every]).sort()).toEqual([
+      expect(
+        schedulers.map((scheduler) => [scheduler.key, scheduler.every ?? scheduler.pattern]).sort(),
+      ).toEqual([
+        ["tick.analyst", "0 6 * * 1"],
+        ["tick.metrics", HOUR_MS],
         ["tick.prune", DAY_MS],
         ["tick.publish", MINUTE_MS],
         ["tick.sweeper", 5 * MINUTE_MS],
