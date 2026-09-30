@@ -1,4 +1,4 @@
-import { HIGGSFIELD_MAX_SEED, HiggsfieldProvider } from "@enmo/providers";
+import { HiggsfieldProvider, higgsfieldSeed } from "@enmo/providers";
 import {
   AssetParams,
   AssetReview,
@@ -209,8 +209,8 @@ describe("phase3 provider swap: VISUAL_PROVIDER=higgsfield", () => {
       body: {
         prompt: take!.prompt,
         aspect_ratio: "9:16",
-        // Higgsfield takes seeds up to HIGGSFIELD_MAX_SEED, so the shot's seed is folded.
-        ...(shot.seed === null ? {} : { seed: (shot.seed % HIGGSFIELD_MAX_SEED) + 1 }),
+        // The shot's seed as Higgsfield takes it (packages/providers/test covers the values).
+        ...(shot.seed === null ? {} : { seed: higgsfieldSeed(shot.seed) }),
       },
     });
 

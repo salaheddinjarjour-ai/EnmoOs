@@ -151,7 +151,11 @@ export const TaskRunJob = z.object({
 export type TaskRunJob = z.infer<typeof TaskRunJob>;
 
 /** render.submit: the Asset row carries the shot (prompt, params); the job only names it. */
-export const RenderSubmitJob = z.object({ assetId: Id });
+export const RenderSubmitJob = z.object({
+  assetId: Id,
+  /** How often the take has already waited for a free render slot (VisualProvider.maxInFlight). */
+  wait: z.int().positive().optional(),
+});
 export type RenderSubmitJob = z.infer<typeof RenderSubmitJob>;
 
 export const RenderPollJob = z.object({

@@ -110,6 +110,13 @@ describe("HiggsfieldProvider.capabilities", () => {
     }
   });
 
+  it("tells the render loop the account's concurrency limit, none unless configured", () => {
+    const route = () => json({});
+    expect(provider(route).higgsfield.maxInFlight).toBeUndefined();
+    expect(provider(route, { maxInFlight: null }).higgsfield.maxInFlight).toBeUndefined();
+    expect(provider(route, { maxInFlight: 10 }).higgsfield.maxInFlight).toBe(10);
+  });
+
   it("is what createVisualProvider builds for VISUAL_PROVIDER=higgsfield, with its fetch", async () => {
     const { fetch, calls } = fakeFetch(() => json({ request_id: "r1", status: "queued" }));
     const higgsfield = createVisualProvider(
@@ -153,22 +160,26 @@ describe("HiggsfieldProvider.submit", () => {
       // Higgsfield has no 4:5: the shot renders at 3:4 and the Adapter crops it.
       aspect_ratio: "3:4",
       negative_prompt: "text, watermark",
-      seed: 43,
+      seed: 42,
     });
   });
 
   it("fits the aspect ratio and seed to what Higgsfield accepts", async () => {
     const { higgsfield, calls } = provider(() => json({ request_id: "req-9", status: "queued" }));
-    for (const seed of [0, 999_999, 1_000_000, 4_294_967_295]) {
+    for (const seed of [0, 42, 1_000_000, 1_000_001, 4_294_967_295]) {
       await higgsfield.submit(request({ aspectRatio: "9:16", seed }));
     }
     await higgsfield.submit(request({ aspectRatio: "1:1" }));
     await higgsfield.submit(request({ aspectRatio: "4:5" }));
 
     const bodies = calls.map((call) => call.body as { aspect_ratio: string; seed: number });
-    // SOUL V2 takes seeds 1..1,000,000; one seed still maps to one value.
-    expect(bodies.slice(0, 4).map((body) => body.seed)).toEqual([1, 1_000_000, 1, 967_296]);
+    // SOUL V2 takes seeds 1..1,000,000: those go out as they are (the seed a take shows is the
+    // one it rendered with), 0 becomes the largest, and larger seeds fold into range.
+    expect(bodies.slice(0, 5).map((body) => body.seed)).toEqual([
+      1_000_000, 42, 1_000_000, 1, 967_295,
+    ]);
     expect(bodies.map((body) => body.aspect_ratio)).toEqual([
+      "9:16",
       "9:16",
       "9:16",
       "9:16",
@@ -225,7 +236,7 @@ describe("HiggsfieldProvider.submit", () => {
       prompt: "Cold brew on dark marble, golden hour. Style: Cinematic, grain.",
       aspect_ratio: "9:16",
       negative_prompt: "text, watermark, logos, plastic cups",
-      seed: 43,
+      seed: 42,
       duration: 4,
     });
 
@@ -240,7 +251,7 @@ describe("HiggsfieldProvider.submit", () => {
     expect(calls[1]!.body).toEqual({
       prompt: "Grain, cinematic, golden hour light.",
       aspect_ratio: "3:4",
-      seed: 43,
+      seed: 42,
     });
   });
 

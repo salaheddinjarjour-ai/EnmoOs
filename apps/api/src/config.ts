@@ -257,6 +257,12 @@ const EnvSchema = z.object({
   HIGGSFIELD_IMAGE_MODEL: z.string().trim().min(1).optional(),
   HIGGSFIELD_VIDEO_MODEL: z.string().trim().min(1).optional(),
   /**
+   * How many renders the Higgsfield account runs at once (its concurrency limit, shown in the
+   * Higgsfield Console; it grows with the account's recent top-ups). Renders past it wait in our
+   * queue instead of waiting at Higgsfield, where ENMO's poll window would run out on them.
+   */
+  HIGGSFIELD_MAX_IN_FLIGHT: int(1, 100).default(2),
+  /**
    * The ffmpeg binary for multi-scene video assembly (VideoAssembler "ffmpeg"); without it the
    * NoopAssembler keeps each video variant's first clip and the overlays stay metadata.
    */

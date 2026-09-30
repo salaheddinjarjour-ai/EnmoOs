@@ -1,5 +1,5 @@
 import type { Asset } from "@enmo/db";
-import { HIGGSFIELD_MAX_SEED, HiggsfieldProvider, NoopAssembler } from "@enmo/providers";
+import { HiggsfieldProvider, NoopAssembler, higgsfieldSeed } from "@enmo/providers";
 import {
   AssetParams,
   AssetReview,
@@ -18,7 +18,7 @@ import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { takeParams } from "../../src/orchestrator/takes";
 import { variantVideoKey } from "../../src/orchestrator/variant-video";
 import { testDb } from "../helpers/db";
-import { startHarness, type Harness } from "../helpers/harness";
+import { startHarness, type Harness, type HarnessOptions } from "../helpers/harness";
 import { createFakeFfmpeg, type FakeFfmpeg } from "../fakes/ffmpeg";
 import {
   FAKE_HIGGSFIELD,
@@ -81,7 +81,7 @@ afterEach(async () => {
 const KEYWORDS = ["cinematic", "intimate", "considered", "brass", "steam", "linen", "terrazzo"];
 const AVOID = ["plastic cups"];
 
-async function start(options: { ffmpegPath?: string } = {}): Promise<Harness> {
+async function start(options: Pick<HarnessOptions, "ffmpegPath" | "env"> = {}): Promise<Harness> {
   harness = await startHarness({
     clock: new FakeClock(NOW),
     higgsfieldBaseUrl: higgsfield.url,
@@ -151,8 +151,8 @@ async function expectHiggsfieldTake(h: Harness, take: Asset): Promise<void> {
     prompt: `${take.prompt}${/[.!?]$/.test(take.prompt) ? " " : ". "}Style: terrazzo.`,
     aspect_ratio: "9:16",
     ...(take.negativePrompt ? { negative_prompt: take.negativePrompt } : {}),
-    // Higgsfield takes seeds up to HIGGSFIELD_MAX_SEED, so the shot's seed is folded.
-    ...(shot.seed === null ? {} : { seed: (shot.seed % HIGGSFIELD_MAX_SEED) + 1 }),
+    // The shot's seed as Higgsfield takes it (packages/providers/test covers the values).
+    ...(shot.seed === null ? {} : { seed: higgsfieldSeed(shot.seed) }),
     ...(video ? { duration: Math.ceil(shot.durationSec!) } : {}),
   };
   expect(request.input).toEqual(input);
@@ -265,6 +265,8 @@ describe("phase5 on Higgsfield: VISUAL_PROVIDER=higgsfield against the fake serv
     expect(takes.length).toBeGreaterThan(posts.length);
     expect(new Set(takes.map((take) => take.providerJobId)).size).toBe(takes.length);
     expect(higgsfield.requests()).toHaveLength(takes.length);
+    // Never more pending at Higgsfield than HIGGSFIELD_MAX_IN_FLIGHT (2 by default).
+    expect(higgsfield.maxPending()).toBeLessThanOrEqual(2);
     for (const take of takes) await expectHiggsfieldTake(h, take);
     const reel = posts.find((post) => post.type === "REEL")!;
     expect((await currentMasters(reel.id)).every((take) => take.kind === "VIDEO")).toBe(true);
@@ -300,6 +302,19 @@ describe("phase5 on Higgsfield: VISUAL_PROVIDER=higgsfield against the fake serv
       );
     }
   }, 180_000);
+
+  it("holds renders back while HIGGSFIELD_MAX_IN_FLIGHT are pending, and still renders every shot", async () => {
+    const h = await start({ env: { HIGGSFIELD_MAX_IN_FLIGHT: "1" } });
+    const { posts } = await runPlan(h, [{ type: "CAROUSEL" }]);
+    for (const post of posts) await waitForStatus(h, post.id, "PENDING_APPROVAL");
+
+    const takes = await testDb().asset.findMany({ where: { role: "SHOT" } });
+    // A carousel has a shot per slide, so without the limit they are all submitted together.
+    expect(takes.length).toBeGreaterThan(1);
+    expect(takes.filter((take) => take.status !== "READY")).toEqual([]);
+    expect(higgsfield.requests()).toHaveLength(takes.length);
+    expect(higgsfield.maxPending()).toBe(1);
+  });
 
   it("(d) a render Higgsfield refuses as nsfw is REJECTED, and a retry regenerates it for the variants", async () => {
     const h = await start();

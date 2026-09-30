@@ -8,7 +8,12 @@ import {
 import { CopywriterOutput, pixelSizeFor, VisualStyleTokens, type Shot } from "@enmo/shared";
 import sharp from "sharp";
 import type { Deps } from "../deps";
-import { enqueueRenderPoll, renderPollDelayMs, type RenderPollJob } from "../jobs/queues";
+import {
+  enqueueRenderPoll,
+  enqueueRenderSubmit,
+  renderPollDelayMs,
+  type RenderPollJob,
+} from "../jobs/queues";
 import { parseStored } from "../lib/stored";
 import { afterCommit } from "./after-commit";
 import { EventBatch } from "./events";
@@ -26,6 +31,30 @@ import { failTake, onRenderReady } from "./render-outcomes";
 
 /** Polls before a render that never settles is given up (≈15 minutes at the 10s ceiling). */
 export const RENDER_POLL_MAX_ATTEMPTS = 90;
+
+/**
+ * Times a take re-checks for a free render slot (VisualProvider.maxInFlight) before it fails,
+ * about 2 hours at the 10s poll ceiling. Slots free up as renders settle, and a render that never
+ * settles is given up after RENDER_POLL_MAX_ATTEMPTS, so a take only waits this long when the
+ * provider stays full.
+ */
+export const RENDER_SLOT_MAX_WAITS = 720;
+
+/** A waiting take re-checks on the poll delay's first steps: every few seconds, 10s at most. */
+const SLOT_WAIT_BACKOFF_STEPS = 4;
+
+/**
+ * This process's slot checks, one at a time: two takes that see the same free slot would both
+ * submit and go past the provider's limit. Separate worker processes can still overshoot by the
+ * few that check at the same moment, and the provider queues those at its end.
+ */
+let slotChecks: Promise<unknown> = Promise.resolve();
+
+function oneSlotCheckAtATime(check: () => Promise<void>): Promise<void> {
+  const run = slotChecks.then(check);
+  slotChecks = run.catch(() => undefined);
+  return run;
+}
 
 const SCENE_TEXT_MAX = 300;
 
@@ -88,8 +117,12 @@ function enqueuePoll(deps: Deps, data: RenderPollJob): Promise<string> {
   });
 }
 
-/** render.submit: QUEUED → RENDERING with the provider's job id, then the first poll. */
-export async function submitRender(deps: Deps, assetId: string): Promise<void> {
+/**
+ * render.submit: QUEUED → RENDERING with the provider's job id, then the first poll. While the
+ * provider already has `maxInFlight` renders pending, the take stays QUEUED and checks again after
+ * a poll delay (`wait` counts those checks).
+ */
+export async function submitRender(deps: Deps, assetId: string, wait = 0): Promise<void> {
   const asset = await loadRenderAsset(deps, assetId);
   if (!asset || asset.campaign?.status === "ARCHIVED") return;
   if (asset.status === "RENDERING" && asset.providerJobId) {
@@ -104,8 +137,48 @@ export async function submitRender(deps: Deps, assetId: string): Promise<void> {
     await failTake(deps, assetId, "FAILED", "the take has no shot to render");
     return;
   }
+  const shot = params.shot;
+  const limit = deps.visual.maxInFlight;
+  if (limit === undefined) {
+    await submitToProvider(deps, asset, shot);
+    return;
+  }
 
-  const submitted = await deps.visual.submit(visualRequest(asset, params.shot));
+  await oneSlotCheckAtATime(async () => {
+    // Checks queue up behind each other, so the take may have moved on while this one waited.
+    if (!(await deps.prisma.asset.count({ where: { id: assetId, status: "QUEUED" } }))) return;
+    // Pending at the provider: every take it accepted and hasn't settled, for any client.
+    const inFlight = await deps.prisma.asset.count({
+      where: { status: "RENDERING", provider: deps.visual.name, providerJobId: { not: null } },
+    });
+    if (inFlight < limit) {
+      await submitToProvider(deps, asset, shot);
+      return;
+    }
+    if (wait >= RENDER_SLOT_MAX_WAITS) {
+      await failTake(
+        deps,
+        assetId,
+        "FAILED",
+        `the provider stayed at its limit of ${limit} renders at once for too long`,
+      );
+      return;
+    }
+    const next = wait + 1;
+    await enqueueRenderSubmit(
+      deps.queues,
+      { assetId, wait: next },
+      {
+        requeue: `slot${next}`,
+        delayMs: renderPollDelayMs(deps.config, Math.min(next, SLOT_WAIT_BACKOFF_STEPS)),
+      },
+    );
+  });
+}
+
+async function submitToProvider(deps: Deps, asset: RenderAsset, shot: Shot): Promise<void> {
+  const assetId = asset.id;
+  const submitted = await deps.visual.submit(visualRequest(asset, shot));
   const [updated] = await deps.prisma.asset.updateManyAndReturn({
     where: { id: assetId, status: "QUEUED" },
     data: {

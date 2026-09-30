@@ -30,6 +30,8 @@ export interface HiggsfieldConfig {
   baseUrl: string;
   imageModel: string | null;
   videoModel: string | null;
+  /** HIGGSFIELD_MAX_IN_FLIGHT: renders the account runs at once; unset, the loop doesn't wait. */
+  maxInFlight?: number | null;
 }
 
 export interface HiggsfieldProviderOptions extends HiggsfieldConfig {
@@ -75,9 +77,11 @@ const StatusResponse = z.object({
 export class HiggsfieldProvider implements VisualProvider {
   readonly name = "higgsfield" as const;
   readonly options: HiggsfieldProviderOptions;
+  readonly maxInFlight: number | undefined;
 
   constructor(options: HiggsfieldProviderOptions) {
     this.options = options;
+    this.maxInFlight = options.maxInFlight ?? undefined;
   }
 
   /** What it can render: nothing without credentials, else what its configured models render. */
@@ -246,9 +250,13 @@ function higgsfieldAspectRatio(aspectRatio: VisualRequest["aspectRatio"]): strin
 /** Higgsfield's largest seed. SOUL V2 takes 1 to 1,000,000; the Visual Director's go to 2^32 - 1. */
 export const HIGGSFIELD_MAX_SEED = 1_000_000;
 
-/** The shot's seed folded into 1..HIGGSFIELD_MAX_SEED, so one seed still means one look. */
-function higgsfieldSeed(seed: number): number {
-  return (seed % HIGGSFIELD_MAX_SEED) + 1;
+/**
+ * The shot's seed as Higgsfield takes it: 1..HIGGSFIELD_MAX_SEED as it is (so the seed a take shows
+ * is the one it rendered with), 0 as the largest, and larger seeds folded into range, so one seed
+ * still means one look.
+ */
+export function higgsfieldSeed(seed: number): number {
+  return seed === 0 ? HIGGSFIELD_MAX_SEED : ((seed - 1) % HIGGSFIELD_MAX_SEED) + 1;
 }
 
 /** The prompt, with the brand's style keywords it doesn't already mention appended. */
