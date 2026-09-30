@@ -5,6 +5,8 @@
   --color-void: #060606;
   --color-panel: #0c0c0d;
   --color-enmo: #4ade80;
+  /* Primary buttons on hover. */
+  --color-enmo-hover: #62e392;
   --color-paper: #f5f5f4;
   --color-steel: #8b8b90;
   --color-line: rgb(245 245 244 / 0.08);
@@ -112,8 +114,12 @@
   --color-paper: #1d1d1f;
   --color-steel: #6e6e73;
   --color-line: rgb(0 0 0 / 0.09);
-  /* Darker green so the light text on primary buttons stays readable. */
-  --color-enmo: #1f8a4c;
+  /*
+   * Darker green so light text on primary buttons, and green text on white, meet WCAG AA's 4.5:1
+   * (theme-contrast.test.ts checks every pairing). Hover goes darker still, never lighter.
+   */
+  --color-enmo: #177a41;
+  --color-enmo-hover: #146b39;
 
   /* Warning and error text is tuned for a dark page; use deeper shades of the same hues here. */
   --color-red-200: oklch(44.4% 0.177 26.899);

@@ -3,13 +3,16 @@
 import { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
+import { useCan } from "@/lib/auth";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
 import {
-  HIGGSFIELD_TOUR_STEPS,
+  higgsfieldTourSteps,
   markTourSeen,
   readTourSeen,
   shouldShowHiggsfieldTour,
 } from "./tour-model";
+
+const browserStorage = () => window.localStorage;
 
 /**
  * A short, one-time walkthrough of the first real Higgsfield render: brief → approve the plan →
@@ -17,32 +20,37 @@ import {
  */
 export function HiggsfieldTour() {
   const capabilities = useRuntimeCapabilities();
+  const canApprovePlans = useCan("plan.approve");
   // The shell renders only in the browser (behind AuthGate), so storage is readable up front.
   const [seen, setSeen] = useState(
-    () => typeof window === "undefined" || readTourSeen(window.localStorage),
+    () => typeof window === "undefined" || readTourSeen(browserStorage),
   );
   const [step, setStep] = useState(0);
 
-  const open = shouldShowHiggsfieldTour(capabilities.data, seen);
-  const current = HIGGSFIELD_TOUR_STEPS[step] ?? HIGGSFIELD_TOUR_STEPS[0]!;
-  const last = step === HIGGSFIELD_TOUR_STEPS.length - 1;
+  if (!capabilities.data || !shouldShowHiggsfieldTour(capabilities.data, seen)) return null;
+  const steps = higgsfieldTourSteps({
+    publishMode: capabilities.data.publish.mode,
+    canApprovePlans,
+  });
+  const current = steps[step] ?? steps[0]!;
+  const last = step === steps.length - 1;
 
   function finish() {
-    markTourSeen(window.localStorage);
+    markTourSeen(browserStorage);
     setSeen(true);
   }
 
   return (
     <Dialog
-      open={open}
+      open
       onClose={finish}
       size="sm"
       title={current.title}
-      description={`Step ${step + 1} of ${HIGGSFIELD_TOUR_STEPS.length}`}
+      description={`Step ${step + 1} of ${steps.length}`}
     >
       <p className="text-sm leading-relaxed text-paper">{current.body}</p>
       <div className="mt-5 flex gap-1.5" aria-hidden>
-        {HIGGSFIELD_TOUR_STEPS.map((candidate, index) => (
+        {steps.map((candidate, index) => (
           <span
             key={candidate.title}
             className={`h-1 flex-1 rounded-full ${index <= step ? "bg-enmo" : "bg-line"}`}
