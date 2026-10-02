@@ -30,3 +30,6 @@ coverage
 
 # Wrangler local secrets (wrangler dev)
 .dev.vars*
+
+# Hostinger packages (scripts/hostinger-package.mjs)
+/dist-hostinger

@@ -991,6 +991,9 @@ Production has three pieces, and all of them serve from subdomains of `enmo.mark
 - **Redis is on Upstash.**
 - **The web app runs on Cloudflare Workers through OpenNext.** Media lives in Cloudflare R2.
 
+To run everything on a Hostinger plan instead (Node.js web apps, Supabase Postgres, Redis Cloud),
+see [docs/HOSTINGER.md](docs/HOSTINGER.md).
+
 Nothing deploys automatically from this repository until those accounts exist. Once they do,
 Render redeploys each commit after CI passes (`autoDeployTrigger: checksPass`).
 

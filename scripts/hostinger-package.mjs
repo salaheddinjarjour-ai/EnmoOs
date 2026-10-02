@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// @ts-check
+/*
+ * Builds ENMO OS for Hostinger's Node.js web apps (docs/HOSTINGER.md) and writes two uploads:
+ *
+ *   dist-hostinger/enmo-api.zip  api.enmo.marketing: the bundled API with its queue workers, the
+ *                                Prisma migrations, and start.mjs, which migrates and then boots it
+ *   dist-hostinger/enmo-web.zip  app.enmo.marketing: the standalone Next.js server, which also
+ *                                proxies /v1/* and /files/* to the API
+ *
+ * Neither zip carries node_modules: Hostinger runs `npm install` on its own servers, so native
+ * modules (sharp, argon2) arrive built for its Linux and each upload stays a few megabytes.
+ *
+ *   node scripts/hostinger-package.mjs               build, then package
+ *   SKIP_BUILD=1 node scripts/hostinger-package.mjs  package the existing builds
+ */
+import { execFileSync } from "node:child_process";
+import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const OUT = path.join(ROOT, "dist-hostinger");
+const DEPLOY = path.join(ROOT, "deploy/hostinger");
+/** The Chrome upload tool and hPanel are both happy well below this. */
+const MAX_ZIP_BYTES = 10 * 1024 * 1024;
+
+const run = (cmd, args, env = {}) =>
+  execFileSync(cmd, args, { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...env } });
+const readJson = async (file) => JSON.parse(await readFile(path.join(ROOT, file), "utf8"));
+const writeJson = (file, value) => writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
+
+if (process.env.SKIP_BUILD !== "1") {
+  run("pnpm", ["turbo", "run", "build", "--filter=@enmo/api..."]);
+  // .env.production keeps NEXT_PUBLIC_API_URL=same-origin: the browser only talks to app.
+  run("pnpm", ["--filter", "@enmo/web", "build"], { ENMO_WEB_TARGET: "node" });
+}
+
+await rm(OUT, { recursive: true, force: true });
+
+/* ---------------- API ---------------- */
+
+const api = path.join(OUT, "api");
+const apiPkg = await readJson("apps/api/package.json");
+const dbPkg = await readJson("packages/db/package.json");
+await cp(path.join(ROOT, "apps/api/dist"), path.join(api, "dist"), { recursive: true });
+await cp(path.join(ROOT, "packages/db/prisma"), path.join(api, "prisma"), { recursive: true });
+await cp(path.join(DEPLOY, "api-prisma.config.mjs"), path.join(api, "prisma.config.mjs"));
+await cp(path.join(DEPLOY, "api-start.mjs"), path.join(api, "start.mjs"));
+
+// Workspace packages are bundled into dist. Remotion stays out: it is only loaded for
+// VIDEO_ASSEMBLER=remotion, which needs Chromium and more memory than a web app has.
+const apiDeps = Object.fromEntries(
+  Object.entries(apiPkg.dependencies).filter(
+    ([name, version]) => !version.startsWith("workspace:") && !name.startsWith("@remotion/"),
+  ),
+);
+await writeJson(path.join(api, "package.json"), {
+  name: "enmo-api",
+  private: true,
+  type: "module",
+  engines: { node: ">=22.12.0" },
+  scripts: { start: "node start.mjs" },
+  dependencies: { ...apiDeps, prisma: dbPkg.devDependencies.prisma },
+});
+
+/* ---------------- web ---------------- */
+
+const web = path.join(OUT, "web");
+const webPkg = await readJson("apps/web/package.json");
+const standalone = path.join(ROOT, "apps/web/.next/standalone/apps/web");
+if (!existsSync(path.join(standalone, "server.js"))) {
+  throw new Error("No standalone build: run `ENMO_WEB_TARGET=node pnpm --filter @enmo/web build`");
+}
+await mkdir(web, { recursive: true });
+await cp(path.join(standalone, "server.js"), path.join(web, "server.js"));
+await cp(path.join(standalone, ".next"), path.join(web, ".next"), { recursive: true });
+await cp(path.join(ROOT, "apps/web/.next/static"), path.join(web, ".next/static"), {
+  recursive: true,
+});
+if (existsSync(path.join(ROOT, "apps/web/public"))) {
+  await cp(path.join(ROOT, "apps/web/public"), path.join(web, "public"), { recursive: true });
+}
+await cp(path.join(DEPLOY, "web-start.mjs"), path.join(web, "start.mjs"));
+// The standalone server needs only Next and React at run time; everything else is in .next.
+const pick = (...names) =>
+  Object.fromEntries(names.map((name) => [name, webPkg.dependencies[name]]));
+await writeJson(path.join(web, "package.json"), {
+  name: "enmo-web",
+  private: true,
+  type: "module",
+  engines: { node: ">=22.12.0" },
+  scripts: { start: "node start.mjs" },
+  dependencies: pick("next", "react", "react-dom"),
+});
+
+/* ---------------- zip ---------------- */
+
+for (const name of ["api", "web"]) {
+  const zip = path.join(OUT, `enmo-${name}.zip`);
+  execFileSync("zip", ["-qrX", zip, ".", "-x", "*.DS_Store"], { cwd: path.join(OUT, name) });
+  const { size } = await stat(zip);
+  console.log(`${path.relative(ROOT, zip)}: ${(size / 1024 / 1024).toFixed(1)} MB`);
+  if (size > MAX_ZIP_BYTES) throw new Error(`${zip} is over ${MAX_ZIP_BYTES / 1024 / 1024} MB`);
+}
