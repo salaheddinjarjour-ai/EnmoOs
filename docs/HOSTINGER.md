@@ -20,18 +20,19 @@ node scripts/hostinger-package.mjs
 
 It builds the API (`turbo run build --filter=@enmo/api...`) and the web app with `ENMO_WEB_TARGET=node` (standalone output, Next's gzip off so the proxied SSE stream is never held back), then writes `dist-hostinger/enmo-api.zip` and `dist-hostinger/enmo-web.zip`. They hold no `node_modules`: Hostinger runs `npm install` itself, so sharp and argon2 arrive built for its Linux. Each zip is 1–2 MB. `SKIP_BUILD=1` repackages the existing builds.
 
-## Hostinger settings (both apps)
+## Hostinger settings
 
-hPanel → Websites → Add website → Deploy Web App → **Upload your files**:
+hPanel → Websites → Add website → **Deploy Web App** → the domain → **Upload your files**:
 
-| Setting | Value |
-| --- | --- |
-| Framework | Other |
-| Node.js | 22 |
-| Build command | none |
-| Entry file | `start.mjs` |
+| Setting | api.enmo.marketing | app.enmo.marketing |
+| --- | --- | --- |
+| Upload | `enmo-api.zip` | `enmo-web.zip` |
+| Framework preset | Fastify (detected) | **Express**, not the detected Next.js: that preset would run `npm run start` as its build step |
+| Node.js | 22.x | 22.x |
+| Build and output settings | npm, entry file `start.mjs` | npm, entry file `start.mjs` |
+| Environment variables | Import `dist-hostinger/api.public.env`, then your secrets | Import `dist-hostinger/web.public.env`, then `EDGE_PROXY_SECRET` |
 
-To deploy a new version, upload the new zip on the app's Deployments page.
+Hostinger runs `npm install` and starts the entry file; there is no build step. Each app's dashboard has **Deployments** (upload a new zip there to deploy a new version), **Environment variables** (Import .env or one at a time; save, then **Redeploy**) and **Runtime logs**.
 
 ### Environment: api.enmo.marketing
 
