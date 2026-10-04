@@ -68,7 +68,7 @@ export function LearningsFeed({
         <h3 className="flex items-baseline gap-2.5 text-xs text-steel font-medium">
           Learnings
           {learnings.isSuccess ? (
-            <span className="text-[11px] tracking-normal tabular-nums">
+            <span className="text-xs tracking-normal tabular-nums">
               {items.length}
               {learnings.hasNextPage ? "+" : ""}
             </span>
@@ -150,7 +150,7 @@ function LearningItem({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-steel font-medium">{conditionLabel(learning)}</span>
-        <span aria-hidden className="text-steel/40">
+        <span aria-hidden className="text-steel">
           ·
         </span>
         <span className="text-xs text-steel font-medium">
@@ -158,7 +158,7 @@ function LearningItem({
         </span>
         {clientName ? (
           <>
-            <span aria-hidden className="text-steel/40">
+            <span aria-hidden className="text-steel">
               ·
             </span>
             <span className="text-xs text-steel">{clientName}</span>
@@ -181,15 +181,13 @@ function LearningItem({
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-steel font-medium">Claimed</dt>
-          <dd className="font-mono text-sm text-paper/80 tabular-nums">
+          <dd className="tabular-nums text-sm text-paper/80 ">
             {formatLift(learning.claimedLift)}
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-steel font-medium">Measured</dt>
-          <dd className="font-mono text-sm text-paper tabular-nums">
-            {formatLift(learning.computedLift)}
-          </dd>
+          <dd className="tabular-nums text-sm text-paper ">{formatLift(learning.computedLift)}</dd>
         </div>
         <div className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
           <dt className="text-xs text-steel font-medium">Evidence</dt>
@@ -258,7 +256,7 @@ function AppliedState({ learning }: { learning: LearningDto }) {
         <time
           dateTime={learning.appliedAt}
           title={formatDateTime(learning.appliedAt)}
-          className="font-mono text-[11px]"
+          className="tabular-nums text-xs"
         >
           {formatDate(learning.appliedAt)}
         </time>

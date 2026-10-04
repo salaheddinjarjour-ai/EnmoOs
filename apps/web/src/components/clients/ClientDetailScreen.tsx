@@ -90,7 +90,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
       : "View only · Managers and Admins edit client settings";
 
   const count = (value: number) => (
-    <span aria-hidden className="font-mono text-[10px] text-steel/80 tabular-nums">
+    <span aria-hidden className="tabular-nums text-xs text-steel ">
       {value}
     </span>
   );
@@ -107,7 +107,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
         title={client.name}
         meta={
           <>
-            <span className="font-mono text-[11px] text-steel">
+            <span className="tabular-nums text-xs text-steel">
               /{client.slug} · {client.timezone}
             </span>
             <PlatformBadges platforms={client.enabledPlatforms} />

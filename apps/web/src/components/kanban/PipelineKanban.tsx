@@ -24,7 +24,7 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
     <section aria-label="Pipeline" className="flex flex-col gap-3">
       <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
         Pipeline
-        <span className="font-mono text-[11px] text-steel tabular-nums">{pipeline.total}</span>
+        <span className="tabular-nums text-xs text-steel ">{pipeline.total}</span>
       </h2>
       <div className="-mx-2 overflow-x-auto px-2 pb-2">
         <ol className="grid min-w-[70rem] grid-cols-7 gap-3">
@@ -40,9 +40,7 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
                     <h3 className="text-xs text-steel font-medium">
                       {KANBAN_COLUMN_LABEL[column.column]}
                     </h3>
-                    <span className="font-mono text-[11px] text-steel tabular-nums">
-                      {column.count}
-                    </span>
+                    <span className="tabular-nums text-xs text-steel ">{column.count}</span>
                   </header>
                   <ul className="flex flex-col gap-2">
                     {column.cards.map((post) => (
@@ -56,7 +54,7 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
                     ))}
                   </ul>
                   {hidden > 0 ? (
-                    <p className="mt-auto px-1.5 pb-1 text-[11px] leading-snug text-steel">
+                    <p className="mt-auto px-1.5 pb-1 text-xs leading-snug text-steel">
                       The newest {PIPELINE_CARDS_PER_COLUMN} of {column.count}; {hidden} older{" "}
                       {hidden === 1 ? "post isn't" : "posts aren't"} shown.
                     </p>

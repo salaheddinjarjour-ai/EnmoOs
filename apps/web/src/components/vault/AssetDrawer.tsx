@@ -159,7 +159,7 @@ function TakeView({
       titleId={titleId}
       title={
         <>
-          <span className="font-mono text-base">{shotLabel(take)}</span>{" "}
+          <span className="tabular-nums text-base">{shotLabel(take)}</span>{" "}
           <VersionBadge version={take.version} size="md" />
         </>
       }

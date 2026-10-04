@@ -46,9 +46,7 @@ export function ConnectTikTokButton({ clientId }: { clientId: string }) {
       ) : null}
       {unaudited ? (
         <p className="max-w-xl text-xs leading-relaxed text-steel">
-          <span className="mr-1.5 font-mono text-[10px] tracking-[0.08em] text-amber-200">
-            SELF_ONLY
-          </span>
+          <span className="mr-1.5 tabular-nums text-xs text-amber-200">SELF_ONLY</span>
           TikTok hasn&apos;t audited the app yet, so posts go out visible to the account alone.
         </p>
       ) : null}

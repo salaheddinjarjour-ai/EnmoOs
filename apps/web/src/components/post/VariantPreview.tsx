@@ -298,7 +298,7 @@ function FrameImage({
         aria-label={labelled ? `${alt}, not cut` : undefined}
         className="absolute inset-0 grid place-items-center p-2 text-center"
       >
-        <span aria-hidden className="text-xs text-steel/80 font-medium">
+        <span aria-hidden className="text-xs text-steel font-medium">
           {frame.status === "FAILED" ? "Cut failed" : "No cut"}
         </span>
       </div>
@@ -466,7 +466,7 @@ function StageChip({
 const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
   SPACE_GROTESK: "font-grotesk",
   INTER: "font-sans",
-  JETBRAINS_MONO: "font-mono",
+  JETBRAINS_MONO: "tabular-nums",
   POPPINS: "font-poppins",
   TAJAWAL: "font-tajawal",
 };

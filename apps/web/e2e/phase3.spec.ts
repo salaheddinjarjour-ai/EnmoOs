@@ -194,7 +194,7 @@ test("the post drawer lists each shot's take and opens it in the Vault", async (
     const takeDrawer = page.getByRole("dialog", { name: `${first!.ref} · ${take.shotId} v1` });
     await expect(takeDrawer).toBeVisible();
     await expect(takeDrawer).toContainText("Current take");
-    await expect(takeDrawer).toContainText("MOCK");
+    await expect(takeDrawer).toContainText("Placeholder");
     await takeDrawer.getByRole("button", { name: "Close" }).click();
     await expect(page).toHaveURL(/\/vault$/);
   } finally {
@@ -289,7 +289,7 @@ test("Vault search finds a take by its prompt, and Regenerate adds v2 from its o
     const tile = grid.getByRole("article", { name: label, exact: true });
     await expect(tile).toBeVisible();
     await expect(tile).toContainText("v1");
-    await expect(tile).toContainText("MOCK");
+    await expect(tile).toContainText("Placeholder");
     await expect(tile).toContainText(staticPost.ref);
     // What the grid shows is what the API finds for the same search.
     const found = await apiGet<AssetListResponse>(page, "/assets", {

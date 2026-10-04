@@ -59,7 +59,7 @@ export function AssetTile({
 
       <div className="flex min-w-0 flex-col gap-1 px-1 pb-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-mono text-[11px] text-paper">{heading}</span>
+          <span className="truncate tabular-nums text-xs text-paper">{heading}</span>
           <ProviderChip label={providerLabel(asset)} />
         </div>
         <p
@@ -70,16 +70,13 @@ export function AssetTile({
         </p>
         <p
           className={cx(
-            "line-clamp-2 text-[11px] leading-snug text-steel/80",
-            asset.status === "REJECTED" && "text-steel/60",
+            "line-clamp-2 text-xs leading-snug text-steel",
+            asset.status === "REJECTED" && "text-steel",
           )}
         >
           {asset.prompt}
         </p>
-        <RelativeTime
-          iso={asset.createdAt}
-          className="font-mono text-[10px] tracking-[0.08em] text-steel/70"
-        />
+        <RelativeTime iso={asset.createdAt} className="tabular-nums text-xs text-steel" />
       </div>
 
       {/* Stretched over the tile, so the whole tile opens the drawer without nesting controls. */}

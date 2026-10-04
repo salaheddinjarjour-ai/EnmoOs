@@ -85,7 +85,7 @@ export function EscalationCard({
         <ul className="flex flex-col gap-1 rounded-md border border-line bg-void/50 px-3 py-2.5">
           {payload.issues.map((issue, index) => (
             <li key={index} className="text-xs leading-relaxed text-steel">
-              <span className="font-mono text-paper/80">{issue.path || "(root)"}</span> —{" "}
+              <span className="tabular-nums text-paper/80">{issue.path || "(root)"}</span> —{" "}
               {issue.message}
             </li>
           ))}

@@ -41,7 +41,7 @@ const FONT_LABEL: Readonly<Record<BrandFont, string>> = {
 const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
   SPACE_GROTESK: "font-grotesk",
   INTER: "font-sans",
-  JETBRAINS_MONO: "font-mono",
+  JETBRAINS_MONO: "tabular-nums",
   POPPINS: "font-poppins",
   TAJAWAL: "font-tajawal",
 };
@@ -369,7 +369,7 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
           </span>
           {mood ? (
             <span
-              className={cx("text-[10px] leading-snug", FONT_CLASS[typography.body])}
+              className={cx("text-xs leading-snug", FONT_CLASS[typography.body])}
               style={{ color: palette.text }}
             >
               {mood}
@@ -385,7 +385,7 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
             {PALETTE_SLOTS.map((slot) => (
               <li
                 key={slot.key}
-                className="flex items-center gap-1.5 font-mono text-[11px] text-steel"
+                className="flex items-center gap-1.5 tabular-nums text-xs text-steel"
               >
                 <span
                   aria-hidden
@@ -418,12 +418,12 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
 function SheetRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[6.5rem_1fr] gap-3">
-      <span className="pt-0.5 text-xs text-steel/80 font-medium">{label}</span>
+      <span className="pt-0.5 text-xs text-steel font-medium">{label}</span>
       <div className="min-w-0 text-paper/90">{children}</div>
     </div>
   );
 }
 
 function Unset() {
-  return <span className="text-steel/60">Not set</span>;
+  return <span className="text-steel">Not set</span>;
 }

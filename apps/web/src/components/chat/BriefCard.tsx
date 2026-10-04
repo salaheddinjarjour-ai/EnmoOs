@@ -39,10 +39,10 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
       </header>
       <p className="text-sm leading-relaxed text-paper/85">{brief.objective}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-mono text-xs text-paper">
+        <span className="tabular-nums text-xs text-paper">
           {brief.postCount} {brief.postCount === 1 ? "post" : "posts"}
         </span>
-        <span className="font-mono text-xs text-steel">{formatPostMix(brief.postMix)}</span>
+        <span className="tabular-nums text-xs text-steel">{formatPostMix(brief.postMix)}</span>
         <PlatformChips platforms={brief.platforms} />
       </div>
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">

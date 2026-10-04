@@ -19,7 +19,7 @@ export function PublishMark({
   return (
     <span
       className={cx(
-        "inline-flex shrink-0 items-center gap-1 font-mono text-[10px] leading-none tracking-[0.06em] whitespace-nowrap",
+        "inline-flex shrink-0 items-center gap-1 tabular-nums text-xs leading-none whitespace-nowrap",
         status.tone === "failed" && "text-red-300",
         status.tone === "live" && "text-paper",
         status.tone === "working" && "text-paper/85",
@@ -44,7 +44,7 @@ export function DryRunTag({ long = false, className }: { long?: boolean; classNa
     <span
       title="Dry run: validated like a real publish, with a dryrun.enmo.marketing link; nothing was posted"
       className={cx(
-        "inline-flex shrink-0 items-center rounded-sm border border-line px-1 font-mono text-[9px] leading-[14px] tracking-[0.08em] whitespace-nowrap text-steel",
+        "inline-flex shrink-0 items-center rounded-sm border border-line px-1 tabular-nums text-xs leading-[14px] whitespace-nowrap text-steel",
         className,
       )}
     >
@@ -82,7 +82,7 @@ export function PublishStatusList({
           >
             <span
               className={cx(
-                "inline-flex shrink-0 items-center gap-1.5 text-[11px] text-steel",
+                "inline-flex shrink-0 items-center gap-1.5 text-xs text-steel",
                 detailed && "w-20",
               )}
             >
@@ -94,7 +94,7 @@ export function PublishStatusList({
             </span>
             <PublishMark status={line.mark} />
             {showWhen ? (
-              <span className="font-mono text-[11px] text-steel tabular-nums">{line.when}</span>
+              <span className="tabular-nums text-xs text-steel ">{line.when}</span>
             ) : null}
             {line.dryRun ? <DryRunTag long /> : null}
             {line.liveUrl ? (
@@ -102,7 +102,7 @@ export function PublishStatusList({
                 href={line.liveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+                className="text-xs text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
               >
                 View live post<span aria-hidden> ↗</span>
               </a>

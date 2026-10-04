@@ -140,11 +140,7 @@ export function CarouselViewer({
               </li>
             ))}
           </ol>
-          <p
-            aria-live="polite"
-            aria-atomic
-            className="font-mono text-[11px] tracking-[0.08em] text-steel tabular-nums"
-          >
+          <p aria-live="polite" aria-atomic className="tabular-nums text-xs text-steel ">
             {slidePosition(index, count)}
           </p>
         </div>

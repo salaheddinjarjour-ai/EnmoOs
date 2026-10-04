@@ -130,7 +130,7 @@ function DrawerBody({
             <h2 id={titleId} className="font-display text-xl font-medium tracking-tight">
               {AGENT_LABEL[agent]}
             </h2>
-            <p aria-live="polite" className="font-mono text-[11px] text-steel">
+            <p aria-live="polite" className="tabular-nums text-xs text-steel">
               {loading ? "Loading…" : summaryLine(items)}
             </p>
           </div>
@@ -202,11 +202,11 @@ function WorkList({
           >
             <StateDot state={item.state} />
             {item.postRef ? (
-              <span className="font-mono text-[11px] text-steel">{item.postRef}</span>
+              <span className="tabular-nums text-xs text-steel">{item.postRef}</span>
             ) : null}
             <span className="truncate text-[13px]">{actionLabel(item.agent, item.action)}</span>
             {item.attempts.length > 1 ? (
-              <span className="ml-auto font-mono text-[10px] text-steel">
+              <span className="ml-auto tabular-nums text-xs text-steel">
                 ×{item.attempts.length}
               </span>
             ) : null}
@@ -244,7 +244,9 @@ function WorkDetail({ item }: { item: WorkItem }) {
   return (
     <section className="flex min-h-0 flex-col overflow-y-auto px-6 py-5">
       <div className="flex flex-wrap items-center gap-2.5">
-        {item.postRef ? <span className="font-mono text-sm text-steel">{item.postRef}</span> : null}
+        {item.postRef ? (
+          <span className="tabular-nums text-sm text-steel">{item.postRef}</span>
+        ) : null}
         <h3 className="font-display text-lg font-medium tracking-tight">
           {actionLabel(item.agent, item.action)}
         </h3>
@@ -266,7 +268,7 @@ function WorkDetail({ item }: { item: WorkItem }) {
                 aria-selected={selected}
                 onClick={() => setPicked(attempt.key)}
                 className={cx(
-                  "rounded-full border px-3 py-1 font-mono text-[11px] transition-colors duration-200",
+                  "rounded-full border px-3 py-1 tabular-nums text-xs transition-colors duration-200",
                   selected
                     ? "border-paper/25 bg-paper/[0.07] text-paper"
                     : "border-line text-steel hover:text-paper",
@@ -380,7 +382,7 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
           <ul className="flex flex-col gap-1.5 text-sm">
             {content.issues.map((issue, index) => (
               <li key={index} className="flex gap-2.5 leading-relaxed">
-                <span className="shrink-0 font-mono text-[12px] text-amber-200">
+                <span className="shrink-0 tabular-nums text-[12px] text-amber-200">
                   {issue.path || "reply"}
                 </span>
                 <span className="text-paper/85">{issue.message}</span>
@@ -411,7 +413,7 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
         </details>
       ) : null}
 
-      {content.meta ? <p className="font-mono text-[11px] text-steel/80">{content.meta}</p> : null}
+      {content.meta ? <p className="tabular-nums text-xs text-steel">{content.meta}</p> : null}
     </div>
   );
 }
@@ -487,7 +489,7 @@ function StreamingCode({ text, streaming }: { text: string; streaming: boolean }
       onScroll={onScroll}
       className="max-h-96 overflow-y-auto rounded-lg border border-line bg-void/40 px-4 py-3.5"
     >
-      <pre className="font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-paper/80">
+      <pre className="tabular-nums text-[12px] leading-relaxed break-words whitespace-pre-wrap text-paper/80">
         {text}
         {streaming ? <Caret /> : null}
       </pre>

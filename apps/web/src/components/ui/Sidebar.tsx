@@ -110,7 +110,7 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
           >
             <span className="flex items-center gap-2.5 transition-[opacity,translate] duration-300 ease-enmo lg:group-data-[rail=true]/sb:-translate-x-2 lg:group-data-[rail=true]/sb:opacity-0">
               <Logo className="text-[17px]" />
-              <span className="rounded-[4px] border border-paper/15 px-1.5 py-[3px] font-mono text-[9px] leading-none tracking-[0.22em] text-steel">
+              <span className="rounded-[4px] border border-paper/15 px-1.5 py-[3px] tabular-nums text-xs leading-none text-steel">
                 OS
               </span>
             </span>
@@ -121,7 +121,7 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
             type="button"
             onClick={onMobileClose}
             aria-label="Close menu"
-            className="ml-auto flex size-9 items-center justify-center rounded-lg text-paper/60 transition-colors hover:bg-paper/[0.05] hover:text-paper lg:hidden"
+            className="ml-auto flex size-9 items-center justify-center rounded-lg text-paper/75 transition-colors hover:bg-paper/[0.05] hover:text-paper lg:hidden"
           >
             <Glyph d="M4 4l8 8M12 4l-8 8" />
           </button>
@@ -184,7 +184,7 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
               onClick={() => setRail(!rail)}
               aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}
               aria-controls={SIDEBAR_ID}
-              className="flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg pr-2 pl-[15px] text-[13px] text-paper/50 transition-colors hover:bg-paper/[0.04] hover:text-paper/90"
+              className="flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg pr-2 pl-[15px] text-[13px] text-paper/75 transition-colors hover:bg-paper/[0.04] hover:text-paper/90"
             >
               <Glyph
                 d="M10 4 6 8l4 4"
@@ -218,7 +218,7 @@ function NavGroup({
       <div className="relative flex h-6 items-center px-[15px]">
         <span
           id={id}
-          className="text-xs whitespace-nowrap text-steel/70 transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-0 font-medium"
+          className="text-xs whitespace-nowrap text-steel transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-0 font-medium"
         >
           {label}
         </span>
@@ -263,7 +263,7 @@ function NavRow({
         className={cx(
           "group/link relative flex h-10 items-center gap-3 overflow-hidden rounded-lg pr-2 pl-[15px] text-[14.5px] font-medium tracking-[-0.006em]",
           "transition-[color,scale] duration-200 ease-enmo active:scale-[0.985]",
-          active ? "text-paper" : "text-paper/55 hover:text-paper/90",
+          active ? "text-paper" : "text-paper/75 hover:text-paper/90",
         )}
       >
         <NavIcon name={item.icon} />
@@ -274,7 +274,7 @@ function NavRow({
               key={badge}
               aria-hidden
               className={cx(
-                "inline-flex h-5 min-w-5 flex-none animate-badge-in items-center justify-center rounded-full bg-paper px-1.5 font-mono text-[10.5px] font-semibold text-void tabular-nums transition-opacity duration-200",
+                "inline-flex h-5 min-w-5 flex-none animate-badge-in items-center justify-center rounded-full bg-paper px-1.5 tabular-nums text-xs font-semibold text-void  transition-opacity duration-200",
                 "lg:group-hover/link:opacity-0 lg:group-hover/link:delay-500 lg:group-data-[chord=true]/sb:opacity-0 lg:group-data-[chord=true]/sb:delay-0 lg:group-data-[rail=true]/sb:opacity-0",
               )}
             >
@@ -282,7 +282,7 @@ function NavRow({
             </span>
             <span
               aria-hidden
-              className="absolute top-[5px] left-[27px] inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-paper px-1 font-mono text-[9px] font-semibold text-void tabular-nums opacity-0 ring-2 ring-panel transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-100"
+              className="absolute top-[5px] left-[27px] inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-paper px-1 tabular-nums text-xs font-semibold text-void  opacity-0 ring-2 ring-panel transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-100"
             >
               {badge}
             </span>

@@ -186,7 +186,7 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
               {formatScore(shown.meanScore)}
             </span>
             {change !== null ? (
-              <span className="font-mono text-xs text-steel">
+              <span className="tabular-nums text-xs text-steel">
                 {change >= 0 ? "+" : "−"}
                 {Math.round(Math.abs(change) * 100)}% since {formatWeek(first!.weekOf)}
               </span>

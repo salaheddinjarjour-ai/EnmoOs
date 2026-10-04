@@ -232,7 +232,7 @@ function JobDetails({
           <span className="flex flex-col">
             <span>
               {formatDayTimeIn(item.scheduledFor, item.timezone)}{" "}
-              <span className="font-mono text-[11px] text-steel">{item.timezone}</span>
+              <span className="tabular-nums text-xs text-steel">{item.timezone}</span>
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">

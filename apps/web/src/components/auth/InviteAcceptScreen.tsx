@@ -97,8 +97,8 @@ function AcceptInviteForm({ token, invite }: { token: string; invite: InvitePrev
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <div className="flex flex-col gap-1 rounded-md border border-line bg-void/50 px-3.5 py-3">
           <span className="text-xs text-steel">Signing in as</span>
-          <span className="truncate font-mono text-sm text-paper">{invite.email}</span>
-          <span className="font-mono text-[11px] text-steel/80">
+          <span className="truncate tabular-nums text-sm text-paper">{invite.email}</span>
+          <span className="tabular-nums text-xs text-steel">
             Link expires {formatDate(invite.expiresAt)}
           </span>
         </div>

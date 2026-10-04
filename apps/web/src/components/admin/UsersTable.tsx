@@ -110,7 +110,7 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
             {user.name}
             {isSelf ? <Badge tone="muted">You</Badge> : null}
           </span>
-          <span className="font-mono text-[11px] text-steel">{user.email}</span>
+          <span className="tabular-nums text-xs text-steel">{user.email}</span>
         </div>
       </Td>
       <Td>
@@ -134,7 +134,7 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
           <Badge tone="muted">Deactivated</Badge>
         )}
       </Td>
-      <Td className="font-mono text-[11px] text-steel">
+      <Td className="tabular-nums text-xs text-steel">
         {user.lastLoginAt ? <RelativeTime iso={user.lastLoginAt} /> : "Never"}
       </Td>
       <Td className="text-right">

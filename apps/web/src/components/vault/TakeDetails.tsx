@@ -21,13 +21,13 @@ export function TakeDetails({ take }: { take: AssetDto }) {
   return (
     <div className="flex flex-col gap-7">
       <Detail label="Prompt">
-        <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-paper/90">
+        <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-paper/90">
           {take.prompt}
         </pre>
       </Detail>
       {take.negativePrompt ? (
         <Detail label="Negative prompt">
-          <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-steel">
+          <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-steel">
             {take.negativePrompt}
           </pre>
         </Detail>
@@ -145,10 +145,8 @@ function ReviewBlock({ take, review }: { take: AssetDto; review: AssetReview | n
         <Badge tone={accepted ? "positive" : "warning"}>
           {accepted ? "Accepted" : "Regenerate"}
         </Badge>
-        <span className="font-mono text-xs text-paper tabular-nums">
-          {formatScore(review.score)}/10
-        </span>
-        <span className="font-mono text-[11px] text-steel">
+        <span className="tabular-nums text-xs text-paper ">{formatScore(review.score)}/10</span>
+        <span className="tabular-nums text-xs text-steel">
           take {review.attempt} · {formatDateTime(review.reviewedAt)}
         </span>
       </div>
@@ -164,7 +162,7 @@ function ReviewBlock({ take, review }: { take: AssetDto; review: AssetReview | n
       {review.revisedPrompt ? (
         <div className="flex flex-col gap-1">
           <p className="text-xs text-steel font-medium">Revised prompt</p>
-          <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-steel">
+          <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-steel">
             {review.revisedPrompt}
           </pre>
         </div>
@@ -195,7 +193,7 @@ function Fact({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <dt className="text-xs text-steel font-medium">{label}</dt>
-      <dd className={cx("truncate text-paper/90", mono ? "font-mono text-xs" : "text-sm")}>
+      <dd className={cx("truncate text-paper/90", mono ? "tabular-nums text-xs" : "text-sm")}>
         {children}
       </dd>
     </div>

@@ -76,7 +76,7 @@ export function AlertsPanel({
       <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
         Alerts
         {alerts.isSuccess ? (
-          <span className="font-mono text-[11px] text-steel tabular-nums">{count}</span>
+          <span className="tabular-nums text-xs text-steel ">{count}</span>
         ) : null}
       </h2>
       {alerts.isError ? (
@@ -205,7 +205,7 @@ function AlertRow({
         <span className="mt-0.5 text-xs whitespace-nowrap text-amber-200 font-medium">{kind}</span>
         <p className="min-w-0 text-sm leading-relaxed text-paper/85">{children}</p>
       </div>
-      <div className="flex items-center gap-3 font-mono text-[10px] text-steel">
+      <div className="flex items-center gap-3 tabular-nums text-xs text-steel">
         {meta}
         {action}
       </div>

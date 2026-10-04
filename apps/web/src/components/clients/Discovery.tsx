@@ -167,7 +167,7 @@ export function DiscoveryPanel({
                       dir="auto"
                       className={
                         isBlankAnswer(item.answer)
-                          ? "text-sm text-steel/70 italic"
+                          ? "text-sm text-steel italic"
                           : "text-sm whitespace-pre-line text-paper"
                       }
                     >

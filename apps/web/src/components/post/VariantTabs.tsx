@@ -89,9 +89,7 @@ function TabLabel({ tab }: { tab: VariantTab }) {
       <span aria-hidden className={cx("size-1.5 rounded-full", PLATFORM_DOT[tab.platform])} />
       {PLATFORM_LABEL[tab.platform]}
       {tab.format ? (
-        <span className="font-mono text-[10px] tracking-[0.06em] text-steel">
-          {aspectOf(tab.format)}
-        </span>
+        <span className="tabular-nums text-xs text-steel">{aspectOf(tab.format)}</span>
       ) : null}
       {status === "PUBLISHED" ? (
         <span title="Live" className="size-1.5 animate-agent-pulse rounded-full bg-enmo">
@@ -149,9 +147,7 @@ function PublishState({ tab, timeZone }: { tab: VariantTab; timeZone: string }) 
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <PublishMark status={line.mark} />
-        {line.when ? (
-          <span className="font-mono text-[11px] text-steel tabular-nums">{line.when}</span>
-        ) : null}
+        {line.when ? <span className="tabular-nums text-xs text-steel ">{line.when}</span> : null}
         {line.dryRun ? <DryRunTag long /> : null}
       </div>
       {line.liveUrl ? (
@@ -184,17 +180,13 @@ function TikTokRules() {
     >
       {audited === false ? (
         <li>
-          <span className="mr-1.5 font-mono text-[10px] tracking-[0.08em] text-amber-200">
-            SELF_ONLY
-          </span>
+          <span className="mr-1.5 tabular-nums text-xs text-amber-200">SELF_ONLY</span>
           TikTok hasn&apos;t audited the app yet, so this goes out visible to the account alone.
         </li>
       ) : null}
       {PLATFORM_LIMITS.TIKTOK.aiGeneratedDisclosure ? (
         <li>
-          <span className="mr-1.5 font-mono text-[10px] tracking-[0.08em] text-paper/80">
-            AI-GENERATED
-          </span>
+          <span className="mr-1.5 tabular-nums text-xs text-paper/80">AI-GENERATED</span>
           Labelled as AI-generated content, as TikTok requires.
         </li>
       ) : null}
@@ -213,7 +205,7 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
         <h4 className="text-xs text-steel font-medium">Caption</h4>
         <p
           title={`What ${PLATFORM_LABEL[tab.platform]} gets: the caption with its hashtags`}
-          className="font-mono text-[11px] text-steel tabular-nums"
+          className="tabular-nums text-xs text-steel "
         >
           <span className={cx(fit.overChars && "text-red-300")}>{fit.chars}</span>
           <span aria-hidden> · </span>
@@ -225,7 +217,7 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
         {tab.text.caption}
       </p>
       {tags ? (
-        <p className="font-mono text-xs leading-relaxed break-words text-steel">{tags}</p>
+        <p className="tabular-nums text-xs leading-relaxed break-words text-steel">{tags}</p>
       ) : null}
       {over ? (
         <p role="note" className="text-xs text-red-300">
@@ -253,7 +245,7 @@ function SceneStrip({ tab }: { tab: VariantTab }) {
             className="flex flex-col items-center gap-1"
           >
             <FrameThumb frame={frame} pixels={pixels} />
-            <span className="font-mono text-[9px] text-steel tabular-nums">{index + 1}</span>
+            <span className="tabular-nums text-xs text-steel ">{index + 1}</span>
           </li>
         ))}
       </ol>
@@ -295,7 +287,7 @@ export function VariantStrip({
               size="thumb"
               className="transition duration-200 group-hover:ring-paper/30"
             />
-            <span className="inline-flex items-center gap-1 font-mono text-[9px] leading-none tracking-[0.06em] text-steel">
+            <span className="inline-flex items-center gap-1 tabular-nums text-xs leading-none text-steel">
               <span aria-hidden className={cx("size-1 rounded-full", PLATFORM_DOT[tab.platform])} />
               {tab.format ? aspectOf(tab.format) : ""}
             </span>

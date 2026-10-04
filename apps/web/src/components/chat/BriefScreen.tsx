@@ -126,9 +126,7 @@ function CampaignGroups({ campaigns }: { campaigns: readonly CampaignDto[] }) {
             className="flex items-baseline gap-3 font-display text-lg font-medium tracking-tight text-paper"
           >
             {group.name}
-            <span className="font-mono text-[11px] tracking-[0.12em] text-steel">
-              {group.campaigns.length}
-            </span>
+            <span className="tabular-nums text-xs text-steel">{group.campaigns.length}</span>
           </h2>
           <ul className="flex flex-col gap-2">
             {group.campaigns.map((campaign) => (

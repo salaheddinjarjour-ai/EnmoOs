@@ -51,7 +51,7 @@ export function BudgetMeter() {
       </span>
       <span
         className={cx(
-          "font-mono text-[11px] tabular-nums",
+          "tabular-nums text-xs ",
           use.exhausted ? "text-red-300" : use.tight ? "text-amber-200" : "text-steel",
         )}
       >

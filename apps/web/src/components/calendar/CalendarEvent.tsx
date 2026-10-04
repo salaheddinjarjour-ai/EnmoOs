@@ -85,7 +85,7 @@ export function EventChip({
   const className = cx(
     "group/event relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border py-1 pr-1.5 pl-2.5 text-left transition duration-200 ease-enmo",
     item.kind === "ghost"
-      ? "border-dashed border-paper/30 bg-transparent opacity-40 hover:opacity-60"
+      ? "border-dashed border-paper/30 bg-transparent"
       : "border-line bg-panel hover:border-paper/20",
     status.tone === "failed" && "border-red-400/35",
     moving && "shimmer",
@@ -108,14 +108,14 @@ export function EventChip({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
           {item.kind === "job" ? (
-            <span className="font-mono text-[10px] leading-none text-paper tabular-nums">
+            <span className="tabular-nums text-xs leading-none text-paper ">
               {time?.local ?? "…"}
             </span>
           ) : null}
           {status.tone === "waiting" ? null : <PublishMark status={status} className="min-w-0" />}
           {item.kind === "job" && item.dryRun ? <DryRunTag className="ml-auto" /> : null}
         </span>
-        <span className="truncate text-[11px] leading-tight text-steel">{item.clientName}</span>
+        <span className="truncate text-xs leading-tight text-steel">{item.clientName}</span>
       </span>
     </>
   );

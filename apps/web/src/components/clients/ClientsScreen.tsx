@@ -132,7 +132,7 @@ export function ClientsScreen() {
       )}
 
       {clients.data && clients.data.length > 0 ? (
-        <p className="mt-8 flex items-center gap-2 text-xs text-steel/70 font-medium">
+        <p className="mt-8 flex items-center gap-2 text-xs text-steel font-medium">
           <Badge tone="muted">{clients.data.length}</Badge>
           {clients.data.length === 1 ? "client" : "clients"}
           {showArchived ? " including archived" : ""}

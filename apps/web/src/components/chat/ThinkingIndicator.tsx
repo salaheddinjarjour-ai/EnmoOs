@@ -43,7 +43,7 @@ export function ThinkingIndicator({
         <p className="text-xs text-steel font-medium">
           {label}
           {activity ? (
-            <span className="ml-3 tracking-[0.08em] text-paper/60 normal-case transition-colors duration-200 group-hover:text-paper">
+            <span className="ml-3 text-paper/75 normal-case transition-colors duration-200 group-hover:text-paper">
               See what it&apos;s thinking →
             </span>
           ) : null}

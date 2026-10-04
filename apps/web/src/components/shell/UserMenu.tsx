@@ -83,7 +83,7 @@ export function UserMenu() {
       >
         <span
           aria-hidden
-          className="flex size-7 items-center justify-center rounded-full bg-paper/[0.08] font-mono text-[10px] tracking-[0.06em] text-paper"
+          className="flex size-7 items-center justify-center rounded-full bg-paper/[0.08] tabular-nums text-xs text-paper"
         >
           {initials(user.name) || "·"}
         </span>
@@ -107,7 +107,7 @@ export function UserMenu() {
           <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5">
             <div className="flex flex-col">
               <span className="truncate text-sm text-paper">{user.name}</span>
-              <span className="truncate font-mono text-[11px] text-steel">{user.email}</span>
+              <span className="truncate tabular-nums text-xs text-steel">{user.email}</span>
             </div>
             <Badge tone="muted" className="self-start">
               {ROLE_LABEL[user.role]}

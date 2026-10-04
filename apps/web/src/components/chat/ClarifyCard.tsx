@@ -64,7 +64,7 @@ export function ClarifyCard({
           {payload.missing.map((gap) => (
             <li
               key={gap}
-              className="inline-flex h-6 items-center rounded-full border border-amber-300/30 px-2.5 font-mono text-[11px] tracking-[0.06em] text-amber-100"
+              className="inline-flex h-6 items-center rounded-full border border-amber-300/30 px-2.5 tabular-nums text-xs text-amber-100"
             >
               {GAP_LABEL[gap]}
             </li>

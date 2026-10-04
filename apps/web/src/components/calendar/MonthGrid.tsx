@@ -208,12 +208,8 @@ function DayCell({
           <span
             aria-hidden
             className={cx(
-              "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-mono text-[11px] tabular-nums",
-              isToday
-                ? "bg-paper font-medium text-void"
-                : inMonth
-                  ? "text-paper/80"
-                  : "text-steel/50",
+              "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 tabular-nums text-xs ",
+              isToday ? "bg-paper font-medium text-void" : inMonth ? "text-paper/80" : "text-steel",
             )}
           >
             {Number(day.slice(8))}
@@ -245,7 +241,7 @@ function DayCell({
             type="button"
             onClick={() => onShowDay(day)}
             aria-label={`Show all ${entries.length} on ${formatShortDay(day)}`}
-            className="self-start rounded px-1 font-mono text-[10px] tracking-[0.08em] text-steel transition-colors duration-200 hover:text-paper"
+            className="self-start rounded px-1 tabular-nums text-xs text-steel transition-colors duration-200 hover:text-paper"
           >
             +{hidden} more
           </button>

@@ -156,7 +156,7 @@ export function ApprovalsScreen() {
         </div>
       ) : (
         <>
-          <p className="mb-4 text-xs text-steel/80 font-medium">
+          <p className="mb-4 text-xs text-steel font-medium">
             {requests.length} waiting · {waitingOnMe} on you
           </p>
           <ul aria-label="Waiting for approval" className={GRID_CLASS}>
@@ -181,7 +181,7 @@ export function ApprovalsScreen() {
         >
           <p className="flex items-center gap-3 text-sm text-paper/90">
             <span>
-              <span className="font-mono text-paper">{selected.size}</span> selected
+              <span className="tabular-nums text-paper">{selected.size}</span> selected
             </span>
             <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
               Clear

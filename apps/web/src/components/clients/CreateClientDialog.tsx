@@ -152,7 +152,7 @@ function CreateClientForm({
           placeholder="Qahwa Co"
           hint={
             slug ? (
-              <span className="font-mono">/{slug}</span>
+              <span className="tabular-nums">/{slug}</span>
             ) : (
               "Shown across the app and in every brief."
             )

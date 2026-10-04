@@ -170,7 +170,7 @@ export function CalendarScreen() {
         </div>
       ) : null}
 
-      <p role="status" className="mb-2 text-xs text-steel/80 font-medium">
+      <p role="status" className="mb-2 text-xs text-steel font-medium">
         {calendar.isPending
           ? "Loading the month…"
           : items.length === 0
@@ -228,7 +228,7 @@ function Legend() {
   return (
     <ul
       aria-label="Legend"
-      className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-steel"
+      className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-steel"
     >
       {Platform.options.map((platform) => (
         <li key={platform} className="inline-flex items-center gap-1.5">

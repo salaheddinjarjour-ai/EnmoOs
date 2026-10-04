@@ -34,9 +34,7 @@ function Primitive({ value }: { value: string | number | boolean | null }) {
 function Value({ value, depth }: { value: unknown; depth: number }) {
   if (isPrimitive(value)) return <Primitive value={value} />;
   if (depth >= MAX_DEPTH) {
-    return (
-      <code className="font-mono text-[11px] break-all text-steel">{JSON.stringify(value)}</code>
-    );
+    return <code className="font-mono text-xs break-all text-steel">{JSON.stringify(value)}</code>;
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-steel">none</span>;
@@ -59,7 +57,7 @@ function Value({ value, depth }: { value: unknown; depth: number }) {
       <ol className="flex flex-col gap-2">
         {items.map((entry, index) => (
           <li key={index} className="flex gap-3">
-            <span className="w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] text-steel">
+            <span className="w-5 shrink-0 pt-0.5 text-right font-mono text-xs text-steel">
               {index + 1}
             </span>
             <div
@@ -81,9 +79,7 @@ function Value({ value, depth }: { value: unknown; depth: number }) {
     <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-[minmax(6rem,auto)_1fr]">
       {entries.map(([key, entry]) => (
         <div key={key} className="contents">
-          <dt className="pt-0.5 font-mono text-[11px] tracking-[0.06em] text-steel">
-            {humanizeKey(key)}
-          </dt>
+          <dt className="pt-0.5 font-mono text-xs text-steel">{humanizeKey(key)}</dt>
           <dd className="min-w-0 text-[14px] leading-relaxed">
             <Value value={entry} depth={depth + 1} />
           </dd>

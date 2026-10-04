@@ -59,7 +59,7 @@ export function ApproveAllBar({ requests }: { requests: readonly ApprovalRequest
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur"
     >
       <p id={noteId} className="text-sm text-paper/90">
-        <span className="font-mono text-paper">{count}</span>{" "}
+        <span className="tabular-nums text-paper">{count}</span>{" "}
         {count === 1 ? "post is" : "posts are"} waiting for your approval.
         <span className="ml-2 text-xs text-steel">
           One click approves your step on each, logged as one approve-all.

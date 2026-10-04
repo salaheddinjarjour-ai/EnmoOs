@@ -128,7 +128,7 @@ export function VaultScreen() {
           aria-busy={settling || undefined}
           className={cx("transition-opacity duration-200 ease-enmo", settling && "opacity-60")}
         >
-          <p className="mb-4 text-xs text-steel/80 font-medium">
+          <p className="mb-4 text-xs text-steel font-medium">
             {assets.length}
             {list.hasNextPage ? "+" : ""} {assets.length === 1 ? unit[0] : unit[1]}
             {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}

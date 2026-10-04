@@ -27,7 +27,7 @@ export function Textarea({
   const used = typeof value === "string" ? value.length : 0;
   const counter =
     showCount && maxLength ? (
-      <span className="font-mono text-[11px] text-steel/70 tabular-nums">
+      <span className="tabular-nums text-xs text-steel ">
         {used.toLocaleString("en-US")} / {maxLength.toLocaleString("en-US")}
       </span>
     ) : null;

@@ -137,7 +137,7 @@ function DrawerBody({
             id={titleId}
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"
           >
-            <span className="font-mono text-base text-steel">{post.ref}</span>
+            <span className="tabular-nums text-base text-steel">{post.ref}</span>
             <span className="truncate">{post.angle ?? "Untitled post"}</span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -282,16 +282,14 @@ function ShotsStrip({ post }: { post: PostDto }) {
                     />
                   )}
                 </TakeFrame>
-                <span className="flex items-center justify-between gap-1 font-mono text-[10px] leading-none">
+                <span className="flex items-center justify-between gap-1 tabular-nums text-xs leading-none">
                   <span className="truncate text-paper">
                     {take.shotId ?? "shot"}
                     {isVideoTake(take) ? <span className="text-steel"> · clip</span> : null}
                   </span>
                   <span className="text-steel">v{take.version}</span>
                 </span>
-                <span className="truncate text-[11px] leading-none text-steel">
-                  {shotPlace(take)}
-                </span>
+                <span className="truncate text-xs leading-none text-steel">{shotPlace(take)}</span>
               </Link>
             </li>
           );
@@ -350,7 +348,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
           <ol className="flex flex-col divide-y divide-line rounded-md border border-line">
             {copy.script.scenes.map((scene) => (
               <li key={scene.index} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[5.5rem_1fr]">
-                <span className="font-mono text-[11px] text-steel tabular-nums">
+                <span className="tabular-nums text-xs text-steel ">
                   {formatSeconds(scene.startSec)}–
                   {formatSeconds(scene.startSec + scene.durationSec)}
                 </span>
@@ -359,7 +357,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
                   <p className="text-xs text-steel">
                     On screen: <span className="text-paper/80">{scene.overlayText}</span>
                   </p>
-                  <p className="text-xs text-steel/80 italic">{scene.visualNote}</p>
+                  <p className="text-xs text-steel italic">{scene.visualNote}</p>
                 </div>
               </li>
             ))}
@@ -372,7 +370,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
             {copy.slides.map((slide, index) => (
               <li key={slide.index} className="rounded-md border border-line px-3 py-2.5">
                 <p className="text-sm font-medium text-paper">
-                  <span className="mr-2 font-mono text-[11px] text-steel">{index + 1}</span>
+                  <span className="mr-2 tabular-nums text-xs text-steel">{index + 1}</span>
                   {slide.headline}
                 </p>
                 <p className="mt-1 text-sm text-steel">{slide.body}</p>
@@ -396,7 +394,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
       </div>
       {copy.hashtags.length > 0 ? (
         <Detail label="Hashtags">
-          <p className="font-mono text-xs leading-relaxed text-steel">
+          <p className="tabular-nums text-xs leading-relaxed text-steel">
             {copy.hashtags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`)).join(" ")}
           </p>
         </Detail>

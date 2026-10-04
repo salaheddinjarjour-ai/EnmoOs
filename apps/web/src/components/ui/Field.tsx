@@ -7,7 +7,7 @@ import { cx } from "./cx";
  */
 
 export const CONTROL_CLASS =
-  "w-full rounded-md border border-line bg-void/60 text-sm text-paper placeholder:text-steel/50 transition duration-200 ease-enmo hover:border-paper/15 focus:border-paper/40 focus:bg-void focus:shadow-[0_0_0_3px_rgb(245_245_244/0.05)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-red-400/50";
+  "w-full rounded-md border border-line bg-void/60 text-sm text-paper placeholder:text-steel transition duration-200 ease-enmo hover:border-paper/15 focus:border-paper/40 focus:bg-void focus:shadow-[0_0_0_3px_rgb(245_245_244/0.05)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-red-400/50";
 
 export const LABEL_CLASS = "text-xs font-medium tracking-wide text-steel";
 
@@ -73,7 +73,7 @@ export function FieldShell({
       )}
       {children}
       {hint ? (
-        <p id={`${controlId}-hint`} className="text-xs leading-relaxed text-steel/80">
+        <p id={`${controlId}-hint`} className="text-xs leading-relaxed text-steel">
           {hint}
         </p>
       ) : null}

@@ -91,7 +91,7 @@ export function AssetGrid({
             Load more
           </Button>
         ) : assets.length > 0 ? (
-          <p className="text-xs text-steel/70 font-medium">
+          <p className="text-xs text-steel font-medium">
             {frames ? "Every frame is here" : "Every take is here"}
           </p>
         ) : null}

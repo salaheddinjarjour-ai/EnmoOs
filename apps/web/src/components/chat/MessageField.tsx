@@ -91,13 +91,13 @@ export function MessageField({
         autoFocus={autoFocus}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : `${id}-hint`}
-        className="field-sizing-content max-h-72 min-h-12 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed text-paper placeholder:text-steel/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-steel disabled:placeholder:text-steel/60"
+        className="field-sizing-content max-h-72 min-h-12 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed text-paper placeholder:text-steel focus-visible:outline-none disabled:cursor-not-allowed disabled:text-steel disabled:placeholder:text-steel"
       />
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           {toolbar}
-          <span id={`${id}-hint`} className="text-xs text-steel/70 font-medium">
+          <span id={`${id}-hint`} className="text-xs text-steel font-medium">
             Enter to send · Shift+Enter for a new line
           </span>
         </div>

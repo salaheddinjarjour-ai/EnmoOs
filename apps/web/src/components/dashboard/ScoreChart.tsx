@@ -77,7 +77,7 @@ export function ScoreChart({
         <svg
           aria-hidden
           viewBox={`0 0 ${size.width} ${size.height}`}
-          className="block h-auto w-full overflow-visible font-mono text-[10px] tabular-nums"
+          className="block h-auto w-full overflow-visible tabular-nums text-xs "
         >
           {model.ticks.map((tick) => (
             <g key={tick.value}>
@@ -169,7 +169,7 @@ export function ScoreChart({
               y={model.latest.y}
               dy="0.32em"
               fill={PAPER}
-              className="text-[11px]"
+              className="text-xs"
             >
               {formatScore(model.latest.week.meanScore)}
             </text>

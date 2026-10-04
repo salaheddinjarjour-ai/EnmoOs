@@ -39,7 +39,7 @@ const MEDIA_FRAME: Record<PreviewSize, string> = {
 const HOOK: Record<PreviewSize, string> = {
   full: "text-[15px] leading-snug line-clamp-6",
   compact: "text-[5px] leading-tight line-clamp-6",
-  thumb: "text-[9px] leading-snug line-clamp-6",
+  thumb: "text-xs leading-snug line-clamp-6",
 };
 
 type Palette = VisualStyleTokens["palette"];
@@ -120,7 +120,7 @@ function VisualPreview({
       {size === "compact" ? null : (
         <>
           {count > 1 ? (
-            <span className="absolute top-1.5 right-1.5 inline-flex h-5 items-center rounded-full bg-void/75 px-1.5 font-mono text-[10px] text-paper tabular-nums backdrop-blur-sm">
+            <span className="absolute top-1.5 right-1.5 inline-flex h-5 items-center rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper  backdrop-blur-sm">
               <span aria-hidden>
                 {visual.index + 1}/{count}
               </span>
@@ -137,7 +137,7 @@ function VisualPreview({
                 <span />
               )}
               {rendering > 0 ? (
-                <span className="inline-flex h-5 items-center gap-1 rounded-full bg-void/75 px-1.5 font-mono text-[10px] text-paper backdrop-blur-sm">
+                <span className="inline-flex h-5 items-center gap-1 rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper backdrop-blur-sm">
                   <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
                   {rendering} rendering
                 </span>
@@ -207,7 +207,7 @@ function TextPreview({
             {text.lines.map((line, index) => (
               <li
                 key={index}
-                className="line-clamp-2 text-[10px] leading-snug"
+                className="line-clamp-2 text-xs leading-snug"
                 style={{ color: colors.text }}
               >
                 {line}
@@ -219,7 +219,7 @@ function TextPreview({
       {size === "compact" ? null : (
         <p
           aria-hidden
-          className="mt-2 flex items-center justify-between gap-2 text-xs text-steel/80 font-medium"
+          className="mt-2 flex items-center justify-between gap-2 text-xs text-steel font-medium"
         >
           <span>{post.ref}</span>
           <span className="truncate">{text.meta}</span>

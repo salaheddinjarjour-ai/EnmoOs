@@ -99,7 +99,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2.5 font-display text-lg font-medium tracking-tight text-paper">
           The plan
-          <span className="font-mono text-xs text-steel">v{graph.version}</span>
+          <span className="tabular-nums text-xs text-steel">v{graph.version}</span>
         </h3>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </header>
@@ -128,7 +128,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
               key={post.ref}
               className="grid grid-cols-[2.5rem_1fr] items-start gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[2.5rem_6.5rem_1fr_auto]"
             >
-              <span className="font-mono text-xs text-paper">{post.ref}</span>
+              <span className="tabular-nums text-xs text-paper">{post.ref}</span>
               <span className="flex items-center">
                 <PostTypeChip type={post.type} />
               </span>
@@ -137,7 +137,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
               </span>
               <span className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:justify-end">
                 <PlatformChips platforms={post.platforms} compact />
-                <span className="font-mono text-[11px] text-steel tabular-nums">
+                <span className="tabular-nums text-xs text-steel ">
                   {formatCalendarDay(post.targetDate)}
                 </span>
               </span>
@@ -170,7 +170,7 @@ function EstimatePanel({ graph, live }: { graph: TaskGraphDto; live: boolean }) 
     <div className="flex flex-col gap-3 rounded-lg border border-line bg-void/50 px-4 py-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h4 className="text-xs text-steel font-medium">Estimate</h4>
-        <p className="font-mono text-xs text-paper tabular-nums">
+        <p className="tabular-nums text-xs text-paper ">
           {estimate.calls} calls · {formatTokens(estimate.inputTokens)} in ·{" "}
           {formatTokens(estimate.outputTokens)} out · {USD.format(estimate.usd)}
         </p>

@@ -44,7 +44,7 @@ export function ApprovalTile({
           <header className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
               <p className="flex items-center gap-2">
-                <span className="font-mono text-sm text-paper">{post.ref}</span>
+                <span className="tabular-nums text-sm text-paper">{post.ref}</span>
                 <PostTypeChip type={post.type} />
               </p>
               <p

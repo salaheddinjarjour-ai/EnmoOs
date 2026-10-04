@@ -83,7 +83,7 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
         <div className="flex items-start gap-3 rounded-md border border-enmo/25 bg-enmo/[0.05] px-4 py-3">
           <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-enmo" />
           <p className="text-sm leading-relaxed text-paper">
-            Invite ready for <span className="font-mono text-[13px]">{invite.email}</span> as{" "}
+            Invite ready for <span className="tabular-nums text-[13px]">{invite.email}</span> as{" "}
             {ROLE_LABEL[invite.role]}. Share the link directly; it works once and expires{" "}
             {formatDate(invite.expiresAt)}.
           </p>

@@ -137,7 +137,7 @@ export function BrandVoiceForm({
             onChange={(event) => set("slug", event.target.value.toLowerCase())}
             maxLength={48}
             readOnly={readOnly}
-            inputClassName="font-mono text-[13px]"
+            inputClassName="tabular-nums text-[13px]"
             hint="Lowercase letters, digits and hyphens; used in asset paths."
             error={errors.slug}
           />

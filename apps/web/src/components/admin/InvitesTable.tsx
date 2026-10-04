@@ -59,13 +59,13 @@ export function InvitesTable() {
             {invites.data
               ? invites.data.map((invite) => (
                   <tr key={invite.id} className={ROW_CLASS}>
-                    <Td className="font-mono text-[12px] text-paper">{invite.email}</Td>
+                    <Td className="tabular-nums text-[12px] text-paper">{invite.email}</Td>
                     <Td className="text-paper/90">{ROLE_LABEL[invite.role]}</Td>
                     <Td>
                       <Badge tone={STATUS[invite.status].tone}>{STATUS[invite.status].label}</Badge>
                     </Td>
                     <Td className="text-steel">{invite.invitedBy.name}</Td>
-                    <Td className="font-mono text-[11px] text-steel">
+                    <Td className="tabular-nums text-xs text-steel">
                       {invite.acceptedAt
                         ? `joined ${formatDate(invite.acceptedAt)}`
                         : formatDate(invite.expiresAt)}
