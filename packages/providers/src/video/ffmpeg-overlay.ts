@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import {
+  brandFontForText,
   FORMAT_PIXELS,
   type BrandFont,
   type FrameOverlay,
@@ -224,7 +225,7 @@ export async function layoutVideoOverlay(
   const text = flatten(overlay.text);
   if (!text) return null;
   const style = VIDEO_TEXT_STYLES[overlay.style];
-  const font = fonts[style.font];
+  const font = brandFontForText(fonts[style.font], text);
   const safe = videoSafeArea(size);
   const scale = size.width / VIDEO_SIZE.width;
   const maxWidth = safe.width * WIDTH_SLACK;

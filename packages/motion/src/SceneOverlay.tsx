@@ -128,6 +128,7 @@ export function SceneOverlay({
         }}
       >
         <p
+          dir="auto"
           style={{
             margin: 0,
             fontFamily: brandFontStack(type.font),

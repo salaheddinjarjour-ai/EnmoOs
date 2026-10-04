@@ -34,12 +34,16 @@ const FONT_LABEL: Readonly<Record<BrandFont, string>> = {
   SPACE_GROTESK: "Space Grotesk",
   INTER: "Inter",
   JETBRAINS_MONO: "JetBrains Mono",
+  POPPINS: "Poppins",
+  TAJAWAL: "Tajawal (Arabic and Latin)",
 };
 
 const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
-  SPACE_GROTESK: "font-display",
+  SPACE_GROTESK: "font-grotesk",
   INTER: "font-sans",
   JETBRAINS_MONO: "font-mono",
+  POPPINS: "font-poppins",
+  TAJAWAL: "font-tajawal",
 };
 
 const OVERLAY_LABEL: Readonly<Record<OverlayPosition, string>> = {

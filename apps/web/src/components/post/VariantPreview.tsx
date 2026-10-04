@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  brandFontForText,
   DEFAULT_VISUAL_STYLE,
   PLATFORM_LABEL,
   type BrandFont,
@@ -463,9 +464,11 @@ function StageChip({
 }
 
 const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
-  SPACE_GROTESK: "font-display",
+  SPACE_GROTESK: "font-grotesk",
   INTER: "font-sans",
   JETBRAINS_MONO: "font-mono",
+  POPPINS: "font-poppins",
+  TAJAWAL: "font-tajawal",
 };
 
 /** Type sizes as a share of the frame's width, near the renderer's (sized on a 1080-wide frame). */
@@ -512,7 +515,11 @@ function OverlayText({
   const { palette, typography } = visualStyle ?? DEFAULT_VISUAL_STYLE;
   const insets = overlayInsets(pixels);
   const scrim = scrimGradient(overlay, palette.background);
-  const font = overlay.style === "headline" ? typography.display : typography.body;
+  // As the renderers do: words with Arabic in them are set in Tajawal.
+  const font = brandFontForText(
+    overlay.style === "headline" ? typography.display : typography.body,
+    overlay.text,
+  );
   return (
     <div className="pointer-events-none absolute inset-0 [container-type:size]">
       {scrim ? (
@@ -529,8 +536,10 @@ function OverlayText({
         }}
       >
         <p
+          dir="auto"
           className={cx(
-            "line-clamp-5 leading-[1.08] font-medium break-words text-balance",
+            "line-clamp-5 font-medium break-words text-balance",
+            font === "TAJAWAL" ? "leading-[1.45]" : "leading-[1.08]",
             FONT_CLASS[font],
           )}
           style={{

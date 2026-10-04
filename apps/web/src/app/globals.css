@@ -95,11 +95,19 @@
   }
 }
 
-/* next/font/local sets these variables on <html>; `inline` makes utilities use them directly. */
+/*
+ * next/font/local sets these variables on <html>; `inline` makes utilities use them directly.
+ * Headings are in ENMO's brand font, Poppins; Tajawal follows every face for Arabic letters.
+ * grotesk, poppins and tajawal name the client brand fonts for previews (VariantPreview).
+ */
 @theme inline {
-  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-poppins-file), var(--font-tajawal-file), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-tajawal-file), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-grotesk: var(--font-space-grotesk), var(--font-tajawal-file), ui-sans-serif, sans-serif;
+  --font-poppins: var(--font-poppins-file), var(--font-tajawal-file), ui-sans-serif, sans-serif;
+  --font-tajawal: var(--font-tajawal-file), ui-sans-serif, sans-serif;
 }
 
 /*

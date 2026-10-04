@@ -8,8 +8,41 @@ export const HexColor = z
 export type HexColor = z.infer<typeof HexColor>;
 
 /** The brand fonts the renderers ship with (OFL TTFs in packages/providers/fonts). */
-export const BrandFont = z.enum(["SPACE_GROTESK", "INTER", "JETBRAINS_MONO"]);
+export const BrandFont = z.enum(["SPACE_GROTESK", "INTER", "JETBRAINS_MONO", "POPPINS", "TAJAWAL"]);
 export type BrandFont = z.infer<typeof BrandFont>;
+
+/** Tajawal is the one brand font with Arabic letters (it has Latin ones too). */
+export const ARABIC_BRAND_FONT: BrandFont = "TAJAWAL";
+
+/**
+ * The least line pitch, in ems, for Arabic: its marks sit above and below the letters, so lines
+ * set as tight as a Latin headline would run one line's hamza into the next line's letters.
+ */
+export const ARABIC_MIN_LINE_HEIGHT = 1.45;
+
+const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/u;
+
+/** Whether `text` has any Arabic letter. */
+export function hasArabic(text: string): boolean {
+  return ARABIC_SCRIPT.test(text);
+}
+
+const FIRST_STRONG =
+  /[A-Za-z\u00C0-\u024F\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/u;
+
+/** Whether `text` reads right to left: its first letter (Latin or Arabic) is Arabic. */
+export function startsRightToLeft(text: string): boolean {
+  const first = FIRST_STRONG.exec(text)?.[0];
+  return first !== undefined && hasArabic(first);
+}
+
+/**
+ * The font a piece of text is set in: the brand's own, unless the text has Arabic in it and that
+ * font has no Arabic letters, when it is Tajawal (the other fonts would draw empty boxes).
+ */
+export function brandFontForText(font: BrandFont, text: string): BrandFont {
+  return hasArabic(text) ? ARABIC_BRAND_FONT : font;
+}
 
 export const OverlayPosition = z.enum(["TOP", "CENTER", "BOTTOM"]);
 export type OverlayPosition = z.infer<typeof OverlayPosition>;

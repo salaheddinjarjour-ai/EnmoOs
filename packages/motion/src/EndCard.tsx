@@ -1,3 +1,4 @@
+import { brandFontForText } from "@enmo/shared";
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
 import { ENMO_EASE, reelSafeArea } from "./constants";
 import { brandFontStack, BRAND_FONT_FACES } from "./fonts";
@@ -31,11 +32,12 @@ export function endCardNameSize(name: string, fonts: ReelFonts): number {
   const width = reelSafeArea().width * 0.9;
   const upper = name.toUpperCase();
   const longest = upper.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), "");
-  const total = estimateTextWidth(upper, fonts.display, 1);
+  const font = brandFontForText(fonts.display, name);
+  const total = estimateTextWidth(upper, font, 1);
   return (
     NAME_SIZES.find(
       (size) =>
-        estimateTextWidth(longest, fonts.display, size) <= width &&
+        estimateTextWidth(longest, font, size) <= width &&
         Math.ceil((total * size) / width) <= NAME_MAX_LINES,
     ) ?? NAME_SIZES[NAME_SIZES.length - 1]!
   );
@@ -53,6 +55,7 @@ export function EndCard({
   const frame = useCurrentFrame();
   const safe = reelSafeArea();
   const size = endCardNameSize(name, fonts);
+  const font = brandFontForText(fonts.display, name);
   const rise = progress(frame, 4, 18);
   const notch = progress(frame, 10, 14);
   const rule = progress(frame, 12, 20);
@@ -76,10 +79,11 @@ export function EndCard({
       >
         <div style={{ position: "relative", maxWidth: "100%" }}>
           <p
+            dir="auto"
             style={{
               margin: 0,
-              fontFamily: brandFontStack(fonts.display),
-              fontWeight: BRAND_FONT_FACES[fonts.display].weight,
+              fontFamily: brandFontStack(font),
+              fontWeight: BRAND_FONT_FACES[font].weight,
               fontSize: size,
               lineHeight: NAME_LINE_HEIGHT,
               letterSpacing: "-0.03em",
