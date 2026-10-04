@@ -2,6 +2,7 @@ import type { Asset } from "@enmo/db";
 import { HiggsfieldProvider, NoopAssembler, higgsfieldSeed } from "@enmo/providers";
 import {
   AI_LOOK_NEGATIVE_TERMS,
+  NO_LETTERING,
   AssetParams,
   AssetReview,
   CapabilitiesResponse,
@@ -149,7 +150,7 @@ async function expectHiggsfieldTake(h: Harness, take: Asset): Promise<void> {
   const missing = KEYWORDS.filter((word) => !take.prompt.toLowerCase().includes(word));
   expect(missing, "keywords the Visual Director left to the provider").toEqual(["terrazzo"]);
   const input: HiggsfieldInput = {
-    prompt: `${take.prompt}${/[.!?]$/.test(take.prompt) ? " " : ". "}Style: terrazzo.`,
+    prompt: `${take.prompt}${/[.!?]$/.test(take.prompt) ? " " : ". "}Style: terrazzo. ${NO_LETTERING}`,
     aspect_ratio: "9:16",
     // The Visual Director's negative prompt, then Enmo's terms for the generated look.
     negative_prompt: [take.negativePrompt, ...AI_LOOK_NEGATIVE_TERMS].filter(Boolean).join(", "),

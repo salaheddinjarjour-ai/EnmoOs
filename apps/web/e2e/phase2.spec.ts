@@ -173,7 +173,7 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
       .getByRole("article", { name: /^Post p\d+$/ });
     await expect(cards).toHaveCount(12);
     for (const card of await cards.all()) {
-      await expect(card).toContainText("PENDING_APPROVAL");
+      await expect(card).toContainText("Waiting for approval");
       await expect(card.getByRole("button", { name: "Approve" })).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Approve all 12" })).toBeVisible();
@@ -231,7 +231,7 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     const p2 = postCard(page, "p2");
     await p2.getByRole("button", { name: "Approve" }).click();
     await expect(toast(page, "p2 approved")).toBeVisible();
-    await expect(p2).toContainText("SCHEDULED");
+    await expect(p2).toContainText("Scheduled");
     await expect(p2.getByRole("button", { name: "Approve" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Approve all 11" })).toBeVisible();
 
@@ -313,7 +313,7 @@ test("approve-all is one logged click that approves the other eleven", async ({ 
 
     for (let ref = 1; ref <= 12; ref++) {
       const card = postCard(page, `p${ref}`);
-      await expect(card).toContainText("SCHEDULED");
+      await expect(card).toContainText("Scheduled");
       await expect(card.getByRole("button", { name: "Approve" })).toHaveCount(0);
     }
 
@@ -339,7 +339,7 @@ test("the Command Center boards the approved posts, with the budget and live sta
     await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
     const group = page.getByRole("region", { name: new RegExp(CLIENT) });
     await expect(group.getByRole("link")).toHaveCount(1);
-    await expect(group.getByRole("link")).toContainText(/PRODUCING|ACTIVE/);
+    await expect(group.getByRole("link")).toContainText(/In production|Active/);
 
     await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();

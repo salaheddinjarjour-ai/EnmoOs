@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { BrandFont } from "@enmo/shared";
 
 /*
@@ -29,15 +30,34 @@ export const BRAND_FONT_FAMILIES: Readonly<Record<BrandFont, string>> = {
 let resolvedFontsDir: string | undefined;
 
 /**
- * Absolute path of packages/providers/fonts. Resolved through the package's own name rather than
- * relative to this file: in apps/api's tsup bundle import.meta.url is dist/server.js, and the
- * package name still resolves there (through apps/api's dependency on @enmo/providers).
+ * Where the brand fonts are, first match wins: ENMO_FONTS_DIR; packages/providers/fonts, found
+ * through the package's own name rather than relative to this file (in apps/api's tsup bundle
+ * import.meta.url is dist/server.js, and the name still resolves there through apps/api's
+ * dependency on @enmo/providers); else a `fonts` directory beside the bundle's `dist`, for an
+ * upload that ships the bundle without the workspace packages (scripts/hostinger-package.mjs).
  */
+export function locateFontsDir(options: {
+  env: string | undefined;
+  moduleUrl: string;
+  resolvePackageJson: () => string;
+}): string {
+  const fromEnv = options.env?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    return path.join(path.dirname(options.resolvePackageJson()), "fonts");
+  } catch {
+    return path.join(path.dirname(fileURLToPath(options.moduleUrl)), "..", "fonts");
+  }
+}
+
+/** Absolute path of the brand fonts directory (see locateFontsDir). */
 export function fontsDir(): string {
-  resolvedFontsDir ??= path.join(
-    path.dirname(createRequire(import.meta.url).resolve("@enmo/providers/package.json")),
-    "fonts",
-  );
+  resolvedFontsDir ??= locateFontsDir({
+    env: process.env.ENMO_FONTS_DIR,
+    moduleUrl: import.meta.url,
+    resolvePackageJson: () =>
+      createRequire(import.meta.url).resolve("@enmo/providers/package.json"),
+  });
   return resolvedFontsDir;
 }
 

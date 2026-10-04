@@ -1,5 +1,6 @@
 import { HiggsfieldProvider, higgsfieldSeed } from "@enmo/providers";
 import {
+  NO_LETTERING,
   AssetParams,
   AssetReview,
   VisualReviewInput,
@@ -15,6 +16,10 @@ import { browserHeaders } from "../helpers/app";
 import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
 import { PHASE3_PIPELINE, seedProposedPlan, startHarness, type Harness } from "../helpers/harness";
+
+/** The prompt as the provider sends it: ending with NO_LETTERING. */
+const lettered = (prompt: string) =>
+  `${prompt}${/[.!?]$/.test(prompt) ? " " : ". "}${NO_LETTERING}`;
 
 /*
  * Provider swap proof (DESIGN §F: "adding a provider means one new file and one new case"): the
@@ -207,7 +212,7 @@ describe("phase3 provider swap: VISUAL_PROVIDER=higgsfield", () => {
     expect(higgsfield.calls[0]).toMatchObject({
       authorization: `Key ${KEY_ID}:${KEY_SECRET}`,
       body: {
-        prompt: take!.prompt,
+        prompt: lettered(take!.prompt),
         aspect_ratio: "9:16",
         // The shot's seed as Higgsfield takes it (packages/providers/test covers the values).
         ...(shot.seed === null ? {} : { seed: higgsfieldSeed(shot.seed) }),
@@ -243,7 +248,7 @@ describe("phase3 provider swap: VISUAL_PROVIDER=higgsfield", () => {
       expect(params.posterStorageKey).toMatch(/-poster\.png$/);
       expect(AssetReview.parse(take.review).verdict).toBe("accept");
       const submit = higgsfield.calls.find(
-        (call) => call.method === "POST" && call.body?.prompt === take.prompt,
+        (call) => call.method === "POST" && call.body?.prompt === lettered(take.prompt),
       );
       expect(submit?.body).toMatchObject({
         aspect_ratio: "9:16",

@@ -18,6 +18,12 @@ export const AI_LOOK_NEGATIVE_TERMS: readonly string[] = [
   "generic sci-fi holograms",
 ];
 
+/**
+ * Said at the end of every image prompt: words are set over the image later (the Adapter), and
+ * lettering an image model draws comes out garbled, the surest sign of a generated picture.
+ */
+export const NO_LETTERING = "No text, letters, numbers or logos anywhere in the image.";
+
 /** Stock phrases that read as machine-written: the Copywriter avoids them, QA sends them back. */
 export const STOCK_PHRASES: readonly string[] = [
   "elevate",

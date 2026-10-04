@@ -2,18 +2,18 @@ import type { CampaignStatus } from "@enmo/shared";
 import { cx } from "@/components/ui/cx";
 
 /*
- * Campaign status as a mono pill. Green is for the Arsenal at work (MASTER_PLAN §04: a soft pulse
+ * Campaign status as a pill, in plain words. Green is for the agents at work (MASTER_PLAN §04: a soft pulse
  * on agent activity), so the pulse shows only when the caller knows agents are working now
  * (`working`); a PRODUCING campaign whose tasks have all settled stays neutral.
  */
 
 const LABEL: Readonly<Record<CampaignStatus, string>> = {
-  BRIEFING: "BRIEFING",
-  PLANNING: "PLANNING",
-  PRODUCING: "PRODUCING",
-  ACTIVE: "ACTIVE",
-  COMPLETED: "COMPLETED",
-  ARCHIVED: "ARCHIVED",
+  BRIEFING: "Briefing",
+  PLANNING: "Planning",
+  PRODUCING: "In production",
+  ACTIVE: "Active",
+  COMPLETED: "Completed",
+  ARCHIVED: "Archived",
 };
 
 export function CampaignStatusBadge({
@@ -29,7 +29,7 @@ export function CampaignStatusBadge({
   return (
     <span
       className={cx(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] leading-none tracking-[0.08em] whitespace-nowrap",
+        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs leading-none font-medium whitespace-nowrap",
         working ? "border-paper/20 text-paper" : "border-line text-steel",
         status === "ARCHIVED" && "opacity-60",
         className,

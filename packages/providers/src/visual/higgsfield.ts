@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AI_LOOK_NEGATIVE_TERMS, type VisualCapabilities } from "@enmo/shared";
+import { AI_LOOK_NEGATIVE_TERMS, NO_LETTERING, type VisualCapabilities } from "@enmo/shared";
 import { mimeTypeForKey } from "../storage/keys";
 import type {
   VisualJobStatus,
@@ -226,7 +226,7 @@ function requestBody(request: VisualRequest, maxVideoSec: number): Record<string
     .filter((part) => part.length > 0)
     .join(", ");
   return {
-    prompt: withStyleKeywords(request.prompt, keywords),
+    prompt: withoutLettering(withStyleKeywords(request.prompt, keywords)),
     aspect_ratio: higgsfieldAspectRatio(request.aspectRatio),
     ...(negativePrompt ? { negative_prompt: negativePrompt } : {}),
     ...(request.seed === null ? {} : { seed: higgsfieldSeed(request.seed) }),
@@ -267,6 +267,13 @@ function withStyleKeywords(prompt: string, keywords: readonly string[]): string 
   if (missing.length === 0) return base;
   const joiner = /[.!?]$/.test(base) ? " " : ". ";
   return `${base}${joiner}Style: ${missing.join(", ")}.`;
+}
+
+/** The prompt, ending with NO_LETTERING (once): the words go over the image later. */
+function withoutLettering(prompt: string): string {
+  if (prompt.includes(NO_LETTERING)) return prompt;
+  const joiner = /[.!?]$/.test(prompt) ? " " : ". ";
+  return `${prompt}${joiner}${NO_LETTERING}`;
 }
 
 /** The terms `text` doesn't contain yet (case-insensitive), without duplicates, in order. */

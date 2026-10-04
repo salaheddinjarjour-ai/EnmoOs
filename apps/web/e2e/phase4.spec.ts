@@ -568,7 +568,7 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
     const post = posts.find((candidate) => candidate.id === published.postId)!;
     await page.goto(`/brief/${shared.campaignId!}`);
     const card = page.getByRole("article", { name: `Post ${post.ref}`, exact: true });
-    await expect(card).toContainText("LIVE");
+    await expect(card).toContainText("Live");
     const publishing = card.getByRole("list", { name: "Publishing" });
     for (const entry of post.publishing) {
       const line = publishing.getByRole("listitem", {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_LOOK_NEGATIVE_TERMS, defaultVisualStyle } from "@enmo/shared";
+import { AI_LOOK_NEGATIVE_TERMS, NO_LETTERING, defaultVisualStyle } from "@enmo/shared";
 import {
   HIGGSFIELD_DEFAULT_MAX_VIDEO_SEC,
   HiggsfieldError,
@@ -156,7 +156,7 @@ describe("HiggsfieldProvider.submit", () => {
     expect(call!.headers.get("authorization")).toBe("Key kid:ksecret");
     expect(call!.headers.get("content-type")).toBe("application/json");
     expect(call!.body).toEqual({
-      prompt: "Cold brew on dark marble, golden hour",
+      prompt: `Cold brew on dark marble, golden hour. ${NO_LETTERING}`,
       // Higgsfield has no 4:5: the shot renders at 3:4 and the Adapter crops it.
       aspect_ratio: "3:4",
       negative_prompt: ["text, watermark", ...AI_LOOK_NEGATIVE_TERMS].join(", "),
@@ -204,7 +204,7 @@ describe("HiggsfieldProvider.submit", () => {
     expect(submitted.model).toBe("higgsfield-ai/dop/standard");
     expect(calls[0]!.url).toBe(`${BASE_URL}/higgsfield-ai/dop/standard`);
     expect(calls[0]!.body).toEqual({
-      prompt: "Cold brew on dark marble, golden hour",
+      prompt: `Cold brew on dark marble, golden hour. ${NO_LETTERING}`,
       aspect_ratio: "9:16",
       negative_prompt: AI_LOOK_NEGATIVE_TERMS.join(", "),
       duration: 5,
@@ -234,7 +234,7 @@ describe("HiggsfieldProvider.submit", () => {
     );
     expect(calls[0]!.body).toEqual({
       // "golden hour" is in the prompt already; the rest is appended once, in the brand's order.
-      prompt: "Cold brew on dark marble, golden hour. Style: Cinematic, grain.",
+      prompt: `Cold brew on dark marble, golden hour. Style: Cinematic, grain. ${NO_LETTERING}`,
       aspect_ratio: "9:16",
       negative_prompt: ["text, watermark, logos, plastic cups", ...AI_LOOK_NEGATIVE_TERMS].join(
         ", ",
@@ -253,7 +253,7 @@ describe("HiggsfieldProvider.submit", () => {
       }),
     );
     expect(calls[1]!.body).toEqual({
-      prompt: "Grain, cinematic, golden hour light.",
+      prompt: `Grain, cinematic, golden hour light. ${NO_LETTERING}`,
       aspect_ratio: "3:4",
       negative_prompt: AI_LOOK_NEGATIVE_TERMS.join(", "),
       seed: 42,
@@ -268,6 +268,10 @@ describe("HiggsfieldProvider.submit", () => {
     expect(negative.match(/plastic skin/gi)).toHaveLength(1);
     for (const term of AI_LOOK_NEGATIVE_TERMS)
       expect(negative.toLowerCase()).toContain(term.toLowerCase());
+
+    // The words go over the image later: every prompt says so, once.
+    await higgsfield.submit(request({ prompt: `A cup on marble. ${NO_LETTERING}` }));
+    expect((calls[1]!.body as { prompt: string }).prompt).toBe(`A cup on marble. ${NO_LETTERING}`);
   });
 
   it("asks for whole seconds of video, never past the model's longest clip", async () => {

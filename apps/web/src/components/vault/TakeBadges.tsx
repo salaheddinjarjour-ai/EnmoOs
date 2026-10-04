@@ -32,6 +32,14 @@ function markClass({ onMedia = false, size = "sm", className }: MarkProps, tone:
   );
 }
 
+const STATUS_LABEL: Readonly<Record<AssetStatus, string>> = {
+  QUEUED: "Queued",
+  RENDERING: "Rendering",
+  READY: "Ready",
+  FAILED: "Failed",
+  REJECTED: "Rejected",
+};
+
 const STATUS_TONE: Readonly<Record<AssetStatus, string>> = {
   QUEUED: "border-line text-steel",
   RENDERING: "border-line text-paper",
@@ -52,7 +60,7 @@ export function TakeStatusPill({ status, ...mark }: MarkProps & { status: AssetS
           )}
         />
       ) : null}
-      {status}
+      {STATUS_LABEL[status]}
     </span>
   );
 }

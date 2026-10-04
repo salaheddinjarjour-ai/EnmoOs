@@ -10,6 +10,7 @@ import {
   brandFontFile,
   fontsDir,
   layoutOverlay,
+  locateFontsDir,
 } from "../src";
 
 const SAMPLE = "Iftar, iced. WWW iii 0123";
@@ -30,6 +31,34 @@ describe("brand fonts", () => {
   it("resolves the committed fonts directory through the package name", () => {
     expect(path.basename(fontsDir())).toBe("fonts");
     expect(existsSync(path.join(fontsDir(), "README.md"))).toBe(true);
+  });
+
+  it("finds the fonts beside a bundle shipped without the workspace packages, or where told", () => {
+    const missing = () => {
+      throw Object.assign(new Error("Cannot find module"), { code: "MODULE_NOT_FOUND" });
+    };
+    // The Hostinger upload: /app/dist/chunk.js, fonts copied to /app/fonts.
+    expect(
+      locateFontsDir({
+        env: undefined,
+        moduleUrl: "file:///app/dist/chunk-AB12.js",
+        resolvePackageJson: missing,
+      }),
+    ).toBe(path.join("/app", "fonts"));
+    expect(
+      locateFontsDir({
+        env: " /srv/fonts ",
+        moduleUrl: "file:///app/dist/x.js",
+        resolvePackageJson: missing,
+      }),
+    ).toBe("/srv/fonts");
+    expect(
+      locateFontsDir({
+        env: "",
+        moduleUrl: "file:///app/dist/x.js",
+        resolvePackageJson: () => "/repo/packages/providers/package.json",
+      }),
+    ).toBe(path.join("/repo/packages/providers", "fonts"));
   });
 
   it("ships every brand font as a TTF with its OFL licence", () => {
