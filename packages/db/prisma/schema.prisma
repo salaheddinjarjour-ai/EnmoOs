@@ -251,6 +251,8 @@ model Client {
   /// ApprovalChain (@enmo/shared); snapshotted onto each ApprovalRequest.
   approvalChain    Json
   enabledPlatforms Platform[] @default([INSTAGRAM, FACEBOOK, TIKTOK])
+  /// ClientDiscovery (@enmo/shared): the discovery questionnaire's answers, as imported.
+  discovery        Json?
   archivedAt       DateTime?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt

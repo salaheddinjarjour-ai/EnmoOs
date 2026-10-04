@@ -22,6 +22,7 @@ import { BannedWordsEditor } from "./BannedWordsEditor";
 import { BrandVoiceForm } from "./BrandVoiceForm";
 import { chainTeamIssues } from "./chain-health";
 import { ConnectedAccounts } from "./ConnectedAccounts";
+import { DiscoveryPanel } from "./Discovery";
 import { PlatformBadges } from "./platforms";
 import { VisualStyleEditor } from "./VisualStyleEditor";
 
@@ -68,7 +69,9 @@ const sliceKey = (value: unknown) => JSON.stringify(value);
 function ClientDetail({ client }: { client: ClientDto }) {
   const router = useRouter();
   // `?tab=accounts`: where Meta's sign-in comes back to (OAuthResultNotice reads the rest).
-  const initialTab = useSearchParams().get("tab") ?? undefined;
+  // Otherwise the questionnaire when there is one, as the profile was drafted from it.
+  const initialTab =
+    useSearchParams().get("tab") ?? (client.discovery ? "discovery" : "brand-voice");
   const toast = useToast();
   const canWrite = useCan("clients.write");
   const canArchive = useCan("clients.archive");
@@ -125,6 +128,12 @@ function ClientDetail({ client }: { client: ClientDto }) {
         keepMounted
         defaultValue={initialTab}
         items={[
+          {
+            id: "discovery",
+            label: "Discovery",
+            badge: client.discovery ? count(client.discovery.answers.length) : undefined,
+            content: <DiscoveryPanel client={client} readOnlyReason={readOnlyReason} />,
+          },
           {
             id: "brand-voice",
             label: "Brand voice",

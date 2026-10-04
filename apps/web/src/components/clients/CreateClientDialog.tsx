@@ -5,8 +5,10 @@ import {
   CreateClientRequest,
   Platform,
   slugify,
+  type ClientDiscovery,
   type ClientDto,
   type CreateClientInput,
+  type DiscoveryProfile,
 } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
@@ -17,12 +19,14 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { useCreateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
+import { DiscoveryFileButton, filledFields } from "./Discovery";
 import { PlatformPicker } from "./platforms";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 
 /*
- * "New client": the essentials to start briefing. Visual style and the approval chain start from
- * the shared defaults (CreateClientRequest) and are refined on the client page.
+ * "New client": the essentials to start briefing, typed in or drafted from the client's discovery
+ * questionnaire (its CSV export). Visual style and the approval chain otherwise start from the
+ * shared defaults (CreateClientRequest) and are refined on the client page.
  */
 
 export function CreateClientDialog({
@@ -39,12 +43,25 @@ export function CreateClientDialog({
       open={open}
       onClose={onClose}
       title="New client"
-      description="Start with the name and voice. Visual style and approvers can be set on the client's page."
+      description="Import the discovery questionnaire to draft the profile, or type the essentials. Everything can be refined on the client's page."
       size="lg"
     >
       <CreateClientForm onCancel={onClose} onCreated={onCreated} />
     </Dialog>
   );
+}
+
+/** The visual style the questionnaire drafted; leaves it didn't answer keep their defaults. */
+function styleFrom(profile: DiscoveryProfile): Pick<CreateClientInput, "visualStyle"> {
+  if (!profile.keywords && !profile.imagery && !profile.avoid && !profile.typography) return {};
+  return {
+    visualStyle: {
+      ...(profile.keywords && { keywords: profile.keywords }),
+      ...(profile.imagery && { imagery: profile.imagery }),
+      ...(profile.avoid && { avoid: profile.avoid }),
+      ...(profile.typography && { typography: profile.typography }),
+    },
+  };
 }
 
 const FRIENDLY_ERRORS: Readonly<Record<string, string>> = {
@@ -65,11 +82,30 @@ function CreateClientForm({
   const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(() => [...Platform.options]);
   const [brandVoice, setBrandVoice] = useState("");
   const [bannedWords, setBannedWords] = useState<string[]>([]);
+  const [discovery, setDiscovery] = useState<ClientDiscovery | null>(null);
+  const [profile, setProfile] = useState<DiscoveryProfile | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  /** Fills what the questionnaire answered, keeping anything already typed. */
+  function importDiscovery(next: ClientDiscovery, drafted: DiscoveryProfile) {
+    setDiscovery(next);
+    setProfile(drafted);
+    if (drafted.name && !name.trim()) setName(drafted.name);
+    if (drafted.brandVoice && !brandVoice.trim()) setBrandVoice(drafted.brandVoice);
+    if (drafted.platforms) setEnabledPlatforms(drafted.platforms);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const input: CreateClientInput = { name, timezone, enabledPlatforms, brandVoice, bannedWords };
+    const input: CreateClientInput = {
+      name,
+      timezone,
+      enabledPlatforms,
+      brandVoice,
+      bannedWords,
+      discovery,
+      ...(profile && styleFrom(profile)),
+    };
     const parsed = CreateClientRequest.safeParse(input);
     if (!parsed.success) {
       const issues = fieldErrors(parsed.error);
@@ -92,6 +128,20 @@ function CreateClientForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2 rounded-lg border border-line bg-paper/[0.02] p-4">
+        <DiscoveryFileButton
+          label={
+            discovery ? "Use a different questionnaire" : "Import discovery questionnaire (CSV)"
+          }
+          onImport={importDiscovery}
+          disabled={create.isPending}
+        />
+        <p className="text-xs leading-relaxed text-steel">
+          {discovery && profile
+            ? `${discovery.answers.length} answers from ${discovery.source}. Filled in: ${filledFields(profile).join(", ") || "nothing recognised"}. All answers are kept with the client for the agents.`
+            : "From the first meeting's sheet, exported as CSV: name, voice, visual style, fonts and platforms are drafted from it."}
+        </p>
+      </div>
       <div className="grid gap-6 sm:grid-cols-2">
         <Input
           label="Name"

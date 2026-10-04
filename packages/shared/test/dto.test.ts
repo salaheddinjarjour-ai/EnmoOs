@@ -51,6 +51,7 @@ const client = {
   bannedWords: ["cheap"],
   approvalChain: DEFAULT_APPROVAL_CHAIN,
   enabledPlatforms: ["INSTAGRAM" as const, "TIKTOK" as const],
+  discovery: null,
   archivedAt: null,
   createdAt: now,
   updatedAt: now,
@@ -67,6 +68,7 @@ describe("client request schemas", () => {
       bannedWords: [],
       approvalChain: DEFAULT_APPROVAL_CHAIN,
       enabledPlatforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
+      discovery: null,
     });
     expect(Object.isFrozen(parsed.approvalChain)).toBe(false);
     expect(Object.isFrozen(parsed.visualStyle.palette)).toBe(false);

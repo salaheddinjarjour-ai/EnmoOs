@@ -1,6 +1,8 @@
 import type { Client, Post } from "@enmo/db";
 import {
+  answeredDiscovery,
   Brief,
+  ClientDiscovery,
   ManagerPlanOutput,
   VisualStyleTokens,
   type BrandContext,
@@ -32,7 +34,16 @@ export function brandContextOf(client: Client): BrandContext {
       `Client ${client.id}.visualStyle`,
     ),
     platforms: client.enabledPlatforms,
+    ...discoveryOf(client),
   };
+}
+
+/** The answered discovery questions, when the client has a questionnaire on file. */
+function discoveryOf(client: Client): Pick<BrandContext, "discovery"> {
+  if (client.discovery === null) return {};
+  const stored = parseStored(ClientDiscovery, client.discovery, `Client ${client.id}.discovery`);
+  const answered = answeredDiscovery(stored.answers);
+  return answered.length > 0 ? { discovery: answered } : {};
 }
 
 export class MissingBriefError extends Error {

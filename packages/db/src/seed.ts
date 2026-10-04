@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { hash } from "@node-rs/argon2";
 import { CreateClientRequest, Email, NewPassword, PersonName, slugify } from "@enmo/shared";
-import { createPrisma, type DbClient } from "./index";
+import { createPrisma, Prisma, type DbClient } from "./index";
 
 /*
  * Idempotent bootstrap:
@@ -74,7 +74,7 @@ export async function seedDemoClient(prisma: DbClient): Promise<SeedDemoResult> 
   const slug = DEMO_CLIENT.slug ?? slugify(DEMO_CLIENT.name);
   if (await prisma.client.findUnique({ where: { slug }, select: { id: true } })) return "exists";
   try {
-    await prisma.client.create({ data: { ...DEMO_CLIENT, slug } });
+    await prisma.client.create({ data: { ...DEMO_CLIENT, slug, discovery: Prisma.DbNull } });
   } catch (error) {
     if (isUniqueViolation(error)) return "exists";
     throw error;

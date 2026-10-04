@@ -73,5 +73,13 @@ export function renderBrandBlock(brand: BrandContext): string {
   if (style.lighting) lines.push(`- Lighting: ${style.lighting}`);
   if (style.imagery) lines.push(`- Imagery: ${style.imagery}`);
   if (style.avoid.length > 0) lines.push(`- Never show: ${style.avoid.join(", ")}`);
+  if (brand.discovery && brand.discovery.length > 0) {
+    lines.push(
+      "",
+      "## Discovery answers",
+      "What the client told the team in the discovery meeting, in their words. Where it is more specific than the sections above, follow it.",
+      ...brand.discovery.map((item) => `- ${item.question} ${item.answer}`),
+    );
+  }
   return lines.join("\n");
 }

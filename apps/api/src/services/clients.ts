@@ -3,6 +3,7 @@ import {
   ApprovalChain,
   AUDIT_ACTIONS,
   chainShortfalls,
+  ClientDiscovery,
   CLIENT_SLUG_MAX_LENGTH,
   describeShortfall,
   type ClientDto,
@@ -19,6 +20,7 @@ import type { Deps } from "../deps";
 import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { EventBatch } from "../orchestrator/events";
+import { jsonOrDbNull } from "../orchestrator/messages";
 import { cancelScheduledWhere } from "../orchestrator/publishing";
 import { recordAudit } from "./audit";
 
@@ -75,10 +77,18 @@ export function toClientDto(row: Client): ClientDto {
     bannedWords: row.bannedWords,
     approvalChain: parseStored(ApprovalChain, row.approvalChain, `Client ${row.id}.approvalChain`),
     enabledPlatforms: row.enabledPlatforms,
+    discovery: storedDiscovery(row),
     archivedAt: row.archivedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** The client's discovery answers, or null before any were imported. */
+export function storedDiscovery(row: Pick<Client, "id" | "discovery">): ClientDiscovery | null {
+  return row.discovery === null
+    ? null
+    : parseStored(ClientDiscovery, row.discovery, `Client ${row.id}.discovery`);
 }
 
 // ── Pure helpers ────────────────────────────────────────────────────────────
@@ -145,7 +155,7 @@ export async function createClient(
   actor: Actor,
 ): Promise<ClientDto> {
   await assertChainCompletable(db, input.approvalChain);
-  const { slug: requestedSlug, bannedWords, ...fields } = input;
+  const { slug: requestedSlug, bannedWords, discovery, ...fields } = input;
 
   // A concurrent create can take the slug between the lookup and the insert; look again.
   for (let attempt = 1; ; attempt++) {
@@ -153,7 +163,12 @@ export async function createClient(
     try {
       return await db.$transaction(async (tx) => {
         const row = await tx.client.create({
-          data: { ...fields, slug, bannedWords: normalizeBannedWords(bannedWords) },
+          data: {
+            ...fields,
+            slug,
+            bannedWords: normalizeBannedWords(bannedWords),
+            discovery: jsonOrDbNull(discovery),
+          },
         });
         await auditChange(tx, actor, AUDIT_ACTIONS.clientCreate, clientEntity(row.id), {
           name: row.name,
@@ -176,10 +191,11 @@ export async function updateClient(
   patch: UpdateClientRequest,
   actor: Actor,
 ): Promise<ClientDto> {
-  const { bannedWords, ...fields } = patch;
+  const { bannedWords, discovery, ...fields } = patch;
   const data: Prisma.ClientUpdateInput = {
     ...fields,
     ...(bannedWords && { bannedWords: normalizeBannedWords(bannedWords) }),
+    ...(discovery !== undefined && { discovery: jsonOrDbNull(discovery) }),
   };
   try {
     return await db.$transaction(async (tx) => {

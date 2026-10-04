@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApprovalChain, defaultApprovalChain } from "../approval-chain";
+import { ClientDiscovery } from "../discovery";
 import { Platform } from "../enums";
 import { hasUniqueItems } from "../internal";
 import { VisualStyleTokens, defaultVisualStyle } from "../visual-style";
@@ -92,6 +93,8 @@ export const ClientDto = z.object({
   bannedWords: z.array(z.string()),
   approvalChain: ApprovalChain,
   enabledPlatforms: z.array(Platform),
+  /** The discovery questionnaire's answers, as imported; null until one is. */
+  discovery: ClientDiscovery.nullable(),
   archivedAt: IsoDateTime.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -129,6 +132,7 @@ export const CreateClientRequest = z.object({
   bannedWords: BannedWords.default(() => []),
   approvalChain: ApprovalChain.default(defaultApprovalChain),
   enabledPlatforms: EnabledPlatforms.default(() => [...Platform.options]),
+  discovery: ClientDiscovery.nullable().default(null),
 });
 export type CreateClientRequest = z.infer<typeof CreateClientRequest>;
 export type CreateClientInput = z.input<typeof CreateClientRequest>;
@@ -146,6 +150,7 @@ export const UpdateClientRequest = z
     visualStyle: VisualStyleTokens,
     bannedWords: BannedWords,
     enabledPlatforms: EnabledPlatforms,
+    discovery: ClientDiscovery.nullable(),
   })
   .partial()
   .refine((body) => Object.values(body).some((value) => value !== undefined), {

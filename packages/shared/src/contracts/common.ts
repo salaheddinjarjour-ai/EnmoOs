@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Platform, PostType } from "../enums";
+import { DiscoveryAnswer } from "../discovery";
 import { VisualStyleTokens } from "../visual-style";
 import { IsoDate } from "../dto/common";
 
@@ -35,6 +36,8 @@ export const BrandContext = z.object({
   visualStyle: VisualStyleTokens,
   /** The client's enabled platforms. */
   platforms: z.array(Platform),
+  /** The answered questions from the client's discovery questionnaire, if one was imported. */
+  discovery: z.array(DiscoveryAnswer).optional(),
 });
 export type BrandContext = z.infer<typeof BrandContext>;
 

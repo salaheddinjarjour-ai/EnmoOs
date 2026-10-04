@@ -1,0 +1,184 @@
+"use client";
+
+import {
+  ClientDiscovery,
+  DiscoveryCsvError,
+  isBlankAnswer,
+  parseDiscoveryCsv,
+  profileFromDiscovery,
+  type ClientDto,
+  type DiscoveryAnswer,
+  type DiscoveryProfile,
+} from "@enmo/shared";
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/Field";
+import { formatDate } from "@/components/ui/time";
+import { useToast } from "@/components/ui/Toast";
+import { useUpdateClient } from "@/hooks/useClients";
+import { errorMessage } from "@/lib/api";
+
+/*
+ * The client's discovery questionnaire: the team fills it in the first meeting and exports the
+ * sheet as CSV. Importing it keeps every answer on the client (the agents read them) and, for a
+ * new client, drafts its profile from them.
+ */
+
+/** Reads a questionnaire CSV the user picks. */
+export function DiscoveryFileButton({
+  label,
+  onImport,
+  disabled = false,
+}: {
+  label: string;
+  onImport: (discovery: ClientDiscovery, profile: DiscoveryProfile) => void;
+  disabled?: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function read(file: File) {
+    try {
+      const answers = parseDiscoveryCsv(await file.text());
+      const discovery = ClientDiscovery.parse({
+        source: file.name.slice(0, 200),
+        importedAt: new Date().toISOString(),
+        answers,
+      });
+      setError(null);
+      onImport(discovery, profileFromDiscovery(answers));
+    } catch (cause) {
+      setError(
+        cause instanceof DiscoveryCsvError
+          ? cause.message
+          : "That file couldn't be read as a questionnaire. Export the sheet as CSV and try again.",
+      );
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <input
+        ref={input}
+        type="file"
+        accept=".csv,text/csv"
+        aria-label={label}
+        className="sr-only"
+        disabled={disabled}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void read(file);
+        }}
+      />
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+      >
+        {label}
+      </Button>
+      {error ? <FormAlert>{error}</FormAlert> : null}
+    </div>
+  );
+}
+
+/** The fields profileFromDiscovery filled, in words, for the import note. */
+export function filledFields(profile: DiscoveryProfile): string[] {
+  const fields: string[] = [];
+  if (profile.name) fields.push("name");
+  if (profile.brandVoice) fields.push("brand voice");
+  if (profile.keywords || profile.imagery || profile.avoid) fields.push("visual style");
+  if (profile.typography) fields.push("fonts");
+  if (profile.platforms) fields.push("platforms");
+  return fields;
+}
+
+/** The answers grouped under their sections, in questionnaire order. */
+function bySection(answers: readonly DiscoveryAnswer[]): Array<[string, DiscoveryAnswer[]]> {
+  const groups = new Map<string, DiscoveryAnswer[]>();
+  for (const answer of answers) {
+    const list = groups.get(answer.section) ?? [];
+    list.push(answer);
+    groups.set(answer.section, list);
+  }
+  return [...groups.entries()];
+}
+
+/** The client page's Discovery tab: the answers as given, and a way to replace them. */
+export function DiscoveryPanel({
+  client,
+  readOnlyReason,
+}: {
+  client: ClientDto;
+  readOnlyReason: string | null;
+}) {
+  const update = useUpdateClient(client.id);
+  const toast = useToast();
+  const discovery = client.discovery;
+
+  const replace = (next: ClientDiscovery) =>
+    update.mutate(
+      { discovery: next },
+      {
+        onSuccess: () =>
+          toast.success(
+            "Discovery answers saved",
+            `${next.answers.length} answers from ${next.source}.`,
+          ),
+      },
+    );
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-2xl text-sm leading-relaxed text-steel">
+          {discovery
+            ? `${discovery.answers.length} answers from ${discovery.source}, imported ${formatDate(discovery.importedAt)}. Every agent reads the answered ones before it plans, writes or designs.`
+            : "No questionnaire yet. Import the discovery sheet (exported as CSV) so the agents work from the client's own answers."}
+        </p>
+        {readOnlyReason ? (
+          <span className="text-xs text-steel">{readOnlyReason}</span>
+        ) : (
+          <DiscoveryFileButton
+            label={discovery ? "Replace with a new CSV" : "Import questionnaire (CSV)"}
+            disabled={update.isPending}
+            onImport={(next) => replace(next)}
+          />
+        )}
+      </div>
+      {update.isError ? <FormAlert>{errorMessage(update.error)}</FormAlert> : null}
+      {discovery
+        ? bySection(discovery.answers).map(([section, answers]) => (
+            <section key={section || "general"} className="flex flex-col gap-4">
+              {section ? (
+                <h3 className="font-display text-lg font-medium text-paper">{section}</h3>
+              ) : null}
+              <dl className="flex flex-col divide-y divide-line rounded-xl border border-line bg-panel/60">
+                {answers.map((item, index) => (
+                  <div
+                    key={index}
+                    className="grid gap-1 px-5 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
+                  >
+                    <dt className="text-sm text-steel">{item.question}</dt>
+                    <dd
+                      dir="auto"
+                      className={
+                        isBlankAnswer(item.answer)
+                          ? "text-sm text-steel/70 italic"
+                          : "text-sm whitespace-pre-line text-paper"
+                      }
+                    >
+                      {isBlankAnswer(item.answer) ? "No answer" : item.answer}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))
+        : null}
+    </div>
+  );
+}
