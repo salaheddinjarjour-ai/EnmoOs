@@ -42,9 +42,7 @@ export function PostCardsMessage({
       ) : null}
       {moved.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
-            Revised further down
-          </p>
+          <p className="text-xs text-steel font-medium">Revised further down</p>
           <ul aria-label="Revised posts" className="flex flex-wrap gap-2">
             {moved.map((postId) => {
               const post = posts?.get(postId);

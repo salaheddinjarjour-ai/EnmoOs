@@ -33,7 +33,7 @@ export function Badge({
     <span
       title={title}
       className={cx(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] leading-none tracking-[0.08em] uppercase",
+        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs leading-none font-medium",
         TONES[tone],
         className,
       )}

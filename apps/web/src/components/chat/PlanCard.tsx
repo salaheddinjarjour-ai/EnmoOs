@@ -106,9 +106,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
 
       {graph.changeRequest !== null ? (
         <blockquote className="border-l border-paper/20 pl-3 text-sm text-steel">
-          <span className="mb-1 block font-mono text-[10px] tracking-[0.16em] uppercase">
-            You asked
-          </span>
+          <span className="mb-1 block text-xs font-medium">You asked</span>
           <span className="whitespace-pre-wrap text-paper/80">{graph.changeRequest}</span>
         </blockquote>
       ) : null}
@@ -118,7 +116,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       </p>
 
       <div className="flex flex-col gap-2">
-        <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">
+        <h4 className="text-xs text-steel font-medium">
           {graph.posts.length} planned {graph.posts.length === 1 ? "post" : "posts"}
         </h4>
         <ol
@@ -154,7 +152,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         <PlanActions graph={graph} approve={approve} requestChanges={requestChanges} />
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
-        <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
+        <p className="text-xs text-steel font-medium">
           Approved by {graph.approvedBy.name}
           {graph.approvedAt ? ` · ${formatDateTime(graph.approvedAt)}` : ""}
         </p>
@@ -171,7 +169,7 @@ function EstimatePanel({ graph, live }: { graph: TaskGraphDto; live: boolean }) 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-line bg-void/50 px-4 py-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">Estimate</h4>
+        <h4 className="text-xs text-steel font-medium">Estimate</h4>
         <p className="font-mono text-xs text-paper tabular-nums">
           {estimate.calls} calls · {formatTokens(estimate.inputTokens)} in ·{" "}
           {formatTokens(estimate.outputTokens)} out · {USD.format(estimate.usd)}
@@ -241,7 +239,7 @@ function PlanActions({
   function approvePlan() {
     approve.mutate(graph.id, {
       onSuccess: () =>
-        toast.success("Plan approved", "The Arsenal is on it. Progress shows here live."),
+        toast.success("Plan approved", "Work has started. Progress shows here as it happens."),
     });
   }
 

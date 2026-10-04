@@ -39,7 +39,7 @@ export function BudgetMeter() {
       title={title}
       className="hidden items-center gap-2.5 sm:flex"
     >
-      <span className="font-mono text-[10px] tracking-[0.16em] text-steel uppercase">Tokens</span>
+      <span className="text-xs text-steel font-medium">Tokens</span>
       <span className="flex h-1 w-20 overflow-hidden rounded-full bg-paper/[0.08]">
         <span
           className={cx(
@@ -58,9 +58,7 @@ export function BudgetMeter() {
         {formatTokens(used)}/{formatTokens(cap)}
       </span>
       {blockedTasks > 0 ? (
-        <span className="font-mono text-[10px] tracking-[0.12em] text-amber-200 uppercase">
-          {blockedTasks} waiting
-        </span>
+        <span className="text-xs text-amber-200 font-medium">{blockedTasks} waiting</span>
       ) : null}
     </div>
   );

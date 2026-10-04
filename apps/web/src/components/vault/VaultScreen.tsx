@@ -69,9 +69,8 @@ export function VaultScreen() {
   return (
     <>
       <PageHeader
-        eyebrow="The Vault"
-        title="Every take, versioned."
-        description="Every render the Visual Director makes lands here with its whole lineage. Search by prompt, campaign, scene or shot; regenerate any take and the Visual Director gets its original context back."
+        title="The Vault"
+        description="All images and videos made for your clients, with the prompt behind each one and its earlier versions. Search by prompt, campaign, scene or shot."
       />
 
       <VaultFilters
@@ -96,17 +95,12 @@ export function VaultScreen() {
         </div>
       ) : assets.length === 0 && !filtered ? (
         <EmptyState
-          eyebrow="The Vault"
-          title={
-            <>
-              The Vault is empty. <span className="text-steel">Every render lands here.</span>
-            </>
-          }
-          description="Approve a plan and the Visual Director's takes arrive as they render: every version of every shot, with the prompt that made it."
+          title="Nothing here yet."
+          description="Images and videos appear here as they render, after you approve a campaign plan."
           action={
             canBrief ? (
               <ButtonLink href="/brief" variant="primary" size="lg">
-                Give the Arsenal a brief
+                Start a brief
               </ButtonLink>
             ) : null
           }
@@ -134,7 +128,7 @@ export function VaultScreen() {
           aria-busy={settling || undefined}
           className={cx("transition-opacity duration-200 ease-enmo", settling && "opacity-60")}
         >
-          <p className="mb-4 font-mono text-[11px] tracking-[0.16em] text-steel/80 uppercase">
+          <p className="mb-4 text-xs text-steel/80 font-medium">
             {assets.length}
             {list.hasNextPage ? "+" : ""} {assets.length === 1 ? unit[0] : unit[1]}
             {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}

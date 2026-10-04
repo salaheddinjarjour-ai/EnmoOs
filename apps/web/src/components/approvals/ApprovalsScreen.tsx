@@ -101,9 +101,8 @@ export function ApprovalsScreen() {
   return (
     <>
       <PageHeader
-        eyebrow="Approvals"
-        title="Nothing speaks for a brand unapproved."
-        description="Everything waiting on a human, across all clients, newest first. Approve from the thumbnails one by one, or select the posts waiting on you and approve them in one logged batch."
+        title="Approvals"
+        description="Posts waiting for sign-off, across all clients, newest first. Approve them one at a time, or select several and approve them together."
       />
 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -138,18 +137,12 @@ export function ApprovalsScreen() {
         </div>
       ) : requests.length === 0 && !hasFilters(filters) ? (
         <EmptyState
-          eyebrow="Approvals"
-          title={
-            <>
-              Nothing is waiting on a human.{" "}
-              <span className="text-steel">Every post has had its say.</span>
-            </>
-          }
-          description="Posts that pass Manager QA land here with their preview, caption and platforms, from every client, newest first."
+          title="Nothing to approve."
+          description="Posts appear here with their preview and caption once the Manager has checked them."
           action={
             canBrief ? (
               <ButtonLink href="/brief" variant="primary" size="lg">
-                Give the Arsenal a brief
+                Start a brief
               </ButtonLink>
             ) : null
           }
@@ -163,7 +156,7 @@ export function ApprovalsScreen() {
         </div>
       ) : (
         <>
-          <p className="mb-4 font-mono text-[11px] tracking-[0.16em] text-steel/80 uppercase">
+          <p className="mb-4 text-xs text-steel/80 font-medium">
             {requests.length} waiting · {waitingOnMe} on you
           </p>
           <ul aria-label="Waiting for approval" className={GRID_CLASS}>

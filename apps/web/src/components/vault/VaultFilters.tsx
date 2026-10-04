@@ -108,7 +108,7 @@ export function VaultFilters({
           title="The Adapter's platform frames (4:5, 1:1, 9:16) instead of the takes"
           onClick={() => onChange({ ...filters, variants: !filters.variants })}
           className={cx(
-            "mb-1 inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-mono text-[11px] tracking-[0.08em] uppercase transition duration-200 ease-enmo",
+            "mb-1 inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition duration-200 ease-enmo font-medium",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper/60",
             filters.variants
               ? "border-paper/40 bg-paper/[0.08] text-paper"

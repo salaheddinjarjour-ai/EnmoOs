@@ -28,11 +28,11 @@ const LIVE = capabilities({
 describe("modeChips", () => {
   it("puts the simulated modes first, then what falls short", () => {
     expect(modeChips(capabilities()).map((chip) => [chip.kind, chip.label])).toEqual([
-      ["simulated", "Mock LLM"],
-      ["simulated", "Mock visuals"],
-      ["simulated", "Dry-run"],
+      ["simulated", "Test agents"],
+      ["simulated", "Placeholder images"],
+      ["simulated", "Dry run"],
       ["limited", "First clip only"],
-      ["limited", "TikTok SELF_ONLY"],
+      ["limited", "TikTok private"],
     ]);
   });
 

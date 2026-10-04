@@ -44,11 +44,7 @@ export function EmptyState({
         className="pointer-events-none absolute inset-x-12 bottom-0 -z-10 h-px bg-linear-to-r from-transparent via-paper/15 to-transparent"
       />
       {visual ? <div className="mb-10">{visual}</div> : null}
-      {eyebrow ? (
-        <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.24em] text-steel">
-          {eyebrow}
-        </p>
-      ) : null}
+      {eyebrow ? <p className="mb-4 text-xs text-steel font-medium">{eyebrow}</p> : null}
       <Heading className="max-w-2xl font-display text-3xl font-medium tracking-tight text-balance text-paper sm:text-4xl">
         {title}
       </Heading>

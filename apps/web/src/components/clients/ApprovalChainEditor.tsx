@@ -233,7 +233,7 @@ export function ApprovalChainEditor({
 
 function ChainSummary({ steps }: { steps: readonly DraftStep[] }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] uppercase tracking-[0.14em] text-steel">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel font-medium">
       <span className="text-paper/60">Draft</span>
       {steps.map((step) => (
         <span key={step.key} className="flex items-center gap-2">
@@ -308,9 +308,7 @@ function StepCard({
           <span className="flex size-7 items-center justify-center rounded-full border border-line font-mono text-[11px] text-paper">
             {number}
           </span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-steel">
-            Step {number}
-          </span>
+          <span className="text-xs text-steel font-medium">Step {number}</span>
         </h3>
         {readOnly ? null : (
           <div className="flex items-center gap-1">
@@ -476,7 +474,7 @@ function EligibleApprovers({ step, team }: { step: ApprovalStep; team: readonly 
   return (
     <p
       className={cx(
-        "font-mono text-[11px] tracking-[0.08em] uppercase",
+        "text-xs font-medium",
         eligible.length < step.minApprovals ? "text-red-300" : "text-steel",
       )}
     >

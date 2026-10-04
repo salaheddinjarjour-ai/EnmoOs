@@ -217,7 +217,7 @@ function ThreadHeader({ campaign, working }: { campaign: CampaignDto; working: b
     <header className="mb-10 flex flex-col gap-3">
       <Link
         href="/brief"
-        className="w-fit font-mono text-[11px] tracking-[0.24em] text-steel uppercase transition-colors duration-200 hover:text-paper"
+        className="w-fit text-xs text-steel transition-colors duration-200 hover:text-paper font-medium"
       >
         ← The Brief
       </Link>

@@ -190,7 +190,7 @@ function TakeView({
           {current || take.status === "REJECTED" ? (
             <span
               className={cx(
-                "pointer-events-none absolute top-3 left-3 inline-flex h-6 items-center rounded-full px-2.5 font-mono text-[10px] tracking-[0.14em] uppercase",
+                "pointer-events-none absolute top-3 left-3 inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium",
                 current ? "bg-paper/90 text-void" : "border border-line bg-void/75 text-steel",
               )}
             >
@@ -259,9 +259,7 @@ function Panel({
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="truncate font-mono text-[11px] tracking-[0.2em] text-steel uppercase">
-            {eyebrow || "The Vault"}
-          </p>
+          <p className="truncate text-xs text-steel font-medium">{eyebrow || "The Vault"}</p>
           <h2
             id={titleId}
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"

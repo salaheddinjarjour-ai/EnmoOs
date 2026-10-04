@@ -126,7 +126,7 @@ export function MonthGrid({
                 <th
                   key={weekday}
                   scope="col"
-                  className="pb-1 text-left font-mono text-[11px] font-normal tracking-[0.16em] text-steel uppercase"
+                  className="pb-1 text-left text-xs font-normal text-steel"
                 >
                   {weekday}
                 </th>
@@ -223,10 +223,7 @@ function DayCell({
             {isToday ? ", today" : ""}
           </span>
           {isToday ? (
-            <span
-              aria-hidden
-              className="font-mono text-[9px] tracking-[0.16em] text-paper/70 uppercase"
-            >
+            <span aria-hidden className="text-xs text-paper/70 font-medium">
               Today
             </span>
           ) : null}

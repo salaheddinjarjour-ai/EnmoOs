@@ -175,10 +175,7 @@ function TextPreview({
         )}
       >
         {size === "full" ? (
-          <span
-            aria-hidden
-            className="font-mono text-[10px] tracking-[0.14em] text-steel uppercase"
-          >
+          <span aria-hidden className="text-xs text-steel font-medium">
             Drafting…
           </span>
         ) : null}
@@ -222,7 +219,7 @@ function TextPreview({
       {size === "compact" ? null : (
         <p
           aria-hidden
-          className="mt-2 flex items-center justify-between gap-2 font-mono text-[9px] tracking-[0.12em] text-steel/80 uppercase"
+          className="mt-2 flex items-center justify-between gap-2 text-xs text-steel/80 font-medium"
         >
           <span>{post.ref}</span>
           <span className="truncate">{text.meta}</span>

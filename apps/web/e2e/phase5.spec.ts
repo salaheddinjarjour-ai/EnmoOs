@@ -177,7 +177,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await dialog.getByLabel("Name").fill(CLIENT);
   await dialog.getByLabel("Brand voice").fill("Warm, golden and unhurried, like the first bake.");
   await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
 
@@ -378,17 +378,17 @@ test("the top bar names the visual provider, the video assembler and TikTok's au
     await page.goto("/command");
     const simulated = page.getByRole("list", { name: "Simulated modes" });
     await expect(simulated).toBeVisible();
-    for (const label of ["Mock LLM", "Mock visuals", "Dry-run"]) {
+    for (const label of ["Test agents", "Placeholder images", "Dry run"]) {
       await expect(simulated.getByText(label, { exact: true })).toBeVisible();
     }
-    const limits = page.getByRole("list", { name: "Capabilities" });
+    const limits = page.getByRole("list", { name: "Limits" });
     await expect(limits.getByText("First clip only", { exact: true })).toBeVisible();
-    await expect(limits.getByText("TikTok SELF_ONLY", { exact: true })).toBeVisible();
+    await expect(limits.getByText("TikTok private", { exact: true })).toBeVisible();
 
     // Less room: the first three chips stay, the rest fold into "+2".
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(limits.getByText("First clip only", { exact: true })).toBeHidden();
-    await expect(page.getByText("More modes: First clip only, TikTok SELF_ONLY")).toBeAttached();
+    await expect(page.getByText("More modes: First clip only, TikTok private")).toBeAttached();
     await expect(page.getByText("+2", { exact: true })).toBeVisible();
 
     // A phone: one badge, which still names every mode.
@@ -398,7 +398,7 @@ test("the top bar names the visual provider, the video assembler and TikTok's au
     await expect(page.getByText("Simulated", { exact: true })).toBeVisible();
     await expect(
       page.getByText(
-        "Simulated modes: Mock LLM, Mock visuals, Dry-run, First clip only, TikTok SELF_ONLY",
+        "Simulated modes: Test agents, Placeholder images, Dry run, First clip only, TikTok private",
       ),
     ).toBeAttached();
   } finally {

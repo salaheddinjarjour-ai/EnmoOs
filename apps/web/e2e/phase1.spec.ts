@@ -4,7 +4,7 @@ import { addChips, openClientTab, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 1 exit (DESIGN "Phase 1 — Foundation"): log in, create a client, see the dashboard.
- * The seeded admin signs in, sees the idle Arsenal, creates "Qahwa Co" with banned words, finds
+ * The seeded admin signs in, sees the empty Command Center, creates "Qahwa Co" with banned words, finds
  * it on the roster and works through its settings tabs; an invited Editor joins through the
  * one-time link and gets no admin controls. The admin then revokes her mid-session (her open tab
  * is sent to sign in), restores and promotes her, and she names herself on Qahwa Co's approval
@@ -46,7 +46,7 @@ async function expectReadOnly(panel: Locator, notice: string): Promise<void> {
 
 const CLIENT = "Qahwa Co";
 const CLIENT_LINK = new RegExp(CLIENT);
-const IDLE = "The Arsenal is idle. Give it a brief.";
+const NO_CAMPAIGNS = "No campaigns yet.";
 const VIEW_ONLY = "View only · Managers and Admins edit client settings";
 const EDITOR = {
   name: "Layla Haddad",
@@ -54,7 +54,7 @@ const EDITOR = {
   password: "cardamom-and-saffron-42",
 };
 
-test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ page }) => {
+test("the admin signs in, is asked for a first client and creates Qahwa Co", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -70,15 +70,18 @@ test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ 
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/command$/);
 
-  // The Command Center shell and its cinematic empty state, with one green CTA.
-  await expect(page.getByRole("heading", { name: IDLE })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Start a brief" })).toHaveAttribute("href", "/brief");
+  // The Command Center shell: with no client yet, its one green action is adding one.
+  await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add a client" })).toHaveAttribute(
+    "href",
+    "/clients",
+  );
   await expect(primaryNav(page).getByRole("link", { name: "Admin" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Simulated modes" })).toContainText("Dry-run");
+  await expect(page.getByRole("list", { name: "Simulated modes" })).toContainText("Dry run");
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
   await expect(page).toHaveURL(/\/clients$/);
-  await expect(page.getByRole("heading", { name: "No brands on the roster yet." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
 
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
@@ -92,7 +95,7 @@ test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ 
   await dialog.getByRole("button", { name: "Create client" }).click();
 
   await expect(dialog).toBeHidden();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
   const card = page.getByRole("link", { name: CLIENT_LINK });
   await expect(card).toBeVisible();
   await expect(card).toContainText("/qahwa-co");
@@ -101,7 +104,9 @@ test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ 
   await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
   await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
   const clientPanel = page.getByRole("tabpanel", { name: CLIENT });
-  await expect(clientPanel.getByRole("heading", { name: IDLE })).toBeVisible();
+  await expect(
+    clientPanel.getByRole("heading", { name: `No campaigns for ${CLIENT} yet.` }),
+  ).toBeVisible();
   await expect(clientPanel.getByRole("link", { name: "Start a brief" })).toHaveAttribute(
     "href",
     /\/brief\?clientId=/,
@@ -231,7 +236,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
   await signIn(page, E2E_ADMIN);
   await primaryNav(page).getByRole("link", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
-  await expect(page.getByRole("heading", { name: "The team." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Invite teammate" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite a teammate" });
@@ -256,7 +261,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await editor.getByRole("button", { name: "Join ENMO OS" }).click();
 
     await expect(editor).toHaveURL(/\/command$/);
-    await expect(editor.getByRole("heading", { name: IDLE })).toBeVisible();
+    await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
     const nav = primaryNav(editor);
     await expect(nav.getByRole("link", { name: "Clients" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Admin" })).toHaveCount(0);
@@ -375,7 +380,7 @@ test("a teammate revoked mid-session is sent to sign in; restored and promoted, 
     await admin.reload();
     const stalled = admin.getByRole("region", { name: "Approval chains the team can't complete" });
     // The notice mounts with the page header and says when it has checked the fresh chains.
-    await expect(admin.getByRole("heading", { name: "The team." })).toBeVisible();
+    await expect(admin.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
     await expect(admin.getByText("Checking approval chains")).toHaveCount(0);
     await expect(members).toContainText(EDITOR.name);
     await expect(stalled).toHaveCount(0);
@@ -421,7 +426,7 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(EDITOR.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/command$/);
-  await expect(page.getByRole("heading", { name: IDLE })).toBeVisible();
+  await expect(page.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
 
   // Already signed in, /login forwards straight to `next`: hostile values land on the dashboard.
   for (const next of [

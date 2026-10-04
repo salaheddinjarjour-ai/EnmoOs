@@ -267,7 +267,7 @@ function Shimmer({ label }: { label: string | null }) {
     <div role="img" aria-label={label} className="shimmer absolute inset-0">
       <span
         aria-hidden
-        className="absolute inset-x-0 bottom-3 text-center font-mono text-[10px] tracking-[0.16em] text-steel uppercase"
+        className="absolute inset-x-0 bottom-3 text-center text-xs text-steel font-medium"
       >
         Cutting…
       </span>
@@ -297,10 +297,7 @@ function FrameImage({
         aria-label={labelled ? `${alt}, not cut` : undefined}
         className="absolute inset-0 grid place-items-center p-2 text-center"
       >
-        <span
-          aria-hidden
-          className="font-mono text-[10px] tracking-[0.14em] text-steel/80 uppercase"
-        >
+        <span aria-hidden className="text-xs text-steel/80 font-medium">
           {frame.status === "FAILED" ? "Cut failed" : "No cut"}
         </span>
       </div>
@@ -456,7 +453,7 @@ function StageChip({
     <span
       title={title}
       className={cx(
-        "inline-flex h-5 items-center rounded-full border border-paper/15 bg-void/75 px-2 font-mono text-[9px] tracking-[0.12em] whitespace-nowrap text-paper/90 uppercase backdrop-blur-sm",
+        "inline-flex h-5 items-center rounded-full border border-paper/15 bg-void/75 px-2 text-xs whitespace-nowrap text-paper/90 backdrop-blur-sm font-medium",
         className,
       )}
     >

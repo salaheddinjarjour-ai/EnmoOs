@@ -1,8 +1,7 @@
 "use client";
 
-import { AGENT_LABEL, AgentName, type CampaignDto } from "@enmo/shared";
+import type { CampaignDto } from "@enmo/shared";
 import Link from "next/link";
-import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -18,8 +17,8 @@ import { NewBriefForm } from "./NewBriefForm";
 
 /*
  * The Brief (MASTER_PLAN §03): one thread per campaign. A composer to start a new one, and every
- * campaign grouped by client with where it stands. With no campaigns yet, the idle Arsenal holds
- * the composer: one line, one green action.
+ * campaign grouped by client with where it stands. With no campaigns yet, an empty state holds
+ * the composer.
  */
 
 const UNASSIGNED = "unassigned";
@@ -61,9 +60,8 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="The Brief"
-        title="Where you run the agency."
-        description="One thread per campaign. Brief the Manager in plain words: it asks one question at most, plans for your approval, and nothing is generated until you say so."
+        title="The Brief"
+        description="One thread per campaign. Tell the Manager what the client needs; it may ask one question, then plans the campaign for your approval."
       />
       {loading ? (
         <LoadingRegion label="Loading campaigns">
@@ -87,26 +85,8 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
         </div>
       ) : empty ? (
         <EmptyState
-          eyebrow="The Arsenal"
-          title={
-            <>
-              The Arsenal is idle. <span className="text-steel">Give it a brief.</span>
-            </>
-          }
-          description="Say what the client needs, as you would to a colleague. The Manager handles the rest."
-          visual={
-            <ul
-              aria-label="The Arsenal, standing by"
-              className="flex flex-wrap justify-center gap-3"
-            >
-              {AgentName.options.map((agent) => (
-                <li key={agent}>
-                  <AgentAvatar agent={agent} />
-                  <span className="sr-only">{AGENT_LABEL[agent]}</span>
-                </li>
-              ))}
-            </ul>
-          }
+          title="No campaigns yet."
+          description="Write the brief as you would to a colleague: the client, what to make, where and when."
           action={
             canBrief ? (
               <NewBriefForm
@@ -172,7 +152,7 @@ function CampaignRow({ campaign }: { campaign: CampaignDto }) {
     >
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-[15px] text-paper">{campaign.name}</span>
-        <span className="font-mono text-[11px] tracking-[0.1em] text-steel uppercase">
+        <span className="text-xs text-steel font-medium">
           {campaign.brief ? `${campaign.brief.postCount} posts` : "Briefing"}
           {plan ? ` · plan v${plan.version} ${plan.status.toLowerCase()}` : ""}
           {" · "}

@@ -28,7 +28,7 @@ export function Th({ children, className }: { children?: ReactNode; className?: 
     <th
       scope="col"
       className={cx(
-        "border-b border-line px-4 py-3 text-left font-mono text-[10px] font-normal uppercase tracking-[0.16em] text-steel",
+        "border-b border-line px-4 py-3 text-left text-xs font-normal text-steel",
         className,
       )}
     >

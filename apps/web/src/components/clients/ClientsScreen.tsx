@@ -43,9 +43,8 @@ export function ClientsScreen() {
       {/* An OAuth sign-in that lost track of its client comes back here with its error. */}
       <OAuthResultNotice />
       <PageHeader
-        eyebrow="Clients"
-        title="Every client, one brain."
-        description="Brand voice, visual style, banned words, connected accounts and the approval chain, per client. The Arsenal switches context as fast as you switch tabs."
+        title="Clients"
+        description="Each client's discovery answers, brand voice, visual style, words to avoid, accounts and approvers."
         actions={
           canWrite && !rosterEmpty ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -87,7 +86,6 @@ export function ClientsScreen() {
         </div>
       ) : clients.data.length === 0 && archivedCount ? (
         <EmptyState
-          eyebrow="Clients"
           title="No active clients."
           description={`${archivedCount === 1 ? "1 archived client is" : `${archivedCount} archived clients are`} hidden. Archived clients stay readable but can't be changed.`}
           action={
@@ -105,11 +103,10 @@ export function ClientsScreen() {
         />
       ) : clients.data.length === 0 ? (
         <EmptyState
-          eyebrow="Clients"
-          title="No brands on the roster yet."
+          title="No clients yet."
           description={
             canWrite
-              ? "Add the first client: its voice, its look, the words it never uses and who signs off."
+              ? "Add a client with the answers from its discovery questionnaire: voice, look, words to avoid and approvers."
               : "An admin or manager adds clients. They'll appear here as soon as they do."
           }
           action={
@@ -135,7 +132,7 @@ export function ClientsScreen() {
       )}
 
       {clients.data && clients.data.length > 0 ? (
-        <p className="mt-8 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-steel/70">
+        <p className="mt-8 flex items-center gap-2 text-xs text-steel/70 font-medium">
           <Badge tone="muted">{clients.data.length}</Badge>
           {clients.data.length === 1 ? "client" : "clients"}
           {showArchived ? " including archived" : ""}
@@ -149,7 +146,7 @@ export function ClientsScreen() {
           onCreated={(client) => {
             setCreating(false);
             toast.success(
-              `${client.name} is on the roster`,
+              `${client.name} added`,
               "Refine its voice, look and approval chain on the client page.",
             );
           }}

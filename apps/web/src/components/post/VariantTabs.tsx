@@ -125,7 +125,7 @@ function VariantPanel({
       <VariantPreview tab={tab} post={post} visualStyle={visualStyle} clientName={clientName} />
       {tab.format ? (
         <div className="flex min-w-[15rem] flex-1 flex-col gap-5">
-          <p className="font-mono text-[11px] tracking-[0.08em] text-steel uppercase">
+          <p className="text-xs text-steel font-medium">
             {formatFacts(tab.format, tab.kind, frames.length)}
             {frames.length === 0 ? " · not cut yet" : ""}
           </p>
@@ -210,7 +210,7 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
   return (
     <section aria-label={`${PLATFORM_LABEL[tab.platform]} caption`} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">Caption</h4>
+        <h4 className="text-xs text-steel font-medium">Caption</h4>
         <p
           title={`What ${PLATFORM_LABEL[tab.platform]} gets: the caption with its hashtags`}
           className="font-mono text-[11px] text-steel tabular-nums"
@@ -244,9 +244,7 @@ function SceneStrip({ tab }: { tab: VariantTab }) {
   const pixels = pixelsOf(tab.format);
   return (
     <section aria-label="Scene frames" className="flex flex-col gap-2">
-      <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">
-        Scenes · {frames.length}
-      </h4>
+      <h4 className="text-xs text-steel font-medium">Scenes · {frames.length}</h4>
       <ol className="flex flex-wrap gap-2">
         {frames.map((frame, index) => (
           <li

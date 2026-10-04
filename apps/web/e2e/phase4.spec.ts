@@ -221,7 +221,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await dialog.getByLabel("Time zone").selectOption(TIMEZONE);
   await dialog.getByLabel("Brand voice").fill("Bright, fresh, a little cheeky. Juice as sunshine.");
   await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   const client = clients.find((candidate) => candidate.name === CLIENT);
   expect(client?.timezone).toBe(TIMEZONE);
@@ -264,7 +264,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   expect(items.filter((item) => item.kind === "job")).toHaveLength(0);
   const month = monthOf(ghosts[0]!.date);
   await page.goto(calendarPath(month));
-  await expect(page.getByRole("heading", { name: "Every slot, every client." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
   const grid = monthGrid(month);
   const onGrid = ghosts.filter((ghost) => ghost.date >= grid.from && ghost.date <= grid.to);
   const perDay = new Map<string, number>();
@@ -305,9 +305,7 @@ test("the Approvals Queue approves one post from its thumbnail, then the rest in
   try {
     const posts = await campaignPosts(page);
     await page.goto("/approvals");
-    await expect(
-      page.getByRole("heading", { name: "Nothing speaks for a brand unapproved." }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
     await page.getByLabel("Client").selectOption({ label: CLIENT });
     await expect(page).toHaveURL(new RegExp(`[?&]clientId=${shared.clientId}`));
 

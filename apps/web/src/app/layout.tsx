@@ -29,8 +29,7 @@ const jetbrainsMono = localFont({
 
 export const metadata: Metadata = {
   title: { default: "ENMO OS", template: "%s · ENMO OS" },
-  description:
-    "The autonomous marketing department. Every pixel has intent. Every post has a memory.",
+  description: "ENMO's workspace for planning, making, approving and scheduling client content.",
   robots: { index: false, follow: false },
 };
 

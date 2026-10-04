@@ -9,10 +9,10 @@ import { Badge } from "./Badge";
 import { SIDEBAR_ID } from "./Sidebar";
 
 /*
- * Top bar of the authenticated shell: the runtime's modes as mono chips from GET /capabilities
- * (what is simulated: MOCK LLM, MOCK VISUALS, DRY-RUN; which provider or engine renders:
- * HIGGSFIELD, MOTION · REMOTION; and what falls short: FIRST CLIP ONLY without a video engine,
- * TikTok SELF_ONLY until the app is audited) and the account menu. `children` is a slot for later
+ * Top bar of the authenticated shell: the runtime's modes as chips from GET /capabilities, only
+ * where something isn't the real thing (simulated: Test agents, Placeholder images, Dry run) or
+ * falls short (First clip only without a video engine, TikTok private until the app is audited;
+ * which provider renders isn't worth the room), and the account menu. `children` is a slot for later
  * additions such as the budget meter (Phase 2). No chips means fully live, so that is only shown
  * once the modes are known: a failed lookup shows "Mode unknown" instead of looking live. Narrower
  * screens get one "Simulated" (or "Limited") badge in place of the chips, never nothing (see
@@ -29,7 +29,9 @@ export function Topbar({
   navOpen?: boolean;
 }) {
   const runtime = useRuntimeCapabilities();
-  const chips = runtime.data ? modeChips(runtime.data) : [];
+  const chips = runtime.data
+    ? modeChips(runtime.data).filter((chip) => chip.kind !== "provider")
+    : [];
   const simulated = chips.filter((chip) => chip.kind === "simulated");
   const others = chips.filter((chip) => chip.kind !== "simulated");
   const summary = modeSummary(chips);
@@ -70,21 +72,13 @@ export function Topbar({
             </svg>
           </button>
         ) : null}
-        <span className="hidden font-mono text-[11px] tracking-[0.24em] whitespace-nowrap text-steel uppercase sm:inline">
-          The Arsenal
-        </span>
         {screen ? (
-          <>
-            <span aria-hidden className="hidden text-[13px] text-paper/20 sm:inline">
-              /
-            </span>
-            <span
-              key={screen.href}
-              className="animate-fade-in truncate text-[14px] font-medium tracking-[-0.006em] text-paper"
-            >
-              {screen.label}
-            </span>
-          </>
+          <span
+            key={screen.href}
+            className="animate-fade-in truncate text-[14px] font-medium tracking-[-0.006em] text-paper"
+          >
+            {screen.label}
+          </span>
         ) : null}
       </div>
       <div className="flex flex-none items-center gap-3">
@@ -101,7 +95,7 @@ export function Topbar({
         ) : chips.length > 0 ? (
           <>
             <ChipList label="Simulated modes" chips={simulated} offset={0} />
-            <ChipList label="Capabilities" chips={others} offset={simulated.length} />
+            <ChipList label="Limits" chips={others} offset={simulated.length} />
             {hidden.length > 0 ? (
               // Badge is inline-flex itself: the breakpoints go on a wrapper.
               <span className="hidden xl:inline-flex 2xl:hidden">

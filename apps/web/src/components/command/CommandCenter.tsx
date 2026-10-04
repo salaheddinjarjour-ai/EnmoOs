@@ -15,8 +15,8 @@ import { ClientDashboard } from "./ClientDashboard";
 /*
  * Command Center (MASTER_PLAN §03): one tab for all clients, then one per active client. Each tab
  * shows alerts, growth (North Star tiles, the weekly score against the baseline, the learnings
- * feed with Run analysis now for MANAGER+) and the pipeline kanban, or the idle-Arsenal empty
- * state while the client has no posts.
+ * feed with Run analysis now for MANAGER+) and the pipeline kanban, or the "no campaigns yet"
+ * empty state while the client has no posts.
  */
 export function CommandCenter() {
   const clients = useClients();
@@ -30,9 +30,8 @@ export function CommandCenter() {
   return (
     <>
       <PageHeader
-        eyebrow="Command Center"
-        title="Every client, one view."
-        description="Pipeline, alerts, growth and weekly learnings per client. It fills up as the Arsenal works."
+        title="Command Center"
+        description="Each client's posts in progress, alerts and results."
       />
       {clients.isPending ? (
         <LoadingRegion label="Loading clients">

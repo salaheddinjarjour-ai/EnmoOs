@@ -67,7 +67,7 @@ export function ApprovalTile({
           <p className="line-clamp-3 text-xs leading-relaxed break-words text-paper/80">
             {post.copy?.caption ?? post.angle ?? "No caption yet."}
           </p>
-          <p className="font-mono text-[10px] leading-relaxed tracking-[0.08em] text-steel uppercase">
+          <p className="text-xs leading-relaxed text-steel font-medium">
             {roundLine(request)} · {waitingOn(request)} ·{" "}
             <RelativeTime iso={request.createdAt} className="normal-case" />
           </p>

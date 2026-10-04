@@ -94,7 +94,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   await dialog.getByLabel("Name").fill(CLIENT);
   await dialog.getByLabel("Brand voice").fill("Quiet, generous, lamp-lit. Tea as hospitality.");
   await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // A brief with everything in it: the Manager plans without a question.
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
@@ -276,7 +276,7 @@ test("Vault search finds a take by its prompt, and Regenerate adds v2 from its o
     const label = `${staticPost.ref} · ${target.shotId} · v1`;
 
     await primaryNav(page).getByRole("link", { name: "The Vault" }).click();
-    await expect(page.getByRole("heading", { name: "Every take, versioned." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The Vault", exact: true })).toBeVisible();
     const grid = page.getByRole("list", { name: "Takes" });
     await expect(grid.getByRole("article").first()).toBeVisible();
 

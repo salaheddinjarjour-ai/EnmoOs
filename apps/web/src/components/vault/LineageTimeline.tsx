@@ -65,7 +65,7 @@ export function LineageTimeline({
               <span
                 aria-hidden
                 className={cx(
-                  "h-4 font-mono text-[9px] leading-4 tracking-[0.14em] uppercase",
+                  "h-4 text-xs leading-4 font-medium",
                   step.current ? "rounded-sm bg-paper/90 px-1 text-void" : "text-steel/70",
                 )}
               >

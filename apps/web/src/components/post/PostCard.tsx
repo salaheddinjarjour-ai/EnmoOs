@@ -182,15 +182,11 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
                 : "border-line text-steel",
             )}
           >
-            <span className="mr-1.5 font-mono text-[10px] tracking-[0.12em] uppercase">
-              Manager QA
-            </span>
+            <span className="mr-1.5 text-xs font-medium">Manager QA</span>
             {qaNote.text}
           </p>
         ) : null}
-        {round ? (
-          <p className="font-mono text-[11px] tracking-[0.08em] text-steel uppercase">{round}</p>
-        ) : null}
+        {round ? <p className="text-xs text-steel font-medium">{round}</p> : null}
         <PostActions post={post} onEdit={() => open("edit")} className="mt-auto" />
       </div>
       {drawerElement}

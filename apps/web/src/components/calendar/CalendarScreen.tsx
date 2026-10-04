@@ -113,9 +113,8 @@ export function CalendarScreen() {
   return (
     <>
       <PageHeader
-        eyebrow="Calendar"
-        title="Every slot, every client."
-        description="Publish jobs at their client's local time, colour-coded by platform, with ghost slots for planned posts. Drag a scheduled post to another day and the Publisher re-optimises the hour."
+        title="Calendar"
+        description="Scheduled and planned posts in each client's own time zone. Drag a scheduled post to another day to move it."
       />
 
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
@@ -171,10 +170,7 @@ export function CalendarScreen() {
         </div>
       ) : null}
 
-      <p
-        role="status"
-        className="mb-2 font-mono text-[11px] tracking-[0.16em] text-steel/80 uppercase"
-      >
+      <p role="status" className="mb-2 text-xs text-steel/80 font-medium">
         {calendar.isPending
           ? "Loading the month…"
           : items.length === 0

@@ -126,9 +126,7 @@ function DrawerBody({
         <div className="flex min-w-0 items-center gap-3.5">
           <AgentAvatar agent={agent} size="lg" active={working} />
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="font-mono text-[11px] tracking-[0.2em] text-steel uppercase">
-              Agent activity
-            </p>
+            <p className="text-xs text-steel font-medium">Agent activity</p>
             <h2 id={titleId} className="font-display text-xl font-medium tracking-tight">
               {AGENT_LABEL[agent]}
             </h2>
@@ -404,7 +402,7 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
 
       {content.input !== undefined && content.input !== null ? (
         <details className="group">
-          <summary className="cursor-pointer font-mono text-[11px] tracking-[0.16em] text-steel uppercase transition-colors duration-200 hover:text-paper">
+          <summary className="cursor-pointer text-xs text-steel transition-colors duration-200 hover:text-paper font-medium">
             What it was given
           </summary>
           <div className="mt-3">
@@ -421,7 +419,7 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
 function Block({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">{label}</h4>
+      <h4 className="text-xs text-steel font-medium">{label}</h4>
       {children}
     </div>
   );

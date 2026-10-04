@@ -129,7 +129,7 @@ function DrawerBody({
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="font-mono text-[11px] tracking-[0.2em] text-steel uppercase">
+          <p className="text-xs text-steel font-medium">
             {client.data?.name ?? "Post"}
             {post.targetDate ? ` · ${formatCalendarDay(post.targetDate)}` : ""}
           </p>
@@ -235,9 +235,7 @@ function DrawerBody({
               </p>
             )}
             {approval ? null : (
-              <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
-                No approval round yet
-              </p>
+              <p className="text-xs text-steel font-medium">No approval round yet</p>
             )}
           </div>
         )}
@@ -313,7 +311,7 @@ function ApprovalLine({ post }: { post: PostDto }) {
         ? ` · ${approval.stepName}`
         : "";
   return (
-    <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
+    <p className="text-xs text-steel font-medium">
       Round {approval.round} · {approval.status.replace("_", " ").toLowerCase()}
       {approval.status === "PENDING" ? step : ""}
       {post.humanEditCount > 0
@@ -334,7 +332,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
           <ul className="flex flex-col gap-3">
             {copy.platformCaptions.map((entry) => (
               <li key={entry.platform} className="rounded-md border border-line px-3 py-2.5">
-                <p className="mb-1 font-mono text-[10px] tracking-[0.14em] text-steel uppercase">
+                <p className="mb-1 text-xs text-steel font-medium">
                   {PLATFORM_LABEL[entry.platform]}
                 </p>
                 <p className="text-sm leading-relaxed whitespace-pre-wrap text-paper/85">
@@ -410,7 +408,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">{label}</h3>
+      <h3 className="text-xs text-steel font-medium">{label}</h3>
       {children}
     </section>
   );

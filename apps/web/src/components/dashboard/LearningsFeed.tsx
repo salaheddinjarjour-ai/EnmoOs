@@ -65,7 +65,7 @@ export function LearningsFeed({
       className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-panel/60 p-5"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="flex items-baseline gap-2.5 font-mono text-[10px] tracking-[0.16em] text-steel uppercase">
+        <h3 className="flex items-baseline gap-2.5 text-xs text-steel font-medium">
           Learnings
           {learnings.isSuccess ? (
             <span className="text-[11px] tracking-normal tabular-nums">
@@ -149,13 +149,11 @@ function LearningItem({
       className="flex flex-col gap-3 rounded-lg border border-line bg-void/40 p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">
-          {conditionLabel(learning)}
-        </span>
+        <span className="text-xs text-steel font-medium">{conditionLabel(learning)}</span>
         <span aria-hidden className="text-steel/40">
           ·
         </span>
-        <span className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">
+        <span className="text-xs text-steel font-medium">
           {learning.weekOf ? `Week of ${formatWeek(learning.weekOf)}` : "No report"}
         </span>
         {clientName ? (
@@ -169,7 +167,8 @@ function LearningItem({
         <span className="ml-auto flex items-center gap-1.5">
           {isNew ? <Badge tone="neutral">New</Badge> : null}
           <Badge tone={CONFIDENCE_TONE[learning.confidence]} title="The Analyst's confidence">
-            {learning.confidence.toLowerCase()} confidence
+            {learning.confidence.charAt(0)}
+            {learning.confidence.slice(1).toLowerCase()} confidence
           </Badge>
         </span>
       </div>
@@ -181,19 +180,19 @@ function LearningItem({
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
         <div className="flex flex-col gap-0.5">
-          <dt className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">Claimed</dt>
+          <dt className="text-xs text-steel font-medium">Claimed</dt>
           <dd className="font-mono text-sm text-paper/80 tabular-nums">
             {formatLift(learning.claimedLift)}
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">Measured</dt>
+          <dt className="text-xs text-steel font-medium">Measured</dt>
           <dd className="font-mono text-sm text-paper tabular-nums">
             {formatLift(learning.computedLift)}
           </dd>
         </div>
         <div className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
-          <dt className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">Evidence</dt>
+          <dt className="text-xs text-steel font-medium">Evidence</dt>
           <dd className="text-xs text-steel">
             {evidence} {evidence === 1 ? "post" : "posts"}
             {check === "matches" ? null : (

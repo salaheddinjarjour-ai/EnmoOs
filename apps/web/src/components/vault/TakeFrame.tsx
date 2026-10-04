@@ -92,7 +92,7 @@ function TakeContent({
         {labelled ? (
           <span
             aria-hidden
-            className="absolute inset-x-0 bottom-3 text-center font-mono text-[10px] tracking-[0.16em] text-steel uppercase"
+            className="absolute inset-x-0 bottom-3 text-center text-xs text-steel font-medium"
           >
             Rendering…
           </span>
@@ -122,7 +122,7 @@ function TakeContent({
       aria-label={`${alt}, no render`}
       className="absolute inset-0 grid place-items-center p-2 text-center"
     >
-      <span aria-hidden className="font-mono text-[10px] tracking-[0.14em] text-steel/80 uppercase">
+      <span aria-hidden className="text-xs text-steel/80 font-medium">
         {take.status === "FAILED" ? "Render failed" : "No render"}
       </span>
     </div>

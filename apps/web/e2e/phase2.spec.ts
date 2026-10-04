@@ -68,14 +68,12 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await dialog.getByLabel("Brand voice").fill("Unhurried and warm. Coffee as a ritual.");
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
-  // The Brief: nothing yet, so the idle Arsenal holds the composer.
+  // The Brief: nothing yet, so the empty state holds the composer.
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
   await expect(page).toHaveURL(/\/brief$/);
-  await expect(
-    page.getByRole("heading", { name: "The Arsenal is idle. Give it a brief." }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No campaigns yet." })).toBeVisible();
   await page.getByLabel("Client").selectOption({ label: CLIENT });
   const composer = page.getByLabel("Brief the Manager");
   await composer.fill(BRIEF);

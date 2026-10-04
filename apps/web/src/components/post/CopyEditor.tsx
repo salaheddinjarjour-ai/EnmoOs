@@ -187,7 +187,7 @@ export function CopyEditor({
           <ol className="flex flex-col gap-4">
             {draft.script.scenes.map((scene, index) => (
               <li key={scene.index} className="rounded-lg border border-line p-4">
-                <p className="mb-3 font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
+                <p className="mb-3 text-xs text-steel font-medium">
                   Scene {index + 1} · {formatSeconds(scene.startSec)}–
                   {formatSeconds(scene.startSec + scene.durationSec)}
                 </p>
@@ -326,11 +326,7 @@ function Section({
     <section className="flex flex-col gap-4">
       <header className="flex items-baseline justify-between gap-3">
         <h3 className="font-display text-sm font-medium tracking-tight text-paper">{title}</h3>
-        {aside ? (
-          <span className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
-            {aside}
-          </span>
-        ) : null}
+        {aside ? <span className="text-xs text-steel font-medium">{aside}</span> : null}
       </header>
       {children}
     </section>

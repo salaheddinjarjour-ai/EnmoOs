@@ -41,25 +41,24 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
     chips.push({
       id: "llm",
       kind: "simulated",
-      label: "Mock LLM",
-      description: "Agents answer from deterministic fixtures; no Anthropic calls are made.",
+      label: "Test agents",
+      description: "The agents give fixed test answers; Claude isn't called.",
     });
   }
   if (capabilities.visual.provider === "mock") {
     chips.push({
       id: "visual",
       kind: "simulated",
-      label: "Mock visuals",
-      description: "Renders are branded placeholders, not Higgsfield output.",
+      label: "Placeholder images",
+      description: "Images are placeholders, not Higgsfield renders.",
     });
   }
   if (capabilities.publish.mode === "dry-run") {
     chips.push({
       id: "publish",
       kind: "simulated",
-      label: "Dry-run",
-      description:
-        "Publishing validates payloads and returns dryrun.enmo.marketing links; nothing is posted.",
+      label: "Dry run",
+      description: "Nothing is posted: publishing is checked and simulated.",
     });
   }
   if (capabilities.visual.provider === "higgsfield") {
@@ -85,16 +84,16 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
       kind: "limited",
       label: "First clip only",
       description:
-        "No video engine on the API (FFMPEG_PATH or VIDEO_ASSEMBLER=remotion): a video goes out as its first scene's clip, and its overlays are only drawn in previews.",
+        "This server has no video engine (FFMPEG_PATH or VIDEO_ASSEMBLER=remotion), so a video goes out as its first scene only, and its text overlays only show in previews.",
     });
   }
   if (!capabilities.tiktok.audited) {
     chips.push({
       id: "tiktok",
       kind: "limited",
-      label: "TikTok SELF_ONLY",
+      label: "TikTok private",
       description:
-        "TikTok hasn't audited the app (TIKTOK_APP_AUDITED): TikTok posts go out visible to the account alone.",
+        "TikTok hasn't approved the app yet (TIKTOK_APP_AUDITED), so TikTok posts are visible to the account only.",
     });
   }
   return chips;

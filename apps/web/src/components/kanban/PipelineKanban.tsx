@@ -37,7 +37,7 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
                   className="flex h-full min-h-40 flex-col gap-2 rounded-xl border border-line bg-panel/40 p-2"
                 >
                   <header className="flex items-center justify-between px-1.5 pt-1">
-                    <h3 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">
+                    <h3 className="text-xs text-steel font-medium">
                       {KANBAN_COLUMN_LABEL[column.column]}
                     </h3>
                     <span className="font-mono text-[11px] text-steel tabular-nums">

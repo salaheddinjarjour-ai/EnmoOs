@@ -163,7 +163,7 @@ export function ConnectedAccounts({
           </EditorSection>
         </>
       ) : (
-        <p className="border-t border-line pt-5 font-mono text-[11px] uppercase tracking-[0.16em] text-steel">
+        <p className="border-t border-line pt-5 text-xs text-steel font-medium">
           {readOnlyReason ?? "Only admins connect and disconnect accounts"}
         </p>
       )}

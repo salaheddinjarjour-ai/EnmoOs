@@ -97,10 +97,7 @@ export function MessageField({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           {toolbar}
-          <span
-            id={`${id}-hint`}
-            className="font-mono text-[10px] tracking-[0.12em] text-steel/70 uppercase"
-          >
+          <span id={`${id}-hint`} className="text-xs text-steel/70 font-medium">
             Enter to send · Shift+Enter for a new line
           </span>
         </div>

@@ -34,8 +34,7 @@ export function ClientDetailScreen({ clientId }: { clientId: string }) {
     if (client.error instanceof ApiError && client.error.status === 404) {
       return (
         <EmptyState
-          eyebrow="Clients"
-          title="This client isn't on the roster."
+          title="Client not found."
           description="It may have been removed, or the link is wrong."
           action={
             <ButtonLink href="/clients" variant="secondary">
@@ -97,7 +96,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
     <>
       <Link
         href="/clients"
-        className="mb-6 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-steel transition-colors duration-200 hover:text-paper"
+        className="mb-6 inline-flex items-center gap-2 text-xs text-steel transition-colors duration-200 hover:text-paper font-medium"
       >
         <span aria-hidden>←</span> Clients
       </Link>
@@ -208,7 +207,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
         open={confirmingArchive}
         onClose={() => setConfirmingArchive(false)}
         title={`Archive ${client.name}?`}
-        description="The client leaves the roster and its settings become read-only. Its history (campaigns, posts, assets) is kept."
+        description="The client is hidden from the list and its settings become read-only. Its history (campaigns, posts, assets) is kept."
         confirmLabel="Archive client"
         pending={archive.isPending}
         error={archive.isError ? errorMessage(archive.error) : null}

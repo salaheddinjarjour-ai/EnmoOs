@@ -69,9 +69,7 @@ export function SaveBar({
 }: SaveBarProps) {
   if (readOnlyReason) {
     return (
-      <p className="border-t border-line pt-5 font-mono text-[11px] uppercase tracking-[0.16em] text-steel">
-        {readOnlyReason}
-      </p>
+      <p className="border-t border-line pt-5 text-xs text-steel font-medium">{readOnlyReason}</p>
     );
   }
   return (
@@ -86,7 +84,7 @@ export function SaveBar({
         {error ? (
           <p className="text-sm text-red-300">{error}</p>
         ) : (
-          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-steel">
+          <p className="flex items-center gap-2 text-xs text-steel font-medium">
             <span
               aria-hidden
               className={cx(

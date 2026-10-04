@@ -202,9 +202,7 @@ function AlertRow({
       )}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <span className="mt-0.5 font-mono text-[10px] tracking-[0.16em] whitespace-nowrap text-amber-200 uppercase">
-          {kind}
-        </span>
+        <span className="mt-0.5 text-xs whitespace-nowrap text-amber-200 font-medium">{kind}</span>
         <p className="min-w-0 text-sm leading-relaxed text-paper/85">{children}</p>
       </div>
       <div className="flex items-center gap-3 font-mono text-[10px] text-steel">

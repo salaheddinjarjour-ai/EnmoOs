@@ -101,12 +101,6 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
             : "invisible -translate-x-full",
         )}
       >
-        {/* A faint top-left light, so the column reads as a surface rather than a flat fill. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_45%_at_0%_0%,rgb(245_245_244/0.05),transparent_70%)]"
-        />
-
         <div className="relative flex h-16 shrink-0 items-center border-b border-line pr-3 pl-[27px]">
           <Link
             href="/command"
@@ -157,11 +151,8 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
           className="relative min-h-0 flex-1 overflow-y-auto px-3 pb-4 lg:group-data-[rail=true]/sb:overflow-visible"
         >
           <div className="relative">
-            <Glide
-              href={activeHref}
-              className="rounded-lg bg-linear-to-r from-paper/[0.085] to-paper/[0.035] ring-1 ring-paper/[0.06] ring-inset"
-            >
-              <span className="absolute top-2.5 bottom-2.5 left-0 w-[2px] rounded-full bg-paper shadow-[0_0_12px_rgb(245_245_244/0.45)]" />
+            <Glide href={activeHref} className="rounded-lg bg-paper/[0.07]">
+              <span className="absolute top-2.5 bottom-2.5 left-0 w-[2px] rounded-full bg-paper" />
             </Glide>
             <Glide
               href={hoverHref === activeHref ? null : hoverHref}
@@ -206,9 +197,6 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
             </button>
             <Tooltip keys={[RAIL_TOGGLE_KEY]}>Expand sidebar</Tooltip>
           </div>
-          <p className="overflow-hidden px-[15px] pt-2 font-mono text-[9.5px] leading-none tracking-[0.26em] whitespace-nowrap text-steel/50 uppercase transition-opacity duration-300 lg:pt-2.5 lg:group-data-[rail=true]/sb:opacity-0">
-            Grow with Enmo
-          </p>
         </div>
       </aside>
     </>
@@ -230,7 +218,7 @@ function NavGroup({
       <div className="relative flex h-6 items-center px-[15px]">
         <span
           id={id}
-          className="font-mono text-[10px] tracking-[0.24em] whitespace-nowrap text-steel/70 uppercase transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-0"
+          className="text-xs whitespace-nowrap text-steel/70 transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-0 font-medium"
         >
           {label}
         </span>
@@ -434,7 +422,7 @@ function Keys({ keys }: { keys: readonly string[] }) {
         <kbd
           key={`${key}-${index}`}
           className={cx(
-            "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-paper/10 bg-void/50 px-1 font-mono text-[10px] leading-none font-medium text-steel uppercase transition-colors duration-200",
+            "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-paper/10 bg-void/50 px-1 text-xs leading-none font-medium text-steel transition-colors duration-200",
             index === 0 &&
               keys.length > 1 &&
               "group-data-[chord=true]/sb:border-paper/30 group-data-[chord=true]/sb:text-paper",

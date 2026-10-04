@@ -287,7 +287,7 @@ function ColourSwatch({
           }
         }}
         onBlur={() => setTyping(null)}
-        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 font-mono text-[11px] text-paper uppercase transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-none"
+        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-none font-medium"
       />
     </div>
   );
@@ -414,9 +414,7 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
 function SheetRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[6.5rem_1fr] gap-3">
-      <span className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-steel/80">
-        {label}
-      </span>
+      <span className="pt-0.5 text-xs text-steel/80 font-medium">{label}</span>
       <div className="min-w-0 text-paper/90">{children}</div>
     </div>
   );

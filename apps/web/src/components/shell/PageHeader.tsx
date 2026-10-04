@@ -21,11 +21,7 @@ export function PageHeader({
   return (
     <header className={cx("mb-10 flex flex-wrap items-end justify-between gap-6", className)}>
       <div className="flex min-w-0 flex-col gap-3">
-        {eyebrow ? (
-          <div className="font-mono text-[11px] uppercase tracking-[0.24em] text-steel">
-            {eyebrow}
-          </div>
-        ) : null}
+        {eyebrow ? <div className="text-xs text-steel font-medium">{eyebrow}</div> : null}
         <h1 className="font-display text-4xl font-medium tracking-tight text-balance text-paper">
           {title}
         </h1>

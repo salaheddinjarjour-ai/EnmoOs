@@ -86,12 +86,12 @@ export function AssetGrid({
             size="sm"
             onClick={onLoadMore}
             loading={fetchingNextPage}
-            className="font-mono text-[11px] tracking-[0.14em] uppercase"
+            className="text-xs font-medium"
           >
             Load more
           </Button>
         ) : assets.length > 0 ? (
-          <p className="font-mono text-[11px] tracking-[0.16em] text-steel/70 uppercase">
+          <p className="text-xs text-steel/70 font-medium">
             {frames ? "Every frame is here" : "Every take is here"}
           </p>
         ) : null}

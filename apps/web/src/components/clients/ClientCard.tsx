@@ -33,9 +33,7 @@ export function ClientCard({ client }: { client: ClientListItem }) {
       <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-line pt-4">
         {stats.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1">
-            <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-steel/80">
-              {label}
-            </dt>
+            <dt className="text-xs text-steel/80 font-medium">{label}</dt>
             <dd className="font-mono text-sm text-paper tabular-nums">{value}</dd>
           </div>
         ))}

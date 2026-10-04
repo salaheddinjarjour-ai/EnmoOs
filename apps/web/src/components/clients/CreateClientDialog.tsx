@@ -39,7 +39,7 @@ export function CreateClientDialog({
       open={open}
       onClose={onClose}
       title="New client"
-      description="A brand for the Arsenal to speak for. Visual style and the approval chain start from sensible defaults."
+      description="Start with the name and voice. Visual style and approvers can be set on the client's page."
       size="lg"
     >
       <CreateClientForm onCancel={onClose} onCreated={onCreated} />

@@ -107,7 +107,7 @@ export function EventDialog({
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[5.5rem_1fr] items-baseline gap-3">
-      <dt className="font-mono text-[10px] tracking-[0.14em] text-steel uppercase">{label}</dt>
+      <dt className="text-xs text-steel font-medium">{label}</dt>
       <dd className="min-w-0 text-sm text-paper/90">{children}</dd>
     </div>
   );
