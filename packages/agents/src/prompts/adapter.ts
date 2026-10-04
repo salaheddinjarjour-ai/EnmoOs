@@ -19,7 +19,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const ADAPTER_PROMPT_VERSION = "adapter.adapt.v2";
+export const ADAPTER_PROMPT_VERSION = "adapter.adapt.v3";
 
 export const ADAPTER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 

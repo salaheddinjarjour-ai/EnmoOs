@@ -7,7 +7,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_REVIEW_PROMPT_VERSION = "visual-director.review.v2";
+export const VISUAL_DIRECTOR_REVIEW_PROMPT_VERSION = "visual-director.review.v3";
 
 /** The score of a placeholder that gets its frame and palette right: "ready to ship" for a stand-in. */
 const PLACEHOLDER_SCORE = 7;

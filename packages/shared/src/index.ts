@@ -12,6 +12,7 @@ export * from "./events";
 export * from "./metrics";
 export * from "./platform-notes";
 export * from "./discovery";
+export * from "./house-style";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";

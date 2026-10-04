@@ -7,7 +7,7 @@ import {
   type VisualProvider,
   type VisualRequest,
 } from "@enmo/providers";
-import { defaultVisualStyle } from "@enmo/shared";
+import { AI_LOOK_NEGATIVE_TERMS, defaultVisualStyle } from "@enmo/shared";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/config";
@@ -112,7 +112,7 @@ describe("HiggsfieldProvider against the fake Higgsfield", () => {
       prompt:
         "Iced cold brew on dark marble after iftar, warm low light. Style: cinematic, intimate.",
       aspect_ratio: "9:16",
-      negative_prompt: "text, watermarks, logos",
+      negative_prompt: ["text, watermarks, logos", ...AI_LOOK_NEGATIVE_TERMS].join(", "),
       // A seed Higgsfield takes (1..1,000,000) goes out as it is.
       seed: 1234,
     });

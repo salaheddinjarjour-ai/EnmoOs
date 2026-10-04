@@ -5,10 +5,10 @@ import {
   PLATFORM_LIMITS,
   type CopywriterInput,
 } from "@enmo/shared";
-import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
+import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, json } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const COPYWRITER_PROMPT_VERSION = "copywriter.write.v6";
+export const COPYWRITER_PROMPT_VERSION = "copywriter.write.v7";
 
 /** Scene 0 may go out alone as the whole video (no ffmpeg): no platform takes a shorter one. */
 const FIRST_SCENE_MIN_SEC = Math.max(
@@ -49,6 +49,8 @@ Write the complete copy for the post described in the request, in the brand's vo
 
 ## Revisions
 When the request contains reviewer feedback, it is quoted verbatim between <feedback> tags, with the copy it is about. Treat the feedback as the brief for this rewrite: apply every instruction in it literally and completely, keep what it didn't ask to change, and don't argue with it or explain yourself. Feedback from the team (source HUMAN) outranks automated QA notes. If feedback would break a banned word or a platform limit, honour the rule and the intent of the feedback.
+
+${PLAIN_WRITING_RULE}
 
 ${BANNED_WORDS_RULE}
 

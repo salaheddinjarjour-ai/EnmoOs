@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultVisualStyle } from "@enmo/shared";
+import { AI_LOOK_NEGATIVE_TERMS, defaultVisualStyle } from "@enmo/shared";
 import {
   HIGGSFIELD_DEFAULT_MAX_VIDEO_SEC,
   HiggsfieldError,
@@ -159,7 +159,7 @@ describe("HiggsfieldProvider.submit", () => {
       prompt: "Cold brew on dark marble, golden hour",
       // Higgsfield has no 4:5: the shot renders at 3:4 and the Adapter crops it.
       aspect_ratio: "3:4",
-      negative_prompt: "text, watermark",
+      negative_prompt: ["text, watermark", ...AI_LOOK_NEGATIVE_TERMS].join(", "),
       seed: 42,
     });
   });
@@ -206,6 +206,7 @@ describe("HiggsfieldProvider.submit", () => {
     expect(calls[0]!.body).toEqual({
       prompt: "Cold brew on dark marble, golden hour",
       aspect_ratio: "9:16",
+      negative_prompt: AI_LOOK_NEGATIVE_TERMS.join(", "),
       duration: 5,
       input_images: [
         {
@@ -235,12 +236,15 @@ describe("HiggsfieldProvider.submit", () => {
       // "golden hour" is in the prompt already; the rest is appended once, in the brand's order.
       prompt: "Cold brew on dark marble, golden hour. Style: Cinematic, grain.",
       aspect_ratio: "9:16",
-      negative_prompt: "text, watermark, logos, plastic cups",
+      negative_prompt: ["text, watermark, logos, plastic cups", ...AI_LOOK_NEGATIVE_TERMS].join(
+        ", ",
+      ),
       seed: 42,
       duration: 4,
     });
 
-    // A prompt that already names every keyword goes out as the Visual Director wrote it.
+    // A prompt that already names every keyword goes out as the Visual Director wrote it; only
+    // the terms for the generated look are always asked for.
     await higgsfield.submit(
       request({
         prompt: "Grain, cinematic, golden hour light.",
@@ -251,8 +255,19 @@ describe("HiggsfieldProvider.submit", () => {
     expect(calls[1]!.body).toEqual({
       prompt: "Grain, cinematic, golden hour light.",
       aspect_ratio: "3:4",
+      negative_prompt: AI_LOOK_NEGATIVE_TERMS.join(", "),
       seed: 42,
     });
+  });
+
+  it("always asks to avoid the generated look, without repeating a term the shot already names", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "req-5", status: "queued" }));
+    await higgsfield.submit(request({ negativePrompt: "text, Plastic Skin" }));
+    const negative = (calls[0]!.body as { negative_prompt: string }).negative_prompt;
+    expect(negative.startsWith("text, Plastic Skin, garbled text")).toBe(true);
+    expect(negative.match(/plastic skin/gi)).toHaveLength(1);
+    for (const term of AI_LOOK_NEGATIVE_TERMS)
+      expect(negative.toLowerCase()).toContain(term.toLowerCase());
   });
 
   it("asks for whole seconds of video, never past the model's longest clip", async () => {

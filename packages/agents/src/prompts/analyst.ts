@@ -19,7 +19,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const ANALYST_PROMPT_VERSION = "analyst.weekly.v4";
+export const ANALYST_PROMPT_VERSION = "analyst.weekly.v5";
 
 export const ANALYST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 

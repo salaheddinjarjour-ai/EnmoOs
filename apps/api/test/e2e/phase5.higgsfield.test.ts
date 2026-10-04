@@ -1,6 +1,7 @@
 import type { Asset } from "@enmo/db";
 import { HiggsfieldProvider, NoopAssembler, higgsfieldSeed } from "@enmo/providers";
 import {
+  AI_LOOK_NEGATIVE_TERMS,
   AssetParams,
   AssetReview,
   CapabilitiesResponse,
@@ -150,7 +151,8 @@ async function expectHiggsfieldTake(h: Harness, take: Asset): Promise<void> {
   const input: HiggsfieldInput = {
     prompt: `${take.prompt}${/[.!?]$/.test(take.prompt) ? " " : ". "}Style: terrazzo.`,
     aspect_ratio: "9:16",
-    ...(take.negativePrompt ? { negative_prompt: take.negativePrompt } : {}),
+    // The Visual Director's negative prompt, then Enmo's terms for the generated look.
+    negative_prompt: [take.negativePrompt, ...AI_LOOK_NEGATIVE_TERMS].filter(Boolean).join(", "),
     // The shot's seed as Higgsfield takes it (packages/providers/test covers the values).
     ...(shot.seed === null ? {} : { seed: higgsfieldSeed(shot.seed) }),
     ...(video ? { duration: Math.ceil(shot.durationSec!) } : {}),

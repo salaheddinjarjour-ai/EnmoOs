@@ -126,7 +126,7 @@ describe("ADAPTER.adapt", () => {
   });
 
   it("tells the Adapter where the renderer sets text: the safe areas, in the brand's fonts", () => {
-    expect(adapterAdapt.promptVersion).toBe("adapter.adapt.v2");
+    expect(adapterAdapt.promptVersion).toBe("adapter.adapt.v3");
     expect(adapterAdapt.systemPrompt).toContain("a 6% margin on feed frames");
     expect(adapterAdapt.systemPrompt).toContain("the top 12%, the bottom 20% and the right 12%");
     expect(adapterAdapt.systemPrompt).toMatch(/headline \(the brand's display font, large\)/);

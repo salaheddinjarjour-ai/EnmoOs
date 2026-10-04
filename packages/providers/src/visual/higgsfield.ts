@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { VisualCapabilities } from "@enmo/shared";
+import { AI_LOOK_NEGATIVE_TERMS, type VisualCapabilities } from "@enmo/shared";
 import { mimeTypeForKey } from "../storage/keys";
 import type {
   VisualJobStatus,
@@ -211,8 +211,9 @@ export class HiggsfieldProvider implements VisualProvider {
 /**
  * The model input: prompt, aspect ratio and the optional negative prompt, seed, clip length (whole
  * seconds, within the model's longest clip) and source image. The Visual Director writes the
- * post's shared look into every prompt; the brand's style keywords and avoid list are added where
- * a prompt left one out, so every render of the client carries them, whichever shot or Vault
+ * post's shared look into every prompt; the brand's style keywords and avoid list, and Enmo's
+ * terms for the generated look (AI_LOOK_NEGATIVE_TERMS), are added where a prompt left one out,
+ * so every render of the client carries them, whichever shot or Vault
  * regenerate asked for it. The aspect ratio and seed are fitted to what Higgsfield's models accept
  * (see higgsfieldAspectRatio and higgsfieldSeed); anything else is refused with a 422.
  */
@@ -220,7 +221,7 @@ function requestBody(request: VisualRequest, maxVideoSec: number): Record<string
   const { keywords, avoid } = request.brand.tokens;
   const negativePrompt = [
     request.negativePrompt?.trim() ?? "",
-    ...missingTerms(request.negativePrompt ?? "", avoid),
+    ...missingTerms(request.negativePrompt ?? "", [...avoid, ...AI_LOOK_NEGATIVE_TERMS]),
   ]
     .filter((part) => part.length > 0)
     .join(", ");
