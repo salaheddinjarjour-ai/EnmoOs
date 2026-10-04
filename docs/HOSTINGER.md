@@ -18,7 +18,7 @@ Not available on Hostinger web apps: ffmpeg and Remotion's headless Chromium. `V
 node scripts/hostinger-package.mjs
 ```
 
-It builds the API (`turbo run build --filter=@enmo/api...`) and the web app with `ENMO_WEB_TARGET=node` (standalone output, Next's gzip off so the proxied SSE stream is never held back), then writes `dist-hostinger/enmo-api.zip` and `dist-hostinger/enmo-web.zip`. They hold no `node_modules`: Hostinger runs `npm install` itself, so sharp and argon2 arrive built for its Linux. Each zip is 1–2 MB. `SKIP_BUILD=1` repackages the existing builds.
+It builds the API (`turbo run build --filter=@enmo/api...`) and the web app with `ENMO_WEB_TARGET=node` (standalone output, Next's gzip off so the proxied SSE stream is never held back), then writes `dist-hostinger/enmo-api.zip` and `dist-hostinger/enmo-web.zip`. They hold no `node_modules`: Hostinger runs `npm install` itself, so sharp and argon2 arrive built for its Linux. The API's also carries `fonts/`, the brand TTFs that sharp sets overlay text in (needs the font lookup from `moe/launch-ready`, which looks beside `dist` when the workspace packages aren't there). Each zip is 1–2 MB. `SKIP_BUILD=1` repackages the existing builds.
 
 ## Hostinger settings
 

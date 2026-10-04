@@ -47,6 +47,9 @@ await cp(path.join(ROOT, "apps/api/dist"), path.join(api, "dist"), { recursive: 
 await cp(path.join(ROOT, "packages/db/prisma"), path.join(api, "prisma"), { recursive: true });
 await cp(path.join(DEPLOY, "api-prisma.config.mjs"), path.join(api, "prisma.config.mjs"));
 await cp(path.join(DEPLOY, "api-start.mjs"), path.join(api, "start.mjs"));
+// The brand TTFs sharp sets overlay text in. The bundle finds them through @enmo/providers in the
+// monorepo; without the workspace packages it looks in a fonts directory beside dist.
+await cp(path.join(ROOT, "packages/providers/fonts"), path.join(api, "fonts"), { recursive: true });
 
 // Workspace packages are bundled into dist. Remotion stays out: it is only loaded for
 // VIDEO_ASSEMBLER=remotion, which needs Chromium and more memory than a web app has.
