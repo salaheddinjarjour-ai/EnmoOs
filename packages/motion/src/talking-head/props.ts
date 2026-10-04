@@ -35,6 +35,19 @@ export const TalkingHeadBeat = z.object({
 });
 export type TalkingHeadBeat = z.infer<typeof TalkingHeadBeat>;
 
+/** A full-screen motion-graphics moment between the speaker's shots (the speaker shrinks to a card). */
+export const TalkingHeadCutaway = z.object({
+  from: z.int().nonnegative(),
+  to: z.int().positive(),
+  kind: z.enum(["likes", "designs", "funnel", "growth", "method", "mascot"]),
+  /** staticFile() name of the still behind it (a Higgsfield render), if any. */
+  image: z.string().nullable(),
+  title: z.string().nullable(),
+  /** A cue inside the cutaway (frames from its start), such as the "doesn't sell" stamp. */
+  markAt: z.int().nonnegative().nullable(),
+});
+export type TalkingHeadCutaway = z.infer<typeof TalkingHeadCutaway>;
+
 export const TalkingHeadProps = z.object({
   /** staticFile() name of the edited 9:16 video, sound included. */
   video: z.string(),
@@ -53,7 +66,28 @@ export const TalkingHeadProps = z.object({
     cta: z.string(),
     line: z.string(),
     url: z.string(),
+    /** staticFile() name of a still behind the end card (dimmed), if any. */
+    image: z.string().nullable().default(null),
   }),
   palette: z.object({ accent: z.string(), text: z.string(), ink: z.string() }),
+  cutaways: z.array(TalkingHeadCutaway).default([]),
+  /** Camera moves on the speaker: a zoom (and drift) from one framing to the next. */
+  moves: z
+    .array(
+      z.object({
+        from: z.int(),
+        to: z.int(),
+        zoomFrom: z.number(),
+        zoomTo: z.number(),
+        drift: z.number(),
+      }),
+    )
+    .default([]),
+  /** Frames where the frame shakes for a beat (a word that lands hard). */
+  shakes: z.array(z.int().nonnegative()).default([]),
+  /** Sound effects: staticFile() name, frame, volume. */
+  sfx: z
+    .array(z.object({ at: z.int().nonnegative(), src: z.string(), volume: z.number() }))
+    .default([]),
 });
 export type TalkingHeadProps = z.infer<typeof TalkingHeadProps>;

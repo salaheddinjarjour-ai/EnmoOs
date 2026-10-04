@@ -16,5 +16,9 @@ the reel is drawn by the `EnmoTalkingHead` composition in `packages/motion/src/t
 7. `pnpm --filter @enmo/motion exec tsx scripts/render-talking-head.ts props.json <assets> out.mp4`
    renders the reel (assets: the edit and enmo-logo-white.svg; the brand fonts are added).
 
+Version 2 (motion design): `build-props-v2.py` adds five full-screen cutaways (the speaker shrinks
+to a corner card), camera moves, shakes and sound effects; `packages/providers/scripts/gen-visuals.ts`
+renders the cutaway stills through EnmoOS's HiggsfieldProvider (4 images, about $0.03).
+
 `packages/agents/scripts/check-intro-copy.ts` runs the brief and copy through EnmoOS's contracts and
 the Copywriter validator.

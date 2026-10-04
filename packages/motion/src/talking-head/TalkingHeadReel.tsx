@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/fonts";
 import type { CSSProperties } from "react";
 import {
   AbsoluteFill,
+  Audio,
   Easing,
   Img,
   interpolate,
@@ -12,6 +13,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { Cutaway } from "./cutaways";
 import type { TalkingHeadBeat, TalkingHeadIcon, TalkingHeadProps } from "./props";
 
 /*
@@ -84,31 +86,114 @@ const ICONS: Record<TalkingHeadIcon, string[]> = {
   ],
 };
 
-export function TalkingHeadReel(props: TalkingHeadProps) {
-  const frame = useCurrentFrame();
+/** How far the speaker has shrunk into the corner card (0 full frame, 1 card), around cutaways. */
+function cardProgress(frame: number, cutaways: TalkingHeadProps["cutaways"]): number {
+  let p = 0;
+  for (const c of cutaways) {
+    // Back-to-back cutaways keep the card where it is between them.
+    const joinedBefore = cutaways.some((other) => Math.abs(other.to - c.from) <= 2);
+    const joinedAfter = cutaways.some((other) => Math.abs(other.from - c.to) <= 2);
+    const inP = joinedBefore ? (frame >= c.from ? 1 : 0) : progress(frame, c.from, 8);
+    const outP = joinedAfter ? (frame >= c.to ? 1 : 0) : progress(frame, c.to - 8, 8);
+    p = Math.max(p, Math.min(inP, 1 - outP));
+  }
+  return p;
+}
+
+/** The speaker's zoom and drift at this frame, from the camera moves (and the cut's framing). */
+function camera(frame: number, props: TalkingHeadProps): { zoom: number; x: number } {
+  const move = props.moves.find((m) => m.from <= frame && frame < m.to);
+  if (move) {
+    const t = interpolate(frame, [move.from, move.to], [0, 1], {
+      easing: Easing.bezier(0.45, 0, 0.55, 1),
+    });
+    return { zoom: move.zoomFrom + (move.zoomTo - move.zoomFrom) * t, x: move.drift * (t - 0.5) };
+  }
   const cut =
     [...props.cuts].reverse().find((candidate) => candidate.from <= frame) ?? props.cuts[0];
+  return { zoom: cut?.zoom ?? 1, x: 0 };
+}
+
+function shakeAt(frame: number, shakes: number[]): number {
+  let x = 0;
+  for (const at of shakes) {
+    const d = frame - at;
+    if (d >= 0 && d < 10) x += Math.sin(d * 2.4) * 14 * (1 - d / 10);
+  }
+  return x;
+}
+
+export function TalkingHeadReel(props: TalkingHeadProps) {
+  const frame = useCurrentFrame();
   const ending = frame >= props.endCard.from;
+  const card = cardProgress(frame, props.cutaways);
+  const cam = camera(frame, props);
+  const shake = shakeAt(frame, props.shakes);
+  // The corner card: 24% of the frame, bottom left, above the captions.
+  // The corner card: 20% of the frame, bottom left, beside the captions (which make room).
+  const scale = 1 - card * 0.8;
+  const tx = card * 60;
+  const ty = card * 1040;
   return (
     <AbsoluteFill style={{ backgroundColor: props.palette.ink }}>
-      <AbsoluteFill style={{ transform: `scale(${cut?.zoom ?? 1})`, transformOrigin: "50% 32%" }}>
-        <OffthreadVideo src={staticFile(props.video)} style={{ width: "100%", height: "100%" }} />
-      </AbsoluteFill>
-      {/* Shade under the headline and the captions, so white type reads on any frame. */}
-      <AbsoluteFill
-        style={{
-          background:
-            "linear-gradient(to bottom, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%)",
-        }}
-      />
-      <ProgressLine total={props.durationInFrames} accent={props.palette.accent} />
-      {props.beats.map((beat, index) => (
-        <Sequence key={index} from={beat.from} durationInFrames={beat.to - beat.from} layout="none">
-          <Beat beat={beat} palette={props.palette} />
+      {props.cutaways.map((cutaway, index) => (
+        <Sequence
+          key={index}
+          from={cutaway.from}
+          durationInFrames={cutaway.to - cutaway.from}
+          layout="none"
+        >
+          <Cutaway cutaway={cutaway} accent={props.palette.accent} text={props.palette.text} />
         </Sequence>
       ))}
-      {ending ? null : <Captions {...props} />}
+      <AbsoluteFill
+        style={{
+          transformOrigin: "0 0",
+          transform: `translate(${tx + shake}px, ${ty}px) scale(${scale})`,
+          borderRadius: card * 110,
+          overflow: "hidden",
+          border:
+            card > 0.02 ? `${6 / Math.max(scale, 0.2)}px solid ${props.palette.accent}` : "none",
+          boxShadow: card > 0.02 ? "0 30px 80px rgba(0,0,0,0.6)" : "none",
+        }}
+      >
+        <AbsoluteFill
+          style={{
+            transform: `translateX(${cam.x}px) scale(${cam.zoom})`,
+            transformOrigin: "50% 32%",
+          }}
+        >
+          <OffthreadVideo src={staticFile(props.video)} style={{ width: "100%", height: "100%" }} />
+        </AbsoluteFill>
+        {/* Shade under the headline and the captions, so white type reads on any frame. */}
+        <AbsoluteFill
+          style={{
+            opacity: 1 - card,
+            background:
+              "linear-gradient(to bottom, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%)",
+          }}
+        />
+      </AbsoluteFill>
+      <ProgressLine total={props.durationInFrames} accent={props.palette.accent} />
+      <AbsoluteFill style={{ opacity: 1 - card }}>
+        {props.beats.map((beat, index) => (
+          <Sequence
+            key={index}
+            from={beat.from}
+            durationInFrames={beat.to - beat.from}
+            layout="none"
+          >
+            <Beat beat={beat} palette={props.palette} />
+          </Sequence>
+        ))}
+      </AbsoluteFill>
+      {ending ? null : <Captions {...props} inset={card} />}
       <EndCard {...props} />
+      {props.sfx.map((effect, index) => (
+        <Sequence key={`sfx${index}`} from={effect.at} layout="none">
+          <Audio src={staticFile(effect.src)} volume={effect.volume} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 }
@@ -313,7 +398,7 @@ function IconCapsule({
   );
 }
 
-function Captions({ words, lines, palette }: TalkingHeadProps) {
+function Captions({ words, lines, palette, inset }: TalkingHeadProps & { inset: number }) {
   const frame = useCurrentFrame();
   const line = lines.find(
     (candidate) =>
@@ -328,7 +413,7 @@ function Captions({ words, lines, palette }: TalkingHeadProps) {
       style={{
         position: "absolute",
         bottom: 410,
-        left: 80,
+        left: 80 + inset * 230,
         right: 130,
         display: "flex",
         flexWrap: "wrap",
@@ -372,65 +457,75 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
   const text = progress(local, 12, 12);
   const rule = progress(local, 16, 16);
   return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: `rgba(6,6,6,${0.78 * veil})`,
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 46,
-      }}
-    >
-      <Img
-        src={staticFile("enmo-logo-white.svg")}
-        style={{ width: 560, opacity: logo, transform: `translateY(${(1 - logo) * 30}px)` }}
-      />
-      <div
-        style={{ height: 6, width: 220 * rule, borderRadius: 3, backgroundColor: palette.accent }}
-      />
-      <div
-        dir="rtl"
+    <AbsoluteFill>
+      {endCard.image ? (
+        <AbsoluteFill style={{ opacity: veil, transform: `scale(${1.05 + local * 0.002})` }}>
+          <Img
+            src={staticFile(endCard.image)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        </AbsoluteFill>
+      ) : null}
+      <AbsoluteFill
         style={{
-          textAlign: "center",
-          opacity: text,
-          transform: `translateY(${(1 - text) * 18}px)`,
+          backgroundColor: `rgba(6,6,6,${0.78 * veil})`,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 46,
         }}
       >
+        <Img
+          src={staticFile("enmo-logo-white.svg")}
+          style={{ width: 560, opacity: logo, transform: `translateY(${(1 - logo) * 30}px)` }}
+        />
         <div
+          style={{ height: 6, width: 220 * rule, borderRadius: 3, backgroundColor: palette.accent }}
+        />
+        <div
+          dir="rtl"
           style={{
-            fontFamily: AR_BOLD,
-            fontWeight: 700,
-            fontSize: 78,
-            color: palette.text,
-            lineHeight: 1.4,
+            textAlign: "center",
+            opacity: text,
+            transform: `translateY(${(1 - text) * 18}px)`,
           }}
         >
-          {endCard.cta}
+          <div
+            style={{
+              fontFamily: AR_BOLD,
+              fontWeight: 700,
+              fontSize: 78,
+              color: palette.text,
+              lineHeight: 1.4,
+            }}
+          >
+            {endCard.cta}
+          </div>
+          <div
+            style={{
+              fontFamily: AR_MEDIUM,
+              fontWeight: 500,
+              fontSize: 48,
+              color: palette.text,
+              opacity: 0.85,
+              lineHeight: 1.5,
+            }}
+          >
+            {endCard.line}
+          </div>
+          <div
+            style={{
+              fontFamily: '"ENMO Poppins", Poppins, sans-serif',
+              fontWeight: 600,
+              fontSize: 40,
+              color: palette.accent,
+              marginTop: 18,
+              direction: "ltr",
+            }}
+          >
+            {endCard.url}
+          </div>
         </div>
-        <div
-          style={{
-            fontFamily: AR_MEDIUM,
-            fontWeight: 500,
-            fontSize: 48,
-            color: palette.text,
-            opacity: 0.85,
-            lineHeight: 1.5,
-          }}
-        >
-          {endCard.line}
-        </div>
-        <div
-          style={{
-            fontFamily: '"ENMO Poppins", Poppins, sans-serif',
-            fontWeight: 600,
-            fontSize: 40,
-            color: palette.accent,
-            marginTop: 18,
-            direction: "ltr",
-          }}
-        >
-          {endCard.url}
-        </div>
-      </div>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 }

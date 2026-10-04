@@ -50,8 +50,12 @@ export function Root() {
           beats: [],
           words: [],
           lines: [],
-          endCard: { from: 29, cta: "", line: "", url: "" },
+          endCard: { from: 29, cta: "", line: "", url: "", image: null },
           palette: { accent: "#51D07D", text: "#FFFFFF", ink: "#060606" },
+          cutaways: [],
+          moves: [],
+          shakes: [],
+          sfx: [],
         }}
         calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })}
       />
