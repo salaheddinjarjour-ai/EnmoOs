@@ -277,7 +277,8 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
       exact: true,
     });
     await expect(chip).toBeVisible();
-    await expect(chip).toHaveCSS("opacity", "0.4");
+    // A planned slot is told apart by its dashed outline; its text stays fully readable.
+    await expect(chip).toHaveCSS("opacity", "1");
     await expect(chip).toHaveCSS("border-top-style", "dashed");
   }
   const shown = [...perDay.values()].reduce((sum, count) => sum + Math.min(count, 3), 0);
