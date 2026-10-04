@@ -85,11 +85,22 @@ export function parseCsv(text: string): string[][] {
  * file without a Question column isn't the questionnaire.
  */
 export function parseDiscoveryCsv(text: string): DiscoveryAnswer[] {
+  if (text.includes("\uFFFD")) {
+    throw new DiscoveryCsvError(
+      'The file isn\'t UTF-8, so its Arabic would be lost. Save the sheet as "CSV UTF-8" and try again.',
+    );
+  }
   const rows = parseCsv(text);
-  const headerIndex = rows.findIndex((cells) => cells.some((cell) => /question/i.test(cell)));
+  // A title row such as "Discovery Questionnaire" mentions questions too: the header is the row
+  // that names both the question and the answer columns.
+  const headerIndex = rows.findIndex(
+    (cells) =>
+      cells.some((cell) => /question/i.test(cell)) &&
+      cells.some((cell) => /response|answer|notes/i.test(cell)),
+  );
   if (headerIndex < 0) {
     throw new DiscoveryCsvError(
-      "No Question column found. Export the questionnaire sheet, header row included, as CSV.",
+      "No Question and Answer columns found. Export the questionnaire sheet, header row included, as CSV.",
     );
   }
   const header = rows[headerIndex]!.map((cell) => cell.toLowerCase());

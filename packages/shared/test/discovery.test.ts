@@ -56,6 +56,16 @@ describe("parseDiscoveryCsv", () => {
   it("refuses a file with no questions", () => {
     expect(() => parseDiscoveryCsv("a,b\n1,2")).toThrow(DiscoveryCsvError);
   });
+
+  it("skips a title row above the header", () => {
+    const answers = parseDiscoveryCsv(`Brand Discovery Questionnaire,,\n${CSV}`);
+    expect(answers).toHaveLength(12);
+    expect(answers[0]!.question).toMatch(/official brand name/);
+  });
+
+  it("refuses a file that wasn't saved as UTF-8", () => {
+    expect(() => parseDiscoveryCsv(CSV.replace("مخبز", "\uFFFD\uFFFD"))).toThrow(/CSV UTF-8/);
+  });
 });
 
 describe("profileFromDiscovery", () => {

@@ -59,8 +59,8 @@ function slotWords(input: VisualDirectInput, slot: ShotSlot): string {
   }
   if (slot.slideIndex !== null) {
     return slot.slideIndex === 0
-      ? "The cover image of a carousel: one clear subject that stops the scroll."
-      : `Image ${slot.slideIndex + 1} of a carousel, continuing the same subject and setting.`;
+      ? "Carousel slide 1, the cover: one clear subject that stops the scroll."
+      : `Carousel slide ${slot.slideIndex + 1}, continuing the same subject and setting.`;
   }
   return "A hero image of the product or service in its best moment.";
 }

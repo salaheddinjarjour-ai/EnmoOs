@@ -466,7 +466,7 @@ function StageChip({
 const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
   SPACE_GROTESK: "font-grotesk",
   INTER: "font-sans",
-  JETBRAINS_MONO: "tabular-nums",
+  JETBRAINS_MONO: "font-mono",
   POPPINS: "font-poppins",
   TAJAWAL: "font-tajawal",
 };
