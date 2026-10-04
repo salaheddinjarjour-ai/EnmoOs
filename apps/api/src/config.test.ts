@@ -159,7 +159,7 @@ describe("loadConfig", () => {
   it("parses the LLM pipeline knobs", () => {
     const defaults = loadConfig({ NODE_ENV: "test" });
     expect(defaults).toMatchObject({
-      ANTHROPIC_MODEL: "claude-sonnet-5",
+      ANTHROPIC_MODEL: "claude-sonnet-5-5",
       ENMO_ANTHROPIC_BASE_URL: "https://api.anthropic.com",
       DAILY_TOKEN_CAP: 2_000_000,
       AGENT_CONCURRENCY: 4,

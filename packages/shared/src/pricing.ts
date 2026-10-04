@@ -3,7 +3,8 @@
  * ledger and the budget meter. The daily cap itself is counted in tokens, not dollars.
  */
 
-export const DEFAULT_LLM_MODEL = "claude-sonnet-5";
+/** Claude Sonnet 5.5: claude-sonnet-5 is a legacy model now, at the same price. */
+export const DEFAULT_LLM_MODEL = "claude-sonnet-5-5";
 
 /** USD per million tokens. */
 export interface ModelPricing {
@@ -15,7 +16,7 @@ export interface ModelPricing {
   cacheWrite: number;
 }
 
-/** Claude Sonnet 5 list prices (Anthropic API, 2026): $2 in / $10 out per MTok. */
+/** Claude Sonnet 5 and 5.5 list prices (Anthropic API, 2026): $2 in / $10 out per MTok. */
 export const SONNET_5_PRICING: Readonly<ModelPricing> = Object.freeze({
   input: 2,
   output: 10,
@@ -25,6 +26,7 @@ export const SONNET_5_PRICING: Readonly<ModelPricing> = Object.freeze({
 
 const MODEL_PRICING: Readonly<Record<string, Readonly<ModelPricing>>> = {
   "claude-sonnet-5": SONNET_5_PRICING,
+  "claude-sonnet-5-5": SONNET_5_PRICING,
 };
 
 /** Unknown models (and the mock) are priced as Sonnet 5, so estimates never read as free. */

@@ -868,7 +868,7 @@ combination stops the process at boot with a list of the problems, for example
 | `LLM_PROVIDER`            | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | `anthropic` or `mock` (deterministic MockLlm).                                                                                                                                                      |
 | `ANTHROPIC_API_KEY`       | none                                                   | Anthropic API key. Required when `LLM_PROVIDER=anthropic`.                                                                                                                                          |
 | `ENMO_ANTHROPIC_BASE_URL` | `https://api.anthropic.com`                            | Anthropic API base URL. It is deliberately not `ANTHROPIC_BASE_URL`, so a developer shell's value is never picked up.                                                                               |
-| `ANTHROPIC_MODEL`         | `claude-sonnet-5`                                      | Model used by every agent.                                                                                                                                                                          |
+| `ANTHROPIC_MODEL`         | `claude-sonnet-5-5`                                    | Model used by every agent.                                                                                                                                                                          |
 | `DAILY_TOKEN_CAP`         | `2000000`                                              | Input + output token budget per UTC day. Once it is reached, tasks wait as `BLOCKED_BUDGET`.                                                                                                        |
 | `AGENT_CONCURRENCY`       | `4`                                                    | Concurrency of the `agents` queue (LLM work).                                                                                                                                                       |
 | `MEDIA_CONCURRENCY`       | `4`                                                    | Concurrency of the `media` queue (renders, adapted frames, video assembly).                                                                                                                         |
@@ -1100,7 +1100,7 @@ header for the free plan's limits (sleeping, a disk wiped on every deploy).
 2. **Apply the Blueprint.** Go to Blueprints → New Blueprint Instance and pick this repository.
    Render reads `render.yaml` and creates:
    - the env group `enmo-shared`, holding non-secret shared settings: `NODE_ENV=production`,
-     `LLM_PROVIDER=anthropic`, `ANTHROPIC_MODEL=claude-sonnet-5`, `DAILY_TOKEN_CAP`,
+     `LLM_PROVIDER=anthropic`, `ANTHROPIC_MODEL=claude-sonnet-5-5`, `DAILY_TOKEN_CAP`,
      `PUBLISH_MODE=dry-run`, `VISUAL_PROVIDER=mock`, `STORAGE_DRIVER=r2` and so on
    - the database `enmo-db` (Postgres 16, `basic-256mb`, private network only). Each service gets
      `DATABASE_URL` from it.

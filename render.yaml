@@ -52,7 +52,7 @@ envVarGroups:
       - key: LLM_PROVIDER
         value: anthropic
       - key: ANTHROPIC_MODEL
-        value: claude-sonnet-5
+        value: claude-sonnet-5-5
       - key: DAILY_TOKEN_CAP
         value: "2000000"
       # PIPELINE_ACTIONS is left at its default, strategy,write,direct,adapt,qa: the Strategist's
