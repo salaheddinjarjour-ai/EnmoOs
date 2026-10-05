@@ -6,7 +6,9 @@ import { bundle } from "@remotion/bundler";
 
 /*
  * Renders an EnmoTalkingHead reel: tsx scripts/render-talking-head.ts <props.json> <assets dir> <out.mp4>
- * The assets dir holds the edit (props.video) and enmo-logo-white.svg; the brand fonts are added.
+ * The assets dir holds the files the props name (the graded edit, the speaker with alpha, the
+ * soundtrack, the stills) and the logo SVGs; the brand fonts are added.
+ * With STILLS="30,340,700" it renders those frames as PNGs next to <out> instead, for a check.
  */
 
 const [propsFile, assetsDir, out] = process.argv.slice(2) as [string, string, string];
@@ -16,8 +18,9 @@ const fontsDir = path.resolve(packageDir, "../providers/fonts");
 const require = createRequire(path.resolve(packageDir, "../providers/package.json"));
 type RenderFn = (options: Record<string, unknown>) => Promise<unknown>;
 // @remotion/renderer is a dependency of @enmo/providers (the API renders with it), not of this package.
-const { renderMedia, selectComposition } = require("@remotion/renderer") as {
+const { renderMedia, renderStill, selectComposition } = require("@remotion/renderer") as {
   renderMedia: RenderFn;
+  renderStill: RenderFn;
   selectComposition: RenderFn;
 };
 
@@ -40,24 +43,37 @@ const composition = await selectComposition({
   inputProps,
   browserExecutable,
 });
-let shown = -1;
-await renderMedia({
-  composition,
-  serveUrl,
-  codec: "h264",
-  crf: 17,
-  audioCodec: "aac",
-  audioBitrate: "192k",
-  outputLocation: out,
-  inputProps,
-  browserExecutable,
-  concurrency: 4,
-  onProgress: ({ progress }: { progress: number }) => {
-    const step = Math.floor(progress * 10);
-    if (step > shown) {
-      shown = step;
-      console.log(`rendering ${step * 10}%`);
-    }
-  },
-});
-console.log(`rendered ${out}`);
+
+const stills = (process.env.STILLS ?? "")
+  .split(",")
+  .filter(Boolean)
+  .map((frame) => Number(frame));
+if (stills.length > 0) {
+  for (const frame of stills) {
+    const output = out.replace(/\.mp4$/, `-${String(frame).padStart(3, "0")}.png`);
+    await renderStill({ composition, serveUrl, frame, output, inputProps, browserExecutable });
+    console.log(`still ${output}`);
+  }
+} else {
+  let shown = -1;
+  await renderMedia({
+    composition,
+    serveUrl,
+    codec: "h264",
+    crf: 17,
+    audioCodec: "aac",
+    audioBitrate: "320k",
+    outputLocation: out,
+    inputProps,
+    browserExecutable,
+    concurrency: 4,
+    onProgress: ({ progress }: { progress: number }) => {
+      const step = Math.floor(progress * 10);
+      if (step > shown) {
+        shown = step;
+        console.log(`rendering ${step * 10}%`);
+      }
+    },
+  });
+  console.log(`rendered ${out}`);
+}

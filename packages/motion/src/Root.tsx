@@ -45,17 +45,20 @@ export function Root() {
         durationInFrames={30}
         defaultProps={{
           video: "edit.mp4",
+          subject: null,
+          audio: null,
           durationInFrames: 30,
           cuts: [{ from: 0, zoom: 1 }],
-          beats: [],
-          words: [],
-          lines: [],
-          endCard: { from: 29, cta: "", line: "", url: "", image: null },
-          palette: { accent: "#51D07D", text: "#FFFFFF", ink: "#060606" },
-          cutaways: [],
           moves: [],
           shakes: [],
-          sfx: [],
+          transitions: [],
+          words: [],
+          lines: [],
+          emphasis: [],
+          cutaways: [],
+          backdrops: [],
+          endCard: { from: 29, cta: "", line: "", url: "", image: null },
+          palette: { accent: "#51D07D", text: "#FFFFFF", ink: "#060606", alert: "#FF5A6E" },
         }}
         calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })}
       />
