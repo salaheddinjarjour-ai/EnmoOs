@@ -100,9 +100,10 @@ export const TalkingHeadProps = z.object({
   lines: z.array(z.object({ start: z.int().nonnegative(), end: z.int().positive() })),
   /**
    * karaoke: the whole line shows, the words still to come dimmed and the spoken one lit;
-   * reveal: each word appears as it is spoken, only the key words coloured.
+   * reveal: each word appears as it is spoken, only the key words coloured;
+   * phrase: the whole idea types on at once, its key word coloured and landing when spoken.
    */
-  captionStyle: z.enum(["karaoke", "reveal"]).default("karaoke"),
+  captionStyle: z.enum(["karaoke", "reveal", "phrase"]).default("karaoke"),
   emphasis: z.array(TalkingHeadEmphasis).default([]),
   broll: z.array(TalkingHeadBroll).default([]),
   cutaways: z.array(TalkingHeadCutaway).default([]),

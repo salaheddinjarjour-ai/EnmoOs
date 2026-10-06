@@ -33,14 +33,6 @@ void loadFont({
   weight: "900",
   format: "truetype",
 });
-void loadFont({
-  family: "ENMO Tajawal Medium",
-  url: staticFile("Tajawal-Medium.ttf"),
-  weight: "500",
-  format: "truetype",
-});
-
-const AR_MEDIUM = '"ENMO Tajawal Medium", "ENMO Tajawal", Tajawal, sans-serif';
 
 /** The speaker's zoom and drift at this frame, from the camera moves (and the cut's framing). */
 function camera(frame: number, props: TalkingHeadProps): { zoom: number; x: number } {
@@ -169,19 +161,22 @@ function Broll({ insert }: { insert: TalkingHeadBroll }) {
       <AbsoluteFill
         style={{
           background:
-            "linear-gradient(to bottom, rgba(0,0,0,0) 55%, rgba(0,0,0,0.35) 75%, rgba(0,0,0,0.6) 100%)",
+            "linear-gradient(to bottom, rgba(0,0,0,0) 62%, rgba(0,0,0,0.22) 78%, rgba(0,0,0,0.42) 100%)",
         }}
       />
     </AbsoluteFill>
   );
 }
 
-function EndCard({ endCard, palette }: TalkingHeadProps) {
+function EndCard({ endCard, palette, transitions }: TalkingHeadProps) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (frame < endCard.from) return null;
   const local = frame - endCard.from;
-  const punch = punchAt(local, 0, "in");
+  // A punch in when a transition is dressed on the cut to the card; otherwise a short dissolve.
+  const punched = transitions.some((t) => t.at === endCard.from);
+  const punch = punched ? punchAt(local, 0, "in") : { scale: 1, blur: 0, bright: 1 };
+  const dissolve = punched ? 1 : ramp(local, 0, 6);
   const logo = spring({ frame: local - 4, fps, config: { damping: 13, stiffness: 140 } });
   const text = ramp(local, 14, 12);
   const rule = ramp(local, 18, 16);
@@ -192,6 +187,7 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
   return (
     <AbsoluteFill
       style={{
+        opacity: dissolve,
         transform: `scale(${punch.scale})`,
         filter: punch.blur > 0.1 ? `blur(${punch.blur}px) brightness(${punch.bright})` : undefined,
       }}
@@ -264,11 +260,11 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
           </div>
           <div
             style={{
-              fontFamily: AR_MEDIUM,
-              fontWeight: 500,
-              fontSize: 60,
+              fontFamily: AR_BLACK,
+              fontWeight: 900,
+              fontSize: 58,
               color: palette.text,
-              opacity: 0.92,
+              opacity: 0.96,
               lineHeight: 1.5,
             }}
           >
@@ -279,7 +275,7 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
               fontFamily: '"ENMO Poppins", Poppins, sans-serif',
               fontWeight: 600,
               fontSize: 52,
-              color: palette.accent,
+              color: "#8BF5B0",
               marginTop: 18,
               direction: "ltr",
             }}

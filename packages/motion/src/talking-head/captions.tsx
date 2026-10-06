@@ -4,11 +4,13 @@ import { LineIcon, ramp } from "./fx";
 import type { TalkingHeadEmphasis, TalkingHeadProps } from "./props";
 
 /*
- * Word-by-word captions in the brand's heaviest Arabic weight, a few words (one idea) at a time.
+ * Captions in the brand's heaviest Arabic weight, a few words (one idea) at a time.
  * Karaoke style: the whole line shows, the spoken word lit in the accent, the words still to come
  * dimmed. Reveal style: each word rises in as it is spoken and stays white, and only the line's key
- * word takes a colour. A handful of key words do more: a kashida stretches inside them (with a
- * line icon sitting on it for two of them), one lands bigger, one is crossed out with a marker.
+ * word takes a colour. Phrase style: the whole idea types on at once (a quick stagger), white, its
+ * key word coloured from the start and landing with a pop when spoken. A handful of key words do
+ * more: a kashida stretches inside them (with a line icon sitting on it for two of them), one
+ * lands bigger, one is crossed out with a marker.
  */
 
 export const AR_BLACK = '"ENMO Tajawal Black", "ENMO Tajawal", Tajawal, sans-serif';
@@ -56,14 +58,14 @@ export function Captions({
       style={{
         position: "absolute",
         bottom: 350,
-        left: 60,
-        right: 60,
+        left: captionStyle === "karaoke" ? 60 : 90,
+        right: captionStyle === "karaoke" ? 60 : 90,
         display: "flex",
         flexWrap: "wrap",
         justifyContent: "center",
         alignItems: "flex-end",
         columnGap: 34,
-        rowGap: 0,
+        rowGap: captionStyle === "karaoke" ? 0 : 10,
         opacity: enter * (1 - leave),
         transform: `translateY(${(1 - enter) * 22}px)`,
       }}
@@ -78,7 +80,9 @@ export function Captions({
             to={word.to}
             emphasis={emphasis.find((e) => e.word === index) ?? null}
             palette={palette}
-            reveal={captionStyle === "reveal"}
+            mode={captionStyle}
+            lineAt={shows[current]!}
+            order={offset}
           />
         );
       })}
@@ -92,21 +96,27 @@ function Word({
   to,
   emphasis,
   palette,
-  reveal,
+  mode,
+  lineAt,
+  order,
 }: {
   text: string;
   from: number;
   to: number;
   emphasis: TalkingHeadEmphasis | null;
   palette: TalkingHeadProps["palette"];
-  reveal: boolean;
+  mode: TalkingHeadProps["captionStyle"];
+  lineAt: number;
+  order: number;
 }) {
+  const reveal = mode !== "karaoke";
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const spoken = frame >= from;
   const now = spoken && frame < to;
   const kind = emphasis?.kind ?? null;
   const tone = emphasis?.tone === "alert" ? palette.alert : palette.accent;
+  const keyed = kind === "key" || kind === "stretch" || kind === "icon" || kind === "pop";
   const land = spoken
     ? spring({
         frame: frame - from,
@@ -114,23 +124,30 @@ function Word({
         config: kind === "pop" ? { damping: 9, stiffness: 200 } : { damping: 14, stiffness: 240 },
       })
     : 0;
-  const lift = kind === "pop" ? 0.45 : 0.09;
+  const lift = kind === "pop" ? 0.45 : mode === "phrase" ? (keyed ? 0.1 : 0) : 0.09;
   const scale = spoken ? 1 + lift * (1 - land) : 1;
   const stretch = kind === "stretch" || kind === "icon" ? ramp(frame, from + 1, 9) : 0;
   const shown =
     kind === "stretch" || kind === "icon"
       ? stretched(text, emphasis!.split, Math.round(stretch * (kind === "icon" ? 6 : 4)))
       : text;
-  const keyed = kind === "key" || kind === "stretch" || kind === "icon" || kind === "pop";
-  const lit = reveal ? spoken && keyed : now || (spoken && keyed);
-  // Reveal: a word is invisible (but holds its place) until spoken, then rises in.
-  const appear = reveal ? ramp(frame, from - 1, 4) : 1;
+  const lit =
+    mode === "phrase" ? keyed : mode === "reveal" ? spoken && keyed : now || (spoken && keyed);
+  // Reveal: a word is invisible (but holds its place) until spoken, then rises in. Phrase: the
+  // line's words type on in a quick stagger as the line comes up.
+  const appear =
+    mode === "phrase"
+      ? ramp(frame, lineAt + order * 2, 4)
+      : mode === "reveal"
+        ? ramp(frame, from - 1, 4)
+        : 1;
   const style: CSSProperties = {
     position: "relative",
     display: "inline-block",
     fontFamily: AR_BLACK,
     fontWeight: 900,
-    fontSize: kind === "pop" ? SIZE * 1.2 : keyed && reveal ? SIZE * 1.12 : SIZE,
+    fontSize:
+      kind === "pop" ? SIZE * 1.2 : keyed && reveal ? SIZE * 1.1 : reveal ? SIZE * 0.95 : SIZE,
     lineHeight: 1.55,
     // A crossed-out word stays white and fades back behind its (alert-coloured) line.
     color:

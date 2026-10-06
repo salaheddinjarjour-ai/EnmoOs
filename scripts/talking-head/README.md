@@ -46,12 +46,15 @@ Version 4 (after "fine, but could be better" on V3 and an independent critique):
 real B-roll instead of drawn scenes, and does less, better.
 
 1. A brighter grade (natural skin, a lighter lavender curtain): `grade.sh` with V4's curves.
-2. B-roll: nine Pexels clips (free licence), each cut to its frames, cropped to 9:16, converted to
-   30 fps and given one look, on the words they show (`build-props-v4.py` lists them).
-3. Captions in `reveal` style: each word rises in as it is spoken; one key word per line takes the
-   accent (green) or the alert colour (red).
-4. Sharp punch-ins on the speaker instead of blur transitions; two accents only (the second drop
-   and the end card). The flat wordmark sits behind his head at "تواصل معنا".
+2. B-roll (`broll.py`): seven Pexels clips (free licence), each cut to its frames, cropped to
+   9:16 at 30 fps and colour-matched shot by shot (mean exposure and cast pulled to one
+   warm-neutral target), on the words they show; the likes shot gets keyed like/comment
+   notifications over the phone. Every frame must be modest: no women with uncovered hair or
+   revealing clothes (the client's rule), so men, women in hijab, hands and screens only.
+3. Captions in `phrase` style: each idea types on as a whole; its key word takes the accent
+   (green) or the alert colour (red) and lands with a pop when spoken.
+4. Sharp punch-ins on the speaker instead of blur transitions; one accent (the second drop) and a
+   short dissolve into the end card.
 5. The end card plays the mascot animated by Higgsfield (Kling 3.0 Pro, 5 s, about $0.48):
    `hf.py` uploads the still, prices the request with `estimate`, submits it and downloads it.
 6. `mix-v4.py`: three soundtracks, one per stock track (Mixkit), each back-timed so its final hit
@@ -62,7 +65,9 @@ The media is not committed. Pexels clips are free to use but not to redistribute
 music and effects are free for social and online-ad video (not TV or radio, not Content ID) but
 may not be redistributed on their own or in a tool or template. The sources are:
 
-- Pexels videos 5075219, 6325290, 19225485, 8465752, 10531835, 11099870, 7643614, 7677305, 7659998.
+- Pexels videos 38410501 (a phone feed), 7451171 (notifications on green), 6325290 (filming on a
+  tripod), 38385541 (lettering on a pen display), 10374892 (analytics on a laptop), 6931577 (a
+  falling chart), 8939826 (an owner at his laptop), 8939666 (a team in hijab at work).
 - Mixkit music 33 (Motivating Mornings), 77 (Running Out of Time), 1167 (Close Up); effects 3005,
   2376, 2902, 2901.
 
