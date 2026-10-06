@@ -42,5 +42,29 @@ footage, dresses every cut, puts things behind him and carries a full soundtrack
 7. `render-talking-head.ts` renders it (with `STILLS="30,340"` it renders check frames instead);
    a last ffmpeg pass adds a light film grain.
 
+Version 4 (after "fine, but could be better" on V3 and an independent critique): the reel cuts to
+real B-roll instead of drawn scenes, and does less, better.
+
+1. A brighter grade (natural skin, a lighter lavender curtain): `grade.sh` with V4's curves.
+2. B-roll: nine Pexels clips (free licence), each cut to its frames, cropped to 9:16, converted to
+   30 fps and given one look, on the words they show (`build-props-v4.py` lists them).
+3. Captions in `reveal` style: each word rises in as it is spoken; one key word per line takes the
+   accent (green) or the alert colour (red).
+4. Sharp punch-ins on the speaker instead of blur transitions; two accents only (the second drop
+   and the end card). The flat wordmark sits behind his head at "تواصل معنا".
+5. The end card plays the mascot animated by Higgsfield (Kling 3.0 Pro, 5 s, about $0.48):
+   `hf.py` uploads the still, prices the request with `estimate`, submits it and downloads it.
+6. `mix-v4.py`: three soundtracks, one per stock track (Mixkit), each back-timed so its final hit
+   lands on the end card, with five recorded effects (two pops, a pencil stroke, two impacts) and
+   no whooshes; each is levelled to -14 LUFS, and the same picture is muxed with each.
+
+The media is not committed. Pexels clips are free to use but not to redistribute as stock; Mixkit
+music and effects are free for social and online-ad video (not TV or radio, not Content ID) but
+may not be redistributed on their own or in a tool or template. The sources are:
+
+- Pexels videos 5075219, 6325290, 19225485, 8465752, 10531835, 11099870, 7643614, 7677305, 7659998.
+- Mixkit music 33 (Motivating Mornings), 77 (Running Out of Time), 1167 (Close Up); effects 3005,
+  2376, 2902, 2901.
+
 `packages/agents/scripts/check-intro-copy.ts` runs the brief and copy through EnmoOS's contracts and
 the Copywriter validator.

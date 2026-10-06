@@ -18,10 +18,11 @@ export const TalkingHeadEmphasis = z.object({
   /** Index into `words`. */
   word: z.int().nonnegative(),
   /**
-   * stretch: a kashida grows inside the word; icon: the same, with a line icon sitting on the
-   * stretch; strike: a marker line crosses the word out; pop: the word lands bigger.
+   * key: the phrase's key word, in the tone and a little larger; stretch: a kashida grows inside
+   * the word; icon: the same, with a line icon sitting on the stretch; strike: a marker line
+   * crosses the word out; pop: the word lands bigger.
    */
-  kind: z.enum(["stretch", "icon", "strike", "pop"]),
+  kind: z.enum(["key", "stretch", "icon", "strike", "pop"]),
   /** Where the kashida goes (characters before it), for stretch and icon. */
   split: z.int().nonnegative().default(0),
   icon: TalkingHeadIcon.nullable().default(null),
@@ -46,9 +47,22 @@ export type TalkingHeadCutaway = z.infer<typeof TalkingHeadCutaway>;
 export const TalkingHeadBackdrop = z.object({
   from: z.int().nonnegative(),
   to: z.int().positive(),
-  kind: z.enum(["growth", "logo"]),
+  /** growth: a chart world; logo: the wordmark extruded in 3D; wordmark: the wordmark, flat. */
+  kind: z.enum(["growth", "logo", "wordmark"]),
 });
 export type TalkingHeadBackdrop = z.infer<typeof TalkingHeadBackdrop>;
+
+/** A B-roll insert: a clip (already cut to length, 9:16, 30 fps) over the speaker's voice. */
+export const TalkingHeadBroll = z.object({
+  from: z.int().nonnegative(),
+  to: z.int().positive(),
+  /** staticFile() name of the clip; it plays from its first frame at `from`. */
+  src: z.string(),
+  /** A slow push across the insert (1 = as cut). */
+  zoomFrom: z.number().default(1),
+  zoomTo: z.number().default(1.06),
+});
+export type TalkingHeadBroll = z.infer<typeof TalkingHeadBroll>;
 
 export const TalkingHeadProps = z.object({
   /** staticFile() name of the graded 9:16 edit (its own sound is not used). */
@@ -84,7 +98,13 @@ export const TalkingHeadProps = z.object({
   ),
   /** Caption lines: which words (by index, end exclusive) are on screen together. */
   lines: z.array(z.object({ start: z.int().nonnegative(), end: z.int().positive() })),
+  /**
+   * karaoke: the whole line shows, the words still to come dimmed and the spoken one lit;
+   * reveal: each word appears as it is spoken, only the key words coloured.
+   */
+  captionStyle: z.enum(["karaoke", "reveal"]).default("karaoke"),
   emphasis: z.array(TalkingHeadEmphasis).default([]),
+  broll: z.array(TalkingHeadBroll).default([]),
   cutaways: z.array(TalkingHeadCutaway).default([]),
   backdrops: z.array(TalkingHeadBackdrop).default([]),
   endCard: z.object({
@@ -94,6 +114,8 @@ export const TalkingHeadProps = z.object({
     url: z.string(),
     /** staticFile() name of a still behind the end card (dimmed), if any. */
     image: z.string().nullable().default(null),
+    /** staticFile() name of a clip behind the end card (dimmed), used instead of the still. */
+    video: z.string().nullable().default(null),
   }),
   palette: z.object({
     accent: z.string(),

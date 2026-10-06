@@ -15,11 +15,9 @@ const HEAD = { x: 560, y: 590 };
 
 export function Backdrop({ backdrop, accent }: { backdrop: TalkingHeadBackdrop; accent: string }) {
   const length = backdrop.to - backdrop.from;
-  return backdrop.kind === "growth" ? (
-    <Growth length={length} accent={accent} />
-  ) : (
-    <Logo length={length} accent={accent} />
-  );
+  if (backdrop.kind === "growth") return <Growth length={length} accent={accent} />;
+  if (backdrop.kind === "wordmark") return <Wordmark accent={accent} />;
+  return <Logo length={length} accent={accent} />;
 }
 
 function Growth({ length, accent }: { length: number; accent: string }) {
@@ -217,6 +215,33 @@ function Logo({ length, accent }: { length: number; accent: string }) {
           <path d={LOGO_WORDMARK} fill="url(#shine)" />
         </svg>
       </div>
+    </AbsoluteFill>
+  );
+}
+
+/** The wordmark, flat and white with its green notch, settling in behind the head. */
+function Wordmark({ accent }: { accent: string }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const settle = spring({ frame, fps, config: { damping: 200 }, durationInFrames: 16 });
+  const width = 700;
+  return (
+    <AbsoluteFill>
+      <svg
+        viewBox={LOGO_VIEWBOX}
+        width={width}
+        style={{
+          position: "absolute",
+          left: 540 - width / 2,
+          top: 392 + (1 - settle) * 24,
+          opacity: settle,
+          transform: `scale(${0.94 + 0.06 * settle})`,
+          filter: `blur(${(1 - settle) * 8}px) drop-shadow(0 10px 26px rgba(20,8,40,0.45))`,
+        }}
+      >
+        <path d={LOGO_WORDMARK} fill="#FFFFFF" />
+        <path d={LOGO_NOTCH} fill={accent} />
+      </svg>
     </AbsoluteFill>
   );
 }

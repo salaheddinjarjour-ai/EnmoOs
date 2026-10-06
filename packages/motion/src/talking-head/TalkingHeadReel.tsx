@@ -16,15 +16,15 @@ import { AR_BLACK, Captions } from "./captions";
 import { Cutaway } from "./cutaways";
 import { combinePunches, EASE_IN_OUT, LightLeak, punchAt, ramp } from "./fx";
 import { LOGO_NOTCH, LOGO_VIEWBOX, LOGO_WORDMARK } from "./logo";
-import type { TalkingHeadProps } from "./props";
+import type { TalkingHeadBroll, TalkingHeadProps } from "./props";
 
 /*
  * A talking-head reel from the client's own footage. The graded edit plays full frame; the camera
- * pushes and pulls between framings, and every cut is dressed as a zoom-blur punch with a light
- * leak over it. The edit cuts away to full-screen motion-graphics scenes while the speaker keeps
- * talking, and twice the room behind him changes (his matte draws him again on top). Word-by-word
- * captions run throughout; the end card closes it. The soundtrack (voice, music, effects) is one
- * pre-mixed file.
+ * punches in and pushes between framings, and chosen cuts are dressed as a zoom-blur punch with a
+ * light leak over it. The edit cuts away to B-roll inserts (and, if given, full-screen motion
+ * graphics) while the speaker keeps talking, and things can sit behind him (his matte draws him
+ * again on top). Word-by-word captions run throughout; the end card closes it. The soundtrack
+ * (voice, music, effects) is one pre-mixed file.
  */
 
 void loadFont({
@@ -73,7 +73,7 @@ export function TalkingHeadReel(props: TalkingHeadProps) {
   const cam = camera(frame, props);
   const shake = shakeAt(frame, props.shakes);
   const punch = combinePunches(props.transitions.map((t) => punchAt(frame, t.at)));
-  const covered = props.cutaways.some((c) => c.from <= frame && frame < c.to);
+  const covered = [...props.cutaways, ...props.broll].some((c) => c.from <= frame && frame < c.to);
   const behind = props.backdrops.some((b) => b.from <= frame && frame < b.to);
   const ending = frame >= props.endCard.from + 10;
   const speaker = {
@@ -117,6 +117,16 @@ export function TalkingHeadReel(props: TalkingHeadProps) {
             </AbsoluteFill>
           </AbsoluteFill>
         )}
+        {props.broll.map((insert, index) => (
+          <Sequence
+            key={`broll${index}`}
+            from={insert.from}
+            durationInFrames={insert.to - insert.from}
+            layout="none"
+          >
+            <Broll insert={insert} />
+          </Sequence>
+        ))}
         {props.cutaways.map((cutaway, index) => (
           <Sequence
             key={index}
@@ -136,6 +146,32 @@ export function TalkingHeadReel(props: TalkingHeadProps) {
         ),
       )}
       {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
+    </AbsoluteFill>
+  );
+}
+
+/** A B-roll insert: a straight cut in, settling from a touch closer, then a slow push. */
+function Broll({ insert }: { insert: TalkingHeadBroll }) {
+  const frame = useCurrentFrame();
+  const length = insert.to - insert.from;
+  const push = interpolate(frame, [0, length], [insert.zoomFrom, insert.zoomTo]);
+  const settle = 1 + 0.05 * (1 - ramp(frame, 0, 6));
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#000" }}>
+      <AbsoluteFill style={{ transform: `scale(${push * settle})` }}>
+        <OffthreadVideo
+          src={staticFile(insert.src)}
+          muted
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      </AbsoluteFill>
+      {/* Shade at the bottom, under the captions. */}
+      <AbsoluteFill
+        style={{
+          background:
+            "linear-gradient(to bottom, rgba(0,0,0,0) 55%, rgba(0,0,0,0.35) 75%, rgba(0,0,0,0.6) 100%)",
+        }}
+      />
     </AbsoluteFill>
   );
 }
@@ -161,7 +197,15 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
       }}
     >
       <AbsoluteFill style={{ backgroundColor: "#060606" }} />
-      {endCard.image ? (
+      {endCard.video ? (
+        <AbsoluteFill style={{ transform: `scale(${1.03 + local * 0.001})` }}>
+          <OffthreadVideo
+            src={staticFile(endCard.video)}
+            muted
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        </AbsoluteFill>
+      ) : endCard.image ? (
         <AbsoluteFill style={{ transform: `scale(${1.05 + local * 0.0018})` }}>
           <Img
             src={staticFile(endCard.image)}
@@ -171,7 +215,7 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
       ) : null}
       <AbsoluteFill
         style={{
-          backgroundColor: "rgba(6,6,6,0.74)",
+          backgroundColor: endCard.video ? "rgba(6,6,6,0.5)" : "rgba(6,6,6,0.74)",
           alignItems: "center",
           justifyContent: "center",
           gap: 46,
@@ -222,9 +266,9 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
             style={{
               fontFamily: AR_MEDIUM,
               fontWeight: 500,
-              fontSize: 50,
+              fontSize: 60,
               color: palette.text,
-              opacity: 0.88,
+              opacity: 0.92,
               lineHeight: 1.5,
             }}
           >
@@ -234,7 +278,7 @@ function EndCard({ endCard, palette }: TalkingHeadProps) {
             style={{
               fontFamily: '"ENMO Poppins", Poppins, sans-serif',
               fontWeight: 600,
-              fontSize: 42,
+              fontSize: 52,
               color: palette.accent,
               marginTop: 18,
               direction: "ltr",

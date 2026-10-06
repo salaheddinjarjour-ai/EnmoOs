@@ -54,10 +54,12 @@ export function Root() {
           transitions: [],
           words: [],
           lines: [],
+          captionStyle: "karaoke",
           emphasis: [],
+          broll: [],
           cutaways: [],
           backdrops: [],
-          endCard: { from: 29, cta: "", line: "", url: "", image: null },
+          endCard: { from: 29, cta: "", line: "", url: "", image: null, video: null },
           palette: { accent: "#51D07D", text: "#FFFFFF", ink: "#060606", alert: "#FF5A6E" },
         }}
         calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })}
