@@ -13,7 +13,7 @@ CLIPS = [  # name, source, start s, frames (insert length + 8 spare), crop
     ("designs", "lettering.mp4", 0.0, 52, "null"),
     ("reach", "analyticslap.mp4", 1.0, 45, "null"),
     ("chartdown", "chartdown.mp4", 0.0, 47, "null"),
-    ("owner", "arabman.mp4", 1.0, 45, "null"),
+    ("plan", "plan.mp4", 8.2, 36, "null"),  # a man drawing a rising curve under "Plan"
     ("team", "hijabteam.mp4", 0.8, 55, "null"),
 ]
 TARGET_Y, WARM = 0.44, (1.03, 1.0, 0.95)  # mean luma, and the R:G:B balance of the mean

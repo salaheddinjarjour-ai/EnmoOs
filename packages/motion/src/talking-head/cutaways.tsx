@@ -96,7 +96,10 @@ function count(frame: number, start: number, length: number, to: number): string
   return v >= 1000 ? `${(v / 1000).toFixed(1)}K` : String(v);
 }
 
-/** Likes and views race up while hearts float past; results stay at zero, and pulse red. */
+/**
+ * Likes and views race up while hearts float past; results stay at zero, and pulse red. The rows
+ * can stand in for the caption: the results row comes in as the word is spoken (markAt).
+ */
 function Likes({
   length,
   palette,
@@ -167,7 +170,7 @@ function Likes({
           {row("اللايكات", "heart", count(frame, 3, length - 18, 24800), "#FF5FA2", 1)}
           {row("المشاهدات", "eye", count(frame, 6, length - 18, 186000), "#FFFFFF", 4)}
           <div style={{ height: 2, background: "rgba(255,255,255,0.18)" }} />
-          {row("النتائج", "coin", "0", palette.alert, 10, {
+          {row("النتائج", "coin", "0", palette.alert, Math.max(10, mark - 3), {
             transform: `translateX(${Math.sin(pulse * 18) * pulse * 14}px)`,
             filter: pulse > 0 ? `drop-shadow(0 0 ${30 * pulse}px ${palette.alert})` : undefined,
           })}

@@ -61,13 +61,29 @@ real B-roll instead of drawn scenes, and does less, better.
    lands on the end card, with five recorded effects (two pops, a pencil stroke, two impacts) and
    no whooshes; each is levelled to -14 LUFS, and the same picture is muxed with each.
 
+Version 5 (final): music C, kinetic captions and V3's animation mixed back in.
+`build-props-v5.py` lays the script out as 18 cards (`captionStyle: "cards"`, drawn by
+`packages/motion/src/talking-head/kinetic.tsx`):
+
+- **Typing:** each word types on letter by letter as it is spoken, keeping its Arabic joining. The
+  newest letter pops in raised and settles, with its slot measured from the font so the pop sits
+  on it.
+- **Lines and keys:** a card is one idea, often a small line over a big one, and a line can rise in
+  whole. Key words are green or red, and kashida words stretch once typed.
+- **Icons:** the clock and the phone fly in on a curve onto their stretch.
+- **Strokes:** an underline, a loop swoosh or a circle draws itself after the words.
+- **Exit:** a card slides up and fades as the next one types in.
+
+The stock inserts are mixed with V3's counter scene (on "والمشاهدات بدل النتائج", whose rows stand
+in for the caption) and its method ring (on "السر بالتكامل").
+
 The media is not committed. Pexels clips are free to use but not to redistribute as stock; Mixkit
 music and effects are free for social and online-ad video (not TV or radio, not Content ID) but
 may not be redistributed on their own or in a tool or template. The sources are:
 
 - Pexels videos 38410501 (a phone feed), 7451171 (notifications on green), 6325290 (filming on a
   tripod), 38385541 (lettering on a pen display), 10374892 (analytics on a laptop), 6931577 (a
-  falling chart), 8939826 (an owner at his laptop), 8939666 (a team in hijab at work).
+  falling chart), 7691591 (a rising curve drawn under "Plan"), 8939666 (a team in hijab at work).
 - Mixkit music 33 (Motivating Mornings), 77 (Running Out of Time), 1167 (Close Up); effects 3005,
   2376, 2902, 2901.
 

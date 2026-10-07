@@ -13,6 +13,7 @@ import {
 } from "remotion";
 import { Backdrop } from "./behind";
 import { AR_BLACK, Captions } from "./captions";
+import { KineticCaptions } from "./kinetic";
 import { Cutaway } from "./cutaways";
 import { combinePunches, EASE_IN_OUT, LightLeak, punchAt, ramp } from "./fx";
 import { LOGO_NOTCH, LOGO_VIEWBOX, LOGO_WORDMARK } from "./logo";
@@ -130,7 +131,7 @@ export function TalkingHeadReel(props: TalkingHeadProps) {
           </Sequence>
         ))}
       </AbsoluteFill>
-      <Captions {...props} />
+      {props.captionStyle === "cards" ? <KineticCaptions {...props} /> : <Captions {...props} />}
       <EndCard {...props} />
       {props.transitions.map((transition, index) =>
         transition.leak === null ? null : (
@@ -160,8 +161,7 @@ function Broll({ insert }: { insert: TalkingHeadBroll }) {
       {/* Shade at the bottom, under the captions. */}
       <AbsoluteFill
         style={{
-          background:
-            "linear-gradient(to bottom, rgba(0,0,0,0) 62%, rgba(0,0,0,0.22) 78%, rgba(0,0,0,0.42) 100%)",
+          background: `linear-gradient(to bottom, rgba(0,0,0,0) 55%, rgba(0,0,0,${insert.shade * 0.55}) 74%, rgba(0,0,0,${insert.shade}) 100%)`,
         }}
       />
     </AbsoluteFill>

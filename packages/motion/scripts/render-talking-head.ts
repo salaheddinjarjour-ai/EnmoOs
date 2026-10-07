@@ -8,7 +8,8 @@ import { bundle } from "@remotion/bundler";
  * Renders an EnmoTalkingHead reel: tsx scripts/render-talking-head.ts <props.json> <assets dir> <out.mp4>
  * The assets dir holds the files the props name (the graded edit, the speaker with alpha, the
  * soundtrack, the stills) and the logo SVGs; the brand fonts are added.
- * With STILLS="30,340,700" it renders those frames as PNGs next to <out> instead, for a check.
+ * With STILLS="30,340,700" it renders those frames as PNGs next to <out> instead, for a check;
+ * with FRAMES="0-60" it renders only that range of the video.
  */
 
 const [propsFile, assetsDir, out] = process.argv.slice(2) as [string, string, string];
@@ -56,7 +57,9 @@ if (stills.length > 0) {
   }
 } else {
   let shown = -1;
+  const range = process.env.FRAMES?.split("-").map(Number);
   await renderMedia({
+    frameRange: range?.length === 2 ? range : null,
     composition,
     serveUrl,
     codec: "h264",

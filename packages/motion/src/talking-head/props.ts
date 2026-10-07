@@ -52,6 +52,36 @@ export const TalkingHeadBackdrop = z.object({
 });
 export type TalkingHeadBackdrop = z.infer<typeof TalkingHeadBackdrop>;
 
+/** One idea on screen for the kinetic captions: one or two lines, with hand-drawn strokes. */
+export const TalkingHeadCard = z.object({
+  from: z.int().nonnegative(),
+  /** When the card slides up and out (the next card's start, or a little after its last word). */
+  to: z.int().positive(),
+  /** Distance of the card's bottom edge from the bottom of the frame, in pixels. */
+  bottom: z.number(),
+  lines: z.array(
+    z.object({
+      /** Indexes into `words`, in reading order. */
+      words: z.array(z.int().nonnegative()).min(1),
+      size: z.number(),
+      /** type: letter by letter as spoken; rise: the whole line rises in as its first word starts. */
+      anim: z.enum(["type", "rise"]),
+    }),
+  ),
+  deco: z
+    .array(
+      z.object({
+        kind: z.enum(["underline", "swoosh", "circle"]),
+        line: z.int().nonnegative(),
+        /** Frames after the line has finished typing. */
+        delay: z.int().default(0),
+        tone: z.enum(["text", "accent", "alert"]).default("text"),
+      }),
+    )
+    .default([]),
+});
+export type TalkingHeadCard = z.infer<typeof TalkingHeadCard>;
+
 /** A B-roll insert: a clip (already cut to length, 9:16, 30 fps) over the speaker's voice. */
 export const TalkingHeadBroll = z.object({
   from: z.int().nonnegative(),
@@ -61,6 +91,8 @@ export const TalkingHeadBroll = z.object({
   /** A slow push across the insert (1 = as cut). */
   zoomFrom: z.number().default(1),
   zoomTo: z.number().default(1.06),
+  /** How dark the shade under the captions gets at the bottom (0-1); more for bright footage. */
+  shade: z.number().min(0).max(1).default(0.42),
 });
 export type TalkingHeadBroll = z.infer<typeof TalkingHeadBroll>;
 
@@ -101,9 +133,11 @@ export const TalkingHeadProps = z.object({
   /**
    * karaoke: the whole line shows, the words still to come dimmed and the spoken one lit;
    * reveal: each word appears as it is spoken, only the key words coloured;
-   * phrase: the whole idea types on at once, its key word coloured and landing when spoken.
+   * phrase: the whole idea types on at once, its key word coloured and landing when spoken;
+   * cards: the kinetic captions (`cards`), letter-by-letter typing with strokes and icons.
    */
-  captionStyle: z.enum(["karaoke", "reveal", "phrase"]).default("karaoke"),
+  captionStyle: z.enum(["karaoke", "reveal", "phrase", "cards"]).default("karaoke"),
+  cards: z.array(TalkingHeadCard).default([]),
   emphasis: z.array(TalkingHeadEmphasis).default([]),
   broll: z.array(TalkingHeadBroll).default([]),
   cutaways: z.array(TalkingHeadCutaway).default([]),
