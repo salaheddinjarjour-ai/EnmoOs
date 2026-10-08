@@ -60,8 +60,23 @@ export function Root() {
           broll: [],
           cutaways: [],
           backdrops: [],
-          endCard: { from: 29, cta: "", line: "", url: "", image: null, video: null },
-          palette: { accent: "#51D07D", text: "#FFFFFF", ink: "#060606", alert: "#FF5A6E" },
+          endCard: {
+            from: 29,
+            cta: "",
+            line: "",
+            url: "",
+            image: null,
+            video: null,
+            theme: "dark",
+            logo: null,
+          },
+          palette: {
+            accent: "#51D07D",
+            text: "#FFFFFF",
+            ink: "#060606",
+            alert: "#FF5A6E",
+            primary: null,
+          },
         }}
         calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })}
       />

@@ -12,6 +12,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { Backdrop } from "./behind";
+import { LightEndCard } from "./brand";
 import { AR_BLACK, Captions } from "./captions";
 import { KineticCaptions } from "./kinetic";
 import { Cutaway } from "./cutaways";
@@ -148,15 +149,24 @@ function Broll({ insert }: { insert: TalkingHeadBroll }) {
   const frame = useCurrentFrame();
   const length = insert.to - insert.from;
   const push = interpolate(frame, [0, length], [insert.zoomFrom, insert.zoomTo]);
+  const pan = interpolate(frame, [0, length], [-insert.panX / 2, insert.panX / 2]);
   const settle = 1 + 0.05 * (1 - ramp(frame, 0, 6));
+  const still = /\.(jpe?g|png)$/i.test(insert.src);
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      <AbsoluteFill style={{ transform: `scale(${push * settle})` }}>
-        <OffthreadVideo
-          src={staticFile(insert.src)}
-          muted
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        />
+      <AbsoluteFill style={{ transform: `translateX(${pan}px) scale(${push * settle})` }}>
+        {still ? (
+          <Img
+            src={staticFile(insert.src)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        ) : (
+          <OffthreadVideo
+            src={staticFile(insert.src)}
+            muted
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        )}
       </AbsoluteFill>
       {/* Shade at the bottom, under the captions. */}
       <AbsoluteFill
@@ -168,7 +178,8 @@ function Broll({ insert }: { insert: TalkingHeadBroll }) {
   );
 }
 
-function EndCard({ endCard, palette, transitions }: TalkingHeadProps) {
+function EndCard(props: TalkingHeadProps) {
+  const { endCard, palette, transitions } = props;
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (frame < endCard.from) return null;
@@ -177,6 +188,19 @@ function EndCard({ endCard, palette, transitions }: TalkingHeadProps) {
   const punched = transitions.some((t) => t.at === endCard.from);
   const punch = punched ? punchAt(local, 0, "in") : { scale: 1, blur: 0, bright: 1 };
   const dissolve = punched ? 1 : ramp(local, 0, 6);
+  if (endCard.theme === "light") {
+    return (
+      <AbsoluteFill
+        style={{
+          transform: `scale(${punch.scale})`,
+          filter:
+            punch.blur > 0.1 ? `blur(${punch.blur}px) brightness(${punch.bright})` : undefined,
+        }}
+      >
+        <LightEndCard props={props} dissolve={dissolve} />
+      </AbsoluteFill>
+    );
+  }
   const logo = spring({ frame: local - 4, fps, config: { damping: 13, stiffness: 140 } });
   const text = ramp(local, 14, 12);
   const rule = ramp(local, 18, 16);

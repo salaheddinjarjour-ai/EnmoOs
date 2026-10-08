@@ -35,11 +35,42 @@ export type TalkingHeadEmphasis = z.infer<typeof TalkingHeadEmphasis>;
 export const TalkingHeadCutaway = z.object({
   from: z.int().nonnegative(),
   to: z.int().positive(),
-  kind: z.enum(["likes", "designs", "funnel", "method"]),
+  /**
+   * ENMO's own scenes (likes, designs, funnel, method), or scenes drawn from `data` for a client
+   * brand: stats (counters and colour swatches), cards (a stack of product cards, optionally with
+   * a layer cross-section), chips (a cloud of options).
+   */
+  kind: z.enum(["likes", "designs", "funnel", "method", "stats", "cards", "chips"]),
   /** staticFile() name of the still behind it (a Higgsfield render), if any. */
   image: z.string().nullable(),
   /** A cue inside the scene (frames from its start), such as the "doesn't sell" stamp. */
   markAt: z.int().nonnegative().nullable(),
+  /** What a data-drawn scene shows. */
+  data: z
+    .object({
+      title: z.string().nullable().default(null),
+      items: z
+        .array(
+          z.object({
+            label: z.string(),
+            body: z.string().nullable().default(null),
+            /** A range that counts up (stats), or a fixed value. */
+            from: z.number().nullable().default(null),
+            to: z.number().nullable().default(null),
+            value: z.string().nullable().default(null),
+            unit: z.string().nullable().default(null),
+            /** Layer names, top to bottom, drawn as a cross-section (cards). */
+            layers: z.array(z.string()).nullable().default(null),
+          }),
+        )
+        .default([]),
+      /** CSS colours, "clear" or "custom" (stats). */
+      swatches: z.array(z.string()).default([]),
+      /** The item drawn in the accent (cards, chips). */
+      highlight: z.int().nonnegative().nullable().default(null),
+    })
+    .nullable()
+    .default(null),
 });
 export type TalkingHeadCutaway = z.infer<typeof TalkingHeadCutaway>;
 
@@ -82,7 +113,10 @@ export const TalkingHeadCard = z.object({
 });
 export type TalkingHeadCard = z.infer<typeof TalkingHeadCard>;
 
-/** A B-roll insert: a clip (already cut to length, 9:16, 30 fps) over the speaker's voice. */
+/**
+ * A B-roll insert: a clip (already cut to length, 9:16, 30 fps), or a still (.jpg/.png) moved
+ * like a camera would, over the speaker's voice.
+ */
 export const TalkingHeadBroll = z.object({
   from: z.int().nonnegative(),
   to: z.int().positive(),
@@ -90,6 +124,8 @@ export const TalkingHeadBroll = z.object({
   src: z.string(),
   /** A slow push across the insert (1 = as cut). */
   zoomFrom: z.number().default(1),
+  /** A sideways drift across the insert, in pixels (for a still, a camera move on it). */
+  panX: z.number().default(0),
   zoomTo: z.number().default(1.06),
   /** How dark the shade under the captions gets at the bottom (0-1); more for bright footage. */
   shade: z.number().min(0).max(1).default(0.42),
@@ -151,12 +187,18 @@ export const TalkingHeadProps = z.object({
     image: z.string().nullable().default(null),
     /** staticFile() name of a clip behind the end card (dimmed), used instead of the still. */
     video: z.string().nullable().default(null),
+    /** dark: ENMO's card; light: a white card carrying a client's full-colour logo. */
+    theme: z.enum(["dark", "light"]).default("dark"),
+    /** staticFile() name of the client's logo, for the light card. */
+    logo: z.string().nullable().default(null),
   }),
   palette: z.object({
     accent: z.string(),
     text: z.string(),
     ink: z.string(),
     alert: z.string().default("#FF5A6E"),
+    /** A client's primary colour, the ground of its scenes and end card. */
+    primary: z.string().nullable().default(null),
   }),
 });
 export type TalkingHeadProps = z.infer<typeof TalkingHeadProps>;
