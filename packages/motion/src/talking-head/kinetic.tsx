@@ -280,6 +280,8 @@ function TypeWord({
       : "0 2px 3px rgba(0,0,0,0.5), 0 6px 24px rgba(0,0,0,0.55)",
   };
   const slot = Math.max(0, shown - before);
+  const ltr = /[A-Za-z]/.test(text);
+  const anchor: CSSProperties = ltr ? { left: 0, right: "auto", direction: "ltr" } : {};
   return (
     <span
       style={{
@@ -292,24 +294,37 @@ function TypeWord({
     >
       {/* the finished word, invisible, holds the word's place in the line from the first frame */}
       <span
-        style={{ ...textStyle, position: "relative", visibility: "hidden", textShadow: "none" }}
+        style={{
+          ...textStyle,
+          ...anchor,
+          position: "relative",
+          visibility: "hidden",
+          textShadow: "none",
+        }}
       >
         {count > 0 ? shownText : text}
       </span>
       {n > 0 ? (
         <>
-          {/* everything typed so far but the newest letter (the leftmost slot, in RTL) */}
-          <span style={{ ...textStyle, clipPath: `inset(-40% 0 -40% ${slot}px)` }}>
+          {/* everything typed so far but the newest letter (leftmost in RTL, rightmost in LTR) */}
+          <span
+            style={{
+              ...textStyle,
+              ...anchor,
+              clipPath: ltr ? `inset(-40% ${slot}px -40% 0)` : `inset(-40% 0 -40% ${slot}px)`,
+            }}
+          >
             {shownText}
           </span>
           {slot > 0.5 ? (
             <span
               style={{
                 ...textStyle,
-                clipPath: `inset(-40% ${before}px -40% 0)`,
+                ...anchor,
+                clipPath: ltr ? `inset(-40% 0 -40% ${before}px)` : `inset(-40% ${before}px -40% 0)`,
                 opacity: Math.min(1, 0.35 + pop),
                 transform: `translateY(${-(1 - pop) * size * 0.2}px) scale(${1 + 0.2 * (1 - pop)})`,
-                transformOrigin: `${slot / 2}px 60%`,
+                transformOrigin: ltr ? `${before + slot / 2}px 60%` : `${slot / 2}px 60%`,
               }}
             >
               {shownText}
