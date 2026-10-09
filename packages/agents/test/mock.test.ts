@@ -27,12 +27,16 @@ import {
   validateCopy,
   validateIntake,
   validateQa,
+  MANAGER_INTAKE_SYSTEM_PROMPT,
+  WEBSITE_REFERRAL,
+  WEBSITE_REQUEST,
   type LlmRequest,
 } from "../src";
 import { mockCallOf } from "../src/llm/mock/call";
 import {
   QAHWA,
   RAMADAN_ANSWER,
+  RAMADAN_BRIEF,
   TODAY,
   brand,
   brief,
@@ -208,6 +212,46 @@ describe("MockLlm thinking", () => {
     expect(response.usage.outputTokens).toBe(
       Math.ceil(response.text.length / MOCK_CHARS_PER_TOKEN),
     );
+  });
+});
+
+describe("MockLlm intake: websites are out of scope", () => {
+  it("leaves a website out of the brief and refers it to the ENMO team", async () => {
+    const input = intakeInput({
+      allowClarify: false,
+      thread: [
+        {
+          role: "USER",
+          kind: "TEXT",
+          agent: null,
+          content: `${RAMADAN_BRIEF}, and redo their website. ${RAMADAN_ANSWER}`,
+        },
+      ],
+    });
+    const run = await runAgent(managerIntake, input, { llm: new MockLlm(), ...recordingHooks() });
+    const result = run.output.result;
+    if (result.kind !== "brief") throw new Error("expected a brief");
+    expect(result.confirmation.startsWith(WEBSITE_REFERRAL)).toBe(true);
+    expect(result.brief.postCount).toBe(12);
+  });
+
+  it("recognises website requests in English and Arabic, and nothing else", () => {
+    for (const text of [
+      "a new website",
+      "Landing page for the launch",
+      "fix the online store",
+      "نحتاج موقع إلكتروني",
+    ]) {
+      expect(WEBSITE_REQUEST.test(text)).toBe(true);
+    }
+    for (const text of ["post the site visit reel", "12 posts for Instagram"]) {
+      expect(WEBSITE_REQUEST.test(text)).toBe(false);
+    }
+  });
+
+  it("tells the real Manager the same, word for word", () => {
+    expect(MANAGER_INTAKE_SYSTEM_PROMPT).toContain("## Out of scope: websites");
+    expect(MANAGER_INTAKE_SYSTEM_PROMPT).toContain(WEBSITE_REFERRAL);
   });
 });
 

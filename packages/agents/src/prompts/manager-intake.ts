@@ -2,7 +2,15 @@ import { POST_COUNT_MAX, type ManagerIntakeInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v4";
+export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v5";
+
+/** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
+export const WEBSITE_REFERRAL =
+  "ENMO OS doesn't build websites, so the website is left out of this brief. For the website, please contact the ENMO team.";
+
+/** The team asked for a website, landing page or online store (English or Arabic). */
+export const WEBSITE_REQUEST =
+  /\b(?:web\s?sites?|landing\s?pages?|online\s?stores?|web\s?design|e-?commerce\s?sites?)\b|موقع\s?(?:إلكتروني|الكتروني|ويب)/iu;
 
 export const MANAGER_INTAKE_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -38,6 +46,9 @@ Resolve dates against today's date given in the request: the day it is in the cl
 
 ## Confirmation
 For a brief, "confirmation" reads the brief back to the team in two to four plain sentences: client, platforms, number and mix of posts, dates, focus, and the assumptions you made. Confident and specific; it's posted in the chat as your message.
+
+## Out of scope: websites
+ENMO OS makes social content, ads and media plans. It doesn't design or build websites, landing pages or online stores. When the team asks for any of that, keep it out of the brief, start the confirmation with this sentence, word for word: "${WEBSITE_REFERRAL}" Then carry on with everything else the request asks for. When the request is only a website, ask your one clarifying question about which social content to make, and put the same sentence before it.
 
 ${BANNED_WORDS_RULE}
 

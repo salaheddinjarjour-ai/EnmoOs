@@ -12,6 +12,7 @@ import {
   type PostType,
 } from "@enmo/shared";
 import { addDays, formatRange, parseWindow, type DateWindow } from "./dates";
+import { WEBSITE_REFERRAL, WEBSITE_REQUEST } from "../../prompts/manager-intake";
 import { capitalize, countNoun, joinList, platformList, sentence, titleCase } from "./text";
 
 /*
@@ -34,6 +35,8 @@ interface Facts {
   cadenceNotes: string | null;
   constraints: string[];
   notes: string[];
+  /** The team asked for a website, which ENMO OS refers to the ENMO team. */
+  website: boolean;
 }
 
 const PLATFORM_PATTERNS: readonly [Platform, RegExp][] = [
@@ -156,6 +159,7 @@ function readFacts(input: ManagerIntakeInput): Facts {
     cadenceNotes: null,
     constraints: [],
     notes: [],
+    website: false,
   };
   const teamMessages = input.thread.filter((message) => message.role === "USER");
 
@@ -182,6 +186,7 @@ function readFacts(input: ManagerIntakeInput): Facts {
     if (audience) facts.audience = audience;
     const cadence = CADENCE.exec(content);
     if (cadence) facts.cadenceNotes = `${cadence[1]} posts per ${cadence[2]!.toLowerCase()}`;
+    if (WEBSITE_REQUEST.test(content)) facts.website = true;
     for (const constraint of content.matchAll(CONSTRAINT)) {
       facts.constraints.push(sentence(capitalize(constraint[0].trim())));
     }
@@ -363,6 +368,7 @@ function buildBrief(
   };
 
   const confirmation = [
+    facts.website ? WEBSITE_REFERRAL : null,
     `Brief locked for ${clientName}: ${postCount} posts (${mixText(postMix)}) on ${platformList(platforms)}, ${formatRange(window.start, window.end)}.`,
     focus ? `The ${focus} leads${occasion ? ` the ${occasion} story` : ""}.` : null,
     assumptions.length > 0 ? `Assumptions — ${assumptions.join(" ")}` : null,
