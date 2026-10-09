@@ -69,6 +69,6 @@ export function alertActionLabel(href: string): string {
   if (href.startsWith("/calendar")) return "Open calendar";
   if (href.startsWith("/approvals")) return "Open approvals";
   if (href.startsWith("/clients")) return "Open client";
-  if (href.startsWith("/vault")) return "Open the Vault";
+  if (href.startsWith("/lab") || href.startsWith("/vault")) return "Open ENMO Lab";
   return "Open";
 }

@@ -1,0 +1,200 @@
+"use client";
+
+import type { AlertDto, ApprovalRequestDto } from "@enmo/shared";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import { cx } from "@/components/ui/cx";
+import { RelativeTime } from "@/components/ui/time";
+import { shotLabel } from "@/components/vault/vault-model";
+import { useAssetList } from "@/hooks/useAssets";
+import { useDashboardAlerts } from "@/hooks/useDashboard";
+import { formatNavCount } from "@/lib/nav";
+
+/*
+ * The bell (UI revision R3): what needs a person, in one place. The API's open alerts (failed or
+ * stuck work, escalations, budget, expiring tokens; refetched on every `alert` event) and the
+ * approval rounds waiting on the viewer, each row linking to where it is handled. Below them, the
+ * takes still rendering, for information only: they don't count on the badge.
+ */
+
+/** Rendering takes listed before "and N more in ENMO Lab". */
+const RENDERING_SHOWN = 4;
+
+const ALERT_LABEL: Readonly<Record<AlertDto["kind"], string>> = {
+  failed: "Failed",
+  stuck: "Stuck",
+  escalated: "Needs your input",
+  budget: "Budget",
+  token_expiring: "Account",
+};
+
+export function NotificationBell({ approvals }: { approvals: readonly ApprovalRequestDto[] }) {
+  const alerts = useDashboardAlerts();
+  const rendering = useAssetList({ inFlight: true });
+  const renders = rendering.data?.pages[0]?.items ?? [];
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const items = alerts.data ?? [];
+  const count = items.length + approvals.length;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={count > 0 ? `Notifications, ${count} need attention` : "Notifications"}
+        className="relative flex size-9 items-center justify-center rounded-full text-paper/75 transition-colors hover:bg-paper/[0.06] hover:text-paper"
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1 1.5H3zM6.5 14a1.5 1.5 0 0 0 3 0" />
+        </svg>
+        {count > 0 ? (
+          <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-semibold tabular-nums text-white">
+            {formatNavCount(count)}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div
+          id={panelId}
+          role="dialog"
+          aria-label="Notifications"
+          className="animate-fade-in absolute top-11 right-0 z-40 flex max-h-[min(32rem,70dvh)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
+        >
+          <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
+            <span className="text-sm font-medium text-paper">Notifications</span>
+            <span className="text-xs text-steel">
+              {count === 0 ? "All clear" : `${count} open`}
+            </span>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto py-1">
+            {count === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-steel">
+                Nothing needs you right now. Failed renders, questions from the agents and posts
+                waiting for your approval show up here.
+              </p>
+            ) : null}
+            {items.map((alert) => (
+              <Row
+                key={alert.id}
+                href={alert.href ?? "/command"}
+                tone={
+                  alert.kind === "escalated" ? "amber" : alert.kind === "budget" ? "steel" : "red"
+                }
+                label={ALERT_LABEL[alert.kind]}
+                text={alert.message}
+                at={alert.createdAt}
+                onNavigate={() => setOpen(false)}
+              />
+            ))}
+            {approvals.map((request) => (
+              <Row
+                key={request.id}
+                href={`/approvals?clientId=${encodeURIComponent(request.client.id)}`}
+                tone="green"
+                label="Waiting for your approval"
+                text={`${request.client.name} · ${request.campaign.name}`}
+                at={request.createdAt}
+                onNavigate={() => setOpen(false)}
+              />
+            ))}
+            {renders.length > 0 ? (
+              <div className="mt-1 border-t border-line pt-1">
+                <p className="px-4 pt-2 pb-1 text-xs font-medium text-steel">Rendering now</p>
+                {renders.slice(0, RENDERING_SHOWN).map((take) => (
+                  <Row
+                    key={take.id}
+                    href={`/lab?asset=${encodeURIComponent(take.id)}`}
+                    tone="steel"
+                    label={take.status === "QUEUED" ? "Queued" : "Rendering"}
+                    text={`${take.client.name} · ${shotLabel(take)} v${take.version}`}
+                    at={take.createdAt}
+                    onNavigate={() => setOpen(false)}
+                  />
+                ))}
+                {renders.length > RENDERING_SHOWN || rendering.hasNextPage ? (
+                  <Link
+                    href="/lab"
+                    onClick={() => setOpen(false)}
+                    className="block px-4 py-2 text-xs text-steel hover:text-paper"
+                  >
+                    More rendering in ENMO Lab
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Row({
+  href,
+  tone,
+  label,
+  text,
+  at,
+  onNavigate,
+}: {
+  href: string;
+  tone: "red" | "amber" | "green" | "steel";
+  label: string;
+  text: string;
+  at: string;
+  onNavigate: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      className="flex gap-3 px-4 py-2.5 transition-colors hover:bg-paper/[0.04]"
+    >
+      <span
+        aria-hidden
+        className={cx(
+          "mt-1.5 size-2 flex-none rounded-full",
+          tone === "red" && "bg-red-500",
+          tone === "amber" && "bg-amber-400",
+          tone === "green" && "bg-enmo",
+          tone === "steel" && "bg-steel/60",
+        )}
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-xs font-medium text-steel">
+          {label} · <RelativeTime iso={at} />
+        </span>
+        <span className="line-clamp-2 text-[13px] leading-snug text-paper">{text}</span>
+      </span>
+    </Link>
+  );
+}

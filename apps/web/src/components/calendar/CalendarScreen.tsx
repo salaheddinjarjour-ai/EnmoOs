@@ -78,7 +78,10 @@ export function CalendarScreen() {
   const canReschedule = useCan("publish.reschedule");
 
   const [openItemId, setOpenItemId] = useState<string | null>(null);
-  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [openDay, setOpenDay] = useState<{ day: string; clientId: string | null } | null>(null);
+  const [view, setView] = useState<CalendarView>(readView);
+  // One client's month is all one client: its posts show one by one.
+  const byClient = clientId === null && view === "clients";
   const [openPostId, setOpenPostId] = useState<string | null>(null);
 
   const items = useMemo(() => calendar.data?.items ?? [], [calendar.data]);
@@ -113,6 +116,7 @@ export function CalendarScreen() {
   return (
     <>
       <PageHeader
+        hidden
         title="Calendar"
         description="Scheduled and planned posts in each client's own time zone. Drag a scheduled post to another day to move it."
       />
@@ -150,13 +154,42 @@ export function CalendarScreen() {
             Today
           </Button>
         </div>
-        <Select
-          label="Client"
-          options={clientOptions}
-          value={clientId ?? ""}
-          onChange={(event) => show({ month, clientId: event.target.value || null })}
-          className="w-56"
-        />
+        <div className="flex flex-wrap items-end gap-3">
+          {clientId === null ? (
+            <div
+              role="group"
+              aria-label="Show"
+              className="flex rounded-full border border-line bg-panel p-1"
+            >
+              {VIEWS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={view === option.id}
+                  onClick={() => {
+                    setView(option.id);
+                    writeView(option.id);
+                  }}
+                  className={cx(
+                    "h-8 rounded-full px-3 text-xs font-medium transition-colors duration-200",
+                    view === option.id
+                      ? "bg-paper text-void"
+                      : "text-steel hover:bg-paper/[0.05] hover:text-paper",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <Select
+            label="Client"
+            options={clientOptions}
+            value={clientId ?? ""}
+            onChange={(event) => show({ month, clientId: event.target.value || null })}
+            className="w-56"
+          />
+        </div>
       </div>
 
       <Legend />
@@ -193,13 +226,15 @@ export function CalendarScreen() {
           canReschedule={canReschedule}
           onMove={move}
           onOpen={(item: CalendarItemDto) => setOpenItemId(item.id)}
-          onShowDay={setOpenDay}
+          onShowDay={(day, dayClientId) => setOpenDay({ day, clientId: dayClientId ?? null })}
+          byClient={byClient}
         />
       </div>
 
       <DayDialog
-        day={openDay}
-        entries={openDay ? (byDay.get(openDay) ?? []) : []}
+        day={openDay?.day ?? null}
+        clientId={openDay?.clientId}
+        entries={openDay ? (byDay.get(openDay.day) ?? []) : []}
         viewerZone={viewerZone}
         onClose={() => setOpenDay(null)}
         onOpen={(item) => setOpenItemId(item.id)}
@@ -215,6 +250,32 @@ export function CalendarScreen() {
       {openPostId ? <PostDrawer postId={openPostId} onClose={() => setOpenPostId(null)} /> : null}
     </>
   );
+}
+
+type CalendarView = "clients" | "posts";
+
+const VIEWS: ReadonlyArray<{ id: CalendarView; label: string }> = [
+  { id: "clients", label: "By client" },
+  { id: "posts", label: "By post" },
+];
+
+/* The month's view is a per-browser preference: "By client" until someone picks "By post". */
+const VIEW_KEY = "enmo.calendar.view";
+
+function readView(): CalendarView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "posts" ? "posts" : "clients";
+  } catch {
+    return "clients";
+  }
+}
+
+function writeView(view: CalendarView): void {
+  try {
+    window.localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // Blocked storage just forgets the choice.
+  }
 }
 
 function PostDrawer({ postId, onClose }: { postId: string; onClose: () => void }) {

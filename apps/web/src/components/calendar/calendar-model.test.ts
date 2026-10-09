@@ -9,6 +9,8 @@ import {
   addDays,
   calendarQuery,
   calendarSearch,
+  clientChips,
+  clientTone,
   eventLabel,
   eventStatus,
   eventTime,
@@ -289,6 +291,31 @@ describe("placing items", () => {
   it("never moves a ghost", () => {
     const byDay = placeItems([ghost()], [{ jobId: "ghost:post-2:FACEBOOK", date: "2026-10-09" }]);
     expect(byDay.get("2026-10-01")).toHaveLength(1);
+  });
+});
+
+describe("by client", () => {
+  it("folds a day into one chip per client, in the order they first appear", () => {
+    const byDay = placeItems(
+      [
+        job(),
+        job({ id: "job-2", clientId: "client-2", clientName: "Atlas Gym" }),
+        ghost(),
+        ghost({ id: "ghost:post-9:INSTAGRAM", clientId: "client-3", clientName: "Cedar" }),
+      ],
+      [{ jobId: "job-2", date: "2026-10-01" }],
+    );
+    expect(clientChips(byDay.get("2026-10-01") ?? [])).toEqual([
+      { clientId: "client-1", clientName: "Qahwa Co", count: 2, plannedOnly: false, moving: false },
+      { clientId: "client-3", clientName: "Cedar", count: 1, plannedOnly: true, moving: false },
+      { clientId: "client-2", clientName: "Atlas Gym", count: 1, plannedOnly: false, moving: true },
+    ]);
+    expect(clientChips([])).toEqual([]);
+  });
+
+  it("gives each client a stable tone", () => {
+    expect(clientTone("client-1")).toBe(clientTone("client-1"));
+    expect(clientTone("client-1")).toMatch(/^bg-/);
   });
 });
 

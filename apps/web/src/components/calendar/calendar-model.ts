@@ -296,6 +296,58 @@ export function placeItems(
   return byDay;
 }
 
+/* ── By client (UI revision R20) ─────────────────────────────────────────────────────────────── */
+
+/** One client's share of a day: a chip in the "By client" month. */
+export interface ClientDayChip {
+  clientId: string;
+  clientName: string;
+  /** Every item of that client on the day: jobs and planned posts. */
+  count: number;
+  /** Planned, none of them scheduled yet: drawn dashed like a ghost. */
+  plannedOnly: boolean;
+  /** A reschedule onto this day is still in flight. */
+  moving: boolean;
+}
+
+/** A day's entries folded per client, in the order the client first appears that day. */
+export function clientChips(entries: readonly CalendarEntry[]): ClientDayChip[] {
+  const chips = new Map<string, ClientDayChip>();
+  for (const { item, moving } of entries) {
+    const chip = chips.get(item.clientId);
+    if (chip) {
+      chip.count += 1;
+      chip.plannedOnly &&= item.kind === "ghost";
+      chip.moving ||= moving;
+    } else {
+      chips.set(item.clientId, {
+        clientId: item.clientId,
+        clientName: item.clientName,
+        count: 1,
+        plannedOnly: item.kind === "ghost",
+        moving,
+      });
+    }
+  }
+  return [...chips.values()];
+}
+
+/** The dot that tells clients apart in the month, stable per client id. */
+const CLIENT_TONES = [
+  "bg-enmo",
+  "bg-sky-400",
+  "bg-violet-400",
+  "bg-amber-400",
+  "bg-rose-400",
+  "bg-teal-400",
+] as const;
+
+export function clientTone(clientId: string): (typeof CLIENT_TONES)[number] {
+  let hash = 0;
+  for (let i = 0; i < clientId.length; i++) hash = (hash * 31 + clientId.charCodeAt(i)) >>> 0;
+  return CLIENT_TONES[hash % CLIENT_TONES.length]!;
+}
+
 function pushTo(byDay: Map<string, CalendarEntry[]>, entry: CalendarEntry): void {
   const day = byDay.get(entry.date);
   if (day) day.push(entry);

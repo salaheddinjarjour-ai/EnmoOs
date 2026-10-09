@@ -159,9 +159,9 @@ export function vaultSearch(filters: VaultFilters, assetId: string | null): stri
   return search ? `?${search}` : "";
 }
 
-/** Where the post drawer sends a shot: the Vault, with that take's drawer open. */
+/** Where the post drawer sends a shot: ENMO Lab, with that take's drawer open. */
 export function vaultTakeHref(assetId: string): string {
-  return `/vault${vaultSearch(EMPTY_FILTERS, assetId)}`;
+  return `/lab${vaultSearch(EMPTY_FILTERS, assetId)}`;
 }
 
 /* ── Platform frames ─────────────────────────────────────────────────────────────────────────── */
@@ -242,7 +242,7 @@ export function takeLabel(asset: Placed & Pick<AssetDto, "version">): string {
 export const ORIGIN_LABEL: Readonly<Record<AssetOrigin, string>> = {
   direct: "The Visual Director's shot list",
   review: "The Visual Director's review asked for another take",
-  vault: "Regenerated from the Vault",
+  vault: "Regenerated in ENMO Lab",
 };
 
 /** "higgsfield · soul-v2", or the provider alone. */
@@ -293,6 +293,75 @@ export function lineageSteps(detail: AssetDetailDto): LineageStep[] {
     dimmed: take.status === "REJECTED" || take.status === "FAILED",
     pending: isPendingTake(take.id),
   }));
+}
+
+/* ── Revision chat ───────────────────────────────────────────────────────────────────────────── */
+
+/** One exchange in a take's revision chat: what was asked for, and what came of it. */
+export interface RevisionTurn {
+  id: string;
+  version: number;
+  /** Who asked: the teammate, the Visual Director's review, or a revision round. */
+  who: string;
+  request: string;
+  /** The request is the teammate's own words (shown as their message, not a system line). */
+  verbatim: boolean;
+  reply: string;
+  tone: "done" | "working" | "dropped";
+  at: string;
+}
+
+/**
+ * The lineage as a chat (UI revision R16): every version after v1 answers a request, a teammate's
+ * instruction (verbatim), the review asking for another take, or a revision round re-planning the
+ * shot. Oldest first, like the timeline.
+ */
+export function revisionTurns(steps: readonly LineageStep[]): RevisionTurn[] {
+  return steps.slice(1).map(({ take, current, pending }) => {
+    const { origin, instruction } = take.params;
+    const who =
+      take.createdBy?.name ??
+      (origin === "review"
+        ? "Visual Director's review"
+        : origin === "direct"
+          ? "Revision round"
+          : "The team");
+    const request =
+      instruction ??
+      (origin === "review"
+        ? "Asked for another take after reviewing the last one."
+        : origin === "direct"
+          ? "The plan changed, so the shot was planned again."
+          : "Another take, no note.");
+    const v = `v${take.version}`;
+    const reply =
+      pending || take.status === "QUEUED"
+        ? `${v} is queued.`
+        : take.status === "RENDERING"
+          ? `Rendering ${v}…`
+          : take.status === "READY"
+            ? current
+              ? `${v} is ready and is now the current take.`
+              : `${v} is ready.`
+            : take.status === "REJECTED"
+              ? `${v} didn't pass review, so the last good take stays.`
+              : `${v} failed to render.`;
+    return {
+      id: take.id,
+      version: take.version,
+      who,
+      request,
+      verbatim: instruction !== null,
+      reply,
+      tone:
+        take.status === "READY"
+          ? "done"
+          : take.status === "REJECTED" || take.status === "FAILED"
+            ? "dropped"
+            : "working",
+      at: take.createdAt,
+    };
+  });
 }
 
 /** The version the drawer shows: the one picked, else the one opened, else the current one. */

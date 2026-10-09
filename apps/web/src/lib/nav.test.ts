@@ -18,7 +18,7 @@ describe("navSections", () => {
       "The Brief",
       "Calendar",
       "Approvals",
-      "The Vault",
+      "ENMO Lab",
       "Clients",
     ]);
   });
@@ -39,6 +39,8 @@ describe("activeNavItem", () => {
     expect(activeNavItem("/brief/cm123")?.label).toBe("The Brief");
     expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
     expect(activeNavItem("/clients")?.label).toBe("Clients");
+    expect(activeNavItem("/lab")?.label).toBe("ENMO Lab");
+    expect(activeNavItem("/vault")?.label).toBe("ENMO Lab");
   });
 
   it("does not match lookalike prefixes", () => {

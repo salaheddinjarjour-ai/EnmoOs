@@ -77,7 +77,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
     "/clients",
   );
   await expect(primaryNav(page).getByRole("link", { name: "Admin" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Simulated modes" })).toContainText("Dry run");
+  await expect(page.getByRole("region", { name: "System" })).toContainText("Dry run");
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
   await expect(page).toHaveURL(/\/clients$/);
@@ -111,10 +111,13 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
     "href",
     /\/brief\?clientId=/,
   );
-  // A narrow window still says the run is simulated.
+  // A narrow window still says the run is a test.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("list", { name: "Simulated modes" })).toBeHidden();
-  await expect(page.getByText("Simulated", { exact: true })).toBeVisible();
+  const system = page.getByRole("region", { name: "System" });
+  await expect(system).toContainText("Dry run");
+  await expect(system).toContainText(
+    "Test mode: what you see here doesn't reach a real client account.",
+  );
 });
 
 test("Qahwa Co's settings hold its voice, style, banned words, accounts and chain", async ({

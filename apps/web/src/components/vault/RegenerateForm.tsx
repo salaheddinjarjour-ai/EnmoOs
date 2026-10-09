@@ -38,8 +38,9 @@ export function RegenerateForm({
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <p className="text-sm leading-relaxed text-steel">
-        The Visual Director gets this take&apos;s shot, the post&apos;s copy and the brand back, and
-        renders the next version. Posts keep the current take until the new one passes review.
+        Say what to change. The Visual Director gets this take&apos;s shot, the post&apos;s copy and
+        the brand back, and renders the next version here. Posts keep the current take until the new
+        one passes review.
       </p>
       <Textarea
         label="Instruction (optional)"

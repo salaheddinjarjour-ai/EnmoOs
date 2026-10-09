@@ -20,12 +20,13 @@ import { CampaignStatusBadge } from "./CampaignStatusBadge";
 import type { ClarifyReply } from "./ClarifyCard";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
+import { TeamPanel } from "./TeamPanel";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 import { agentsAtWork, hasPosts, managerThinking, requestsWithCards } from "./thread-model";
 
 /*
- * One campaign's thread (MASTER_PLAN §03 "The Brief"): the brief conversation, the plan card, live
- * progress, and the post cards landing in approval, with approve-all and the composer pinned to
+ * One campaign's thread (MASTER_PLAN §03 "The Brief"): the team at work (UI revision R11), the brief
+ * conversation, the plan card, live progress, and the post cards landing in approval, with approve-all and the composer pinned to
  * the bottom. The page streams the thread's events while it is open (lib/realtime). The progress
  * rows and the Manager's thinking line open the activity drawer: what each agent is thinking and
  * writing, live.
@@ -122,6 +123,13 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
           campaign={campaign}
           working={campaign.status === "PRODUCING" && agentsAtWork(messages.data ?? [])}
         />
+        {messages.data ? (
+          <TeamPanel
+            campaign={campaign}
+            messages={messages.data}
+            waitingApprovals={reviewable?.length ?? 0}
+          />
+        ) : null}
         {messages.isPending ? (
           <LoadingRegion label="Loading the thread">
             <div className="flex flex-col gap-8">

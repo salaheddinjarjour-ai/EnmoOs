@@ -1,0 +1,60 @@
+import { cx } from "@/components/ui/cx";
+import { RelativeTime } from "@/components/ui/time";
+import type { RevisionTurn } from "./vault-model";
+
+/*
+ * A take's revision chat (UI revision R16): each request on the right (a teammate's instruction
+ * quoted word for word), the Visual Director's answer on the left. The box for the next request is
+ * the drawer's RegenerateForm, right under it.
+ */
+
+export function RevisionChat({ turns }: { turns: readonly RevisionTurn[] }) {
+  if (turns.length === 0) {
+    return (
+      <p className="text-sm leading-relaxed text-steel">
+        No revisions yet. Ask for a change below in your own words, and the Visual Director renders
+        the next version right here.
+      </p>
+    );
+  }
+  return (
+    <ol aria-label="Revision chat" className="flex flex-col gap-4">
+      {turns.map((turn) => (
+        <li key={turn.id} className="flex flex-col gap-1.5">
+          <div className="ml-10 flex flex-col items-end gap-1 self-end">
+            <span className="text-xs text-steel">
+              {turn.who} · <RelativeTime iso={turn.at} />
+            </span>
+            <p
+              className={cx(
+                "rounded-2xl rounded-tr-md px-3.5 py-2 text-sm leading-snug whitespace-pre-wrap",
+                turn.verbatim ? "bg-paper/[0.09] text-paper" : "border border-line text-steel",
+              )}
+            >
+              {turn.request}
+            </p>
+          </div>
+          <div className="mr-10 flex items-start gap-2 self-start">
+            <span
+              aria-hidden
+              className="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-paper/[0.08] text-[10px] font-semibold text-paper"
+            >
+              VD
+            </span>
+            <p
+              className={cx(
+                "rounded-2xl rounded-tl-md border px-3.5 py-2 text-sm leading-snug",
+                turn.tone === "done" && "border-enmo/30 text-paper",
+                turn.tone === "working" && "border-line text-steel",
+                turn.tone === "dropped" && "border-line text-steel",
+              )}
+            >
+              <span className="sr-only">Visual Director: </span>
+              {turn.reply}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}

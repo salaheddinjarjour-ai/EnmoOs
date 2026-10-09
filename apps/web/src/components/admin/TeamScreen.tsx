@@ -33,6 +33,7 @@ export function TeamScreen() {
   return (
     <>
       <PageHeader
+        hidden
         title="Team"
         description="Admins manage the team, Managers set up clients and approve plans, Editors brief campaigns and edit posts. ENMO doesn't send email: copy each invite link and share it yourself."
         actions={

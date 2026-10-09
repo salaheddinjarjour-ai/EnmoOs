@@ -3,39 +3,28 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { UserMenu } from "@/components/shell/UserMenu";
-import { modeChips, modeSummary, useRuntimeCapabilities, type ModeChip } from "@/lib/capabilities";
 import { activeNavItem } from "@/lib/nav";
-import { Badge } from "./Badge";
 import { SIDEBAR_ID } from "./Sidebar";
 
 /*
- * Top bar of the authenticated shell: the runtime's modes as chips from GET /capabilities, only
- * where something isn't the real thing (simulated: Test agents, Placeholder images, Dry run) or
- * falls short (First clip only without a video engine, TikTok private until the app is audited;
- * which provider renders isn't worth the room), and the account menu. `children` is a slot for later
- * additions such as the budget meter (Phase 2). No chips means fully live, so that is only shown
- * once the modes are known: a failed lookup shows "Mode unknown" instead of looking live. Narrower
- * screens get one "Simulated" (or "Limited") badge in place of the chips, never nothing (see
- * ROOMY_CHIPS). On the left, where you are (the sidebar's current screen) and, below the lg
- * breakpoint, the button that opens the sidebar.
+ * Top bar of the authenticated shell (UI revision R2): where you are on the left (the sidebar's
+ * current screen, and below lg the button that opens the sidebar), the quick links in the middle,
+ * then the bell and the account menu. The runtime modes it used to carry as chips (test agents,
+ * dry run, …) live on Command Center's System card now, so the bar stays calm.
  */
 export function Topbar({
+  center,
   children,
   onOpenNav,
   navOpen = false,
 }: {
+  /** The middle of the bar (the quick links). */
+  center?: ReactNode;
+  /** Before the account menu (the bell). */
   children?: ReactNode;
   onOpenNav?: () => void;
   navOpen?: boolean;
 }) {
-  const runtime = useRuntimeCapabilities();
-  const chips = runtime.data
-    ? modeChips(runtime.data).filter((chip) => chip.kind !== "provider")
-    : [];
-  const simulated = chips.filter((chip) => chip.kind === "simulated");
-  const others = chips.filter((chip) => chip.kind !== "simulated");
-  const summary = modeSummary(chips);
-  const hidden = chips.slice(ROOMY_CHIPS);
   const screen = activeNavItem(usePathname());
   const menuRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(navOpen);
@@ -47,7 +36,7 @@ export function Topbar({
   }, [navOpen]);
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-line bg-void/80 px-4 backdrop-blur-md sm:px-6 lg:px-10">
+    <header className="sticky top-0 z-20 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-line bg-void/80 px-4 backdrop-blur-md sm:px-6 lg:px-10">
       <div className="flex min-w-0 items-center gap-3">
         {onOpenNav ? (
           <button
@@ -75,89 +64,17 @@ export function Topbar({
         {screen ? (
           <span
             key={screen.href}
-            className="animate-fade-in truncate text-[14px] font-medium tracking-[-0.006em] text-paper"
+            className="animate-fade-in truncate text-[15px] font-medium tracking-[-0.006em] text-paper"
           >
             {screen.label}
           </span>
         ) : null}
       </div>
-      <div className="flex flex-none items-center gap-3">
-        {runtime.isError && !runtime.data ? (
-          <button
-            type="button"
-            onClick={() => void runtime.refetch()}
-            disabled={runtime.isFetching}
-            title="Couldn't load the runtime modes, so this may be a mock or dry run. Retry."
-            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper/60"
-          >
-            <Badge tone="warning">Mode unknown</Badge>
-          </button>
-        ) : chips.length > 0 ? (
-          <>
-            <ChipList label="Simulated modes" chips={simulated} offset={0} />
-            <ChipList label="Limits" chips={others} offset={simulated.length} />
-            {hidden.length > 0 ? (
-              // Badge is inline-flex itself: the breakpoints go on a wrapper.
-              <span className="hidden xl:inline-flex 2xl:hidden">
-                <Badge tone="muted" title={hidden.map((chip) => chip.label).join(" · ")}>
-                  <span aria-hidden>+{hidden.length}</span>
-                  <span className="sr-only">
-                    More modes: {hidden.map((chip) => chip.label).join(", ")}
-                  </span>
-                </Badge>
-              </span>
-            ) : null}
-            {summary ? (
-              <Badge
-                tone="muted"
-                title={chips.map((chip) => chip.label).join(" · ")}
-                className="xl:hidden"
-              >
-                <span aria-hidden>{summary}</span>
-                <span className="sr-only">
-                  {summary} modes: {chips.map((chip) => chip.label).join(", ")}
-                </span>
-              </Badge>
-            ) : null}
-          </>
-        ) : null}
+      <div className="flex justify-center">{center}</div>
+      <div className="flex items-center justify-end gap-2">
         {children}
         <UserMenu />
       </div>
     </header>
-  );
-}
-
-/*
- * The chips take more room than the bar has below xl (the breadcrumb, live status, budget meter and
- * account menu share it), so they show from xl, the first ROOMY_CHIPS of them (simulated modes
- * first) until 2xl and the rest folded into a "+N" chip; narrower still, one summary badge.
- */
-const ROOMY_CHIPS = 3;
-
-function ChipList({
-  label,
-  chips,
-  offset,
-}: {
-  label: string;
-  chips: readonly ModeChip[];
-  /** How many chips come before this list's first, for the ROOMY_CHIPS cut. */
-  offset: number;
-}) {
-  if (chips.length === 0) return null;
-  return (
-    <ul aria-label={label} className="hidden items-center gap-1.5 xl:flex">
-      {chips.map((chip, index) => (
-        <li
-          key={`${chip.kind}:${chip.id}`}
-          className={offset + index < ROOMY_CHIPS ? undefined : "hidden 2xl:block"}
-        >
-          <Badge tone="muted" title={chip.description}>
-            {chip.label}
-          </Badge>
-        </li>
-      ))}
-    </ul>
   );
 }

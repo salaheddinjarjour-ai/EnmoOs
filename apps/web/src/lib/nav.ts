@@ -52,7 +52,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "workspace",
     shortcut: "a",
   },
-  { href: "/vault", label: "The Vault", icon: "vault", section: "library", shortcut: "v" },
+  {
+    href: "/lab",
+    label: "ENMO Lab",
+    icon: "vault",
+    section: "workspace",
+    shortcut: "v",
+    matches: ["/vault"],
+  },
   { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
   {
     href: "/admin/users",

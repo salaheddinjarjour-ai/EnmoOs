@@ -1,22 +1,31 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
+import { addDays, viewerToday } from "@/components/calendar/calendar-model";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
+import { useApprovals } from "@/hooks/useApprovals";
+import { useAssetList } from "@/hooks/useAssets";
+import { useCalendar } from "@/hooks/useCalendar";
 import { useArchivedClientCount, useClients } from "@/hooks/useClients";
+import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { ArsenalIdle } from "./ArsenalIdle";
 import { ClientDashboard } from "./ClientDashboard";
+import { ClientStatusList } from "./ClientStatusList";
+import { clientStatusRows, upcomingCounts } from "./command-model";
+import { OverviewTiles } from "./OverviewTiles";
+import { SystemCard } from "./SystemCard";
 
 /*
- * Command Center (MASTER_PLAN §03): one tab for all clients, then one per active client. Each tab
- * shows alerts, growth (North Star tiles, the weekly score against the baseline, the learnings
- * feed with Run analysis now for MANAGER+) and the pipeline kanban, or the "no campaigns yet"
- * empty state while the client has no posts.
+ * Command Center (MASTER_PLAN §03, UI revision R4–R7): the overview tiles, each client's status
+ * beside the System card, then one tab for all clients and one per active client with alerts,
+ * growth, learnings and the pipeline (folded to its stage counts until opened). Picking a client
+ * in the status list opens its tab.
  */
 export function CommandCenter() {
   const clients = useClients();
@@ -27,56 +36,103 @@ export function CommandCenter() {
     [clients.data],
   );
 
+  const approvals = useApprovals();
+  const today = viewerToday();
+  const week = useCalendar({ from: today, to: addDays(today, 6) });
+  const rendering = useAssetList({ inFlight: true });
+  const alerts = useDashboardAlerts();
+
+  const [tab, setTab] = useState("all");
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const openClient = (clientId: string) => {
+    setTab(clientId);
+    tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const renderingTakes = rendering.data?.pages[0]?.items;
+  const rows = useMemo(
+    () =>
+      clientStatusRows(clients.data ?? [], {
+        approvals: approvals.data ?? [],
+        calendar: week.data?.items ?? [],
+        rendering: renderingTakes ?? [],
+        alerts: alerts.data ?? [],
+      }),
+    [clients.data, approvals.data, week.data, renderingTakes, alerts.data],
+  );
+
   return (
     <>
-      <PageHeader
-        title="Command Center"
-        description="Each client's posts in progress, alerts and results."
+      <PageHeader hidden title="Command Center" />
+      <OverviewTiles
+        clients={clients.data?.length}
+        campaigns={clients.data?.reduce((sum, client) => sum + client.counts.campaigns, 0)}
+        waiting={approvals.data?.filter((request) => request.canDecide).length}
+        upcoming={week.data ? upcomingCounts(week.data.items) : undefined}
+        rendering={
+          renderingTakes ? { count: renderingTakes.length, more: rendering.hasNextPage } : undefined
+        }
       />
-      {clients.isPending ? (
-        <LoadingRegion label="Loading clients">
-          <div className="flex gap-3 border-b border-line pb-3">
-            <Skeleton className="h-6 w-24" />
-            <Skeleton className="h-6 w-28" />
-            <Skeleton className="h-6 w-20" />
-          </div>
-          <Skeleton className="mt-8 h-96 w-full rounded-2xl" />
-        </LoadingRegion>
-      ) : clients.isError ? (
-        <div className="flex flex-col items-start gap-4">
-          <FormAlert>{errorMessage(clients.error)}</FormAlert>
-          <Button onClick={() => void clients.refetch()}>Try again</Button>
-        </div>
-      ) : (
-        <Tabs
-          label="Clients"
-          items={[
-            {
-              id: "all",
-              label: "All clients",
-              content: (
-                <ClientDashboard
-                  clientNames={clientNames}
-                  empty={
-                    <ArsenalIdle
-                      noActiveClients={
-                        clients.data.length === 0 && archivedCount !== undefined
-                          ? { archived: archivedCount }
-                          : undefined
-                      }
-                    />
-                  }
-                />
-              ),
-            },
-            ...clients.data.map((client): TabItem => ({
-              id: client.id,
-              label: client.name,
-              content: <ClientDashboard client={client} empty={<ArsenalIdle client={client} />} />,
-            })),
-          ]}
+      <div className="mb-10 grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <ClientStatusList
+          rows={rows}
+          loading={clients.isPending}
+          canAddClient={canAddClients}
+          onOpen={openClient}
         />
-      )}
+        <SystemCard />
+      </div>
+
+      <div ref={tabsRef} className="scroll-mt-20">
+        {clients.isPending ? (
+          <LoadingRegion label="Loading clients">
+            <div className="flex gap-3 border-b border-line pb-3">
+              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-6 w-28" />
+              <Skeleton className="h-6 w-20" />
+            </div>
+            <Skeleton className="mt-8 h-96 w-full rounded-2xl" />
+          </LoadingRegion>
+        ) : clients.isError ? (
+          <div className="flex flex-col items-start gap-4">
+            <FormAlert>{errorMessage(clients.error)}</FormAlert>
+            <Button onClick={() => void clients.refetch()}>Try again</Button>
+          </div>
+        ) : (
+          <Tabs
+            label="Clients"
+            value={tab}
+            onValueChange={setTab}
+            items={[
+              {
+                id: "all",
+                label: "All clients",
+                content: (
+                  <ClientDashboard
+                    clientNames={clientNames}
+                    empty={
+                      <ArsenalIdle
+                        noActiveClients={
+                          clients.data.length === 0 && archivedCount !== undefined
+                            ? { archived: archivedCount }
+                            : undefined
+                        }
+                      />
+                    }
+                  />
+                ),
+              },
+              ...clients.data.map((client): TabItem => ({
+                id: client.id,
+                label: client.name,
+                content: (
+                  <ClientDashboard client={client} empty={<ArsenalIdle client={client} />} />
+                ),
+              })),
+            ]}
+          />
+        )}
+      </div>
     </>
   );
 }

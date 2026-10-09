@@ -123,6 +123,11 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
 
   await plan.getByRole("button", { name: "Approve plan" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
+  // The board appears with the first posts, folded to its stage counts: open it.
+  await board
+    .getByRole("tabpanel", { name: CLIENT })
+    .getByRole("button", { name: "Show board" })
+    .click({ timeout: PIPELINE_TIMEOUT });
   await expect(
     visualColumn.getByRole("img", { name: /^p\d+ visual, rendering$/ }).first(),
   ).toBeVisible({ timeout: PIPELINE_TIMEOUT });
@@ -177,7 +182,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   shared.state = await page.context().storageState();
 });
 
-test("the post drawer lists each shot's take and opens it in the Vault", async ({ browser }) => {
+test("the post drawer lists each shot's take and opens it in ENMO Lab", async ({ browser }) => {
   const { context, page } = await openCampaign(browser);
   try {
     const [first] = await campaignPosts(page);
@@ -188,21 +193,26 @@ test("the post drawer lists each shot's take and opens it in the Vault", async (
     const drawer = page.getByRole("dialog", { name: new RegExp(`^${first!.ref}`) });
     const shots = drawer.getByRole("list", { name: "Shots" });
     await expect(shots.getByRole("link")).toHaveCount(first!.currentAssets.length);
-    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in the Vault` }).click();
+    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in ENMO Lab` }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/vault\\?asset=${take.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/lab\\?asset=${take.id}$`));
     const takeDrawer = page.getByRole("dialog", { name: `${first!.ref} · ${take.shotId} v1` });
     await expect(takeDrawer).toBeVisible();
     await expect(takeDrawer).toContainText("Current take");
     await expect(takeDrawer).toContainText("Placeholder");
     await takeDrawer.getByRole("button", { name: "Close" }).click();
-    await expect(page).toHaveURL(/\/vault$/);
+    await expect(page).toHaveURL(/\/lab$/);
+
+    // Old Vault links still open the take, in the Lab.
+    await page.goto(`/vault?asset=${encodeURIComponent(take.id)}`);
+    await expect(page).toHaveURL(new RegExp(`/lab\\?asset=${take.id}$`));
+    await expect(takeDrawer).toBeVisible();
   } finally {
     await context.close();
   }
 });
 
-test("the Vault narrows to one scene of the reel or one slide of the carousel", async ({
+test("ENMO Lab narrows to one scene of the reel or one slide of the carousel", async ({
   browser,
 }) => {
   const { context, page } = await openCampaign(browser);
@@ -214,7 +224,7 @@ test("the Vault narrows to one scene of the reel or one slide of the carousel", 
     const slideOne = carousel.currentAssets.find((take) => take.slideIndex === 0)!;
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
 
-    await primaryNav(page).getByRole("link", { name: "The Vault" }).click();
+    await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
     const grid = page.getByRole("list", { name: "Takes" });
     await expect(grid.getByRole("article").first()).toBeVisible();
     await page.getByLabel("Campaign").selectOption({ label: campaign.name });
@@ -262,7 +272,7 @@ test("the Vault narrows to one scene of the reel or one slide of the carousel", 
   }
 });
 
-test("Vault search finds a take by its prompt, and Regenerate adds v2 from its original context", async ({
+test("Lab search finds a take by its prompt, and a revision adds v2 from its original context", async ({
   browser,
 }) => {
   test.setTimeout(PIPELINE_TIMEOUT + 30_000);
@@ -275,14 +285,14 @@ test("Vault search finds a take by its prompt, and Regenerate adds v2 from its o
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
     const label = `${staticPost.ref} · ${target.shotId} · v1`;
 
-    await primaryNav(page).getByRole("link", { name: "The Vault" }).click();
-    await expect(page.getByRole("heading", { name: "The Vault", exact: true })).toBeVisible();
+    await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
+    await expect(page.getByRole("heading", { name: "ENMO Lab", exact: true })).toBeVisible();
     const grid = page.getByRole("list", { name: "Takes" });
     await expect(grid.getByRole("article").first()).toBeVisible();
 
     // Narrow to the campaign, then search the prompt: the take is found, versioned and MOCK.
     await page.getByLabel("Campaign").selectOption({ label: campaign.name });
-    const search = page.getByLabel("Search the Vault");
+    const search = page.getByLabel("Search the Lab");
     const phrase = v1.prompt.slice(0, 60).trim();
     await search.fill(phrase);
     await expect(page).toHaveURL(/[?&]q=/);
@@ -335,7 +345,11 @@ test("Vault search finds a take by its prompt, and Regenerate adds v2 from its o
     );
     await expect(drawer).toHaveAccessibleName(`${staticPost.ref} · ${target.shotId} v2`);
     await expect(drawer).toContainText("Current take");
-    await expect(drawer).toContainText("Regenerated from the Vault");
+    await expect(drawer).toContainText("Regenerated in ENMO Lab");
+    // The revision chat answers the note, word for word, with the version it made.
+    const chat = drawer.getByRole("list", { name: "Revision chat" });
+    await expect(chat).toContainText(INSTRUCTION);
+    await expect(chat).toContainText("v2 is ready and is now the current take.");
 
     // The Visual Director re-planned the same shot from its original context, the note verbatim.
     const v2 = (await apiGet<AssetDetailDto>(page, `/assets/${target.id}`)).lineage.versions.at(

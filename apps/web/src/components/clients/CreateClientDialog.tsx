@@ -29,14 +29,24 @@ import { TimeZoneSelect } from "./TimeZoneSelect";
  * shared defaults (CreateClientRequest) and are refined on the client page.
  */
 
+/** What a new client starts with besides its profile: it goes into the first brief (R10). */
+export interface StartingMaterial {
+  /** A shared folder (Google Drive, Dropbox) with the brand's files; https only. */
+  folderUrl: string | null;
+  notes: string;
+}
+
 export function CreateClientDialog({
   open,
   onClose,
   onCreated,
+  withStartingMaterial = false,
 }: {
   open: boolean;
   onClose: () => void;
-  onCreated: (client: ClientDto) => void;
+  onCreated: (client: ClientDto, material: StartingMaterial) => void;
+  /** From The Brief: also take a shared-folder link and notes for the first brief. */
+  withStartingMaterial?: boolean;
 }) {
   return (
     <Dialog
@@ -46,9 +56,24 @@ export function CreateClientDialog({
       description="Import the discovery questionnaire to draft the profile, or type the essentials. Everything can be refined on the client's page."
       size="lg"
     >
-      <CreateClientForm onCancel={onClose} onCreated={onCreated} />
+      <CreateClientForm
+        onCancel={onClose}
+        onCreated={onCreated}
+        withStartingMaterial={withStartingMaterial}
+      />
     </Dialog>
   );
+}
+
+/** A shared-folder link as typed: blank is fine, anything else must be an https URL. */
+export function folderUrlError(value: string): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  try {
+    return new URL(text).protocol === "https:" ? null : "Use the https:// link to the folder";
+  } catch {
+    return "Paste the folder's full link, starting with https://";
+  }
 }
 
 /** The visual style the questionnaire drafted; leaves it didn't answer keep their defaults. */
@@ -72,9 +97,11 @@ const FRIENDLY_ERRORS: Readonly<Record<string, string>> = {
 function CreateClientForm({
   onCancel,
   onCreated,
+  withStartingMaterial,
 }: {
   onCancel: () => void;
-  onCreated: (client: ClientDto) => void;
+  onCreated: (client: ClientDto, material: StartingMaterial) => void;
+  withStartingMaterial: boolean;
 }) {
   const create = useCreateClient();
   const [name, setName] = useState("");
@@ -85,6 +112,8 @@ function CreateClientForm({
   const [discovery, setDiscovery] = useState<ClientDiscovery | null>(null);
   const [profile, setProfile] = useState<DiscoveryProfile | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [folderUrl, setFolderUrl] = useState("");
+  const [notes, setNotes] = useState("");
 
   /** Fills what the questionnaire answered, keeping anything already typed. */
   function importDiscovery(next: ClientDiscovery, drafted: DiscoveryProfile) {
@@ -107,19 +136,22 @@ function CreateClientForm({
       ...(profile && styleFrom(profile)),
     };
     const parsed = CreateClientRequest.safeParse(input);
-    if (!parsed.success) {
-      const issues = fieldErrors(parsed.error);
-      setErrors(
-        Object.fromEntries(
+    const folderError = withStartingMaterial ? folderUrlError(folderUrl) : null;
+    if (!parsed.success || folderError) {
+      const issues = parsed.success ? {} : fieldErrors(parsed.error);
+      setErrors({
+        ...Object.fromEntries(
           Object.entries(issues).map(([path, message]) => [path, FRIENDLY_ERRORS[path] ?? message]),
         ),
-      );
+        ...(folderError && { folderUrl: folderError }),
+      });
       return;
     }
     setErrors({});
     // The API applies the defaults (style, chain); send what the user chose.
     create.mutate(input, {
-      onSuccess: onCreated,
+      onSuccess: (client) =>
+        onCreated(client, { folderUrl: folderUrl.trim() || null, notes: notes.trim() }),
       onError: (error) => setErrors(fieldErrors(error)),
     });
   }
@@ -187,6 +219,36 @@ function CreateClientForm({
         hint="Captions containing any of these are blocked. Matching ignores case."
         error={errors.bannedWords}
       />
+      {withStartingMaterial ? (
+        <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
+          <legend className="px-1 text-xs font-medium text-steel">For the first brief</legend>
+          <Input
+            label="Brand folder link"
+            type="url"
+            inputMode="url"
+            value={folderUrl}
+            onChange={(event) => setFolderUrl(event.target.value)}
+            placeholder="https://drive.google.com/drive/folders/…"
+            hint="Google Drive or Dropbox. The link goes into the first brief for the Manager; pulling the files in automatically comes next."
+            error={errors.folderUrl}
+          />
+          <Textarea
+            label="What you know so far"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            rows={3}
+            maxLength={4000}
+            placeholder="Launching a new iced line in March. Wants reels and a media plan for Jordan and the Gulf."
+            hint="Optional. Starts the brief; you can edit it before sending."
+          />
+          <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-line px-3 py-2.5">
+            <span className="text-sm text-steel">Voice note: record or upload the client call</span>
+            <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-steel">
+              Coming next
+            </span>
+          </div>
+        </fieldset>
+      ) : null}
       {create.isError && Object.keys(fieldErrors(create.error)).length === 0 ? (
         <FormAlert>{errorMessage(create.error)}</FormAlert>
       ) : null}

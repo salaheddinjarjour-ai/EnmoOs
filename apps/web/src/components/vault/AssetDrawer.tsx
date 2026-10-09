@@ -9,12 +9,14 @@ import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { downloadTake } from "@/components/lab/download";
 import { useAsset, useRegenerateAsset } from "@/hooks/useAssets";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
 import { LineageTimeline } from "./LineageTimeline";
 import { frameSizeOf, isVideoTake } from "./media";
 import { RegenerateForm } from "./RegenerateForm";
+import { RevisionChat } from "./RevisionChat";
 import { MockChip, ProviderChip, TakeStatusPill, VersionBadge, VideoBadge } from "./TakeBadges";
 import { Detail, TakeDetails } from "./TakeDetails";
 import { TakeFrame } from "./TakeFrame";
@@ -25,13 +27,16 @@ import {
   lineageSteps,
   pendingTakeId,
   providerLabel,
+  revisionTurns,
   selectedTake,
   shotLabel,
 } from "./vault-model";
 
 /*
- * One take in a side sheet (DESIGN §G vault/AssetDrawer): the large preview, the lineage of its
- * shot, the prompt and review, and Regenerate. Built on the native <dialog> like PostDetailDrawer.
+ * One take in a side sheet (DESIGN §G vault/AssetDrawer): the large preview with Download, the
+ * lineage of its shot, the revision chat (each version answering the request that made it, then
+ * the box for the next one), the prompt and review. Built on the native <dialog> like
+ * PostDetailDrawer.
  * After a Regenerate the stage follows the new version: it shimmers while it renders and swaps to
  * the image when asset.updated (over SSE) refreshes the lineage.
  */
@@ -121,11 +126,31 @@ function TakeView({
   const regenerate = useRegenerateAsset();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [downloading, setDownloading] = useState(false);
 
   const take = selectedTake(detail, selectedId);
   const steps = lineageSteps(detail);
   const ratio = take.post ? aspectRatioFor(take.post.type) : MASTER_ASPECT_RATIO;
   const current = take.id === detail.lineage.currentAssetId;
+  const turns = revisionTurns(steps);
+  const mayRevise = mayRegenerate && canRegenerate(take);
+
+  async function download() {
+    setDownloading(true);
+    try {
+      const how = await downloadTake(take);
+      if (how === "opened") {
+        toast.show({
+          title: "Opened in a new tab",
+          description: "The file host didn't allow a direct download. Save it from there.",
+        });
+      }
+    } catch (error) {
+      toast.error("Download failed", errorMessage(error));
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   function startRegenerate() {
     const source = take;
@@ -199,6 +224,19 @@ function TakeView({
           ) : null}
         </TakeFrame>
 
+        {take.status === "READY" && take.url ? (
+          <div className="-mt-4 flex justify-end">
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={downloading}
+              onClick={() => void download()}
+            >
+              Download
+            </Button>
+          </div>
+        ) : null}
+
         <Detail label={`Lineage · ${steps.length} ${steps.length === 1 ? "version" : "versions"}`}>
           <LineageTimeline
             steps={steps}
@@ -208,8 +246,14 @@ function TakeView({
           />
         </Detail>
 
-        {mayRegenerate && canRegenerate(take) ? (
-          <Detail label="Regenerate">
+        {mayRevise || turns.length > 0 ? (
+          <Detail label={turns.length > 0 ? `Revisions · ${turns.length}` : "Revisions"}>
+            <RevisionChat turns={turns} />
+          </Detail>
+        ) : null}
+
+        {mayRevise ? (
+          <Detail label="Ask for a revision">
             <RegenerateForm
               note={note}
               onNoteChange={setNote}
@@ -259,7 +303,7 @@ function Panel({
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="truncate text-xs text-steel font-medium">{eyebrow || "The Vault"}</p>
+          <p className="truncate text-xs text-steel font-medium">{eyebrow || "ENMO Lab"}</p>
           <h2
             id={titleId}
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"

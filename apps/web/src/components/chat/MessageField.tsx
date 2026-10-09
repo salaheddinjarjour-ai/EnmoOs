@@ -28,6 +28,8 @@ export interface MessageFieldProps {
   rows?: number;
   autoFocus?: boolean;
   className?: string;
+  /** What the field starts with; change the component's key to start over. */
+  initialText?: string;
 }
 
 export function MessageField({
@@ -43,9 +45,10 @@ export function MessageField({
   rows = 2,
   autoFocus,
   className,
+  initialText = "",
 }: MessageFieldProps) {
   const id = useId();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const blank = text.trim().length === 0;
 
   async function send() {
