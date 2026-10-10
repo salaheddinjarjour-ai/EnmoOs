@@ -227,8 +227,27 @@ The repository's own method (DESIGN §I): **Step A** lays the shared foundation 
 
 **Accept:** the figures equal the aggregates of the rows they are counted from (tested).
 
+### Unit J: integrations hub
+**For:** the owners get one obvious place for every outside service they will connect later, so that when a key or an account arrives it already has a home. The places are built; adapters for services that have none yet are not.
+
+**Owns:** `packages/shared/src/{integrations.ts,dto/integrations.ts,dto/client-connections.ts}`; `apps/api/src/routes/{integrations,client-connections}.ts`, `services/{integrations,client-connections}.ts`; `apps/web/src/components/integrations/`, `components/clients/tabs/ConnectionsTab.tsx`, a hooks file.
+**Touches shared registries (append only):** `rbac.ts` (`integrations.read`), `index.ts`, `routes/index.ts`, `nav.ts` and the sidebar icons, `ClientDetailScreen.tsx` (one tab; the tabs become controlled so a link can switch to `accounts`), `schema.prisma` and migration `0012`, `config.ts` and `.env.example`, `AUDIT_ACTIONS`.
+
+**Behaviour**
+- One typed catalogue of every outside service, once: group, what it is used for, which ENMO OS screens it will feed, `live` (an adapter exists) or `reserved` (a place only, nothing calls it), the workspace settings it reads, the per-client ids it needs, a short "what you need" checklist (app, review, verification, plan), the official docs link and any catch. Requirements are worded as "check the provider's current terms before applying".
+- `GET /v1/integrations` (`integrations.read`, managers and admins): the catalogue plus, per entry, `status` (`connected`, `partial`, `not_set`), each setting as `{ name, set }`, and how many clients have each per-client id filled. It never returns a value, a prefix, a length or a hash of a secret.
+- Integrations screen at `/integrations`: grouped cards with status, use, where it shows up, the checklist, each setting marked set or missing, the catch and a docs link. Keys are set in the server's environment, never typed into the screen.
+- `Client.connections` (JSON, `{}` by default): the per-client ids of reserved services (Meta ad account, LinkedIn organization, TikTok advertiser, WhatsApp number, Telegram chat, Drive folder, Canva brand template, ElevenLabs voice). Ids, not secrets. `GET` and `PUT /v1/clients/:id/connections` (`clients.read`, `clientProfile.write`), audited as `client.connections`, refused on an archived client.
+- A "Connections" tab on the client page lists one row per field with where to find the id, marked "Reserved: nothing uses this yet"; the live accounts stay on the Accounts tab.
+
+**Accept**
+- With no new setting present the API boots and every reserved entry reads `not_set`; a setting that is present shows as set and its value appears nowhere in the response (tested by searching the body for the secret).
+- Every `clientField` in the catalogue exists in `ClientConnections`; ids are unique; every docs link is `https`.
+- Another client's id, a malformed id, a role without `clientProfile.write` and an archived client are all refused (tested); a save leaves an audit row.
+- **Rollback:** the migration only adds `Client.connections`. Undo it with `ALTER TABLE "Client" DROP COLUMN "connections"`; nothing else reads the column.
+
 ## Order
 1. Step A (done).
 2. Units A, B, C and D in parallel.
-3. Units E, F and H in parallel, then G (it needs B), then I.
+3. Units E, F and H in parallel, then G (it needs B), then I and J.
 4. Integration on `moe/phase2`: merge each unit, wire what crosses units (voice notes in Brainstorm), run the full CI and the end-to-end suite, check every screen, then an independent review and its fixes.

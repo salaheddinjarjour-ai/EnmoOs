@@ -12,7 +12,8 @@ import { describe, expect, it } from "vitest";
  *   - HiggsfieldProvider is constructed nowhere else;
  *   - no pipeline code (orchestrator, jobs, services, publishing, routes, agents) mentions it;
  *   - the only other mentions are configuration: the HIGGSFIELD_* env (config.ts), handing it to
- *     createVisualProvider (deps.ts), and the provider's name in the capabilities DTO.
+ *     createVisualProvider (deps.ts), the provider's name in the capabilities DTO, and its row in
+ *     the Integrations catalogue.
  * The web app only shows the provider's name (a badge); it runs none of the pipeline.
  */
 
@@ -33,6 +34,8 @@ const CONFIG_FILES = [
   "apps/api/src/config.ts",
   "apps/api/src/deps.ts",
   "packages/shared/src/dto/capabilities.ts",
+  // The Integrations catalogue (unit J) lists every service and its settings, Higgsfield's included.
+  "packages/shared/src/integrations.ts",
 ];
 const PIPELINE_DIRS = [
   "apps/api/src/orchestrator/",

@@ -63,3 +63,6 @@ export * from "./dto/results";
 export * from "./dto/contract";
 export * from "./dto/media-plan";
 export * from "./dto/provider-usage";
+export * from "./integrations";
+export * from "./dto/client-connections";
+export * from "./dto/integrations";

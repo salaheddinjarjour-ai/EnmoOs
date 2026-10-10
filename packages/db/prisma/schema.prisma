@@ -274,6 +274,8 @@ model Client {
   logoUrl               String?
   /// Phase 2: when true, an approved post is scheduled only once the client approved it by link.
   requireClientApproval Boolean    @default(false)
+  /// Phase 2, unit J: ClientConnections (@enmo/shared), the client's ids at services not wired yet.
+  connections           Json       @default("{}")
   archivedAt            DateTime?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt

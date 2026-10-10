@@ -45,6 +45,7 @@ export const CAPABILITIES = [
   "mediaPlans.read",
   "mediaPlans.request",
   "mediaPlans.approve",
+  "integrations.read",
 ] as const;
 
 export const Capability = z.enum(CAPABILITIES);
@@ -96,6 +97,8 @@ const MANAGER_AND_UP = [
   "reports.manage",
   "contracts.manage",
   "mediaPlans.approve",
+  // Which outside services have their keys set (never the keys themselves).
+  "integrations.read",
 ] as const satisfies readonly Capability[];
 
 const ADMIN_ONLY = [

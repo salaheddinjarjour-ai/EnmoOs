@@ -41,6 +41,8 @@ export const AUDIT_ACTIONS = {
   mediaPlanApprove: "media_plan.approve",
   clientSkillWrite: "client_skill.write",
   brandKitApply: "brand_kit.apply",
+  /** A save of the client's per-service ids (Client.connections). */
+  clientConnections: "client.connections",
 } as const;
 export type KnownAuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

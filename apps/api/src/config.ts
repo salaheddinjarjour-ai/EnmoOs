@@ -360,6 +360,30 @@ const EnvSchema = z.object({
   /** Until TikTok audits the app, every post goes out SELF_ONLY (only the creator sees it). */
   TIKTOK_APP_AUDITED: bool(false),
 
+  // ── Reserved integrations (Phase 2, unit J) ──
+  // The places for services nothing calls yet (packages/shared/src/integrations.ts). All optional
+  // and unread by any adapter; GET /v1/integrations only reports whether each one is present.
+  META_BUSINESS_ID: secret.optional(),
+  META_SYSTEM_USER_TOKEN: secret.optional(),
+  META_AD_LIBRARY_TOKEN: secret.optional(),
+  WHATSAPP_BUSINESS_ACCOUNT_ID: secret.optional(),
+  WHATSAPP_PHONE_NUMBER_ID: secret.optional(),
+  WHATSAPP_ACCESS_TOKEN: secret.optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: secret.optional(),
+  TELEGRAM_BOT_TOKEN: secret.optional(),
+  TELEGRAM_WEBHOOK_SECRET: secret.optional(),
+  LINKEDIN_CLIENT_ID: secret.optional(),
+  LINKEDIN_CLIENT_SECRET: secret.optional(),
+  TIKTOK_BUSINESS_APP_ID: secret.optional(),
+  TIKTOK_BUSINESS_SECRET: secret.optional(),
+  CANVA_CLIENT_ID: secret.optional(),
+  CANVA_CLIENT_SECRET: secret.optional(),
+  ELEVENLABS_API_KEY: secret.optional(),
+  GOOGLE_CLIENT_ID: secret.optional(),
+  GOOGLE_CLIENT_SECRET: secret.optional(),
+  /** The service account's key file, as JSON text. */
+  GOOGLE_SERVICE_ACCOUNT_JSON: secret.optional(),
+
   // ── Secrets and seed ──
   /** 32 random bytes as base64 (`openssl rand -base64 32`) or 64 hex chars; AES-256-GCM key. */
   TOKEN_ENC_KEY: z.string().trim().min(1).optional(),
