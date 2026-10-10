@@ -385,11 +385,13 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
     const name = { reviewerName: "Ahmad" };
 
     await publicAnswer(token, first!.id, { decision: "APPROVED", ...name });
+    t.clock.advance(1000);
     await publicAnswer(token, first!.id, {
       decision: "CHANGES_REQUESTED",
       comment: "Actually, no.",
       ...name,
     });
+    t.clock.advance(1000);
     await publicAnswer(token, second!.id, {
       decision: "CHANGES_REQUESTED",
       comment: "Too dark.",
@@ -709,6 +711,14 @@ describe("a client that requires its own approval", () => {
       waiting: true,
       answer: null,
     });
+    // A teammate placing it by hand on the calendar doesn't get around the client either.
+    const manual = await send("POST", "/v1/publish-jobs", team.cookies.manager, {
+      postId: id,
+      platform: "INSTAGRAM",
+      date: "2026-10-21",
+    });
+    expect(manual.statusCode, manual.body).toBe(409);
+    expect(manual.body).toContain("approves each post");
 
     await obliterateQueues(t.deps);
     const answer = await publicAnswer(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });

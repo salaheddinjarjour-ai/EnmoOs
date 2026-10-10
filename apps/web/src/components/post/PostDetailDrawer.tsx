@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { frameSizeOf, isVideoTake } from "@/components/vault/media";
@@ -185,6 +186,7 @@ function DrawerBody({
               <PostPreview post={post} palette={client.data?.visualStyle.palette} />
               <div className="flex min-w-0 flex-1 flex-col gap-4">
                 <ApprovalLine post={post} />
+                <ClientAnswerLine review={post.clientReview} />
                 {post.needsAttention && post.attentionReason ? (
                   <p className="rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2 text-sm text-amber-100">
                     {post.attentionReason}

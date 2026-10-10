@@ -38,6 +38,7 @@ import { isUnscheduledAttention, variantProblem } from "../publishing/schedule";
 import { bestSlotOn } from "../publishing/slot-optimizer";
 import type { ServiceUser } from "./actor";
 import { recordAudit } from "./audit";
+import { awaitingClientApproval } from "./client-reviews";
 import { publishingAccountUnchosen } from "./social-accounts";
 
 export { listCalendar } from "./calendar";
@@ -247,7 +248,8 @@ async function fullyScheduled(tx: DbTransaction, postId: string): Promise<boolea
  * this one is out too). The variant is checked as the Publisher checks it (publishing rules,
  * banned words), and scheduling the post's last unscheduled platform answers the Publisher's flag.
  * Audited publish.schedule. CONFLICT unless the post stands approved (its status one that follows
- * its publish jobs) and the platform has no job that counts, or when the day has no free slot;
+ * its publish jobs) and the platform has no job that counts, or when the day has no free slot, or
+ * while the client's own approval of the post is still owed (Client.requireClientApproval);
  * UNPROCESSABLE when the variant can't go out; NOT_FOUND when the post is missing.
  */
 export async function schedule(
@@ -257,6 +259,11 @@ export async function schedule(
 ): Promise<PublishJobDto> {
   const { postId, platform, date } = input;
   const label = PLATFORM_LABEL[platform];
+  if (await awaitingClientApproval(deps, postId)) {
+    throw conflict(
+      "This client approves each post before it is scheduled, and hasn't approved this one yet",
+    );
+  }
   const events = new EventBatch();
   const dto = await deps.prisma.$transaction(async (tx) => {
     await lockReopenableRounds(tx, postId);
