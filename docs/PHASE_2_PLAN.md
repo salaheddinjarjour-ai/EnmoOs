@@ -103,7 +103,7 @@ The repository's own method (DESIGN §I): **Step A** lays the shared foundation 
 **For:** raw footage, voice notes and brand files get into the system and become text the agents can read.
 
 **Owns:** `packages/shared/src/dto/upload.ts`; `apps/api/src/routes/uploads.ts`, `services/uploads.ts`, `jobs/processors/upload-transcribe.ts`; `packages/providers/src/transcription/`; `apps/web/src/components/uploads/`, a hooks file.
-**May also edit:** `packages/providers/src/storage/` (a streaming write: a file or stream into Storage without buffering), `apps/web/src/components/lab/{LabScreen,lab-model}.ts(x)` (a Footage shelf), `components/chat/{NewBriefForm,MessageField}.tsx` and `components/clients/CreateClientDialog.tsx` (the voice-note button; remove the "Coming next" placeholder).
+**May also edit:** `packages/providers/src/storage/` (a streaming write: a file or stream into Storage without buffering), `apps/web/src/components/lab/{LabScreen,lab-model}.ts(x)` (a Footage shelf), `components/chat/{NewBriefForm,MessageField}.tsx` (the voice-note button), `apps/api/src/plugins/security.ts` (only what the tus routes need: their binary bodies and their headers, with tests). `CreateClientDialog.tsx` is unit D's; the integrator removes its "Coming next" row.
 **New dependencies allowed:** `@tus/server`, `@tus/file-store`, `@tus/s3-store` (API) and `tus-js-client` (web), all MIT.
 
 **Behaviour**
@@ -128,7 +128,7 @@ The repository's own method (DESIGN §I): **Step A** lays the shared foundation 
 - A link's preview comes from oEmbed, only for an allow-list of providers (YouTube, Instagram, Facebook, Threads, TikTok, Vimeo), each with a fixed endpoint host. The server calls the provider's endpoint with the link as a parameter and never fetches the link itself. It stores provider, title, author and thumbnail, and never stores or renders the provider's HTML. A YouTube item may play in a `youtube-nocookie.com` frame built from the parsed video id. Any other link is saved as a plain link card.
 - Comments, pin, archive, edit of title and text. Everyone on the team can read and write.
 - "Turn into a brief": select items, then the Brief opens for that client with a starting text that lists them (`lib/brief-handoff.ts`).
-- Screen: a client column like ENMO Lab's, a board of cards, an add box, filters by kind, pinned first.
+- Screen: the shared client column (`components/clients/ClientRail.tsx`), a board of cards, an add box, filters by kind, pinned first.
 
 **Accept**
 - Adding a YouTube or Instagram link shows its preview within a few seconds; a provider that is down still saves the link.
