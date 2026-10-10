@@ -1,0 +1,412 @@
+import type { Prisma } from "@enmo/db";
+import {
+  AUDIT_ACTIONS,
+  type ClientReviewDto,
+  type ClientReviewListQuery,
+  type HandleClientReviewRequest,
+  type PublicReviewPost,
+  type PublicReviewResponse,
+  type SubmitClientReviewRequest,
+} from "@enmo/shared";
+import type { Deps } from "../deps";
+import { enqueuePublisherSchedule } from "../jobs/queues";
+import { conflict, notFound } from "../lib/errors";
+import { afterCommit } from "../orchestrator/after-commit";
+import { isoDate } from "../orchestrator/context";
+import { refNumber } from "../orchestrator/progress";
+import { entityUpdated } from "../realtime/entity";
+import type { ServiceUser } from "./actor";
+import { decide } from "./approvals";
+import { AUDIT_ENTITY, recordAudit } from "./audit";
+import {
+  approvesVersion,
+  REVIEWABLE_STATUSES,
+  reviewPlatforms,
+  reviewStage,
+  reviewVersion,
+} from "./client-review-model";
+import { POST_INCLUDE, postViewOf, type PostRow } from "./posts";
+import { invalidShareLink, resolveShareLink, type ResolvedShareLink } from "./share-links";
+
+/*
+ * Approval by link (Phase 2, unit A; docs/PHASE_2_PLAN.md). A client opens /review/<token> with no
+ * account, sees the posts of one campaign that are ready for them and answers each: approved, or
+ * changes wanted in their own words. The team sees the answer where it already works (the post's
+ * tile, the bell) and deals with a change request: sends it on as a normal "Request changes", or
+ * sets it aside. The newest answer about a post wins, whichever link it came through, and it
+ * belongs to the version of the post the client saw (client-review-model.ts), so a later edit
+ * shows it as out of date.
+ *
+ * When a client has `requireClientApproval`, publisher.schedule holds an approved post until the
+ * client approved the same version (awaitingClientApproval); the client's later approval starts
+ * the scheduling (submitPublicReview).
+ */
+
+/* ─── the public side ────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The campaign behind an approval link. A campaign that is gone or archived is no longer reviewed:
+ * the client gets the same "no longer valid" answer as for a revoked link.
+ */
+async function campaignOf(
+  deps: Pick<Deps, "prisma">,
+  link: ResolvedShareLink,
+): Promise<{ id: string; name: string }> {
+  if (!link.campaignId) throw invalidShareLink();
+  const campaign = await deps.prisma.campaign.findUnique({
+    where: { id: link.campaignId },
+    select: { id: true, name: true, status: true, clientId: true },
+  });
+  if (!campaign || campaign.status === "ARCHIVED" || campaign.clientId !== link.clientId) {
+    throw invalidShareLink();
+  }
+  return { id: campaign.id, name: campaign.name };
+}
+
+/** One post as its client sees it: its words and pictures per platform, and their own answer. */
+function toPublicPost(row: PostRow): PublicReviewPost {
+  const view = postViewOf(row);
+  const version = reviewVersion(view);
+  const answer = row.clientReviews[0];
+  return {
+    id: row.id,
+    ref: row.ref,
+    type: row.type,
+    stage: reviewStage(row.status) ?? "REVIEW",
+    targetDate: row.targetDate ? isoDate(row.targetDate) : null,
+    platforms: reviewPlatforms(view),
+    version,
+    answer: answer
+      ? {
+          decision: answer.decision,
+          comment: answer.comment,
+          reviewerName: answer.reviewerName,
+          answeredAt: answer.createdAt.toISOString(),
+          outOfDate: answer.contentHash !== version,
+        }
+      : null,
+  };
+}
+
+/** GET /public/review/:token. The first thing a page does, so it also counts the link as opened. */
+export async function getPublicReview(
+  deps: Pick<Deps, "prisma" | "clock">,
+  token: string,
+): Promise<PublicReviewResponse> {
+  const link = await resolveShareLink(deps, token, "APPROVAL", { countOpen: true });
+  const campaign = await campaignOf(deps, link);
+  const rows = await deps.prisma.post.findMany({
+    where: {
+      campaignId: campaign.id,
+      clientId: link.clientId,
+      status: { in: [...REVIEWABLE_STATUSES] },
+    },
+    include: POST_INCLUDE,
+  });
+  rows.sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
+  return { header: link.header, campaignName: campaign.name, posts: rows.map(toPublicPost) };
+}
+
+/** What a stale page gets when the post changed under it. */
+const POST_CHANGED = "This post changed while you were looking at it. Reload the page to see it.";
+
+/**
+ * POST /public/review/:token/posts/:postId. Stores the answer about the version of the post the
+ * page showed (or the current one when the page doesn't say), and audits it with the client's
+ * address. A post that isn't in this link's campaign, or isn't ready for the client, is 404 like
+ * any other id that isn't theirs. An approval that completes what a client requires starts the
+ * scheduling the team's own approval was waiting to do.
+ */
+export async function submitPublicReview(
+  deps: Deps,
+  token: string,
+  postId: string,
+  body: SubmitClientReviewRequest,
+  ip: string | null,
+): Promise<PublicReviewPost> {
+  const link = await resolveShareLink(deps, token, "APPROVAL");
+  const campaign = await campaignOf(deps, link);
+  const now = deps.clock.now();
+
+  const { row, review } = await deps.prisma.$transaction(async (tx) => {
+    const found = await tx.post.findFirst({
+      where: {
+        id: postId,
+        campaignId: campaign.id,
+        clientId: link.clientId,
+        status: { in: [...REVIEWABLE_STATUSES] },
+      },
+      include: POST_INCLUDE,
+    });
+    if (!found) throw notFound("Post");
+    const version = reviewVersion(postViewOf(found));
+    if (body.version !== undefined && body.version !== version) throw conflict(POST_CHANGED);
+
+    const created = await tx.clientReview.create({
+      data: {
+        linkId: link.id,
+        postId,
+        decision: body.decision,
+        comment: body.comment ?? null,
+        reviewerName: body.reviewerName,
+        contentHash: version,
+        createdAt: now,
+      },
+      select: POST_INCLUDE.clientReviews.select,
+    });
+    await recordAudit(tx, {
+      actorId: null,
+      action: AUDIT_ACTIONS.clientReview,
+      entityType: AUDIT_ENTITY.clientReview,
+      entityId: created.id,
+      data: {
+        decision: body.decision,
+        postId,
+        ref: found.ref,
+        linkId: link.id,
+        clientId: link.clientId,
+        reviewerName: body.reviewerName,
+      },
+      ip,
+    });
+    return { row: found, review: created };
+  });
+
+  await entityUpdated(deps, "clientReview", {
+    id: review.id,
+    clientId: link.clientId,
+    campaignId: campaign.id,
+  });
+  if (body.decision === "APPROVED") {
+    await afterCommit(deps, "scheduling the post the client approved", () =>
+      releaseHeldPost(deps, postId, `client-${review.id}`),
+    );
+  }
+  return toPublicPost({ ...row, clientReviews: [review] });
+}
+
+/* ─── scheduling (the client-approval gate) ─────────────────────────────────────────────────── */
+
+/**
+ * publisher.schedule's gate: the team approved the post, its client requires its own approval, and
+ * that approval of this version isn't there (no answer, a request for changes, or an answer about
+ * an older version). False for every other post, so a client without the switch is untouched.
+ */
+export async function awaitingClientApproval(
+  deps: Pick<Deps, "prisma">,
+  postId: string,
+): Promise<boolean> {
+  const row = await deps.prisma.post.findUnique({ where: { id: postId }, include: POST_INCLUDE });
+  if (!row || row.status !== "APPROVED" || !row.client.requireClientApproval) return false;
+  return !approvesVersion(row.clientReviews[0] ?? null, reviewVersion(postViewOf(row)));
+}
+
+/**
+ * Queues publisher.schedule again for a post the gate was holding, once nothing holds it: the
+ * client approved it, or the client no longer requires approval. `token` makes it a new job (the
+ * held one has finished). Does nothing for a post that isn't approved and waiting.
+ */
+async function releaseHeldPost(deps: Deps, postId: string, token: string): Promise<boolean> {
+  const post = await deps.prisma.post.findUnique({
+    where: { id: postId },
+    select: {
+      status: true,
+      client: { select: { archivedAt: true } },
+      campaign: { select: { status: true } },
+      approvalRequests: {
+        orderBy: { round: "desc" },
+        take: 1,
+        select: { round: true, status: true },
+      },
+    },
+  });
+  const round = post?.approvalRequests[0];
+  if (
+    post?.status !== "APPROVED" ||
+    round?.status !== "APPROVED" ||
+    post.client.archivedAt !== null ||
+    post.campaign.status === "ARCHIVED"
+  ) {
+    return false;
+  }
+  if (await awaitingClientApproval(deps, postId)) return false;
+  await enqueuePublisherSchedule(deps.queues, { postId, round: round.round }, { requeue: token });
+  return true;
+}
+
+/**
+ * For a client that stopped requiring approval: starts the scheduling of every post that was held
+ * for it. Returns how many were queued.
+ */
+export async function releaseHeldPosts(deps: Deps, clientId: string): Promise<number> {
+  const posts = await deps.prisma.post.findMany({
+    where: { clientId, status: "APPROVED", needsAttention: false },
+    select: { id: true },
+    orderBy: { id: "asc" },
+  });
+  const token = `release-${deps.clock.now().getTime()}`;
+  let queued = 0;
+  for (const { id } of posts) {
+    if (await releaseHeldPost(deps, id, token)) queued += 1;
+  }
+  return queued;
+}
+
+/* ─── the team's side ────────────────────────────────────────────────────────────────────────── */
+
+const REVIEW_SELECT = {
+  id: true,
+  postId: true,
+  decision: true,
+  comment: true,
+  reviewerName: true,
+  contentHash: true,
+  handledAt: true,
+  createdAt: true,
+  handledBy: { select: { id: true, name: true } },
+  link: { select: { label: true } },
+  post: {
+    select: {
+      id: true,
+      ref: true,
+      campaign: { select: { id: true, name: true } },
+      client: { select: { id: true, name: true } },
+    },
+  },
+} as const satisfies Prisma.ClientReviewSelect;
+
+/** Rows to DTOs: whether each is the newest answer about its post, and about the post as it is now. */
+async function toDtos(
+  deps: Pick<Deps, "prisma">,
+  rows: readonly Prisma.ClientReviewGetPayload<{ select: typeof REVIEW_SELECT }>[],
+): Promise<ClientReviewDto[]> {
+  const postIds = [...new Set(rows.map((row) => row.postId))];
+  if (postIds.length === 0) return [];
+  const posts = await deps.prisma.post.findMany({
+    where: { id: { in: postIds } },
+    include: POST_INCLUDE,
+  });
+  const versions = new Map(posts.map((post) => [post.id, reviewVersion(postViewOf(post))]));
+  const newest = await deps.prisma.clientReview.findMany({
+    where: { postId: { in: postIds } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    distinct: ["postId"],
+    select: { id: true },
+  });
+  const newestIds = new Set(newest.map((review) => review.id));
+  return rows.map((row) => ({
+    id: row.id,
+    client: row.post.client,
+    campaign: row.post.campaign,
+    post: { id: row.post.id, ref: row.post.ref },
+    decision: row.decision,
+    comment: row.comment,
+    reviewerName: row.reviewerName,
+    linkLabel: row.link.label,
+    outOfDate: row.contentHash !== versions.get(row.postId),
+    latest: newestIds.has(row.id),
+    handledAt: row.handledAt?.toISOString() ?? null,
+    handledBy: row.handledBy,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+/** GET /client-reviews: newest first, narrowed by any of the filters. */
+export async function listClientReviews(
+  deps: Pick<Deps, "prisma">,
+  query: ClientReviewListQuery,
+): Promise<ClientReviewDto[]> {
+  const rows = await deps.prisma.clientReview.findMany({
+    where: {
+      postId: query.postId,
+      post: { clientId: query.clientId, campaignId: query.campaignId },
+      ...(query.unhandled ? { decision: "CHANGES_REQUESTED", handledAt: null } : {}),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 200,
+    select: REVIEW_SELECT,
+  });
+  const dtos = await toDtos(deps, rows);
+  return query.unhandled ? dtos.filter((dto) => dto.latest) : dtos;
+}
+
+async function getClientReview(deps: Pick<Deps, "prisma">, id: string): Promise<ClientReviewDto> {
+  const row = await deps.prisma.clientReview.findUnique({ where: { id }, select: REVIEW_SELECT });
+  if (!row) throw notFound("Client answer");
+  const [dto] = await toDtos(deps, [row]);
+  return dto!;
+}
+
+/**
+ * POST /client-reviews/:id/handle. A change request is dealt with once: SET_ASIDE closes it,
+ * REQUEST_CHANGES first sends the client's words, as the handling teammate's own decision, to the
+ * post's open approval round (so the chain's rules apply to them: 403 when they aren't an
+ * approver, 409 when no round is open), then closes it. Anything else the client said needs no
+ * handling.
+ */
+export async function handleClientReview(
+  deps: Deps,
+  user: ServiceUser,
+  id: string,
+  body: HandleClientReviewRequest,
+): Promise<ClientReviewDto> {
+  const review = await deps.prisma.clientReview.findUnique({
+    where: { id },
+    select: {
+      decision: true,
+      comment: true,
+      handledAt: true,
+      postId: true,
+      link: { select: { clientId: true, campaignId: true } },
+    },
+  });
+  if (!review) throw notFound("Client answer");
+  if (review.decision !== "CHANGES_REQUESTED") {
+    throw conflict("Only a request for changes needs handling");
+  }
+  if (review.handledAt) throw conflict("This request was already handled");
+
+  if (body.action === "REQUEST_CHANGES") {
+    const round = await deps.prisma.approvalRequest.findFirst({
+      where: { postId: review.postId, status: "PENDING" },
+      orderBy: { round: "desc" },
+      select: { id: true },
+    });
+    if (!round) {
+      throw conflict(
+        "This post has no approval round open to send the changes to. Edit it yourself, or set the request aside.",
+      );
+    }
+    await decide(deps, user, round.id, {
+      decision: "REQUEST_CHANGES",
+      feedback: review.comment ?? "",
+      target: body.target,
+    });
+  }
+
+  const now = deps.clock.now();
+  const claimed = await deps.prisma.$transaction(async (tx) => {
+    const { count } = await tx.clientReview.updateMany({
+      where: { id, handledAt: null },
+      data: { handledAt: now, handledById: user.id },
+    });
+    if (count === 0) return false;
+    await recordAudit(tx, {
+      actorId: user.id,
+      action: AUDIT_ACTIONS.clientReviewHandle,
+      entityType: AUDIT_ENTITY.clientReview,
+      entityId: id,
+      data: { action: body.action, postId: review.postId },
+      ip: user.ip,
+    });
+    return true;
+  });
+  if (claimed) {
+    await entityUpdated(deps, "clientReview", {
+      id,
+      clientId: review.link.clientId,
+      campaignId: review.link.campaignId,
+    });
+  }
+  return getClientReview(deps, id);
+}

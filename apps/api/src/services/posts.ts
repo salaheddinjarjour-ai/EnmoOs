@@ -51,6 +51,7 @@ import { CURRENT_FRAME_WHERE, frameOrder, frameWordsChanged } from "../orchestra
 import { refreshVariantText, videoTimingChanged } from "../orchestrator/variant-plan";
 import { requestReAdapt } from "../orchestrator/variants";
 import type { ServiceUser } from "./actor";
+import { postClientReviewOf, reviewVersion, type ReviewSource } from "./client-review-model";
 
 /*
  * Posts (DESIGN §B "Posts and assets", §E). A PostDto's `currentApproval.canDecide` depends on the
@@ -68,6 +69,21 @@ export const POST_INCLUDE = {
     orderBy: { round: "desc" },
     take: 1,
     include: { decisions: { select: { step: true, userId: true, decision: true } } },
+  },
+  // PostDto.clientReview: whether the client's approval is required, and their newest answer.
+  client: { select: { requireClientApproval: true } },
+  clientReviews: {
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 1,
+    select: {
+      id: true,
+      decision: true,
+      comment: true,
+      reviewerName: true,
+      contentHash: true,
+      handledAt: true,
+      createdAt: true,
+    },
   },
   // PostDto.currentAssets: the current take of each shot.
   assets: {
@@ -283,9 +299,27 @@ function toAssetThumb(row: CurrentAssetRow): AssetThumbDto {
   };
 }
 
+/** What a post shows, as the DTO and a client's review link both present it. */
+export function postViewOf(row: PostRow): ReviewSource {
+  return {
+    type: row.type,
+    platforms: row.platforms,
+    copy: row.copy === null ? null : parseStored(CopywriterOutput, row.copy, `Post ${row.id}.copy`),
+    currentAssets: row.assets.map(toAssetThumb).sort(compareShotPosition),
+    variants: variantsOf(row.platforms, row.variants),
+  };
+}
+
 export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
   const placement = postPlacement(row.status, inferFailedStage(row));
   const latest = row.approvalRequests[0];
+  const view = postViewOf(row);
+  const clientReview = postClientReviewOf({
+    required: row.client.requireClientApproval,
+    status: row.status,
+    version: reviewVersion(view),
+    latest: row.clientReviews[0] ?? null,
+  });
   return {
     id: row.id,
     campaignId: row.campaignId,
@@ -302,8 +336,8 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     pillar: row.pillar,
     angle: row.angle,
     hook: row.hook,
-    copy: row.copy === null ? null : parseStored(CopywriterOutput, row.copy, `Post ${row.id}.copy`),
-    currentAssets: row.assets.map(toAssetThumb).sort(compareShotPosition),
+    copy: view.copy,
+    currentAssets: view.currentAssets,
     humanEditCount: row.humanEditCount,
     editable: whyNotEditable(row) === null,
     revision: row.revision,
@@ -313,8 +347,9 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     approvedAt: row.approvedAt?.toISOString() ?? null,
     liveAt: row.liveAt?.toISOString() ?? null,
     publishing: publishingOf(row.platforms, row.variants),
-    variants: variantsOf(row.platforms, row.variants),
+    variants: view.variants,
     currentApproval: latest ? approvalSummary(latest, user) : null,
+    ...(clientReview ? { clientReview } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

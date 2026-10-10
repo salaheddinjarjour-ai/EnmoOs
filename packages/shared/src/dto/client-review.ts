@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AssetKind, ClientDecision, FeedbackTarget, Platform, PostType } from "../enums";
 import { Id, IsoDate, IsoDateTime, NamedRef, VerbatimText, listResponse } from "./common";
-import { PublicLinkHeader, ShareTokenParams } from "./share-link";
+import { PublicLinkHeader } from "./share-link";
 
 /*
  * What a client said through a review link, team side and public side (Phase 2, unit A). The
@@ -58,6 +58,8 @@ export const PublicReviewPost = z.object({
   stage: PublicReviewStage,
   targetDate: IsoDate.nullable(),
   platforms: z.array(PublicReviewPlatform),
+  /** Names what the client is looking at; sent back with an answer so it lands on this version. */
+  version: z.string().min(1).max(64),
   answer: PublicReviewAnswer.nullable(),
 });
 export type PublicReviewPost = z.infer<typeof PublicReviewPost>;
@@ -70,15 +72,27 @@ export const PublicReviewResponse = z.object({
 });
 export type PublicReviewResponse = z.infer<typeof PublicReviewResponse>;
 
-export const PublicReviewPostParams = ShareTokenParams.extend({ postId: Id });
+/**
+ * The link's token as it arrives in the path. Any string: a malformed token gets the same 404 as an
+ * unknown one, so nothing tells a guesser how close they are.
+ */
+export const PublicReviewParams = z.object({ token: z.string().min(1).max(256) });
+export type PublicReviewParams = z.infer<typeof PublicReviewParams>;
+
+export const PublicReviewPostParams = PublicReviewParams.extend({ postId: Id });
 export type PublicReviewPostParams = z.infer<typeof PublicReviewPostParams>;
 
-/** POST /v1/public/review/:token/posts/:postId: the comment is kept word for word. */
+/**
+ * POST /v1/public/review/:token/posts/:postId: the comment is kept word for word. `version` is the
+ * one the page showed: when the post changed since, the answer is refused (409) rather than
+ * landing on a version the client never saw. Left out, the answer is about the post as it is now.
+ */
 export const SubmitClientReviewRequest = z
   .object({
     decision: ClientDecision,
     comment: VerbatimText.optional(),
     reviewerName: z.string().trim().min(1).max(REVIEWER_NAME_MAX),
+    version: z.string().min(1).max(64).optional(),
   })
   .refine((body) => body.decision !== "CHANGES_REQUESTED" || body.comment !== undefined, {
     message: "Say what you would like changed",
