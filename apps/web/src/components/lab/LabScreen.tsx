@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { FootageShelf } from "@/components/uploads/FootageShelf";
 import { AssetDrawer } from "@/components/vault/AssetDrawer";
 import { AssetGrid, GRID_CLASS } from "@/components/vault/AssetGrid";
 import { useDebouncedValue } from "@/components/vault/useDebouncedValue";
@@ -230,7 +231,7 @@ export function LabScreen() {
             </div>
           )}
 
-          <RawFootageNote />
+          <FootageShelf client={client ? { id: client.id, name: client.name } : null} />
         </div>
       </div>
 
@@ -332,23 +333,5 @@ function DownloadAll({ client }: { client: NamedRef }) {
     <Button variant="primary" size="sm" onClick={() => void start()}>
       Download all (.zip)
     </Button>
-  );
-}
-
-/** Raw footage in, short posts out (R14): designed, waiting on storage and transcription (P2-4). */
-function RawFootageNote() {
-  return (
-    <aside className="mt-10 flex flex-col gap-1.5 rounded-2xl border border-dashed border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-sm font-medium text-paper">Raw footage → short posts</p>
-        <p className="text-sm text-steel">
-          Upload a long video (a 20-minute shoot, say) and the team cuts it into 30-second posts
-          with captions.
-        </p>
-      </div>
-      <span className="shrink-0 rounded-full border border-line px-3 py-1 text-xs font-medium text-steel">
-        Coming next
-      </span>
-    </aside>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { cx } from "@/components/ui/cx";
+import { VoiceNoteButton } from "@/components/uploads/VoiceNoteButton";
 import { useCreateCampaign } from "@/hooks/useCampaigns";
 import { errorMessage } from "@/lib/api";
 import { MessageField } from "./MessageField";
@@ -29,6 +31,7 @@ export function NewBriefForm({
 }) {
   const router = useRouter();
   const create = useCreateCampaign();
+  const [voiceNote, setVoiceNote] = useState<{ key: string; text: string } | null>(null);
 
   async function submit(message: string): Promise<boolean> {
     try {
@@ -59,6 +62,13 @@ export function NewBriefForm({
       rows={3}
       autoFocus={autoFocus}
       initialText={initialText}
+      insert={voiceNote}
+      toolbar={
+        <VoiceNoteButton
+          clientId={clientId}
+          onUse={(text) => setVoiceNote({ key: `${Date.now()}`, text })}
+        />
+      }
       className={cx("w-full text-left", className)}
     />
   );
