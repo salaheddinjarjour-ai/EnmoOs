@@ -9,7 +9,8 @@ export type NavIconName =
   | "clients"
   | "admin"
   | "brainstorm"
-  | "results";
+  | "results"
+  | "integrations";
 
 export type NavSectionId = "workspace" | "library" | "system";
 
@@ -78,6 +79,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   { href: "/results", label: "Results", icon: "results", section: "workspace", shortcut: "r" },
   { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
+  // Phase 2, unit J: where each outside service's keys and accounts have their place.
+  {
+    href: "/integrations",
+    label: "Integrations",
+    icon: "integrations",
+    section: "system",
+    shortcut: "i",
+    requires: "integrations.read",
+  },
   {
     href: "/admin/users",
     label: "Admin",

@@ -31,6 +31,23 @@ describe("navSections", () => {
     expect(sections.at(-1)?.items.map((item) => item.href)).toEqual(["/admin/users"]);
   });
 
+  it("shows Integrations in System to those who hold integrations.read, before Admin", () => {
+    const managers = navSections(["integrations.read"]);
+    expect(managers.at(-1)).toMatchObject({ id: "system", label: "System" });
+    expect(managers.at(-1)?.items.map((item) => item.href)).toEqual(["/integrations"]);
+    const admins = navSections(["integrations.read", "users.manage"]);
+    expect(admins.at(-1)?.items.map((item) => item.href)).toEqual([
+      "/integrations",
+      "/admin/users",
+    ]);
+  });
+
+  it("hides Integrations without integrations.read", () => {
+    expect(
+      visibleNavItems(["clients.read", "users.manage"]).map((item) => item.href),
+    ).not.toContain("/integrations");
+  });
+
   it("keeps gated items hidden while capabilities load", () => {
     expect(visibleNavItems(undefined).some((item) => item.requires)).toBe(false);
   });
@@ -41,6 +58,7 @@ describe("activeNavItem", () => {
     expect(activeNavItem("/brief/cm123")?.label).toBe("The Brief");
     expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
     expect(activeNavItem("/clients")?.label).toBe("Clients");
+    expect(activeNavItem("/integrations")?.label).toBe("Integrations");
     expect(activeNavItem("/lab")?.label).toBe("ENMO Lab");
     expect(activeNavItem("/vault")?.label).toBe("ENMO Lab");
   });
@@ -65,6 +83,10 @@ describe("shortcuts", () => {
     expect(navItemForShortcut("u", visible)).toBeUndefined();
     expect(navItemForShortcut("u", visibleNavItems(["users.manage"]))?.href).toBe("/admin/users");
     expect(navItemForShortcut("z", visible)).toBeUndefined();
+    expect(navItemForShortcut("i", visible)).toBeUndefined();
+    expect(navItemForShortcut("i", visibleNavItems(["integrations.read"]))?.href).toBe(
+      "/integrations",
+    );
   });
 });
 

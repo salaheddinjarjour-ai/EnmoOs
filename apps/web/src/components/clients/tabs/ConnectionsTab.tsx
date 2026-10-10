@@ -1,0 +1,171 @@
+"use client";
+
+import type { ClientConnections, ClientDto } from "@enmo/shared";
+import { useState } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Input";
+import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { useToast } from "@/components/ui/Toast";
+import { CONNECTION_FIELD_INFO } from "@/components/integrations/connection-fields";
+import { useClientConnections, useSaveClientConnections } from "@/hooks/useIntegrations";
+import { errorMessage } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { EditorForm, EditorSection, SaveBar } from "../EditorFrame";
+import {
+  connectionRows,
+  draftErrors,
+  draftToRequest,
+  isDirty,
+  toDraft,
+  type ConnectionsDraft,
+} from "./connections-model";
+
+/*
+ * Connections tab: this client's own ids at services that are only reserved so far. The live
+ * Instagram, Facebook and TikTok accounts stay on the Accounts tab. Nothing reads these ids yet;
+ * they are public identifiers, never keys, and keys belong in the server's environment.
+ */
+
+export function ConnectionsTab({
+  client,
+  readOnlyReason,
+  onShowAccounts,
+}: {
+  client: ClientDto;
+  /** Why the viewer can't change this client (their role, or the client is archived); null if they can. */
+  readOnlyReason: string | null;
+  /** Switches the client page to its Accounts tab. */
+  onShowAccounts?: () => void;
+}) {
+  const connections = useClientConnections(client.id);
+  // Saving needs clientProfile.write, which Managers and Admins hold.
+  const canWrite = useCan("clientProfile.write");
+  const reason =
+    readOnlyReason ?? (canWrite ? null : "View only · Managers and Admins edit client settings");
+
+  return (
+    <div className="flex flex-col gap-12">
+      <EditorSection
+        title="Live accounts"
+        description="The Instagram, Facebook and TikTok accounts the Publisher posts through."
+      >
+        <p className="text-sm leading-relaxed text-paper/90">
+          They are connected on the Accounts tab, where each one is checked and can be made the
+          account its platform publishes through.
+        </p>
+        {onShowAccounts ? (
+          <Button variant="secondary" className="w-fit" onClick={onShowAccounts}>
+            Open the Accounts tab
+          </Button>
+        ) : null}
+      </EditorSection>
+
+      {connections.data ? (
+        <ConnectionsForm
+          // Remount (dropping the draft) only when the saved ids change underneath.
+          key={JSON.stringify(connections.data)}
+          client={client}
+          saved={connections.data}
+          readOnlyReason={reason}
+        />
+      ) : connections.isError ? (
+        <div className="flex flex-col items-start gap-4">
+          <FormAlert>{errorMessage(connections.error)}</FormAlert>
+          <Button onClick={() => void connections.refetch()}>Try again</Button>
+        </div>
+      ) : (
+        <LoadingRegion label="Loading connections">
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </LoadingRegion>
+      )}
+    </div>
+  );
+}
+
+function ConnectionsForm({
+  client,
+  saved,
+  readOnlyReason,
+}: {
+  client: ClientDto;
+  saved: ClientConnections;
+  readOnlyReason: string | null;
+}) {
+  const toast = useToast();
+  const save = useSaveClientConnections(client.id);
+  const [savedDraft, setSavedDraft] = useState<ConnectionsDraft>(() => toDraft(saved));
+  const [draft, setDraft] = useState<ConnectionsDraft>(savedDraft);
+
+  const errors = draftErrors(draft);
+  const dirty = isDirty(draft, savedDraft);
+
+  function submit() {
+    save.mutate(draftToRequest(draft), {
+      onSuccess: (next) => {
+        const nextDraft = toDraft(next);
+        setSavedDraft(nextDraft);
+        setDraft(nextDraft);
+        toast.success("Connections saved", `The ids for ${client.name} are stored.`);
+      },
+    });
+  }
+
+  return (
+    <EditorForm onSubmit={submit}>
+      <EditorSection
+        title="Reserved for later"
+        description={
+          <>
+            These services are not connected yet, and nothing in ENMO OS reads these ids. Keep them
+            here so each is ready the day its service is switched on. They are ids, not passwords:
+            never paste a key or a token.
+          </>
+        }
+      >
+        <div className="flex flex-col gap-8">
+          {connectionRows().map(({ integration, fields }) => (
+            <fieldset key={integration.id} className="flex min-w-0 flex-col gap-4">
+              <legend className="mb-1 text-xs font-medium tracking-wide text-steel">
+                {integration.name}
+              </legend>
+              {fields.map((field) => {
+                const info = CONNECTION_FIELD_INFO[field];
+                return (
+                  <Input
+                    key={field}
+                    label={info.label}
+                    aside={
+                      <Badge tone="muted" title="The place is ready; nothing uses this id yet">
+                        Reserved: nothing uses this yet
+                      </Badge>
+                    }
+                    hint={info.hint}
+                    error={errors[field] ?? null}
+                    value={draft[field]}
+                    onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+                    placeholder={info.placeholder}
+                    disabled={readOnlyReason !== null}
+                    autoComplete="off"
+                    spellCheck={false}
+                    inputClassName="font-mono"
+                  />
+                );
+              })}
+            </fieldset>
+          ))}
+        </div>
+      </EditorSection>
+      <SaveBar
+        dirty={dirty}
+        saving={save.isPending}
+        error={save.isError ? errorMessage(save.error) : null}
+        invalid={Object.keys(errors).length > 0}
+        saveLabel="Save connections"
+        onDiscard={() => setDraft(savedDraft)}
+        readOnlyReason={readOnlyReason}
+      />
+    </EditorForm>
+  );
+}
