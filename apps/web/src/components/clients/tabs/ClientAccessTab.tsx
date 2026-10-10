@@ -1,10 +1,146 @@
-import type { ClientDto } from "@enmo/shared";
+"use client";
 
-/* Phase 2 stub (docs/PHASE_2_PLAN.md): what the client sees and signs off: review links and whether client approval is required. A tab of the client page (Step A); unit A builds it. */
-export function ClientAccessTab(_props: {
+import type { ClientDto, ShareLinkDto } from "@enmo/shared";
+import Link from "next/link";
+import { ClientAnswers } from "@/components/review/ClientAnswers";
+import { linkStatusLine } from "@/components/share/share-model";
+import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { cx } from "@/components/ui/cx";
+import { FormAlert } from "@/components/ui/Field";
+import { formatDate } from "@/components/ui/time";
+import { useRevokeShareLink, useShareLinks } from "@/hooks/useShareLinks";
+import { useUpdateClient } from "@/hooks/useClients";
+import { errorMessage } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { EditorSection } from "../EditorFrame";
+
+/*
+ * What the client sees and signs off (Phase 2, unit A): whether their approval is required before
+ * a post is scheduled, the review links made for them, and what they answered. Review links are
+ * made from a campaign's thread, where the posts are; this lists them all in one place.
+ */
+
+export function ClientAccessTab({
+  client,
+  readOnlyReason,
+}: {
   client: ClientDto;
   /** Why the viewer can't change this client (their role, or the client is archived); null if they can. */
   readOnlyReason: string | null;
 }) {
-  return <p className="text-sm text-steel">This part of the client page is being built.</p>;
+  const update = useUpdateClient(client.id);
+  const canManageLinks = useCan("shareLinks.manage");
+  const links = useShareLinks(
+    { clientId: client.id, kind: "APPROVAL" },
+    { enabled: canManageLinks },
+  );
+  const revoke = useRevokeShareLink();
+
+  return (
+    <div className="flex flex-col gap-12">
+      <EditorSection
+        title="Client approval"
+        description="Decide whether a post waits for the client before it goes into the calendar."
+      >
+        <div className="flex flex-col gap-3">
+          <Checkbox
+            label="Wait for the client's approval before scheduling"
+            description="A post the team approved is scheduled only once the client has approved the same version through their review link. If the post changes after that, the client is asked again. Turning this off lets held posts go ahead."
+            checked={client.requireClientApproval}
+            disabled={readOnlyReason !== null || update.isPending}
+            onChange={(event) => update.mutate({ requireClientApproval: event.target.checked })}
+          />
+          {readOnlyReason ? <p className="text-sm text-steel">{readOnlyReason}</p> : null}
+          {update.isError ? <FormAlert>{errorMessage(update.error)}</FormAlert> : null}
+        </div>
+      </EditorSection>
+
+      <EditorSection
+        title="Review links"
+        description="Private links that let the client read a campaign's posts and answer them, with no account. Make one from the campaign's thread."
+      >
+        {canManageLinks ? (
+          <div className="flex flex-col gap-3">
+            {links.data && links.data.length > 0 ? (
+              <ul
+                aria-label="Review links"
+                className="divide-y divide-line rounded-xl border border-line"
+              >
+                {links.data.map((link) => (
+                  <LinkRow
+                    key={link.id}
+                    link={link}
+                    revoking={revoke.isPending && revoke.variables === link.id}
+                    onRevoke={() => revoke.mutate(link.id)}
+                  />
+                ))}
+              </ul>
+            ) : links.data ? (
+              <p className="text-sm text-steel">
+                No review link yet. Open a campaign&apos;s thread and make one under Client review.
+              </p>
+            ) : links.isError ? (
+              <FormAlert>{errorMessage(links.error)}</FormAlert>
+            ) : null}
+            {revoke.isError ? <FormAlert>{errorMessage(revoke.error)}</FormAlert> : null}
+          </div>
+        ) : (
+          <p className="text-sm text-steel">A manager or admin makes and ends review links.</p>
+        )}
+      </EditorSection>
+
+      <EditorSection
+        title="What they answered"
+        description="The client's newest answer about each post."
+      >
+        <ClientAnswers
+          query={{ clientId: client.id }}
+          showCampaign
+          emptyText={`${client.name} hasn't answered through a review link yet.`}
+        />
+      </EditorSection>
+    </div>
+  );
+}
+
+function LinkRow({
+  link,
+  revoking,
+  onRevoke,
+}: {
+  link: ShareLinkDto;
+  revoking: boolean;
+  onRevoke: () => void;
+}) {
+  const active = link.state === "ACTIVE";
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className={cx("truncate text-sm", active ? "text-paper" : "text-steel")}>
+          {link.label || "No name given"}
+        </span>
+        <span className="text-xs text-steel">
+          {linkStatusLine(link)}
+          {active ? ` · works until ${formatDate(link.expiresAt)}` : ""}
+          {link.createdBy ? ` · made by ${link.createdBy.name}` : ""}
+        </span>
+      </span>
+      <span className="flex items-center gap-1">
+        {link.campaignId ? (
+          <Link
+            href={`/brief/${encodeURIComponent(link.campaignId)}`}
+            className="px-2 text-xs text-steel hover:text-paper"
+          >
+            Open the thread
+          </Link>
+        ) : null}
+        {active ? (
+          <Button variant="ghost" size="sm" loading={revoking} onClick={onRevoke}>
+            Revoke
+          </Button>
+        ) : null}
+      </span>
+    </li>
+  );
 }
