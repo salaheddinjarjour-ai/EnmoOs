@@ -35,6 +35,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const items = alerts.data ?? [];
   const count = items.length + approvals.length;
 
@@ -44,7 +45,9 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -57,6 +60,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   return (
     <div ref={root} className="relative">
       <button
+        ref={button}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
@@ -86,8 +90,8 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
         <div
           id={panelId}
           role="dialog"
-          aria-label="Notifications"
-          className="animate-fade-in absolute top-11 right-0 z-40 flex max-h-[min(32rem,70dvh)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
+          aria-label="What needs you"
+          className="animate-fade-in fixed inset-x-4 top-[4.25rem] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
         >
           <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
             <span className="text-sm font-medium text-paper">Notifications</span>

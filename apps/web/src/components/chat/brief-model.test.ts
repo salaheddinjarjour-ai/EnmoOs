@@ -47,6 +47,15 @@ describe("briefProjects", () => {
     ]);
   });
 
+  it("keeps the briefs of an archived client, after the active ones", () => {
+    const projects = briefProjects([atlas], campaigns);
+    expect(projects.map((project) => project.name)).toEqual([
+      "Atlas Gym",
+      "Bayt Coffee",
+      "Client to be confirmed",
+    ]);
+  });
+
   it("has no unresolved group when every brief has a client", () => {
     expect(briefProjects([bayt], campaigns.slice(0, 2)).map((p) => p.id)).toEqual(["c-bayt"]);
   });

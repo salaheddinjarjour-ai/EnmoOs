@@ -3,6 +3,7 @@
 import type { CampaignDto, ClientListItem } from "@enmo/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
@@ -13,7 +14,7 @@ import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { useBriefWorkspace } from "./BriefLayout";
+import { useBriefWorkspace, type BriefDraft } from "./BriefLayout";
 import { groupByClient } from "./brief-model";
 import { CampaignStatusBadge } from "./CampaignStatusBadge";
 import { NewBriefForm } from "./NewBriefForm";
@@ -37,13 +38,32 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
 
   const loading = campaigns.isPending || clients.isPending;
   const error = campaigns.error ?? clients.error;
+  // The picked client answers at once; the address follows in the background, and a change of
+  // address from elsewhere (the sidebar) moves the picker.
+  const [picked, setPicked] = useState<string | null>(clientId ?? null);
+  const [addressed, setAddressed] = useState(clientId);
+  if (clientId !== addressed) {
+    setAddressed(clientId);
+    setPicked(clientId ?? null);
+  }
   const roster = clients.data ?? [];
-  const client = roster.find((item) => item.id === clientId) ?? null;
-  const draft =
-    workspace?.draft && client && workspace.draft.clientId === client.id ? workspace.draft : null;
+  const client = roster.find((item) => item.id === picked) ?? null;
 
-  const pick = (id: string | null) =>
+  // A new client's first brief (its notes and folder link) is taken once, then forgotten, so it
+  // never comes back after it was sent; switching clients keeps whatever is typed.
+  const [starter, setStarter] = useState<BriefDraft | null>(null);
+  const offered = workspace?.draft;
+  if (offered && client?.id === offered.clientId && starter?.nonce !== offered.nonce) {
+    setStarter(offered);
+  }
+  useEffect(() => {
+    if (starter && workspace?.draft?.nonce === starter.nonce) workspace.clearDraft();
+  }, [starter, workspace]);
+
+  const pick = (id: string | null) => {
+    setPicked(id);
     router.replace(id ? `/brief?clientId=${encodeURIComponent(id)}` : "/brief", { scroll: false });
+  };
 
   return (
     <>
@@ -84,11 +104,11 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
             {canBrief ? (
               <NewBriefForm
                 // Starts over only for a new client's draft: picking a client keeps what's typed.
-                key={draft?.nonce ?? 0}
+                key={starter?.nonce ?? 0}
                 clientId={client?.id ?? null}
                 clientName={client?.name}
-                initialText={draft?.text}
-                autoFocus={draft !== null || (campaigns.data?.length ?? 0) === 0}
+                initialText={starter?.text}
+                autoFocus={starter !== null || (campaigns.data?.length ?? 0) === 0}
               />
             ) : (
               <p className="rounded-xl border border-line px-4 py-3 text-sm text-steel">

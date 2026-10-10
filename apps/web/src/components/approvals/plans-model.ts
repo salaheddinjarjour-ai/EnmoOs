@@ -36,16 +36,6 @@ export function planRows(campaigns: readonly CampaignDto[], clientId: string | n
     );
 }
 
-export const PLAN_STATUS: Readonly<
-  Record<GraphRef["status"], { label: string; tone: "neutral" | "positive" | "muted" }>
-> = {
-  PROPOSED: { label: "Waiting for approval", tone: "neutral" },
-  APPROVED: { label: "Approved", tone: "positive" },
-  COMPLETED: { label: "Completed", tone: "positive" },
-  SUPERSEDED: { label: "Superseded", tone: "muted" },
-  REJECTED: { label: "Rejected", tone: "muted" },
-};
-
 /** The first message of a follow-up brief: it names the plan it builds on, then the ask as typed. */
 export function followUpBrief(campaignName: string, ask: string): string {
   return `Follow-up to the approved plan "${campaignName}": ${ask}`;

@@ -28,6 +28,13 @@ export function TeamPanel({
   messages: readonly ChatMessageDto[];
   waitingApprovals: number;
 }) {
+  if (campaign.status === "ARCHIVED") {
+    return (
+      <p className="mb-10 rounded-2xl border border-line px-5 py-3 text-sm text-steel">
+        This campaign is archived. Its posts and plan stay readable; nothing more is made.
+      </p>
+    );
+  }
   const steps = teamSteps(campaign, messages, waitingApprovals);
   const headline = teamHeadline(steps);
 

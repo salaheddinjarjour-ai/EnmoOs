@@ -24,6 +24,8 @@ export interface BriefDraft {
 interface BriefWorkspace {
   openNewClient: () => void;
   draft: BriefDraft | null;
+  /** The composer took the draft: it isn't offered again. */
+  clearDraft: () => void;
 }
 
 const BriefWorkspaceContext = createContext<BriefWorkspace | null>(null);
@@ -38,7 +40,7 @@ export function BriefLayout({ children }: { children: ReactNode }) {
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<BriefDraft | null>(null);
   const workspace = useMemo<BriefWorkspace>(
-    () => ({ openNewClient: () => setCreating(true), draft }),
+    () => ({ openNewClient: () => setCreating(true), draft, clearDraft: () => setDraft(null) }),
     [draft],
   );
 

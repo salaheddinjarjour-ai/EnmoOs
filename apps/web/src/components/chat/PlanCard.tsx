@@ -16,7 +16,7 @@ import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
 import { useApprovePlan, useRequestPlanChanges, useTaskGraph } from "@/hooks/useTaskGraph";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { deliverables, expectedOutput, postingTimeline } from "./plan-model";
+import { deliverables, expectedOutput, PLAN_STATUS_BADGE, postingTimeline } from "./plan-model";
 
 /*
  * The plan, for a human to approve BEFORE any generation spend (DESIGN "Plan approval"): the
@@ -69,17 +69,6 @@ export function PlanCard({ graphId, version }: { graphId: string; version: numbe
   return <PlanBody graph={graph.data} />;
 }
 
-const STATUS_BADGE: Record<
-  TaskGraphDto["status"],
-  { label: string; tone: "muted" | "neutral" | "positive" | "warning" }
-> = {
-  PROPOSED: { label: "Awaiting approval", tone: "neutral" },
-  APPROVED: { label: "Approved", tone: "positive" },
-  COMPLETED: { label: "Completed", tone: "positive" },
-  SUPERSEDED: { label: "Superseded", tone: "muted" },
-  REJECTED: { label: "Rejected", tone: "muted" },
-};
-
 function PlanBody({ graph }: { graph: TaskGraphDto }) {
   // Owned here, not by PlanActions: approving unmounts the actions, and the mutation must still
   // hear back (its toast) after they are gone.
@@ -87,7 +76,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
   const requestChanges = useRequestPlanChanges();
   const proposed = graph.status === "PROPOSED";
   const inactive = graph.status === "SUPERSEDED" || graph.status === "REJECTED";
-  const badge = STATUS_BADGE[graph.status];
+  const badge = PLAN_STATUS_BADGE[graph.status];
 
   return (
     <section
@@ -209,7 +198,9 @@ function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
           ? "Production started when this plan was approved."
           : proposed
             ? "Nothing is made until a Manager approves. Approve below, or ask for changes."
-            : "A newer version replaced this one."}
+            : graph.status === "REJECTED"
+              ? "This plan was set aside without being approved."
+              : "A newer version replaced this one."}
       </CheckItem>
     </ol>
   );

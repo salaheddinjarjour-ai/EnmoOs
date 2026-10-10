@@ -127,6 +127,8 @@ function TakeView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [downloading, setDownloading] = useState(false);
+  // The file host refused the page; its own link still opens on a click.
+  const [unreadableId, setUnreadableId] = useState<string | null>(null);
 
   const take = selectedTake(detail, selectedId);
   const steps = lineageSteps(detail);
@@ -139,12 +141,7 @@ function TakeView({
     setDownloading(true);
     try {
       const how = await downloadTake(take);
-      if (how === "opened") {
-        toast.show({
-          title: "Opened in a new tab",
-          description: "The file host didn't allow a direct download. Save it from there.",
-        });
-      }
+      setUnreadableId(how === "unreadable" ? take.id : null);
     } catch (error) {
       toast.error("Download failed", errorMessage(error));
     } finally {
@@ -225,7 +222,21 @@ function TakeView({
         </TakeFrame>
 
         {take.status === "READY" && take.url ? (
-          <div className="-mt-4 flex justify-end">
+          <div className="-mt-4 flex flex-wrap items-center justify-end gap-3">
+            {unreadableId === take.id ? (
+              <p className="text-xs text-steel">
+                The file host didn&apos;t allow a direct download.{" "}
+                <a
+                  href={take.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-paper underline underline-offset-4"
+                >
+                  Open the file
+                </a>{" "}
+                and save it from there.
+              </p>
+            ) : null}
             <Button
               variant="secondary"
               size="sm"

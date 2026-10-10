@@ -21,12 +21,12 @@ export function OverviewTiles({
   upcoming,
   rendering,
 }: {
-  /** Undefined while a read is loading. */
-  clients: number | undefined;
+  /** Undefined while a read is loading; null when it failed. */
+  clients: number | null | undefined;
   campaigns: number | undefined;
-  waiting: number | undefined;
-  upcoming: Upcoming | undefined;
-  rendering: { count: number; more: boolean } | undefined;
+  waiting: number | null | undefined;
+  upcoming: Upcoming | null | undefined;
+  rendering: { count: number; more: boolean } | null | undefined;
 }) {
   return (
     <section
@@ -53,9 +53,9 @@ export function OverviewTiles({
       <Tile
         href="/calendar"
         label="Scheduled · 7 days"
-        value={upcoming?.scheduled}
+        value={upcoming === null ? null : upcoming?.scheduled}
         detail={
-          upcoming === undefined
+          !upcoming
             ? null
             : upcoming.planned > 0
               ? `${upcoming.planned} more planned, not yet timed`
@@ -65,7 +65,7 @@ export function OverviewTiles({
       <Tile
         href="/lab"
         label="Rendering now"
-        value={rendering?.count}
+        value={rendering === null ? null : rendering?.count}
         suffix={rendering?.more ? "+" : undefined}
         detail={rendering?.count ? "Videos and images" : "Nothing rendering"}
       />
@@ -85,17 +85,21 @@ function Tile({
 }: {
   href?: string;
   label: string;
-  value: number | string | undefined;
+  /** Undefined while loading (a skeleton); null when the read failed (a dash). */
+  value: number | string | null | undefined;
   suffix?: string;
   detail: ReactNode;
   tone?: "green" | "amber" | "red";
   children?: ReactNode;
 }) {
+  const failed = value === null;
   const body = (
     <>
       <span className="text-xs font-medium text-steel">{label}</span>
       {value === undefined ? (
         <Skeleton className="h-8 w-12 rounded-md" />
+      ) : failed ? (
+        <span className="font-display text-3xl font-medium tracking-tight text-steel">—</span>
       ) : (
         <span
           className={cx(
@@ -111,7 +115,9 @@ function Tile({
         </span>
       )}
       {children}
-      <span className="min-h-4 text-xs leading-snug text-steel">{detail}</span>
+      <span className="min-h-4 text-xs leading-snug text-steel">
+        {failed ? "Couldn't load. Refresh to try again." : detail}
+      </span>
     </>
   );
   const className =
@@ -129,7 +135,7 @@ function Tile({
 function TokensTile() {
   const budget = useBudget();
   if (!budget.data) {
-    return <Tile label="Tokens today" value={budget.isError ? "—" : undefined} detail={null} />;
+    return <Tile label="Tokens today" value={budget.isError ? null : undefined} detail={null} />;
   }
   const { used, cap, remaining, blockedTasks, resetsAt } = budget.data;
   const use = budgetUse(budget.data);

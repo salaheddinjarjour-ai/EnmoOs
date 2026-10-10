@@ -1,10 +1,27 @@
-import { PLATFORM_LABEL, Platform, type PlannedPost, type PostType } from "@enmo/shared";
+import {
+  PLATFORM_LABEL,
+  Platform,
+  type PlannedPost,
+  type PostType,
+  type TaskGraphDto,
+} from "@enmo/shared";
 import { formatCalendarDay, formatCalendarRange } from "@/components/post/format";
 
 /*
  * The plan as a checklist (UI revision R13): what gets delivered on each platform, what comes out
  * of it, and when it posts, week by week. Pure, so it is unit-tested.
  */
+
+/** A plan's status as a badge, wherever a plan is shown. */
+export const PLAN_STATUS_BADGE: Readonly<
+  Record<TaskGraphDto["status"], { label: string; tone: "muted" | "neutral" | "positive" }>
+> = {
+  PROPOSED: { label: "Awaiting approval", tone: "neutral" },
+  APPROVED: { label: "Approved", tone: "positive" },
+  COMPLETED: { label: "Completed", tone: "positive" },
+  SUPERSEDED: { label: "Superseded", tone: "muted" },
+  REJECTED: { label: "Rejected", tone: "muted" },
+};
 
 const TYPE_NOUN: Readonly<Record<PostType, readonly [string, string]>> = {
   REEL: ["reel", "reels"],

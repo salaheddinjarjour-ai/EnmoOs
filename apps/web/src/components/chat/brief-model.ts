@@ -42,7 +42,8 @@ export function groupByClient(campaigns: readonly CampaignDto[]): ClientGroup[] 
 
 /**
  * The sidebar's projects: every active client A–Z, even one without a brief yet (so it can be
- * picked), each with its briefs newest first, and the unresolved briefs last when there are any.
+ * picked), each with its briefs newest first; then archived clients that still have briefs, and
+ * the unresolved briefs last when there are any.
  */
 export function briefProjects(
   clients: readonly Pick<ClientListItem, "id" | "name">[],
@@ -56,8 +57,12 @@ export function briefProjects(
       name: client.name,
       campaigns: grouped.get(client.id)?.campaigns ?? [],
     }));
+  const active = new Set(clients.map((client) => client.id));
+  const archived = [...grouped.values()].filter(
+    (group) => group.id !== UNASSIGNED && !active.has(group.id),
+  );
   const unassigned = grouped.get(UNASSIGNED);
-  return unassigned ? [...projects, unassigned] : projects;
+  return [...projects, ...archived, ...(unassigned ? [unassigned] : [])];
 }
 
 /** The first brief a new client starts with: the notes, then the folder for the Manager. */

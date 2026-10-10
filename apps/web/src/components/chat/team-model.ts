@@ -60,7 +60,6 @@ export function teamSteps(
   const progress = messages.findLast((message) => message.kind === "PROGRESS");
   const entries = progress?.kind === "PROGRESS" ? progress.payload.aggregate : [];
   const graph = campaign.latestGraph;
-  const archived = status === "ARCHIVED";
 
   // Brief: the Manager reads it and may ask its one question.
   const lastTurn = messages.at(-1);
@@ -89,7 +88,7 @@ export function teamSteps(
 
   // Plan: the Manager drafts it with the Strategist's angle, and waits for a human.
   let plan: TeamStep;
-  if (status === "BRIEFING" || archived) {
+  if (status === "BRIEFING") {
     plan = {
       id: "plan",
       label: "Plan",

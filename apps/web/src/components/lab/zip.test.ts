@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildZip, crc32 } from "./zip";
+import { buildZip, crc32, zipParts } from "./zip";
 
 const text = (value: string) => new TextEncoder().encode(value);
 
@@ -54,6 +54,22 @@ describe("buildZip", () => {
       { name: "ramadan/p3-s2-v2.png", data: "first file", crc: crc32(text("first file")) },
       { name: "باردا/frames/p1-frame-1.png", data: "second", crc: crc32(text("second")) },
     ]);
+  });
+
+  it("hands the archive over in pieces that join to the same bytes, files untouched", () => {
+    const data = text("kept as is");
+    const entries = [{ name: "a.txt", data, crc: crc32(data) }];
+    const at = new Date(2026, 9, 9, 12, 0, 0);
+    const parts = zipParts(entries, at);
+    expect(parts).toHaveLength(4);
+    expect(parts[1]).toBe(data);
+    const joined = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+    let offset = 0;
+    for (const part of parts) {
+      joined.set(part, offset);
+      offset += part.length;
+    }
+    expect(joined).toEqual(buildZip(entries, at));
   });
 
   it("writes an empty archive as just the end record", () => {

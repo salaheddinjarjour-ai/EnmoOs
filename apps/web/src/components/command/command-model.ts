@@ -3,6 +3,7 @@ import type {
   ApprovalRequestDto,
   AssetDto,
   CalendarItemDto,
+  CampaignDto,
   ClientListItem,
   PublishStatus,
 } from "@enmo/shared";
@@ -41,7 +42,10 @@ export interface ClientStatusRow {
   waiting: number;
   scheduled: number;
   rendering: number;
-  /** Escalated tasks: an agent asked a question only a person can answer. */
+  /**
+   * Questions only a person can answer: escalated tasks, and briefs where the Manager asked its
+   * one question and is still waiting for the answer.
+   */
   needsInput: number;
   failed: number;
   /** Nothing waiting, failing or asking. */
@@ -53,6 +57,7 @@ export interface StatusSources {
   calendar: readonly CalendarItemDto[];
   rendering: readonly Pick<AssetDto, "client">[];
   alerts: readonly Pick<AlertDto, "kind" | "clientId">[];
+  campaigns?: readonly Pick<CampaignDto, "client" | "status" | "clarifyCount">[];
 }
 
 function countBy<T>(items: readonly T[], key: (item: T) => string | null | undefined) {
@@ -81,10 +86,17 @@ export function clientStatusRows(
     (item) => item.clientId,
   );
   const rendering = countBy(sources.rendering, (take) => take.client.id);
-  const needsInput = countBy(
+  const escalated = countBy(
     sources.alerts.filter((alert) => alert.kind === "escalated"),
     (alert) => alert.clientId,
   );
+  const asked = countBy(
+    (sources.campaigns ?? []).filter(
+      (campaign) => campaign.status === "BRIEFING" && campaign.clarifyCount > 0,
+    ),
+    (campaign) => campaign.client?.id,
+  );
+  const needsInput = (id: string) => escalated(id) + asked(id);
   const failed = countBy(
     sources.alerts.filter((alert) => alert.kind === "failed" || alert.kind === "stuck"),
     (alert) => alert.clientId,

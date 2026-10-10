@@ -237,14 +237,20 @@ describe("MockLlm intake: websites are out of scope", () => {
 
   it("recognises website requests in English and Arabic, and nothing else", () => {
     for (const text of [
-      "a new website",
-      "Landing page for the launch",
+      "build them a new website",
+      "Design a landing page for the launch",
       "fix the online store",
-      "نحتاج موقع إلكتروني",
+      "redo their website",
+      "نحتاج تصميم موقع إلكتروني",
     ]) {
       expect(WEBSITE_REQUEST.test(text)).toBe(true);
     }
-    for (const text of ["post the site visit reel", "12 posts for Instagram"]) {
+    for (const text of [
+      "post the site visit reel",
+      "12 posts for Instagram",
+      "12 reels to drive traffic to their website",
+      "make reels that send people to the website",
+    ]) {
       expect(WEBSITE_REQUEST.test(text)).toBe(false);
     }
   });

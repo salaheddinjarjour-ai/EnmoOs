@@ -207,3 +207,37 @@ export function zipFileName(clientName: string, now: Date): string {
   ].join("-");
   return `${fileSlug(clientName, "client")}-enmo-lab-${day}.zip`;
 }
+
+/* ── Zip budget ──────────────────────────────────────────────────────────────────────────────── */
+
+/** About as much as a browser tab holds comfortably while it builds one zip in memory. */
+export const ZIP_BUDGET_BYTES = 1_500_000_000;
+/** What a file of unknown size is assumed to weigh when the zip is planned. */
+const UNKNOWN_SIZE = 20_000_000;
+
+/** The newest files that fit the budget go in the zip; the rest are left for their own drawer. */
+export function planZip<T extends Pick<AssetDto, "bytes">>(
+  files: readonly T[],
+  budget: number = ZIP_BUDGET_BYTES,
+): { take: T[]; leave: T[] } {
+  const take: T[] = [];
+  const leave: T[] = [];
+  let total = 0;
+  for (const file of files) {
+    const size = file.bytes ?? UNKNOWN_SIZE;
+    if (total + size <= budget) {
+      take.push(file);
+      total += size;
+    } else {
+      leave.push(file);
+    }
+  }
+  return { take, leave };
+}
+
+/** "p3-s2-v2.mp4, p1-s1-v1.png and 3 more", for a message about files left out. */
+export function namesLine(takes: readonly Named[], shown = 2): string {
+  const names = takes.slice(0, shown).map((take) => downloadName(take));
+  const rest = takes.length - names.length;
+  return rest > 0 ? `${names.join(", ")} and ${rest} more` : names.join(" and ");
+}

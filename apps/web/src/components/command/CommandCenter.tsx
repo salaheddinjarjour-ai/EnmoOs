@@ -10,6 +10,7 @@ import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useApprovals } from "@/hooks/useApprovals";
 import { useAssetList } from "@/hooks/useAssets";
 import { useCalendar } from "@/hooks/useCalendar";
+import { useCampaigns } from "@/hooks/useCampaigns";
 import { useArchivedClientCount, useClients } from "@/hooks/useClients";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { errorMessage } from "@/lib/api";
@@ -41,6 +42,7 @@ export function CommandCenter() {
   const week = useCalendar({ from: today, to: addDays(today, 6) });
   const rendering = useAssetList({ inFlight: true });
   const alerts = useDashboardAlerts();
+  const campaigns = useCampaigns();
 
   const [tab, setTab] = useState("all");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -57,20 +59,28 @@ export function CommandCenter() {
         calendar: week.data?.items ?? [],
         rendering: renderingTakes ?? [],
         alerts: alerts.data ?? [],
+        campaigns: campaigns.data ?? [],
       }),
-    [clients.data, approvals.data, week.data, renderingTakes, alerts.data],
+    [clients.data, approvals.data, week.data, renderingTakes, alerts.data, campaigns.data],
   );
 
   return (
     <>
       <PageHeader hidden title="Command Center" />
       <OverviewTiles
-        clients={clients.data?.length}
+        // A read that failed shows a dash (null), not a skeleton that never resolves.
+        clients={clients.isError ? null : clients.data?.length}
         campaigns={clients.data?.reduce((sum, client) => sum + client.counts.campaigns, 0)}
-        waiting={approvals.data?.filter((request) => request.canDecide).length}
-        upcoming={week.data ? upcomingCounts(week.data.items) : undefined}
+        waiting={
+          approvals.isError ? null : approvals.data?.filter((request) => request.canDecide).length
+        }
+        upcoming={week.isError ? null : week.data ? upcomingCounts(week.data.items) : undefined}
         rendering={
-          renderingTakes ? { count: renderingTakes.length, more: rendering.hasNextPage } : undefined
+          rendering.isError
+            ? null
+            : renderingTakes
+              ? { count: renderingTakes.length, more: rendering.hasNextPage }
+              : undefined
         }
       />
       <div className="mb-10 grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

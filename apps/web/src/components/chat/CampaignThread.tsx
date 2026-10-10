@@ -127,7 +127,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
           <TeamPanel
             campaign={campaign}
             messages={messages.data}
-            waitingApprovals={reviewable?.length ?? 0}
+            waitingApprovals={reviewable?.filter((request) => request.canDecide).length ?? 0}
           />
         ) : null}
         {messages.isPending ? (

@@ -1,59 +1,17 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
+import { definePreference } from "./preference";
 
 /*
- * Whether the desktop sidebar is folded to its icon rail: a per-browser preference, so it lives
- * in localStorage (and follows other tabs through the storage event). Storage can be missing or
- * throw (private windows, blocked site data); the choice then lasts for this page's lifetime.
+ * Whether the desktop sidebar is folded to its icon rail: a per-browser preference (lib/preference),
+ * so it follows other tabs and survives blocked storage for the page's lifetime.
  */
 
-const STORAGE_KEY = "enmo:sidebar-rail";
-const listeners = new Set<() => void>();
-let fallback: boolean | null = null;
-
-function readStored(): boolean {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function getSnapshot(): boolean {
-  return fallback ?? readStored();
-}
-
-function getServerSnapshot(): boolean {
-  return false;
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== STORAGE_KEY) return;
-    fallback = null;
-    listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function writeRail(rail: boolean): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, rail ? "1" : "0");
-    fallback = null;
-  } catch {
-    fallback = rail;
-  }
-  for (const listener of listeners) listener();
-}
+const RAIL = definePreference("enmo:sidebar-rail", ["0", "1"] as const, "0");
 
 export function useSidebarRail(): readonly [boolean, (rail: boolean) => void] {
-  const rail = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const setRail = useCallback((next: boolean) => writeRail(next), []);
-  return [rail, setRail] as const;
+  const [value, setValue] = RAIL.use();
+  const setRail = useCallback((rail: boolean) => setValue(rail ? "1" : "0"), [setValue]);
+  return [value === "1", setRail] as const;
 }

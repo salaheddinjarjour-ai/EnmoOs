@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { initials } from "@/components/shell/UserMenu";
 import { AssetDrawer } from "@/components/vault/AssetDrawer";
 import { AssetGrid, GRID_CLASS } from "@/components/vault/AssetGrid";
 import { useDebouncedValue } from "@/components/vault/useDebouncedValue";
@@ -28,7 +29,7 @@ import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { downloadClientZip, type ZipProgress } from "./download";
-import { LAB_SHELVES, shelfOf, withClient, withShelf } from "./lab-model";
+import { LAB_SHELVES, namesLine, shelfOf, withClient, withShelf } from "./lab-model";
 import { RenderingNow } from "./RenderingNow";
 
 /*
@@ -313,24 +314,6 @@ function ClientRail({
   );
 }
 
-const LATIN = /\p{Script=Latin}/u;
-
-/**
- * "Barada Pack" → "BP". Words without a letter ("-", "&") are skipped, and only words in the first
- * word's script count, so "ENMO - إنمو" gives "EN" rather than mixing scripts.
- */
-function initials(name: string): string {
-  const lettered = name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => /\p{L}/u.test(word));
-  const latin = lettered[0] !== undefined && LATIN.test(lettered[0]);
-  const words = lettered.filter((word) => LATIN.test(word) === latin);
-  return (
-    words.length > 1 ? `${words[0]![0]}${words[1]![0]}` : (words[0] ?? "?").slice(0, 2)
-  ).toUpperCase();
-}
-
 /** The picked client's name, its brief link and "Download all"; a hint while none is picked. */
 function ClientHeader({ client, canBrief }: { client: ClientListItem | null; canBrief: boolean }) {
   return (
@@ -375,21 +358,26 @@ function DownloadAll({ client }: { client: NamedRef }) {
     abort.current = controller;
     try {
       const result = await downloadClientZip(client, setProgress, controller.signal);
-      if (result.saved === 0 && result.missed.length === 0) {
+      const notes = [
+        result.missed.length > 0
+          ? `Couldn't read ${namesLine(result.missed)}: download from the take instead.`
+          : null,
+        result.left.length > 0
+          ? `Too much for one zip, so ${namesLine(result.left)} ${result.left.length === 1 ? "is" : "are"} left for their own download.`
+          : null,
+      ].filter(Boolean);
+      if (result.saved === 0 && notes.length === 0) {
         toast.show({
           title: "Nothing to download yet",
           description: `${client.name} has no finished files.`,
         });
       } else if (result.saved === 0) {
-        toast.error(
-          "The files couldn't be read",
-          "The file host didn't allow it. Open each take and download it from there.",
-        );
+        toast.error("Nothing could be saved", notes.join(" "));
       } else {
         toast.success(
           `Saved ${result.saved} ${result.saved === 1 ? "file" : "files"}`,
-          result.missed.length > 0
-            ? `${result.missed.length} couldn't be read. Open them from their take.`
+          notes.length > 0
+            ? notes.join(" ")
             : `Everything finished for ${client.name}, in one zip.`,
         );
       }

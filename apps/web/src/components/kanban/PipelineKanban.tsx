@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { PostCard } from "@/components/post/PostCard";
 import { PostDetailDrawer, type DrawerMode } from "@/components/post/PostDetailDrawer";
 import { cx } from "@/components/ui/cx";
+import { definePreference } from "@/lib/preference";
 import { boardColumns, hiddenCardCount, pipelineCards } from "./pipeline-model";
 
 /*
@@ -18,27 +19,12 @@ import { boardColumns, hiddenCardCount, pipelineCards } from "./pipeline-model";
  * choice is remembered in this browser.
  */
 
-const EXPANDED_KEY = "enmo.pipeline.expanded";
-
-function readExpanded(): boolean {
-  try {
-    return window.localStorage.getItem(EXPANDED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeExpanded(expanded: boolean): void {
-  try {
-    window.localStorage.setItem(EXPANDED_KEY, expanded ? "1" : "0");
-  } catch {
-    // Private windows and blocked storage just forget the choice.
-  }
-}
+const BOARD = definePreference("enmo:pipeline-board", ["folded", "open"] as const, "folded");
 
 export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
   const [opened, setOpened] = useState<{ postId: string; mode: DrawerMode } | null>(null);
-  const [expanded, setExpanded] = useState(readExpanded);
+  const [board, setBoard] = BOARD.use();
+  const expanded = board === "open";
   const boardId = useId();
   const openPost = opened
     ? pipelineCards(pipeline).find((post) => post.id === opened.postId)
@@ -46,9 +32,7 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
   const columns = boardColumns(pipeline);
 
   function toggle() {
-    const next = !expanded;
-    writeExpanded(next);
-    setExpanded(next);
+    setBoard(expanded ? "folded" : "open");
   }
 
   return (

@@ -1,14 +1,18 @@
 import { ASSET_PAGE_MAX, AssetListResponse, type AssetDto, type NamedRef } from "@enmo/shared";
 import { api } from "@/lib/api";
-import { downloadName, downloadPath, uniquePaths, zipFileName } from "./lab-model";
-import { buildZip, type ZipEntry } from "./zip";
+import { downloadName, downloadPath, planZip, uniquePaths, zipFileName } from "./lab-model";
+import { crc32, zipParts, type ZipEntry } from "./zip";
 
 /*
  * ENMO Lab downloads (UI revision R17), in the browser from the URLs the API already hands out:
- * one take saved under a readable name, or every ready take and platform frame of a client in one
+ * one take saved under a readable name, or a client's finished takes and platform frames in one
  * zip. Files are public by key (routes/files.ts) and fetched without credentials. A file host that
  * doesn't allow the web origin (an R2 bucket without a CORS rule) can't be read from script: a
- * single take then opens in a new tab, and the zip lists what it had to leave out.
+ * single take then offers a plain link to open, and the zip names the files it had to leave out.
+ *
+ * The zip is held in memory until it is saved, so it takes the newest files up to ZIP_BUDGET_BYTES
+ * (sizes are known from the listing) and leaves the rest for their own drawer: a tab that runs out
+ * of memory after downloading everything helps nobody.
  */
 
 /** Files fetched at once while packing a zip. */
@@ -43,8 +47,11 @@ function saveBlob(blob: Blob, name: string): void {
   window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 
-/** Saves one take under its readable name; "opened" when the host only allowed a new tab. */
-export async function downloadTake(take: AssetDto): Promise<"saved" | "opened"> {
+/**
+ * Saves one take under its readable name. "unreadable" when the file host doesn't let the page
+ * read it: the caller offers the file's own link, which opens on the user's click.
+ */
+export async function downloadTake(take: AssetDto): Promise<"saved" | "unreadable"> {
   if (!take.url) throw new Error("This take has no file yet.");
   try {
     const file = await fetchFile(take.url);
@@ -55,8 +62,7 @@ export async function downloadTake(take: AssetDto): Promise<"saved" | "opened"> 
     return "saved";
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    window.open(take.url, "_blank", "noopener");
-    return "opened";
+    return "unreadable";
   }
 }
 
@@ -87,8 +93,10 @@ export interface ZipProgress {
 
 export interface ZipResult {
   saved: number;
-  /** Takes whose file couldn't be read; the user opens them from their take instead. */
+  /** Files whose bytes couldn't be read (the host refused them). */
   missed: AssetDto[];
+  /** Files left out because the zip was full; each downloads from its own drawer. */
+  left: AssetDto[];
 }
 
 /** Builds the client's zip in the browser and saves it. Nothing is saved when no file was read. */
@@ -98,9 +106,8 @@ export async function downloadClientZip(
   signal?: AbortSignal,
 ): Promise<ZipResult> {
   onProgress({ phase: "listing", done: 0, total: 0 });
-  const takes = await clientFiles(client.id, signal);
-  const read: Array<{ take: AssetDto; bytes: Uint8Array<ArrayBuffer>; mimeType: string | null }> =
-    [];
+  const { take: takes, leave: left } = planZip(await clientFiles(client.id, signal));
+  const read: Array<ZipEntry & { take: AssetDto; mimeType: string | null }> = [];
   const missed: AssetDto[] = [];
   let done = 0;
   onProgress({ phase: "packing", done, total: takes.length });
@@ -111,7 +118,15 @@ export async function downloadClientZip(
       const take = takes[next++]!;
       try {
         const file = await fetchFile(take.url!, signal);
-        read.push({ take, ...file });
+        // Checked as each file lands, so packing at the end has no long pause.
+        read.push({
+          take,
+          name: "",
+          data: file.bytes,
+          crc: crc32(file.bytes),
+          mimeType: file.mimeType,
+          modified: new Date(take.createdAt),
+        });
       } catch (error) {
         if (signal?.aborted) throw error;
         missed.push(take);
@@ -122,20 +137,16 @@ export async function downloadClientZip(
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, takes.length) }, worker));
 
-  if (read.length === 0) return { saved: 0, missed };
+  if (read.length === 0) return { saved: 0, missed, left };
   // The order the list gave (newest first), whatever order the downloads finished in.
   const order = new Map(takes.map((take, index) => [take.id, index]));
   read.sort((a, b) => order.get(a.take.id)! - order.get(b.take.id)!);
   const paths = uniquePaths(read.map((file) => downloadPath(file.take, file.mimeType)));
-  const entries: ZipEntry[] = read.map((file, index) => ({
-    name: paths[index]!,
-    data: file.bytes,
-    modified: new Date(file.take.createdAt),
-  }));
+  const entries = read.map((file, index) => ({ ...file, name: paths[index]! }));
   const now = new Date();
   saveBlob(
-    new Blob([buildZip(entries, now)], { type: "application/zip" }),
+    new Blob(zipParts(entries, now), { type: "application/zip" }),
     zipFileName(client.name, now),
   );
-  return { saved: read.length, missed };
+  return { saved: read.length, missed, left };
 }

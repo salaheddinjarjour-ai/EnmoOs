@@ -5,6 +5,8 @@ import {
   downloadPath,
   extensionOf,
   fileSlug,
+  namesLine,
+  planZip,
   renderProgress,
   shelfOf,
   uniquePaths,
@@ -137,5 +139,31 @@ describe("download names", () => {
     expect(zipFileName("Barada Pack", new Date(2026, 9, 9, 23, 30))).toBe(
       "barada-pack-enmo-lab-2026-10-09.zip",
     );
+  });
+});
+
+describe("planZip", () => {
+  it("takes the newest files that fit, and leaves the rest", () => {
+    const files = [{ bytes: 600 }, { bytes: 500 }, { bytes: 300 }, { bytes: 100 }];
+    expect(planZip(files, 1000)).toEqual({
+      take: [{ bytes: 600 }, { bytes: 300 }, { bytes: 100 }],
+      leave: [{ bytes: 500 }],
+    });
+  });
+
+  it("counts a file of unknown size as a sizeable one", () => {
+    expect(planZip([{ bytes: null }], 1_000_000).leave).toHaveLength(1);
+    expect(planZip([{ bytes: null }]).take).toHaveLength(1);
+  });
+});
+
+describe("namesLine", () => {
+  it("names the first files and counts the rest", () => {
+    const a = { ...take, shotId: "s1" };
+    const b = { ...take, shotId: "s2" };
+    const c = { ...take, shotId: "s3" };
+    expect(namesLine([a])).toBe("p3-s1-v2.png");
+    expect(namesLine([a, b])).toBe("p3-s1-v2.png and p3-s2-v2.png");
+    expect(namesLine([a, b, c])).toBe("p3-s1-v2.png, p3-s2-v2.png and 1 more");
   });
 });

@@ -16,7 +16,8 @@ import { RelativeTime } from "@/components/ui/time";
 import { useCampaigns, useCreateCampaign } from "@/hooks/useCampaigns";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { followUpBrief, PLAN_STATUS, planRows, type PlanRow } from "./plans-model";
+import { PLAN_STATUS_BADGE } from "@/components/chat/plan-model";
+import { followUpBrief, planRows, type PlanRow } from "./plans-model";
 
 /*
  * Approvals' Plans tab (UI revision R21): every campaign's latest plan, the ones waiting for a
@@ -31,10 +32,16 @@ const ASK_MAX = 4000;
 export function PlansPanel({ clientId }: { clientId: string | null }) {
   const campaigns = useCampaigns();
   const canBrief = useCan("campaigns.create");
-  // null: the first plan waiting for a decision opens by itself; "": every plan is folded.
   const [openId, setOpenId] = useState<string | null>(null);
+  const [settled, setSettled] = useState(false);
   const rows = planRows(campaigns.data ?? [], clientId);
-  const opened = openId ?? rows.find((row) => row.waiting)?.campaign.id ?? null;
+  // The first plan waiting for a decision opens once, and stays open after it is approved.
+  const firstWaiting = rows.find((row) => row.waiting)?.campaign.id ?? null;
+  if (!settled && firstWaiting !== null) {
+    setSettled(true);
+    setOpenId(firstWaiting);
+  }
+  const opened = openId;
 
   if (campaigns.isPending) {
     return (
@@ -83,7 +90,10 @@ export function PlansPanel({ clientId }: { clientId: string | null }) {
             key={row.campaign.id}
             row={row}
             open={row.campaign.id === opened}
-            onToggle={() => setOpenId(row.campaign.id === opened ? "" : row.campaign.id)}
+            onToggle={() => {
+              setSettled(true);
+              setOpenId(row.campaign.id === opened ? null : row.campaign.id);
+            }}
           />
         ))}
       </ul>
@@ -93,7 +103,7 @@ export function PlansPanel({ clientId }: { clientId: string | null }) {
 
 function PlanItem({ row, open, onToggle }: { row: PlanRow; open: boolean; onToggle: () => void }) {
   const { campaign, graph } = row;
-  const status = PLAN_STATUS[graph.status];
+  const status = PLAN_STATUS_BADGE[graph.status];
   const panelId = `plan-${campaign.id}`;
   return (
     <li

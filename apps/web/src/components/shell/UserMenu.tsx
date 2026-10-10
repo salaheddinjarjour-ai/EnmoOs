@@ -14,8 +14,19 @@ import { cx } from "@/components/ui/cx";
 import { useLogout, useSession } from "@/lib/auth";
 import { applyTheme, currentTheme } from "@/lib/theme";
 
+const LATIN = /\p{Script=Latin}/u;
+
+/**
+ * "Sara Haddad" → "SH". Words without a letter ("-", "&") are skipped, and only words in the first
+ * word's script count, so "ENMO - إنمو" gives "E" rather than mixing scripts.
+ */
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const lettered = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => /\p{L}/u.test(word));
+  const latin = lettered[0] !== undefined && LATIN.test(lettered[0]);
+  const parts = lettered.filter((word) => LATIN.test(word) === latin);
   const letters = parts.length > 1 ? [parts[0], parts.at(-1)] : [parts[0]];
   return letters
     .map((part) => part?.[0] ?? "")

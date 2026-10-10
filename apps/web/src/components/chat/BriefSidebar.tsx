@@ -10,6 +10,7 @@ import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { useCan } from "@/lib/auth";
 import { briefProjects, openCampaignId, UNASSIGNED } from "./brief-model";
+import { CAMPAIGN_STATUS_LABEL } from "./CampaignStatusBadge";
 
 /*
  * The Brief's left column (UI revision R9), like a desktop chat app's projects: "All briefs", then
@@ -23,19 +24,10 @@ const THREADS_SHOWN = 8;
 const STATUS_DOT: Readonly<Record<CampaignDto["status"], string>> = {
   BRIEFING: "bg-amber-400",
   PLANNING: "bg-amber-400",
-  PRODUCING: "bg-enmo animate-agent-pulse",
+  PRODUCING: "bg-enmo",
   ACTIVE: "bg-enmo",
   COMPLETED: "bg-paper/40",
   ARCHIVED: "bg-steel/30",
-};
-
-const STATUS_WORD: Readonly<Record<CampaignDto["status"], string>> = {
-  BRIEFING: "briefing",
-  PLANNING: "planning",
-  PRODUCING: "in production",
-  ACTIVE: "live",
-  COMPLETED: "completed",
-  ARCHIVED: "archived",
 };
 
 export function BriefSidebar({ onNewClient }: { onNewClient: () => void }) {
@@ -135,7 +127,7 @@ export function BriefSidebar({ onNewClient }: { onNewClient: () => void }) {
                                   <span className="truncate">{campaign.name}</span>
                                 </span>
                                 <span className="pl-3.5 text-[11px] text-steel">
-                                  {STATUS_WORD[campaign.status]} ·{" "}
+                                  {CAMPAIGN_STATUS_LABEL[campaign.status]} ·{" "}
                                   <RelativeTime iso={campaign.createdAt} />
                                 </span>
                               </Link>

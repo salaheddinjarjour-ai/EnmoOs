@@ -277,10 +277,14 @@ function DayCell({
           <button
             type="button"
             onClick={() => onShowDay(day)}
-            aria-label={`Show all ${entries.length} on ${formatShortDay(day)}`}
+            aria-label={
+              byClient
+                ? `Show all ${entries.length} posts on ${formatShortDay(day)}`
+                : `Show all ${entries.length} on ${formatShortDay(day)}`
+            }
             className="self-start rounded px-1 tabular-nums text-xs text-steel transition-colors duration-200 hover:text-paper"
           >
-            +{hidden} more
+            +{hidden} more{byClient ? (hidden === 1 ? " client" : " clients") : ""}
           </button>
         ) : null}
       </div>

@@ -123,6 +123,21 @@ describe("clientStatusRows", () => {
     ]);
   });
 
+  it("counts a brief waiting on the answer to the Manager's question as needing you", () => {
+    const [row] = clientStatusRows([clients[0]!], {
+      approvals: [],
+      calendar: [],
+      rendering: [],
+      alerts: [],
+      campaigns: [
+        { client: { id: "a", name: "Bayt Coffee" }, status: "BRIEFING", clarifyCount: 1 },
+        { client: { id: "a", name: "Bayt Coffee" }, status: "BRIEFING", clarifyCount: 0 },
+        { client: { id: "a", name: "Bayt Coffee" }, status: "PLANNING", clarifyCount: 1 },
+      ],
+    });
+    expect(row).toMatchObject({ needsInput: 1, quiet: false });
+  });
+
   it("calls a client quiet while nothing waits, fails or asks, however busy it is", () => {
     const [row] = clientStatusRows([clients[0]!], {
       approvals: [],

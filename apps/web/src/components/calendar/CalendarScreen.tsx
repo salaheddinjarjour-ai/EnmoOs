@@ -18,6 +18,7 @@ import { usePost } from "@/hooks/usePosts";
 import { usePendingMoves, useReschedulePublishJob } from "@/hooks/usePublishJobs";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { definePreference } from "@/lib/preference";
 import {
   calendarQuery,
   calendarSearch,
@@ -79,7 +80,7 @@ export function CalendarScreen() {
 
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<{ day: string; clientId: string | null } | null>(null);
-  const [view, setView] = useState<CalendarView>(readView);
+  const [view, setView] = VIEW.use();
   // One client's month is all one client: its posts show one by one.
   const byClient = clientId === null && view === "clients";
   const [openPostId, setOpenPostId] = useState<string | null>(null);
@@ -166,10 +167,7 @@ export function CalendarScreen() {
                   key={option.id}
                   type="button"
                   aria-pressed={view === option.id}
-                  onClick={() => {
-                    setView(option.id);
-                    writeView(option.id);
-                  }}
+                  onClick={() => setView(option.id)}
                   className={cx(
                     "h-8 rounded-full px-3 text-xs font-medium transition-colors duration-200",
                     view === option.id
@@ -260,23 +258,7 @@ const VIEWS: ReadonlyArray<{ id: CalendarView; label: string }> = [
 ];
 
 /* The month's view is a per-browser preference: "By client" until someone picks "By post". */
-const VIEW_KEY = "enmo.calendar.view";
-
-function readView(): CalendarView {
-  try {
-    return window.localStorage.getItem(VIEW_KEY) === "posts" ? "posts" : "clients";
-  } catch {
-    return "clients";
-  }
-}
-
-function writeView(view: CalendarView): void {
-  try {
-    window.localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // Blocked storage just forgets the choice.
-  }
-}
+const VIEW = definePreference<CalendarView>("enmo:calendar-view", ["clients", "posts"], "clients");
 
 function PostDrawer({ postId, onClose }: { postId: string; onClose: () => void }) {
   const post = usePost(postId);

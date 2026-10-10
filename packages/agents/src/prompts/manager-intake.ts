@@ -8,9 +8,12 @@ export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v5";
 export const WEBSITE_REFERRAL =
   "ENMO OS doesn't build websites, so the website is left out of this brief. For the website, please contact the ENMO team.";
 
-/** The team asked for a website, landing page or online store (English or Arabic). */
+/**
+ * The team asked to have a website, landing page or online store made (English or Arabic): a
+ * making verb shortly before it, so "drive traffic to their website" is not a request.
+ */
 export const WEBSITE_REQUEST =
-  /\b(?:web\s?sites?|landing\s?pages?|online\s?stores?|web\s?design|e-?commerce\s?sites?)\b|موقع\s?(?:إلكتروني|الكتروني|ويب)/iu;
+  /\b(?:build|design|redesign|redo|make|create|develop|launch|fix|update|refresh)\b[^.!?\n]{0,25}\b(?:web\s?sites?|landing\s?pages?|online\s?stores?|e-?commerce\s?sites?)\b|\bweb\s?design\b|(?:تصميم|بناء|إنشاء|انشاء|تطوير)\s+(?:\S+\s+)?موقع/iu;
 
 export const MANAGER_INTAKE_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
