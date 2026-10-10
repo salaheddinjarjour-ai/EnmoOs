@@ -7,14 +7,17 @@ import { cx } from "@/components/ui/cx";
 import { RelativeTime } from "@/components/ui/time";
 import { shotLabel } from "@/components/vault/vault-model";
 import { useAssetList } from "@/hooks/useAssets";
+import { useClientReviews } from "@/hooks/useClientReviews";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { formatNavCount } from "@/lib/nav";
 
 /*
  * The bell (UI revision R3): what needs a person, in one place. The API's open alerts (failed or
- * stuck work, escalations, budget, expiring tokens; refetched on every `alert` event) and the
- * approval rounds waiting on the viewer, each row linking to where it is handled. Below them, the
- * takes still rendering, for information only: they don't count on the badge.
+ * stuck work, escalations, budget, expiring tokens; refetched on every `alert` event), the
+ * approval rounds waiting on the viewer and the changes clients asked for through their review
+ * links (refetched on every `entity.updated` for a client answer), each row linking to where it
+ * is handled. Below them, the takes still rendering, for information only: they don't count on
+ * the badge.
  */
 
 /** Rendering takes listed before "and N more in ENMO Lab". */
@@ -37,7 +40,8 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const items = alerts.data ?? [];
-  const count = items.length + approvals.length;
+  const clientAsks = useClientReviews({ unhandled: true }).data ?? [];
+  const count = items.length + approvals.length + clientAsks.length;
 
   useEffect(() => {
     if (!open) return;
@@ -102,8 +106,8 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
           <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {count === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-steel">
-                Nothing needs you right now. Failed renders, questions from the agents and posts
-                waiting for your approval show up here.
+                Nothing needs you right now. Failed renders, questions from the agents, posts
+                waiting for your approval and changes a client asked for show up here.
               </p>
             ) : null}
             {items.map((alert) => (
@@ -127,6 +131,17 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 label="Waiting for your approval"
                 text={`${request.client.name} · ${request.campaign.name}`}
                 at={request.createdAt}
+                onNavigate={() => setOpen(false)}
+              />
+            ))}
+            {clientAsks.map((review) => (
+              <Row
+                key={review.id}
+                href={`/brief/${encodeURIComponent(review.campaign.id)}`}
+                tone="amber"
+                label={`${review.reviewerName || "The client"} asked for changes`}
+                text={`${review.client.name} · ${review.post.ref}${review.comment ? `: ${review.comment}` : ""}`}
+                at={review.createdAt}
                 onNavigate={() => setOpen(false)}
               />
             ))}

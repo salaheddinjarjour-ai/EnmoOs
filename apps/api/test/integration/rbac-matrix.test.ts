@@ -436,6 +436,29 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/clients/${MISSING}/connections`,
     payload: () => ({ metaAdAccountId: "act_1234567890" }),
   },
+
+  // ── Phase 2, unit A: approval by link ──
+  { method: "GET", route: "/v1/client-reviews", access: "clientReviews.handle" },
+  {
+    method: "POST",
+    route: "/v1/client-reviews/:id/handle",
+    access: "clientReviews.handle",
+    url: `/v1/client-reviews/${MISSING}/handle`,
+    payload: () => ({ action: "SET_ASIDE" }),
+  },
+  {
+    method: "GET",
+    route: "/v1/public/review/:token",
+    access: "public",
+    url: "/v1/public/review/matrix-missing-token",
+  },
+  {
+    method: "POST",
+    route: "/v1/public/review/:token/posts/:postId",
+    access: "public",
+    url: `/v1/public/review/matrix-missing-token/posts/${MISSING}`,
+    payload: () => ({ decision: "APPROVED", reviewerName: "Matrix" }),
+  },
 ];
 
 /*

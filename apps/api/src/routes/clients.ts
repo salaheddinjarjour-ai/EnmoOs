@@ -8,8 +8,10 @@ import {
   UpdateClientRequest,
 } from "@enmo/shared";
 import type { FastifyRequest } from "fastify";
+import { afterCommit } from "../orchestrator/after-commit";
 import { currentUser } from "../plugins/auth";
 import { requireCap } from "../plugins/rbac";
+import { releaseHeldPosts } from "../services/client-reviews";
 import {
   archiveClient,
   createClient,
@@ -71,7 +73,16 @@ export const clientsRoutes: RouteModule = (app) => {
       onRequest: requireCap("clients.write"),
       schema: { params: IdParams, body: UpdateClientRequest, response: { 200: ClientDto } },
     },
-    (request) => updateClient(prisma, request.params.id, request.body, actorOf(request)),
+    async (request) => {
+      const client = await updateClient(prisma, request.params.id, request.body, actorOf(request));
+      if (request.body.requireClientApproval === false) {
+        // Posts the switch was holding for the client's approval go ahead.
+        await afterCommit(app.deps, "releasing the posts held for the client", () =>
+          releaseHeldPosts(app.deps, client.id),
+        );
+      }
+      return client;
+    },
   );
 
   app.put(

@@ -43,7 +43,8 @@ const REQUEST_INCLUDE = {
   post: {
     include: {
       ...POST_INCLUDE,
-      client: { select: { id: true, name: true } },
+      // The DTO names the client; the post's clientReview also needs its approval switch.
+      client: { select: { id: true, name: true, requireClientApproval: true } },
       // POST_INCLUDE's campaign status (for PostDto.editable), plus what the DTO names.
       campaign: { select: { id: true, name: true, status: true } },
     },
@@ -88,8 +89,8 @@ export function toApprovalRequestDto(row: RequestRow, user: ServiceUser): Approv
       viaApproveAll: decision.viaApproveAll,
       createdAt: decision.createdAt.toISOString(),
     })),
-    post: toPostDto({ ...post, campaign }, user),
-    client,
+    post: toPostDto({ ...post, client, campaign }, user),
+    client: { id: client.id, name: client.name },
     campaign: { id: campaign.id, name: campaign.name },
     createdAt: row.createdAt.toISOString(),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,

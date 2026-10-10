@@ -11,6 +11,7 @@ import {
 } from "../contracts/copywriter";
 import { Issue } from "../contracts/issues";
 import { AssetThumbDto } from "./asset";
+import { PostClientReview } from "./client-review";
 import { Id, IsoDate, IsoDateTime, listResponse } from "./common";
 import { PostVariantDto } from "./variant";
 
@@ -92,6 +93,11 @@ export const PostDto = z.object({
    */
   variants: z.array(PostVariantDto),
   currentApproval: ApprovalSummary.nullable(),
+  /**
+   * What the client said through a review link, and whether the post waits for it. Left out for a
+   * client with no review link, no answer and the approval switch off.
+   */
+  clientReview: PostClientReview.optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

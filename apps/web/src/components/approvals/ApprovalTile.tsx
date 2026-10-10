@@ -6,6 +6,7 @@ import { PostActions } from "@/components/post/PostActions";
 import { PostCard } from "@/components/post/PostCard";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { RelativeTime } from "@/components/ui/time";
 import { roundLine, waitingOn } from "./approvals-model";
 
@@ -71,6 +72,7 @@ export function ApprovalTile({
             {roundLine(request)} · {waitingOn(request)} ·{" "}
             <RelativeTime iso={request.createdAt} className="normal-case" />
           </p>
+          <ClientAnswerLine review={post.clientReview} />
           <PostActions post={post} className="mt-auto pt-1" />
         </div>
       </article>
