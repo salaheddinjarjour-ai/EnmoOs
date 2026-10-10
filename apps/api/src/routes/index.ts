@@ -36,6 +36,8 @@ import { contractsRoutes } from "./contracts";
 import { publicContractRoutes } from "./public-contract";
 import { mediaPlansRoutes } from "./media-plans";
 import { providerUsageRoutes } from "./provider-usage";
+import { integrationsRoutes } from "./integrations";
+import { clientConnectionsRoutes } from "./client-connections";
 import { shareLinksRoutes } from "./share-links";
 import { usersRoutes } from "./users";
 
@@ -84,6 +86,8 @@ export const V1_ROUTES: readonly RouteModule[] = [
   publicContractRoutes,
   mediaPlansRoutes,
   providerUsageRoutes,
+  integrationsRoutes,
+  clientConnectionsRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

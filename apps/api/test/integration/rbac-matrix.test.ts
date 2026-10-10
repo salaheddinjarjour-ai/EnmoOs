@@ -420,6 +420,22 @@ const ROUTES: readonly RouteCase[] = [
 
   // ── Phase 2, unit I: provider usage ──
   { method: "GET", route: "/v1/provider-usage", access: "budget.read" },
+
+  // ── Phase 2, unit J: integrations hub ──
+  { method: "GET", route: "/v1/integrations", access: "integrations.read" },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/connections",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/connections`,
+  },
+  {
+    method: "PUT",
+    route: "/v1/clients/:id/connections",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/connections`,
+    payload: () => ({ metaAdAccountId: "act_1234567890" }),
+  },
 ];
 
 /*
