@@ -19,6 +19,8 @@ describe("navSections", () => {
       "Calendar",
       "Approvals",
       "ENMO Lab",
+      "Brainstorm",
+      "Results",
       "Clients",
     ]);
   });

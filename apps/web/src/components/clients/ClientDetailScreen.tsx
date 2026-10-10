@@ -25,6 +25,9 @@ import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DiscoveryPanel } from "./Discovery";
 import { PlatformBadges } from "./platforms";
 import { VisualStyleEditor } from "./VisualStyleEditor";
+import { ClientAccessTab } from "./tabs/ClientAccessTab";
+import { ContractsTab } from "./tabs/ContractsTab";
+import { ProfileTab } from "./tabs/ProfileTab";
 
 export function ClientDetailScreen({ clientId }: { clientId: string }) {
   const client = useClient(clientId);
@@ -208,6 +211,22 @@ function ClientDetail({ client }: { client: ClientDto }) {
                 readOnlyReason={readOnlyReason}
               />
             ),
+          },
+          // Phase 2 (docs/PHASE_2_PLAN.md): each tab is its unit's own component.
+          {
+            id: "profile",
+            label: "Profile",
+            content: <ProfileTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          {
+            id: "client-access",
+            label: "Client access",
+            content: <ClientAccessTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          {
+            id: "contracts",
+            label: "Contracts",
+            content: <ContractsTab client={client} readOnlyReason={readOnlyReason} />,
           },
         ]}
       />

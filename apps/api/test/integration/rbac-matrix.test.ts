@@ -402,6 +402,21 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/clients/${MISSING}/analyze`,
     payload: () => ({}),
   },
+
+  // ── Phase 2 (docs/PHASE_2_PLAN.md): share links, the team's side. Each unit adds its own. ──
+  {
+    method: "POST",
+    route: "/v1/share-links",
+    access: "shareLinks.manage",
+    payload: () => ({ kind: "APPROVAL", campaignId: MISSING }),
+  },
+  { method: "GET", route: "/v1/share-links", access: "shareLinks.manage" },
+  {
+    method: "POST",
+    route: "/v1/share-links/:id/revoke",
+    access: "shareLinks.manage",
+    url: `/v1/share-links/${MISSING}/revoke`,
+  },
 ];
 
 /*

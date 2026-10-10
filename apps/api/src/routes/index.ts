@@ -23,6 +23,20 @@ import { publishJobsRoutes } from "./publish-jobs";
 import { socialAccountsRoutes } from "./social-accounts";
 import { taskGraphsRoutes } from "./task-graphs";
 import { threadsRoutes } from "./threads";
+import { uploadsRoutes } from "./uploads";
+import { clipsRoutes } from "./clips";
+import { brainstormRoutes } from "./brainstorm";
+import { clientProfileRoutes } from "./client-profile";
+import { clientReviewsRoutes } from "./client-reviews";
+import { publicReviewRoutes } from "./public-review";
+import { resultsRoutes } from "./results";
+import { reportsRoutes } from "./reports";
+import { publicReportRoutes } from "./public-report";
+import { contractsRoutes } from "./contracts";
+import { publicContractRoutes } from "./public-contract";
+import { mediaPlansRoutes } from "./media-plans";
+import { providerUsageRoutes } from "./provider-usage";
+import { shareLinksRoutes } from "./share-links";
 import { usersRoutes } from "./users";
 
 /** Every /v1 module. Each gets its own encapsulated scope, so hooks never leak between them. */
@@ -55,6 +69,21 @@ export const V1_ROUTES: readonly RouteModule[] = [
   dashboardRoutes,
   // The live activity drawer
   agentRunsRoutes,
+  // UI revision, Phase 2 (docs/PHASE_2_PLAN.md)
+  shareLinksRoutes,
+  uploadsRoutes,
+  clipsRoutes,
+  brainstormRoutes,
+  clientProfileRoutes,
+  clientReviewsRoutes,
+  publicReviewRoutes,
+  resultsRoutes,
+  reportsRoutes,
+  publicReportRoutes,
+  contractsRoutes,
+  publicContractRoutes,
+  mediaPlansRoutes,
+  providerUsageRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

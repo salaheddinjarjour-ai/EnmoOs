@@ -29,6 +29,22 @@ export const CAPABILITIES = [
   "publish.cancel",
   "publish.retry",
   "analyst.run",
+  // Phase 2 (docs/PHASE_2_PLAN.md)
+  "uploads.read",
+  "uploads.write",
+  "clips.manage",
+  "brainstorm.read",
+  "brainstorm.write",
+  "clientProfile.write",
+  "shareLinks.manage",
+  "clientReviews.handle",
+  "reports.read",
+  "reports.manage",
+  "contracts.read",
+  "contracts.manage",
+  "mediaPlans.read",
+  "mediaPlans.request",
+  "mediaPlans.approve",
 ] as const;
 
 export const Capability = z.enum(CAPABILITIES);
@@ -50,6 +66,17 @@ const EVERYONE = [
   // Holding this only lets a user attempt a decision; the approval chain decides per step
   // (see canDecideStep in approval-chain.ts).
   "approvals.decide",
+  // Phase 2: everyone works with the client's material and reads what goes to the client.
+  "uploads.read",
+  "uploads.write",
+  "clips.manage",
+  "brainstorm.read",
+  "brainstorm.write",
+  "clientReviews.handle",
+  "reports.read",
+  "contracts.read",
+  "mediaPlans.read",
+  "mediaPlans.request",
 ] as const satisfies readonly Capability[];
 
 const MANAGER_AND_UP = [
@@ -63,6 +90,12 @@ const MANAGER_AND_UP = [
   "publish.cancel",
   "publish.retry",
   "analyst.run",
+  // Phase 2: what reaches the client, binds the company or changes how agents see a client.
+  "clientProfile.write",
+  "shareLinks.manage",
+  "reports.manage",
+  "contracts.manage",
+  "mediaPlans.approve",
 ] as const satisfies readonly Capability[];
 
 const ADMIN_ONLY = [

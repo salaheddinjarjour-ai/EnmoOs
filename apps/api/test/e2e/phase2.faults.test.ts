@@ -567,6 +567,7 @@ describe("phase2 faults", () => {
         ["tick.metrics", HOUR_MS],
         ["tick.prune", DAY_MS],
         ["tick.publish", MINUTE_MS],
+        ["tick.reports", "0 5 * * *"],
         ["tick.sweeper", 5 * MINUTE_MS],
         ["tick.tokens", HOUR_MS],
       ]);

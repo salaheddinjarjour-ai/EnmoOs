@@ -173,6 +173,33 @@ export const LearningCreatedPayload = z.object({
 });
 export type LearningCreatedPayload = z.infer<typeof LearningCreatedPayload>;
 
+/** The Phase 2 things a screen may be showing (docs/PHASE_2_PLAN.md). */
+export const Phase2Entity = z.enum([
+  "upload",
+  "clip",
+  "brainstorm",
+  "clientProfile",
+  "shareLink",
+  "clientReview",
+  "report",
+  "contract",
+  "mediaPlan",
+]);
+export type Phase2Entity = z.infer<typeof Phase2Entity>;
+
+/**
+ * One of a client's Phase 2 entities changed (an upload finished, a transcript landed, a client
+ * answered a review link, a report was built). The web refetches every query under that entity's
+ * root key, so a feature never needs an event type of its own.
+ */
+export const EntityUpdatedPayload = z.object({
+  entity: Phase2Entity,
+  id: Id,
+  clientId: Id.nullable(),
+  campaignId: Id.nullable(),
+});
+export type EntityUpdatedPayload = z.infer<typeof EntityUpdatedPayload>;
+
 export const ResyncPayload = z.object({
   reason: z.string(),
 });
@@ -226,6 +253,7 @@ export const REALTIME_PAYLOADS = {
   "scores.updated": ScoresUpdatedPayload,
   "learning.created": LearningCreatedPayload,
   "budget.updated": BudgetDto,
+  "entity.updated": EntityUpdatedPayload,
   resync: ResyncPayload,
   "agent.stream": AgentStreamPayload,
 } as const;
@@ -256,6 +284,7 @@ export const REALTIME_EVENT_SCOPE: Readonly<Record<RealtimeEventType, "thread" |
   "scores.updated": "global",
   "learning.created": "global",
   "budget.updated": "global",
+  "entity.updated": "global",
   resync: "global",
   "agent.stream": "thread",
 };
@@ -293,6 +322,7 @@ export const RealtimeEvent = z.discriminatedUnion("type", [
   eventSchema("scores.updated", ScoresUpdatedPayload),
   eventSchema("learning.created", LearningCreatedPayload),
   eventSchema("budget.updated", BudgetDto),
+  eventSchema("entity.updated", EntityUpdatedPayload),
   eventSchema("resync", ResyncPayload),
   eventSchema("agent.stream", AgentStreamPayload),
 ]);

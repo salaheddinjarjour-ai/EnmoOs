@@ -244,6 +244,7 @@ const EnvSchema = z.object({
   AGENT_EFFORT_ADAPTER: EffortLevel.optional(),
   AGENT_EFFORT_ANALYST: EffortLevel.optional(),
   AGENT_EFFORT_PUBLISHER: EffortLevel.optional(),
+  AGENT_EFFORT_MEDIA_BUYER: EffortLevel.optional(),
 
   // ── Visuals ──
   VISUAL_PROVIDER: VisualProviderName.default("mock"),

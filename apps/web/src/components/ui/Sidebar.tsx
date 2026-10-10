@@ -469,6 +469,9 @@ const ICON_PATHS: Record<NavIconName, string> = {
   clients:
     "M5.5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM2 13c0-2 1.6-3.5 3.5-3.5S9 11 9 13M11 7.5a1.75 1.75 0 1 0 0-3.5M11.5 9.5c1.4.3 2.5 1.6 2.5 3.5",
   admin: "M8 2.5 13 4.5v3.5c0 3-2.2 5-5 5.5-2.8-.5-5-2.5-5-5.5V4.5z",
+  // A light bulb, and a rising line over a baseline.
+  brainstorm: "M6 11.5h4M6.5 13.5h3M5 9.5A4 4 0 1 1 11 9.5c-.6.5-1 1.2-1 2H6c0-.8-.4-1.5-1-2z",
+  results: "M3 13h10M3.5 10.5 6.5 7.5 9 9.5 12.5 4.5M12.5 4.5H10M12.5 4.5V7",
 };
 
 function NavIcon({ name }: { name: NavIconName }) {

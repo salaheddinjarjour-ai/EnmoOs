@@ -150,6 +150,7 @@ describe("the learning loop's jobs", () => {
       "tick.tokens",
       "tick.metrics",
       "tick.analyst",
+      "tick.reports",
     ]);
   });
 

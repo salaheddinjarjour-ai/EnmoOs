@@ -10,6 +10,14 @@ import type { AuditListQuery, AuditListResponse, AuditLogDto } from "@enmo/share
 export const AUDIT_ENTITY = {
   user: "User",
   invite: "Invite",
+  // Phase 2
+  shareLink: "ShareLink",
+  clientReview: "ClientReview",
+  report: "ClientReport",
+  contract: "Contract",
+  mediaPlan: "MediaPlan",
+  clientSkill: "ClientSkill",
+  brandKit: "BrandKitProposal",
 } as const;
 
 export interface AuditEntry {

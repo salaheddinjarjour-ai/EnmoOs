@@ -330,3 +330,30 @@ describe("patchPost", () => {
     expect(patchPost(post({ editable: false }), update("PENDING_APPROVAL")).editable).toBe(false);
   });
 });
+
+describe("entity.updated (Phase 2)", () => {
+  const event = (entity: string) =>
+    ({
+      id: "9",
+      channel: "global",
+      type: "entity.updated",
+      payload: { entity, id: "x1", clientId: "cl1", campaignId: null },
+    }) as unknown as Parameters<typeof effectsOf>[0];
+
+  it("refetches every query under the entity's root", () => {
+    expect(effectsOf(event("upload"))).toEqual([{ kind: "invalidate", queryKey: ["uploads"] }]);
+    expect(effectsOf(event("report"))).toEqual([{ kind: "invalidate", queryKey: ["reports"] }]);
+  });
+
+  it("also refreshes the posts a client answered about, and a client whose profile changed", () => {
+    expect(effectsOf(event("clientReview")).map((effect) => effect.kind)).toEqual([
+      "invalidate",
+      "invalidate",
+      "invalidate",
+    ]);
+    expect(effectsOf(event("clientProfile"))).toContainEqual({
+      kind: "invalidate",
+      queryKey: ["clients"],
+    });
+  });
+});

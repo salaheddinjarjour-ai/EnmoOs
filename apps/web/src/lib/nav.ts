@@ -1,7 +1,15 @@
 import type { Capability } from "@enmo/shared";
 
 export type NavIconName =
-  "command" | "brief" | "calendar" | "vault" | "approvals" | "clients" | "admin";
+  | "command"
+  | "brief"
+  | "calendar"
+  | "vault"
+  | "approvals"
+  | "clients"
+  | "admin"
+  | "brainstorm"
+  | "results";
 
 export type NavSectionId = "workspace" | "library" | "system";
 
@@ -60,6 +68,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "v",
     matches: ["/vault"],
   },
+  // Phase 2 (docs/PHASE_2_PLAN.md)
+  {
+    href: "/brainstorm",
+    label: "Brainstorm",
+    icon: "brainstorm",
+    section: "workspace",
+    shortcut: "n",
+  },
+  { href: "/results", label: "Results", icon: "results", section: "workspace", shortcut: "r" },
   { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
   {
     href: "/admin/users",

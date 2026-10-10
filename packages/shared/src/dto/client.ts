@@ -81,6 +81,11 @@ export const EnabledPlatforms = z
   .refine(hasUniqueItems, "Platforms must be unique");
 
 export const ClientName = z.string().trim().min(1).max(120);
+
+/** A public web address, https only: the client's site, or its logo's file. */
+export const HttpsUrl = z
+  .url({ protocol: /^https$/, error: "Use a full https:// address" })
+  .max(2048);
 export const BrandVoice = z.string().trim().max(10_000);
 
 export const ClientDto = z.object({
@@ -95,6 +100,12 @@ export const ClientDto = z.object({
   enabledPlatforms: z.array(Platform),
   /** The discovery questionnaire's answers, as imported; null until one is. */
   discovery: ClientDiscovery.nullable(),
+  /** Phase 2: the client's own site (the source of its brand kit); null until given. */
+  website: z.string().nullable(),
+  /** Phase 2: the logo shown on what the client sees; null until set. */
+  logoUrl: z.string().nullable(),
+  /** Phase 2: an approved post is scheduled only once the client approved it by link. */
+  requireClientApproval: z.boolean(),
   archivedAt: IsoDateTime.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -151,6 +162,9 @@ export const UpdateClientRequest = z
     bannedWords: BannedWords,
     enabledPlatforms: EnabledPlatforms,
     discovery: ClientDiscovery.nullable(),
+    website: HttpsUrl.nullable(),
+    logoUrl: HttpsUrl.nullable(),
+    requireClientApproval: z.boolean(),
   })
   .partial()
   .refine((body) => Object.values(body).some((value) => value !== undefined), {

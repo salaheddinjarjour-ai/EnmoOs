@@ -4,6 +4,7 @@ import type {
   CalendarQuery,
   CampaignListQuery,
   DashboardQuery,
+  Phase2Entity,
   PostListQuery,
 } from "@enmo/shared";
 
@@ -108,3 +109,20 @@ export const queryKeys = {
     growth: (query: DashboardQuery = {}) => ["dashboard", "growth", query] as const,
   },
 };
+
+/**
+ * Phase 2 (docs/PHASE_2_PLAN.md): every query about one of these entities starts with its root,
+ * so the realtime `entity.updated` event can refetch them without knowing the feature. A unit
+ * keeps its own keys in its hooks file: `[...PHASE2_ROOT.upload, "list", filters]`.
+ */
+export const PHASE2_ROOT = {
+  upload: ["uploads"],
+  clip: ["clips"],
+  brainstorm: ["brainstorm"],
+  clientProfile: ["client-profile"],
+  shareLink: ["share-links"],
+  clientReview: ["client-reviews"],
+  report: ["reports"],
+  contract: ["contracts"],
+  mediaPlan: ["media-plans"],
+} as const satisfies Record<Phase2Entity, readonly [string]>;

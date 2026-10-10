@@ -28,6 +28,19 @@ export const AUDIT_ACTIONS = {
   publishReschedule: "publish.reschedule",
   publishCancel: "publish.cancel",
   publishRetry: "publish.retry",
+  // Phase 2
+  shareLinkCreate: "share_link.create",
+  shareLinkRevoke: "share_link.revoke",
+  clientReview: "client_review.submit",
+  clientReviewHandle: "client_review.handle",
+  reportSend: "report.send",
+  contractSend: "contract.send",
+  contractAccept: "contract.accept",
+  contractDecline: "contract.decline",
+  contractVoid: "contract.void",
+  mediaPlanApprove: "media_plan.approve",
+  clientSkillWrite: "client_skill.write",
+  brandKitApply: "brand_kit.apply",
 } as const;
 export type KnownAuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

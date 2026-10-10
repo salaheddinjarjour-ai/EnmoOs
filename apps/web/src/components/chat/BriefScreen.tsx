@@ -13,6 +13,7 @@ import { RelativeTime } from "@/components/ui/time";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
+import { takeBriefHandoff } from "@/lib/brief-handoff";
 import { useCan } from "@/lib/auth";
 import { useBriefWorkspace, type BriefDraft } from "./BriefLayout";
 import { groupByClient } from "./brief-model";
@@ -40,7 +41,9 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
   const error = campaigns.error ?? clients.error;
   // The picked client answers at once; the address follows in the background, and a change of
   // address from elsewhere (the sidebar) moves the picker.
-  const [picked, setPicked] = useState<string | null>(clientId ?? null);
+  // Text another screen handed over (Brainstorm, a transcript): taken once, on arrival.
+  const [handoff] = useState(takeBriefHandoff);
+  const [picked, setPicked] = useState<string | null>(handoff?.clientId ?? clientId ?? null);
   const [addressed, setAddressed] = useState(clientId);
   if (clientId !== addressed) {
     setAddressed(clientId);
@@ -51,7 +54,9 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
 
   // A new client's first brief (its notes and folder link) is taken once, then forgotten, so it
   // never comes back after it was sent; switching clients keeps whatever is typed.
-  const [starter, setStarter] = useState<BriefDraft | null>(null);
+  const [starter, setStarter] = useState<BriefDraft | null>(() =>
+    handoff ? { clientId: handoff.clientId ?? "", text: handoff.text, nonce: 1 } : null,
+  );
   const offered = workspace?.draft;
   if (offered && client?.id === offered.clientId && starter?.nonce !== offered.nonce) {
     setStarter(offered);

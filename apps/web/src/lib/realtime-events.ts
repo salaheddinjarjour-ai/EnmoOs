@@ -11,7 +11,7 @@ import {
   type RealtimeEvent,
 } from "@enmo/shared";
 import type { QueryKey } from "@tanstack/react-query";
-import { queryKeys } from "../hooks/query-keys";
+import { PHASE2_ROOT, queryKeys } from "../hooks/query-keys";
 
 /*
  * What each realtime event (DESIGN §D) does to the TanStack Query cache, as plain data so it can be
@@ -149,6 +149,18 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       ];
     case "budget.updated":
       return [{ kind: "setBudget", budget: event.payload }];
+    case "entity.updated": {
+      // Phase 2: every query under the entity's root. A client's answer also shows on the posts
+      // it is about, and a changed profile (logo, site, skill) on the client itself.
+      const { entity } = event.payload;
+      return [
+        invalidate(PHASE2_ROOT[entity]),
+        ...(entity === "clientReview"
+          ? [invalidate(queryKeys.approvals.all), invalidate(queryKeys.posts.all)]
+          : []),
+        ...(entity === "clientProfile" ? [invalidate(["clients"])] : []),
+      ];
+    }
     case "resync":
       return [{ kind: "resync" }];
   }

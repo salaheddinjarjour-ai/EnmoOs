@@ -22,6 +22,7 @@ import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { TeamPanel } from "./TeamPanel";
 import { ThinkingIndicator } from "./ThinkingIndicator";
+import { ThreadExtras } from "./ThreadExtras";
 import { agentsAtWork, hasPosts, managerThinking, requestsWithCards } from "./thread-model";
 
 /*
@@ -130,6 +131,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
             waitingApprovals={reviewable?.filter((request) => request.canDecide).length ?? 0}
           />
         ) : null}
+        <ThreadExtras campaign={campaign} />
         {messages.isPending ? (
           <LoadingRegion label="Loading the thread">
             <div className="flex flex-col gap-8">
