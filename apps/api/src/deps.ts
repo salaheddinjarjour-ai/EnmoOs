@@ -6,6 +6,7 @@ import {
   createPublisher,
   createStorage,
   createTikTokOAuthProvider,
+  createTranscriptionProvider,
   createVideoAssembler,
   createVisualProvider,
   type MetaConfig,
@@ -19,6 +20,8 @@ import {
   type Storage,
   type StorageConfig,
   type TikTokConfig,
+  type TranscriptionConfig,
+  type TranscriptionProvider,
   type VideoAssembler,
   type VideoAssemblerConfig,
   type VisualProvider,
@@ -94,6 +97,8 @@ export interface Deps {
    * injected fetch, so tests aim it at fakes). The global fetch unless overridden.
    */
   readonly fetch: typeof globalThis.fetch;
+  /** TRANSCRIPTION_PROVIDER's speech-to-text (the mock unless an OpenAI-compatible API is set). */
+  readonly transcription: TranscriptionProvider;
   /** Publishers by platform; construction does no I/O, so dry-run setups never touch a network. */
   readonly publishers: Publishers;
   /** OAuth providers by name (their HTTP goes through `fetch` against the META_* / TIKTOK_* URLs). */
@@ -117,6 +122,7 @@ export interface DepsOverrides extends Partial<
     | "storage"
     | "fetch"
     | "videoAssembler"
+    | "transcription"
   >
 > {
   /** Replaces BULLMQ_PREFIX for this container's queues (and the workers started from it). */
@@ -175,6 +181,17 @@ export function storageConfigFrom(config: Config): StorageConfig {
       bucket: config.R2_BUCKET ?? null,
       endpoint: config.R2_ENDPOINT ?? null,
     },
+  };
+}
+
+/** Everything createTranscriptionProvider needs, taken from the config. */
+export function transcriptionConfigFrom(config: Config): TranscriptionConfig {
+  return {
+    provider: config.TRANSCRIPTION_PROVIDER,
+    apiUrl: config.TRANSCRIPTION_API_URL ?? null,
+    apiKey: config.TRANSCRIPTION_API_KEY ?? null,
+    model: config.TRANSCRIPTION_MODEL,
+    ffmpegPath: config.FFMPEG_PATH ?? null,
   };
 }
 
@@ -263,6 +280,9 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
   const visual =
     overrides.visual ?? createVisualProvider(visualProviderConfigFrom(config), { fetch });
   const storage = overrides.storage ?? createStorage(storageConfigFrom(config));
+  const transcription =
+    overrides.transcription ??
+    createTranscriptionProvider(transcriptionConfigFrom(config), { fetch });
   const publishers = createPublishers(config, fetch, overrides.publishers);
   const videoAssembler =
     overrides.videoAssembler ??
@@ -318,6 +338,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     visual,
     storage,
     videoAssembler,
+    transcription,
     fetch,
     publishers,
     oauth,

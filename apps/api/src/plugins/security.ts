@@ -85,6 +85,24 @@ function isJsonContentType(contentType: string | undefined): boolean {
   return mediaType === "application/json";
 }
 
+/** What a tus client sends its chunks as. */
+const TUS_CHUNK_TYPE = "application/offset+octet-stream";
+
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /**
+     * Marks a route that takes tus upload chunks (the uploads routes): its body may be
+     * application/offset+octet-stream, which the route reads itself. Every other body stays JSON.
+     */
+    rawUploadBody?: boolean;
+  }
+}
+
+function isTusChunk(request: FastifyRequest): boolean {
+  const mediaType = request.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+  return request.routeOptions.config.rawUploadBody === true && mediaType === TUS_CHUNK_TYPE;
+}
+
 export const securityPlugin = fp(
   async (app: FastifyInstance) => {
     const { APP_ORIGINS, NODE_ENV } = app.deps.config;
@@ -127,7 +145,11 @@ export const securityPlugin = fp(
         done(forbidden("Request origin not allowed"));
         return;
       }
-      if (hasBody(request) && !isJsonContentType(request.headers["content-type"])) {
+      if (
+        hasBody(request) &&
+        !isJsonContentType(request.headers["content-type"]) &&
+        !isTusChunk(request)
+      ) {
         done(
           new AppError("BAD_REQUEST", "Send the request body as JSON (application/json)", {
             status: 415,

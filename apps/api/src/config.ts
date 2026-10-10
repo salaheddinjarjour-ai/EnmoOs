@@ -15,6 +15,7 @@ import {
   RESCORE_AGE_HOURS,
   SCORE_AGE_HOURS,
   StorageDriver,
+  UPLOAD_DEFAULT_MAX_BYTES,
   VideoAssemblerName,
   VisualProviderName,
 } from "@enmo/shared";
@@ -316,6 +317,21 @@ const EnvSchema = z.object({
   /** The bucket's public domain, which every R2 asset URL starts with. */
   R2_PUBLIC_BASE_URL: HttpUrl.default(DEFAULT_R2_PUBLIC_BASE_URL),
 
+  // ── Uploads and transcripts (Phase 2, unit B) ──
+  /** The most one upload may be; each kind has its own, lower, cap too (UPLOAD_LIMITS). */
+  UPLOAD_MAX_BYTES: int(1, Number.MAX_SAFE_INTEGER).default(UPLOAD_DEFAULT_MAX_BYTES),
+  /**
+   * Where tus keeps an upload while it arrives, before it moves into Storage. Never served; defaults
+   * to a dot-directory inside STORAGE_LOCAL_DIR (storage keys can't start with a dot).
+   */
+  UPLOAD_STAGING_DIR: z.string().trim().min(1).optional(),
+  /** Who turns speech into text: mock (a fixed script, no account) or openai (an OpenAI-compatible API). */
+  TRANSCRIPTION_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  /** The API base, e.g. https://api.openai.com/v1; ENMO appends /audio/transcriptions. */
+  TRANSCRIPTION_API_URL: HttpUrl.optional(),
+  TRANSCRIPTION_API_KEY: secret.optional(),
+  TRANSCRIPTION_MODEL: z.string().trim().min(1).default("whisper-1"),
+
   // ── Publishing ──
   /**
    * "live" publishes for real, but only on platforms whose app credentials are set and only for
@@ -501,6 +517,14 @@ function resolveConfig(env: Env) {
   if (env.VISUAL_PROVIDER === "higgsfield" && !env.HIGGSFIELD_IMAGE_MODEL) {
     problems.push(
       "VISUAL_PROVIDER=higgsfield requires HIGGSFIELD_IMAGE_MODEL: every post type needs still images (HIGGSFIELD_VIDEO_MODEL is optional)",
+    );
+  }
+  if (
+    env.TRANSCRIPTION_PROVIDER === "openai" &&
+    !(env.TRANSCRIPTION_API_URL && env.TRANSCRIPTION_API_KEY)
+  ) {
+    problems.push(
+      "TRANSCRIPTION_PROVIDER=openai requires TRANSCRIPTION_API_URL and TRANSCRIPTION_API_KEY",
     );
   }
   if (env.VIDEO_ASSEMBLER === "ffmpeg" && !env.FFMPEG_PATH) {

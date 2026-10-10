@@ -35,6 +35,19 @@ const EXTENSION_BY_MIME_TYPE: Readonly<Record<string, string>> = {
   "video/mp4": "mp4",
   "video/webm": "webm",
   "video/quicktime": "mov",
+  "video/x-matroska": "mkv",
+  // Uploads (unit B). Where two types share an extension the later one is what a key reads back as.
+  "audio/x-m4a": "m4a",
+  "audio/mp4": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/aac": "aac",
+  "audio/ogg": "ogg",
+  "audio/x-wav": "wav",
+  "audio/wav": "wav",
+  // .webm stays video/webm, so a recorded voice note gets its own extension.
+  "audio/webm": "weba",
+  "audio/flac": "flac",
+  "application/pdf": "pdf",
 };
 
 const MIME_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -69,5 +82,19 @@ export function assetStorageKey(input: {
   const name = input.poster ? `${input.assetId}-poster` : input.assetId;
   return assertStorageKey(
     `clients/${input.clientId}/assets/${name}.${extensionForMimeType(input.mimeType)}`,
+  );
+}
+
+/**
+ * Where an upload's file lives: `clients/<clientId>/uploads/<uploadId>.<ext>`. The extension comes
+ * from the allow-listed type, never from the file name the uploader sent.
+ */
+export function uploadStorageKey(input: {
+  clientId: string;
+  uploadId: string;
+  mimeType: string;
+}): string {
+  return assertStorageKey(
+    `clients/${input.clientId}/uploads/${input.uploadId}.${extensionForMimeType(input.mimeType)}`,
   );
 }

@@ -1,3 +1,5 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -67,6 +69,22 @@ export class R2Storage implements Storage {
         Body: body,
         ContentType: contentType,
         ContentLength: body.byteLength,
+        CacheControl: R2_CACHE_CONTROL,
+      }),
+    );
+    return { url: this.publicUrl(key) };
+  }
+
+  async putFile(key: string, filePath: string, contentType: string): Promise<{ url: string }> {
+    // One PutObject with a known length: the file is read as a stream, never into memory.
+    const { size } = await stat(filePath);
+    await this.#s3().send(
+      new PutObjectCommand({
+        Bucket: this.#bucket(),
+        Key: assertStorageKey(key),
+        Body: createReadStream(filePath),
+        ContentType: contentType,
+        ContentLength: size,
         CacheControl: R2_CACHE_CONTROL,
       }),
     );

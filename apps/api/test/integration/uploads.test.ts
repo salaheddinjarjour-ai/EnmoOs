@@ -1,0 +1,815 @@
+import { createHash } from "node:crypto";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import v8 from "node:v8";
+import vm from "node:vm";
+import { MockTranscription, TranscriptionError, type TranscriptionProvider } from "@enmo/providers";
+import type { TranscriptDto, UploadDto, UploadListResponse } from "@enmo/shared";
+import { UnrecoverableError } from "bullmq";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { uploadTranscribeProcessor } from "../../src/jobs/processors/upload-transcribe";
+import type { QueuedJob } from "../../src/jobs/types";
+import { failAbandonedUploads } from "../../src/services/uploads";
+import { browserHeaders, buildTestApp, TEST_ORIGIN, type TestApp } from "../helpers/app";
+import { sessionCookieFor } from "../helpers/auth";
+import { testDb } from "../helpers/db";
+import { createClient, createUser } from "../helpers/factories";
+import { obliterateQueues, queuedJobs, seedCampaign } from "../helpers/route-fixtures";
+
+/*
+ * Uploads, voice notes and transcripts (Phase 2, unit B): the tus endpoint (create, resume, finish,
+ * refusals, who may touch what), the REST routes, and the upload.transcribe job.
+ */
+
+const MB = 1024 * 1024;
+
+let t: TestApp;
+let cookie: string;
+let userId: string;
+
+beforeAll(async () => {
+  t = await buildTestApp();
+});
+
+afterAll(async () => {
+  await t.close();
+});
+
+beforeEach(async () => {
+  await obliterateQueues(t.deps);
+  const editor = await createUser({ role: "EDITOR" });
+  userId = editor.id;
+  cookie = await sessionCookieFor(editor);
+});
+
+/* ── helpers ── */
+
+function metadataHeader(values: Record<string, string>): string {
+  return Object.entries(values)
+    .map(([key, value]) => `${key} ${Buffer.from(value).toString("base64")}`)
+    .join(",");
+}
+
+function tusHeaders(who: string | undefined, extra: Record<string, string> = {}) {
+  return { ...browserHeaders(who), "tus-resumable": "1.0.0", ...extra };
+}
+
+interface StartOptions {
+  clientId: string;
+  kind?: string;
+  fileName?: string;
+  type?: string;
+  length: number;
+  campaignId?: string;
+  cookie?: string;
+}
+
+function start(options: StartOptions) {
+  return t.app.inject({
+    method: "POST",
+    url: "/v1/uploads/tus",
+    headers: tusHeaders(options.cookie ?? cookie, {
+      "upload-length": String(options.length),
+      "upload-metadata": metadataHeader({
+        clientId: options.clientId,
+        kind: options.kind ?? "VOICE_NOTE",
+        filename: options.fileName ?? "note.webm",
+        filetype: options.type ?? "audio/webm;codecs=opus",
+        ...(options.campaignId ? { campaignId: options.campaignId } : {}),
+      }),
+    }),
+  });
+}
+
+function send(id: string, offset: number, body: Buffer, who: string | undefined = cookie) {
+  return t.app.inject({
+    method: "PATCH",
+    url: `/v1/uploads/tus/${id}`,
+    headers: tusHeaders(who, {
+      "content-type": "application/offset+octet-stream",
+      "upload-offset": String(offset),
+    }),
+    payload: body,
+  });
+}
+
+function idOf(location: string | undefined): string {
+  const id = location?.split("/").pop();
+  if (!id) throw new Error(`No upload id in Location ${String(location)}`);
+  return id;
+}
+
+/** Starts an upload and sends all of it in the given chunk sizes; returns its id. */
+async function uploadAll(options: StartOptions, content: Buffer, chunk = content.length) {
+  const created = await start({ ...options, length: content.length });
+  expect(created.statusCode, created.body).toBe(201);
+  const id = idOf(created.headers.location);
+  for (let offset = 0; offset < content.length; offset += chunk) {
+    const sent = await send(id, offset, content.subarray(offset, offset + chunk), options.cookie);
+    expect(sent.statusCode, sent.body).toBe(204);
+  }
+  return id;
+}
+
+/** Finishing (moving the file into Storage, queueing the transcript) happens after the last PATCH. */
+async function untilStored(id: string) {
+  for (let i = 0; i < 200; i++) {
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    if (row.status !== "UPLOADING") return row;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Upload ${id} never left UPLOADING`);
+}
+
+const get = <T>(url: string, who: string | undefined = cookie) =>
+  t.app.inject({ method: "GET", url, headers: browserHeaders(who) }).then((response) => ({
+    status: response.statusCode,
+    body: response.json<T>(),
+  }));
+
+function job(uploadId: string, attemptsMade = 0): QueuedJob {
+  return { name: "upload.transcribe", data: { uploadId }, attemptsMade, opts: { attempts: 3 } };
+}
+
+/* ── tus ── */
+
+describe("starting an upload", () => {
+  it("creates the row on the first request, before a byte is sent, and answers for the browser", async () => {
+    const client = await createClient();
+    const response = await start({ clientId: client.id, length: 11 });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const id = idOf(response.headers.location);
+    expect(response.headers.location).toBe(`/v1/uploads/tus/${id}`);
+    expect(response.headers["access-control-allow-origin"]).toBe(TEST_ORIGIN);
+    expect(response.headers["access-control-allow-credentials"]).toBe("true");
+    expect(String(response.headers["access-control-expose-headers"])).toMatch(/Upload-Offset/i);
+
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({
+      clientId: client.id,
+      kind: "VOICE_NOTE",
+      status: "UPLOADING",
+      fileName: "note.webm",
+      // The recorder's codec is not part of the type.
+      mimeType: "audio/webm",
+      bytes: 11n,
+      createdById: userId,
+    });
+  });
+
+  it("never uses the file name as a path or a key", async () => {
+    const client = await createClient();
+    const response = await start({
+      clientId: client.id,
+      length: 4,
+      fileName: "../../etc/passwd\u0000.webm",
+    });
+    const id = idOf(response.headers.location);
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row.fileName).toBe("passwd.webm");
+    await send(id, 0, Buffer.from("data"));
+    const stored = await untilStored(id);
+    expect(stored.storageKey).toBe(`clients/${client.id}/uploads/${id}.weba`);
+  });
+
+  it("takes a campaign of the same client and refuses one of another", async () => {
+    const client = await createClient();
+    const other = await createClient();
+    const { campaign } = await seedCampaign({ createdBy: { id: userId }, client });
+    const { campaign: foreign } = await seedCampaign({ createdBy: { id: userId }, client: other });
+
+    const ok = await start({ clientId: client.id, length: 4, campaignId: campaign.id });
+    expect(ok.statusCode).toBe(201);
+    const refused = await start({ clientId: client.id, length: 4, campaignId: foreign.id });
+    expect(refused.statusCode).toBe(404);
+    expect(refused.body).toContain("Campaign not found");
+  });
+});
+
+describe("refusals", () => {
+  it("refuses a type the kind does not allow, with nothing created", async () => {
+    const client = await createClient();
+    const wrongForFootage = await start({
+      clientId: client.id,
+      kind: "FOOTAGE",
+      type: "audio/mpeg",
+      fileName: "a.mp3",
+      length: 10,
+    });
+    expect(wrongForFootage.statusCode).toBe(415);
+    const program = await start({
+      clientId: client.id,
+      kind: "REFERENCE",
+      type: "application/x-msdownload",
+      fileName: "a.exe",
+      length: 10,
+    });
+    expect(program.statusCode).toBe(415);
+    const svg = await start({
+      clientId: client.id,
+      kind: "BRAND_FILE",
+      type: "image/svg+xml",
+      fileName: "logo.svg",
+      length: 10,
+    });
+    expect(svg.statusCode).toBe(415);
+    expect(await testDb().upload.count()).toBe(0);
+  });
+
+  it("refuses a file over the kind's cap, an empty one, and one with no size", async () => {
+    const client = await createClient();
+    const big = await start({ clientId: client.id, length: 201 * MB });
+    expect(big.statusCode).toBe(413);
+    expect(big.body).toContain("at most 200 MB");
+    const empty = await start({ clientId: client.id, length: 0 });
+    expect(empty.statusCode).toBe(400);
+
+    const noSize = await t.app.inject({
+      method: "POST",
+      url: "/v1/uploads/tus",
+      headers: tusHeaders(cookie, {
+        "upload-defer-length": "1",
+        "upload-metadata": metadataHeader({
+          clientId: client.id,
+          kind: "VOICE_NOTE",
+          filename: "n.webm",
+          filetype: "audio/webm",
+        }),
+      }),
+    });
+    expect(noSize.statusCode).toBeGreaterThanOrEqual(400);
+    expect(await testDb().upload.count()).toBe(0);
+  });
+
+  it("holds the global UPLOAD_MAX_BYTES cap", async () => {
+    const small = await buildTestApp({ env: { UPLOAD_MAX_BYTES: "1000" } });
+    try {
+      const client = await createClient();
+      const response = await small.app.inject({
+        method: "POST",
+        url: "/v1/uploads/tus",
+        headers: tusHeaders(cookie, {
+          "upload-length": "1001",
+          "upload-metadata": metadataHeader({
+            clientId: client.id,
+            kind: "VOICE_NOTE",
+            filename: "n.webm",
+            filetype: "audio/webm",
+          }),
+        }),
+      });
+      expect(response.statusCode).toBe(413);
+    } finally {
+      await small.close();
+    }
+  });
+
+  it("refuses an unknown client, an archived client, and a request that says too little", async () => {
+    const archived = await createClient({ archivedAt: new Date() });
+    expect((await start({ clientId: "no-such-client", length: 4 })).statusCode).toBe(404);
+    expect((await start({ clientId: archived.id, length: 4 })).statusCode).toBe(409);
+
+    const missing = await t.app.inject({
+      method: "POST",
+      url: "/v1/uploads/tus",
+      headers: tusHeaders(cookie, {
+        "upload-length": "4",
+        "upload-metadata": metadataHeader({ filename: "n.webm" }),
+      }),
+    });
+    expect(missing.statusCode).toBe(400);
+  });
+
+  it("needs a session on every tus request", async () => {
+    const client = await createClient();
+    expect((await start({ clientId: client.id, length: 4, cookie: "" })).statusCode).toBe(401);
+    const created = await start({ clientId: client.id, length: 4 });
+    const id = idOf(created.headers.location);
+    expect((await send(id, 0, Buffer.from("data"), "")).statusCode).toBe(401);
+    expect(
+      (
+        await t.app.inject({
+          method: "HEAD",
+          url: `/v1/uploads/tus/${id}`,
+          headers: tusHeaders(undefined),
+        })
+      ).statusCode,
+    ).toBe(401);
+  });
+
+  it("takes chunk bodies only on the tus routes", async () => {
+    const response = await t.app.inject({
+      method: "PATCH",
+      url: "/v1/uploads/anything",
+      // The same bytes with the same type, anywhere but the tus routes, stay a 415.
+      headers: { ...browserHeaders(cookie), "content-type": "application/offset+octet-stream" },
+      payload: Buffer.from("data"),
+    });
+    expect(response.statusCode).toBe(415);
+  });
+});
+
+describe("another user's or client's upload", () => {
+  it("is a 404 on every tus verb for anyone but whoever started it", async () => {
+    const client = await createClient();
+    const created = await start({ clientId: client.id, length: 8 });
+    const id = idOf(created.headers.location);
+    const stranger = await sessionCookieFor(await createUser({ role: "ADMIN" }));
+
+    expect((await send(id, 0, Buffer.from("12345678"), stranger)).statusCode).toBe(404);
+    for (const method of ["HEAD", "DELETE"] as const) {
+      const response = await t.app.inject({
+        method,
+        url: `/v1/uploads/tus/${id}`,
+        headers: tusHeaders(stranger),
+      });
+      expect(response.statusCode, method).toBe(404);
+    }
+    // Untouched: still waiting for its first byte.
+    const head = await t.app.inject({
+      method: "HEAD",
+      url: `/v1/uploads/tus/${id}`,
+      headers: tusHeaders(cookie),
+    });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["upload-offset"]).toBe("0");
+  });
+
+  it("is a 404 for an id that is not an upload id, and for one that is finished", async () => {
+    const client = await createClient();
+    for (const bad of ["..%2F..%2Fetc", "x", "a".repeat(80)]) {
+      const response = await t.app.inject({
+        method: "HEAD",
+        url: `/v1/uploads/tus/${bad}`,
+        headers: tusHeaders(cookie),
+      });
+      expect(response.statusCode, bad).toBe(404);
+    }
+    const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("data"));
+    await untilStored(id);
+    expect((await send(id, 4, Buffer.from("more"))).statusCode).toBe(404);
+  });
+
+  it("is a 404 on the read and write routes when the screen's client is another one", async () => {
+    const client = await createClient();
+    const other = await createClient();
+    const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("data"));
+    await untilStored(id);
+
+    expect((await get(`/v1/uploads/${id}?clientId=${client.id}`)).status).toBe(200);
+    for (const url of [`/v1/uploads/${id}`, `/v1/uploads/${id}/transcript`]) {
+      expect((await get(`${url}?clientId=${other.id}`)).status, url).toBe(404);
+    }
+    const note = await t.app.inject({
+      method: "PATCH",
+      url: `/v1/uploads/${id}?clientId=${other.id}`,
+      headers: browserHeaders(cookie),
+      payload: { note: "not yours" },
+    });
+    expect(note.statusCode).toBe(404);
+    const archive = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${id}/archive?clientId=${other.id}`,
+      headers: browserHeaders(cookie),
+    });
+    expect(archive.statusCode).toBe(404);
+    const again = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${id}/transcribe?clientId=${other.id}`,
+      headers: browserHeaders(cookie),
+      payload: {},
+    });
+    expect(again.statusCode).toBe(404);
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id } })).note).toBe("");
+  });
+});
+
+describe("an interrupted upload", () => {
+  it("resumes from where it stopped, and arrives byte for byte (a chunk bigger than the JSON limit)", async () => {
+    const client = await createClient();
+    const content = Buffer.alloc(3 * MB + 17);
+    for (let i = 0; i < content.length; i += 4099) content[i] = (i / 4099) % 251;
+    const created = await start({
+      clientId: client.id,
+      kind: "FOOTAGE",
+      type: "video/mp4",
+      fileName: "raw.mp4",
+      length: content.length,
+    });
+    const id = idOf(created.headers.location);
+
+    // 1.5 MB arrive, then the connection drops.
+    const first = await send(id, 0, content.subarray(0, 1.5 * MB));
+    expect(first.statusCode, first.body).toBe(204);
+    expect(first.headers["upload-offset"]).toBe(String(1.5 * MB));
+
+    // Wrong offset: refused, nothing written.
+    expect((await send(id, 5, content.subarray(5, 100))).statusCode).toBe(409);
+
+    // The client asks where it got to, and continues from there.
+    const head = await t.app.inject({
+      method: "HEAD",
+      url: `/v1/uploads/tus/${id}`,
+      headers: tusHeaders(cookie),
+    });
+    expect(head.headers["upload-offset"]).toBe(String(1.5 * MB));
+    expect(head.headers["upload-length"]).toBe(String(content.length));
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id } })).status).toBe("UPLOADING");
+
+    const rest = await send(id, 1.5 * MB, content.subarray(1.5 * MB));
+    expect(rest.statusCode, rest.body).toBe(204);
+
+    const row = await untilStored(id);
+    expect(row).toMatchObject({
+      status: "READY",
+      bytes: BigInt(content.length),
+      storageKey: `clients/${client.id}/uploads/${id}.mp4`,
+      url: `${t.deps.config.PUBLIC_ASSET_BASE_URL}/clients/${client.id}/uploads/${id}.mp4`,
+    });
+    const stored = await readFile(path.join(t.storageDir, row.storageKey!));
+    expect(createHash("sha256").update(stored).digest("hex")).toBe(
+      createHash("sha256").update(content).digest("hex"),
+    );
+    // Nothing of it is left waiting in staging.
+    const waiting = await readdir(path.join(t.storageDir, ".tus-staging"));
+    expect(waiting.filter((name) => name.startsWith(id))).toEqual([]);
+  });
+
+  it("is given up on after a few days: the row fails and is hidden", async () => {
+    const client = await createClient();
+    const created = await start({ clientId: client.id, length: 8 });
+    const id = idOf(created.headers.location);
+    expect(await failAbandonedUploads(t.deps, new Date(Date.now() - 60_000))).toBe(0);
+
+    expect(await failAbandonedUploads(t.deps, new Date(Date.now() + 60_000))).toBe(1);
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "FAILED", error: "The upload was never finished" });
+    expect(row.archivedAt).not.toBeNull();
+    expect(await failAbandonedUploads(t.deps, new Date(Date.now() + 60_000))).toBe(0);
+  });
+
+  it("can be cancelled, and then is a failed, hidden record", async () => {
+    const client = await createClient();
+    const created = await start({ clientId: client.id, length: 8 });
+    const id = idOf(created.headers.location);
+    await send(id, 0, Buffer.from("1234"));
+    const cancelled = await t.app.inject({
+      method: "DELETE",
+      url: `/v1/uploads/tus/${id}`,
+      headers: tusHeaders(cookie),
+    });
+    expect(cancelled.statusCode).toBe(204);
+    for (let i = 0; i < 100; i++) {
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+      if (row.status === "FAILED") break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "FAILED", error: "Cancelled before it finished" });
+    expect(row.archivedAt).not.toBeNull();
+    expect((await get<UploadListResponse>(`/v1/uploads?clientId=${client.id}`)).body.items).toEqual(
+      [],
+    );
+  });
+});
+
+describe("streaming", () => {
+  it("takes a 200 MB file through the API without holding it in memory", async () => {
+    v8.setFlagsFromString("--expose-gc");
+    const collect = vm.runInNewContext("gc") as () => void;
+    const client = await createClient();
+    const total = 200 * MB;
+    const chunk = Buffer.alloc(MB, 7);
+
+    await t.app.listen({ port: 0, host: "127.0.0.1" });
+    try {
+      const { port } = t.app.server.address() as AddressInfo;
+      const call = (
+        method: string,
+        url: string,
+        headers: Record<string, string>,
+        body?: () => Iterable<Buffer>,
+      ) =>
+        new Promise<{ status: number; headers: Record<string, string | string[] | undefined> }>(
+          (resolve, reject) => {
+            const req = httpRequest(
+              {
+                host: "127.0.0.1",
+                port,
+                method,
+                path: url,
+                headers: { origin: TEST_ORIGIN, cookie, "tus-resumable": "1.0.0", ...headers },
+              },
+              (res) => {
+                res.resume();
+                res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers }));
+              },
+            );
+            req.on("error", reject);
+            if (!body) return void req.end();
+            void (async () => {
+              for (const part of body()) {
+                if (!req.write(part)) await new Promise((r) => req.once("drain", r));
+              }
+              req.end();
+            })();
+          },
+        );
+
+      const created = await call("POST", "/v1/uploads/tus", {
+        "content-length": "0",
+        "upload-length": String(total),
+        "upload-metadata": metadataHeader({
+          clientId: client.id,
+          kind: "FOOTAGE",
+          filename: "big.mp4",
+          filetype: "video/mp4",
+        }),
+      });
+      expect(created.status).toBe(201);
+      const id = idOf(created.headers.location as string);
+
+      collect();
+      const base = process.memoryUsage().arrayBuffers;
+      let peak = 0;
+      const timer = setInterval(() => {
+        collect();
+        peak = Math.max(peak, process.memoryUsage().arrayBuffers - base);
+      }, 50);
+      const sent = await call(
+        "PATCH",
+        `/v1/uploads/tus/${id}`,
+        {
+          "content-type": "application/offset+octet-stream",
+          "upload-offset": "0",
+          "content-length": String(total),
+        },
+        function* () {
+          for (let i = 0; i < total / MB; i++) yield chunk;
+        },
+      );
+      expect(sent.status).toBe(204);
+      const row = await untilStored(id);
+      clearInterval(timer);
+
+      expect(row.status).toBe("READY");
+      expect((await stat(path.join(t.storageDir, row.storageKey!))).size).toBe(total);
+      // Held in memory it would be 200 MB; streamed, a few chunks.
+      expect(peak).toBeLessThan(60 * MB);
+    } finally {
+      await new Promise<void>((resolve) => t.app.server.close(() => resolve()));
+    }
+  }, 120_000);
+});
+
+/* ── the REST routes ── */
+
+describe("finishing an upload", () => {
+  it("queues a transcript for a voice note, and the job fills it in (Arabic keeps its timings)", async () => {
+    const client = await createClient();
+    const id = await uploadAll({ clientId: client.id, length: 11 }, Buffer.from("hello voice"));
+    const row = await untilStored(id);
+    expect(row.status).toBe("READY");
+
+    expect(await queuedJobs(t.deps, "media")).toEqual([
+      { id: `transcribe-${id}`, name: "upload.transcribe", data: { uploadId: id } },
+    ]);
+    const waiting = await get<TranscriptDto>(`/v1/uploads/${id}/transcript`);
+    expect(waiting.body).toMatchObject({
+      status: "QUEUED",
+      text: "",
+      segments: [],
+      provider: "mock",
+    });
+
+    // The team said it's Arabic before the job ran (ask again, which also sets the language).
+    await testDb().transcript.update({ where: { uploadId: id }, data: { language: "ar" } });
+    await uploadTranscribeProcessor(job(id), t.deps);
+
+    const done = await get<TranscriptDto>(`/v1/uploads/${id}/transcript?clientId=${client.id}`);
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ status: "READY", language: "ar", error: null });
+    expect(done.body.text).toMatch(/[؀-ۿ]/);
+    expect(done.body.segments.length).toBeGreaterThan(2);
+    expect(done.body.segments[0]!.words.length).toBeGreaterThan(2);
+
+    const listed = await get<UploadListResponse>(`/v1/uploads?clientId=${client.id}`);
+    expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0]).toMatchObject({
+      id,
+      status: "READY",
+      transcript: {
+        status: "READY",
+        language: "ar",
+        snippet: expect.stringContaining("") as string,
+      },
+    });
+    expect(
+      (await testDb().upload.findUniqueOrThrow({ where: { id } })).durationSec,
+    ).toBeGreaterThan(5);
+  });
+
+  it("transcribes footage too, and leaves brand files alone", async () => {
+    const client = await createClient();
+    const footage = await uploadAll(
+      { clientId: client.id, kind: "FOOTAGE", type: "video/mp4", fileName: "a.mp4", length: 5 },
+      Buffer.from("video"),
+    );
+    const logo = await uploadAll(
+      {
+        clientId: client.id,
+        kind: "BRAND_FILE",
+        type: "image/png",
+        fileName: "logo.png",
+        length: 3,
+      },
+      Buffer.from("png"),
+    );
+    await untilStored(footage);
+    await untilStored(logo);
+
+    expect((await queuedJobs(t.deps, "media")).map((queued) => queued.data)).toEqual([
+      { uploadId: footage },
+    ]);
+    expect((await get(`/v1/uploads/${logo}/transcript`)).status).toBe(404);
+    const again = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${logo}/transcribe`,
+      headers: browserHeaders(cookie),
+      payload: {},
+    });
+    expect(again.statusCode).toBe(422);
+  });
+});
+
+describe("the REST routes", () => {
+  it("lists newest first by client and kind, and hides archived uploads unless asked", async () => {
+    const client = await createClient();
+    const other = await createClient();
+    const first = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("aaaa"));
+    const second = await uploadAll(
+      { clientId: client.id, kind: "FOOTAGE", type: "video/mp4", fileName: "b.mp4", length: 4 },
+      Buffer.from("bbbb"),
+    );
+    await uploadAll({ clientId: other.id, length: 4 }, Buffer.from("cccc"));
+    await untilStored(first);
+    await untilStored(second);
+
+    const all = await get<UploadListResponse>(`/v1/uploads?clientId=${client.id}`);
+    expect(all.body.items.map((item) => item.id)).toEqual([second, first]);
+    const notes = await get<UploadListResponse>(
+      `/v1/uploads?clientId=${client.id}&kind=VOICE_NOTE`,
+    );
+    expect(notes.body.items.map((item) => item.id)).toEqual([first]);
+    expect(notes.body.items[0]).toMatchObject({ createdBy: { id: userId }, bytes: 4 });
+
+    const archived = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${first}/archive?clientId=${client.id}`,
+      headers: browserHeaders(cookie),
+    });
+    expect(archived.statusCode).toBe(200);
+    expect(archived.json<UploadDto>().archivedAt).not.toBeNull();
+    expect(
+      (await get<UploadListResponse>(`/v1/uploads?clientId=${client.id}`)).body.items.map(
+        (item) => item.id,
+      ),
+    ).toEqual([second]);
+    expect(
+      (await get<UploadListResponse>(`/v1/uploads?clientId=${client.id}&includeArchived=true`)).body
+        .items,
+    ).toHaveLength(2);
+  });
+
+  it("keeps the uploader's note", async () => {
+    const client = await createClient();
+    const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("aaaa"));
+    const response = await t.app.inject({
+      method: "PATCH",
+      url: `/v1/uploads/${id}`,
+      headers: browserHeaders(cookie),
+      payload: { note: "  the second part is the one  " },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json<UploadDto>().note).toBe("the second part is the one");
+  });
+
+  it("asks again in a given language, once, and not while it is already queued", async () => {
+    const client = await createClient();
+    const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("aaaa"));
+    await untilStored(id);
+    await uploadTranscribeProcessor(job(id), t.deps);
+    await obliterateQueues(t.deps);
+
+    const again = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${id}/transcribe`,
+      headers: browserHeaders(cookie),
+      payload: { language: "ar" },
+    });
+    expect(again.statusCode, again.body).toBe(202);
+    expect(again.json<UploadDto>().transcript).toMatchObject({ status: "QUEUED", language: "ar" });
+    expect(await queuedJobs(t.deps, "media")).toHaveLength(1);
+
+    const twice = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${id}/transcribe`,
+      headers: browserHeaders(cookie),
+      payload: { language: "en" },
+    });
+    expect(twice.statusCode).toBe(409);
+    const bad = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${id}/transcribe`,
+      headers: browserHeaders(cookie),
+      payload: { language: "Arabic" },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+});
+
+/* ── the job ── */
+
+describe("upload.transcribe", () => {
+  async function storedVoiceNote() {
+    const client = await createClient();
+    const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("aaaa"));
+    await untilStored(id);
+    return id;
+  }
+
+  function withProvider(provider: TranscriptionProvider) {
+    return { ...t.deps, transcription: provider };
+  }
+
+  it("skips an upload that is not stored or not spoken", async () => {
+    const client = await createClient();
+    const created = await start({ clientId: client.id, length: 4 });
+    const id = idOf(created.headers.location);
+    expect(await uploadTranscribeProcessor(job(id), t.deps)).toEqual({ skipped: "not stored yet" });
+    expect(await uploadTranscribeProcessor(job("no-such-upload"), t.deps)).toEqual({
+      skipped: "not stored yet",
+    });
+  });
+
+  it("shows a failure the team can read, and does not retry one that cannot work", async () => {
+    const id = await storedVoiceNote();
+    const refusing: TranscriptionProvider = {
+      name: "openai",
+      transcribe: () =>
+        Promise.reject(
+          new TranscriptionError("The transcription service answered 401", { retryable: false }),
+        ),
+    };
+    await expect(uploadTranscribeProcessor(job(id), withProvider(refusing))).rejects.toBeInstanceOf(
+      UnrecoverableError,
+    );
+    const failed = await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } });
+    expect(failed).toMatchObject({
+      status: "FAILED",
+      error: "The transcription service answered 401",
+      provider: "openai",
+    });
+  });
+
+  it("goes back to waiting while BullMQ retries, and fails for good on the last attempt", async () => {
+    const id = await storedVoiceNote();
+    const busy: TranscriptionProvider = {
+      name: "openai",
+      transcribe: () =>
+        Promise.reject(
+          new TranscriptionError("The transcription service answered 503", { retryable: true }),
+        ),
+    };
+    await expect(uploadTranscribeProcessor(job(id, 0), withProvider(busy))).rejects.toBeInstanceOf(
+      TranscriptionError,
+    );
+    expect((await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } })).status).toBe(
+      "QUEUED",
+    );
+    await expect(uploadTranscribeProcessor(job(id, 2), withProvider(busy))).rejects.toBeInstanceOf(
+      UnrecoverableError,
+    );
+    expect((await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } })).status).toBe(
+      "FAILED",
+    );
+  });
+
+  it("passes the asked-for language through and keeps what the provider returns", async () => {
+    const id = await storedVoiceNote();
+    await testDb().transcript.update({ where: { uploadId: id }, data: { language: "ar" } });
+    const seen: (string | null)[] = [];
+    const spy: TranscriptionProvider = {
+      name: "mock",
+      transcribe: (request) => {
+        seen.push(request.language);
+        return new MockTranscription().transcribe(request);
+      },
+    };
+    await uploadTranscribeProcessor(job(id), withProvider(spy));
+    expect(seen).toEqual(["ar"]);
+  });
+});

@@ -632,3 +632,32 @@ describe("configuredIntegrations", () => {
     });
   });
 });
+
+describe("uploads and transcription settings", () => {
+  it("default to a 5 GB cap and the mock transcriber, which needs no account", () => {
+    const config = loadConfig({ NODE_ENV: "test" });
+    expect(config).toMatchObject({
+      UPLOAD_MAX_BYTES: 5 * 1024 ** 3,
+      TRANSCRIPTION_PROVIDER: "mock",
+      TRANSCRIPTION_MODEL: "whisper-1",
+    });
+    expect(config.UPLOAD_STAGING_DIR).toBeUndefined();
+  });
+
+  it("need a URL and a key before an OpenAI-compatible transcriber can be chosen", () => {
+    expect(() => loadConfig({ NODE_ENV: "test", TRANSCRIPTION_PROVIDER: "openai" })).toThrow(
+      /TRANSCRIPTION_PROVIDER=openai requires TRANSCRIPTION_API_URL and TRANSCRIPTION_API_KEY/,
+    );
+    const config = loadConfig({
+      NODE_ENV: "test",
+      TRANSCRIPTION_PROVIDER: "openai",
+      TRANSCRIPTION_API_URL: "https://stt.example/v1/",
+      TRANSCRIPTION_API_KEY: "not-a-real-key",
+      UPLOAD_MAX_BYTES: "1000000",
+    });
+    expect(config).toMatchObject({
+      TRANSCRIPTION_API_URL: "https://stt.example/v1",
+      UPLOAD_MAX_BYTES: 1_000_000,
+    });
+  });
+});

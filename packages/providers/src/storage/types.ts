@@ -16,6 +16,11 @@ export interface Storage {
   readonly driver: StorageDriver;
   /** Writes (or overwrites) the object and returns its public URL. */
   put(key: string, body: Uint8Array, contentType: string): Promise<{ url: string }>;
+  /**
+   * Streams the file at  into the object without reading it into memory, and returns its
+   * public URL. For uploads, which can be gigabytes.
+   */
+  putFile(key: string, filePath: string, contentType: string): Promise<{ url: string }>;
   /** The object, or null when there is none under `key`. */
   get(key: string): Promise<StoredObject | null>;
   /** The URL the object is (or will be) served at; pure string work, no I/O. */
