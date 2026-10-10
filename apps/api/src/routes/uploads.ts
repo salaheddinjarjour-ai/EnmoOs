@@ -1,4 +1,253 @@
+import { mkdir } from "node:fs/promises";
+import type { IncomingMessage } from "node:http";
+import path from "node:path";
+import {
+  IdParams,
+  TranscribeUploadBody,
+  TranscriptDto,
+  UPLOAD_TUS_PATH,
+  UploadDetailQuery,
+  UploadDto,
+  UploadListQuery,
+  UploadListResponse,
+  UploadNoteBody,
+} from "@enmo/shared";
+import { FileStore } from "@tus/file-store";
+import { EVENTS, Server as TusServer } from "@tus/server";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { notFound } from "../lib/errors";
+import { requireCap } from "../plugins/rbac";
+import type { ServiceUser } from "../services/actor";
+import {
+  archiveUpload,
+  cancelTusUpload,
+  createTusUpload,
+  failAbandonedUploads,
+  finalizeTusUpload,
+  getTranscript,
+  getUpload,
+  listUploads,
+  requestTranscription,
+  requireOwnTusUpload,
+  UPLOAD_ABANDONED_AFTER_MS,
+  updateUploadNote,
+  uploadStagingDir,
+} from "../services/uploads";
 import type { RouteModule } from "../types";
+import { serviceUserOf } from "./context";
 
-/* Phase 2 stub (docs/PHASE_2_PLAN.md): Uploads, voice notes and transcripts (unit B). Registered by Step A; its unit fills it in. */
-export const uploadsRoutes: RouteModule = () => {};
+/*
+ * Uploads, voice notes and transcripts (Phase 2, unit B):
+ *   POST   /uploads/tus         uploads.write  tus: start a resumable upload. The client, kind, file
+ *                                              name and type travel in Upload-Metadata; the row
+ *                                              exists (UPLOADING) from here on.
+ *   HEAD|PATCH|DELETE
+ *          /uploads/tus/:id     uploads.write  tus: where it stopped, send the next bytes, cancel.
+ *                                              Only the user who started an upload may touch it.
+ *   GET    /uploads             uploads.read   newest first; ?clientId&campaignId&kind&status
+ *                                              &includeArchived&limit
+ *   GET    /uploads/:id         uploads.read   ?clientId: an id from another client is a 404
+ *   GET    /uploads/:id/transcript             text, language and timed segments
+ *   PATCH  /uploads/:id         uploads.write  the uploader's note
+ *   POST   /uploads/:id/archive uploads.write  hide it from lists
+ *   POST   /uploads/:id/transcribe             202: ask again, optionally in a given language
+ *
+ * The tus server (@tus/server) writes each chunk straight from the request into a staging file
+ * (@tus/file-store), so a body is never held in memory; when the last byte lands the file is
+ * streamed into Storage (local disk or R2) in the background and the row becomes READY.
+ */
+
+/** Database ids are cuids; anything else can't be an upload and never reaches the tus server. */
+const UPLOAD_ID = /^[A-Za-z0-9]{10,64}$/;
+
+type NodeRequestLike = { runtime?: { node?: { req?: IncomingMessage } } };
+
+export const uploadsRoutes: RouteModule = async (app) => {
+  const { deps } = app;
+
+  /* ── tus ── */
+
+  const staging = uploadStagingDir(deps.config);
+  await mkdir(staging, { recursive: true });
+  const datastore = new FileStore({
+    directory: staging,
+    expirationPeriodInMilliseconds: UPLOAD_ABANDONED_AFTER_MS,
+  });
+  /** Who made each in-flight tus request: the naming function runs inside the tus server. */
+  const callers = new WeakMap<IncomingMessage, ServiceUser>();
+
+  const tus = new TusServer({
+    path: UPLOAD_TUS_PATH,
+    datastore,
+    maxSize: deps.config.UPLOAD_MAX_BYTES,
+    relativeLocation: true,
+    allowedOrigins: [...deps.config.APP_ORIGINS],
+    allowedCredentials: true,
+    // The upload's id is its row's id, made (and checked) before the first byte is accepted.
+    namingFunction: (req, metadata) => {
+      const raw = (req as unknown as NodeRequestLike).runtime?.node?.req;
+      const user = raw ? callers.get(raw) : undefined;
+      if (!user) throw notFound("Upload");
+      return createTusUpload(deps, user, {
+        metadata,
+        uploadLength: req.headers.get("upload-length"),
+      });
+    },
+  });
+
+  // Moving a finished file into Storage can take a while (gigabytes to R2), so the last PATCH is
+  // answered first. app.close() waits for what is still moving.
+  const finishing = new Set<Promise<void>>();
+  const track = (task: Promise<void>) => {
+    const tracked = task.finally(() => finishing.delete(tracked));
+    finishing.add(tracked);
+  };
+  tus.on(EVENTS.POST_FINISH, (_req, _res, upload) => {
+    track(
+      finalizeTusUpload(
+        deps,
+        upload.id,
+        upload.size ?? upload.offset,
+        path.join(staging, upload.id),
+        () => datastore.remove(upload.id),
+      ),
+    );
+  });
+  tus.on(EVENTS.POST_TERMINATE, (_req, _res, id) => {
+    track(cancelTusUpload(deps, id));
+  });
+  // An upload nobody finishes would sit in staging for ever: forget it after a few days, hourly.
+  const sweep = async () => {
+    await tus.cleanUpExpiredUploads();
+    await failAbandonedUploads(
+      deps,
+      new Date(deps.clock.now().getTime() - UPLOAD_ABANDONED_AFTER_MS),
+    );
+  };
+  const sweepAndLog = () =>
+    track(sweep().catch((error: unknown) => app.log.warn({ err: error }, "upload sweep failed")));
+  sweepAndLog();
+  const sweeper = setInterval(sweepAndLog, 60 * 60 * 1000);
+  sweeper.unref();
+  app.addHook("onClose", async () => {
+    clearInterval(sweeper);
+    await Promise.allSettled([...finishing]);
+  });
+
+  // The chunks are read by the tus server itself, off the raw request: Fastify must not touch them.
+  app.addContentTypeParser("application/offset+octet-stream", (_request, _payload, done) => {
+    done(null);
+  });
+
+  async function handleTus(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    const user = serviceUserOf(request);
+    const { id } = request.params as { id?: string };
+    if (id !== undefined) {
+      if (!UPLOAD_ID.test(id)) throw notFound("Upload");
+      await requireOwnTusUpload(deps, user, id);
+    }
+    callers.set(request.raw, user);
+    // What the hooks already decided (security headers, a refreshed session cookie) rides along.
+    for (const [name, value] of Object.entries(reply.getHeaders())) {
+      if (value !== undefined) reply.raw.setHeader(name, value);
+    }
+    void reply.hijack();
+    try {
+      await tus.handle(request.raw, reply.raw);
+    } catch (error) {
+      request.log.error({ err: error }, "tus request failed");
+      if (!reply.raw.headersSent) reply.raw.statusCode = 500;
+      reply.raw.end();
+    }
+  }
+
+  const tusAccess = { onRequest: requireCap("uploads.write"), config: { rawUploadBody: true } };
+  app.route({ method: "POST", url: "/uploads/tus", ...tusAccess, handler: handleTus });
+  app.route({
+    method: ["HEAD", "PATCH", "DELETE"],
+    url: "/uploads/tus/:id",
+    ...tusAccess,
+    handler: handleTus,
+  });
+
+  /* ── the Footage shelf and transcripts ── */
+
+  app.get(
+    "/uploads",
+    {
+      onRequest: requireCap("uploads.read"),
+      schema: { querystring: UploadListQuery, response: { 200: UploadListResponse } },
+    },
+    (request) => listUploads(deps, request.query),
+  );
+
+  app.get(
+    "/uploads/:id",
+    {
+      onRequest: requireCap("uploads.read"),
+      schema: { params: IdParams, querystring: UploadDetailQuery, response: { 200: UploadDto } },
+    },
+    (request) => getUpload(deps, request.params.id, request.query.clientId),
+  );
+
+  app.get(
+    "/uploads/:id/transcript",
+    {
+      onRequest: requireCap("uploads.read"),
+      schema: {
+        params: IdParams,
+        querystring: UploadDetailQuery,
+        response: { 200: TranscriptDto },
+      },
+    },
+    (request) => getTranscript(deps, request.params.id, request.query.clientId),
+  );
+
+  app.patch(
+    "/uploads/:id",
+    {
+      onRequest: requireCap("uploads.write"),
+      schema: {
+        params: IdParams,
+        querystring: UploadDetailQuery,
+        body: UploadNoteBody,
+        response: { 200: UploadDto },
+      },
+    },
+    (request) =>
+      updateUploadNote(deps, request.params.id, request.body.note, request.query.clientId),
+  );
+
+  app.post(
+    "/uploads/:id/archive",
+    {
+      onRequest: requireCap("uploads.write"),
+      schema: { params: IdParams, querystring: UploadDetailQuery, response: { 200: UploadDto } },
+    },
+    (request) => archiveUpload(deps, request.params.id, request.query.clientId),
+  );
+
+  app.post(
+    "/uploads/:id/transcribe",
+    {
+      onRequest: requireCap("uploads.write"),
+      // The language is optional, so the whole body may be too (a POST without one reads as null).
+      schema: {
+        params: IdParams,
+        querystring: UploadDetailQuery,
+        body: TranscribeUploadBody.nullish(),
+        response: { 202: UploadDto },
+      },
+    },
+    async (request, reply) => {
+      const upload = await requestTranscription(
+        deps,
+        serviceUserOf(request),
+        request.params.id,
+        request.body ?? { language: null },
+        request.query.clientId,
+      );
+      return reply.status(202).send(upload);
+    },
+  );
+};

@@ -30,6 +30,11 @@ export interface MessageFieldProps {
   className?: string;
   /** What the field starts with; change the component's key to start over. */
   initialText?: string;
+  /**
+   * Text to add after what is already typed (a voice note's transcript). Each new `key` adds its
+   * text once; the same key again does nothing.
+   */
+  insert?: { key: string; text: string } | null;
 }
 
 export function MessageField({
@@ -46,10 +51,18 @@ export function MessageField({
   autoFocus,
   className,
   initialText = "",
+  insert = null,
 }: MessageFieldProps) {
   const id = useId();
   const [text, setText] = useState(initialText);
+  const [insertedKey, setInsertedKey] = useState<string | null>(null);
   const blank = text.trim().length === 0;
+
+  // A new insert joins the typed text (React's way of reacting to a changed prop during render).
+  if (insert && insert.key !== insertedKey) {
+    setInsertedKey(insert.key);
+    setText(text.trim() ? `${text.trimEnd()}\n\n${insert.text}` : insert.text);
+  }
 
   async function send() {
     if (blank || disabled || pending) return;

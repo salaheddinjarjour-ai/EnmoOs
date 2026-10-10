@@ -459,6 +459,54 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/public/review/matrix-missing-token/posts/${MISSING}`,
     payload: () => ({ decision: "APPROVED", reviewerName: "Matrix" }),
   },
+
+  // ── Phase 2, unit B: uploads, voice notes and transcripts ──
+  { method: "POST", route: "/v1/uploads/tus", access: "uploads.write" },
+  {
+    method: "PATCH",
+    route: "/v1/uploads/tus/:id",
+    access: "uploads.write",
+    url: `/v1/uploads/tus/${MISSING}`,
+  },
+  {
+    method: "DELETE",
+    route: "/v1/uploads/tus/:id",
+    access: "uploads.write",
+    url: `/v1/uploads/tus/${MISSING}`,
+  },
+  { method: "GET", route: "/v1/uploads", access: "uploads.read" },
+  {
+    method: "GET",
+    route: "/v1/uploads/:id",
+    access: "uploads.read",
+    url: `/v1/uploads/${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/uploads/:id/transcript",
+    access: "uploads.read",
+    url: `/v1/uploads/${MISSING}/transcript`,
+  },
+  {
+    method: "PATCH",
+    route: "/v1/uploads/:id",
+    access: "uploads.write",
+    url: `/v1/uploads/${MISSING}`,
+    payload: () => ({ note: "the second take is the good one" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/uploads/:id/archive",
+    access: "uploads.write",
+    url: `/v1/uploads/${MISSING}/archive`,
+  },
+  {
+    method: "POST",
+    route: "/v1/uploads/:id/transcribe",
+    access: "uploads.write",
+    url: `/v1/uploads/${MISSING}/transcribe`,
+    payload: () => ({ language: "ar" }),
+  },
 ];
 
 /*

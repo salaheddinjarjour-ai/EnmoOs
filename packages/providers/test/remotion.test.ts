@@ -478,6 +478,7 @@ describe("RemotionAssembler failures", () => {
       driver: "r2",
       get: (key) => storage.get(key),
       put: () => Promise.reject(new Error("R2 said 503")),
+      putFile: (key, filePath, type) => storage.putFile(key, filePath, type),
       publicUrl: (key) => storage.publicUrl(key),
       delete: (key) => storage.delete(key),
       exists: (key) => storage.exists(key),
