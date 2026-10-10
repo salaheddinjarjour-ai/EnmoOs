@@ -417,6 +417,9 @@ const ROUTES: readonly RouteCase[] = [
     access: "shareLinks.manage",
     url: `/v1/share-links/${MISSING}/revoke`,
   },
+
+  // ── Phase 2, unit I: provider usage ──
+  { method: "GET", route: "/v1/provider-usage", access: "budget.read" },
 ];
 
 /*
