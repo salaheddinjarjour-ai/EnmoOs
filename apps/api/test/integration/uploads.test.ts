@@ -18,7 +18,13 @@ import { UnrecoverableError } from "bullmq";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { uploadTranscribeProcessor } from "../../src/jobs/processors/upload-transcribe";
 import type { QueuedJob } from "../../src/jobs/types";
-import { cancelTusUpload, failAbandonedUploads } from "../../src/services/uploads";
+import {
+  cancelTusUpload,
+  failAbandonedUploads,
+  UPLOAD_CREATE_RATE_LIMIT,
+  UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER,
+  UPLOAD_MAX_IN_FLIGHT_PER_USER,
+} from "../../src/services/uploads";
 import { browserHeaders, buildTestApp, TEST_ORIGIN, type TestApp } from "../helpers/app";
 import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
@@ -326,6 +332,85 @@ describe("refusals", () => {
       payload: Buffer.from("data"),
     });
     expect(response.statusCode).toBe(415);
+  });
+});
+
+describe("how much one person may have in flight", () => {
+  it("allows a number of unfinished uploads, then says so, and frees a place when one is cancelled", async () => {
+    const client = await createClient();
+    const ids: string[] = [];
+    for (let i = 0; i < UPLOAD_MAX_IN_FLIGHT_PER_USER; i++) {
+      const created = await start({ clientId: client.id, length: 8 });
+      expect(created.statusCode, created.body).toBe(201);
+      ids.push(idOf(created.headers.location));
+    }
+    const refused = await start({ clientId: client.id, length: 8 });
+    expect(refused.statusCode).toBe(429);
+    expect(refused.body).toMatch(
+      new RegExp(`${UPLOAD_MAX_IN_FLIGHT_PER_USER} uploads in progress`),
+    );
+    expect(await testDb().upload.count()).toBe(UPLOAD_MAX_IN_FLIGHT_PER_USER);
+
+    // Someone else is not held back by it.
+    const other = await sessionCookieFor(await createUser({ role: "EDITOR" }));
+    expect((await start({ clientId: client.id, length: 8, cookie: other })).statusCode).toBe(201);
+
+    const cancelled = await t.app.inject({
+      method: "DELETE",
+      url: `/v1/uploads/tus/${ids[0]}`,
+      headers: tusHeaders(cookie),
+    });
+    expect(cancelled.statusCode).toBe(204);
+    for (let i = 0; i < 100; i++) {
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id: ids[0]! } });
+      if (row.status === "FAILED") break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect((await start({ clientId: client.id, length: 8 })).statusCode).toBe(201);
+  });
+
+  it("allows a total of declared bytes, counting only uploads still arriving", async () => {
+    const client = await createClient();
+    const seed = (bytes: number, status: "UPLOADING" | "READY") =>
+      testDb().upload.create({
+        data: {
+          clientId: client.id,
+          kind: "FOOTAGE",
+          fileName: "raw.mp4",
+          mimeType: "video/mp4",
+          bytes: BigInt(bytes),
+          status,
+          createdById: userId,
+        },
+      });
+    // Stored footage doesn't count; the unfinished ones add up to 1 MB under the limit.
+    await seed(UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER, "READY");
+    await seed(UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER - 21 * MB, "UPLOADING");
+
+    const tooMuch = await start({ clientId: client.id, length: 22 * MB });
+    expect(tooMuch.statusCode).toBe(429);
+    expect(tooMuch.body).toMatch(/GB already/);
+    const fits = await start({ clientId: client.id, length: 20 * MB });
+    expect(fits.statusCode, fits.body).toBe(201);
+    // Now the unfinished ones are 1 MB under the limit again: a 2 MB one doesn't fit.
+    expect((await start({ clientId: client.id, length: 2 * MB })).statusCode).toBe(429);
+  });
+
+  it("limits how fast uploads can be started, whether or not they could be created", async () => {
+    let last = 0;
+    let first429 = -1;
+    for (let i = 0; i < UPLOAD_CREATE_RATE_LIMIT.max + 1; i++) {
+      // An unknown client: refused after the rate limit has counted it, so nothing is created.
+      const response = await start({ clientId: "no-such-client", length: 4 });
+      last = response.statusCode;
+      if (last === 429 && first429 === -1) {
+        first429 = i;
+        expect(Number(response.headers["retry-after"])).toBeGreaterThan(0);
+      }
+    }
+    expect(first429).toBe(UPLOAD_CREATE_RATE_LIMIT.max);
+    expect(last).toBe(429);
+    expect(await testDb().upload.count()).toBe(0);
   });
 });
 

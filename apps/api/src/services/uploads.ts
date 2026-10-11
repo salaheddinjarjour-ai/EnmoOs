@@ -18,6 +18,7 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Deps } from "../deps";
 import { JOB, jobIds } from "../jobs/queues";
+import { MINUTE_MS } from "../lib/clock";
 import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
@@ -235,6 +236,45 @@ export function displayFileName(raw: string): string {
   return (clean || "upload").slice(0, 255);
 }
 
+/*
+ * How much one person may have going at once. Staged bytes sit on this machine's disk until they are
+ * moved into Storage (or for up to three days if the upload is abandoned), so without a limit one
+ * account could fill the disk for everybody. It's a guard against runaway use, not a precise
+ * quota: two requests in the same instant can both pass it.
+ */
+/** Uploads one person may have unfinished (UPLOADING) at the same time. */
+export const UPLOAD_MAX_IN_FLIGHT_PER_USER = 20;
+/** The total size, as declared, of one person's unfinished uploads: four of the largest files. */
+export const UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER = 20 * 1024 * 1024 * 1024;
+/** How fast one person may start uploads: the same rule counts the ones that are then refused. */
+export const UPLOAD_CREATE_RATE_LIMIT = { max: 60, timeWindowMs: MINUTE_MS } as const;
+
+function gigabytes(bytes: number): string {
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
+async function requireRoomForUpload(deps: Deps, user: ServiceUser, length: number): Promise<void> {
+  const inFlight = await deps.prisma.upload.aggregate({
+    where: { createdById: user.id, status: "UPLOADING" },
+    _count: { _all: true },
+    _sum: { bytes: true },
+  });
+  const count = inFlight._count._all;
+  const bytes = Number(inFlight._sum.bytes ?? 0n);
+  if (count >= UPLOAD_MAX_IN_FLIGHT_PER_USER) {
+    throw tusRefusal(
+      429,
+      `You already have ${count} uploads in progress. Let some finish, or cancel them, before starting another.`,
+    );
+  }
+  if (bytes + length > UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER) {
+    throw tusRefusal(
+      429,
+      `Your uploads in progress add up to ${gigabytes(bytes)} already (the most is ${gigabytes(UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER)}). Let some finish, or cancel them, before starting a larger one.`,
+    );
+  }
+}
+
 export interface TusCreateRequest {
   /** The decoded Upload-Metadata header. */
   metadata: Record<string, string | null> | undefined;
@@ -286,6 +326,8 @@ export async function createTusUpload(
     });
     if (!campaign) throw tusRefusal(404, "Campaign not found for this client");
   }
+
+  await requireRoomForUpload(deps, user, length);
 
   const row = await deps.prisma.upload.create({
     data: {
