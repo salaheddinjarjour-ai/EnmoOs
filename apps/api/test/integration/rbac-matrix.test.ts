@@ -640,6 +640,35 @@ const ROUTES: readonly RouteCase[] = [
     access: "clientProfile.write",
     url: `/v1/clients/${MISSING}/brand-kit/${MISSING}/dismiss`,
   },
+
+  // ── Phase 2, unit C: the Brainstorm notebook ──
+  { method: "GET", route: "/v1/brainstorm", access: "brainstorm.read" },
+  {
+    method: "POST",
+    route: "/v1/brainstorm",
+    access: "brainstorm.write",
+    payload: () => ({ clientId: MISSING, kind: "NOTE", text: "A starting idea" }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/brainstorm/:id",
+    access: "brainstorm.write",
+    url: `/v1/brainstorm/${MISSING}`,
+    payload: () => ({ pinned: true }),
+  },
+  {
+    method: "GET",
+    route: "/v1/brainstorm/:id/comments",
+    access: "brainstorm.read",
+    url: `/v1/brainstorm/${MISSING}/comments`,
+  },
+  {
+    method: "POST",
+    route: "/v1/brainstorm/:id/comments",
+    access: "brainstorm.write",
+    url: `/v1/brainstorm/${MISSING}/comments`,
+    payload: () => ({ text: "Love this one" }),
+  },
 ];
 
 /*
