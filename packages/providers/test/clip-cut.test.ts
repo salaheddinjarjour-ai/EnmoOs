@@ -1,0 +1,479 @@
+import { execFile, spawn as nodeSpawn } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { PassThrough } from "node:stream";
+import { promisify } from "node:util";
+import sharp from "sharp";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  CLIP_FPS,
+  defaultVisualStyle,
+  type CaptionWord,
+  type VisualStyleTokens,
+} from "@enmo/shared";
+import {
+  CAPTION_PAGE_WORDS,
+  FfmpegClipCutter,
+  LocalStorage,
+  NO_CLIP_ENGINE_MESSAGE,
+  NoClipCutter,
+  VideoAssemblyError,
+  buildCaptionTrack,
+  captionHighlight,
+  captionPages,
+  clipFilter,
+  createClipCutter,
+  planClipCut,
+  videoPosterKey,
+  type ClipCutRequest,
+  type SpawnFunction,
+} from "../src";
+import { OUTPUT_POSTER, OUTPUT_VIDEO } from "../src/video/ffmpeg-args";
+
+/*
+ * Cutting a captioned 9:16 short out of a recording (Phase 2, unit G): the ffmpeg arguments and the
+ * caption file pinned without the binary, the cutter driven by a fake spawn, and, only where
+ * FFMPEG_PATH names a real ffmpeg, a real cut measured frame by frame.
+ */
+
+const STYLE = defaultVisualStyle();
+const FONTS = STYLE.typography;
+const PALETTE: VisualStyleTokens["palette"] = { ...STYLE.palette, primary: "#D2691E" };
+
+/** Words 400 ms each, back to back from `startMs`. */
+function words(texts: string, startMs = 0, step = 400): CaptionWord[] {
+  return texts.split(" ").map((text, i) => ({
+    text,
+    startMs: startMs + i * step,
+    endMs: startMs + (i + 1) * step,
+  }));
+}
+
+function request(overrides: Partial<ClipCutRequest> = {}): ClipCutRequest {
+  return {
+    sourceKey: "clients/c1/uploads/u1.mp4",
+    startMs: 12_345,
+    endMs: 24_678,
+    words: words("Welcome to the shop, today we are showing the new collection."),
+    language: "en",
+    fonts: FONTS,
+    palette: PALETTE,
+    outKey: "clients/c1/clips/k1-1.mp4",
+    ...overrides,
+  };
+}
+
+/** Each Dialogue event as [start, end, text with the override tags and the direction mark removed]. */
+function events(ass: string): { start: string; end: string; raw: string; text: string }[] {
+  return ass
+    .split("\n")
+    .filter((line) => line.startsWith("Dialogue:"))
+    .map((line) => {
+      const [, start, end, , , , , , , ...rest] = line.slice("Dialogue: ".length).split(",");
+      const raw = rest.join(",");
+      return {
+        start: start!,
+        end: end!,
+        raw,
+        text: raw.replace(/\{[^}]*\}/g, "").replace("\u200F", ""),
+      };
+    });
+}
+
+describe("planClipCut", () => {
+  it("seeks to the start before opening the source and keeps whole frames of the chosen length", () => {
+    const plan = planClipCut(request(), "/data/u1.mp4");
+    const { args } = plan;
+    expect(args.indexOf("-ss")).toBeLessThan(args.indexOf("-i"));
+    expect(args[args.indexOf("-ss") + 1]).toBe("12.345");
+    expect(args[args.indexOf("-i") + 1]).toBe("/data/u1.mp4");
+    // 12.333 s of footage is 370 frames at 30 fps, 12.3333 s: within one frame of what was asked.
+    expect(plan.frames).toBe(370);
+    expect(args[args.indexOf("-frames:v") + 1]).toBe("370");
+    expect(Math.abs(plan.durationSec - 12.333)).toBeLessThan(1 / CLIP_FPS);
+    expect(args[args.indexOf("-t") + 1]).toBe("12.333");
+    expect(args.at(-1)).toBe(OUTPUT_VIDEO);
+    expect(args).toEqual(expect.arrayContaining(["-map", "0:v:0", "-map", "0:a:0?"]));
+  });
+
+  it("reframes to 9:16 by covering and cropping the middle, then burns the captions in", () => {
+    const filter = clipFilter();
+    expect(filter.split(",")).toEqual([
+      "scale=1080:1920:force_original_aspect_ratio=increase",
+      "crop=1080:1920",
+      "setsar=1",
+      "fps=30",
+      "format=yuv420p",
+      "ass=captions.ass:fontsdir=.",
+    ]);
+    const plan = planClipCut(request(), "/data/u1.mp4");
+    expect(plan.args[plan.args.indexOf("-vf") + 1]).toBe(filter);
+    // The poster is the clip's own frame a second in, as a PNG ffmpeg writes.
+    expect(plan.posterArgs).toEqual(expect.arrayContaining(["-ss", "1.000", OUTPUT_VIDEO]));
+    expect(plan.posterArgs.at(-1)).toBe(OUTPUT_POSTER);
+  });
+
+  it("refuses a range with no length", () => {
+    expect(() => planClipCut(request({ startMs: 5_000, endMs: 5_000 }), "x")).toThrow(
+      VideoAssemblyError,
+    );
+    expect(() => planClipCut(request({ startMs: -1, endMs: 5_000 }), "x")).toThrow(/needs a start/);
+  });
+
+  it("picks Tajawal for Arabic words and the client's body font otherwise", () => {
+    expect(planClipCut(request(), "x").font).toBe(FONTS.body);
+    expect(
+      planClipCut(request({ words: words("مرحبا بكم في متجرنا"), language: "ar" }), "x").font,
+    ).toBe("TAJAWAL");
+  });
+});
+
+describe("captions", () => {
+  it("pages words by count, length, pause and sentence end, never splitting or reordering a word", () => {
+    const input = [
+      ...words("one two three four five"),
+      ...words("six. seven", 3_000),
+      ...words("after a long pause", 8_000),
+      ...words("incomprehensibilities extraordinarily", 12_000),
+    ];
+    const pages = captionPages(input).map((page) => page.words.map((word) => word.text));
+    expect(pages).toEqual([
+      ["one", "two", "three", "four"],
+      ["five"], // the pause before "six." starts a page
+      ["six."],
+      ["seven"], // a sentence ended on "six."
+      ["after", "a", "long", "pause"],
+      ["incomprehensibilities"],
+      ["extraordinarily"],
+    ]);
+    expect(pages.flat()).toEqual(input.map((word) => word.text));
+    for (const page of captionPages(input)) {
+      expect(page.words.length).toBeLessThanOrEqual(CAPTION_PAGE_WORDS);
+    }
+  });
+
+  it("shows exactly the transcript's words, one event per word, the spoken one lit", () => {
+    const spoken = words("Welcome to the shop, today we are showing");
+    const track = buildCaptionTrack({
+      words: spoken,
+      language: "en",
+      font: "INTER",
+      palette: PALETTE,
+    });
+    const lines = events(track.ass);
+    expect(lines).toHaveLength(spoken.length);
+    // Each event shows its page; reading the lit word of each event in order gives the transcript.
+    const lit = track.ass
+      .split("\n")
+      .filter((line) => line.startsWith("Dialogue:"))
+      .map((line) => /\{\\1c&H[0-9A-F]{6}&\}([^{]+)\{\\r\}/.exec(line)![1]);
+    expect(lit).toEqual(spoken.map((word) => word.text));
+    // The page's words, in order, are the transcript's.
+    expect(lines.slice(0, 4).map((line) => line.text)).toEqual(
+      Array(4).fill("Welcome to the shop,"),
+    );
+    // 10 ms resolution: the first word starts at 0.00 and runs to the next word's start.
+    expect(lines[0]).toMatchObject({ start: "0:00:00.00", end: "0:00:00.40" });
+    expect(lines[3]).toMatchObject({ start: "0:00:01.20", end: "0:00:01.60" });
+    expect(track.ass).toContain("PlayResX: 1080");
+    expect(track.ass).toContain("PlayResY: 1920");
+    expect(track.rtl).toBe(false);
+  });
+
+  it("lights the word in the brand's colour as BGR, and falls back when the brand is pale", () => {
+    expect(captionHighlight(PALETTE)).toBe("#D2691E");
+    expect(captionHighlight({ ...PALETTE, primary: "#F5F5F4", accent: "#FAFAFA" })).toBe("#FFD84A");
+    const track = buildCaptionTrack({
+      words: words("a b"),
+      language: "en",
+      font: "INTER",
+      palette: PALETTE,
+    });
+    expect(track.ass).toContain("{\\1c&H1E69D2&}a{\\r}");
+  });
+
+  it("runs Arabic right to left: direction found per line, a mark in front, the words whole", () => {
+    const spoken = words("مرحبا بكم في متجرنا اليوم");
+    const track = buildCaptionTrack({
+      words: spoken,
+      language: "ar",
+      font: "TAJAWAL",
+      palette: PALETTE,
+    });
+    expect(track.rtl).toBe(true);
+    // libass reads Encoding -1 as "work out each line's direction"; 0 or 1 force left to right.
+    expect(track.ass).toMatch(/^Style: Caption,Tajawal,\d+,.*,-1$/m);
+    const lines = events(track.ass);
+    expect(lines.every((line) => line.raw.startsWith("\u200F"))).toBe(true);
+    expect(lines.slice(0, 4).map((line) => line.text)).toEqual(
+      Array(4).fill("مرحبا بكم في متجرنا"),
+    );
+    expect(lines[4]!.text).toBe("اليوم");
+    // Nothing spaces or splits letters, which would stop them joining.
+    expect(track.ass).toMatch(/,0,0,1,6,2,2,/);
+    expect(track.ass).not.toMatch(/\\fsp|\\k\d/);
+  });
+
+  it("makes a clip RTL when it opens on Arabic even if the transcript's language is missing, and keeps a Latin word in an Arabic clip right to left", () => {
+    const mixed = words("هنا نستخدم iPhone كل يوم");
+    expect(
+      buildCaptionTrack({ words: mixed, language: null, font: "TAJAWAL", palette: PALETTE }).rtl,
+    ).toBe(true);
+    expect(
+      buildCaptionTrack({
+        words: words("We use هنا"),
+        language: "en",
+        font: "TAJAWAL",
+        palette: PALETTE,
+      }).rtl,
+    ).toBe(false);
+  });
+
+  it("cannot be turned into an override tag by the words themselves", () => {
+    const track = buildCaptionTrack({
+      words: words("{\\an8}hello c:\\path"),
+      language: "en",
+      font: "INTER",
+      palette: PALETTE,
+    });
+    for (const line of events(track.ass)) expect(line.raw).not.toMatch(/\{\\an8\}/);
+    expect(track.ass).toContain("(/an8)hello");
+    expect(track.ass).toContain("c:/path");
+  });
+});
+
+/* ─── FfmpegClipCutter with a fake spawn ──────────────────────────────────────────────────────── */
+
+interface SpawnCall {
+  command: string;
+  args: string[];
+  cwd: string;
+  files: Map<string, Buffer>;
+}
+
+const FAKE_VIDEO = Buffer.from("\x00\x00\x00\x18ftypisom cut by the fake ffmpeg");
+
+function fakeSpawn(outcome: (call: SpawnCall) => { code?: number; stderr?: string } = () => ({})) {
+  const calls: SpawnCall[] = [];
+  const spawn = ((command: string, args: string[], options: { cwd: string }) => {
+    const child = new EventEmitter() as EventEmitter & { stderr: PassThrough };
+    child.stderr = new PassThrough();
+    const files = new Map(
+      readdirSync(options.cwd).map((name) => [name, readFileSync(path.join(options.cwd, name))]),
+    );
+    const call: SpawnCall = { command, args, cwd: options.cwd, files };
+    calls.push(call);
+    setImmediate(() => {
+      const result = outcome(call);
+      const code = result.code ?? 0;
+      void (async () => {
+        if (code === 0) {
+          const output = args.at(-1)!;
+          const bytes =
+            output === OUTPUT_POSTER
+              ? await sharp({
+                  create: { width: 1080, height: 1920, channels: 3, background: "#C87828" },
+                })
+                  .png()
+                  .toBuffer()
+              : FAKE_VIDEO;
+          writeFileSync(path.join(options.cwd, output), bytes);
+        }
+        child.stderr.end(result.stderr ?? "");
+        setImmediate(() => child.emit("close", code, null));
+      })();
+    });
+    return child;
+  }) as unknown as SpawnFunction;
+  return { spawn, calls };
+}
+
+describe("FfmpegClipCutter", () => {
+  let dir: string;
+  let scratch: string;
+  let storage: LocalStorage;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "enmo-clip-test-"));
+    scratch = path.join(dir, "scratch");
+    await mkdir(scratch);
+    storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/files" });
+    await storage.put("clients/c1/uploads/u1.mp4", Buffer.from("the recording"), "video/mp4");
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const cutter = (spawn: SpawnFunction) =>
+    new FfmpegClipCutter({ ffmpegPath: "/opt/ffmpeg/bin/ffmpeg", storage, spawn, tmpDir: scratch });
+
+  it("opens the recording in place on local disk, burns the captions, stores the clip and its JPEG poster, and cleans up", async () => {
+    const { spawn, calls } = fakeSpawn();
+    const result = await cutter(spawn).cut(request());
+
+    expect(calls).toHaveLength(2);
+    const [cut, poster] = calls;
+    expect(cut!.command).toBe("/opt/ffmpeg/bin/ffmpeg");
+    // The source is read where it is: no copy of a multi-gigabyte file.
+    expect(cut!.args[cut!.args.indexOf("-i") + 1]).toBe(
+      storage.localPath("clients/c1/uploads/u1.mp4"),
+    );
+    // The captions and the font were in the scratch directory when ffmpeg started.
+    expect(cut!.files.get("captions.ass")!.toString("utf8")).toContain("Dialogue:");
+    expect(cut!.files.get("caption-font.ttf")!.length).toBeGreaterThan(10_000);
+    expect(poster!.args).toContain(OUTPUT_VIDEO);
+
+    expect(result).toMatchObject({
+      storageKey: "clients/c1/clips/k1-1.mp4",
+      url: "http://x/files/clients/c1/clips/k1-1.mp4",
+      posterKey: videoPosterKey("clients/c1/clips/k1-1.mp4"),
+      durationSec: 370 / CLIP_FPS,
+      captionWords: 11,
+    });
+    expect((await storage.get(result.storageKey))!.body).toEqual(FAKE_VIDEO);
+    const meta = await sharp((await storage.get(result.posterKey))!.body).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1080, 1920]);
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("explains an ffmpeg failure, still removes the scratch directory, and stores nothing", async () => {
+    const { spawn } = fakeSpawn(() => ({ code: 1, stderr: "Error opening filters!" }));
+    const error = await cutter(spawn)
+      .cut(request())
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(VideoAssemblyError);
+    expect((error as VideoAssemblyError).message).toMatch(
+      /exited with 1 while cutting the clip.*Error opening filters/,
+    );
+    expect((error as VideoAssemblyError).retryable).toBe(false);
+    expect(await readdir(scratch)).toEqual([]);
+    expect(await storage.exists("clients/c1/clips/k1-1.mp4")).toBe(false);
+  });
+
+  it("refuses a recording that is not in storage, and a key that is not a key", async () => {
+    const { spawn, calls } = fakeSpawn();
+    await expect(
+      cutter(spawn).cut(request({ sourceKey: "clients/c1/uploads/gone.mp4" })),
+    ).rejects.toThrow(/not in storage/);
+    await expect(cutter(spawn).cut(request({ outKey: "../escape.mp4" }))).rejects.toBeInstanceOf(
+      VideoAssemblyError,
+    );
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("without ffmpeg", () => {
+  it("says plainly that this server cannot render", async () => {
+    const created = createClipCutter({ ffmpegPath: null }, { storage: {} as LocalStorage });
+    expect(created).toBeInstanceOf(NoClipCutter);
+    expect(created.name).toBe("none");
+    const error = await new NoClipCutter().cut().catch((caught: unknown) => caught);
+    expect((error as VideoAssemblyError).message).toBe(NO_CLIP_ENGINE_MESSAGE);
+    expect((error as VideoAssemblyError).retryable).toBe(false);
+    expect(NO_CLIP_ENGINE_MESSAGE).toMatch(/ffmpeg/);
+  });
+
+  it("is ffmpeg when FFMPEG_PATH is set", () => {
+    const cutter = createClipCutter(
+      { ffmpegPath: "/usr/bin/ffmpeg" },
+      { storage: {} as LocalStorage },
+    );
+    expect(cutter.name).toBe("ffmpeg");
+  });
+});
+
+/* ─── a real ffmpeg, when there is one ────────────────────────────────────────────────────────── */
+
+const FFMPEG_PATH = process.env.FFMPEG_PATH?.trim() || null;
+
+describe("FfmpegClipCutter with a real ffmpeg", () => {
+  it.skipIf(!FFMPEG_PATH)(
+    FFMPEG_PATH
+      ? `cuts the chosen range to within a frame, 1080×1920, with ${FFMPEG_PATH}`
+      : "cuts the chosen range (skipped: FFMPEG_PATH is not set, so no ffmpeg binary to run)",
+    async () => {
+      const ffmpeg = FFMPEG_PATH!;
+      const run = promisify(execFile);
+      const dir = await mkdtemp(path.join(tmpdir(), "enmo-clip-real-"));
+      try {
+        const storage = new LocalStorage({
+          dir: path.join(dir, "files"),
+          publicBaseUrl: "http://x/files",
+        });
+        // A 16:9 recording with sound: 9 seconds of test pattern and a tone.
+        const source = path.join(dir, "source.mp4");
+        await run(ffmpeg, [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "testsrc=size=640x360:rate=25:duration=9",
+          "-f",
+          "lavfi",
+          "-i",
+          "sine=frequency=440:duration=9",
+          "-c:v",
+          "libx264",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-shortest",
+          source,
+        ]);
+        await storage.put("clients/c1/uploads/u1.mp4", readFileSync(source), "video/mp4");
+
+        const cutter = new FfmpegClipCutter({
+          ffmpegPath: ffmpeg,
+          storage,
+          spawn: nodeSpawn,
+          tmpDir: dir,
+        });
+        const result = await cutter.cut(
+          request({
+            startMs: 2_345,
+            endMs: 6_678,
+            words: words("مرحبا بكم في متجرنا اليوم نعرض لكم المجموعة الجديدة"),
+            language: "ar",
+          }),
+        );
+        const out = path.join(dir, "out.mp4");
+        writeFileSync(out, (await storage.get(result.storageKey))!.body);
+
+        // Decode every frame and count them: the range, to within a frame.
+        const probe = await run(ffmpeg, [
+          "-hide_banner",
+          "-i",
+          out,
+          "-map",
+          "0:v",
+          "-f",
+          "null",
+          "-",
+        ]).then(
+          (done) => done.stderr,
+          (error: { stderr: string }) => error.stderr,
+        );
+        const progress = probe.split(/[\r\n]+/).filter((line) => line.includes("frame="));
+        const frames = Number(/frame=\s*(\d+)/.exec(progress.at(-1) ?? "")?.[1]);
+        expect(Math.abs(frames / CLIP_FPS - 4.333)).toBeLessThanOrEqual(1 / CLIP_FPS);
+        expect(Math.abs(result.durationSec - 4.333)).toBeLessThanOrEqual(1 / CLIP_FPS);
+        expect(probe).toMatch(/Video: h264 \(High\).*yuv420p.*1080x1920/);
+        expect(probe).toMatch(/Audio: aac/);
+        const meta = await sharp((await storage.get(result.posterKey))!.body).metadata();
+        expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1080, 1920]);
+        expect((await readdir(dir)).filter((name) => name.startsWith("enmo-clip-"))).toEqual([]);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+});

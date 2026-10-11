@@ -2,6 +2,7 @@
 
 import type { NamedRef, UploadDto } from "@enmo/shared";
 import { useRef, useState, type DragEvent } from "react";
+import { ClipsPanel } from "@/components/clips/ClipsPanel";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -238,6 +239,8 @@ function UploadItem({
     ? { label: "Interrupted", tone: "warning" as const }
     : uploadStatus(upload);
   const hasTranscript = upload.transcript !== null;
+  const canCut = upload.kind === "FOOTAGE" && upload.transcript?.status === "READY";
+  const canManageClips = useCan("clips.manage");
   const canAsk =
     canWrite &&
     upload.status === "READY" &&
@@ -294,7 +297,13 @@ function UploadItem({
             </a>
           ) : null}
           <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? "Hide details" : hasTranscript ? "Transcript and note" : "Note"}
+            {open
+              ? "Hide details"
+              : canCut
+                ? "Transcript, clips and note"
+                : hasTranscript
+                  ? "Transcript and note"
+                  : "Note"}
           </Button>
           {canWrite ? (
             <Button
@@ -315,6 +324,7 @@ function UploadItem({
 
       {open ? (
         <div className="flex flex-col gap-4 rounded-xl border border-line bg-panel p-4">
+          {canCut ? <ClipsPanel upload={upload} canManage={canManageClips} /> : null}
           {hasTranscript && upload.transcript?.status === "READY" ? (
             <TranscriptView uploadId={upload.id} />
           ) : null}
