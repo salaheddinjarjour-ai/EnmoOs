@@ -1,8 +1,11 @@
-import type { JobProcessor } from "../types";
+import { draftMediaPlan } from "../../services/media-plan-draft";
+import { JOB, parseJobData } from "../queues";
+import { runAttempt, type JobProcessor } from "../types";
 
 /**
- * mediaplan.draft: a Phase 2 stub (docs/PHASE_2_PLAN.md), registered by Step A and filled in by unit H.
- * Until then it does nothing, so a job queued early is simply dropped.
+ * mediaplan.draft (agents queue, Phase 2 unit H). Parses MediaPlanDraftJob; for that plan version:
+ * MEDIA_BUYER.plan writes the plan, code checks it, and it is stored as PROPOSED, or the version
+ * is marked FAILED (services/media-plan-draft.ts). Advisory only: nothing is sent to an ad platform.
  */
-export const mediaPlanDraftProcessor: JobProcessor = () =>
-  Promise.resolve({ skipped: "not built yet" });
+export const mediaPlanDraftProcessor: JobProcessor = (job, deps) =>
+  draftMediaPlan(deps, parseJobData(JOB.mediaPlanDraft, job.data).mediaPlanId, runAttempt(job));
