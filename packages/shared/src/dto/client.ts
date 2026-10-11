@@ -175,6 +175,15 @@ export const UpdateClientRequest = z
 export type UpdateClientRequest = z.infer<typeof UpdateClientRequest>;
 export type UpdateClientInput = z.input<typeof UpdateClientRequest>;
 
+/**
+ * The PATCH response: the client, and when the patch turned requireClientApproval on, how many
+ * scheduled posts that took off the schedule until the client approves them.
+ */
+export const UpdateClientResponse = ClientDto.extend({
+  heldPosts: z.number().int().nonnegative().optional(),
+});
+export type UpdateClientResponse = z.infer<typeof UpdateClientResponse>;
+
 /** PUT /v1/clients/:id/approval-chain → ClientDto */
 export const UpdateApprovalChainRequest = ApprovalChain;
 export type UpdateApprovalChainRequest = z.infer<typeof UpdateApprovalChainRequest>;

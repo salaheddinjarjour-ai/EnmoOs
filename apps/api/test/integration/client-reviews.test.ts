@@ -10,8 +10,12 @@ import {
   type PublicReviewResponse,
 } from "@enmo/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Deps } from "../../src/deps";
 import { publisherScheduleProcessor } from "../../src/jobs/processors/publisher-schedule";
 import { DAY_MS } from "../../src/lib/clock";
+import { currentContentHash } from "../../src/orchestrator/approval-round";
+import { runPublish } from "../../src/publishing/publish-service";
+import { schedulePost } from "../../src/publishing/schedule";
 import { awaitingClientApproval } from "../../src/services/client-reviews";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { testDb } from "../helpers/db";
@@ -806,5 +810,219 @@ describe("a client that requires its own approval", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ data: { postId: id, round: 1 } });
     expect(await awaitingClientApproval(t.deps, id)).toBe(false);
+  });
+});
+
+describe("the client-approval gate holds at every step", () => {
+  const statusOf = async (id: string) =>
+    (await testDb().post.findUniqueOrThrow({ where: { id } })).status;
+
+  /** The client answers through their link about the version of the post they see now. */
+  async function clientAnswers(
+    token: string,
+    post: Pick<Post, "id">,
+    decision: "APPROVED" | "CHANGES_REQUESTED",
+    comment = "Wait, the price is wrong.",
+  ) {
+    const { version } = await postOf(token, post.id);
+    t.clock.advance(1000);
+    const response = await publicAnswer(token, post.id, {
+      decision,
+      reviewerName: "Ahmad",
+      version,
+      ...(decision === "CHANGES_REQUESTED" ? { comment } : {}),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+  }
+
+  /** Posts the team approved and the Publisher scheduled (without a worker running). */
+  async function scheduled(fixture: Fixture, which: number[] = [0]) {
+    for (const index of which) {
+      const id = fixture.posts[index]!.id;
+      expect((await approveInternally(fixture.requestIds[index]!)).statusCode).toBe(200);
+      // The fixture's round carries a placeholder hash; the publish guard compares the real one.
+      await testDb().approvalRequest.updateMany({
+        where: { postId: id },
+        data: { contentHash: await currentContentHash(testDb(), id) },
+      });
+      expect(await schedulePost(t.deps, { postId: id, round: 1 })).toMatchObject({
+        status: "done",
+        scheduled: 2,
+      });
+      expect(await statusOf(id)).toBe("SCHEDULED");
+    }
+  }
+
+  const jobsOf = (postId: string) =>
+    testDb().publishJob.findMany({ where: { variant: { postId } } });
+
+  const alertsAbout = async (postId: string) =>
+    (await testDb().realtimeEvent.findMany({ where: { type: "alert" } }))
+      .map((row) => row.payload as { kind: string; entityId: string | null; message: string })
+      .filter((alert) => alert.entityId === postId);
+
+  it("honours an answer that arrives while the Publisher is picking slots", async () => {
+    const fixture = await setup({ requireClientApproval: true });
+    const post = fixture.posts[0]!;
+    await approveInternally(fixture.requestIds[0]!);
+    await clientAnswers(fixture.token, post, "APPROVED");
+    expect(await awaitingClientApproval(t.deps, post.id)).toBe(false);
+
+    // The client changes their mind while the Publisher's slot-picking call is out.
+    const racing: Deps = {
+      ...t.deps,
+      llm: {
+        provider: t.deps.llm.provider,
+        model: t.deps.llm.model,
+        complete: async (request) => {
+          await clientAnswers(fixture.token, post, "CHANGES_REQUESTED");
+          return t.deps.llm.complete(request);
+        },
+      },
+    };
+    expect(await schedulePost(racing, { postId: post.id, round: 1 })).toEqual({ status: "held" });
+    expect(await jobsOf(post.id)).toEqual([]);
+    expect(await statusOf(post.id)).toBe("APPROVED");
+    expect(await awaitingClientApproval(t.deps, post.id)).toBe(true);
+  });
+
+  it("does not publish a job whose client no longer approves, and tells the team why", async () => {
+    const fixture = await setup({ requireClientApproval: true });
+    const post = fixture.posts[0]!;
+    await clientAnswers(fixture.token, post, "APPROVED");
+    await scheduled(fixture);
+    const [job] = await jobsOf(post.id);
+
+    // An answer that slipped in without unscheduling anything, as a racing one would land.
+    const { version } = await postOf(fixture.token, post.id);
+    await testDb().clientReview.create({
+      data: {
+        linkId: fixture.linkId,
+        postId: post.id,
+        decision: "CHANGES_REQUESTED",
+        comment: "The logo is too small.",
+        reviewerName: "Ahmad",
+        contentHash: version,
+        createdAt: t.clock.advance(1000),
+      },
+    });
+    await testDb().publishJob.update({ where: { id: job!.id }, data: { status: "QUEUED" } });
+
+    const step = await runPublish(t.deps, { publishJobId: job!.id, attempt: 1 }, { isLast: false });
+    const after = await testDb().publishJob.findUniqueOrThrow({ where: { id: job!.id } });
+    expect(step).toBe("refused");
+    expect(after.status).toBe("CANCELLED");
+    expect(after.lastError).toMatch(/client/i);
+    // Its sibling on the other platform goes with it: the whole post is off the schedule.
+    expect((await jobsOf(post.id)).map((each) => each.status)).toEqual(["CANCELLED", "CANCELLED"]);
+    // The client's words are the team's to deal with, so the approval is open again.
+    const row = await testDb().post.findUniqueOrThrow({ where: { id: post.id } });
+    expect(row).toMatchObject({ status: "PENDING_APPROVAL", needsAttention: true });
+    expect(row.attentionReason).toMatch(/client asked for changes/i);
+    const alerts = await alertsAbout(post.id);
+    expect(alerts.map((alert) => alert.message).join("\n")).toMatch(/client asked for changes/i);
+  });
+
+  it("holds a job whose client now requires an approval nobody gave", async () => {
+    const fixture = await setup({ postCount: 1 });
+    const post = fixture.posts[0]!;
+    await scheduled(fixture);
+    const [job] = await jobsOf(post.id);
+    await testDb().client.update({
+      where: { id: fixture.client.id },
+      data: { requireClientApproval: true },
+    });
+    await testDb().publishJob.update({ where: { id: job!.id }, data: { status: "QUEUED" } });
+
+    const step = await runPublish(t.deps, { publishJobId: job!.id, attempt: 1 }, { isLast: false });
+    expect(step).toBe("refused");
+    expect((await jobsOf(post.id)).map((each) => each.status)).toEqual(["CANCELLED", "CANCELLED"]);
+    // Nothing for the client to answer yet: the post waits, approved, for their approval.
+    expect(await statusOf(post.id)).toBe("APPROVED");
+    expect((await postDto(post.id)).clientReview).toMatchObject({ required: true, waiting: true });
+    expect((await alertsAbout(post.id)).map((alert) => alert.message).join("\n")).toMatch(
+      /hasn't approved/i,
+    );
+  });
+
+  it("takes a scheduled post off the schedule when the client asks for changes, and lets the team send them on", async () => {
+    const fixture = await setup({ requireClientApproval: true });
+    const post = fixture.posts[0]!;
+    await clientAnswers(fixture.token, post, "APPROVED");
+    await scheduled(fixture);
+
+    await clientAnswers(fixture.token, post, "CHANGES_REQUESTED", "The logo is too small.");
+
+    const jobs = await jobsOf(post.id);
+    expect(jobs.map((job) => job.status)).toEqual(["CANCELLED", "CANCELLED"]);
+    expect(jobs[0]!.lastError).toMatch(/client/i);
+    const row = await testDb().post.findUniqueOrThrow({ where: { id: post.id } });
+    expect(row).toMatchObject({ status: "PENDING_APPROVAL", needsAttention: true });
+    const open = await testDb().approvalRequest.findFirstOrThrow({
+      where: { postId: post.id, status: "PENDING" },
+    });
+    expect(open.round).toBe(2);
+    expect((await alertsAbout(post.id)).map((alert) => alert.message).join("\n")).toMatch(
+      /client asked for changes/i,
+    );
+
+    // The team's "send on" has an approval round to send the words to, instead of a 409.
+    const [request] = (
+      await send("GET", "/v1/client-reviews?unhandled=true", team.cookies.manager)
+    ).json<ClientReviewListResponse>().items;
+    const sent = await send(
+      "POST",
+      `/v1/client-reviews/${request!.id}/handle`,
+      team.cookies.manager,
+      { action: "REQUEST_CHANGES", target: "VISUAL" },
+    );
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await statusOf(post.id)).toBe("CHANGES_REQUESTED");
+  });
+
+  it("leaves a scheduled post alone when its client does not require approval", async () => {
+    const fixture = await setup();
+    const post = fixture.posts[0]!;
+    await scheduled(fixture);
+    await clientAnswers(fixture.token, post, "CHANGES_REQUESTED", "Hmm.");
+    expect((await jobsOf(post.id)).map((job) => job.status)).toEqual(["SCHEDULED", "SCHEDULED"]);
+    expect(await statusOf(post.id)).toBe("SCHEDULED");
+  });
+
+  it("holds the posts already scheduled when the requirement is switched on, and says how many", async () => {
+    const fixture = await setup({ postCount: 2 });
+    const [kept, held] = fixture.posts as [Post, Post];
+    await scheduled(fixture, [0, 1]);
+    // One of them already has the client's approval of what it shows.
+    await clientAnswers(fixture.token, kept, "APPROVED");
+
+    const response = await send("PATCH", `/v1/clients/${fixture.client.id}`, team.cookies.manager, {
+      requireClientApproval: true,
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json<{ requireClientApproval: boolean; heldPosts?: number }>()).toMatchObject({
+      requireClientApproval: true,
+      heldPosts: 1,
+    });
+
+    expect((await jobsOf(kept.id)).map((job) => job.status)).toEqual(["SCHEDULED", "SCHEDULED"]);
+    expect(await statusOf(kept.id)).toBe("SCHEDULED");
+    const jobs = await jobsOf(held.id);
+    expect(jobs.map((job) => job.status)).toEqual(["CANCELLED", "CANCELLED"]);
+    expect(jobs[0]!.lastError).toMatch(/client/i);
+    expect(await statusOf(held.id)).toBe("APPROVED");
+    expect((await postDto(held.id)).clientReview).toMatchObject({ required: true, waiting: true });
+    expect((await alertsAbout(held.id)).length).toBeGreaterThan(0);
+    const audit = await testDb().auditLog.findFirstOrThrow({
+      where: { action: AUDIT_ACTIONS.clientUpdate },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit.data).toMatchObject({ heldPosts: 1 });
+
+    // Switching it on again, with nothing left to hold, says so.
+    const again = await send("PATCH", `/v1/clients/${fixture.client.id}`, team.cookies.manager, {
+      requireClientApproval: true,
+    });
+    expect(again.json<{ heldPosts?: number }>().heldPosts ?? 0).toBe(0);
   });
 });

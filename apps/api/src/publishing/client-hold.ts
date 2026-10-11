@@ -1,0 +1,107 @@
+import type { DbTransaction } from "@enmo/db";
+import {
+  approvalCreated,
+  approvalResolved,
+  cancelOpenRounds,
+  openApprovalRound,
+} from "../orchestrator/approval-round";
+import type { EventBatch } from "../orchestrator/events";
+import { postUpdated, requireTransition } from "../orchestrator/post-status";
+import { cancelScheduledForPost, syncPostPublishStatus } from "../orchestrator/publishing";
+import { clientGateOf, type ClientGate } from "../services/client-gate";
+import { publisherNote } from "./context";
+
+/*
+ * Taking a post off the schedule because its client's answer doesn't (or no longer does) approve
+ * it. Three things trigger it, all under the post's locks (rounds first, then the post):
+ *   answer  the client asked for changes to a post that is already scheduled (services/client-reviews);
+ *   claim   a job's slot came and the publish guard found the client's approval missing;
+ *   switch  the client now requires its approval and a scheduled post doesn't have it (services/clients).
+ * The post's waiting jobs are cancelled with the reason the client's approval schedules them again
+ * from. When the newest answer is a request for changes nobody dealt with, the post's approval is
+ * opened again, so the team's "send on" has a round to send the client's words to; otherwise the
+ * post simply waits, approved, for the client (PostDto.clientReview.waiting). Either way the team
+ * gets an alert and a Publisher note that name the client's answer as the reason.
+ */
+
+export type HoldTrigger = "answer" | "claim" | "switch";
+
+export interface ClientHold {
+  /** Jobs cancelled here (the claimed job of a "claim" is cancelled by its caller). */
+  cancelled: number;
+  /** The post's approval was opened again for the client's change request. */
+  reopened: boolean;
+}
+
+function holdMessage(ref: string, gate: ClientGate, trigger: HoldTrigger): string {
+  if (gate.changesRequested) {
+    return `${ref} was taken off the schedule: the client asked for changes. Their words are under the post; send them on or set them aside.`;
+  }
+  const why =
+    trigger === "switch"
+      ? "the client now requires its approval and hasn't approved this version"
+      : "the client hasn't approved this version";
+  return `${ref} was taken off the schedule: ${why}.`;
+}
+
+export async function holdForClientIn(
+  tx: DbTransaction,
+  events: EventBatch,
+  postId: string,
+  now: Date,
+  trigger: HoldTrigger,
+): Promise<ClientHold> {
+  const post = await tx.post.findUniqueOrThrow({
+    where: { id: postId },
+    select: {
+      ref: true,
+      status: true,
+      clientId: true,
+      campaignId: true,
+      campaign: { select: { thread: { select: { id: true } } } },
+    },
+  });
+  const cancelled = await cancelScheduledForPost(tx, events, postId, "clientApproval");
+  const gate = await clientGateOf(tx, postId);
+  const message = holdMessage(post.ref, gate, trigger);
+  const waiting = post.status === "APPROVED" || post.status === "SCHEDULED";
+
+  let reopened = false;
+  if (waiting && gate.changesOpen) {
+    const context = { campaignId: post.campaignId, clientId: post.clientId };
+    const rounds = await cancelOpenRounds(tx, postId, now);
+    const updated = await requireTransition(tx, postId, "PENDING_APPROVAL", {
+      approvedAt: null,
+      needsAttention: true,
+      attentionReason: message,
+    });
+    const request = await openApprovalRound(tx, updated);
+    for (const round of rounds) approvalResolved(events, round, context);
+    approvalCreated(events, request, context);
+    postUpdated(events, updated);
+    reopened = true;
+  } else {
+    await syncPostPublishStatus(tx, events, postId);
+    if (!waiting) {
+      // Part of the post is out already (or it failed): nothing here can pull that back.
+      postUpdated(
+        events,
+        await tx.post.update({
+          where: { id: postId },
+          data: { needsAttention: true, attentionReason: message },
+        }),
+      );
+    }
+  }
+
+  events.alert({
+    kind: "failed",
+    entityType: "Post",
+    entityId: postId,
+    message,
+    clientId: post.clientId,
+    campaignId: post.campaignId,
+  });
+  await publisherNote(tx, events, post.campaign.thread?.id, message);
+  return { cancelled, reopened };
+}

@@ -29,6 +29,7 @@ import {
   variantLabel,
   type PublishJobWithContext,
 } from "./context";
+import { holdForClientIn } from "./client-hold";
 import type { GuardFailure, GuardName } from "./guards";
 
 /*
@@ -271,7 +272,7 @@ export async function retryLater(
 }
 
 const CANCEL_REASON: Readonly<
-  Record<Exclude<GuardName, "token" | "archived">, PublishCancelReason>
+  Record<Exclude<GuardName, "token" | "archived" | "clientApproval">, PublishCancelReason>
 > = {
   approval: "approvalWithdrawn",
   contentHash: "contentChanged",
@@ -317,10 +318,32 @@ async function holdBackArchivedIn(
 }
 
 /**
+ * The client's approval of this version is missing (it asked for changes since the job was
+ * scheduled, or the switch went on afterwards): the job and every other waiting job of the post are
+ * CANCELLED with the reason that lets the client's approval schedule them again, and the post is
+ * held for the client (publishing/client-hold.ts).
+ */
+async function holdBackForClientIn(
+  tx: DbTransaction,
+  deps: Deps,
+  events: EventBatch,
+  ref: AttemptRef,
+): Promise<void> {
+  const [cancelled] = await tx.publishJob.updateManyAndReturn({
+    where: onAttempt(ref),
+    data: { status: "CANCELLED", lastError: PUBLISH_CANCEL_REASONS.clientApproval },
+  });
+  if (!cancelled) return;
+  publishUpdated(events, cancelled, ref.postId);
+  await holdForClientIn(tx, events, ref.postId, deps.clock.now(), "claim");
+}
+
+/**
  * The guard refused the job (inside the publish transaction, rounds and post locked). A token
  * problem fails it like a platform AUTH error: people reconnect and retry. Archived work is simply
- * held back. Anything about the content cancels it with every other waiting job of the post and,
- * while the post is only approved or scheduled, sends it back: banned words to the Copywriter
+ * held back. A missing client approval takes the post off the schedule until the client gives it
+ * (holdBackForClientIn). Anything about the content cancels it with every other waiting job of the
+ * post and, while the post is only approved or scheduled, sends it back: banned words to the Copywriter
  * (the gate before an approval round, as QA's is: reviewers never get copy that can't go out),
  * anything else to its approval, reopened on what the post holds now. A post already partly out,
  * or banned copy outside any plan, stays where it is, flagged. A retry resuming what an earlier
@@ -355,6 +378,10 @@ export async function refuseIn(
       ref,
       `${clause(failure.message)}, and an earlier attempt already reached ${platform}, so the post may be there: check ${platform}, then cancel this job`,
     );
+    return NOTHING_TO_ADVANCE;
+  }
+  if (failure.guard === "clientApproval") {
+    await holdBackForClientIn(tx, deps, events, ref);
     return NOTHING_TO_ADVANCE;
   }
   const reason = CANCEL_REASON[failure.guard];

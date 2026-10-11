@@ -6,6 +6,7 @@ import {
   IdParams,
   UpdateApprovalChainRequest,
   UpdateClientRequest,
+  UpdateClientResponse,
 } from "@enmo/shared";
 import type { FastifyRequest } from "fastify";
 import { afterCommit } from "../orchestrator/after-commit";
@@ -80,10 +81,19 @@ export const clientsRoutes: RouteModule = (app) => {
     "/clients/:id",
     {
       onRequest: requireCap("clients.write"),
-      schema: { params: IdParams, body: UpdateClientRequest, response: { 200: ClientDto } },
+      schema: {
+        params: IdParams,
+        body: UpdateClientRequest,
+        response: { 200: UpdateClientResponse },
+      },
     },
     async (request) => {
-      const client = await updateClient(prisma, request.params.id, request.body, actorOf(request));
+      const client = await updateClient(
+        app.deps,
+        request.params.id,
+        request.body,
+        actorOf(request),
+      );
       if (request.body.requireClientApproval === false) {
         // Posts the switch was holding for the client's approval go ahead.
         await afterCommit(app.deps, "releasing the posts held for the client", () =>

@@ -38,7 +38,7 @@ import { isUnscheduledAttention, variantProblem } from "../publishing/schedule";
 import { bestSlotOn } from "../publishing/slot-optimizer";
 import type { ServiceUser } from "./actor";
 import { recordAudit } from "./audit";
-import { awaitingClientApproval } from "./client-reviews";
+import { clientGateOf } from "./client-gate";
 import { publishingAccountUnchosen } from "./social-accounts";
 
 export { listCalendar } from "./calendar";
@@ -259,11 +259,6 @@ export async function schedule(
 ): Promise<PublishJobDto> {
   const { postId, platform, date } = input;
   const label = PLATFORM_LABEL[platform];
-  if (await awaitingClientApproval(deps, postId)) {
-    throw conflict(
-      "This client approves each post before it is scheduled, and hasn't approved this one yet",
-    );
-  }
   const events = new EventBatch();
   const dto = await deps.prisma.$transaction(async (tx) => {
     await lockReopenableRounds(tx, postId);
@@ -290,6 +285,12 @@ export async function schedule(
       throw conflict(
         `Only an approved post can be scheduled; this one is ${post.status.toLowerCase().replace(/_/g, " ")}`,
         { postStatus: post.status },
+      );
+    }
+    // Read under the post's lock, in the transaction that creates the job.
+    if ((await clientGateOf(tx, postId)).owed) {
+      throw conflict(
+        "This client approves each post before it is scheduled, and hasn't approved this one yet",
       );
     }
     if (!post.platforms.includes(platform) || !variantFormat(post.type, platform)) {

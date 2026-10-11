@@ -13,13 +13,17 @@ import { enqueuePublisherSchedule } from "../jobs/queues";
 import { conflict, notFound } from "../lib/errors";
 import { afterCommit } from "../orchestrator/after-commit";
 import { isoDate } from "../orchestrator/context";
+import { lockReopenableRounds } from "../orchestrator/approval-round";
+import { EventBatch } from "../orchestrator/events";
+import { lockPost } from "../orchestrator/locks";
 import { refNumber } from "../orchestrator/progress";
+import { holdForClientIn } from "../publishing/client-hold";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { decide } from "./approvals";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
+import { clientGateOf } from "./client-gate";
 import {
-  approvesVersion,
   REVIEWABLE_STATUSES,
   reviewPlatforms,
   reviewStage,
@@ -39,7 +43,11 @@ import { invalidShareLink, resolveShareLink, type ResolvedShareLink } from "./sh
  *
  * When a client has `requireClientApproval`, publisher.schedule holds an approved post until the
  * client approved the same version (awaitingClientApproval); the client's later approval starts
- * the scheduling (submitPublicReview).
+ * the scheduling (submitPublicReview). The rule is "a post goes out only if the client's newest
+ * answer about its current version is APPROVED", and it is checked again where it could be
+ * overtaken: when scheduling commits (publishing/schedule.ts), when a job is claimed for publishing
+ * (publishing/guards.ts), when the client asks for changes to a scheduled post, and when the
+ * switch is turned on over posts that are already scheduled (publishing/client-hold.ts).
  */
 
 /* ─── the public side ────────────────────────────────────────────────────────────────────────── */
@@ -127,17 +135,21 @@ export async function submitPublicReview(
   const link = await resolveShareLink(deps, token, "APPROVAL");
   const campaign = await campaignOf(deps, link);
   const now = deps.clock.now();
+  const events = new EventBatch();
 
   const { row, review } = await deps.prisma.$transaction(async (tx) => {
-    const found = await tx.post.findFirst({
-      where: {
-        id: postId,
-        campaignId: campaign.id,
-        clientId: link.clientId,
-        status: { in: [...REVIEWABLE_STATUSES] },
-      },
-      include: POST_INCLUDE,
-    });
+    const ours = {
+      id: postId,
+      campaignId: campaign.id,
+      clientId: link.clientId,
+      status: { in: [...REVIEWABLE_STATUSES] },
+    };
+    if (!(await tx.post.findFirst({ where: ours, select: { id: true } }))) throw notFound("Post");
+    // The post's locks, rounds first (locks.ts): a scheduling that commits or a publish that is
+    // claimed either runs wholly before this answer or sees it.
+    await lockReopenableRounds(tx, postId);
+    await lockPost(tx, postId);
+    const found = await tx.post.findFirst({ where: ours, include: POST_INCLUDE });
     if (!found) throw notFound("Post");
     const version = reviewVersion(postViewOf(found));
     if (body.version !== undefined && body.version !== version) throw conflict(POST_CHANGED);
@@ -169,9 +181,24 @@ export async function submitPublicReview(
       },
       ip,
     });
+    // A client that requires its approval changed its mind about a post that is scheduled: it
+    // comes off the schedule and the team hears why (publishing/client-hold.ts).
+    if (
+      body.decision === "CHANGES_REQUESTED" &&
+      found.status === "SCHEDULED" &&
+      found.client.requireClientApproval
+    ) {
+      await holdForClientIn(tx, events, postId, now, "answer");
+      const held = await tx.post.findUniqueOrThrow({
+        where: { id: postId },
+        include: POST_INCLUDE,
+      });
+      return { row: held, review: created };
+    }
     return { row: found, review: created };
   });
 
+  await events.publish(deps);
   await entityUpdated(deps, "clientReview", {
     id: review.id,
     clientId: link.clientId,
@@ -196,9 +223,12 @@ export async function awaitingClientApproval(
   deps: Pick<Deps, "prisma">,
   postId: string,
 ): Promise<boolean> {
-  const row = await deps.prisma.post.findUnique({ where: { id: postId }, include: POST_INCLUDE });
-  if (!row || row.status !== "APPROVED" || !row.client.requireClientApproval) return false;
-  return !approvesVersion(row.clientReviews[0] ?? null, reviewVersion(postViewOf(row)));
+  const row = await deps.prisma.post.findUnique({
+    where: { id: postId },
+    select: { status: true },
+  });
+  if (row?.status !== "APPROVED") return false;
+  return (await clientGateOf(deps.prisma, postId)).owed;
 }
 
 /**

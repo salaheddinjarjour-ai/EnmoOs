@@ -7,6 +7,7 @@ import {
   CLIENT_SLUG_MAX_LENGTH,
   describeShortfall,
   type ClientDto,
+  type UpdateClientResponse,
   slugify,
   VisualStyleTokens,
   type ClientListItem,
@@ -19,10 +20,14 @@ import {
 import type { Deps } from "../deps";
 import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
+import { lockReopenableRounds } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
+import { lockPost } from "../orchestrator/locks";
 import { jsonOrDbNull } from "../orchestrator/messages";
-import { cancelScheduledWhere } from "../orchestrator/publishing";
+import { cancelScheduledWhere, NOT_YET_OUT } from "../orchestrator/publishing";
+import { holdForClientIn } from "../publishing/client-hold";
 import { recordAudit } from "./audit";
+import { clientGateOf } from "./client-gate";
 
 /*
  * Clients (DESIGN §B "Clients", §E routes). Request bodies arrive already validated by the shared
@@ -188,29 +193,72 @@ export async function createClient(
 }
 
 /** PATCH semantics: only the fields present change; `visualStyle` replaces the stored tokens. */
+/**
+ * Switching the client's own approval on holds what is already scheduled: every post of the client
+ * with a job still waiting for its slot whose newest client answer doesn't approve what it shows
+ * is taken off the schedule (publishing/client-hold.ts) and waits for the client. Returns how many.
+ */
+async function holdScheduledPosts(
+  tx: DbTransaction,
+  events: EventBatch,
+  clientId: string,
+  now: Date,
+): Promise<number> {
+  const posts = await tx.post.findMany({
+    where: { clientId, variants: { some: { publishJob: NOT_YET_OUT } } },
+    select: { id: true },
+    // A stable order, so two of these can't deadlock.
+    orderBy: { id: "asc" },
+  });
+  let held = 0;
+  for (const { id } of posts) {
+    await lockReopenableRounds(tx, id);
+    await lockPost(tx, id);
+    const waiting = await tx.publishJob.count({
+      where: { variant: { postId: id }, ...NOT_YET_OUT },
+    });
+    if (waiting === 0 || !(await clientGateOf(tx, id)).owed) continue;
+    await holdForClientIn(tx, events, id, now, "switch");
+    held += 1;
+  }
+  return held;
+}
+
+/**
+ * PATCH /clients/:id. Turning requireClientApproval on also holds the posts already scheduled that
+ * the client hasn't approved; `heldPosts` in the response and the audit row says how many.
+ */
 export async function updateClient(
-  db: DbClient,
+  deps: Pick<Deps, "prisma" | "realtime" | "clock">,
   id: string,
   patch: UpdateClientRequest,
   actor: Actor,
-): Promise<ClientDto> {
+): Promise<UpdateClientResponse> {
   const { bannedWords, discovery, ...fields } = patch;
   const data: Prisma.ClientUpdateInput = {
     ...fields,
     ...(bannedWords && { bannedWords: normalizeBannedWords(bannedWords) }),
     ...(discovery !== undefined && { discovery: jsonOrDbNull(discovery) }),
   };
+  const events = new EventBatch();
   try {
-    return await db.$transaction(async (tx) => {
+    const client = await deps.prisma.$transaction(async (tx) => {
       await requireEditableClient(tx, id);
       const row = await updateUnarchived(tx, id, data);
+      const heldPosts =
+        patch.requireClientApproval === true
+          ? await holdScheduledPosts(tx, events, id, deps.clock.now())
+          : null;
       await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(id), {
         fields: Object.entries(patch)
           .filter(([, value]) => value !== undefined)
           .map(([field]) => field),
+        ...(heldPosts === null ? {} : { heldPosts }),
       });
-      return toClientDto(row);
+      return { ...toClientDto(row), ...(heldPosts === null ? {} : { heldPosts }) };
     });
+    await events.publish(deps);
+    return client;
   } catch (error) {
     if (patch.slug !== undefined && isPrismaError(error, "P2002")) throw slugTaken(patch.slug);
     throw error;
