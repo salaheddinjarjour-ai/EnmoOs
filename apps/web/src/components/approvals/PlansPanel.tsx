@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PlanCard } from "@/components/chat/PlanCard";
+import { MediaPlansWaiting } from "@/components/media-plan/MediaPlansWaiting";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -81,6 +82,7 @@ export function PlansPanel({ clientId }: { clientId: string | null }) {
   const waiting = rows.filter((row) => row.waiting).length;
   return (
     <div className="flex flex-col gap-4">
+      <MediaPlansWaiting clientId={clientId} />
       <p className="text-xs font-medium text-steel">
         {rows.length} {rows.length === 1 ? "plan" : "plans"} · {waiting} waiting for approval
       </p>

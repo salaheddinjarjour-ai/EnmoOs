@@ -735,6 +735,34 @@ const ROUTES: readonly RouteCase[] = [
     url: "/v1/public/contract/matrix-missing-token/decline",
     payload: () => ({ reason: "Matrix" }),
   },
+
+  // ── Phase 2, unit H: the Media Buyer's advisory plans ──
+  { method: "GET", route: "/v1/media-plans", access: "mediaPlans.read" },
+  {
+    method: "GET",
+    route: "/v1/media-plans/:id",
+    access: "mediaPlans.read",
+    url: `/v1/media-plans/${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/media-plans",
+    access: "mediaPlans.request",
+    payload: () => ({ campaignId: MISSING, totalBudgetMinor: 100_000, currency: "USD" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/media-plans/:id/approve",
+    access: "mediaPlans.approve",
+    url: `/v1/media-plans/${MISSING}/approve`,
+  },
+  {
+    method: "POST",
+    route: "/v1/media-plans/:id/revise",
+    access: "mediaPlans.approve",
+    url: `/v1/media-plans/${MISSING}/revise`,
+    payload: () => ({ feedback: "More on TikTok." }),
+  },
 ];
 
 /*
