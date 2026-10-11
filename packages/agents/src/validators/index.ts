@@ -1,5 +1,6 @@
 export { validateAdapterOutput } from "./adapter";
 export { validateAnalystOutput } from "./analyst";
+export { validateClipsPick } from "./clips";
 export {
   COPY_BANNED_SCAN_IGNORE,
   COPY_RULES,

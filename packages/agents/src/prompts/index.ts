@@ -42,4 +42,9 @@ export {
   renderStrategistUserMessage,
 } from "./strategist";
 export { ANALYST_PROMPT_VERSION, ANALYST_SYSTEM_PROMPT, renderAnalystUserMessage } from "./analyst";
+export {
+  VISUAL_DIRECTOR_CLIPS_PROMPT_VERSION,
+  VISUAL_DIRECTOR_CLIPS_SYSTEM_PROMPT,
+  renderClipsUserMessage,
+} from "./visual-director-clips";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";

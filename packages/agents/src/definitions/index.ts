@@ -3,6 +3,8 @@ import type {
   AdapterOutput,
   AnalystInput,
   AnalystOutput,
+  ClipsPickInput,
+  ClipsPickOutput,
   CopywriterInput,
   CopywriterOutput,
   ManagerIntakeInput,
@@ -23,6 +25,7 @@ import type {
 import type { AgentDefinition } from "../definition";
 import { adapterAdapt } from "./adapter";
 import { analystWeekly } from "./analyst";
+import { visualDirectorClips } from "./clips";
 import { copywriterWrite } from "./copywriter";
 import { managerIntake, managerPlan, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
@@ -31,6 +34,7 @@ import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
 export { analystWeekly } from "./analyst";
+export { visualDirectorClips } from "./clips";
 export { copywriterWrite } from "./copywriter";
 export {
   DEFAULT_MAX_TOKENS,
@@ -55,6 +59,7 @@ export interface AgentDefinitions {
   "PUBLISHER.schedule": AgentDefinition<PublisherInput, PublisherOutput>;
   "STRATEGIST.plan": AgentDefinition<StrategistInput, StrategistOutput>;
   "ANALYST.weekly": AgentDefinition<AnalystInput, AnalystOutput>;
+  "VISUAL_DIRECTOR.clips": AgentDefinition<ClipsPickInput, ClipsPickOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -72,6 +77,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "PUBLISHER.schedule": publisherSchedule,
   "STRATEGIST.plan": strategistPlan,
   "ANALYST.weekly": analystWeekly,
+  "VISUAL_DIRECTOR.clips": visualDirectorClips,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */

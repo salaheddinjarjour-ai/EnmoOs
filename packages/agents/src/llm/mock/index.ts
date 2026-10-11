@@ -2,6 +2,7 @@ import type { z } from "zod";
 import {
   AdapterInput,
   AnalystInput,
+  ClipsPickInput,
   CopywriterInput,
   DEFAULT_LLM_MODEL,
   ManagerIntakeInput,
@@ -25,6 +26,7 @@ import type {
 import { adapterSubject, mockAdapt, mockAdaptWithBannedWord } from "./adapter";
 import { analystSubject, mockAnalysis } from "./analyst";
 import { mockCallOf, type MockCall } from "./call";
+import { clipsSubject, mockClipsPick, narrateClips } from "./clips";
 import { mockCopy, mockCopyWithBannedWord } from "./copywriter";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
 import { mockIntake } from "./intake";
@@ -182,6 +184,11 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: analystSubject,
     build: mockAnalysis,
     narrate: narrateAnalysis,
+  }),
+  "VISUAL_DIRECTOR.clips": fixture(ClipsPickInput, {
+    subject: clipsSubject,
+    build: mockClipsPick,
+    narrate: narrateClips,
   }),
 };
 
