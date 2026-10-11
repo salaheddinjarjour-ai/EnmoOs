@@ -130,6 +130,32 @@ describe("POST /v1/reports", () => {
     ]);
   });
 
+  it("lists at most 200 reports, the newest period first", async () => {
+    const client = await createClient({ name: "Barada Pack" });
+    const original = await requested(client.id);
+    const row = await testDb().clientReport.findUniqueOrThrow({ where: { id: original.id } });
+    // 205 later periods (one day each, from 2027), so the original is the oldest of 206.
+    const day = (n: number) => new Date(Date.UTC(2027, 0, 1 + n));
+    await testDb().clientReport.createMany({
+      data: Array.from({ length: 205 }, (_, n) => ({
+        clientId: client.id,
+        periodStart: day(n),
+        periodEnd: day(n),
+        title: row.title,
+        data: row.data as object,
+      })),
+    });
+
+    const response = await send("GET", `/v1/reports?clientId=${client.id}`, team.cookies.manager);
+    expect(response.statusCode, response.body).toBe(200);
+    const listed = response.json<{ items: ReportDto[] }>().items;
+    expect(listed).toHaveLength(200);
+    expect(listed[0]!.periodEnd).toBe("2027-07-24");
+    expect(listed.map((report) => report.id)).not.toContain(original.id);
+    const ends = listed.map((report) => report.periodEnd);
+    expect(ends).toEqual([...ends].sort().reverse());
+  });
+
   it("builds a period once: asking again refreshes the draft", async () => {
     const client = await barada();
     const first = await requested(client.id);

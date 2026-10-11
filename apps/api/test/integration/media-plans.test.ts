@@ -582,3 +582,31 @@ describe("POST /v1/media-plans/:id/revise", () => {
     expect((await plan(made.id)).status).toBe("PROPOSED");
   });
 });
+
+describe("GET /v1/media-plans", () => {
+  it("lists at most 200 plans, the newest first", async () => {
+    const { client, campaign } = await campaignOf();
+    const start = Date.UTC(2027, 0, 1);
+    await testDb().mediaPlan.createMany({
+      data: Array.from({ length: 205 }, (_, n) => ({
+        clientId: client.id,
+        campaignId: campaign.id,
+        version: n + 1,
+        totalBudgetMinor: 100_000,
+        createdAt: new Date(start + n * 60_000),
+      })),
+    });
+
+    const response = await send(
+      "GET",
+      `/v1/media-plans?clientId=${client.id}`,
+      team.cookies.manager,
+    );
+    expect(response.statusCode, response.body).toBe(200);
+    const listed = response.json<{ items: MediaPlanDto[] }>().items;
+    expect(listed).toHaveLength(200);
+    expect(listed.map((item) => item.version)).toEqual(
+      Array.from({ length: 200 }, (_, n) => 205 - n),
+    );
+  });
+});

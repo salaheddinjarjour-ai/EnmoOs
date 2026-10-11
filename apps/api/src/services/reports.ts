@@ -83,6 +83,8 @@ export async function listReports(
     },
     include: REPORT_INCLUDE,
     orderBy: [{ periodEnd: "desc" }, { periodStart: "desc" }, { id: "asc" }],
+    // Each row carries its whole data snapshot: without a limit a year of drafts is one huge reply.
+    take: 200,
   });
   return rows.map(toReportDto);
 }

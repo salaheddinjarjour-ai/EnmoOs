@@ -97,6 +97,7 @@ export async function listMediaPlans(
     },
     include: PLAN_INCLUDE,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 200,
   });
   return rows.map(toMediaPlanDto);
 }
