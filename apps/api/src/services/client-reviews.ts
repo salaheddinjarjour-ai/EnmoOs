@@ -120,7 +120,8 @@ const POST_CHANGED = "This post changed while you were looking at it. Reload the
 /**
  * POST /public/review/:token/posts/:postId. Stores the answer about the version of the post the
  * page showed (or the current one when the page doesn't say), and audits it with the client's
- * address. A post that isn't in this link's campaign, or isn't ready for the client, is 404 like
+ * address. The same answer as the newest one on file for the post and version is not stored again:
+ * it comes back as it is, with no audit row and no event. A post that isn't in this link's campaign, or isn't ready for the client, is 404 like
  * any other id that isn't theirs. An approval that completes what a client requires starts the
  * scheduling the team's own approval was waiting to do.
  */
@@ -136,7 +137,7 @@ export async function submitPublicReview(
   const now = deps.clock.now();
   const events = new EventBatch();
 
-  const { row, review } = await deps.prisma.$transaction(async (tx) => {
+  const { row, review, repeated } = await deps.prisma.$transaction(async (tx) => {
     const ours = {
       id: postId,
       campaignId: campaign.id,
@@ -152,6 +153,18 @@ export async function submitPublicReview(
     if (!found) throw notFound("Post");
     const version = reviewVersion(postViewOf(found));
     if (body.version !== undefined && body.version !== version) throw conflict(POST_CHANGED);
+
+    // The same answer again (a double click, a retry, a loop): it is already on file.
+    const newest = found.clientReviews[0];
+    if (
+      newest &&
+      newest.contentHash === version &&
+      newest.decision === body.decision &&
+      newest.comment === (body.comment ?? null) &&
+      newest.reviewerName === body.reviewerName
+    ) {
+      return { row: found, review: newest, repeated: true };
+    }
 
     const created = await tx.clientReview.create({
       data: {
@@ -192,11 +205,12 @@ export async function submitPublicReview(
         where: { id: postId },
         include: POST_INCLUDE,
       });
-      return { row: held, review: created };
+      return { row: held, review: created, repeated: false };
     }
-    return { row: found, review: created };
+    return { row: found, review: created, repeated: false };
   });
 
+  if (repeated) return toPublicPost({ ...row, clientReviews: [review] });
   await events.publish(deps);
   await entityUpdated(deps, "clientReview", {
     id: review.id,

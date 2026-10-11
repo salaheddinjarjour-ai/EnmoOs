@@ -230,10 +230,26 @@ describe("resolveShareLink", () => {
       0,
     );
 
-    await resolveShareLink(t.deps, token, "APPROVAL", { countOpen: true });
+    expect(await resolveShareLink(t.deps, token, "APPROVAL", { countOpen: true })).toMatchObject({
+      opened: true,
+    });
     const row = await testDb().shareLink.findUniqueOrThrow({ where: { id: link.id } });
     expect(row.openCount).toBe(1);
     expect(row.lastOpenedAt?.toISOString()).toBe(t.clock.now().toISOString());
+
+    // The same opening for half an hour; after that it is another one.
+    t.clock.advance(30 * 60_000 - 1);
+    expect(await resolveShareLink(t.deps, token, "APPROVAL", { countOpen: true })).toMatchObject({
+      opened: false,
+    });
+    expect((await testDb().shareLink.findUniqueOrThrow({ where: { id: link.id } })).openCount).toBe(
+      1,
+    );
+    t.clock.advance(1);
+    await resolveShareLink(t.deps, token, "APPROVAL", { countOpen: true });
+    expect((await testDb().shareLink.findUniqueOrThrow({ where: { id: link.id } })).openCount).toBe(
+      2,
+    );
   });
 
   it("gives one answer for unknown, wrong-kind, expired, revoked and archived-client links", async () => {

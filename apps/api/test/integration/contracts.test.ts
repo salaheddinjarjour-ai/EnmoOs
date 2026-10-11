@@ -585,12 +585,20 @@ describe("GET /v1/public/contract/:token", () => {
     }
   });
 
-  it("counts the opening and audits each view with the client's address", async () => {
+  it("counts an opening and audits a view with the client's address, once in half an hour", async () => {
     const client = await barada();
     const { contract, linkId, token } = await sent(client);
     await publicGet(token);
+    // The page refetching when the tab is focused again is the same opening, not another one.
+    t.clock.advance(29 * 60_000);
     await publicGet(token);
+    expect((await testDb().shareLink.findUniqueOrThrow({ where: { id: linkId } })).openCount).toBe(
+      1,
+    );
+    expect(await auditRows("contract.view")).toHaveLength(1);
 
+    t.clock.advance(2 * 60_000);
+    await publicGet(token);
     const link = await testDb().shareLink.findUniqueOrThrow({ where: { id: linkId } });
     expect(link.openCount).toBe(2);
     const views = await auditRows("contract.view");

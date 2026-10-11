@@ -537,21 +537,27 @@ async function publicResponse(
   return { header: link.header, contract: toPublicContract(row) };
 }
 
-/** GET /public/contract/:token. Each time a client opens the page is audited, with their address. */
+/**
+ * GET /public/contract/:token. Each time a client opens the page is audited, with their address:
+ * an opening is once per half hour per link (OPEN_COUNT_WINDOW_MS), so a tab that is focused again
+ * doesn't fill the contract's trail with views.
+ */
 export async function getPublicContract(
   deps: PublicDeps,
   token: string,
   ip: string | null,
 ): Promise<PublicContractResponse> {
   const { link, row } = await publicContract(deps, token, true);
-  await recordAudit(deps.prisma, {
-    actorId: null,
-    action: CONTRACT_AUDIT.view,
-    entityType: AUDIT_ENTITY.contract,
-    entityId: row.id,
-    ip,
-    data: { linkId: link.id, number: row.number, status: row.status },
-  });
+  if (link.opened) {
+    await recordAudit(deps.prisma, {
+      actorId: null,
+      action: CONTRACT_AUDIT.view,
+      entityType: AUDIT_ENTITY.contract,
+      entityId: row.id,
+      ip,
+      data: { linkId: link.id, number: row.number, status: row.status },
+    });
+  }
   return { header: link.header, contract: toPublicContract(row) };
 }
 

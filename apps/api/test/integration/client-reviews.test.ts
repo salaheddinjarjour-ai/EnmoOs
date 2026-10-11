@@ -312,7 +312,8 @@ describe("GET /v1/public/review/:token", () => {
       for (let attempt = 0; attempt < 125; attempt += 1) {
         const response = await limited.app.inject({
           method: "GET",
-          url: "/v1/public/review/nobody-has-this-token-0123456789",
+          // A token of its own each time: the limit under test is the address's, not the link's.
+          url: `/v1/public/review/nobody-has-this-token-${attempt}-0123456789`,
           headers: browserHeaders(),
         });
         statuses.push(response.statusCode);
@@ -325,7 +326,89 @@ describe("GET /v1/public/review/:token", () => {
   });
 });
 
+describe("what one link can make the API do", () => {
+  it("counts an opening once in half an hour, however often the page asks", async () => {
+    const { token, linkId } = await setup();
+    const opens = async () =>
+      (await testDb().shareLink.findUniqueOrThrow({ where: { id: linkId } })).openCount;
+    await publicGet(token);
+    t.clock.advance(29 * 60_000);
+    await publicGet(token);
+    await publicGet(token);
+    expect(await opens()).toBe(1);
+
+    t.clock.advance(2 * 60_000);
+    await publicGet(token);
+    expect(await opens()).toBe(2);
+    const link = await testDb().shareLink.findUniqueOrThrow({ where: { id: linkId } });
+    expect(link.lastOpenedAt?.toISOString()).toBe(t.clock.now().toISOString());
+  });
+
+  it("limits one link however many addresses ask for it, and leaves the others alone", async () => {
+    const { token } = await setup();
+    const other = await setup();
+    const limited = await buildTestApp();
+    try {
+      const from = (index: number, link: string) =>
+        limited.app.inject({
+          method: "GET",
+          url: `/v1/public/review/${link}`,
+          headers: browserHeaders(),
+          remoteAddress: `10.1.${Math.floor(index / 250)}.${(index % 250) + 1}`,
+        });
+      const statuses: number[] = [];
+      // Every request from an address of its own: no address comes near its own limit.
+      for (let index = 0; index < 70; index += 1) {
+        statuses.push((await from(index, token)).statusCode);
+      }
+      expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true);
+      expect(statuses.slice(60)).toContain(429);
+      expect((await from(100, other.token)).statusCode).toBe(200);
+    } finally {
+      await limited.close();
+    }
+  });
+});
+
 describe("POST /v1/public/review/:token/posts/:postId", () => {
+  it("answers the same answer twice with the first one: no new row, audit row or event", async () => {
+    const { token, posts } = await setup();
+    const post = await postOf(token, posts[0]!.id);
+    const answer = {
+      decision: "CHANGES_REQUESTED",
+      comment: "Make the logo bigger.",
+      reviewerName: "Ahmad",
+      version: post.version,
+    };
+    const first = await publicAnswer(token, post.id, answer);
+    expect(first.statusCode, first.body).toBe(200);
+
+    const publish = vi.spyOn(t.deps.realtime, "publish");
+    t.clock.advance(1000);
+    const again = await publicAnswer(token, post.id, answer);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json<PublicReviewPost>().answer).toEqual(first.json<PublicReviewPost>().answer);
+    expect(await testDb().clientReview.count({ where: { postId: post.id } })).toBe(1);
+    expect(await testDb().auditLog.count({ where: { action: AUDIT_ACTIONS.clientReview } })).toBe(
+      1,
+    );
+    expect(publish).not.toHaveBeenCalled();
+    publish.mockRestore();
+
+    // Any difference is a new answer: other words, or another decision after them.
+    t.clock.advance(1000);
+    await publicAnswer(token, post.id, { ...answer, comment: "Bigger still." });
+    t.clock.advance(1000);
+    await publicAnswer(token, post.id, {
+      decision: "APPROVED",
+      reviewerName: "Ahmad",
+      version: post.version,
+    });
+    t.clock.advance(1000);
+    await publicAnswer(token, post.id, answer);
+    expect(await testDb().clientReview.count({ where: { postId: post.id } })).toBe(4);
+  });
+
   it("stores the answer word for word, audits it with the address, and tells the team's screens", async () => {
     const { token, posts, linkId, client, campaignId } = await setup();
     const publish = vi.spyOn(t.deps.realtime, "publish");

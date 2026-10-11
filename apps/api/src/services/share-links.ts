@@ -10,7 +10,7 @@ import {
   type ShareLinkState,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
-import { DAY_MS } from "../lib/clock";
+import { DAY_MS, MINUTE_MS } from "../lib/clock";
 import { AppError, notFound, unprocessable } from "../lib/errors";
 import { randomToken, sha256 } from "../lib/tokens";
 import { entityUpdated } from "../realtime/entity";
@@ -215,9 +215,17 @@ export async function revokeShareLink(
 export const invalidShareLink = () =>
   new AppError("NOT_FOUND", "This link is no longer valid. Ask the team for a new one.");
 
+/**
+ * A page that stays open refetches whenever its tab is focused again; that is the same opening.
+ * A link counts as opened again only after this long.
+ */
+export const OPEN_COUNT_WINDOW_MS = 30 * MINUTE_MS;
+
 /** A link a client may act through right now, with its target ids and its client's public face. */
 export interface ResolvedShareLink {
   id: string;
+  /** This request counted as an opening (`countOpen`, and none was counted in the last half hour). */
+  opened: boolean;
   kind: ShareKind;
   clientId: string;
   campaignId: string | null;
@@ -230,7 +238,8 @@ export interface ResolvedShareLink {
 /**
  * The link behind a token, when it is of `kind`, not revoked, not expired and its client is not
  * archived; otherwise invalidShareLink(). Public routes call this first, on every request.
- * `countOpen` (the page's first GET) also records that the link was opened.
+ * `countOpen` (the page's first GET) also records that the link was opened, at most once per
+ * OPEN_COUNT_WINDOW_MS.
  */
 export async function resolveShareLink(
   deps: Pick<Deps, "prisma" | "clock">,
@@ -261,15 +270,25 @@ export async function resolveShareLink(
   ) {
     throw invalidShareLink();
   }
+  let opened = false;
   if (countOpen) {
-    await deps.prisma.shareLink.update({
-      where: { id: link.id },
+    // One statement, so two pages asking at once count once. A page opened again within the
+    // window leaves the row alone: lastOpenedAt is when the last opening was counted.
+    const { count } = await deps.prisma.shareLink.updateMany({
+      where: {
+        id: link.id,
+        OR: [
+          { lastOpenedAt: null },
+          { lastOpenedAt: { lte: new Date(now.getTime() - OPEN_COUNT_WINDOW_MS) } },
+        ],
+      },
       data: { lastOpenedAt: now, openCount: { increment: 1 } },
-      select: { id: true },
     });
+    opened = count > 0;
   }
   return {
     id: link.id,
+    opened,
     kind: link.kind,
     clientId: link.clientId,
     campaignId: link.campaignId,
