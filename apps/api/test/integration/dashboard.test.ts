@@ -1631,8 +1631,9 @@ describe("query counts", () => {
     expect(await queriesPerRead()).toEqual(one);
     // pipeline: GROUP BY status, FAILED placements, attention count, 7 columns' ids, the cards;
     // alerts: tasks, jobs, blocked tasks, today's usage, accounts, posts, unread metrics, failed
-    // weekly analyses; learnings: one page; growth: clients, campaigns, approved posts, scored
+    // weekly analyses, live variants with a 24-hour capture (and, if any, their baselines);
+    // learnings: one page; growth: clients, campaigns, approved posts, scored
     // variants, newest baselines.
-    expect(one).toEqual([11, 8, 1, 5]);
+    expect(one).toEqual([11, 9, 1, 5]);
   });
 });

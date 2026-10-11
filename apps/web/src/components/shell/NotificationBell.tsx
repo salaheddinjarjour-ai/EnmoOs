@@ -29,7 +29,16 @@ const ALERT_LABEL: Readonly<Record<AlertDto["kind"], string>> = {
   escalated: "Needs your input",
   budget: "Budget",
   token_expiring: "Account",
+  underperforming: "Below its usual",
+  outperforming: "Beating its usual",
 };
+
+/** The colour of an alert's row: red for trouble, amber for something to look at, green for good news. */
+function alertTone(kind: AlertDto["kind"]): "red" | "amber" | "green" | "steel" {
+  if (kind === "escalated" || kind === "underperforming") return "amber";
+  if (kind === "outperforming") return "green";
+  return kind === "budget" ? "steel" : "red";
+}
 
 export function NotificationBell({ approvals }: { approvals: readonly ApprovalRequestDto[] }) {
   const alerts = useDashboardAlerts();
@@ -114,9 +123,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
               <Row
                 key={alert.id}
                 href={alert.href ?? "/command"}
-                tone={
-                  alert.kind === "escalated" ? "amber" : alert.kind === "budget" ? "steel" : "red"
-                }
+                tone={alertTone(alert.kind)}
                 label={ALERT_LABEL[alert.kind]}
                 text={alert.message}
                 at={alert.createdAt}

@@ -137,6 +137,7 @@ describe("alertActionLabel", () => {
     expect(alertActionLabel("/brief/c1")).toBe("Open thread");
     expect(alertActionLabel("/calendar?client=cl1")).toBe("Open calendar");
     expect(alertActionLabel("/clients/cl1?tab=accounts")).toBe("Open client");
+    expect(alertActionLabel("/results?client=cl1")).toBe("Open results");
     expect(alertActionLabel("/lab?asset=a1")).toBe("Open ENMO Lab");
     expect(alertActionLabel("/vault?asset=a1")).toBe("Open ENMO Lab");
     expect(alertActionLabel("/somewhere")).toBe("Open");

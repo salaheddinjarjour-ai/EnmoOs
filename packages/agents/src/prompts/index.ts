@@ -47,4 +47,9 @@ export {
   VISUAL_DIRECTOR_CLIPS_SYSTEM_PROMPT,
   renderClipsUserMessage,
 } from "./visual-director-clips";
+export {
+  REPORT_PROMPT_VERSION,
+  REPORT_SYSTEM_PROMPT,
+  renderReportUserMessage,
+} from "./analyst-report";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";

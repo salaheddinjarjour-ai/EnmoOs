@@ -36,6 +36,8 @@ const KIND_LABEL: Readonly<Record<AlertKind, string>> = {
   escalated: "Escalated",
   budget: "Budget",
   token_expiring: "Token",
+  underperforming: "Below usual",
+  outperforming: "Above usual",
 };
 
 const LINK_CLASS =

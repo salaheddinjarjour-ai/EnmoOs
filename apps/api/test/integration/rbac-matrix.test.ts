@@ -552,6 +552,40 @@ const ROUTES: readonly RouteCase[] = [
     access: "clips.manage",
     url: `/v1/clips/${MISSING}/restore`,
   },
+
+  // ── Phase 2, unit E: results, monitor alerts and client reports ──
+  {
+    method: "GET",
+    route: "/v1/results",
+    access: "reports.read",
+    url: `/v1/results?clientId=${MISSING}`,
+  },
+  { method: "GET", route: "/v1/reports", access: "reports.read" },
+  {
+    method: "GET",
+    route: "/v1/reports/:id",
+    access: "reports.read",
+    url: `/v1/reports/${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/reports",
+    access: "reports.manage",
+    payload: () => ({ clientId: MISSING, periodStart: "2026-09-01", periodEnd: "2026-09-30" }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/reports/:id",
+    access: "reports.manage",
+    url: `/v1/reports/${MISSING}`,
+    payload: () => ({ summary: "A steady month." }),
+  },
+  {
+    method: "GET",
+    route: "/v1/public/report/:token",
+    access: "public",
+    url: "/v1/public/report/matrix-missing-token",
+  },
 ];
 
 /*
