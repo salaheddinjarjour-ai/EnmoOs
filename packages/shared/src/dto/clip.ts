@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { ClipStatus } from "../enums";
+import { ClipStatus, Platform, PostStatus } from "../enums";
 import { Id, IsoDateTime } from "./common";
+import { PostDto } from "./post";
 import type { TranscriptSegment } from "./upload";
 
 /*
@@ -28,6 +29,25 @@ export const CLIP_LIMITS = {
 /** Rendered clips are cut at this frame rate; "within a frame" means within 1/CLIP_FPS seconds. */
 export const CLIP_FPS = 30;
 
+/** The post a clip became: enough for the clip's card to say where it stands and link to it. */
+export const ClipPostRef = z.object({
+  id: Id,
+  /** "p3": its number in its campaign. */
+  ref: z.string(),
+  status: PostStatus,
+  campaignId: Id,
+});
+export type ClipPostRef = z.infer<typeof ClipPostRef>;
+
+/** What a clip post's video Asset keeps in `params.fromClip`, so the clip's post can be found. */
+export const ClipAssetSource = z.object({
+  clipId: Id,
+  uploadId: Id,
+  startMs: z.int().min(0).optional(),
+  endMs: z.int().min(0).optional(),
+});
+export type ClipAssetSource = z.infer<typeof ClipAssetSource>;
+
 export const ClipCandidateDto = z.object({
   id: Id,
   uploadId: Id,
@@ -51,10 +71,28 @@ export const ClipCandidateDto = z.object({
   durationSec: z.number().nullable(),
   bytes: z.int().nullable(),
   error: z.string().nullable(),
+  /** The clip's live post, once it was made a post; null before. */
+  post: ClipPostRef.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
 export type ClipCandidateDto = z.infer<typeof ClipCandidateDto>;
+
+/**
+ * POST /v1/clips/:id/post: the campaign the post goes in, the platforms it goes to (the client's
+ * own) and the caption. The caption is checked like any copy (empty, too long, banned words) and
+ * answered with a 422; the body limit only keeps the request small.
+ */
+export const CLIP_POST_CAPTION_BODY_MAX = 10_000;
+export const CreateClipPostBody = z.object({
+  campaignId: Id,
+  platforms: z.array(Platform).min(1).max(3),
+  caption: z.string().max(CLIP_POST_CAPTION_BODY_MAX),
+});
+export type CreateClipPostBody = z.infer<typeof CreateClipPostBody>;
+
+export const ClipPostResponse = z.object({ post: PostDto, clip: ClipCandidateDto });
+export type ClipPostResponse = z.infer<typeof ClipPostResponse>;
 
 /** Where the last "find clips" for an upload stands; null when none was asked for. */
 export const ClipPickState = z.object({

@@ -1,4 +1,5 @@
 import {
+  CLIP_ASSET_PROVIDER,
   costUsdMicros,
   pricingFor,
   type ProviderUsageDto,
@@ -40,8 +41,15 @@ export async function getProviderUsage(
     }),
     deps.prisma.asset.groupBy({
       by: ["provider", "kind"],
-      // Platform frames are cut locally from a master, not rendered by a provider.
-      where: { createdAt: period, status: "READY", role: { not: "VARIANT_FRAME" } },
+      // Platform frames are cut locally from a master, and a clip post's video is a copy of a clip
+      // cut from the client's own recording (counted under clips below): neither was rendered by a
+      // provider.
+      where: {
+        createdAt: period,
+        status: "READY",
+        role: { not: "VARIANT_FRAME" },
+        provider: { not: CLIP_ASSET_PROVIDER },
+      },
       _count: { _all: true },
       _sum: { durationSec: true },
       orderBy: [{ provider: "asc" }, { kind: "asc" }],

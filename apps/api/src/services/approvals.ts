@@ -2,6 +2,7 @@ import type { DbTransaction, Prisma } from "@enmo/db";
 import {
   ApprovalChain,
   AUDIT_ACTIONS,
+  CLIP_POST_CHANGES_NOTE,
   canDecideRequest,
   nextStateAfterDecision,
   type ApprovalDecisionRequest,
@@ -19,7 +20,7 @@ import { parseStored } from "../lib/stored";
 import { afterCommit } from "../orchestrator/after-commit";
 import { approvalResolved } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
-import { routeHumanFeedback } from "../orchestrator/feedback";
+import { plannedGraphOf, routeHumanFeedback } from "../orchestrator/feedback";
 import { advanceOrRecount } from "../orchestrator/graph";
 import { lockApprovalRequests } from "../orchestrator/locks";
 import { postUpdated, requireTransition } from "../orchestrator/post-status";
@@ -232,6 +233,14 @@ export async function decide(
     const transition = nextStateAfterDecision(chainState(request), user, body.decision);
     if (!transition.ok) throw rejectionError(transition.reason);
     const { outcome } = transition;
+    // Changes go to the agents of the post's plan. A post no plan made (one made from a clip) has
+    // none to ask: say so before anything is recorded, instead of failing half way.
+    if (
+      outcome.status === "CHANGES_REQUESTED" &&
+      (await plannedGraphOf(tx, request.postId)) === null
+    ) {
+      throw conflict(CLIP_POST_CHANGES_NOTE);
+    }
 
     const decision = await tx.approvalDecision.create({
       data: {

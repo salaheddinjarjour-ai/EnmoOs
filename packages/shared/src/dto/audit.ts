@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = {
   contractDecline: "contract.decline",
   contractVoid: "contract.void",
   mediaPlanApprove: "media_plan.approve",
+  /** A finished clip was made a post (entityType ClipCandidate; data names the post). */
+  clipPost: "clip.post",
   /** A new version of a campaign's media plan was asked for. */
   mediaPlanRequest: "media_plan.request",
   /** A manager sent a plan back with feedback; the next version answers it. */

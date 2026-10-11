@@ -12,6 +12,7 @@ import {
   type ClipListQuery,
   type ClipListResponse,
   type ClipPickState,
+  type ClipPostRef,
   type ClipRange,
   type ClipUploadBody,
   type EditClipBody,
@@ -23,6 +24,7 @@ import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
+import { clipPostsOf } from "./clip-post-refs";
 
 /*
  * Clips cut from footage (Phase 2, unit G). "Find clips" on a transcribed upload queues clips.pick,
@@ -44,7 +46,7 @@ const UPLOAD_SELECT = {
 
 type UploadRow = Prisma.UploadGetPayload<{ select: typeof UPLOAD_SELECT }>;
 
-export function toClipDto(row: ClipCandidate): ClipCandidateDto {
+export function toClipDto(row: ClipCandidate, post: ClipPostRef | null): ClipCandidateDto {
   // A rendered clip is private footage: its only addresses are the API paths that serve it (and its
   // poster) to a signed-in person, never a storage link.
   const rendered = row.status === "READY" && row.storageKey !== null;
@@ -65,9 +67,16 @@ export function toClipDto(row: ClipCandidate): ClipCandidateDto {
     durationSec: row.durationSec,
     bytes: row.bytes,
     error: row.error,
+    post,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** A clip's DTO with the post it became, when it became one. */
+async function dtoOf(deps: Deps, row: ClipCandidate): Promise<ClipCandidateDto> {
+  const posts = await clipPostsOf(deps.prisma, [row]);
+  return toClipDto(row, posts.get(row.id) ?? null);
 }
 
 /** The footage of an archived client is not found, even by id: no clips are listed, found or cut. */
@@ -80,7 +89,7 @@ async function findUpload(deps: Deps, id: string, clientId?: string): Promise<Up
   return row;
 }
 
-async function findClip(deps: Deps, id: string, clientId?: string): Promise<ClipCandidate> {
+export async function findClip(deps: Deps, id: string, clientId?: string): Promise<ClipCandidate> {
   const row = await deps.prisma.clipCandidate.findFirst({
     where: { id, ...(clientId ? { clientId } : {}), client: { archivedAt: null } },
   });
@@ -187,8 +196,9 @@ async function listFor(
     orderBy: [{ rank: "asc" }, { id: "asc" }],
   });
   const note = renderNote(deps);
+  const posts = await clipPostsOf(deps.prisma, rows);
   return {
-    items: rows.map(toClipDto),
+    items: rows.map((row) => toClipDto(row, posts.get(row.id) ?? null)),
     pick: await pickState(deps, upload.id),
     canRender: note === null,
     renderNote: note,
@@ -328,7 +338,7 @@ export async function editClip(
   });
   if (reset) await removeRenderedFiles(deps, [clip.storageKey, posterKeyOf(clip.storageKey)]);
   await entityUpdated(deps, "clip", clip);
-  return toClipDto(row);
+  return dtoOf(deps, row);
 }
 
 type Move = "select" | "dismiss" | "restore";
@@ -345,11 +355,11 @@ export async function moveClip(
     throw conflict("This clip is being rendered; wait for it to finish");
 
   if (move === "select") {
-    if (clip.status === "SELECTED") return toClipDto(clip);
+    if (clip.status === "SELECTED") return dtoOf(deps, clip);
     if (clip.status === "READY") throw conflict("This clip is already rendered");
   }
-  if (move === "restore" && clip.status !== "DISMISSED") return toClipDto(clip);
-  if (move === "dismiss" && clip.status === "DISMISSED") return toClipDto(clip);
+  if (move === "restore" && clip.status !== "DISMISSED") return dtoOf(deps, clip);
+  if (move === "dismiss" && clip.status === "DISMISSED") return dtoOf(deps, clip);
 
   if (clip.status === "DISMISSED") {
     const taken = await liveRanges(deps, clip.uploadId, clip.id);
@@ -368,7 +378,7 @@ export async function moveClip(
     await removeRenderedFiles(deps, [clip.storageKey, posterKeyOf(clip.storageKey)]);
   }
   await entityUpdated(deps, "clip", clip);
-  return toClipDto(row);
+  return dtoOf(deps, row);
 }
 
 /* ── Rendering ── */

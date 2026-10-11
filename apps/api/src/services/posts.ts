@@ -1,5 +1,5 @@
 import { COPY_BANNED_SCAN_IGNORE, editedCopyIssues } from "@enmo/agents";
-import type { DbTransaction, Post, Prisma } from "@enmo/db";
+import type { DbTransaction, Prisma } from "@enmo/db";
 import {
   ApprovalChain,
   AssetParams,
@@ -36,7 +36,7 @@ import {
   openApprovalRound,
 } from "../orchestrator/approval-round";
 import { afterCommit } from "../orchestrator/after-commit";
-import { isoDate, postContextOf } from "../orchestrator/context";
+import { isoDate, postContextOf, type PostContextFields } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
 import { plannedGraphOf, routeLayoutRevision, routeVisualRevision } from "../orchestrator/feedback";
 import { advance } from "../orchestrator/graph";
@@ -52,6 +52,7 @@ import { refreshVariantText, videoTimingChanged } from "../orchestrator/variant-
 import { requestReAdapt } from "../orchestrator/variants";
 import type { ServiceUser } from "./actor";
 import { postClientReviewOf, reviewVersion, type ReviewSource } from "./client-review-model";
+import { clipSourceOf } from "./clip-post-refs";
 
 /*
  * Posts (DESIGN §B "Posts and assets", §E). A PostDto's `currentApproval.canDecide` depends on the
@@ -320,6 +321,7 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     version: reviewVersion(view),
     latest: row.clientReviews[0] ?? null,
   });
+  const source = clipSourceOf(row.assets);
   return {
     id: row.id,
     campaignId: row.campaignId,
@@ -350,6 +352,7 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     variants: view.variants,
     currentApproval: latest ? approvalSummary(latest, user) : null,
     ...(clientReview ? { clientReview } : {}),
+    ...(source ? { source } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -399,8 +402,8 @@ export const BANNED_HITS_REPORTED_MAX = 50;
  * flag) and the Copywriter contract for this post's type and platforms (DESIGN §C), which every
  * stored copy honours, whoever wrote it.
  */
-function editRejection(
-  post: Post,
+export function editRejection(
+  post: PostContextFields,
   bannedWords: readonly string[],
   copy: CopywriterOutput,
 ): AppError | null {

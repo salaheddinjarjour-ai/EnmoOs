@@ -31,6 +31,7 @@ const clip = (overrides: Partial<ClipCandidateDto> = {}): ClipCandidateDto => ({
   durationSec: null,
   bytes: null,
   error: null,
+  post: null,
   createdAt: "2026-10-11T00:00:00.000Z",
   updatedAt: "2026-10-11T00:00:00.000Z",
   ...overrides,

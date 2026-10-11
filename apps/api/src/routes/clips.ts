@@ -4,12 +4,15 @@ import {
   ClipFileQuery,
   ClipListQuery,
   ClipListResponse,
+  ClipPostResponse,
   ClipUploadBody,
+  CreateClipPostBody,
   EditClipBody,
   IdParams,
 } from "@enmo/shared";
 import { sendStoredFile } from "../lib/stored-file";
 import { requireCap } from "../plugins/rbac";
+import { createClipPost } from "../services/clip-posts";
 import {
   editClip,
   findClips,
@@ -34,6 +37,9 @@ import { serviceUserOf } from "./context";
  *   POST /clips/:id/select    clips.manage  keep it
  *   POST /clips/:id/dismiss   clips.manage  drop it
  *   POST /clips/:id/restore   clips.manage  bring a dropped clip back
+ *   POST /clips/:id/post      clips.manage  201: makes a rendered clip a post (a REEL waiting in
+ *                                           Approvals, its video copied to the public asset space);
+ *                                           409 with the post's id when the clip already has one
  * Detail routes take the client the screen is showing (?clientId), so an upload or clip of another
  * client is a 404, like an unknown one.
  */
@@ -100,6 +106,31 @@ export const clipsRoutes: RouteModule = (app) => {
       },
     },
     (request) => editClip(deps, request.params.id, request.body, request.query.clientId),
+  );
+
+  app.post(
+    "/clips/:id/post",
+    {
+      onRequest: requireCap("clips.manage"),
+      schema: {
+        params: IdParams,
+        querystring: ClipDetailQuery,
+        body: CreateClipPostBody,
+        response: { 201: ClipPostResponse },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(
+          await createClipPost(
+            deps,
+            serviceUserOf(request),
+            request.params.id,
+            request.query,
+            request.body,
+          ),
+        ),
   );
 
   for (const move of ["select", "dismiss", "restore"] as const) {

@@ -74,7 +74,22 @@ export function baseNodeId(nodeKey: string): string {
  * pillar and hook timing are the Strategist's once its strategy node has run (strategy.ts stores
  * them on the post), otherwise the plan's angle and pillar hint.
  */
-export function postContextOf(post: Post, instructions: string | null): PostContext {
+/** What postContextOf reads of a post, so a post not yet stored can be described too. */
+export type PostContextFields = Pick<
+  Post,
+  | "ref"
+  | "type"
+  | "platforms"
+  | "targetDate"
+  | "createdAt"
+  | "angle"
+  | "hook"
+  | "pillar"
+  | "targetHookSec"
+  | "minHookSec"
+>;
+
+export function postContextOf(post: PostContextFields, instructions: string | null): PostContext {
   return {
     ref: post.ref,
     type: post.type,

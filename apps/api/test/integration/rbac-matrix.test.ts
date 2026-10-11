@@ -570,6 +570,13 @@ const ROUTES: readonly RouteCase[] = [
     access: "clips.manage",
     url: `/v1/clips/${MISSING}/restore`,
   },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/post",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/post`,
+    payload: () => ({ campaignId: MISSING, platforms: ["INSTAGRAM"], caption: "A caption" }),
+  },
 
   // ── Phase 2, unit E: results, monitor alerts and client reports ──
   {
