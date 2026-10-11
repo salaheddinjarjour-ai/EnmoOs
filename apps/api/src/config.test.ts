@@ -354,6 +354,24 @@ describe("loadConfig", () => {
     );
   });
 
+  it("takes an optional private bucket for footage, only with R2, and not the public one", () => {
+    const r2 = { NODE_ENV: "test", STORAGE_DRIVER: "r2", ...R2_CREDENTIALS } as const;
+    expect(loadConfig(r2).R2_PRIVATE_BUCKET).toBeUndefined();
+    expect(loadConfig({ ...r2, R2_PRIVATE_BUCKET: " enmo-private " }).R2_PRIVATE_BUCKET).toBe(
+      "enmo-private",
+    );
+    // Blank counts as unset, like every other setting.
+    expect(loadConfig({ ...r2, R2_PRIVATE_BUCKET: " " }).R2_PRIVATE_BUCKET).toBeUndefined();
+    // The local driver already keeps footage privately: a bucket name there is a mistake.
+    expect(() => loadConfig({ NODE_ENV: "test", R2_PRIVATE_BUCKET: "enmo-private" })).toThrow(
+      /R2_PRIVATE_BUCKET only applies to STORAGE_DRIVER=r2/,
+    );
+    // The same bucket as the public one would put footage behind a public domain.
+    expect(() => loadConfig({ ...r2, R2_PRIVATE_BUCKET: "enmo-assets" })).toThrow(
+      /different bucket from R2_BUCKET/,
+    );
+  });
+
   it("serves local files from this API and R2 files from the bucket's domain", () => {
     expect(
       loadConfig({ NODE_ENV: "test", API_PUBLIC_URL: "https://api.enmo.test/" })

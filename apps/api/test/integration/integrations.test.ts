@@ -170,6 +170,13 @@ describe("with some settings present", () => {
     expect(byId(body, "cloudflare-r2").status).toBe("partial");
   });
 
+  it("lists R2_PRIVATE_BUCKET as an optional R2 setting that is not set, and the catch about it", async () => {
+    const r2 = byId(await integrations(t), "cloudflare-r2");
+    expect(r2.settings.at(-1)).toEqual({ name: "R2_PRIVATE_BUCKET", set: false, optional: true });
+    expect(r2.note).toContain("R2_PRIVATE_BUCKET");
+    expect(r2.note).toContain("protected only by their unguessable link");
+  });
+
   it("is not_set for a service none of whose settings are present", async () => {
     const body = await integrations(t);
     expect(byId(body, "linkedin").status).toBe("not_set");

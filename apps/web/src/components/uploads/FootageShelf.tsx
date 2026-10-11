@@ -20,8 +20,10 @@ import {
 } from "@/hooks/useUploads";
 import { errorMessage, mediaUrl } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { useRuntimeCapabilities } from "@/lib/capabilities";
 import { TranscriptView } from "./TranscriptView";
 import {
+  footageProtectionLine,
   isInterrupted,
   kindForFile,
   percent,
@@ -56,6 +58,7 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
   );
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const protection = footageProtectionLine(useRuntimeCapabilities().data?.storage);
 
   const rows = uploads.data ?? [];
   const tasks = visibleTasks(uploader.tasks, rows);
@@ -105,6 +108,7 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
               ? `Upload a long video or a voice note for ${client.name}. It is saved, then written out as text the team can use to cut short posts.`
               : "Pick a client to upload its footage and voice notes."}
           </p>
+          {protection ? <p className="text-xs text-steel">{protection}</p> : null}
         </div>
         {canWrite && client ? (
           <>

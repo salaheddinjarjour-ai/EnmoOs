@@ -9,7 +9,7 @@ function capabilities(overrides: Partial<CapabilitiesResponse> = {}): Capabiliti
     videoAssembly: "noop",
     publish: { mode: "dry-run" },
     tiktok: { configured: false, audited: false },
-    storage: { driver: "local" },
+    storage: { driver: "local", footagePrivate: true },
     pipelineActions: ["write", "direct", "adapt", "qa"],
     integrations: { anthropic: false, meta: false, tiktok: false, higgsfield: false, r2: false },
     dailyTokenCap: 2_000_000,

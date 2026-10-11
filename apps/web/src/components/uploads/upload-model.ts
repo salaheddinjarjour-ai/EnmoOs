@@ -146,6 +146,20 @@ export function tasksReducer(tasks: readonly UploadTask[], action: TaskAction): 
   }
 }
 
+/** What the Footage shelf says when recordings sit in a public bucket (no R2_PRIVATE_BUCKET). */
+export const FOOTAGE_NOT_PRIVATE_LINE =
+  "Recordings are protected only by their link until a private bucket is set.";
+
+/**
+ * The one quiet line under the shelf's heading when footage is not private; null while the
+ * runtime is still loading (no line flashes up) and when it is.
+ */
+export function footageProtectionLine(
+  storage: { footagePrivate: boolean } | null | undefined,
+): string | null {
+  return storage && !storage.footagePrivate ? FOOTAGE_NOT_PRIVATE_LINE : null;
+}
+
 export function percent(sent: number, total: number): number {
   return total <= 0 ? 0 : Math.min(100, Math.floor((sent / total) * 100));
 }

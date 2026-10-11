@@ -673,6 +673,15 @@ export function loadConfig(source: EnvSource = process.env): Config {
   return resolveConfig(parsed.data);
 }
 
+/**
+ * Whether client footage (recordings, voice notes, rendered clips) has a private space: the local
+ * driver's private directory, or R2_PRIVATE_BUCKET. Without one, STORAGE_DRIVER=r2 keeps footage in
+ * the public bucket under its random key (GET /v1/capabilities reports it).
+ */
+export function footageIsPrivate(config: Pick<Config, "STORAGE_DRIVER" | "R2_PRIVATE_BUCKET">) {
+  return config.STORAGE_DRIVER === "local" || Boolean(config.R2_PRIVATE_BUCKET);
+}
+
 /** Which external integrations have credentials (GET /v1/capabilities). Never exposes values. */
 export function configuredIntegrations(config: Config) {
   return {

@@ -17,9 +17,10 @@ import {
 } from "../src";
 
 /*
- * Uploads are a client's raw footage, voice notes and brand files. Their URL is the only thing that
- * keeps them private, so it has to be unguessable (128 random bits in the key) and no cache may keep
- * a copy.
+ * Uploads are a client's raw footage, voice notes and brand files, kept in the private space and
+ * read through the API. Where a storage has no private space (R2 without R2_PRIVATE_BUCKET) the key
+ * is the only thing that keeps them private, so it has to be unguessable (128 random bits) and no
+ * cache may keep a copy.
  */
 
 describe("uploadStorageKey", () => {

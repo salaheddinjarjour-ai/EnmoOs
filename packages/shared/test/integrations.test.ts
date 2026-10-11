@@ -59,6 +59,14 @@ describe("INTEGRATIONS", () => {
     expect(shared.sort()).toEqual(["META_APP_ID", "META_APP_SECRET"]);
   });
 
+  it("lists the private bucket as an optional setting of Cloudflare R2, and says what it protects", () => {
+    const r2 = INTEGRATIONS.find((integration) => integration.id === "cloudflare-r2");
+    expect(r2?.optionalEnvKeys).toEqual(["R2_PRIVATE_BUCKET"]);
+    expect(r2?.envKeys).not.toContain("R2_PRIVATE_BUCKET");
+    expect(r2?.note).toMatch(/R2_PRIVATE_BUCKET.*recordings.*clips.*link/);
+    expect(r2?.needs.join(" ")).toContain("R2_PRIVATE_BUCKET");
+  });
+
   it("has a group for every service, and every group is used", () => {
     const used = new Set(INTEGRATIONS.map((integration) => integration.group));
     expect([...used].sort()).toEqual([...INTEGRATION_GROUPS].sort());

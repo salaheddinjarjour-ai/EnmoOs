@@ -266,13 +266,18 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     name: "Cloudflare R2",
     group: "Files",
     usedFor:
-      "Stores generated and uploaded files, so Meta and TikTok can fetch media by public link.",
+      "Stores generated media so Meta and TikTok can fetch it by public link, and client recordings and clips in a private bucket when one is set.",
     showsUpIn: ["ENMO Lab", "Calendar"],
     stage: "live",
     envKeys: ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"],
+    optionalEnvKeys: ["R2_PRIVATE_BUCKET"],
     clientFields: [],
-    needs: ["A Cloudflare account with an R2 bucket and an API token for it"],
+    needs: [
+      "A Cloudflare account with an R2 bucket and an API token for it",
+      "A second bucket with no public domain, for client recordings and clips (R2_PRIVATE_BUCKET)",
+    ],
     docsUrl: "https://developers.cloudflare.com/r2/",
+    note: "Without R2_PRIVATE_BUCKET, client recordings and rendered clips sit in the public bucket and are protected only by their unguessable link.",
   },
 
   // ── AI and media ──

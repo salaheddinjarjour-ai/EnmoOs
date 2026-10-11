@@ -30,6 +30,9 @@ wrote a version, and a warning when website text came from parts of a page a vis
 - These were agent reviews. A person should still read the client-approval rule
   (`apps/api/src/services/client-gate.ts`), the public link routes, the upload routes, the ffmpeg
   input handling and the website reader.
-- Raw client footage is protected only by its link. The link is unguessable and never cached, and
-  the file is deleted with its upload; the full fix is a private bucket with expiring links.
+- Raw client footage is private now: it is written to a private space (a directory `/files`
+  cannot reach, or the R2 bucket named by `R2_PRIVATE_BUCKET`) and read only through the API, by
+  signed-in people, with no link at all. On R2 without `R2_PRIVATE_BUCKET` it still sits in the
+  public bucket under a 128-bit random key, which is the old protection, and the Footage shelf and
+  the Integrations screen say so. Set the bucket before real client footage goes in.
 - ffmpeg is started with a minimal environment, but not in a separate low-privilege worker.

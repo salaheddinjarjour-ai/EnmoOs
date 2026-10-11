@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   briefTextFromTranscript,
   formatBytes,
+  footageProtectionLine,
   formatClock,
   isInterrupted,
   isTranscribing,
@@ -220,5 +221,19 @@ describe("briefTextFromTranscript", () => {
     expect(briefTextFromTranscript("  مرحبا   بكم \n\n هذا  اختبار ")).toBe(
       "مرحبا بكم\nهذا اختبار",
     );
+  });
+});
+
+describe("footageProtectionLine", () => {
+  it("says so, quietly, only when footage is not private", () => {
+    expect(footageProtectionLine({ footagePrivate: false })).toBe(
+      "Recordings are protected only by their link until a private bucket is set.",
+    );
+    expect(footageProtectionLine({ footagePrivate: true })).toBeNull();
+  });
+
+  it("says nothing while the runtime is still loading", () => {
+    expect(footageProtectionLine(undefined)).toBeNull();
+    expect(footageProtectionLine(null)).toBeNull();
   });
 });

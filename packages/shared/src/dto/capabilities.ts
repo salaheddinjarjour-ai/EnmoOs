@@ -37,7 +37,15 @@ export const CapabilitiesResponse = z.object({
    * unaudited app may only post SELF_ONLY.
    */
   tiktok: z.object({ configured: z.boolean(), audited: z.boolean() }),
-  storage: z.object({ driver: StorageDriver }),
+  storage: z.object({
+    driver: StorageDriver,
+    /**
+     * Whether client recordings and rendered clips are kept in a private space (always with the
+     * local driver; with r2 only when R2_PRIVATE_BUCKET is set). False means they sit in the public
+     * bucket under their unguessable key, protected only by that link, and the web app says so.
+     */
+    footagePrivate: z.boolean(),
+  }),
   pipelineActions: z.array(PipelineAction),
   integrations: z.object({
     anthropic: z.boolean(),
