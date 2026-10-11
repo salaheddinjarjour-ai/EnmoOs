@@ -200,9 +200,11 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
       <section aria-label="Totals">
         <p className="mb-3 text-sm text-steel">
           {formatPeriod(data.from, data.to)} · {data.timezone} time ·{" "}
+          {/* A post published on two platforms is one post and two versions: the tile counts
+              posts, the tables below have a row per version. */}
           {totals.measured === totals.variants
-            ? `${totals.variants} posts measured`
-            : `${totals.measured} of ${totals.variants} posts have numbers so far`}
+            ? `${totals.variants} versions measured (one per platform)`
+            : `${totals.measured} of ${totals.variants} versions (one per platform) have numbers so far`}
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Tile label="Posts published" value={formatCount(totals.posts)} />
@@ -252,8 +254,9 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
         />
         <Highlights
           title="Needs a look"
-          empty="Nothing is far below its usual rate."
-          posts={data.worst}
+          empty="Nothing is below its usual rate."
+          // The API sends the lowest few; only the ones under their usual rate need a look.
+          posts={data.worst.filter((post) => post.vsBaseline !== null && post.vsBaseline < 1)}
         />
       </div>
 

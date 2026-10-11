@@ -8,7 +8,8 @@ import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 /*
  * The client column shared by the client-first screens (ENMO Lab, Brainstorm, Results): "All
  * clients", then each client with its post count. `picked` is the client id in the screen's
- * address, or null for all.
+ * address, or null for all. A screen that isn't about posts (Brainstorm) leaves the count out,
+ * so it isn't read as a count of what that screen holds.
  */
 
 /** The clients as projects: a column on wide screens, a scrolling row of chips on phones. */
@@ -17,15 +18,21 @@ export function ClientRail({
   loading,
   picked,
   onPick,
+  postCounts = true,
 }: {
   clients: readonly ClientListItem[];
   loading: boolean;
   picked: string | null;
   onPick: (clientId: string | null) => void;
+  postCounts?: boolean;
 }) {
   const items: Array<{ id: string | null; name: string; posts?: number }> = [
     { id: null, name: "All clients" },
-    ...clients.map((client) => ({ id: client.id, name: client.name, posts: client.counts.posts })),
+    ...clients.map((client) => ({
+      id: client.id,
+      name: client.name,
+      ...(postCounts ? { posts: client.counts.posts } : {}),
+    })),
   ];
   return (
     <nav aria-label="Clients" className="min-w-0">

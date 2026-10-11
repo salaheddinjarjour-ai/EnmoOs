@@ -145,7 +145,8 @@ function ConnectionsForm({
                     error={errors[field] ?? null}
                     value={draft[field]}
                     onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-                    placeholder={info.placeholder}
+                    // "e.g." so an empty field's example can't be read as a saved id.
+                    placeholder={`e.g. ${info.placeholder}`}
                     disabled={readOnlyReason !== null}
                     autoComplete="off"
                     spellCheck={false}
