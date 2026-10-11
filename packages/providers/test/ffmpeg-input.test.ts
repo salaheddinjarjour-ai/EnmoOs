@@ -1,9 +1,11 @@
 import { execFile, spawn as nodeSpawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultVisualStyle } from "@enmo/shared";
@@ -16,9 +18,11 @@ import {
   audioExtractArgs,
   demuxersFor,
   extractAudio,
+  planClipCut,
   safeInputArgs,
   whyNotMedia,
   withLocalCopy,
+  type AudioSpawnFunction,
   type ClipCutRequest,
   type Storage,
 } from "../src";
@@ -121,6 +125,120 @@ describe("whyNotMedia", () => {
         await write("d.mp4", Buffer.concat([MP4_HEAD, Buffer.from("x".repeat(5000))])),
       ),
     ).toBeNull();
+  });
+});
+
+/* ─── a file whose declared type is not its real container ───────────────────────────────────── */
+
+/** ffmpeg's own refusal when the file's container is not on the `-format_whitelist`. */
+const WHITELIST_REFUSAL =
+  "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x1] Format mov,mp4,m4a,3gp,3g2,mj2 not on whitelist 'mp3'";
+
+describe("retrying with every media container", () => {
+  const FORBIDDEN = ["hls", "applehttp", "concat", "dash", "sdp", "rtsp", "image2", "lavfi"];
+
+  it("builds the wider arguments from the closed list of media containers, never a playlist format", () => {
+    const declared = safeInputArgs("audio/mpeg");
+    const wide = safeInputArgs("audio/mpeg", { anyMedia: true });
+    expect(declared).toEqual(["-protocol_whitelist", "file", "-format_whitelist", "mp3"]);
+    // Still local files only, still before anything else; only the containers change.
+    expect(wide.slice(0, 3)).toEqual(["-protocol_whitelist", "file", "-format_whitelist"]);
+    const names = wide[3]!.split(",");
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "mov",
+        "mp4",
+        "m4a",
+        "matroska",
+        "webm",
+        "mp3",
+        "aac",
+        "ogg",
+        "wav",
+        "flac",
+      ]),
+    );
+    for (const forbidden of FORBIDDEN) expect(names).not.toContain(forbidden);
+    // The audio and clip builders carry it through, in front of -i.
+    const audio = audioExtractArgs("in", "out.mp3", { mimeType: "audio/mpeg", anyMedia: true });
+    expect(audio[audio.indexOf("-format_whitelist") + 1]).toBe(wide[3]);
+    expect(audio.indexOf("-format_whitelist")).toBeLessThan(audio.indexOf("-i"));
+    const request: ClipCutRequest = {
+      sourceKey: "clients/c1/uploads/u.mp3",
+      startMs: 0,
+      endMs: 3_000,
+      words: [{ text: "hello", startMs: 0, endMs: 500 }],
+      language: "en",
+      fonts: defaultVisualStyle().typography,
+      palette: defaultVisualStyle().palette,
+      outKey: "clients/c1/clips/k-1.mp4",
+    };
+    const narrow = planClipCut(request, "in.mp3").args;
+    const widened = planClipCut(request, "in.mp3", { anyMedia: true }).args;
+    expect(narrow[narrow.indexOf("-format_whitelist") + 1]).toBe("mp3");
+    expect(widened[widened.indexOf("-format_whitelist") + 1]).toBe(wide[3]);
+    expect(widened.indexOf("-protocol_whitelist")).toBeLessThan(widened.indexOf("-i"));
+  });
+
+  /** A spawn that records each run's arguments and ends them with the next scripted result. */
+  function scripted(results: { code: number; stderr?: string }[]) {
+    const runs: string[][] = [];
+    const spawn: AudioSpawnFunction = (_command, args) => {
+      runs.push([...args]);
+      const result = results[runs.length - 1] ?? { code: 0 };
+      const child = new EventEmitter();
+      const stderr = new PassThrough();
+      queueMicrotask(() => {
+        if (result.stderr) stderr.write(result.stderr);
+        child.emit("close", result.code, null);
+      });
+      return Object.assign(child, { stderr });
+    };
+    return { spawn, runs };
+  }
+
+  const whitelistOf = (args: string[]) => args[args.indexOf("-format_whitelist") + 1];
+
+  it("tries the audio extraction again, once, with every media container when ffmpeg refuses the declared one", async () => {
+    await writeFile(path.join(dir, "note.mp3"), MP4_HEAD);
+    const { spawn, runs } = scripted([{ code: 1, stderr: WHITELIST_REFUSAL }, { code: 0 }]);
+    await extractAudio("ffmpeg", path.join(dir, "note.mp3"), path.join(dir, "out.mp3"), {
+      mimeType: "audio/mpeg",
+      spawn,
+    });
+    expect(runs).toHaveLength(2);
+    expect(whitelistOf(runs[0]!)).toBe("mp3");
+    expect(whitelistOf(runs[1]!)).toBe(safeInputArgs("audio/mpeg", { anyMedia: true })[3]);
+  });
+
+  it("does not try a third time, and does not retry other failures or a type that already had every container", async () => {
+    await writeFile(path.join(dir, "note.mp3"), MP4_HEAD);
+    const output = path.join(dir, "out.mp3");
+    const input = path.join(dir, "note.mp3");
+
+    const twice = scripted([
+      { code: 1, stderr: WHITELIST_REFUSAL },
+      { code: 1, stderr: WHITELIST_REFUSAL },
+    ]);
+    const refused = await extractAudio("ffmpeg", input, output, {
+      mimeType: "audio/mpeg",
+      spawn: twice.spawn,
+    }).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(TranscriptionError);
+    expect(refused).toMatchObject({ retryable: false });
+    expect(twice.runs).toHaveLength(2);
+
+    const broken = scripted([{ code: 1, stderr: "Invalid data found when processing input" }]);
+    await expect(
+      extractAudio("ffmpeg", input, output, { mimeType: "audio/mpeg", spawn: broken.spawn }),
+    ).rejects.toBeInstanceOf(TranscriptionError);
+    expect(broken.runs).toHaveLength(1);
+
+    const odd = scripted([{ code: 1, stderr: WHITELIST_REFUSAL }]);
+    await expect(
+      extractAudio("ffmpeg", input, output, { mimeType: "something/odd", spawn: odd.spawn }),
+    ).rejects.toBeInstanceOf(TranscriptionError);
+    expect(odd.runs).toHaveLength(1);
   });
 });
 
@@ -411,6 +529,42 @@ describe("uploaded bytes that are not what they say, with a real ffmpeg", () => 
       await made("a.ogg", "audio/ogg", ["-c:a", "libvorbis"]);
       await made("a.flac", "audio/flac", ["-c:a", "flac"]);
       await made("a.mov", "video/quicktime", ["-c:a", "aac", "-f", "mov"]);
+    },
+    60_000,
+  );
+
+  it.skipIf(!FFMPEG_PATH)(
+    "reads a real m4a that was declared audio/mpeg, and still refuses a playlist declared the same way",
+    async () => {
+      const ffmpeg = FFMPEG_PATH!;
+      const file = path.join(dir, "voice-note.mp3");
+      await run(ffmpeg, [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-c:a",
+        "aac",
+        "-f",
+        "ipod",
+        file,
+      ]);
+      const out = path.join(dir, "voice-note.out.mp3");
+      await extractAudio(ffmpeg, file, out, { mimeType: "audio/mpeg" });
+      expect((await readFile(out)).length).toBeGreaterThan(100);
+
+      // The wider list is still a closed list: a concat script declared as audio is refused.
+      const script = path.join(dir, "evil.mp3");
+      await writeFile(script, "ffconcat version 1.0\nfile voice-note.mp3\n");
+      const refused = await extractAudio(ffmpeg, script, path.join(dir, "evil.out.mp3"), {
+        mimeType: "audio/mpeg",
+      }).catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(TranscriptionError);
+      expect(hits).toEqual([]);
     },
     60_000,
   );

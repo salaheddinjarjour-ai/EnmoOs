@@ -2,7 +2,12 @@ import { spawn as nodeSpawn } from "node:child_process";
 import path from "node:path";
 import { resolveCommand, runFfmpeg, type SpawnFunction } from "../video/ffmpeg";
 import { COMMON_ARGS } from "../video/ffmpeg-args";
-import { safeInputArgs, whyNotMedia } from "../video/ffmpeg-input";
+import {
+  canWidenInput,
+  refusedByFormatWhitelist,
+  safeInputArgs,
+  whyNotMedia,
+} from "../video/ffmpeg-input";
 import { VideoAssemblyError } from "../video/types";
 import { TranscriptionError } from "./types";
 
@@ -52,11 +57,14 @@ export interface AudioExtractOptions {
 export function audioExtractArgs(
   input: string,
   output: string,
-  options: Pick<AudioExtractOptions, "mimeType" | "maxSeconds" | "maxBytes">,
+  options: Pick<AudioExtractOptions, "mimeType" | "maxSeconds" | "maxBytes"> & {
+    /** The retry: every media container instead of the declared type's own (video/ffmpeg-input.ts). */
+    anyMedia?: boolean;
+  },
 ): string[] {
   return [
     ...COMMON_ARGS,
-    ...safeInputArgs(options.mimeType),
+    ...safeInputArgs(options.mimeType, { anyMedia: options.anyMedia === true }),
     "-i",
     input,
     "-vn",
@@ -74,7 +82,12 @@ export function audioExtractArgs(
   ];
 }
 
-/** Writes the audio of `input` to `output` (an .mp3 path). Never retried: the same file fails the same way. */
+/**
+ * Writes the audio of `input` to `output` (an .mp3 path). A failure is not retried, since the same
+ * file fails the same way, with one exception: when ffmpeg refuses the file's container because it
+ * is not on the list for the declared type (a voice note saved with the wrong type), it is tried
+ * once more with every media container.
+ */
 export async function extractAudio(
   ffmpegPath: string,
   input: string,
@@ -83,16 +96,23 @@ export async function extractAudio(
 ): Promise<void> {
   const refusal = await whyNotMedia(input);
   if (refusal) throw new TranscriptionError(refusal, { retryable: false });
-  try {
-    await runFfmpeg({
+  const attempt = (anyMedia: boolean) =>
+    runFfmpeg({
       // The same child process, seen through the few members this module and its tests use.
       spawn: (options.spawn ?? nodeSpawn) as unknown as SpawnFunction,
       command: resolveCommand(ffmpegPath),
-      args: audioExtractArgs(input, output, options),
+      args: audioExtractArgs(input, output, { ...options, anyMedia }),
       cwd: path.dirname(output),
       timeoutMs: options.timeoutMs ?? AUDIO_EXTRACT_TIMEOUT_MS,
       doing: "taking the speech out of the file",
     });
+  try {
+    try {
+      await attempt(false);
+    } catch (error) {
+      if (!refusedByFormatWhitelist(error) || !canWidenInput(options.mimeType)) throw error;
+      await attempt(true);
+    }
   } catch (error) {
     if (error instanceof VideoAssemblyError) {
       throw new TranscriptionError(error.message, { retryable: false, cause: error });

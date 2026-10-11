@@ -43,9 +43,28 @@ export function demuxersFor(mimeType: string): string {
   return DEMUXERS_BY_TYPE[essence] ?? ALL_MEDIA_DEMUXERS;
 }
 
-/** The options to put right before `-i <file>`: local files only, and only the demuxers the type allows. */
-export function safeInputArgs(mimeType: string): string[] {
-  return [...LOCAL_FILES_ONLY, "-format_whitelist", demuxersFor(mimeType)];
+/**
+ * The options to put right before `-i <file>`: local files only, and only the demuxers the type
+ * allows. `anyMedia` is the retry for a file whose real container is not the one its declared type
+ * implies (an m4a declared audio/mpeg): every media container, still a closed list, still never a
+ * playlist, concat, dash or image-sequence format.
+ */
+export function safeInputArgs(mimeType: string, options: { anyMedia?: boolean } = {}): string[] {
+  return [
+    ...LOCAL_FILES_ONLY,
+    "-format_whitelist",
+    options.anyMedia ? ALL_MEDIA_DEMUXERS : demuxersFor(mimeType),
+  ];
+}
+
+/** Whether a retry with every media container could read more than the declared type's list does. */
+export function canWidenInput(mimeType: string): boolean {
+  return demuxersFor(mimeType) !== ALL_MEDIA_DEMUXERS;
+}
+
+/** ffmpeg's refusal of an input whose container is not on the `-format_whitelist`. */
+export function refusedByFormatWhitelist(error: unknown): boolean {
+  return error instanceof Error && /not on whitelist/i.test(error.message);
 }
 
 /** How much of the start of a file is looked at. */

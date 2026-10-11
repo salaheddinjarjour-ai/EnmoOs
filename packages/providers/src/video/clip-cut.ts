@@ -23,7 +23,12 @@ import {
   runFfmpeg,
   type SpawnFunction,
 } from "./ffmpeg";
-import { safeInputArgs, whyNotMedia } from "./ffmpeg-input";
+import {
+  canWidenInput,
+  refusedByFormatWhitelist,
+  safeInputArgs,
+  whyNotMedia,
+} from "./ffmpeg-input";
 import { VIDEO_SIZE } from "./ffmpeg-overlay";
 import { messageOf, storageKeyOrRefuse } from "./sources";
 import { VideoAssemblyError, videoPosterKey } from "./types";
@@ -139,7 +144,11 @@ function clipLength(request: ClipCutRequest): { frames: number; durationSec: num
  * ffmpeg opens: a path on local disk, never a URL. The recording is an upload, so it is opened as
  * a local file only and as only the containers its type (read from the key's extension) can be.
  */
-export function planClipCut(request: ClipCutRequest, input: string): ClipCutPlan {
+export function planClipCut(
+  request: ClipCutRequest,
+  input: string,
+  options: { anyMedia?: boolean } = {},
+): ClipCutPlan {
   const { frames, durationSec } = clipLength(request);
   const text = request.words.map((word) => word.text).join(" ");
   const font = brandFontForText(request.fonts.body, text);
@@ -153,7 +162,7 @@ export function planClipCut(request: ClipCutRequest, input: string): ClipCutPlan
     ...COMMON_ARGS,
     "-ss",
     seconds(request.startMs / 1000),
-    ...safeInputArgs(mimeTypeForKey(request.sourceKey)),
+    ...safeInputArgs(mimeTypeForKey(request.sourceKey), { anyMedia: options.anyMedia === true }),
     "-i",
     input,
     "-map",
@@ -249,7 +258,23 @@ export class FfmpegClipCutter implements ClipCutter {
         const plan = planClipCut(request, input);
         await writeFile(path.join(scratch, CLIP_CAPTIONS_FILE), plan.ass, "utf8");
         await copyFile(brandFontFile(plan.font), path.join(scratch, plan.fontFile));
-        await this.#ffmpeg(plan.args, scratch, "cutting the clip");
+        try {
+          await this.#ffmpeg(plan.args, scratch, "cutting the clip");
+        } catch (error) {
+          // The recording's real container may not be the one its type implies: once more with
+          // every media container (never a playlist format).
+          if (
+            !refusedByFormatWhitelist(error) ||
+            !canWidenInput(mimeTypeForKey(request.sourceKey))
+          ) {
+            throw error;
+          }
+          await this.#ffmpeg(
+            planClipCut(request, input, { anyMedia: true }).args,
+            scratch,
+            "cutting the clip",
+          );
+        }
         await readOutput(scratch, OUTPUT_VIDEO);
         await this.#ffmpeg(plan.posterArgs, scratch, "extracting the poster");
         const poster = await sharp(await readOutput(scratch, OUTPUT_POSTER))

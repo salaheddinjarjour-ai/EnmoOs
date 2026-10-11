@@ -27,6 +27,7 @@ import {
   clipFilter,
   createClipCutter,
   planClipCut,
+  safeInputArgs,
   videoPosterKey,
   type ClipCutRequest,
   type SpawnFunction,
@@ -512,6 +513,49 @@ describe("FfmpegClipCutter", () => {
 
     expect(calls).toEqual([]);
     expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("cuts again, once, with every media container when ffmpeg refuses the recording's declared one", async () => {
+    // The key says .mp4; the bytes are something else ffmpeg will not read as that.
+    const refusal = "Format matroska,webm not on whitelist 'mov,mp4,m4a,3gp,3g2,mj2'";
+    const whitelist = (args: string[]) => args[args.indexOf("-format_whitelist") + 1] ?? "";
+    let seen = 0;
+    const { spawn, calls } = fakeSpawn(() => (++seen === 1 ? { code: 1, stderr: refusal } : {}));
+    const result = await new FfmpegClipCutter({
+      ffmpegPath: "/opt/ffmpeg/bin/ffmpeg",
+      storage,
+      spawn,
+      tmpDir: scratch,
+    }).cut(request());
+    expect(result.storageKey).toBe("clients/c1/clips/k1-1.mp4");
+    // The cut twice (the second with every container), then the poster from our own MP4.
+    expect(calls).toHaveLength(3);
+    expect(whitelist(calls[0]!.args)).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+    expect(whitelist(calls[1]!.args)).toBe(safeInputArgs("x/unknown")[3]);
+    expect(whitelist(calls[1]!.args).split(",")).not.toContain("hls");
+    expect(whitelist(calls[2]!.args)).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+
+    // A second refusal ends it (no third run), and another kind of failure is not retried at all.
+    const twice = fakeSpawn(() => ({ code: 1, stderr: refusal }));
+    await expect(
+      new FfmpegClipCutter({
+        ffmpegPath: "ffmpeg",
+        storage,
+        spawn: twice.spawn,
+        tmpDir: scratch,
+      }).cut(request()),
+    ).rejects.toThrow(/not on whitelist/);
+    expect(twice.calls).toHaveLength(2);
+    const other = fakeSpawn(() => ({ code: 1, stderr: "Error opening filters!" }));
+    await expect(
+      new FfmpegClipCutter({
+        ffmpegPath: "ffmpeg",
+        storage,
+        spawn: other.spawn,
+        tmpDir: scratch,
+      }).cut(request()),
+    ).rejects.toThrow(/Error opening filters/);
+    expect(other.calls).toHaveLength(1);
   });
 
   it("does not download a recording for a range that cannot be cut", async () => {
