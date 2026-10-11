@@ -3,9 +3,10 @@ import { createWriteStream } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { UPLOAD_DEFAULT_MAX_BYTES } from "@enmo/shared";
+import { openFootage } from "./footage";
 import { assertStorageKey } from "./keys";
 import { LocalStorage } from "./local";
 import type { Storage } from "./types";
@@ -53,25 +54,62 @@ function describeDuration(ms: number): string {
   return `${Math.round(ms / 60_000)} minutes`;
 }
 
+/** The status an S3-style client attached to a failure (404, 503, ...), if it did. */
+function statusOf(error: unknown): number | null {
+  const status = (error as { $metadata?: { httpStatusCode?: unknown } } | null)?.$metadata
+    ?.httpStatusCode;
+  return typeof status === "number" ? status : null;
+}
+
 /**
- * Runs `use` with the stored object on local disk: in place for the local driver, else downloaded
- * from its public URL into a temporary file (streamed, never held in memory) that is removed
- * afterwards. Tools that parse uploaded media (ffmpeg) are only ever given a local path, never a
- * URL, so they cannot be made to fetch anything themselves.
+ * Settles with `promise`, or rejects as soon as `signal` aborts. A stream that arrives after the
+ * abort is destroyed, so a late answer leaves nothing open.
+ */
+function untilAborted<T extends { body: Readable } | null>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error("aborted"));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        if (signal.aborted) value?.body.destroy();
+        else resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
+/**
+ * Runs `use` with a footage object (a recording) on local disk: in place for the local driver,
+ * else read through Storage (the private space, or the public one for older uploads) into a
+ * temporary file, streamed and never held in memory, that is removed afterwards. Tools that parse
+ * uploaded media (ffmpeg) are only ever given a local path, never a URL, so they cannot be made to
+ * fetch anything themselves, and nothing here fetches the app's own files over HTTP.
  *
- * A download has a deadline (`timeoutMs`) and a size cap (`maxBytes`), so a stalled or oversized
- * response cannot hang a job or fill the scratch disk: it is a StorageCopyError (413 when too
- * large, never worth a retry; 504 when too slow) and the partial file is removed.
+ * A copy has a deadline (`timeoutMs`) and a size cap (`maxBytes`), so a stalled or oversized
+ * object cannot hang a job or fill the scratch disk: it is a StorageCopyError (413 when too large,
+ * never worth a retry; 504 when too slow) and the partial file is removed.
  */
 export async function withLocalCopy<T>(
   storage: Storage,
-  fetchImpl: typeof globalThis.fetch,
   key: string,
   use: (filePath: string) => Promise<T>,
   options: LocalCopyOptions = {},
 ): Promise<T> {
   assertStorageKey(key);
-  if (storage instanceof LocalStorage) return use(storage.localPath(key));
+  if (storage instanceof LocalStorage) {
+    const file = await storage.localFootagePath(key);
+    if (file === null) throw new StorageCopyError("The stored file could not be found", 404);
+    return use(file);
+  }
 
   const maxBytes = options.maxBytes ?? UPLOAD_DEFAULT_MAX_BYTES;
   const timeoutMs = options.timeoutMs ?? LOCAL_COPY_TIMEOUT_MS;
@@ -91,27 +129,26 @@ export async function withLocalCopy<T>(
   const dir = options.dir ?? path.join(tmpdir(), "enmo-local-copy");
   const filePath = path.join(dir, `${randomUUID()}-${path.basename(key)}`);
   try {
-    let response: Response;
+    let object;
     try {
-      response = await fetchImpl(storage.publicUrl(key), { signal: deadline.signal });
+      object = await untilAborted(openFootage(storage, key), deadline.signal);
     } catch (error) {
-      throw deadline.signal.aborted ? tooSlow() : error;
+      if (deadline.signal.aborted) throw tooSlow();
+      const status = statusOf(error);
+      if (status === null) throw error;
+      throw new StorageCopyError(`The stored file could not be fetched (${status})`, status);
     }
-    if (!response.ok || !response.body) {
-      throw new StorageCopyError(
-        `The stored file could not be fetched (${response.status})`,
-        response.status,
-      );
+    if (object === null) {
+      throw new StorageCopyError("The stored file could not be fetched (404)", 404);
     }
-    const declared = Number(response.headers.get("content-length"));
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      await response.body.cancel().catch(() => undefined);
+    if (object.size > maxBytes) {
+      object.body.destroy();
       throw tooLarge();
     }
     await mkdir(dir, { recursive: true });
     try {
       await pipeline(
-        Readable.fromWeb(response.body),
+        object.body,
         async function* (chunks: AsyncIterable<Buffer>) {
           let seen = 0;
           for await (const chunk of chunks) {
@@ -127,7 +164,7 @@ export async function withLocalCopy<T>(
       if (error instanceof CopyTooLarge) throw tooLarge();
       throw deadline.signal.aborted ? tooSlow() : error;
     }
-    // The deadline is for the download; what `use` does (ffmpeg) has its own.
+    // The deadline is for the copy; what `use` does (ffmpeg) has its own.
     clearTimeout(timer);
     return await use(filePath);
   } finally {

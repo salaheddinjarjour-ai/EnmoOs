@@ -3,7 +3,14 @@ import { LocalStorage } from "./local";
 import { R2Storage, type R2Config } from "./r2";
 import type { Storage } from "./types";
 
-export { LocalStorage, type LocalStorageOptions } from "./local";
+export { LOCAL_PRIVATE_DIRNAME, LocalStorage, type LocalStorageOptions } from "./local";
+export {
+  deleteFootage,
+  openFootage,
+  putFootageFile,
+  statFootage,
+  type FootageWrite,
+} from "./footage";
 export { StorageCopyError, withLocalCopy, type LocalCopyOptions } from "./local-copy";
 export {
   R2_CACHE_CONTROL,

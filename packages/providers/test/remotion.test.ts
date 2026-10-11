@@ -482,6 +482,11 @@ describe("RemotionAssembler failures", () => {
       publicUrl: (key) => storage.publicUrl(key),
       delete: (key) => storage.delete(key),
       exists: (key) => storage.exists(key),
+      hasPrivateSpace: storage.hasPrivateSpace,
+      putPrivateFile: (key, filePath, type) => storage.putPrivateFile(key, filePath, type),
+      deletePrivate: (key) => storage.deletePrivate(key),
+      statObject: (space, key) => storage.statObject(space, key),
+      openObject: (space, key, range) => storage.openObject(space, key, range),
     };
     const error = await reject(assembler({ storage: failing }).assemble(request()));
     expect(error).toMatchObject({

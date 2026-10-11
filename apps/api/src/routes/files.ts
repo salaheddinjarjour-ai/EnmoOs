@@ -1,7 +1,7 @@
 import path from "node:path";
 import fastifyStatic, { type SendOptions } from "@fastify/static";
 import {
-  isUploadKey,
+  isFootageKey,
   isValidStorageKey,
   LocalStorage,
   mimeTypeForKey,
@@ -24,9 +24,12 @@ import type { RouteModule } from "../types";
  * unguessable (clients/<cuid>/assets/<cuid>.<ext>), and nothing here lists a directory, so a URL is
  * only known to whoever was shown the asset.
  *
- * Uploads (clients/<id>/uploads/…, a client's raw footage and voice notes) share this route, so
- * their URL is also the only credential: their key carries 128 random bits, and they are served
- * "private, no-store" so no cache keeps them. A private bucket with signed URLs is the full fix.
+ * Footage (clients/<id>/uploads/… and …/clips/…, a client's raw recordings and the clips cut from
+ * them) does not belong here: it is written to the local driver's private directory, which no URL
+ * of this route can reach, and is served only by GET /v1/uploads/:id/file and /v1/clips/:id/file
+ * to signed-in people. The one case left is footage made before the private space existed, which
+ * is still in this directory: it is served "private, no-store", and its owner row is read through
+ * the API all the same.
  *
  * Nothing reaches the filesystem unless the URL spells a valid storage key byte for byte (see
  * keyOf), which rules out traversal, absolute paths, dotfiles (LocalStorage's temp files) and
@@ -99,7 +102,7 @@ export const filesRoutes: RouteModule = async (app) => {
   app.get("/*", { config: { public: true }, schema: { params: FileParams } }, (request, reply) => {
     const key = keyOf(request.url, request.params["*"]);
     if (key === null) throw notFound("File");
-    if (!isUploadKey(key)) return reply.sendFile(key, root, SEND_OPTIONS);
+    if (!isFootageKey(key)) return reply.sendFile(key, root, SEND_OPTIONS);
     void reply.header("cache-control", PRIVATE_CACHE_CONTROL);
     return reply.sendFile(key, root, UPLOAD_SEND_OPTIONS);
   });

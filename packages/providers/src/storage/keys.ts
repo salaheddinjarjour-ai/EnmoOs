@@ -91,11 +91,12 @@ export function assetStorageKey(input: {
  * Where an upload's file lives: `clients/<clientId>/uploads/<uploadId>-<128 random bits as hex>.<ext>`.
  * The extension comes from the allow-listed type, never from the file name the uploader sent.
  *
- * Be plain about what this is: uploads are a client's raw footage and voice notes, yet they are
- * served by the same unauthenticated /files route (local) or public bucket (R2) as publishable
- * assets, so the URL is still the only credential. The random segment makes that URL unguessable
- * (a cuid is not 128 random bits), and uploads are never cached (cacheControlForKey), but a URL
- * that leaks stays valid. The full fix is a private bucket and short-lived signed URLs.
+ * Uploads are a client's raw footage and voice notes, so they are written to the private space
+ * (putFootageFile) and read only through Storage and the API (GET /v1/uploads/:id/file): they have
+ * no public URL at all. The random segment still matters in one case: an R2 storage with no
+ * R2_PRIVATE_BUCKET keeps them in the public bucket, where this unguessable key (a cuid is not 128
+ * random bits) is the only credential, and they are stored "private, no-store" (cacheControlForKey).
+ * GET /v1/capabilities says so (storage.footagePrivate), and so does the Footage shelf.
  */
 export function uploadStorageKey(input: {
   clientId: string;
@@ -117,12 +118,25 @@ export function isUploadKey(key: string): boolean {
   return segments.length >= 4 && segments[0] === "clients" && segments[2] === "uploads";
 }
 
+/**
+ * `clients/<clientId>/uploads/…` or `clients/<clientId>/clips/…`: a client's footage, which is
+ * private (recordings, and the clips cut from them), as opposed to assets made for publishing.
+ */
+export function isFootageKey(key: string): boolean {
+  const segments = key.split("/");
+  return (
+    segments.length >= 4 &&
+    segments[0] === "clients" &&
+    (segments[2] === "uploads" || segments[2] === "clips")
+  );
+}
+
 /** Publishable assets: immutable per key, so the CDN and browsers may keep them for good. */
 export const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
-/** Uploads: private footage must not be kept by any shared cache or left on a disk. */
+/** Footage: private files must not be kept by any shared cache or left on a disk. */
 export const PRIVATE_CACHE_CONTROL = "private, no-store";
 
-/** The Cache-Control a stored object is served with: private and uncached for uploads. */
+/** The Cache-Control a stored object is served with: private and uncached for footage. */
 export function cacheControlForKey(key: string): string {
-  return isUploadKey(key) ? PRIVATE_CACHE_CONTROL : PUBLIC_CACHE_CONTROL;
+  return isFootageKey(key) ? PRIVATE_CACHE_CONTROL : PUBLIC_CACHE_CONTROL;
 }

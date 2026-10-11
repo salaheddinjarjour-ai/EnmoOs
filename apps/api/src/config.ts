@@ -323,6 +323,12 @@ const EnvSchema = z.object({
   R2_ACCESS_KEY_ID: secret.optional(),
   R2_SECRET_ACCESS_KEY: secret.optional(),
   R2_BUCKET: z.string().trim().min(1).optional(),
+  /**
+   * A second bucket, with no public domain, for client recordings and the clips cut from them (the
+   * same credentials and endpoint). Without it, STORAGE_DRIVER=r2 keeps them in R2_BUCKET under
+   * their random keys and GET /v1/capabilities says footage is not private.
+   */
+  R2_PRIVATE_BUCKET: z.string().trim().min(1).optional(),
   /** Overrides https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com (tests, S3-compatible stores). */
   R2_ENDPOINT: HttpUrl.optional(),
   /** The bucket's public domain, which every R2 asset URL starts with. */
@@ -574,6 +580,16 @@ function resolveConfig(env: Env) {
   ) {
     problems.push(
       "STORAGE_DRIVER=r2 requires R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET",
+    );
+  }
+  if (env.R2_PRIVATE_BUCKET && env.STORAGE_DRIVER !== "r2") {
+    problems.push(
+      "R2_PRIVATE_BUCKET only applies to STORAGE_DRIVER=r2; the local driver keeps footage in a private directory",
+    );
+  }
+  if (env.R2_PRIVATE_BUCKET && env.R2_PRIVATE_BUCKET === env.R2_BUCKET) {
+    problems.push(
+      "R2_PRIVATE_BUCKET must be a different bucket from R2_BUCKET: the public one has a public domain",
     );
   }
   if (env.STORAGE_DRIVER === "r2" && env.PUBLIC_ASSET_BASE_URL) {

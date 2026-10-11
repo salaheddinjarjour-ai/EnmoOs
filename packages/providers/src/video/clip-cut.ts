@@ -11,6 +11,7 @@ import {
   type VisualStyleTokens,
 } from "@enmo/shared";
 import { brandFontFile } from "../imaging/fonts";
+import { putFootageFile, statFootage, type FootageWrite } from "../storage/footage";
 import { mimeTypeForKey } from "../storage/keys";
 import { StorageCopyError, withLocalCopy } from "../storage/local-copy";
 import type { Storage } from "../storage/types";
@@ -35,10 +36,11 @@ import { VideoAssemblyError, videoPosterKey } from "./types";
 
 /*
  * Cutting one captioned short out of a recording (Phase 2, unit G). FfmpegClipCutter reads the
- * source from Storage (in place on local disk, over HTTP range requests from R2, so a multi-gigabyte
- * file is never copied), seeks to the start, keeps the chosen stretch at 30 fps, reframes it to
- * 1080×1920 by scaling to cover and cropping the middle, burns the word-by-word captions in with
- * libass (clip-captions.ts) and stores the MP4 and its poster. The plan is pure data
+ * source from Storage (in place on local disk, else streamed through Storage to a scratch copy
+ * that is removed afterwards; the recording is private, so nothing is fetched by URL), seeks to
+ * the start, keeps the chosen stretch at 30 fps, reframes it to 1080×1920 by scaling to cover and
+ * cropping the middle, burns the word-by-word captions in with libass (clip-captions.ts) and
+ * stores the MP4 and its poster in the private space. The plan is pure data
  * (planClipCut), so the arguments and the caption file can be checked without the binary.
  * NoClipCutter is the default without FFMPEG_PATH: it says plainly that this server cannot render.
  */
@@ -64,9 +66,10 @@ export interface ClipCutRequest {
 
 export interface ClipCutResult {
   storageKey: string;
-  url: string;
+  /** The public URL, only when the storage has no private space (then the clip is public). */
+  url: string | null;
   posterKey: string;
-  posterUrl: string;
+  posterUrl: string | null;
   /** Frames at CLIP_FPS times 1/CLIP_FPS: the chosen range to within one frame. */
   durationSec: number;
   bytes: number;
@@ -111,6 +114,8 @@ export interface ClipCutPlan {
 
 /** The scratch directory's name for the caption font. */
 const FONT_FILE = "caption-font.ttf";
+/** The finished poster (JPEG) in the scratch directory, before it goes to Storage. */
+const FINAL_POSTER = "poster-final.jpg";
 
 /** The filtergraph: cover 1080×1920, crop the middle, 30 fps, square pixels, captions on top. */
 export function clipFilter(): string {
@@ -210,8 +215,6 @@ export interface FfmpegClipCutterOptions {
   ffmpegPath: string;
   storage: Storage;
   spawn: SpawnFunction;
-  /** Fetches a recording from remote storage to scratch (ffmpeg never gets a URL); the global fetch by default. */
-  fetch?: typeof globalThis.fetch;
   tmpDir?: string;
   /** How long one ffmpeg run may take before it is killed. */
   timeoutMs?: number;
@@ -234,7 +237,7 @@ export class FfmpegClipCutter implements ClipCutter {
     const sourceKey = storageKeyOrRefuse(request.sourceKey);
     const posterKey = videoPosterKey(outKey);
     const { storage } = this.options;
-    if (!(await storage.exists(sourceKey))) {
+    if (!(await statFootage(storage, sourceKey))) {
       throw new VideoAssemblyError(`The recording (${sourceKey}) is not in storage`, {
         retryable: false,
       });
@@ -282,9 +285,16 @@ export class FfmpegClipCutter implements ClipCutter {
           .toBuffer();
         const file = path.join(scratch, OUTPUT_VIDEO);
         const bytes = (await stat(file)).size;
-        const stored = await this.#store(() => storage.putFile(outKey, file, "video/mp4"), outKey);
+        const posterFile = path.join(scratch, FINAL_POSTER);
+        await writeFile(posterFile, poster);
+        // A clip is footage: private, read only through the API. A later step turns a finished
+        // clip into a post and copies it to the public asset space at that moment (not here).
+        const stored = await this.#store(
+          () => putFootageFile(storage, outKey, file, "video/mp4"),
+          outKey,
+        );
         const storedPoster = await this.#store(
-          () => storage.put(posterKey, poster, "image/jpeg"),
+          () => putFootageFile(storage, posterKey, posterFile, "image/jpeg"),
           posterKey,
         );
         return {
@@ -308,21 +318,13 @@ export class FfmpegClipCutter implements ClipCutter {
     use: (input: string) => Promise<T>,
   ): Promise<T> {
     try {
-      return await withLocalCopy(
-        this.options.storage,
-        this.options.fetch ?? globalThis.fetch,
-        sourceKey,
-        use,
-        {
-          dir: scratch,
-          ...(this.options.maxCopyBytes === undefined
-            ? {}
-            : { maxBytes: this.options.maxCopyBytes }),
-          ...(this.options.copyTimeoutMs === undefined
-            ? {}
-            : { timeoutMs: this.options.copyTimeoutMs }),
-        },
-      );
+      return await withLocalCopy(this.options.storage, sourceKey, use, {
+        dir: scratch,
+        ...(this.options.maxCopyBytes === undefined ? {} : { maxBytes: this.options.maxCopyBytes }),
+        ...(this.options.copyTimeoutMs === undefined
+          ? {}
+          : { timeoutMs: this.options.copyTimeoutMs }),
+      });
     } catch (error) {
       if (error instanceof StorageCopyError) {
         throw new VideoAssemblyError(`The recording could not be read: ${error.message}`, {
@@ -345,7 +347,7 @@ export class FfmpegClipCutter implements ClipCutter {
     });
   }
 
-  async #store(put: () => Promise<{ url: string }>, key: string): Promise<{ url: string }> {
+  async #store(put: () => Promise<FootageWrite>, key: string): Promise<FootageWrite> {
     try {
       return await put();
     } catch (error) {
@@ -363,7 +365,6 @@ export function createClipCutter(
   deps: {
     storage: Storage;
     spawn?: SpawnFunction;
-    fetch?: typeof globalThis.fetch;
     tmpDir?: string;
     /** The largest recording the cutter will copy to scratch (the upload size cap). */
     maxRecordingBytes?: number;
@@ -374,7 +375,6 @@ export function createClipCutter(
     ffmpegPath: config.ffmpegPath,
     storage: deps.storage,
     spawn: deps.spawn ?? spawn,
-    fetch: deps.fetch,
     tmpDir: deps.tmpDir,
     ...(deps.maxRecordingBytes === undefined ? {} : { maxCopyBytes: deps.maxRecordingBytes }),
   });

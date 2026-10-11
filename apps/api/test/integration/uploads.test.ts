@@ -685,6 +685,18 @@ function slowStorage(inner: LocalStorage, mode: { hold?: boolean; failAfterWrite
     publicUrl: (key) => inner.publicUrl(key),
     delete: (key) => inner.delete(key),
     exists: (key) => inner.exists(key),
+    hasPrivateSpace: true,
+    // Footage goes to the private space: the same gate, and the same dropped connection.
+    putPrivateFile: async (key, file, type) => {
+      keys.push(key);
+      entered();
+      if (mode.hold) await gate;
+      await inner.putPrivateFile(key, file, type);
+      if (mode.failAfterWrite) throw new Error("the connection dropped after the last byte");
+    },
+    deletePrivate: (key) => inner.deletePrivate(key),
+    statObject: (space, key) => inner.statObject(space, key),
+    openObject: (space, key, range) => inner.openObject(space, key, range),
   };
   return { storage, open, inside, keys };
 }

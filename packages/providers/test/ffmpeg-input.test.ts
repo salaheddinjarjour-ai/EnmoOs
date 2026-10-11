@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PassThrough } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultVisualStyle } from "@enmo/shared";
@@ -245,40 +245,79 @@ describe("retrying with every media container", () => {
 /* ─── fetching a stored object to a local file ───────────────────────────────────────────────── */
 
 describe("withLocalCopy", () => {
-  const remote = (): Storage => ({
+  const KEY = "clients/c1/uploads/u.mp4";
+
+  /**
+   * A storage that is not on this disk. Its private space answers with `serve`: a stream and a
+   * size, nothing (a missing object), or an error (a failing storage).
+   */
+  const remote = (
+    serve: () => Promise<{ body: Readable; size: number } | null> = () =>
+      Promise.resolve({ body: Readable.from([MP4_HEAD]), size: MP4_HEAD.length }),
+    asked: string[] = [],
+  ): Storage => ({
     driver: "r2",
+    hasPrivateSpace: true,
     put: () => Promise.reject(new Error("unused")),
     putFile: () => Promise.reject(new Error("unused")),
     get: () => Promise.reject(new Error("unused")),
     delete: () => Promise.reject(new Error("unused")),
     exists: () => Promise.resolve(true),
-    publicUrl: (key) => `https://assets.example/${key}`,
+    publicUrl: () => {
+      throw new Error("a URL must never be built to read footage");
+    },
+    putPrivateFile: () => Promise.reject(new Error("unused")),
+    deletePrivate: () => Promise.reject(new Error("unused")),
+    statObject: () => Promise.reject(new Error("unused")),
+    openObject: async (space, key) => {
+      asked.push(`${space} ${key}`);
+      if (space !== "private") return null;
+      const found = await serve();
+      if (!found) return null;
+      return {
+        body: found.body,
+        size: found.size,
+        contentType: "video/mp4",
+        start: 0,
+        end: found.size - 1,
+      };
+    },
   });
 
-  it("uses a local file in place", async () => {
-    const storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/f" });
-    await storage.put("clients/c1/uploads/u.mp4", MP4_HEAD, "video/mp4");
-    const seen = await withLocalCopy(
-      storage,
-      () => Promise.reject(new Error("no fetch")),
-      "clients/c1/uploads/u.mp4",
-      (file) => Promise.resolve(file),
+  /** An S3-style failure: the SDK puts the HTTP status in $metadata. */
+  const failing = (status: number) => () =>
+    Promise.reject(
+      Object.assign(new Error(`storage said ${status}`), { $metadata: { httpStatusCode: status } }),
     );
-    expect(seen).toBe(storage.localPath("clients/c1/uploads/u.mp4"));
+
+  it("uses a local file in place: the private one, else an older public one", async () => {
+    const storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/f" });
+    const staged = path.join(dir, "staged.mp4");
+    await writeFile(staged, MP4_HEAD);
+    await storage.putPrivateFile(KEY, staged, "video/mp4");
+    expect(await withLocalCopy(storage, KEY, (file) => Promise.resolve(file))).toBe(
+      storage.localPrivatePath(KEY),
+    );
+
+    await storage.put("clients/c1/uploads/old.mp4", MP4_HEAD, "video/mp4");
+    expect(
+      await withLocalCopy(storage, "clients/c1/uploads/old.mp4", (file) => Promise.resolve(file)),
+    ).toBe(storage.localPath("clients/c1/uploads/old.mp4"));
+
+    const missing = await withLocalCopy(storage, "clients/c1/uploads/none.mp4", () =>
+      Promise.resolve(1),
+    ).catch((error: unknown) => error);
+    expect(missing).toBeInstanceOf(StorageCopyError);
+    expect(missing).toMatchObject({ status: 404, retryable: false });
   });
 
-  it("downloads anything else into the given directory, and removes it afterwards", async () => {
-    const urls: string[] = [];
-    const fetchImpl = ((url: string) => {
-      urls.push(url);
-      return Promise.resolve(new Response(MP4_HEAD));
-    }) as unknown as typeof globalThis.fetch;
+  it("reads anything else through Storage into the given directory, and removes it afterwards", async () => {
+    const asked: string[] = [];
     const copies = path.join(dir, "copies");
     let during: string[] = [];
     const seen = await withLocalCopy(
-      remote(),
-      fetchImpl,
-      "clients/c1/uploads/u.mp4",
+      remote(undefined, asked),
+      KEY,
       async (file) => {
         during = await readdir(copies);
         expect(await readFile(file)).toEqual(MP4_HEAD);
@@ -286,59 +325,86 @@ describe("withLocalCopy", () => {
       },
       { dir: copies },
     );
-    expect(urls).toEqual(["https://assets.example/clients/c1/uploads/u.mp4"]);
+    // Asked of the private space first; no URL was ever built (publicUrl would have thrown).
+    expect(asked).toEqual([`private ${KEY}`]);
     expect(path.dirname(seen)).toBe(copies);
     expect(seen.endsWith("u.mp4")).toBe(true);
     expect(during).toHaveLength(1);
     expect(await readdir(copies)).toEqual([]);
   });
 
+  it("falls back to the public space for an older upload", async () => {
+    const asked: string[] = [];
+    const storage: Storage = {
+      ...remote(() => Promise.resolve(null), asked),
+      openObject: (space, key) => {
+        asked.push(`${space} ${key}`);
+        return Promise.resolve(
+          space === "public"
+            ? {
+                body: Readable.from([MP4_HEAD]),
+                size: MP4_HEAD.length,
+                contentType: "video/mp4",
+                start: 0,
+                end: MP4_HEAD.length - 1,
+              }
+            : null,
+        );
+      },
+    };
+    const bytes = await withLocalCopy(storage, KEY, (file) => readFile(file), {
+      dir: path.join(dir, "copies"),
+    });
+    expect(bytes).toEqual(MP4_HEAD);
+    expect(asked).toEqual([`private ${KEY}`, `public ${KEY}`]);
+  });
+
   it("says when the object is missing (final) or the storage is failing (worth a retry)", async () => {
-    const answer = (status: number) =>
-      (() => Promise.resolve(new Response("no", { status }))) as unknown as typeof globalThis.fetch;
-    const key = "clients/c1/uploads/u.mp4";
-    const missing = await withLocalCopy(remote(), answer(404), key, () => Promise.resolve(1)).catch(
-      (error: unknown) => error,
-    );
+    const missing = await withLocalCopy(
+      remote(() => Promise.resolve(null)),
+      KEY,
+      () => Promise.resolve(1),
+    ).catch((error: unknown) => error);
     expect(missing).toBeInstanceOf(StorageCopyError);
     expect(missing).toMatchObject({ status: 404, retryable: false });
-    const busy = await withLocalCopy(remote(), answer(503), key, () => Promise.resolve(1)).catch(
+    const busy = await withLocalCopy(remote(failing(503)), KEY, () => Promise.resolve(1)).catch(
       (error: unknown) => error,
     );
+    expect(busy).toBeInstanceOf(StorageCopyError);
     expect(busy).toMatchObject({ status: 503, retryable: true });
   });
 
-  /** A download whose body sends a few bytes and then never ends or fails. */
-  const stalled = (() =>
-    Promise.resolve(
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new Uint8Array([1, 2, 3]));
-          },
-        }),
-      ),
-    )) as unknown as typeof globalThis.fetch;
+  /** A read whose body sends a few bytes and then never ends or fails. */
+  const stalled = () => {
+    const body = new Readable({ read() {} });
+    body.push(Buffer.from([1, 2, 3]));
+    return Promise.resolve({ body, size: 100 });
+  };
 
-  it("gives up on a download that never ends, saying how long it waited, and leaves no copy behind", async () => {
+  it("gives up on a copy that never ends, saying how long it waited, and leaves no copy behind", async () => {
     const copies = path.join(dir, "copies");
     const started = Date.now();
-    const error = await withLocalCopy(
-      remote(),
-      stalled,
-      "clients/c1/uploads/u.mp4",
-      () => Promise.resolve(1),
-      { dir: copies, timeoutMs: 150 },
-    ).catch((failure: unknown) => failure);
+    const error = await withLocalCopy(remote(stalled), KEY, () => Promise.resolve(1), {
+      dir: copies,
+      timeoutMs: 150,
+    }).catch((failure: unknown) => failure);
     expect(Date.now() - started).toBeLessThan(5_000);
     expect(error).toBeInstanceOf(StorageCopyError);
     expect(error).toMatchObject({ status: 504, retryable: true });
     expect((error as Error).message).toMatch(/took longer than 150 ms/);
     expect(await readdir(copies)).toEqual([]);
+
+    // The same when the storage does not even answer.
+    const silent = await withLocalCopy(
+      remote(() => new Promise(() => undefined)),
+      KEY,
+      () => Promise.resolve(1),
+      { dir: copies, timeoutMs: 100 },
+    ).catch((failure: unknown) => failure);
+    expect(silent).toMatchObject({ status: 504, retryable: true });
   });
 
   it("refuses a file bigger than the cap, whether the storage says so up front or only as it streams", async () => {
-    const key = "clients/c1/uploads/u.mp4";
     const copies = path.join(dir, "copies");
     const big = Buffer.alloc(100);
     let used = 0;
@@ -346,24 +412,12 @@ describe("withLocalCopy", () => {
       used += 1;
       return Promise.resolve(1);
     };
-    const declared = (() =>
-      Promise.resolve(
-        new Response(big, { headers: { "content-length": "100" } }),
-      )) as unknown as typeof globalThis.fetch;
-    const streamed = (() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              controller.enqueue(big.subarray(0, 60));
-              controller.enqueue(big.subarray(60));
-              controller.close();
-            },
-          }),
-        ),
-      )) as unknown as typeof globalThis.fetch;
-    for (const fetchImpl of [declared, streamed]) {
-      const error = await withLocalCopy(remote(), fetchImpl, key, use, {
+    const declared = () => Promise.resolve({ body: Readable.from([big]), size: 100 });
+    // The size it declares is a lie: only counting the bytes as they arrive catches it.
+    const streamed = () =>
+      Promise.resolve({ body: Readable.from([big.subarray(0, 60), big.subarray(60)]), size: 10 });
+    for (const serve of [declared, streamed]) {
+      const error = await withLocalCopy(remote(serve), KEY, use, {
         dir: copies,
         maxBytes: 50,
       }).catch((failure: unknown) => failure);
@@ -376,8 +430,8 @@ describe("withLocalCopy", () => {
     expect(used).toBe(0);
 
     // A file at the cap is fine.
-    const exact = (() => Promise.resolve(new Response(big))) as unknown as typeof globalThis.fetch;
-    expect(await withLocalCopy(remote(), exact, key, use, { dir: copies, maxBytes: 100 })).toBe(1);
+    const exact = () => Promise.resolve({ body: Readable.from([big]), size: 100 });
+    expect(await withLocalCopy(remote(exact), KEY, use, { dir: copies, maxBytes: 100 })).toBe(1);
   });
 });
 

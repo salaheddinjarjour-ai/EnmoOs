@@ -97,9 +97,10 @@ async function setTranscript(
 }
 
 /**
- * Runs `use` with the stored file on local disk (in place for the local driver, else a streamed
- * temporary copy that is removed after: the shared helper in @enmo/providers, which the clip
- * cutter uses too). A file that can't be fetched is a TranscriptionError.
+ * Runs `use` with the stored file on local disk (in place for the local driver, else a copy
+ * streamed through Storage from the private space and removed after: the shared helper in
+ * @enmo/providers, which the clip cutter uses too; nothing is fetched by URL). A file that can't
+ * be read is a TranscriptionError.
  */
 async function withLocalCopy<T>(
   deps: Deps,
@@ -107,7 +108,7 @@ async function withLocalCopy<T>(
   use: (filePath: string) => Promise<T>,
 ): Promise<T> {
   try {
-    return await storedFile(deps.storage, deps.fetch, key, use, {
+    return await storedFile(deps.storage, key, use, {
       maxBytes: deps.config.UPLOAD_MAX_BYTES,
     });
   } catch (error) {

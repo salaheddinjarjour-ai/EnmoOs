@@ -195,6 +195,7 @@ export function storageConfigFrom(config: Config): StorageConfig {
       accessKeyId: config.R2_ACCESS_KEY_ID ?? null,
       secretAccessKey: config.R2_SECRET_ACCESS_KEY ?? null,
       bucket: config.R2_BUCKET ?? null,
+      privateBucket: config.R2_PRIVATE_BUCKET ?? null,
       endpoint: config.R2_ENDPOINT ?? null,
     },
   };
@@ -308,7 +309,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     overrides.clipCutter ??
     createClipCutter(
       { ffmpegPath: config.FFMPEG_PATH ?? null },
-      { storage, fetch, maxRecordingBytes: config.UPLOAD_MAX_BYTES },
+      { storage, maxRecordingBytes: config.UPLOAD_MAX_BYTES },
     );
   const oauth: OAuthProviders = Object.freeze({
     meta: overrides.oauth?.meta ?? createMetaOAuthProvider(metaOAuthConfigFrom(config), { fetch }),

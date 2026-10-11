@@ -1,10 +1,10 @@
 import { execFile, spawn as nodeSpawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PassThrough } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { promisify } from "node:util";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +31,7 @@ import {
   videoPosterKey,
   type ClipCutRequest,
   type SpawnFunction,
+  type Storage,
 } from "../src";
 import { OUTPUT_POSTER, OUTPUT_VIDEO } from "../src/video/ffmpeg-args";
 
@@ -308,6 +309,63 @@ const FAKE_VIDEO = Buffer.from("\x00\x00\x00\x18ftypisom cut by the fake ffmpeg"
 /** What a recording looks like to the check that refuses text and playlists: it starts like an MP4. */
 const RECORDING = Buffer.concat([FAKE_VIDEO, Buffer.from("the recording")]);
 
+/** Puts bytes in the storage's private space, as an upload is stored. */
+async function putPrivate(storage: Storage, dir: string, key: string, bytes: Uint8Array) {
+  const file = path.join(dir, `staged-${path.basename(key)}`);
+  await writeFile(file, bytes);
+  await storage.putPrivateFile(key, file, "video/mp4");
+  await rm(file, { force: true });
+}
+
+/** The bytes of a private object. */
+async function readPrivate(storage: Storage, key: string): Promise<Buffer> {
+  const opened = await storage.openObject("private", key);
+  const chunks: Buffer[] = [];
+  for await (const chunk of opened!.body) chunks.push(Buffer.from(chunk as Uint8Array));
+  return Buffer.concat(chunks);
+}
+
+/**
+ * A storage that is not on this machine's disk (so the recording is copied to scratch): it serves
+ * `bytes` from its private space, notes each key it is asked to open, and keeps writes in `inner`.
+ */
+function remoteStorage(
+  inner: LocalStorage,
+  opened: string[],
+  open: (key: string) => Readable = () => Readable.from([RECORDING]),
+  size = RECORDING.length,
+): Storage {
+  return {
+    driver: "r2",
+    hasPrivateSpace: true,
+    put: inner.put.bind(inner),
+    putFile: inner.putFile.bind(inner),
+    get: inner.get.bind(inner),
+    publicUrl: (key) => `https://assets.example/${key}`,
+    delete: inner.delete.bind(inner),
+    exists: inner.exists.bind(inner),
+    putPrivateFile: inner.putPrivateFile.bind(inner),
+    deletePrivate: inner.deletePrivate.bind(inner),
+    statObject: (space, key) =>
+      space === "private" && key.includes("/uploads/")
+        ? Promise.resolve({ size, contentType: "video/mp4" })
+        : inner.statObject(space, key),
+    openObject: (space, key, range) => {
+      if (space !== "private" || !key.includes("/uploads/")) {
+        return inner.openObject(space, key, range);
+      }
+      opened.push(key);
+      return Promise.resolve({
+        body: open(key),
+        size,
+        contentType: "video/mp4",
+        start: 0,
+        end: size - 1,
+      });
+    },
+  };
+}
+
 function fakeSpawn(outcome: (call: SpawnCall) => { code?: number; stderr?: string } = () => ({})) {
   const calls: SpawnCall[] = [];
   const spawn = ((
@@ -357,7 +415,7 @@ describe("FfmpegClipCutter", () => {
     scratch = path.join(dir, "scratch");
     await mkdir(scratch);
     storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/files" });
-    await storage.put("clients/c1/uploads/u1.mp4", RECORDING, "video/mp4");
+    await putPrivate(storage, dir, "clients/c1/uploads/u1.mp4", RECORDING);
   });
 
   afterEach(async () => {
@@ -374,9 +432,9 @@ describe("FfmpegClipCutter", () => {
     expect(calls).toHaveLength(2);
     const [cut, poster] = calls;
     expect(cut!.command).toBe("/opt/ffmpeg/bin/ffmpeg");
-    // The source is read where it is: no copy of a multi-gigabyte file.
+    // The source is read where it is, in the private space: no copy of a multi-gigabyte file.
     expect(cut!.args[cut!.args.indexOf("-i") + 1]).toBe(
-      storage.localPath("clients/c1/uploads/u1.mp4"),
+      storage.localPrivatePath("clients/c1/uploads/u1.mp4"),
     );
     // The captions and the font were in the scratch directory when ffmpeg started.
     expect(cut!.files.get("captions.ass")!.toString("utf8")).toContain("Dialogue:");
@@ -385,14 +443,18 @@ describe("FfmpegClipCutter", () => {
 
     expect(result).toMatchObject({
       storageKey: "clients/c1/clips/k1-1.mp4",
-      url: "http://x/files/clients/c1/clips/k1-1.mp4",
+      // A clip is private: stored in the private space, with no public URL at all.
+      url: null,
+      posterUrl: null,
       posterKey: videoPosterKey("clients/c1/clips/k1-1.mp4"),
       durationSec: 370 / CLIP_FPS,
       captionWords: 11,
     });
-    expect((await storage.get(result.storageKey))!.body).toEqual(FAKE_VIDEO);
-    const meta = await sharp((await storage.get(result.posterKey))!.body).metadata();
+    expect(await readPrivate(storage, result.storageKey)).toEqual(FAKE_VIDEO);
+    const meta = await sharp(await readPrivate(storage, result.posterKey)).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1080, 1920]);
+    expect(await storage.exists(result.storageKey)).toBe(false);
+    expect(await storage.exists(result.posterKey)).toBe(false);
     expect(await readdir(scratch)).toEqual([]);
   });
 
@@ -425,24 +487,13 @@ describe("FfmpegClipCutter", () => {
     );
     expect((error as VideoAssemblyError).retryable).toBe(false);
     expect(await readdir(scratch)).toEqual([]);
+    expect(await storage.statObject("private", "clients/c1/clips/k1-1.mp4")).toBeNull();
     expect(await storage.exists("clients/c1/clips/k1-1.mp4")).toBe(false);
   });
 
-  it("never hands ffmpeg a URL: a recording in remote storage is copied to the scratch directory first", async () => {
-    const urls: string[] = [];
-    const remote = {
-      ...storage,
-      driver: "r2",
-      exists: () => Promise.resolve(true),
-      publicUrl: (key: string) => `https://assets.example/${key}`,
-      put: storage.put.bind(storage),
-      putFile: storage.putFile.bind(storage),
-      get: storage.get.bind(storage),
-    } as unknown as LocalStorage;
-    const fetchImpl = ((url: string) => {
-      urls.push(url);
-      return Promise.resolve(new Response(RECORDING));
-    }) as unknown as typeof globalThis.fetch;
+  it("never hands ffmpeg a URL: a recording in remote storage is read through Storage into scratch first", async () => {
+    const opened: string[] = [];
+    const remote = remoteStorage(storage, opened);
     let copyDuring: string[] = [];
     const { spawn, calls } = fakeSpawn((call) => {
       copyDuring = readdirSync(call.cwd);
@@ -453,10 +504,9 @@ describe("FfmpegClipCutter", () => {
       storage: remote,
       spawn,
       tmpDir: scratch,
-      fetch: fetchImpl,
     }).cut(request());
 
-    expect(urls).toEqual(["https://assets.example/clients/c1/uploads/u1.mp4"]);
+    expect(opened).toEqual(["clients/c1/uploads/u1.mp4"]);
     const input = calls[0]!.args[calls[0]!.args.indexOf("-i") + 1]!;
     expect(input).not.toMatch(/^[a-z]+:\/\//);
     expect(path.isAbsolute(input)).toBe(true);
@@ -465,25 +515,9 @@ describe("FfmpegClipCutter", () => {
     expect(await readdir(scratch)).toEqual([]);
   });
 
-  it("fails the clip with a clear error when the recording's download stalls or is too big, and never starts ffmpeg", async () => {
-    const remote = {
-      ...storage,
-      driver: "r2",
-      exists: () => Promise.resolve(true),
-      publicUrl: (key: string) => `https://assets.example/${key}`,
-    } as unknown as LocalStorage;
-    const stalled = (() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              controller.enqueue(new Uint8Array([1, 2, 3]));
-            },
-          }),
-        ),
-      )) as unknown as typeof globalThis.fetch;
+  it("fails the clip with a clear error when the recording's copy stalls or is too big, and never starts ffmpeg", async () => {
     const { spawn, calls } = fakeSpawn();
-    const cutter = (extra: object) =>
+    const cutter = (remote: Storage, extra: object) =>
       new FfmpegClipCutter({
         ffmpegPath: "/opt/ffmpeg/bin/ffmpeg",
         storage: remote,
@@ -491,8 +525,14 @@ describe("FfmpegClipCutter", () => {
         tmpDir: scratch,
         ...extra,
       });
+    // A read that sends a few bytes and then never ends.
+    const stalled = remoteStorage(storage, [], () => {
+      const stream = new Readable({ read() {} });
+      stream.push(Buffer.from([1, 2, 3]));
+      return stream;
+    });
 
-    const slow = await cutter({ fetch: stalled, copyTimeoutMs: 150 })
+    const slow = await cutter(stalled, { copyTimeoutMs: 150 })
       .cut(request())
       .catch((failure: unknown) => failure);
     expect(slow).toBeInstanceOf(VideoAssemblyError);
@@ -501,10 +541,7 @@ describe("FfmpegClipCutter", () => {
     );
     expect((slow as VideoAssemblyError).retryable).toBe(true);
 
-    const big = await cutter({
-      fetch: (() => Promise.resolve(new Response(RECORDING))) as unknown as typeof fetch,
-      maxCopyBytes: 8,
-    })
+    const big = await cutter(remoteStorage(storage, []), { maxCopyBytes: 8 })
       .cut(request())
       .catch((failure: unknown) => failure);
     expect(big).toBeInstanceOf(VideoAssemblyError);
@@ -558,27 +595,18 @@ describe("FfmpegClipCutter", () => {
     expect(other.calls).toHaveLength(1);
   });
 
-  it("does not download a recording for a range that cannot be cut", async () => {
-    let fetched = 0;
+  it("does not copy a recording for a range that cannot be cut", async () => {
+    const opened: string[] = [];
     const { spawn, calls } = fakeSpawn();
-    const remote = {
-      ...storage,
-      exists: () => Promise.resolve(true),
-      publicUrl: (key: string) => `https://assets.example/${key}`,
-    } as unknown as LocalStorage;
     await expect(
       new FfmpegClipCutter({
         ffmpegPath: "ffmpeg",
-        storage: remote,
+        storage: remoteStorage(storage, opened),
         spawn,
         tmpDir: scratch,
-        fetch: () => {
-          fetched += 1;
-          return Promise.resolve(new Response(RECORDING));
-        },
       }).cut(request({ startMs: 9_000, endMs: 9_000 })),
     ).rejects.toThrow(/needs a start/);
-    expect(fetched).toBe(0);
+    expect(opened).toEqual([]);
     expect(calls).toEqual([]);
   });
 
@@ -589,7 +617,7 @@ describe("FfmpegClipCutter", () => {
       "ffconcat version 1.0\n",
       "hello",
     ]) {
-      await storage.put("clients/c1/uploads/u1.mp4", Buffer.from(body), "video/mp4");
+      await putPrivate(storage, dir, "clients/c1/uploads/u1.mp4", Buffer.from(body));
       const error = await cutter(spawn)
         .cut(request())
         .catch((caught: unknown) => caught);
@@ -675,7 +703,7 @@ describe("FfmpegClipCutter with a real ffmpeg", () => {
           "-shortest",
           source,
         ]);
-        await storage.put("clients/c1/uploads/u1.mp4", readFileSync(source), "video/mp4");
+        await putPrivate(storage, dir, "clients/c1/uploads/u1.mp4", readFileSync(source));
 
         const cutter = new FfmpegClipCutter({
           ffmpegPath: ffmpeg,
@@ -692,7 +720,7 @@ describe("FfmpegClipCutter with a real ffmpeg", () => {
           }),
         );
         const out = path.join(dir, "out.mp4");
-        writeFileSync(out, (await storage.get(result.storageKey))!.body);
+        writeFileSync(out, await readPrivate(storage, result.storageKey));
 
         // Decode every frame and count them: the range, to within a frame.
         const probe = await run(ffmpeg, [
@@ -714,7 +742,7 @@ describe("FfmpegClipCutter with a real ffmpeg", () => {
         expect(Math.abs(result.durationSec - 4.333)).toBeLessThanOrEqual(1 / CLIP_FPS);
         expect(probe).toMatch(/Video: h264 \(High\).*yuv420p.*1080x1920/);
         expect(probe).toMatch(/Audio: aac/);
-        const meta = await sharp((await storage.get(result.posterKey))!.body).metadata();
+        const meta = await sharp(await readPrivate(storage, result.posterKey)).metadata();
         expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1080, 1920]);
         expect((await readdir(dir)).filter((name) => name.startsWith("enmo-clip-"))).toEqual([]);
       } finally {

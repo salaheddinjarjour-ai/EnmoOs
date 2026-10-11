@@ -1,5 +1,6 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
+import { Readable } from "node:stream";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -11,8 +12,22 @@ import {
   type HeadObjectCommandOutput,
   type PutObjectCommandOutput,
 } from "@aws-sdk/client-s3";
-import { PUBLIC_CACHE_CONTROL, assertStorageKey, cacheControlForKey, mimeTypeForKey } from "./keys";
-import type { Storage, StoredObject } from "./types";
+import {
+  PRIVATE_CACHE_CONTROL,
+  PUBLIC_CACHE_CONTROL,
+  assertStorageKey,
+  cacheControlForKey,
+  mimeTypeForKey,
+} from "./keys";
+import {
+  ObjectRangeError,
+  type ByteRange,
+  type ObjectInfo,
+  type ObjectStream,
+  type Storage,
+  type StorageSpace,
+  type StoredObject,
+} from "./types";
 
 /*
  * Cloudflare R2 through the S3 API (@aws-sdk/client-s3, region "auto", endpoint
@@ -26,6 +41,11 @@ export interface R2Config {
   accessKeyId: string | null;
   secretAccessKey: string | null;
   bucket: string | null;
+  /**
+   * R2_PRIVATE_BUCKET: a second bucket with no public domain, for client recordings and the clips
+   * cut from them (the same credentials and endpoint). Without it there is no private space.
+   */
+  privateBucket?: string | null;
   /** R2_ENDPOINT: an S3-compatible endpoint that replaces the account's R2 one (tests). */
   endpoint: string | null;
 }
@@ -132,9 +152,108 @@ export class R2Storage implements Storage {
     }
   }
 
+  get hasPrivateSpace(): boolean {
+    return Boolean(this.options.privateBucket);
+  }
+
+  async putPrivateFile(key: string, filePath: string, contentType: string): Promise<void> {
+    // The bucket is checked before the file is opened, so a missing setting opens nothing.
+    const bucket = this.#privateBucket();
+    const { size } = await stat(filePath);
+    await this.#s3().send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: assertStorageKey(key),
+        Body: createReadStream(filePath),
+        ContentType: contentType,
+        ContentLength: size,
+        CacheControl: PRIVATE_CACHE_CONTROL,
+      }),
+    );
+  }
+
+  async deletePrivate(key: string): Promise<void> {
+    if (!this.hasPrivateSpace) return;
+    const command = new DeleteObjectCommand({
+      Bucket: this.#privateBucket(),
+      Key: assertStorageKey(key),
+    });
+    try {
+      await this.#s3().send(command);
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
+    }
+  }
+
+  async statObject(space: StorageSpace, key: string): Promise<ObjectInfo | null> {
+    const bucket = this.#bucketOf(space);
+    if (bucket === null) return null;
+    try {
+      const head = await this.#s3().send(
+        new HeadObjectCommand({ Bucket: bucket, Key: assertStorageKey(key) }),
+      );
+      return {
+        size: head.ContentLength ?? 0,
+        contentType: head.ContentType ?? mimeTypeForKey(key),
+      };
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  async openObject(
+    space: StorageSpace,
+    key: string,
+    range?: ByteRange,
+  ): Promise<ObjectStream | null> {
+    const bucket = this.#bucketOf(space);
+    if (bucket === null) return null;
+    let output: GetObjectCommandOutput;
+    try {
+      output = await this.#s3().send(
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: assertStorageKey(key),
+          ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
+        }),
+      );
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      if (range && isInvalidRange(error)) throw new ObjectRangeError(null, range);
+      throw error;
+    }
+    const contentType = output.ContentType ?? mimeTypeForKey(key);
+    const body = bodyOf(output.Body);
+    // "bytes 100-199/1000": R2 cut the range to the object, and says how long the object is.
+    const served = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(output.ContentRange ?? "");
+    if (served) {
+      return {
+        body,
+        size: Number(served[3]),
+        contentType,
+        start: Number(served[1]),
+        end: Number(served[2]),
+      };
+    }
+    const size = output.ContentLength ?? 0;
+    return { body, size, contentType, start: 0, end: size - 1 };
+  }
+
   #bucket(): string {
     if (!this.options.bucket) throw new Error("R2Storage needs R2_BUCKET");
     return this.options.bucket;
+  }
+
+  #privateBucket(): string {
+    if (!this.options.privateBucket) throw new Error("R2Storage needs R2_PRIVATE_BUCKET");
+    return this.options.privateBucket;
+  }
+
+  /** The bucket a space lives in; null for the private space of a storage that has none. */
+  #bucketOf(space: StorageSpace): string | null {
+    if (space === "public") return this.#bucket();
+    return this.options.privateBucket ? this.options.privateBucket : null;
   }
 
   #s3(): R2Client {
@@ -165,6 +284,20 @@ function createR2Client(config: R2Config): S3Client {
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",
   });
+}
+
+/** The SDK's response body as a Node stream (in Node it already is one). */
+function bodyOf(body: GetObjectCommandOutput["Body"]): Readable {
+  if (!body) return Readable.from([]);
+  if (body instanceof Readable) return body;
+  return Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]);
+}
+
+/** R2 answers a range that starts past the object's end with 416 InvalidRange. */
+function isInvalidRange(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const metadata = (error as { $metadata?: { httpStatusCode?: number } }).$metadata;
+  return error.name === "InvalidRange" || metadata?.httpStatusCode === 416;
 }
 
 /** GetObject/DeleteObject say NoSuchKey, HeadObject (no body) only NotFound or a bare 404. */
