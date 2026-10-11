@@ -144,6 +144,8 @@ export const CreateClientRequest = z.object({
   approvalChain: ApprovalChain.default(defaultApprovalChain),
   enabledPlatforms: EnabledPlatforms.default(() => [...Platform.options]),
   discovery: ClientDiscovery.nullable().default(null),
+  /** The client's own site; when given, a brand-kit scan of it is queued (Phase 2, unit D). */
+  website: HttpsUrl.nullable().default(null),
 });
 export type CreateClientRequest = z.infer<typeof CreateClientRequest>;
 export type CreateClientInput = z.input<typeof CreateClientRequest>;

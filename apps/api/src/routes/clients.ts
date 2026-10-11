@@ -11,6 +11,7 @@ import type { FastifyRequest } from "fastify";
 import { afterCommit } from "../orchestrator/after-commit";
 import { currentUser } from "../plugins/auth";
 import { requireCap } from "../plugins/rbac";
+import { requestBrandKit } from "../services/brand-kit";
 import { releaseHeldPosts } from "../services/client-reviews";
 import {
   archiveClient,
@@ -63,6 +64,14 @@ export const clientsRoutes: RouteModule = (app) => {
     },
     async (request, reply) => {
       const client = await createClient(prisma, request.body, actorOf(request));
+      if (client.website) {
+        // A client created with its website gets a brand-kit proposal started; the client stands
+        // even if the scan can't be queued (the Profile tab can ask again).
+        const website = client.website;
+        await afterCommit(app.deps, "queueing the new client's brand kit", () =>
+          requestBrandKit(app.deps, client.id, website, actorOf(request)),
+        );
+      }
       return reply.status(201).send(client);
     },
   );

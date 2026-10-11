@@ -31,8 +31,6 @@ export const ClientSkillVersionDto = z.object({
   source: SkillSource,
   /** What changed, in a line. */
   note: z.string(),
-  /** Characters in the text. */
-  length: z.int().nonnegative(),
   createdBy: NamedRef.nullable(),
   createdAt: IsoDateTime,
 });

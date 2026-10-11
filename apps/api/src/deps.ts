@@ -35,6 +35,7 @@ import { createJobQueues, type JobQueues } from "./jobs/queues";
 import { systemClock, type Clock } from "./lib/clock";
 import { createTokenCipher, type TokenCipher } from "./lib/crypto";
 import { createLogger, type Logger } from "./lib/logger";
+import { createSiteFetcher, type SiteFetcher } from "./lib/safe-fetch";
 import { createRealtimePublisher, type RealtimePublisher } from "./realtime/publisher";
 
 /*
@@ -99,6 +100,12 @@ export interface Deps {
   readonly fetch: typeof globalThis.fetch;
   /** TRANSCRIPTION_PROVIDER's speech-to-text (the mock unless an OpenAI-compatible API is set). */
   readonly transcription: TranscriptionProvider;
+  /**
+   * Reads a client's public website for its brand kit (Phase 2, unit D): https only, public
+   * addresses only, size and time limits (lib/safe-fetch.ts). The one place the server fetches a
+   * URL a person typed; tests pass a fake.
+   */
+  readonly siteFetcher: SiteFetcher;
   /** Publishers by platform; construction does no I/O, so dry-run setups never touch a network. */
   readonly publishers: Publishers;
   /** OAuth providers by name (their HTTP goes through `fetch` against the META_* / TIKTOK_* URLs). */
@@ -123,6 +130,7 @@ export interface DepsOverrides extends Partial<
     | "fetch"
     | "videoAssembler"
     | "transcription"
+    | "siteFetcher"
   >
 > {
   /** Replaces BULLMQ_PREFIX for this container's queues (and the workers started from it). */
@@ -283,6 +291,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
   const transcription =
     overrides.transcription ??
     createTranscriptionProvider(transcriptionConfigFrom(config), { fetch });
+  const siteFetcher = overrides.siteFetcher ?? createSiteFetcher();
   const publishers = createPublishers(config, fetch, overrides.publishers);
   const videoAssembler =
     overrides.videoAssembler ??
@@ -339,6 +348,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     storage,
     videoAssembler,
     transcription,
+    siteFetcher,
     fetch,
     publishers,
     oauth,

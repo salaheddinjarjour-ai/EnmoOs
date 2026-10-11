@@ -507,6 +507,60 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/uploads/${MISSING}/transcribe`,
     payload: () => ({ language: "ar" }),
   },
+
+  // ── Phase 2, unit D: the client's profile ──
+  {
+    method: "GET",
+    route: "/v1/clients/:id/skill",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/skill`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/skill/versions/:version",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/skill/versions/1`,
+  },
+  {
+    method: "PUT",
+    route: "/v1/clients/:id/skill",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/skill`,
+    payload: () => ({ content: "# Notes" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/skill/restore",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/skill/restore`,
+    payload: () => ({ version: 1 }),
+  },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/brand-kit",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/brand-kit`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/brand-kit",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/brand-kit`,
+    payload: () => ({ url: "https://qahwa.example" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/brand-kit/:proposalId/apply",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/brand-kit/${MISSING}/apply`,
+    payload: () => ({ website: true }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/brand-kit/:proposalId/dismiss",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/brand-kit/${MISSING}/dismiss`,
+  },
 ];
 
 /*

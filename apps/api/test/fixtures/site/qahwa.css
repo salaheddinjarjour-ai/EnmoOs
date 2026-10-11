@@ -1,0 +1,18 @@
+:root {
+  --color-primary: #7A4B2A;
+  --color-accent: #D9822B;
+  --color-bg: #F5E6D3;
+  --tw-ring-color: rgba(59, 130, 246, 0.5);
+  --font-body: "Inter", sans-serif;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+/* an old brand colour, #00FF00, left in a comment */
+body { font-family: Inter, system-ui, sans-serif; color: #222222; background: #F5E6D3; }
+h1, h2 { font-family: "Space Grotesk", Poppins, sans-serif; color: var(--color-primary); }
+a { color: #D9822B; }
+a:hover { color: hsl(28, 70%, 45%); }
+.btn { background-color: rgb(122, 75, 42); border: 1px solid #7a4b2a; box-shadow: 0 2px 4px #000000; }
+.hero { background-image: url("data:image/svg+xml;utf8,<svg fill='%23ff0000'></svg>"); color: #fff; }
+@font-face { font-family: "Custom Display"; src: url(/fonts/x.woff2) format("woff2"); }
+#add { color: #bad; }
+.fade { color: #ffffff00; }
