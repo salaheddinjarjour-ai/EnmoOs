@@ -23,7 +23,6 @@ import {
 import { errorMessage } from "@/lib/api";
 import {
   CONTRACT_STATE,
-  LAWYER_NOTE,
   buildUpdateRequest,
   contractActions,
   draftFields,
@@ -154,7 +153,6 @@ export function ContractEditor({
 
       {editable ? (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-amber-200">{LAWYER_NOTE}</p>
           <Input
             label="Title"
             value={fields.title}

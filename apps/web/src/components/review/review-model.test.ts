@@ -49,9 +49,12 @@ describe("the client's page", () => {
   it("says how many posts wait", () => {
     expect(pageSummary([])).toMatch(/nothing is ready/i);
     expect(pageSummary([{ answer: answer() }])).toBe("Thank you. You have answered every post.");
-    expect(pageSummary([{ answer: null }])).toBe("1 post is waiting for your answer.");
+    // A client who opens the link for the first time is told what to do, not only how many.
+    expect(pageSummary([{ answer: null }])).toBe(
+      "1 post is waiting for your answer. Read it, then approve it or ask for changes.",
+    );
     expect(pageSummary([{ answer: null }, { answer: answer({ outOfDate: true }) }])).toBe(
-      "2 posts are waiting for your answer.",
+      "2 posts are waiting for your answer. Read each one, then approve it or ask for changes.",
     );
   });
 

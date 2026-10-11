@@ -35,8 +35,8 @@ export function pageSummary(posts: readonly Pick<PublicReviewPost, "answer">[]):
   const waiting = posts.filter(needsAnswer).length;
   if (waiting === 0) return "Thank you. You have answered every post.";
   return waiting === 1
-    ? "1 post is waiting for your answer."
-    : `${waiting} posts are waiting for your answer.`;
+    ? "1 post is waiting for your answer. Read it, then approve it or ask for changes."
+    : `${waiting} posts are waiting for your answer. Read each one, then approve it or ask for changes.`;
 }
 
 /** What the client said about a post, in their own voice: "You approved this." */
