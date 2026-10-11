@@ -129,7 +129,16 @@ export const PublishUpdatedPayload = z.object({
 });
 export type PublishUpdatedPayload = z.infer<typeof PublishUpdatedPayload>;
 
-export const AlertKind = z.enum(["stuck", "failed", "escalated", "budget", "token_expiring"]);
+/** `underperforming` and `outperforming` are the monitor's (Phase 2, unit E): a post far off its baseline. */
+export const AlertKind = z.enum([
+  "stuck",
+  "failed",
+  "escalated",
+  "budget",
+  "token_expiring",
+  "underperforming",
+  "outperforming",
+]);
 export type AlertKind = z.infer<typeof AlertKind>;
 
 export const AlertPayload = z.object({

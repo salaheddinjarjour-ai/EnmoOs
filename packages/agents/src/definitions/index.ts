@@ -13,6 +13,8 @@ import type {
   ManagerQaOutput,
   PublisherInput,
   PublisherOutput,
+  ReportInput,
+  ReportOutput,
   StrategistInput,
   StrategistOutput,
   VisualDirectInput,
@@ -23,6 +25,7 @@ import type {
 import type { AgentDefinition } from "../definition";
 import { adapterAdapt } from "./adapter";
 import { analystWeekly } from "./analyst";
+import { analystReport } from "./analyst-report";
 import { copywriterWrite } from "./copywriter";
 import { managerIntake, managerPlan, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
@@ -31,6 +34,7 @@ import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
 export { analystWeekly } from "./analyst";
+export { analystReport } from "./analyst-report";
 export { copywriterWrite } from "./copywriter";
 export {
   DEFAULT_MAX_TOKENS,
@@ -55,6 +59,7 @@ export interface AgentDefinitions {
   "PUBLISHER.schedule": AgentDefinition<PublisherInput, PublisherOutput>;
   "STRATEGIST.plan": AgentDefinition<StrategistInput, StrategistOutput>;
   "ANALYST.weekly": AgentDefinition<AnalystInput, AnalystOutput>;
+  "ANALYST.report": AgentDefinition<ReportInput, ReportOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -72,6 +77,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "PUBLISHER.schedule": publisherSchedule,
   "STRATEGIST.plan": strategistPlan,
   "ANALYST.weekly": analystWeekly,
+  "ANALYST.report": analystReport,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */

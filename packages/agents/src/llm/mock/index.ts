@@ -8,6 +8,7 @@ import {
   ManagerPlanInput,
   ManagerQaInput,
   PublisherInput,
+  ReportInput,
   StrategistInput,
   VisualDirectInput,
   VisualReviewInput,
@@ -31,6 +32,7 @@ import { mockIntake } from "./intake";
 import { mockPlan } from "./plan";
 import { mockPublisherSchedule, publisherSubject } from "./publisher";
 import { mockQa, mockWeakQa } from "./qa";
+import { mockReport, narrateReport } from "./report";
 import { hashOf } from "./seed";
 import { mockStrategy, strategistSubject } from "./strategist";
 import {
@@ -182,6 +184,11 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: analystSubject,
     build: mockAnalysis,
     narrate: narrateAnalysis,
+  }),
+  "ANALYST.report": fixture(ReportInput, {
+    subject: (input) => [input.client.id, input.periodStart, input.periodEnd],
+    build: mockReport,
+    narrate: narrateReport,
   }),
 };
 

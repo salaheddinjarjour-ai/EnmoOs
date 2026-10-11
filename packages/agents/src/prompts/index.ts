@@ -42,4 +42,9 @@ export {
   renderStrategistUserMessage,
 } from "./strategist";
 export { ANALYST_PROMPT_VERSION, ANALYST_SYSTEM_PROMPT, renderAnalystUserMessage } from "./analyst";
+export {
+  REPORT_PROMPT_VERSION,
+  REPORT_SYSTEM_PROMPT,
+  renderReportUserMessage,
+} from "./analyst-report";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";
