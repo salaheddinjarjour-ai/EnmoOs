@@ -1034,6 +1034,49 @@ describe("the REST routes", () => {
     ).toHaveLength(2);
   });
 
+  it("treats an archived client's uploads as gone: not listed, not read, not changed, not transcribed", async () => {
+    const gone = await createClient();
+    const kept = await createClient();
+    const footage = await uploadAll(
+      { clientId: gone.id, kind: "FOOTAGE", type: "video/mp4", fileName: "a.mp4", length: 4 },
+      Buffer.from("aaaa"),
+    );
+    const note = await uploadAll({ clientId: kept.id, length: 4 }, Buffer.from("cccc"));
+    await untilStored(footage);
+    await untilStored(note);
+    await uploadTranscribeProcessor(job(footage), t.deps);
+    await obliterateQueues(t.deps);
+    await testDb().client.update({ where: { id: gone.id }, data: { archivedAt: new Date() } });
+
+    // The list leaves it out, and a list of the archived client itself is a 404 (as in brainstorm).
+    const listed = await get<UploadListResponse>("/v1/uploads");
+    const listedIds = listed.body.items.map((item) => item.id);
+    expect(listedIds).toContain(note);
+    expect(listedIds).not.toContain(footage);
+    expect((await get(`/v1/uploads?clientId=${gone.id}`)).status).toBe(404);
+
+    // Reading it is a 404, with or without the client named.
+    for (const url of [`/v1/uploads/${footage}`, `/v1/uploads/${footage}/transcript`]) {
+      expect((await get(url)).status, url).toBe(404);
+      expect((await get(`${url}?clientId=${gone.id}`)).status, url).toBe(404);
+    }
+
+    // So is every change, and nothing is queued or touched.
+    const act = (method: "PATCH" | "POST", url: string, payload: object = {}) =>
+      t.app.inject({ method, url, headers: browserHeaders(cookie), payload });
+    expect((await act("PATCH", `/v1/uploads/${footage}`, { note: "x" })).statusCode).toBe(404);
+    expect((await act("POST", `/v1/uploads/${footage}/archive`)).statusCode).toBe(404);
+    expect((await act("POST", `/v1/uploads/${footage}/transcribe`)).statusCode).toBe(404);
+    expect(await queuedJobs(t.deps)).toEqual([]);
+    expect(await testDb().upload.findUniqueOrThrow({ where: { id: footage } })).toMatchObject({
+      archivedAt: null,
+      note: "",
+    });
+
+    // Another client's upload is untouched by any of this.
+    expect((await get(`/v1/uploads/${note}`)).status).toBe(200);
+  });
+
   it("keeps the uploader's note", async () => {
     const client = await createClient();
     const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("aaaa"));

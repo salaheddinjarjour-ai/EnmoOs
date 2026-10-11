@@ -65,9 +65,10 @@ export function toClipDto(row: ClipCandidate): ClipCandidateDto {
   };
 }
 
+/** The footage of an archived client is not found, even by id: no clips are listed, found or cut. */
 async function findUpload(deps: Deps, id: string, clientId?: string): Promise<UploadRow> {
   const row = await deps.prisma.upload.findFirst({
-    where: { id, ...(clientId ? { clientId } : {}) },
+    where: { id, ...(clientId ? { clientId } : {}), client: { archivedAt: null } },
     select: UPLOAD_SELECT,
   });
   if (!row) throw notFound("Upload");
@@ -76,7 +77,7 @@ async function findUpload(deps: Deps, id: string, clientId?: string): Promise<Up
 
 async function findClip(deps: Deps, id: string, clientId?: string): Promise<ClipCandidate> {
   const row = await deps.prisma.clipCandidate.findFirst({
-    where: { id, ...(clientId ? { clientId } : {}) },
+    where: { id, ...(clientId ? { clientId } : {}), client: { archivedAt: null } },
   });
   if (!row) throw notFound("Clip");
   return row;

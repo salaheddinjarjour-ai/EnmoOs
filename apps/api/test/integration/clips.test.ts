@@ -269,6 +269,42 @@ describe("POST /clips/find", () => {
   });
 });
 
+describe("footage of an archived client", () => {
+  it("is not listed, searched, trimmed, kept or rendered: every route answers 404 and queues nothing", async () => {
+    const upload = await seedFootage();
+    const [clip] = await pickClips(upload);
+    await testDb().clipCandidate.update({ where: { id: clip!.id }, data: { status: "SELECTED" } });
+    await testDb().client.update({ where: { id: client.id }, data: { archivedAt: new Date() } });
+
+    const cookie = team.cookies.editor;
+    const answers = {
+      list: await send("GET", `/v1/clips?uploadId=${upload.id}`, cookie),
+      listForClient: await send(
+        "GET",
+        `/v1/clips?uploadId=${upload.id}&clientId=${client.id}`,
+        cookie,
+      ),
+      find: await send("POST", "/v1/clips/find", cookie, { uploadId: upload.id }),
+      render: await send("POST", "/v1/clips/render", cookie, { uploadId: upload.id }),
+      trim: await send("PATCH", `/v1/clips/${clip!.id}`, cookie, {
+        startMs: clip!.startMs,
+        endMs: clip!.endMs,
+        title: "New title",
+      }),
+      select: await send("POST", `/v1/clips/${clip!.id}/select`, cookie),
+      dismiss: await send("POST", `/v1/clips/${clip!.id}/dismiss`, cookie),
+      restore: await send("POST", `/v1/clips/${clip!.id}/restore`, cookie),
+    };
+    for (const [name, response] of Object.entries(answers)) {
+      expect(response.statusCode, `${name}: ${response.body}`).toBe(404);
+    }
+    expect(await queuedJobs(t.deps)).toEqual([]);
+    expect(
+      await testDb().clipCandidate.findUniqueOrThrow({ where: { id: clip!.id } }),
+    ).toMatchObject({ status: "SELECTED", title: clip!.title });
+  });
+});
+
 describe("where the search stands", () => {
   it("reads a finished, failed or empty search from the queue's last job for this upload", async () => {
     const job = (overrides: object) => ({

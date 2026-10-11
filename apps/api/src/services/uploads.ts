@@ -23,6 +23,7 @@ import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
+import { activeClient } from "./results";
 
 /*
  * Uploads (Phase 2, unit B). The tus endpoint (routes/uploads.ts) creates the row on the first
@@ -86,9 +87,10 @@ export function toUploadDto(row: UploadRow): UploadDto {
   };
 }
 
+/** An archived client's uploads are not found, even by id (as in brainstorm and the results). */
 async function findUploadRow(deps: Deps, id: string, clientId?: string): Promise<UploadRow> {
   const row = await deps.prisma.upload.findFirst({
-    where: { id, ...(clientId ? { clientId } : {}) },
+    where: { id, ...(clientId ? { clientId } : {}), client: { archivedAt: null } },
     include: INCLUDE,
   });
   if (!row) throw notFound("Upload");
@@ -99,8 +101,10 @@ async function findUploadRow(deps: Deps, id: string, clientId?: string): Promise
 
 /** Newest first. Archived uploads are left out unless asked for. */
 export async function listUploads(deps: Deps, query: UploadListQuery): Promise<UploadListResponse> {
+  if (query.clientId) await activeClient(deps, query.clientId);
   const rows = await deps.prisma.upload.findMany({
     where: {
+      client: { archivedAt: null },
       clientId: query.clientId,
       campaignId: query.campaignId,
       kind: query.kind,
