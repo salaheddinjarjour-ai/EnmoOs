@@ -27,15 +27,13 @@ afterEach(async () => {
 
 describe("uploadStorageKey", () => {
   it("names the file from the client, the upload and the allow-listed type, never a file name", () => {
-    expect(
-      uploadStorageKey({ clientId: "c1", uploadId: "u1", mimeType: "audio/webm;codecs=opus" }),
-    ).toBe("clients/c1/uploads/u1.weba");
-    expect(uploadStorageKey({ clientId: "c1", uploadId: "u1", mimeType: "video/quicktime" })).toBe(
-      "clients/c1/uploads/u1.mov",
-    );
-    expect(uploadStorageKey({ clientId: "c1", uploadId: "u1", mimeType: "text/html" })).toBe(
-      "clients/c1/uploads/u1.bin",
-    );
+    // 128 random bits sit between the upload's id and the extension (upload-keys.test.ts).
+    const random = "0123456789abcdef0123456789abcdef";
+    const keyOf = (mimeType: string) =>
+      uploadStorageKey({ clientId: "c1", uploadId: "u1", mimeType, random });
+    expect(keyOf("audio/webm;codecs=opus")).toBe(`clients/c1/uploads/u1-${random}.weba`);
+    expect(keyOf("video/quicktime")).toBe(`clients/c1/uploads/u1-${random}.mov`);
+    expect(keyOf("text/html")).toBe(`clients/c1/uploads/u1-${random}.bin`);
     expect(() =>
       uploadStorageKey({ clientId: "../c1", uploadId: "u1", mimeType: "video/mp4" }),
     ).toThrow(InvalidStorageKeyError);

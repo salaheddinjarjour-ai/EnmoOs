@@ -50,6 +50,8 @@ export {
 } from "./strategist";
 export { ANALYST_PROMPT_VERSION, ANALYST_SYSTEM_PROMPT, renderAnalystUserMessage } from "./analyst";
 export {
+  UNTRUSTED_RECORDING_CLOSE,
+  UNTRUSTED_RECORDING_OPEN,
   VISUAL_DIRECTOR_CLIPS_PROMPT_VERSION,
   VISUAL_DIRECTOR_CLIPS_SYSTEM_PROMPT,
   renderClipsUserMessage,

@@ -169,11 +169,53 @@ export interface FfmpegRun {
   args: readonly string[];
   cwd: string;
   timeoutMs: number;
+  /** After the kill, how long to wait for the process to report that it is gone. Default 5 s. */
+  killGraceMs?: number;
   /** For messages: "assembling the video". */
   doing: string;
 }
 
-/** Runs ffmpeg to completion; a failure says why, with the end of what ffmpeg printed. */
+/** How long a killed ffmpeg gets to close before the run is given up on anyway. */
+export const FFMPEG_KILL_GRACE_MS = 5_000;
+
+/**
+ * The only variables ffmpeg is started with: where to find programs and libraries, where temp files
+ * go, and what fonts, locale and (on Windows) the system directory need. process.env also holds the
+ * database URL, the storage keys, the session secret and the model keys, and ffmpeg parses files
+ * that came from outside, so none of that is passed on.
+ */
+const FFMPEG_ENV_NAMES = [
+  "PATH",
+  "LD_LIBRARY_PATH",
+  "HOME",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "XDG_CACHE_HOME",
+  "FONTCONFIG_PATH",
+  "FONTCONFIG_FILE",
+  "LANG",
+  "LC_ALL",
+  "SYSTEMROOT",
+] as const;
+
+/** ffmpeg's environment: the names above that are set in `source` (process.env by default). */
+export function ffmpegEnvironment(
+  source: Readonly<Record<string, string | undefined>> = process.env,
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const name of FFMPEG_ENV_NAMES) {
+    const value = source[name];
+    if (value !== undefined) env[name] = value;
+  }
+  return env;
+}
+
+/**
+ * Runs ffmpeg to completion; a failure says why, with the end of what ffmpeg printed. A run that
+ * takes longer than `timeoutMs` is killed (SIGKILL) and fails; if the process doesn't even report
+ * closing within `killGraceMs` of that, the run fails anyway so a caller is never held for ever.
+ */
 export function runFfmpeg(run: FfmpegRun): Promise<void> {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -181,6 +223,7 @@ export function runFfmpeg(run: FfmpegRun): Promise<void> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(graceTimer);
       if (error) reject(error);
       else resolve();
     };
@@ -189,6 +232,7 @@ export function runFfmpeg(run: FfmpegRun): Promise<void> {
     try {
       child = run.spawn(run.command, [...run.args], {
         cwd: run.cwd,
+        env: ffmpegEnvironment(),
         stdio: ["ignore", "ignore", "pipe"],
         windowsHide: true,
       });
@@ -203,9 +247,30 @@ export function runFfmpeg(run: FfmpegRun): Promise<void> {
       stderr = (stderr + chunk).slice(-STDERR_TAIL_CHARS * 4);
     });
     let timedOut = false;
+    const failure = (code: number | null, signal: NodeJS.Signals | null) => {
+      const printed = stderr.trim().slice(-STDERR_TAIL_CHARS);
+      const how = timedOut
+        ? `timed out after ${run.timeoutMs} ms`
+        : signal
+          ? `was killed by ${signal}`
+          : `exited with ${code}`;
+      return new VideoAssemblyError(
+        `ffmpeg ${how} while ${run.doing}${printed ? `: ${printed}` : ""}`,
+        {
+          // A deterministic error on the same inputs fails the same way again; a kill or ffmpeg's
+          // own interrupted exit (255) may not.
+          retryable: timedOut || signal !== null || code === 255,
+        },
+      );
+    };
+    let graceTimer: NodeJS.Timeout | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGKILL");
+      graceTimer = setTimeout(
+        () => settle(failure(null, "SIGKILL")),
+        run.killGraceMs ?? FFMPEG_KILL_GRACE_MS,
+      );
     }, run.timeoutMs);
 
     child.once("error", (error) => settle(spawnFailure(run, error)));
@@ -214,19 +279,7 @@ export function runFfmpeg(run: FfmpegRun): Promise<void> {
         settle();
         return;
       }
-      const printed = stderr.trim().slice(-STDERR_TAIL_CHARS);
-      const how = timedOut
-        ? `timed out after ${run.timeoutMs} ms`
-        : signal
-          ? `was killed by ${signal}`
-          : `exited with ${code}`;
-      settle(
-        new VideoAssemblyError(`ffmpeg ${how} while ${run.doing}${printed ? `: ${printed}` : ""}`, {
-          // A deterministic error on the same inputs fails the same way again; a kill or ffmpeg's
-          // own interrupted exit (255) may not.
-          retryable: timedOut || signal !== null || code === 255,
-        }),
-      );
+      settle(failure(code, signal));
     });
   });
 }

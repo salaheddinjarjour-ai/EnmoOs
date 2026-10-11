@@ -306,7 +306,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     createVideoAssembler(videoAssemblerConfigFrom(config), { storage, fetch });
   const clipCutter =
     overrides.clipCutter ??
-    createClipCutter({ ffmpegPath: config.FFMPEG_PATH ?? null }, { storage });
+    createClipCutter({ ffmpegPath: config.FFMPEG_PATH ?? null }, { storage, fetch });
   const oauth: OAuthProviders = Object.freeze({
     meta: overrides.oauth?.meta ?? createMetaOAuthProvider(metaOAuthConfigFrom(config), { fetch }),
     tiktok:

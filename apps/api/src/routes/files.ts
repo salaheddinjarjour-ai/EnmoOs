@@ -1,6 +1,12 @@
 import path from "node:path";
 import fastifyStatic, { type SendOptions } from "@fastify/static";
-import { isValidStorageKey, LocalStorage, mimeTypeForKey } from "@enmo/providers";
+import {
+  isUploadKey,
+  isValidStorageKey,
+  LocalStorage,
+  mimeTypeForKey,
+  PRIVATE_CACHE_CONTROL,
+} from "@enmo/providers";
 import type { FastifyReply } from "fastify";
 import { z } from "zod";
 import { LOCAL_FILES_PATH } from "../config";
@@ -17,6 +23,10 @@ import type { RouteModule } from "../types";
  * servers fetch these URLs without a session. That is safe because a key names one file and is
  * unguessable (clients/<cuid>/assets/<cuid>.<ext>), and nothing here lists a directory, so a URL is
  * only known to whoever was shown the asset.
+ *
+ * Uploads (clients/<id>/uploads/…, a client's raw footage and voice notes) share this route, so
+ * their URL is also the only credential: their key carries 128 random bits, and they are served
+ * "private, no-store" so no cache keeps them. A private bucket with signed URLs is the full fix.
  *
  * Nothing reaches the filesystem unless the URL spells a valid storage key byte for byte (see
  * keyOf), which rules out traversal, absolute paths, dotfiles (LocalStorage's temp files) and
@@ -35,6 +45,14 @@ const SEND_OPTIONS = {
   dotfiles: "deny",
   // Set from the key in setFileHeaders, the same mapping Storage stored the file under.
   contentType: false,
+} as const satisfies SendOptions;
+
+/** An upload is never cached: no max-age, and the header is set from the key in the handler. */
+const UPLOAD_SEND_OPTIONS = {
+  ...SEND_OPTIONS,
+  maxAge: 0,
+  immutable: false,
+  cacheControl: false,
 } as const satisfies SendOptions;
 
 const FileParams = z.object({ "*": z.string() });
@@ -81,6 +99,8 @@ export const filesRoutes: RouteModule = async (app) => {
   app.get("/*", { config: { public: true }, schema: { params: FileParams } }, (request, reply) => {
     const key = keyOf(request.url, request.params["*"]);
     if (key === null) throw notFound("File");
-    return reply.sendFile(key, root, SEND_OPTIONS);
+    if (!isUploadKey(key)) return reply.sendFile(key, root, SEND_OPTIONS);
+    void reply.header("cache-control", PRIVATE_CACHE_CONTROL);
+    return reply.sendFile(key, root, UPLOAD_SEND_OPTIONS);
   });
 };

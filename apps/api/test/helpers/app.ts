@@ -9,6 +9,7 @@ import { loadConfig, TEST_TOKEN_ENC_KEY, type Config, type EnvSource } from "../
 import { createDeps, type Deps, type DepsOverrides } from "../../src/deps";
 import { FakeClock } from "../../src/lib/clock";
 import type { Logger } from "../../src/lib/logger";
+import type { SiteFetcher } from "../../src/lib/safe-fetch";
 import type { ApiApp, RouteModule } from "../../src/types";
 import { fakeGraphEnv } from "../fakes/meta-graph";
 import { fakeTikTokEnv } from "../fakes/tiktok";
@@ -118,6 +119,8 @@ export interface BuildTestAppOptions extends PublishingOptions {
   storage?: Storage;
   /** deps.fetch: what the providers (publishers, OAuth) call through. */
   fetch?: typeof globalThis.fetch;
+  /** deps.siteFetcher: how the server reads a client's website (a fake, so no test touches a network). */
+  siteFetcher?: SiteFetcher;
 }
 
 /** A ready app wired to the test database and Redis, with a FakeClock. Call close() in afterAll. */
@@ -135,6 +138,7 @@ export async function buildTestApp(options: BuildTestAppOptions = {}): Promise<T
     ...(options.visual ? { visual: options.visual } : {}),
     ...(options.storage ? { storage: options.storage } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
+    ...(options.siteFetcher ? { siteFetcher: options.siteFetcher } : {}),
     ...publishingOverrides(options),
   });
   try {

@@ -1,17 +1,30 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import v8 from "node:v8";
 import vm from "node:vm";
-import { MockTranscription, TranscriptionError, type TranscriptionProvider } from "@enmo/providers";
+import {
+  LocalStorage,
+  MockTranscription,
+  TranscriptionError,
+  type Storage,
+  type TranscriptionProvider,
+} from "@enmo/providers";
 import type { TranscriptDto, UploadDto, UploadListResponse } from "@enmo/shared";
 import { UnrecoverableError } from "bullmq";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { uploadTranscribeProcessor } from "../../src/jobs/processors/upload-transcribe";
 import type { QueuedJob } from "../../src/jobs/types";
-import { failAbandonedUploads } from "../../src/services/uploads";
+import {
+  cancelTusUpload,
+  failAbandonedUploads,
+  UPLOAD_CREATE_RATE_LIMIT,
+  UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER,
+  UPLOAD_MAX_IN_FLIGHT_PER_USER,
+} from "../../src/services/uploads";
 import { browserHeaders, buildTestApp, TEST_ORIGIN, type TestApp } from "../helpers/app";
 import { sessionCookieFor } from "../helpers/auth";
 import { testDb } from "../helpers/db";
@@ -64,10 +77,12 @@ interface StartOptions {
   length: number;
   campaignId?: string;
   cookie?: string;
+  /** The app to ask; the shared one by default. */
+  app?: TestApp["app"];
 }
 
 function start(options: StartOptions) {
-  return t.app.inject({
+  return (options.app ?? t.app).inject({
     method: "POST",
     url: "/v1/uploads/tus",
     headers: tusHeaders(options.cookie ?? cookie, {
@@ -83,8 +98,14 @@ function start(options: StartOptions) {
   });
 }
 
-function send(id: string, offset: number, body: Buffer, who: string | undefined = cookie) {
-  return t.app.inject({
+function send(
+  id: string,
+  offset: number,
+  body: Buffer,
+  who: string | undefined = cookie,
+  app: TestApp["app"] = t.app,
+) {
+  return app.inject({
     method: "PATCH",
     url: `/v1/uploads/tus/${id}`,
     headers: tusHeaders(who, {
@@ -172,7 +193,9 @@ describe("starting an upload", () => {
     expect(row.fileName).toBe("passwd.webm");
     await send(id, 0, Buffer.from("data"));
     const stored = await untilStored(id);
-    expect(stored.storageKey).toBe(`clients/${client.id}/uploads/${id}.weba`);
+    expect(stored.storageKey).toMatch(
+      new RegExp(`^clients/${client.id}/uploads/${id}-[0-9a-f]{32}\\.weba$`),
+    );
   });
 
   it("takes a campaign of the same client and refuses one of another", async () => {
@@ -312,6 +335,85 @@ describe("refusals", () => {
   });
 });
 
+describe("how much one person may have in flight", () => {
+  it("allows a number of unfinished uploads, then says so, and frees a place when one is cancelled", async () => {
+    const client = await createClient();
+    const ids: string[] = [];
+    for (let i = 0; i < UPLOAD_MAX_IN_FLIGHT_PER_USER; i++) {
+      const created = await start({ clientId: client.id, length: 8 });
+      expect(created.statusCode, created.body).toBe(201);
+      ids.push(idOf(created.headers.location));
+    }
+    const refused = await start({ clientId: client.id, length: 8 });
+    expect(refused.statusCode).toBe(429);
+    expect(refused.body).toMatch(
+      new RegExp(`${UPLOAD_MAX_IN_FLIGHT_PER_USER} uploads in progress`),
+    );
+    expect(await testDb().upload.count()).toBe(UPLOAD_MAX_IN_FLIGHT_PER_USER);
+
+    // Someone else is not held back by it.
+    const other = await sessionCookieFor(await createUser({ role: "EDITOR" }));
+    expect((await start({ clientId: client.id, length: 8, cookie: other })).statusCode).toBe(201);
+
+    const cancelled = await t.app.inject({
+      method: "DELETE",
+      url: `/v1/uploads/tus/${ids[0]}`,
+      headers: tusHeaders(cookie),
+    });
+    expect(cancelled.statusCode).toBe(204);
+    for (let i = 0; i < 100; i++) {
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id: ids[0]! } });
+      if (row.status === "FAILED") break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect((await start({ clientId: client.id, length: 8 })).statusCode).toBe(201);
+  });
+
+  it("allows a total of declared bytes, counting only uploads still arriving", async () => {
+    const client = await createClient();
+    const seed = (bytes: number, status: "UPLOADING" | "READY") =>
+      testDb().upload.create({
+        data: {
+          clientId: client.id,
+          kind: "FOOTAGE",
+          fileName: "raw.mp4",
+          mimeType: "video/mp4",
+          bytes: BigInt(bytes),
+          status,
+          createdById: userId,
+        },
+      });
+    // Stored footage doesn't count; the unfinished ones add up to 1 MB under the limit.
+    await seed(UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER, "READY");
+    await seed(UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER - 21 * MB, "UPLOADING");
+
+    const tooMuch = await start({ clientId: client.id, length: 22 * MB });
+    expect(tooMuch.statusCode).toBe(429);
+    expect(tooMuch.body).toMatch(/GB already/);
+    const fits = await start({ clientId: client.id, length: 20 * MB });
+    expect(fits.statusCode, fits.body).toBe(201);
+    // Now the unfinished ones are 1 MB under the limit again: a 2 MB one doesn't fit.
+    expect((await start({ clientId: client.id, length: 2 * MB })).statusCode).toBe(429);
+  });
+
+  it("limits how fast uploads can be started, whether or not they could be created", async () => {
+    let last = 0;
+    let first429 = -1;
+    for (let i = 0; i < UPLOAD_CREATE_RATE_LIMIT.max + 1; i++) {
+      // An unknown client: refused after the rate limit has counted it, so nothing is created.
+      const response = await start({ clientId: "no-such-client", length: 4 });
+      last = response.statusCode;
+      if (last === 429 && first429 === -1) {
+        first429 = i;
+        expect(Number(response.headers["retry-after"])).toBeGreaterThan(0);
+      }
+    }
+    expect(first429).toBe(UPLOAD_CREATE_RATE_LIMIT.max);
+    expect(last).toBe(429);
+    expect(await testDb().upload.count()).toBe(0);
+  });
+});
+
 describe("another user's or client's upload", () => {
   it("is a 404 on every tus verb for anyone but whoever started it", async () => {
     const client = await createClient();
@@ -336,6 +438,55 @@ describe("another user's or client's upload", () => {
     });
     expect(head.statusCode).toBe(200);
     expect(head.headers["upload-offset"]).toBe("0");
+  });
+
+  it("cannot be reached by putting its id in the query string of one's own upload", async () => {
+    const client = await createClient();
+    const a = await start({ clientId: client.id, length: 8 });
+    const aId = idOf(a.headers.location);
+    expect((await send(aId, 0, Buffer.from("1234"))).statusCode).toBe(204);
+
+    const bCookie = await sessionCookieFor(await createUser({ role: "EDITOR" }));
+    const b = await start({ clientId: client.id, length: 8, cookie: bCookie });
+    const bId = idOf(b.headers.location);
+    // tus takes the id from the last "/" segment of the URL, query string included.
+    const url = `/v1/uploads/tus/${bId}?x=/${aId}`;
+
+    const head = await t.app.inject({ method: "HEAD", url, headers: tusHeaders(bCookie) });
+    // B asked about B's own upload, which has no bytes yet (A's has four).
+    expect(head.headers["upload-offset"]).toBe("0");
+
+    const patch = await t.app.inject({
+      method: "PATCH",
+      url,
+      headers: tusHeaders(bCookie, {
+        "content-type": "application/offset+octet-stream",
+        "upload-offset": "4",
+      }),
+      payload: Buffer.from("ZZZZ"),
+    });
+    expect(patch.statusCode).toBe(409);
+
+    const cancel = await t.app.inject({ method: "DELETE", url, headers: tusHeaders(bCookie) });
+    expect(cancel.statusCode).toBe(204);
+    for (let i = 0; i < 100; i++) {
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id: bId } });
+      if (row.status === "FAILED") break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id: bId } })).status).toBe("FAILED");
+
+    // A's upload is exactly as A left it.
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id: aId } })).status).toBe(
+      "UPLOADING",
+    );
+    const aHead = await t.app.inject({
+      method: "HEAD",
+      url: `/v1/uploads/tus/${aId}`,
+      headers: tusHeaders(cookie),
+    });
+    expect(aHead.headers["upload-offset"]).toBe("4");
+    expect((await readFile(path.join(t.storageDir, ".tus-staging", aId))).toString()).toBe("1234");
   });
 
   it("is a 404 for an id that is not an upload id, and for one that is finished", async () => {
@@ -426,9 +577,12 @@ describe("an interrupted upload", () => {
     expect(row).toMatchObject({
       status: "READY",
       bytes: BigInt(content.length),
-      storageKey: `clients/${client.id}/uploads/${id}.mp4`,
-      url: `${t.deps.config.PUBLIC_ASSET_BASE_URL}/clients/${client.id}/uploads/${id}.mp4`,
+      // 128 random bits in the key: the URL is the only thing keeping the footage private.
+      storageKey: expect.stringMatching(
+        new RegExp(`^clients/${client.id}/uploads/${id}-[0-9a-f]{32}\\.mp4$`),
+      ) as string,
     });
+    expect(row.url).toBe(`${t.deps.config.PUBLIC_ASSET_BASE_URL}/${row.storageKey}`);
     const stored = await readFile(path.join(t.storageDir, row.storageKey!));
     expect(createHash("sha256").update(stored).digest("hex")).toBe(
       createHash("sha256").update(content).digest("hex"),
@@ -473,6 +627,202 @@ describe("an interrupted upload", () => {
     expect((await get<UploadListResponse>(`/v1/uploads?clientId=${client.id}`)).body.items).toEqual(
       [],
     );
+  });
+});
+
+/** A Storage that can hold putFile until told, or write the file and then fail, like a dropped connection. */
+function slowStorage(inner: LocalStorage, mode: { hold?: boolean; failAfterWrite?: boolean }) {
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  let entered!: () => void;
+  const inside = new Promise<void>((resolve) => (entered = resolve));
+  const keys: string[] = [];
+  const storage: Storage = {
+    driver: "local",
+    put: (key, body, type) => inner.put(key, body, type),
+    putFile: async (key, file, type) => {
+      keys.push(key);
+      entered();
+      if (mode.hold) await gate;
+      const stored = await inner.putFile(key, file, type);
+      if (mode.failAfterWrite) throw new Error("the connection dropped after the last byte");
+      return stored;
+    },
+    get: (key) => inner.get(key),
+    publicUrl: (key) => inner.publicUrl(key),
+    delete: (key) => inner.delete(key),
+    exists: (key) => inner.exists(key),
+  };
+  return { storage, open, inside, keys };
+}
+
+describe("the stored file of an upload that did not become READY", () => {
+  let dir: string;
+  let inner: LocalStorage;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "enmo-slow-storage-"));
+    inner = new LocalStorage({ dir, publicBaseUrl: "http://x/files" });
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  /** Starts an upload on  and sends all of it; the finish begins moving the file into Storage. */
+  async function uploadWhole(app: TestApp["app"]) {
+    const client = await createClient();
+    const created = await start({ clientId: client.id, length: 4, app });
+    const id = idOf(created.headers.location);
+    expect((await send(id, 0, Buffer.from("data"), cookie, app)).statusCode).toBe(204);
+    return id;
+  }
+
+  it("is removed when the upload was cancelled while the file was still moving", async () => {
+    const slow = slowStorage(inner, { hold: true });
+    const small = await buildTestApp({ storage: slow.storage });
+    let id: string;
+    try {
+      id = await uploadWhole(small.app);
+      await slow.inside;
+      const cancelled = await small.app.inject({
+        method: "DELETE",
+        url: `/v1/uploads/tus/${id}`,
+        headers: tusHeaders(cookie),
+      });
+      expect(cancelled.statusCode).toBe(204);
+      slow.open();
+    } finally {
+      // Closing waits for the move to end.
+      await small.close();
+    }
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "FAILED", storageKey: null, url: null });
+    expect(slow.keys).toHaveLength(1);
+    expect(await inner.exists(slow.keys[0]!)).toBe(false);
+  });
+
+  it("is removed when the upload was swept as abandoned while the file was still moving", async () => {
+    const slow = slowStorage(inner, { hold: true });
+    const small = await buildTestApp({ storage: slow.storage });
+    let id: string;
+    try {
+      id = await uploadWhole(small.app);
+      await slow.inside;
+      expect(await failAbandonedUploads(small.deps, new Date(Date.now() + 60_000))).toBe(1);
+      slow.open();
+    } finally {
+      await small.close();
+    }
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "FAILED", storageKey: null });
+    expect(await inner.exists(slow.keys[0]!)).toBe(false);
+  });
+
+  it("is removed when storing fails after the file was written", async () => {
+    const slow = slowStorage(inner, { failAfterWrite: true });
+    const small = await buildTestApp({ storage: slow.storage });
+    let id: string;
+    try {
+      id = await uploadWhole(small.app);
+    } finally {
+      await small.close();
+    }
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "FAILED", storageKey: null, url: null });
+    expect(slow.keys).toHaveLength(1);
+    expect(await inner.exists(slow.keys[0]!)).toBe(false);
+  });
+
+  it("is removed with the row when a cancelled or abandoned upload still points at one", async () => {
+    const client = await createClient();
+    const keyOf = (n: number) =>
+      `clients/${client.id}/uploads/old${n}-0123456789abcdef0123456789abcdef.mp4`;
+    const ids: string[] = [];
+    for (const n of [1, 2]) {
+      await t.deps.storage.put(keyOf(n), Buffer.from("footage"), "video/mp4");
+      const row = await testDb().upload.create({
+        data: {
+          clientId: client.id,
+          kind: "FOOTAGE",
+          fileName: "a.mp4",
+          mimeType: "video/mp4",
+          storageKey: keyOf(n),
+          url: t.deps.storage.publicUrl(keyOf(n)),
+          createdById: userId,
+        },
+      });
+      ids.push(row.id);
+    }
+
+    await cancelTusUpload(t.deps, ids[0]!);
+    expect(await t.deps.storage.exists(keyOf(1))).toBe(false);
+    expect(await failAbandonedUploads(t.deps, new Date(Date.now() + 60_000))).toBe(1);
+    expect(await t.deps.storage.exists(keyOf(2))).toBe(false);
+    for (const id of ids) {
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+      expect(row).toMatchObject({ status: "FAILED", storageKey: null, url: null });
+    }
+  });
+
+  it("stays when the upload became READY", async () => {
+    const slow = slowStorage(inner, {});
+    const small = await buildTestApp({ storage: slow.storage });
+    let id: string;
+    try {
+      id = await uploadWhole(small.app);
+      await untilStored(id);
+    } finally {
+      await small.close();
+    }
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row.status).toBe("READY");
+    expect(await inner.exists(row.storageKey!)).toBe(true);
+  });
+
+  it("is moved once, however many times the last byte is acknowledged", async () => {
+    const slow = slowStorage(inner, { hold: true });
+    const small = await buildTestApp({ storage: slow.storage });
+    let id: string;
+    try {
+      id = await uploadWhole(small.app);
+      await slow.inside;
+      // A zero-byte PATCH at the end of the file passes tus's offset check and finishes it again.
+      const again = await send(id, 4, Buffer.alloc(0), cookie, small.app);
+      expect(again.statusCode, again.body).toBe(204);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      slow.open();
+    } finally {
+      await small.close();
+    }
+    expect(slow.keys).toHaveLength(1);
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "READY", storageKey: slow.keys[0], error: null });
+    expect(await inner.exists(row.storageKey!)).toBe(true);
+  });
+
+  it("is not turned into a failed upload when its transcript cannot be queued afterwards", async () => {
+    const client = await createClient();
+    const queue = vi
+      .spyOn(t.deps.queues, "add")
+      .mockRejectedValueOnce(new Error("Redis is not reachable"));
+    try {
+      const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("data"));
+      for (let i = 0; i < 200 && queue.mock.calls.length === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(queue).toHaveBeenCalledTimes(1);
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+      expect(row).toMatchObject({ status: "READY", error: null });
+      expect(await t.deps.storage.exists(row.storageKey!)).toBe(true);
+      // The transcript says so, instead of waiting for ever (which would also refuse "again").
+      const transcript = await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } });
+      expect(transcript).toMatchObject({ status: "FAILED" });
+      expect(transcript.error).toMatch(/could not be queued/i);
+    } finally {
+      queue.mockRestore();
+    }
   });
 });
 

@@ -4,7 +4,7 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import type { TranscriptSegment, TranscriptWord } from "@enmo/shared";
+import { cleanCaptionText, type TranscriptSegment, type TranscriptWord } from "@enmo/shared";
 import { extractAudio, type AudioSpawnFunction } from "./audio";
 import {
   TranscriptionError,
@@ -22,6 +22,8 @@ import {
  */
 
 export const TRANSCRIPTION_MAX_UPLOAD_BYTES = 24 * 1024 * 1024;
+/** How far past the service's limit ffmpeg may write before it is stopped. */
+const EXTRACT_OVERSHOOT_BYTES = 1024 * 1024;
 
 export interface OpenAiTranscriptionOptions {
   /** TRANSCRIPTION_API_URL: the API base, e.g. https://api.openai.com/v1. */
@@ -36,6 +38,8 @@ export interface OpenAiTranscriptionOptions {
   spawn?: AudioSpawnFunction;
   tmpDir?: string;
   maxUploadBytes?: number;
+  /** How long taking the speech out of a file may run before ffmpeg is killed (AUDIO_EXTRACT_TIMEOUT_MS). */
+  ffmpegTimeoutMs?: number;
 }
 
 /** The part of a verbose_json answer read here; a server may send more. */
@@ -79,11 +83,15 @@ const toMs = (seconds: number) => Math.max(0, Math.round(seconds * 1000));
 
 /** Segments from a verbose_json answer, each with the words that fall inside it. */
 export function segmentsFrom(parsed: z.infer<typeof VerboseJson>): TranscriptSegment[] {
-  const words: TranscriptWord[] = parsed.words.map((word) => ({
-    startMs: toMs(word.start),
-    endMs: toMs(word.end),
-    text: word.word.trim(),
-  }));
+  // Each word is one clean line of text: the service is outside this app, and a line break inside
+  // a word would later end a line of the caption file. A "word" that is only such characters goes.
+  const words: TranscriptWord[] = parsed.words
+    .map((word) => ({
+      startMs: toMs(word.start),
+      endMs: toMs(word.end),
+      text: cleanCaptionText(word.word),
+    }))
+    .filter((word) => word.text !== "");
   if (parsed.segments.length === 0) {
     // A server that only timed words still gets one segment, so the text has a place on the timeline.
     if (words.length === 0) return [];
@@ -193,7 +201,14 @@ export class OpenAiTranscription implements TranscriptionProvider {
     const output = path.join(dir, `${randomUUID()}.mp3`);
     const cleanup = () => rm(output, { force: true });
     try {
-      await extractAudio(this.#options.ffmpegPath, request.filePath, output, this.#options.spawn);
+      await extractAudio(this.#options.ffmpegPath, request.filePath, output, {
+        mimeType: request.mimeType,
+        spawn: this.#options.spawn,
+        timeoutMs: this.#options.ffmpegTimeoutMs,
+        // ffmpeg stops a little past the limit, so a recording that is too long still lands over
+        // it and is reported as such below, instead of being silently cut short.
+        maxBytes: limit + EXTRACT_OVERSHOOT_BYTES,
+      });
       if ((await stat(output)).size > limit) {
         throw new TranscriptionError(
           "Even as audio only, this recording is too long for the transcription service to take in one go",

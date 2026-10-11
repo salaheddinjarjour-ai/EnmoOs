@@ -17,6 +17,7 @@ import { EVENTS, Server as TusServer } from "@tus/server";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { notFound } from "../lib/errors";
 import { requireCap } from "../plugins/rbac";
+import { rateLimitGuard } from "../plugins/security";
 import type { ServiceUser } from "../services/actor";
 import {
   archiveUpload,
@@ -30,6 +31,7 @@ import {
   requestTranscription,
   requireOwnTusUpload,
   UPLOAD_ABANDONED_AFTER_MS,
+  UPLOAD_CREATE_RATE_LIMIT,
   updateUploadNote,
   uploadStagingDir,
 } from "../services/uploads";
@@ -40,7 +42,9 @@ import { serviceUserOf } from "./context";
  * Uploads, voice notes and transcripts (Phase 2, unit B):
  *   POST   /uploads/tus         uploads.write  tus: start a resumable upload. The client, kind, file
  *                                              name and type travel in Upload-Metadata; the row
- *                                              exists (UPLOADING) from here on.
+ *                                              exists (UPLOADING) from here on. One user may have a
+ *                                              limited number of unfinished uploads and bytes
+ *                                              (429), and start them at a limited rate (429).
  *   HEAD|PATCH|DELETE
  *          /uploads/tus/:id     uploads.write  tus: where it stopped, send the next bytes, cancel.
  *                                              Only the user who started an upload may touch it.
@@ -75,6 +79,13 @@ export const uploadsRoutes: RouteModule = async (app) => {
   });
   /** Who made each in-flight tus request: the naming function runs inside the tus server. */
   const callers = new WeakMap<IncomingMessage, ServiceUser>();
+  /**
+   * The upload id the route validated (and whose owner was checked) for each in-flight request.
+   * tus must act on exactly this id: left alone it reads the id from the last "/" segment of the
+   * whole URL, query string included, so `.../tus/<own id>?x=/<someone else's id>` would pass the
+   * ownership check on one upload and operate on another.
+   */
+  const checkedIds = new WeakMap<IncomingMessage, string>();
 
   const tus = new TusServer({
     path: UPLOAD_TUS_PATH,
@@ -83,6 +94,10 @@ export const uploadsRoutes: RouteModule = async (app) => {
     relativeLocation: true,
     allowedOrigins: [...deps.config.APP_ORIGINS],
     allowedCredentials: true,
+    getFileIdFromRequest: (req) => {
+      const raw = (req as unknown as NodeRequestLike).runtime?.node?.req;
+      return raw ? checkedIds.get(raw) : undefined;
+    },
     // The upload's id is its row's id, made (and checked) before the first byte is accepted.
     namingFunction: (req, metadata) => {
       const raw = (req as unknown as NodeRequestLike).runtime?.node?.req;
@@ -145,6 +160,7 @@ export const uploadsRoutes: RouteModule = async (app) => {
     if (id !== undefined) {
       if (!UPLOAD_ID.test(id)) throw notFound("Upload");
       await requireOwnTusUpload(deps, user, id);
+      checkedIds.set(request.raw, id);
     }
     callers.set(request.raw, user);
     // What the hooks already decided (security headers, a refreshed session cookie) rides along.
@@ -161,8 +177,27 @@ export const uploadsRoutes: RouteModule = async (app) => {
     }
   }
 
+  // Starting an upload is what costs: a row now and staged bytes after. Counted per signed-in user,
+  // refused starts included (the guard runs before the handler decides).
+  const createRateLimit = rateLimitGuard(
+    app,
+    [
+      {
+        ...UPLOAD_CREATE_RATE_LIMIT,
+        keyGenerator: (request) => `user:${request.user?.id ?? ""}`,
+      },
+    ],
+    (seconds) => `You are starting uploads too fast. Try again in ${seconds}s.`,
+  );
+
   const tusAccess = { onRequest: requireCap("uploads.write"), config: { rawUploadBody: true } };
-  app.route({ method: "POST", url: "/uploads/tus", ...tusAccess, handler: handleTus });
+  app.route({
+    method: "POST",
+    url: "/uploads/tus",
+    ...tusAccess,
+    preHandler: createRateLimit,
+    handler: handleTus,
+  });
   app.route({
     method: ["HEAD", "PATCH", "DELETE"],
     url: "/uploads/tus/:id",

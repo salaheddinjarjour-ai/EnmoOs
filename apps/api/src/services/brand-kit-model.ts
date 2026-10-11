@@ -141,13 +141,16 @@ function* tokenize(html: string): Generator<Token> {
       let p = lt + 2;
       while (isNameChar(html[p])) p++;
       const name = html.slice(lt + 2, p).toLowerCase();
-      const end = html.indexOf(">", p);
       if (!name) {
+        // No name, so this is text: and no search for a ">", which on a page of "</ </ </ ..."
+        // would run to the end of the page once per occurrence.
         yield { kind: "text", text: "<" };
         i = lt + 1;
         continue;
       }
       yield { kind: "close", name };
+      // A named closing tag ends the scan if it has no ">": the rest is one tag.
+      const end = html.indexOf(">", p);
       if (end === -1) return;
       i = end + 1;
       continue;

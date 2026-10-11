@@ -1,4 +1,5 @@
 import {
+  cleanCaptionText,
   hasArabic,
   startsRightToLeft,
   type BrandFont,
@@ -100,9 +101,13 @@ function assTime(ms: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(centis % 100).padStart(2, "0")}`;
 }
 
-/** A word as ASS text: braces and backslashes would start an override tag, so they are swapped out. */
+/**
+ * A word as ASS text: braces and backslashes would start an override tag, so they are swapped out,
+ * and line breaks and other control characters would end the Dialogue line and let the rest start
+ * a new line of the script (a "[V4+ Styles]" section, a "Style:" row), so they become a space.
+ */
 function assText(text: string): string {
-  return text.replace(/\{/g, "(").replace(/\}/g, ")").replace(/\\/g, "/");
+  return cleanCaptionText(text).replace(/\{/g, "(").replace(/\}/g, ")").replace(/\\/g, "/");
 }
 
 /** Right-to-left mark: makes a line that starts with a Latin word still run right to left. */

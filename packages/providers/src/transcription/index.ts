@@ -10,7 +10,15 @@ export {
   segmentsFrom,
   type OpenAiTranscriptionOptions,
 } from "./openai";
-export { audioExtractArgs, extractAudio, type AudioSpawnFunction } from "./audio";
+export {
+  AUDIO_EXTRACT_MAX_BYTES,
+  AUDIO_EXTRACT_MAX_SECONDS,
+  AUDIO_EXTRACT_TIMEOUT_MS,
+  audioExtractArgs,
+  extractAudio,
+  type AudioExtractOptions,
+  type AudioSpawnFunction,
+} from "./audio";
 
 export interface TranscriptionConfig {
   /** TRANSCRIPTION_PROVIDER; mock when left out. */

@@ -7,7 +7,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CLIP_FPS,
   defaultVisualStyle,
@@ -114,6 +114,22 @@ describe("planClipCut", () => {
     // The poster is the clip's own frame a second in, as a PNG ffmpeg writes.
     expect(plan.posterArgs).toEqual(expect.arrayContaining(["-ss", "1.000", OUTPUT_VIDEO]));
     expect(plan.posterArgs.at(-1)).toBe(OUTPUT_POSTER);
+  });
+
+  it("opens only a local file, as only the containers its type allows, before reading it", () => {
+    const { args, posterArgs } = planClipCut(request(), "/data/u1.mp4");
+    const before = args.slice(0, args.indexOf("-i"));
+    expect(before.slice(before.indexOf("-protocol_whitelist"))).toEqual(
+      expect.arrayContaining(["-protocol_whitelist", "file", "-format_whitelist"]),
+    );
+    expect(args[args.indexOf("-protocol_whitelist") + 1]).toBe("file");
+    expect(args[args.indexOf("-format_whitelist") + 1]).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+    // A recording stored as .webm is pinned to Matroska, not to MP4.
+    const webm = planClipCut(request({ sourceKey: "clients/c1/uploads/u1.webm" }), "/data/u1.webm");
+    expect(webm.args[webm.args.indexOf("-format_whitelist") + 1]).toBe("matroska,webm");
+    // The poster is read back from the clip ffmpeg just wrote, with the same restrictions.
+    expect(posterArgs.indexOf("-protocol_whitelist")).toBeLessThan(posterArgs.indexOf("-i"));
+    expect(posterArgs[posterArgs.indexOf("-protocol_whitelist") + 1]).toBe("file");
   });
 
   it("refuses a range with no length", () => {
@@ -232,6 +248,38 @@ describe("captions", () => {
     ).toBe(false);
   });
 
+  it("cannot start a new line of the script, or a new section, from inside a word", () => {
+    const hostile = [
+      "hello\n[V4+ Styles]\nStyle: Caption,Evil,400,&H00FFFFFF",
+      "a\r\n[Fonts]\r\nfontname: x.ttf",
+      "sep\u2028arator\u0085next\u0000nul\u007fdel",
+    ];
+    const track = buildCaptionTrack({
+      words: hostile.map((text, i) => ({ text, startMs: i * 400, endMs: (i + 1) * 400 })),
+      language: "en",
+      font: "INTER",
+      palette: PALETTE,
+    });
+    // No carriage return or other control character anywhere in the file but the line ends.
+    // eslint-disable-next-line no-control-regex
+    expect(track.ass).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/);
+    const lines = track.ass.split("\n");
+    for (const section of ["[Script Info]", "[V4+ Styles]", "[Events]"]) {
+      expect(
+        lines.filter((line) => line === section),
+        section,
+      ).toHaveLength(1);
+    }
+    expect(lines.some((line) => line.startsWith("[Fonts]"))).toBe(false);
+    expect(lines.filter((line) => line.startsWith("Style:"))).toHaveLength(1);
+    expect(lines.some((line) => /^fontname:/i.test(line))).toBe(false);
+    // Every other line of the dialogue is a Dialogue event, and the words stayed on theirs.
+    const dialogue = lines.filter((line) => line.startsWith("Dialogue:"));
+    expect(dialogue).toHaveLength(hostile.length);
+    expect(dialogue[0]).toContain("hello [V4+ Styles] Style: Caption,Evil,400,&H00FFFFFF");
+    expect(dialogue[2]).toContain("sep arator next nul del");
+  });
+
   it("cannot be turned into an override tag by the words themselves", () => {
     const track = buildCaptionTrack({
       words: words("{\\an8}hello c:\\path"),
@@ -251,20 +299,27 @@ interface SpawnCall {
   command: string;
   args: string[];
   cwd: string;
+  env: Record<string, string> | undefined;
   files: Map<string, Buffer>;
 }
 
 const FAKE_VIDEO = Buffer.from("\x00\x00\x00\x18ftypisom cut by the fake ffmpeg");
+/** What a recording looks like to the check that refuses text and playlists: it starts like an MP4. */
+const RECORDING = Buffer.concat([FAKE_VIDEO, Buffer.from("the recording")]);
 
 function fakeSpawn(outcome: (call: SpawnCall) => { code?: number; stderr?: string } = () => ({})) {
   const calls: SpawnCall[] = [];
-  const spawn = ((command: string, args: string[], options: { cwd: string }) => {
+  const spawn = ((
+    command: string,
+    args: string[],
+    options: { cwd: string; env?: Record<string, string> },
+  ) => {
     const child = new EventEmitter() as EventEmitter & { stderr: PassThrough };
     child.stderr = new PassThrough();
     const files = new Map(
       readdirSync(options.cwd).map((name) => [name, readFileSync(path.join(options.cwd, name))]),
     );
-    const call: SpawnCall = { command, args, cwd: options.cwd, files };
+    const call: SpawnCall = { command, args, cwd: options.cwd, env: options.env, files };
     calls.push(call);
     setImmediate(() => {
       const result = outcome(call);
@@ -301,7 +356,7 @@ describe("FfmpegClipCutter", () => {
     scratch = path.join(dir, "scratch");
     await mkdir(scratch);
     storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/files" });
-    await storage.put("clients/c1/uploads/u1.mp4", Buffer.from("the recording"), "video/mp4");
+    await storage.put("clients/c1/uploads/u1.mp4", RECORDING, "video/mp4");
   });
 
   afterEach(async () => {
@@ -340,6 +395,24 @@ describe("FfmpegClipCutter", () => {
     expect(await readdir(scratch)).toEqual([]);
   });
 
+  it("starts ffmpeg with a minimal environment, not the server's secrets", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://app:db-password@db.internal/enmo");
+    vi.stubEnv("SESSION_SECRET", "session-secret-value");
+    try {
+      const { spawn, calls } = fakeSpawn();
+      await cutter(spawn).cut(request());
+      expect(calls).toHaveLength(2);
+      for (const call of calls) {
+        expect(call.env).toBeDefined();
+        expect(Object.keys(call.env!)).not.toContain("DATABASE_URL");
+        expect(JSON.stringify(call.env)).not.toMatch(/db-password|session-secret-value/);
+        expect(call.env!.PATH).toBe(process.env.PATH);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("explains an ffmpeg failure, still removes the scratch directory, and stores nothing", async () => {
     const { spawn } = fakeSpawn(() => ({ code: 1, stderr: "Error opening filters!" }));
     const error = await cutter(spawn)
@@ -352,6 +425,86 @@ describe("FfmpegClipCutter", () => {
     expect((error as VideoAssemblyError).retryable).toBe(false);
     expect(await readdir(scratch)).toEqual([]);
     expect(await storage.exists("clients/c1/clips/k1-1.mp4")).toBe(false);
+  });
+
+  it("never hands ffmpeg a URL: a recording in remote storage is copied to the scratch directory first", async () => {
+    const urls: string[] = [];
+    const remote = {
+      ...storage,
+      driver: "r2",
+      exists: () => Promise.resolve(true),
+      publicUrl: (key: string) => `https://assets.example/${key}`,
+      put: storage.put.bind(storage),
+      putFile: storage.putFile.bind(storage),
+      get: storage.get.bind(storage),
+    } as unknown as LocalStorage;
+    const fetchImpl = ((url: string) => {
+      urls.push(url);
+      return Promise.resolve(new Response(RECORDING));
+    }) as unknown as typeof globalThis.fetch;
+    let copyDuring: string[] = [];
+    const { spawn, calls } = fakeSpawn((call) => {
+      copyDuring = readdirSync(call.cwd);
+      return {};
+    });
+    await new FfmpegClipCutter({
+      ffmpegPath: "/opt/ffmpeg/bin/ffmpeg",
+      storage: remote,
+      spawn,
+      tmpDir: scratch,
+      fetch: fetchImpl,
+    }).cut(request());
+
+    expect(urls).toEqual(["https://assets.example/clients/c1/uploads/u1.mp4"]);
+    const input = calls[0]!.args[calls[0]!.args.indexOf("-i") + 1]!;
+    expect(input).not.toMatch(/^[a-z]+:\/\//);
+    expect(path.isAbsolute(input)).toBe(true);
+    expect(path.dirname(input).startsWith(scratch)).toBe(true);
+    expect(copyDuring.some((name) => name.endsWith("u1.mp4"))).toBe(true);
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("does not download a recording for a range that cannot be cut", async () => {
+    let fetched = 0;
+    const { spawn, calls } = fakeSpawn();
+    const remote = {
+      ...storage,
+      exists: () => Promise.resolve(true),
+      publicUrl: (key: string) => `https://assets.example/${key}`,
+    } as unknown as LocalStorage;
+    await expect(
+      new FfmpegClipCutter({
+        ffmpegPath: "ffmpeg",
+        storage: remote,
+        spawn,
+        tmpDir: scratch,
+        fetch: () => {
+          fetched += 1;
+          return Promise.resolve(new Response(RECORDING));
+        },
+      }).cut(request({ startMs: 9_000, endMs: 9_000 })),
+    ).rejects.toThrow(/needs a start/);
+    expect(fetched).toBe(0);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a playlist or a text file declared as a recording before ffmpeg is started", async () => {
+    const { spawn, calls } = fakeSpawn();
+    for (const body of [
+      "#EXTM3U\n#EXTINF:1,\nhttp://169.254.169.254/x.ts\n",
+      "ffconcat version 1.0\n",
+      "hello",
+    ]) {
+      await storage.put("clients/c1/uploads/u1.mp4", Buffer.from(body), "video/mp4");
+      const error = await cutter(spawn)
+        .cut(request())
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(VideoAssemblyError);
+      expect((error as VideoAssemblyError).message).toMatch(/not audio or video/);
+      expect((error as VideoAssemblyError).retryable).toBe(false);
+    }
+    expect(calls).toEqual([]);
+    expect(await readdir(scratch)).toEqual([]);
   });
 
   it("refuses a recording that is not in storage, and a key that is not a key", async () => {

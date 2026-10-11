@@ -1,0 +1,345 @@
+import { execFile, spawn as nodeSpawn } from "node:child_process";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defaultVisualStyle } from "@enmo/shared";
+import {
+  FfmpegClipCutter,
+  LocalStorage,
+  StorageCopyError,
+  TranscriptionError,
+  VideoAssemblyError,
+  audioExtractArgs,
+  demuxersFor,
+  extractAudio,
+  safeInputArgs,
+  whyNotMedia,
+  withLocalCopy,
+  type ClipCutRequest,
+  type Storage,
+} from "../src";
+
+/*
+ * Uploaded media is untrusted bytes. ffmpeg may only open local files, only as the container its
+ * declared type can be, and never a playlist or a text file.
+ */
+
+/** The start of an MP4 file: the box size (with NULs) and "ftypisom". */
+const MP4_HEAD = Buffer.concat([
+  Buffer.from([0, 0, 0, 0x18]),
+  Buffer.from("ftypisom"),
+  Buffer.alloc(16),
+]);
+
+let dir: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), "enmo-ffmpeg-input-"));
+});
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+const HLS = [
+  "#EXTM3U",
+  "#EXT-X-VERSION:3",
+  "#EXT-X-TARGETDURATION:2",
+  "#EXTINF:1.0,",
+  "http://127.0.0.1:9/never.ts",
+  "#EXT-X-ENDLIST",
+  "",
+].join("\n");
+
+describe("demuxersFor and safeInputArgs", () => {
+  it("pins each declared type to its own containers, and never to a playlist or script demuxer", () => {
+    expect(demuxersFor("video/mp4")).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+    expect(demuxersFor("video/quicktime")).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+    expect(demuxersFor("video/webm")).toBe("matroska,webm");
+    expect(demuxersFor("audio/webm;codecs=opus")).toBe("matroska,webm");
+    expect(demuxersFor("audio/mpeg")).toBe("mp3");
+    expect(demuxersFor("audio/wav")).toBe("wav");
+    for (const type of ["video/mp4", "audio/mpeg", "something/odd", ""]) {
+      const names = demuxersFor(type).split(",");
+      for (const forbidden of ["hls", "applehttp", "concat", "dash", "sdp", "rtsp", "image2"]) {
+        expect(names, `${type} must not allow ${forbidden}`).not.toContain(forbidden);
+      }
+    }
+    // A type the table doesn't know gets every media container, which is still a closed list.
+    expect(demuxersFor("something/odd").split(",")).toEqual(
+      expect.arrayContaining(["mp4", "matroska", "mp3", "wav", "flac", "ogg", "aac"]),
+    );
+  });
+
+  it("opens local files only, before anything else", () => {
+    expect(safeInputArgs("video/mp4")).toEqual([
+      "-protocol_whitelist",
+      "file",
+      "-format_whitelist",
+      "mov,mp4,m4a,3gp,3g2,mj2",
+    ]);
+  });
+});
+
+describe("whyNotMedia", () => {
+  const write = async (name: string, body: Buffer | string) => {
+    const file = path.join(dir, name);
+    await writeFile(file, body);
+    return file;
+  };
+
+  it("refuses a playlist, a concat script, plain text in any language, and an empty file", async () => {
+    expect(await whyNotMedia(await write("a.mp4", HLS))).toMatch(/playlist or a script/);
+    expect(await whyNotMedia(await write("b.mp4", "﻿  #EXTM3U\n"))).toMatch(/playlist or a script/);
+    expect(await whyNotMedia(await write("c.mp4", "ffconcat version 1.0\nfile 'x.mp4'\n"))).toMatch(
+      /playlist or a script/,
+    );
+    expect(await whyNotMedia(await write("d.mp4", "just some words\n"))).toMatch(/plain text/);
+    expect(await whyNotMedia(await write("e.mp4", "مرحبا بكم في متجرنا\n"))).toMatch(/plain text/);
+    expect(await whyNotMedia(await write("f.mp4", Buffer.alloc(0)))).toMatch(/empty/);
+  });
+
+  it("lets real media through: MP4, MP3 with a tag, MP4 with a long ASCII tail", async () => {
+    expect(await whyNotMedia(await write("a.mp4", MP4_HEAD))).toBeNull();
+    expect(
+      await whyNotMedia(
+        await write(
+          "b.mp3",
+          Buffer.concat([Buffer.from("ID3\x03\x00\x00\x00\x00\x00\x10"), Buffer.alloc(50)]),
+        ),
+      ),
+    ).toBeNull();
+    expect(
+      await whyNotMedia(await write("c.aac", Buffer.from([0xff, 0xf1, 0x50, 0x80, 0x01]))),
+    ).toBeNull();
+    expect(
+      await whyNotMedia(
+        await write("d.mp4", Buffer.concat([MP4_HEAD, Buffer.from("x".repeat(5000))])),
+      ),
+    ).toBeNull();
+  });
+});
+
+/* ─── fetching a stored object to a local file ───────────────────────────────────────────────── */
+
+describe("withLocalCopy", () => {
+  const remote = (): Storage => ({
+    driver: "r2",
+    put: () => Promise.reject(new Error("unused")),
+    putFile: () => Promise.reject(new Error("unused")),
+    get: () => Promise.reject(new Error("unused")),
+    delete: () => Promise.reject(new Error("unused")),
+    exists: () => Promise.resolve(true),
+    publicUrl: (key) => `https://assets.example/${key}`,
+  });
+
+  it("uses a local file in place", async () => {
+    const storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/f" });
+    await storage.put("clients/c1/uploads/u.mp4", MP4_HEAD, "video/mp4");
+    const seen = await withLocalCopy(
+      storage,
+      () => Promise.reject(new Error("no fetch")),
+      "clients/c1/uploads/u.mp4",
+      (file) => Promise.resolve(file),
+    );
+    expect(seen).toBe(storage.localPath("clients/c1/uploads/u.mp4"));
+  });
+
+  it("downloads anything else into the given directory, and removes it afterwards", async () => {
+    const urls: string[] = [];
+    const fetchImpl = ((url: string) => {
+      urls.push(url);
+      return Promise.resolve(new Response(MP4_HEAD));
+    }) as unknown as typeof globalThis.fetch;
+    const copies = path.join(dir, "copies");
+    let during: string[] = [];
+    const seen = await withLocalCopy(
+      remote(),
+      fetchImpl,
+      "clients/c1/uploads/u.mp4",
+      async (file) => {
+        during = await readdir(copies);
+        expect(await readFile(file)).toEqual(MP4_HEAD);
+        return file;
+      },
+      { dir: copies },
+    );
+    expect(urls).toEqual(["https://assets.example/clients/c1/uploads/u.mp4"]);
+    expect(path.dirname(seen)).toBe(copies);
+    expect(seen.endsWith("u.mp4")).toBe(true);
+    expect(during).toHaveLength(1);
+    expect(await readdir(copies)).toEqual([]);
+  });
+
+  it("says when the object is missing (final) or the storage is failing (worth a retry)", async () => {
+    const answer = (status: number) =>
+      (() => Promise.resolve(new Response("no", { status }))) as unknown as typeof globalThis.fetch;
+    const key = "clients/c1/uploads/u.mp4";
+    const missing = await withLocalCopy(remote(), answer(404), key, () => Promise.resolve(1)).catch(
+      (error: unknown) => error,
+    );
+    expect(missing).toBeInstanceOf(StorageCopyError);
+    expect(missing).toMatchObject({ status: 404, retryable: false });
+    const busy = await withLocalCopy(remote(), answer(503), key, () => Promise.resolve(1)).catch(
+      (error: unknown) => error,
+    );
+    expect(busy).toMatchObject({ status: 503, retryable: true });
+  });
+});
+
+/* ─── a real ffmpeg, when there is one ───────────────────────────────────────────────────────── */
+
+const FFMPEG_PATH = process.env.FFMPEG_PATH?.trim() || null;
+const run = promisify(execFile);
+
+describe("uploaded bytes that are not what they say, with a real ffmpeg", () => {
+  let server: Server;
+  let hits: string[];
+  let baseUrl: string;
+
+  beforeEach(async () => {
+    hits = [];
+    server = createServer((request, response) => {
+      hits.push(`${request.method} ${request.url}`);
+      response.statusCode = 404;
+      response.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const cutRequest = (sourceKey: string): ClipCutRequest => {
+    const style = defaultVisualStyle();
+    return {
+      sourceKey,
+      startMs: 0,
+      endMs: 3_000,
+      words: [{ text: "hello", startMs: 0, endMs: 500 }],
+      language: "en",
+      fonts: style.typography,
+      palette: style.palette,
+      outKey: "clients/c1/clips/k-1.mp4",
+    };
+  };
+
+  it.skipIf(!FFMPEG_PATH)(
+    "refuses an HLS playlist declared as video/mp4, in the transcript and the clip, without any request to the network",
+    async () => {
+      const playlist = HLS.replace("http://127.0.0.1:9", baseUrl);
+      const input = path.join(dir, "evil.mp4");
+      await writeFile(input, playlist);
+
+      const audio = await extractAudio(FFMPEG_PATH!, input, path.join(dir, "out.mp3"), {
+        mimeType: "video/mp4",
+      }).catch((error: unknown) => error);
+      expect(audio).toBeInstanceOf(TranscriptionError);
+      expect(audio).toMatchObject({ retryable: false });
+      expect((audio as Error).message).toMatch(/playlist or a script/);
+
+      const storage = new LocalStorage({
+        dir: path.join(dir, "files"),
+        publicBaseUrl: "http://x/f",
+      });
+      await storage.put("clients/c1/uploads/evil.mp4", Buffer.from(playlist), "video/mp4");
+      const clip = await new FfmpegClipCutter({
+        ffmpegPath: FFMPEG_PATH!,
+        storage,
+        spawn: nodeSpawn,
+        tmpDir: dir,
+      })
+        .cut(cutRequest("clients/c1/uploads/evil.mp4"))
+        .catch((error: unknown) => error);
+      expect(clip).toBeInstanceOf(VideoAssemblyError);
+      expect((clip as Error).message).toMatch(/playlist or a script/);
+
+      expect(hits).toEqual([]);
+    },
+    60_000,
+  );
+
+  it.skipIf(!FFMPEG_PATH)(
+    "stops a concat script that the sniffing would not recognise: the demuxer pin refuses it, and without the pin ffmpeg follows it",
+    async () => {
+      const ffmpeg = FFMPEG_PATH!;
+      await run(ffmpeg, [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-c:a",
+        "libmp3lame",
+        path.join(dir, "other.mp3"),
+      ]);
+      // Another file beside it, named by a script that is declared as video.
+      const script = path.join(dir, "evil.mp4");
+      await writeFile(script, "ffconcat version 1.0\nfile other.mp3\n");
+
+      const options = { mimeType: "video/mp4" };
+      const refused = await run(
+        ffmpeg,
+        audioExtractArgs(script, path.join(dir, "pinned.mp3"), options),
+        { cwd: dir },
+      ).catch((error: { stderr: string }) => error);
+      expect(refused.stderr).toMatch(/not on whitelist/i);
+
+      // The same call without the two input restrictions reads the other file: the defect.
+      const strip = (args: string[], flag: string) => {
+        const at = args.indexOf(flag);
+        return at === -1 ? args : [...args.slice(0, at), ...args.slice(at + 2)];
+      };
+      const open = strip(
+        strip(audioExtractArgs(script, path.join(dir, "open.mp3"), options), "-protocol_whitelist"),
+        "-format_whitelist",
+      );
+      await run(ffmpeg, open, { cwd: dir });
+      expect((await readFile(path.join(dir, "open.mp3"))).length).toBeGreaterThan(100);
+      expect(hits).toEqual([]);
+    },
+    60_000,
+  );
+
+  it.skipIf(!FFMPEG_PATH)(
+    "still reads real files of every kind an upload may be declared as",
+    async () => {
+      const ffmpeg = FFMPEG_PATH!;
+      const made = async (name: string, type: string, extra: string[]) => {
+        const file = path.join(dir, name);
+        await run(ffmpeg, [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "sine=frequency=440:duration=1",
+          ...extra,
+          file,
+        ]);
+        const out = path.join(dir, `${name}.out.mp3`);
+        await extractAudio(ffmpeg, file, out, { mimeType: type });
+        expect((await readFile(out)).length, name).toBeGreaterThan(100);
+      };
+      await made("a.mp3", "audio/mpeg", ["-c:a", "libmp3lame"]);
+      await made("a.m4a", "audio/mp4", ["-c:a", "aac"]);
+      await made("a.weba", "audio/webm;codecs=opus", ["-f", "webm", "-c:a", "libopus"]);
+      await made("a.wav", "audio/wav", ["-c:a", "pcm_s16le"]);
+      await made("a.ogg", "audio/ogg", ["-c:a", "libvorbis"]);
+      await made("a.flac", "audio/flac", ["-c:a", "flac"]);
+      await made("a.mov", "video/quicktime", ["-c:a", "aac", "-f", "mov"]);
+    },
+    60_000,
+  );
+});

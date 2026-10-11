@@ -362,22 +362,38 @@ export interface CaptionWord {
   text: string;
 }
 
+/**
+ * C0 and C1 control characters (line feed, carriage return, NUL, NEL...) and the Unicode line and
+ * paragraph separators. In a caption file any of them ends a line, so a word that carries one could
+ * start a new line of the script.
+ */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\0-\x1f\x7f-\x9f\u{2028}\u{2029}]+/gu;
+
+/**
+ * A transcript word as one line of plain text: every run of control characters and line breaks
+ * becomes one space, and the ends are trimmed. Words come from a speech service outside this app.
+ */
+export function cleanCaptionText(text: string): string {
+  return text.replace(CONTROL_CHARACTERS, " ").trim();
+}
+
 /** Every word of the transcript with a time: the provider's own, else a segment's split by length. */
 function wordsOf(segments: readonly TranscriptSegment[]): CaptionWord[] {
   const words: CaptionWord[] = [];
   for (const segment of [...segments].sort((a, b) => a.startMs - b.startMs)) {
-    const timed = segment.words.filter((word) => word.text.trim() !== "");
+    const timed = segment.words.filter((word) => cleanCaptionText(word.text) !== "");
     if (timed.length > 0) {
       for (const word of timed) {
         words.push({
           startMs: word.startMs,
           endMs: Math.max(word.endMs, word.startMs),
-          text: word.text.trim(),
+          text: cleanCaptionText(word.text),
         });
       }
       continue;
     }
-    const spoken = segment.text.split(/\s+/).filter(Boolean);
+    const spoken = cleanCaptionText(segment.text).split(/\s+/).filter(Boolean);
     const weight = spoken.reduce((sum, text) => sum + Array.from(text).length + 1, 0);
     const span = Math.max(0, segment.endMs - segment.startMs);
     let at = segment.startMs;
