@@ -143,13 +143,13 @@ export class FfmpegAssembler implements VideoAssembler {
 }
 
 /** A relative FFMPEG_PATH is resolved before ffmpeg runs in the scratch directory. */
-function resolveCommand(ffmpegPath: string): string {
+export function resolveCommand(ffmpegPath: string): string {
   return ffmpegPath.includes(path.sep) && !path.isAbsolute(ffmpegPath)
     ? path.resolve(ffmpegPath)
     : ffmpegPath;
 }
 
-async function readOutput(scratch: string, name: string): Promise<Buffer> {
+export async function readOutput(scratch: string, name: string): Promise<Buffer> {
   const file = path.join(scratch, name);
   const size = await stat(file).then(
     (info) => info.size,
@@ -163,7 +163,7 @@ async function readOutput(scratch: string, name: string): Promise<Buffer> {
   return readFile(file);
 }
 
-interface FfmpegRun {
+export interface FfmpegRun {
   spawn: SpawnFunction;
   command: string;
   args: readonly string[];
@@ -174,7 +174,7 @@ interface FfmpegRun {
 }
 
 /** Runs ffmpeg to completion; a failure says why, with the end of what ffmpeg printed. */
-function runFfmpeg(run: FfmpegRun): Promise<void> {
+export function runFfmpeg(run: FfmpegRun): Promise<void> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const settle = (error?: VideoAssemblyError) => {

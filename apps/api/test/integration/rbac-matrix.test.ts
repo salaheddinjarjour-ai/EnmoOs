@@ -507,6 +507,51 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/uploads/${MISSING}/transcribe`,
     payload: () => ({ language: "ar" }),
   },
+
+  // ── Phase 2, unit G: clips cut from footage ──
+  {
+    method: "GET",
+    route: "/v1/clips",
+    access: "uploads.read",
+    url: `/v1/clips?uploadId=${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/find",
+    access: "clips.manage",
+    payload: () => ({ uploadId: MISSING }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/render",
+    access: "clips.manage",
+    payload: () => ({ uploadId: MISSING }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/clips/:id",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}`,
+    payload: () => ({ startMs: 1_000, endMs: 20_000 }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/select",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/select`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/dismiss",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/dismiss`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/restore",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/restore`,
+  },
 ];
 
 /*

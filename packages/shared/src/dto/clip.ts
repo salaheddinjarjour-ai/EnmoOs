@@ -305,18 +305,20 @@ export interface ResolvedClip extends ClipRange {
 /**
  * The picker's choices as clips: each checked by checkSentenceRange (those that fail, or overlap
  * a stronger pick, are dropped), at most limits.maxClips, ranked by score (the picker's own order
- * breaks ties), with the score kept in 0 to 10 and the text trimmed to its limits.
+ * breaks ties), with the score kept in 0 to 10 and the text trimmed to its limits. `alreadyTaken`
+ * are stretches in play from an earlier search (kept or dropped clips): nothing overlaps them.
  */
 export function resolveClipPicks(
   picks: readonly ResolvablePick[],
   sentences: readonly TranscriptSentence[],
   limits: ClipPickLimits,
   durationMs: number | null,
+  alreadyTaken: readonly ClipRange[] = [],
 ): ResolvedClip[] {
   const ordered = picks
     .map((pick, order) => ({ pick, order, score: clampScore(pick.score) }))
     .sort((a, b) => b.score - a.score || a.order - b.order);
-  const taken: ClipRange[] = [];
+  const taken: ClipRange[] = [...alreadyTaken];
   const accepted: Omit<ResolvedClip, "rank">[] = [];
   for (const { pick, score } of ordered) {
     if (accepted.length >= limits.maxClips) break;

@@ -1,6 +1,7 @@
 import { createLlm, type LlmClient, type LlmConfig } from "@enmo/agents";
 import { createPrisma, type DbClient } from "@enmo/db";
 import {
+  createClipCutter,
   createMetaOAuthProvider,
   createMetricsProvider,
   createPublisher,
@@ -9,6 +10,7 @@ import {
   createTranscriptionProvider,
   createVideoAssembler,
   createVisualProvider,
+  type ClipCutter,
   type MetaConfig,
   type MetaOAuthConfig,
   type MetricsConfig,
@@ -93,6 +95,11 @@ export interface Deps {
    */
   readonly videoAssembler: VideoAssembler;
   /**
+   * Cuts a captioned 9:16 short out of an uploaded recording (Phase 2, unit G): the ffmpeg cutter
+   * when FFMPEG_PATH is set, else one that says this server has no video engine.
+   */
+  readonly clipCutter: ClipCutter;
+  /**
    * Outbound HTTP for providers and render downloads (DESIGN §F: all of it goes through an
    * injected fetch, so tests aim it at fakes). The global fetch unless overridden.
    */
@@ -122,6 +129,7 @@ export interface DepsOverrides extends Partial<
     | "storage"
     | "fetch"
     | "videoAssembler"
+    | "clipCutter"
     | "transcription"
   >
 > {
@@ -287,6 +295,9 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
   const videoAssembler =
     overrides.videoAssembler ??
     createVideoAssembler(videoAssemblerConfigFrom(config), { storage, fetch });
+  const clipCutter =
+    overrides.clipCutter ??
+    createClipCutter({ ffmpegPath: config.FFMPEG_PATH ?? null }, { storage });
   const oauth: OAuthProviders = Object.freeze({
     meta: overrides.oauth?.meta ?? createMetaOAuthProvider(metaOAuthConfigFrom(config), { fetch }),
     tiktok:
@@ -338,6 +349,7 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     visual,
     storage,
     videoAssembler,
+    clipCutter,
     transcription,
     fetch,
     publishers,

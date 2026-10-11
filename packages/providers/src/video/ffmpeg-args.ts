@@ -25,9 +25,9 @@ export const OUTPUT_VIDEO = "video.mp4";
 export const OUTPUT_POSTER = "poster.png";
 
 /** ffmpeg's own chatter is kept to errors, which end up in a failed assembly's message. */
-const COMMON_ARGS = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"] as const;
+export const COMMON_ARGS = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"] as const;
 
-const ENCODE_ARGS = [
+export const ENCODE_ARGS = [
   "-c:v",
   "libx264",
   "-profile:v",
