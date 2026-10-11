@@ -1,0 +1,191 @@
+"use client";
+
+import { PLATFORM_LABEL, type PublicReportResponse } from "@enmo/shared";
+import { PostTypeChip } from "@/components/post/PlatformChips";
+import { PublicLinkInvalid, PublicLinkLoading, PublicShell } from "@/components/public/PublicShell";
+import { Button } from "@/components/ui/Button";
+import { usePublicReport } from "@/hooks/useResults";
+import { ApiError, errorMessage } from "@/lib/api";
+import { Breakdown, Tile } from "./ResultsParts";
+import {
+  formatCount,
+  formatDay,
+  formatPeriod,
+  formatRate,
+  formatVsUsual,
+  STANDING_LABEL,
+  standingOf,
+} from "./results-model";
+
+/*
+ * /report/[token]: what a client opens from the link the team sent (Phase 2, unit E). No account:
+ * the link is the key. The approved summary, the client's own numbers and its best posts, nothing
+ * else. "Print" gives a clean PDF: the print rules below turn the dark page into dark text on
+ * white and hide everything that is only for the screen.
+ */
+
+/** The page's colours are tokens; redefining them for print is all a light page needs. */
+const PRINT_CSS = `@media print {
+  :root {
+    --color-void: #ffffff;
+    --color-panel: #ffffff;
+    --color-paper: #111111;
+    --color-steel: #555555;
+    --color-line: #d4d4d4;
+  }
+  html, body { background: #ffffff !important; }
+  section, tr, li { break-inside: avoid; }
+}`;
+
+export function PublicReportScreen({ token }: { token: string }) {
+  const page = usePublicReport(token);
+
+  if (page.isError && page.error instanceof ApiError && page.error.status === 404) {
+    return <PublicLinkInvalid />;
+  }
+  if (!page.data) {
+    return page.isError ? (
+      <PublicShell header={null} title="Report">
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm text-paper/80">{errorMessage(page.error)}</p>
+          <Button variant="secondary" onClick={() => void page.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </PublicShell>
+    ) : (
+      <PublicLinkLoading />
+    );
+  }
+  return <ReportPage data={page.data} />;
+}
+
+function ReportPage({ data }: { data: PublicReportResponse }) {
+  const { header, report } = data;
+  const { totals } = report;
+  const standing = standingOf(totals.vsBaseline);
+  const paragraphs = report.summary
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
+  return (
+    <PublicShell header={header} title={report.title}>
+      <style>{PRINT_CSS}</style>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-steel">
+          {formatPeriod(report.periodStart, report.periodEnd)} · {report.timezone} time
+        </p>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="print:hidden"
+          onClick={() => window.print()}
+        >
+          Print or save as PDF
+        </Button>
+      </div>
+
+      {paragraphs.length > 0 ? (
+        <section aria-label="Summary" className="mb-8 flex flex-col gap-4">
+          {paragraphs.map((paragraph, index) => (
+            <p key={index} className="text-[15px] leading-relaxed text-paper/90">
+              {paragraph}
+            </p>
+          ))}
+        </section>
+      ) : null}
+
+      {totals.variants === 0 ? (
+        <p className="text-sm text-steel">No posts were published in this period.</p>
+      ) : (
+        <div className="flex flex-col gap-8">
+          <section aria-label="Totals">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Tile label="Posts published" value={formatCount(totals.posts)} />
+              <Tile label="Views" value={formatCount(totals.views)} />
+              <Tile label="Reach" value={formatCount(totals.reach)} />
+              <Tile
+                label="Likes, comments, shares and saves"
+                value={formatCount(totals.engagements)}
+              />
+              <Tile label="Engagement rate" value={formatRate(totals.engagementRate)} />
+              <Tile
+                label="Against your usual"
+                value={formatVsUsual(totals.vsBaseline)}
+                note={standing ? STANDING_LABEL[standing] : null}
+              />
+            </div>
+            {totals.measured < totals.variants ? (
+              <p className="mt-3 text-xs text-steel">
+                Numbers for {totals.variants - totals.measured} of {totals.variants} posts were not
+                in yet when this report was made, and are not counted.
+              </p>
+            ) : null}
+          </section>
+
+          <Breakdown
+            title="By platform"
+            rows={report.byPlatform.map((row) => ({
+              key: row.platform,
+              label: PLATFORM_LABEL[row.platform],
+              note: row.baselineRate === null ? null : `Usual ${formatRate(row.baselineRate)}`,
+              figures: row,
+            }))}
+          />
+          <Breakdown
+            title="By post type"
+            rows={report.byType.map((row) => ({
+              key: row.type,
+              label: <PostTypeChip type={row.type} />,
+              note: null,
+              figures: row,
+            }))}
+          />
+
+          {report.topPosts.length > 0 ? (
+            <section aria-label="Top posts" className="rounded-xl border border-line bg-panel/40">
+              <h2 className="border-b border-line px-4 py-3 font-display text-base font-medium text-paper">
+                Top posts
+              </h2>
+              <ol className="divide-y divide-line">
+                {report.topPosts.map((post) => (
+                  <li
+                    key={`${post.platform}:${post.publishedAt}:${post.title}`}
+                    className="flex items-center justify-between gap-4 px-4 py-3"
+                  >
+                    <span className="flex min-w-0 flex-col">
+                      {post.liveUrl ? (
+                        <a
+                          href={post.liveUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="truncate text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
+                        >
+                          {post.title}
+                        </a>
+                      ) : (
+                        <span className="truncate text-paper">{post.title}</span>
+                      )}
+                      <span className="text-xs text-steel">
+                        {PLATFORM_LABEL[post.platform]} · {formatDay(post.publishedAt.slice(0, 10))}
+                      </span>
+                    </span>
+                    <span className="flex flex-none flex-col items-end text-sm tabular-nums">
+                      <span className="font-medium text-paper">
+                        {formatVsUsual(post.vsBaseline)}
+                      </span>
+                      <span className="text-xs text-steel">
+                        {formatCount(post.views)} views · {formatRate(post.engagementRate)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+        </div>
+      )}
+    </PublicShell>
+  );
+}
