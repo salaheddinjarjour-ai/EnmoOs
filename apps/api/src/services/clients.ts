@@ -18,7 +18,7 @@ import {
   type UpdateClientRequest,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
-import { conflict, notFound, unprocessable } from "../lib/errors";
+import { badRequest, conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { lockReopenableRounds } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
@@ -192,6 +192,21 @@ export async function createClient(
   }
 }
 
+/**
+ * A logo address this client may keep: a file in its own `assets` folder of our Storage (what the
+ * brand kit's copy makes). Anything else would hotlink a third-party host on the team's screens and
+ * on the client's public pages, or point at another client's or a private file.
+ */
+export function isOwnLogoUrl(
+  storage: Pick<Deps["storage"], "publicUrl">,
+  clientId: string,
+  url: string,
+) {
+  const sample = storage.publicUrl(`clients/${clientId}/assets/x`);
+  const folder = sample.slice(0, sample.length - 1);
+  return url.startsWith(folder) && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(url.slice(folder.length));
+}
+
 /** PATCH semantics: only the fields present change; `visualStyle` replaces the stored tokens. */
 /**
  * Switching the client's own approval on holds what is already scheduled: every post of the client
@@ -250,11 +265,17 @@ async function holdScheduledPosts(
  * is then completed with the count.
  */
 export async function updateClient(
-  deps: Pick<Deps, "prisma" | "realtime" | "clock" | "logger">,
+  deps: Pick<Deps, "prisma" | "realtime" | "clock" | "logger" | "storage">,
   id: string,
   patch: UpdateClientRequest,
   actor: Actor,
 ): Promise<UpdateClientResponse> {
+  if (typeof patch.logoUrl === "string" && !isOwnLogoUrl(deps.storage, id, patch.logoUrl)) {
+    throw badRequest(
+      "A logo can't be set from an address. Use the brand kit's logo: it copies the picture into our storage.",
+      { field: "logoUrl" },
+    );
+  }
   const { bannedWords, discovery, ...fields } = patch;
   const data: Prisma.ClientUpdateInput = {
     ...fields,

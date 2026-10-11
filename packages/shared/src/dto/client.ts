@@ -165,7 +165,9 @@ export const UpdateClientRequest = z
     enabledPlatforms: EnabledPlatforms,
     discovery: ClientDiscovery.nullable(),
     website: HttpsUrl.nullable(),
-    logoUrl: HttpsUrl.nullable(),
+    // Only a picture in our own Storage (the brand kit's logo copy), or null: the API decides, so
+    // a local-development storage address (http) is judged like a production one.
+    logoUrl: z.string().max(2048).nullable(),
     requireClientApproval: z.boolean(),
   })
   .partial()
