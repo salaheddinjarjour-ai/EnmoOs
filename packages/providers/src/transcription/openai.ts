@@ -22,6 +22,8 @@ import {
  */
 
 export const TRANSCRIPTION_MAX_UPLOAD_BYTES = 24 * 1024 * 1024;
+/** How far past the service's limit ffmpeg may write before it is stopped. */
+const EXTRACT_OVERSHOOT_BYTES = 1024 * 1024;
 
 export interface OpenAiTranscriptionOptions {
   /** TRANSCRIPTION_API_URL: the API base, e.g. https://api.openai.com/v1. */
@@ -36,6 +38,8 @@ export interface OpenAiTranscriptionOptions {
   spawn?: AudioSpawnFunction;
   tmpDir?: string;
   maxUploadBytes?: number;
+  /** How long taking the speech out of a file may run before ffmpeg is killed (AUDIO_EXTRACT_TIMEOUT_MS). */
+  ffmpegTimeoutMs?: number;
 }
 
 /** The part of a verbose_json answer read here; a server may send more. */
@@ -196,6 +200,10 @@ export class OpenAiTranscription implements TranscriptionProvider {
       await extractAudio(this.#options.ffmpegPath, request.filePath, output, {
         mimeType: request.mimeType,
         spawn: this.#options.spawn,
+        timeoutMs: this.#options.ffmpegTimeoutMs,
+        // ffmpeg stops a little past the limit, so a recording that is too long still lands over
+        // it and is reported as such below, instead of being silently cut short.
+        maxBytes: limit + EXTRACT_OVERSHOOT_BYTES,
       });
       if ((await stat(output)).size > limit) {
         throw new TranscriptionError(

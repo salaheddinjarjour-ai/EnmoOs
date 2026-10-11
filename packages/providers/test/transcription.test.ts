@@ -8,11 +8,14 @@ import {
   OpenAiTranscription,
   TranscriptionError,
   createTranscriptionProvider,
+  AUDIO_EXTRACT_MAX_SECONDS,
   audioExtractArgs,
   languageCode,
   type AudioSpawnFunction,
+  type SpawnFunction,
   type TranscribeRequest,
 } from "../src";
+import { runFfmpeg } from "../src/video/ffmpeg";
 
 /** The start of an MP4 file: what the check that refuses playlists and text lets through. */
 const MP4_HEAD = Buffer.concat([
@@ -355,8 +358,103 @@ describe("OpenAiTranscription", () => {
       ),
     ).rejects.toMatchObject({
       retryable: false,
-      message: expect.stringContaining("exit 1") as string,
+      message: expect.stringContaining("exited with 1") as string,
     });
+  });
+
+  it("stops an ffmpeg that never exits, fails the transcript for good, and leaves no file behind", async () => {
+    await writeFile(path.join(dir, "clip.mp4"), MP4_HEAD);
+    const signals: (NodeJS.Signals | number | undefined)[] = [];
+    const spawn: AudioSpawnFunction = () => {
+      const child = new EventEmitter();
+      // A process that waits for ever, until it is killed.
+      return Object.assign(child, {
+        stderr: null,
+        kill: (signal?: NodeJS.Signals | number) => {
+          signals.push(signal);
+          queueMicrotask(() => child.emit("close", null, signal));
+          return true;
+        },
+      });
+    };
+    const error = await openAi(vi.fn() as unknown as typeof globalThis.fetch, {
+      ffmpegPath: "ffmpeg",
+      spawn,
+      ffmpegTimeoutMs: 40,
+    })
+      .transcribe(
+        request({
+          filePath: path.join(dir, "clip.mp4"),
+          fileName: "clip.mp4",
+          mimeType: "video/mp4",
+        }),
+      )
+      .catch((e: unknown) => e);
+    expect(signals).toEqual(["SIGKILL"]);
+    expect(error).toBeInstanceOf(TranscriptionError);
+    expect(error).toMatchObject({
+      retryable: false,
+      message: expect.stringMatching(/timed out after 40 ms/) as string,
+    });
+    expect(await readdir(path.join(dir, "tmp"))).toEqual([]);
+  });
+
+  it("caps what ffmpeg may write: the length, and a size just past what the service takes", async () => {
+    await writeFile(path.join(dir, "clip.mp4"), MP4_HEAD);
+    const argsSeen: string[][] = [];
+    const spawn: AudioSpawnFunction = (_command, args) => {
+      argsSeen.push([...args]);
+      const child = new EventEmitter();
+      void writeFile(args.at(-1)!, "mp3 bytes").then(() => child.emit("close", 0));
+      return Object.assign(child, { stderr: null });
+    };
+    const fetchImpl = (() =>
+      Promise.resolve(jsonResponse({ text: "ok" }))) as unknown as typeof globalThis.fetch;
+    await openAi(fetchImpl, { ffmpegPath: "ffmpeg", spawn, maxUploadBytes: 5_000_000 }).transcribe(
+      request({
+        filePath: path.join(dir, "clip.mp4"),
+        fileName: "clip.mp4",
+        mimeType: "video/mp4",
+      }),
+    );
+    const args = argsSeen[0]!;
+    // Both are output options, so they sit before the output path.
+    expect(args.slice(-5, -1)).toEqual([
+      "-t",
+      String(AUDIO_EXTRACT_MAX_SECONDS),
+      "-fs",
+      String(5_000_000 + 1024 * 1024),
+    ]);
+    expect(
+      audioExtractArgs("a", "b", {
+        mimeType: "audio/mpeg",
+        maxSeconds: 60,
+        maxBytes: 2_000_000,
+      }).slice(-5),
+    ).toEqual(["-t", "60", "-fs", "2000000", "b"]);
+  });
+
+  it("gives up on an ffmpeg that ignores being killed, instead of holding the worker", async () => {
+    const child = new EventEmitter();
+    let killed = 0;
+    const run = runFfmpeg({
+      spawn: (() =>
+        Object.assign(child, {
+          stderr: null,
+          kill: () => {
+            killed += 1;
+            return true;
+          },
+        })) as unknown as SpawnFunction,
+      command: "ffmpeg",
+      args: [],
+      cwd: dir,
+      timeoutMs: 20,
+      killGraceMs: 20,
+      doing: "extracting the speech",
+    });
+    await expect(run).rejects.toThrow(/timed out after 20 ms/);
+    expect(killed).toBe(1);
   });
 });
 
