@@ -289,10 +289,15 @@ async function alertEvents(): Promise<{ kind: string; entityType: string; entity
   return rows.map((row) => row.payload as { kind: string; entityType: string; entityId: string });
 }
 
-/** GET /dashboard/alerts for the client, as a manager sees it. */
+/**
+ * GET /dashboard/alerts for the client, as a manager sees it, without the monitor's alerts about
+ * how its posts did (underperforming, outperforming): this suite's synthetic metrics raise those.
+ */
 async function openAlerts(h: Harness, clientId: string) {
   const user = toServiceUser(await createUser({ role: "MANAGER" }), null);
-  return (await listAlerts(h.deps, user, { clientId })).items;
+  return (await listAlerts(h.deps, user, { clientId })).items.filter(
+    (alert) => alert.kind !== "underperforming" && alert.kind !== "outperforming",
+  );
 }
 
 /**
