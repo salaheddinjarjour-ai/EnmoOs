@@ -75,6 +75,13 @@ export const uploadsRoutes: RouteModule = async (app) => {
   });
   /** Who made each in-flight tus request: the naming function runs inside the tus server. */
   const callers = new WeakMap<IncomingMessage, ServiceUser>();
+  /**
+   * The upload id the route validated (and whose owner was checked) for each in-flight request.
+   * tus must act on exactly this id: left alone it reads the id from the last "/" segment of the
+   * whole URL, query string included, so `.../tus/<own id>?x=/<someone else's id>` would pass the
+   * ownership check on one upload and operate on another.
+   */
+  const checkedIds = new WeakMap<IncomingMessage, string>();
 
   const tus = new TusServer({
     path: UPLOAD_TUS_PATH,
@@ -83,6 +90,10 @@ export const uploadsRoutes: RouteModule = async (app) => {
     relativeLocation: true,
     allowedOrigins: [...deps.config.APP_ORIGINS],
     allowedCredentials: true,
+    getFileIdFromRequest: (req) => {
+      const raw = (req as unknown as NodeRequestLike).runtime?.node?.req;
+      return raw ? checkedIds.get(raw) : undefined;
+    },
     // The upload's id is its row's id, made (and checked) before the first byte is accepted.
     namingFunction: (req, metadata) => {
       const raw = (req as unknown as NodeRequestLike).runtime?.node?.req;
@@ -145,6 +156,7 @@ export const uploadsRoutes: RouteModule = async (app) => {
     if (id !== undefined) {
       if (!UPLOAD_ID.test(id)) throw notFound("Upload");
       await requireOwnTusUpload(deps, user, id);
+      checkedIds.set(request.raw, id);
     }
     callers.set(request.raw, user);
     // What the hooks already decided (security headers, a refreshed session cookie) rides along.

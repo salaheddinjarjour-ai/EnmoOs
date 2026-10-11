@@ -338,6 +338,55 @@ describe("another user's or client's upload", () => {
     expect(head.headers["upload-offset"]).toBe("0");
   });
 
+  it("cannot be reached by putting its id in the query string of one's own upload", async () => {
+    const client = await createClient();
+    const a = await start({ clientId: client.id, length: 8 });
+    const aId = idOf(a.headers.location);
+    expect((await send(aId, 0, Buffer.from("1234"))).statusCode).toBe(204);
+
+    const bCookie = await sessionCookieFor(await createUser({ role: "EDITOR" }));
+    const b = await start({ clientId: client.id, length: 8, cookie: bCookie });
+    const bId = idOf(b.headers.location);
+    // tus takes the id from the last "/" segment of the URL, query string included.
+    const url = `/v1/uploads/tus/${bId}?x=/${aId}`;
+
+    const head = await t.app.inject({ method: "HEAD", url, headers: tusHeaders(bCookie) });
+    // B asked about B's own upload, which has no bytes yet (A's has four).
+    expect(head.headers["upload-offset"]).toBe("0");
+
+    const patch = await t.app.inject({
+      method: "PATCH",
+      url,
+      headers: tusHeaders(bCookie, {
+        "content-type": "application/offset+octet-stream",
+        "upload-offset": "4",
+      }),
+      payload: Buffer.from("ZZZZ"),
+    });
+    expect(patch.statusCode).toBe(409);
+
+    const cancel = await t.app.inject({ method: "DELETE", url, headers: tusHeaders(bCookie) });
+    expect(cancel.statusCode).toBe(204);
+    for (let i = 0; i < 100; i++) {
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id: bId } });
+      if (row.status === "FAILED") break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id: bId } })).status).toBe("FAILED");
+
+    // A's upload is exactly as A left it.
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id: aId } })).status).toBe(
+      "UPLOADING",
+    );
+    const aHead = await t.app.inject({
+      method: "HEAD",
+      url: `/v1/uploads/tus/${aId}`,
+      headers: tusHeaders(cookie),
+    });
+    expect(aHead.headers["upload-offset"]).toBe("4");
+    expect((await readFile(path.join(t.storageDir, ".tus-staging", aId))).toString()).toBe("1234");
+  });
+
   it("is a 404 for an id that is not an upload id, and for one that is finished", async () => {
     const client = await createClient();
     for (const bad of ["..%2F..%2Fetc", "x", "a".repeat(80)]) {
