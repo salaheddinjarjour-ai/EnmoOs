@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { BrandKitExtraction, PROFILE_LIMITS } from "@enmo/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   brandFontOf,
   buildExtraction,
@@ -186,6 +186,33 @@ describe("hostile and broken pages", () => {
     expect(extraction.colors.length).toBeLessThanOrEqual(PROFILE_LIMITS.colors);
     expect(extraction.fonts.length).toBeLessThanOrEqual(PROFILE_LIMITS.fonts);
     expect(BrandKitExtraction.safeParse(extraction).success).toBe(true);
+  });
+
+  it("reads a 1 MB page of closing-tag openers with no name and no end in well under a second", () => {
+    // Each "</ " has no tag name; looking for its ">" first used to scan to the end of the page,
+    // once per occurrence (about 350,000 scans of up to 1 MB).
+    const html = "</ ".repeat(Math.floor(1_000_000 / 3));
+    const started = Date.now();
+    const page = read(html);
+    const elapsed = Date.now() - started;
+    expect(page.title).toBeNull();
+    expect(elapsed).toBeLessThan(500);
+  });
+
+  it("looks for a closing '>' only after a closing tag has a name, never once per nameless '</'", () => {
+    // The timing above cannot tell on every JavaScript engine: an optimising one moves the unused
+    // search out of the loop by itself. Counting the searches does not depend on the engine.
+    const search = vi.spyOn(String.prototype, "indexOf");
+    let searches: number;
+    try {
+      read("</ ".repeat(2_000));
+      searches = search.mock.calls.filter(([needle]) => needle === ">").length;
+    } finally {
+      search.mockRestore();
+    }
+    expect(searches).toBeLessThan(10);
+    // A named closing tag still finds its end, and the text after it is read.
+    expect(read("<title>Hi</title><p>" + "word ".repeat(30) + "</p >").title).toBe("Hi");
   });
 
   it("stays fast on input built to make scanners slow", () => {
