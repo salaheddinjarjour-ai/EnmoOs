@@ -50,15 +50,25 @@ const css = readFileSync(new URL("../fixtures/site/qahwa.css", import.meta.url),
 
 const SITE = "https://qahwa.example/";
 const SHEET = "https://qahwa.example/assets/site.css";
+const LOGO_URL = "https://qahwa.example/img/logo-dark.png";
+/** The start of a PNG: all the logo check looks at. */
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.from("a logo, more or less"),
+]);
 
 let t: TestApp;
 let client: Client;
 let other: Client;
 let cookies: Record<"admin" | "manager" | "editor", CookieHeader>;
 let managerId: string;
+/** What the app's site fetcher reads from: a test sets it before it applies a proposal. */
+let activeSite: SiteFetcher;
 
 beforeAll(async () => {
-  t = await buildTestApp();
+  t = await buildTestApp({
+    siteFetcher: { fetch: (url, options) => activeSite.fetch(url, options) },
+  });
 });
 
 afterAll(async () => {
@@ -66,6 +76,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  activeSite = { fetch: () => Promise.reject(new Error("this test did not set a site")) };
   t.clock.set(Date.now());
   await obliterateQueues(t.deps);
   const admin = await createUser({ role: "ADMIN" });
@@ -110,8 +121,14 @@ interface FakeSite extends SiteFetcher {
   calls: { url: string; options: SiteFetchOptions }[];
 }
 
-/** A site that answers from a table of URL → text (or → an error to throw). */
-function fakeSite(table: Record<string, string | Error>): FakeSite {
+/** A picture the fake site serves, with the content type it claims. */
+interface FakeImage {
+  type: string;
+  body: Buffer;
+}
+
+/** A site that answers from a table of URL → text, a picture (or → an error to throw). */
+function fakeSite(table: Record<string, string | Error | FakeImage>): FakeSite {
   const calls: FakeSite["calls"] = [];
   return {
     calls,
@@ -124,6 +141,16 @@ function fakeSite(table: Record<string, string | Error>): FakeSite {
         );
       }
       if (entry instanceof Error) return Promise.reject(entry);
+      if (typeof entry === "object") {
+        return Promise.resolve({
+          url,
+          contentType: entry.type,
+          charset: null,
+          kind: "image",
+          body: entry.body,
+          redirects: 0,
+        });
+      }
       const result: SiteFetchResult = {
         url,
         contentType: url.endsWith(".css") ? "text/css" : "text/html",
@@ -632,10 +659,12 @@ describe("applying a proposal", () => {
     await saveSkill(client.id, { content: "Old notes" });
     const proposal = await readyProposal();
     const before = await clientRow(client.id);
+    const site = fakeSite({ [LOGO_URL]: { type: "image/png", body: PNG } });
+    activeSite = site;
 
     const response = await apply(client.id, proposal.id, {
       website: true,
-      logoUrl: "https://qahwa.example/img/logo-dark.png",
+      logoUrl: LOGO_URL,
       palette: { primary: "#7a4b2a", accent: "#112233" },
       typography: { display: "POPPINS" },
       voice: "Warm, unhurried, never pushy.",
@@ -647,13 +676,23 @@ describe("applying a proposal", () => {
       status: "APPLIED",
       appliedAt: expect.any(String) as string,
     });
+    expect(response.json<BrandKitProposalDto>().notice ?? null).toBeNull();
 
     const after = await clientRow(client.id);
+    // The logo is a copy in our own Storage, never a link to the scanned site.
+    const logoKey = `clients/${client.id}/assets/logo-${proposal.id}.png`;
     expect(after).toMatchObject({
       website: SITE,
-      logoUrl: "https://qahwa.example/img/logo-dark.png",
+      logoUrl: `${t.deps.config.PUBLIC_ASSET_BASE_URL}/${logoKey}`,
       brandVoice: "Warm, unhurried, never pushy.",
     });
+    expect(after.logoUrl).not.toContain("qahwa.example");
+    expect((await t.deps.storage.get(logoKey))?.body.equals(PNG)).toBe(true);
+    expect((await t.deps.storage.get(logoKey))?.contentType).toBe("image/png");
+    // Fetched through the guarded fetcher: pictures only, and no more than 2 MB.
+    expect(site.calls).toEqual([
+      { url: LOGO_URL, options: { allow: ["image"], maxBytes: 2 * 1024 * 1024 } },
+    ]);
     const style = VisualStyleTokens.parse(after.visualStyle);
     const was = VisualStyleTokens.parse(before.visualStyle);
     // The two slots chosen change; the rest of the palette and the body font stay as they were.
@@ -695,6 +734,116 @@ describe("applying a proposal", () => {
         "brandVoice",
         "visualStyle",
       ]) as string[],
+    });
+  });
+
+  describe("the logo", () => {
+    const PROBLEMS: [string, FakeImage | Error][] = [
+      ["an SVG, which can carry script", { type: "image/svg+xml", body: Buffer.from("<svg/>") }],
+      ["a picture of a kind we don't keep", { type: "image/gif", body: Buffer.from("GIF89a....") }],
+      [
+        "bytes that are not the picture they claim",
+        { type: "image/png", body: Buffer.from("<svg onload=alert(1)>") },
+      ],
+      [
+        "a PNG too big for the limit",
+        { type: "image/png", body: Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]) },
+      ],
+      [
+        "a site that refuses it",
+        new SiteFetchError("bad_status", "The site answered with status 404."),
+      ],
+      [
+        "a picture that is too large",
+        new SiteFetchError("too_large", "The page is too large to read."),
+      ],
+      ["a connection that breaks", new Error("socket hang up")],
+    ];
+
+    it.each(PROBLEMS)(
+      "is left out, and the rest still applies, when the site sends %s",
+      async (_name, entry) => {
+        const proposal = await readyProposal();
+        activeSite = fakeSite({ [LOGO_URL]: entry });
+
+        const response = await apply(client.id, proposal.id, {
+          website: true,
+          logoUrl: LOGO_URL,
+          voice: "Still applied.",
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        expect(response.json<BrandKitProposalDto>()).toMatchObject({
+          status: "APPLIED",
+          notice: expect.stringMatching(/logo.*left out/i) as string,
+        });
+        expect(await clientRow(client.id)).toMatchObject({
+          website: SITE,
+          logoUrl: null,
+          brandVoice: "Still applied.",
+        });
+        expect(
+          await t.deps.storage.exists(`clients/${client.id}/assets/logo-${proposal.id}.png`),
+        ).toBe(false);
+        const [applied] = await audits(AUDIT_ACTIONS.brandKitApply);
+        expect(applied?.data).toMatchObject({ applied: ["website", "brandVoice"] });
+      },
+    );
+
+    it("keeps a JPEG and a WebP as they are", async () => {
+      const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("jfif")]);
+      const webp = Buffer.concat([
+        Buffer.from("RIFF"),
+        Buffer.from([0x20, 0, 0, 0]),
+        Buffer.from("WEBPVP8 "),
+      ]);
+      for (const [type, body, ext] of [
+        ["image/jpeg", jpeg, "jpg"],
+        ["image/webp", webp, "webp"],
+      ] as const) {
+        const proposal = await readyProposal();
+        activeSite = fakeSite({ [LOGO_URL]: { type, body } });
+        const response = await apply(client.id, proposal.id, { logoUrl: LOGO_URL });
+        expect(response.statusCode, response.body).toBe(200);
+        const stored = (await clientRow(client.id)).logoUrl;
+        expect(stored).toBe(
+          `${t.deps.config.PUBLIC_ASSET_BASE_URL}/clients/${client.id}/assets/logo-${proposal.id}.${ext}`,
+        );
+        expect(
+          (await t.deps.storage.get(`clients/${client.id}/assets/logo-${proposal.id}.${ext}`))
+            ?.body,
+        ).toEqual(body);
+      }
+    });
+
+    it("is only fetched when it is one of the logos the scan found, and when nothing else is refused", async () => {
+      const proposal = await readyProposal();
+      const site = fakeSite({ "https://evil.example/logo.png": { type: "image/png", body: PNG } });
+      activeSite = site;
+      const refused = await apply(client.id, proposal.id, {
+        website: true,
+        logoUrl: "https://evil.example/logo.png",
+      });
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(site.calls).toEqual([]);
+      expect(
+        await t.deps.storage.exists(`clients/${client.id}/assets/logo-${proposal.id}.png`),
+      ).toBe(false);
+
+      // A person who ticks no logo costs no fetch.
+      activeSite = site;
+      expect((await apply(client.id, proposal.id, { website: true })).statusCode).toBe(200);
+      expect(site.calls).toEqual([]);
+    });
+
+    it("is not left in Storage when the apply itself is refused afterwards", async () => {
+      const proposal = await readyProposal();
+      activeSite = fakeSite({ [LOGO_URL]: { type: "image/png", body: PNG } });
+      await testDb().client.update({ where: { id: client.id }, data: { archivedAt: new Date() } });
+      const response = await apply(client.id, proposal.id, { logoUrl: LOGO_URL });
+      expect(response.statusCode).toBe(409);
+      expect(
+        await t.deps.storage.exists(`clients/${client.id}/assets/logo-${proposal.id}.png`),
+      ).toBe(false);
     });
   });
 

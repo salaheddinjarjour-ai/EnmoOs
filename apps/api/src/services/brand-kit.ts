@@ -1,4 +1,5 @@
 import type { DbClient, DbTransaction, Prisma } from "@enmo/db";
+import { assetStorageKey } from "@enmo/providers";
 import {
   AUDIT_ACTIONS,
   BRAND_KIT_LIST_MAX,
@@ -143,11 +144,99 @@ const NOT_READY: Record<string, string> = {
   DISMISSED: "This proposal was dismissed",
 };
 
+/** The most of a logo that is copied: a picture for a header, not a photograph. */
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+/** The picture types a logo may be (never SVG, which can carry script) and what their bytes start with. */
+const LOGO_SIGNATURES: readonly { mimeType: string; matches: (head: Buffer) => boolean }[] = [
+  {
+    mimeType: "image/png",
+    matches: (head) =>
+      head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  },
+  {
+    mimeType: "image/jpeg",
+    matches: (head) => head.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])),
+  },
+  {
+    mimeType: "image/webp",
+    matches: (head) =>
+      head.subarray(0, 4).toString("latin1") === "RIFF" &&
+      head.subarray(8, 12).toString("latin1") === "WEBP",
+  },
+];
+
+type StoredLogo = { stored: { key: string; url: string } } | { notice: string };
+
+/**
+ * Copies the chosen logo into our own Storage, so the team's screen and the client's public review
+ * page load it from us and not from the scanned site (which would see every viewer's address and
+ * could swap the picture at any time). It goes through the guarded fetcher (https, public
+ * addresses, pictures only, at most LOGO_MAX_BYTES), must be a PNG, JPEG or WebP by its content as
+ * well as by its type, and is stored under its proposal, so it never overwrites another. Anything
+ * that goes wrong is a notice and not an error: the rest of the apply is still wanted.
+ */
+async function copyLogo(
+  deps: Deps,
+  clientId: string,
+  proposalId: string,
+  url: string,
+): Promise<StoredLogo> {
+  const leftOut = (why: string) => ({ notice: `The logo was left out: ${why}` });
+  try {
+    const fetched = await deps.siteFetcher.fetch(url, {
+      allow: ["image"],
+      maxBytes: LOGO_MAX_BYTES,
+    });
+    if (fetched.body.length > LOGO_MAX_BYTES) return leftOut("the picture is larger than 2 MB.");
+    const type = LOGO_SIGNATURES.find((candidate) => candidate.matches(fetched.body));
+    if (!type || fetched.contentType !== type.mimeType) {
+      return leftOut("it is not a PNG, JPEG or WebP picture (SVG is not accepted).");
+    }
+    const key = assetStorageKey({
+      clientId,
+      assetId: `logo-${proposalId}`,
+      mimeType: type.mimeType,
+    });
+    const { url: stored } = await deps.storage.put(key, fetched.body, type.mimeType);
+    return { stored: { key, url: stored } };
+  } catch (error) {
+    deps.logger.warn({ err: error, clientId, proposalId }, "could not copy a client's logo");
+    return leftOut(
+      error instanceof SiteFetchError
+        ? `it could not be copied from the site (${error.message}).`
+        : "it could not be copied from the site.",
+    );
+  }
+}
+
+/** The logo to copy for this apply: only one the scan found, and only for a proposal that can still be applied. */
+async function logoToCopy(
+  deps: Deps,
+  clientId: string,
+  proposalId: string,
+  logoUrl: string | null,
+): Promise<string | null> {
+  if (logoUrl === null) return null;
+  const proposal = await deps.prisma.brandKitProposal.findFirst({
+    where: { id: proposalId, clientId, status: "READY" },
+    select: { id: true, findings: true },
+  });
+  if (!proposal) return null;
+  const findings = parseStored(
+    BrandKitFindings,
+    proposal.findings,
+    `BrandKitProposal ${proposal.id}.findings`,
+  );
+  return findings.logos.some((logo) => logo.url === logoUrl) ? logoUrl : null;
+}
+
 /**
  * Applies the parts of a READY proposal the person chose, as they edited them: the client's site,
- * logo (one the scan found), palette and fonts, voice, and a new skill file version. All of it
- * happens together or not at all, and leaves a brand_kit.apply row (plus the usual client.update
- * row when the client itself changed).
+ * logo (one the scan found, copied into our Storage), palette and fonts, voice, and a new skill
+ * file version. All of it happens together or not at all, and leaves a brand_kit.apply row (plus
+ * the usual client.update row when the client itself changed). A logo that cannot be copied is
+ * left out and said so (`notice`); it does not stop the rest.
  */
 export async function applyBrandKit(
   deps: Deps,
@@ -157,6 +246,12 @@ export async function applyBrandKit(
   actor: Actor,
 ): Promise<BrandKitProposalDto> {
   const now = deps.clock.now();
+  // Before the transaction: a network fetch does not belong inside it. The transaction still
+  // refuses a logo the scan did not find, and a proposal that is not READY, as before.
+  const wanted = await logoToCopy(deps, clientId, proposalId, body.logoUrl);
+  const copy = wanted === null ? null : await copyLogo(deps, clientId, proposalId, wanted);
+  const stored = copy && "stored" in copy ? copy.stored : null;
+  const notice = copy && "notice" in copy ? copy.notice : null;
   let applied: ProposalRow;
   try {
     applied = await deps.prisma.$transaction(async (tx) => {
@@ -179,8 +274,8 @@ export async function applyBrandKit(
         data.website = proposal.url;
         chosen.push("website");
       }
-      if (body.logoUrl !== null) {
-        data.logoUrl = body.logoUrl;
+      if (stored) {
+        data.logoUrl = stored.url;
         chosen.push("logoUrl");
       }
       if (body.voice !== null) {
@@ -243,11 +338,27 @@ export async function applyBrandKit(
         action: AUDIT_ACTIONS.brandKitApply,
         entityType: AUDIT_ENTITY.brandKit,
         entityId: proposal.id,
-        data: { clientId, url: proposal.url, applied: chosen },
+        data: {
+          clientId,
+          url: proposal.url,
+          applied: chosen,
+          ...(notice ? { logoLeftOut: true } : {}),
+        },
       });
       return loadProposal(tx, clientId, proposalId);
     });
   } catch (error) {
+    // Nothing was applied, so nothing may point at the copy of the logo.
+    if (stored) {
+      await deps.storage
+        .delete(stored.key)
+        .catch((failure: unknown) =>
+          deps.logger.warn(
+            { err: failure, key: stored.key },
+            "could not remove an unused logo copy",
+          ),
+        );
+    }
     // Someone else saved the skill file's next version at the same moment.
     if (isPrismaError(error, "P2002")) {
       throw conflict("The skill file changed while this was applied. Try again.");
@@ -255,7 +366,7 @@ export async function applyBrandKit(
     throw error;
   }
   await entityUpdated(deps, "clientProfile", { id: proposalId, clientId });
-  return toBrandKitDto(applied);
+  return { ...toBrandKitDto(applied), ...(notice ? { notice } : {}) };
 }
 
 /** Sets a READY (or FAILED) proposal aside. Dismissing one already dismissed changes nothing. */

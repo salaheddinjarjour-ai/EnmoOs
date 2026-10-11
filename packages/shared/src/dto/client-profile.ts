@@ -92,6 +92,11 @@ export const BrandKitProposalDto = z.object({
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   appliedAt: IsoDateTime.nullable(),
+  /**
+   * Said once, in the answer to an apply: what was left out and why (the logo could not be copied
+   * from the site). Absent everywhere else.
+   */
+  notice: z.string().nullable().optional(),
 });
 export type BrandKitProposalDto = z.infer<typeof BrandKitProposalDto>;
 

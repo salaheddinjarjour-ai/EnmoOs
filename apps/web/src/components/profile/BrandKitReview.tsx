@@ -80,10 +80,13 @@ export function BrandKitReview({
     apply.mutate(
       { proposalId: proposal.id, body: draftToRequest(draft) },
       {
-        onSuccess: () =>
+        onSuccess: (result) =>
           toast.success(
             "Brand kit applied",
-            `${count === 1 ? "One part is" : `${count} parts are`} saved to ${client.name}.`,
+            // The server says when it left the logo out (it could not copy it from the site).
+            `${count === 1 ? "One part is" : `${count} parts are`} saved to ${client.name}.${
+              result.notice ? ` ${result.notice}` : ""
+            }`,
           ),
       },
     );
