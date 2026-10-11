@@ -188,15 +188,16 @@ describe("hostile and broken pages", () => {
     expect(BrandKitExtraction.safeParse(extraction).success).toBe(true);
   });
 
-  it("reads a 1 MB page of closing-tag openers with no name and no end in well under a second", () => {
+  it("reads a 1 MB page of closing-tag openers with no name and no end without stalling", () => {
     // Each "</ " has no tag name; looking for its ">" first used to scan to the end of the page,
-    // once per occurrence (about 350,000 scans of up to 1 MB).
+    // once per occurrence (about 350,000 scans of up to 1 MB). The bound is loose on purpose: it
+    // separates a stall from a read on a busy machine. The test below is the precise check.
     const html = "</ ".repeat(Math.floor(1_000_000 / 3));
     const started = Date.now();
     const page = read(html);
     const elapsed = Date.now() - started;
     expect(page.title).toBeNull();
-    expect(elapsed).toBeLessThan(500);
+    expect(elapsed).toBeLessThan(10_000);
   });
 
   it("looks for a closing '>' only after a closing tag has a name, never once per nameless '</'", () => {
