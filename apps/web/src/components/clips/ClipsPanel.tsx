@@ -106,6 +106,7 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
               sourceUrl={mediaUrl(upload.url)}
               durationMs={durationMs}
               canManage={canManage}
+              recordingCampaignId={upload.campaignId}
             />
           ))}
         </ul>

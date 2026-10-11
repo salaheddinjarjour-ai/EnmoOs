@@ -1,7 +1,8 @@
 "use client";
 
-import type { PostDto } from "@enmo/shared";
+import { CLIP_POST_CHANGES_NOTE, type PostDto } from "@enmo/shared";
 import { useState } from "react";
+import { agentsCanRevise } from "@/components/clips/clip-post-model";
 import { Button, type ButtonSize } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { useToast } from "@/components/ui/Toast";
@@ -47,6 +48,8 @@ export function PostActions({
   const approval = post.currentApproval;
   const decidable = isDecidable(post);
   const editable = Boolean(onEdit) && mayEdit && canEditPost(post);
+  // A post made from a clip has no agents to send changes to: its caption is edited by hand.
+  const askable = agentsCanRevise(post);
 
   function approve() {
     if (!approval) return;
@@ -75,15 +78,20 @@ export function PostActions({
           <Button variant="primary" size={size} onClick={approve} loading={decide.isPending}>
             Approve
           </Button>
-          <Button size={size} onClick={() => setRequesting(true)} disabled={decide.isPending}>
-            Request changes
-          </Button>
+          {askable ? (
+            <Button size={size} onClick={() => setRequesting(true)} disabled={decide.isPending}>
+              Request changes
+            </Button>
+          ) : null}
         </>
       ) : null}
       {editable ? (
         <Button variant="ghost" size={size} onClick={onEdit}>
           Edit
         </Button>
+      ) : null}
+      {decidable && !askable ? (
+        <p className="basis-full text-xs leading-relaxed text-steel">{CLIP_POST_CHANGES_NOTE}</p>
       ) : null}
       {requesting ? (
         <RequestChangesDialog post={post} open onClose={() => setRequesting(false)} />

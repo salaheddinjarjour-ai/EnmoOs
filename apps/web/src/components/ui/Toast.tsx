@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   createContext,
   useCallback,
@@ -22,11 +23,14 @@ export interface ToastInput {
   title: string;
   description?: string;
   tone?: ToastTone;
+  /** A link the toast offers ("Open Approvals"); a toast with one stays a little longer. */
+  action?: { label: string; href: string };
 }
 
 interface ToastRecord extends Required<Pick<ToastInput, "title" | "tone">> {
   id: number;
   description?: string;
+  action?: ToastInput["action"];
 }
 
 export interface ToastApi {
@@ -38,6 +42,8 @@ export interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 const MAX_VISIBLE = 4;
 const DURATION_MS = { success: 4000, info: 4000, error: 7000 } as const;
+/** Long enough to read the line and reach the link. */
+const ACTION_DURATION_MS = 10_000;
 
 let toastSequence = 0;
 
@@ -49,9 +55,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const api = useMemo<ToastApi>(() => {
-    const show = ({ title, description, tone = "info" }: ToastInput) => {
+    const show = ({ title, description, tone = "info", action }: ToastInput) => {
       toastSequence += 1;
-      const record: ToastRecord = { id: toastSequence, title, description, tone };
+      const record: ToastRecord = { id: toastSequence, title, description, tone, action };
       setToasts((current) => [...current.slice(-(MAX_VISIBLE - 1)), record]);
     };
     return {
@@ -79,9 +85,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function ToastItem({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: number) => void }) {
   useEffect(() => {
-    const timer = setTimeout(() => onDismiss(toast.id), DURATION_MS[toast.tone]);
+    const timer = setTimeout(
+      () => onDismiss(toast.id),
+      toast.action ? ACTION_DURATION_MS : DURATION_MS[toast.tone],
+    );
     return () => clearTimeout(timer);
-  }, [toast.id, toast.tone, onDismiss]);
+  }, [toast.id, toast.tone, toast.action, onDismiss]);
 
   return (
     <div
@@ -105,6 +114,15 @@ function ToastItem({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: n
         <p className="text-sm text-paper">{toast.title}</p>
         {toast.description ? (
           <p className="text-xs leading-relaxed text-steel">{toast.description}</p>
+        ) : null}
+        {toast.action ? (
+          <Link
+            href={toast.action.href}
+            onClick={() => onDismiss(toast.id)}
+            className="mt-1 w-fit text-xs font-medium text-paper underline underline-offset-4 transition-colors duration-200 hover:text-enmo"
+          >
+            {toast.action.label}
+          </Link>
         ) : null}
       </div>
       <button

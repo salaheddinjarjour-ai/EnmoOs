@@ -1,13 +1,15 @@
 import {
   ClipCandidateDto,
   ClipListResponse,
+  ClipPostResponse,
   type ClipUploadBody,
+  type CreateClipPostBody,
   type EditClipBody,
 } from "@enmo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isClipListBusy } from "@/components/clips/clip-model";
 import { api, apiPath } from "@/lib/api";
-import { PHASE2_ROOT } from "./query-keys";
+import { PHASE2_ROOT, queryKeys } from "./query-keys";
 
 /*
  * Clips cut from footage (Phase 2, unit G). `entity.updated` for clip refetches everything under
@@ -73,6 +75,34 @@ export function useEditClip() {
         schema: ClipCandidateDto,
       }),
   );
+}
+
+/**
+ * Make a finished clip a post (POST /clips/:id/post). The new post waits in Approvals, so the
+ * posts and approvals lists refresh along with the clips.
+ */
+export function useMakeClipPost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      clientId,
+      ...body
+    }: { id: string; clientId: string } & CreateClipPostBody) =>
+      api(apiPath("clips", id, "post"), {
+        method: "POST",
+        query: { clientId },
+        body,
+        schema: ClipPostResponse,
+      }),
+    onSuccess: () => {
+      // Not awaited, as a decision's are: the other screens catch up in the background. The clips
+      // are, so the card already shows its post when the dialog closes.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.posts.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.approvals.all });
+      return queryClient.invalidateQueries({ queryKey: keys.all });
+    },
+  });
 }
 
 /** Keep, drop or bring back a clip. */

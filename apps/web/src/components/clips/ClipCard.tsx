@@ -9,6 +9,9 @@ import { useToast } from "@/components/ui/Toast";
 import { useEditClip, useMoveClip } from "@/hooks/useClips";
 import { errorMessage, mediaUrl } from "@/lib/api";
 import { MediaPlayer } from "@/components/uploads/MediaPlayer";
+import { ClipPostDialog } from "./ClipPostDialog";
+import { ClipPostLine } from "./ClipPostLine";
+import { CLIP_POST_PROMISE, canMakePost } from "./clip-post-model";
 import {
   clipActions,
   clipBadge,
@@ -32,18 +35,22 @@ export function ClipCard({
   sourceUrl,
   durationMs,
   canManage,
+  recordingCampaignId = null,
 }: {
   clip: ClipCandidateDto;
   /** The recording the clip is cut from: its address in the browser (mediaUrl of UploadDto.url). */
   sourceUrl: string | null;
   durationMs: number | null;
   canManage: boolean;
+  /** The campaign the recording was uploaded for: preselected when the clip becomes a post. */
+  recordingCampaignId?: string | null;
 }) {
   const toast = useToast();
   const edit = useEditClip();
   const move = useMoveClip();
   const video = useRef<HTMLVideoElement>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [posting, setPosting] = useState(false);
   const [start, setStart] = useState(formatClipTime(clip.startMs));
   const [end, setEnd] = useState(formatClipTime(clip.endMs));
 
@@ -128,6 +135,24 @@ export function ClipCard({
             Download
           </a>
         </div>
+      ) : null}
+
+      {clip.post ? <ClipPostLine post={clip.post} clientId={clip.clientId} /> : null}
+      {canManage && canMakePost(clip) ? (
+        <div className="flex flex-col items-start gap-2">
+          <Button variant="primary" onClick={() => setPosting(true)}>
+            Make a post
+          </Button>
+          <p className="text-xs leading-relaxed text-steel">{CLIP_POST_PROMISE}</p>
+        </div>
+      ) : null}
+      {posting ? (
+        <ClipPostDialog
+          clip={clip}
+          recordingCampaignId={recordingCampaignId}
+          open
+          onClose={() => setPosting(false)}
+        />
       ) : null}
 
       {sourceUrl && clip.status !== "DISMISSED" ? (
