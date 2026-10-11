@@ -351,8 +351,33 @@ async function dropStoredObject(
  * Moving a big file can take minutes, and the upload can be cancelled or swept meanwhile: READY is
  * only set while the row is still UPLOADING, and a file that arrived too late (or whose bookkeeping
  * failed) is removed from Storage again, so no object outlives the row that was meant to own it.
+ *
+ * An upload is finished once per process: a second zero-byte PATCH at the end of the file, while the
+ * first move is still running, passes tus's offset check and fires the finish again, and two moves
+ * would race on one staging file. (Uploads stage on this machine's disk, so one instance owns an
+ * upload and a per-process guard is enough.) The row only ever goes UPLOADING to FAILED here, never
+ * READY to FAILED: a stored upload stays stored whatever happens to its transcript afterwards.
  */
 export async function finalizeTusUpload(
+  deps: Deps,
+  id: string,
+  size: number,
+  stagingPath: string,
+  discard: () => Promise<void>,
+): Promise<void> {
+  if (finalizing.has(id)) return;
+  finalizing.add(id);
+  try {
+    await finalizeOnce(deps, id, size, stagingPath, discard);
+  } finally {
+    finalizing.delete(id);
+  }
+}
+
+/** The uploads this process is moving into Storage right now. */
+const finalizing = new Set<string>();
+
+async function finalizeOnce(
   deps: Deps,
   id: string,
   size: number,
@@ -388,12 +413,23 @@ export async function finalizeTusUpload(
     if (marked.count === 0) return; // cancelled or swept while the file was moving: removed below
     unowned = null;
     if (TRANSCRIBED_UPLOAD_KINDS.includes(row.kind)) {
-      await queueTranscript(deps, id, null, null);
+      // The file is stored and the upload READY from here on; a queue that is down must not undo it.
+      await queueTranscript(deps, id, null, null).catch(async (error: unknown) => {
+        deps.logger.error({ err: error, uploadId: id }, "could not queue an upload's transcript");
+        await deps.prisma.transcript.updateMany({
+          where: { uploadId: id, status: "QUEUED" },
+          data: {
+            status: "FAILED",
+            error: "The transcript could not be queued. Ask for it again in a moment.",
+          },
+        });
+      });
     }
   } catch (error) {
     deps.logger.error({ err: error, uploadId: id }, "could not store an upload");
-    await deps.prisma.upload.update({
-      where: { id },
+    // Only an upload that is still arriving can fail here; a READY one stays READY.
+    await deps.prisma.upload.updateMany({
+      where: { id, status: "UPLOADING" },
       data: {
         status: "FAILED",
         error: "The file arrived but could not be stored. Upload it again.",

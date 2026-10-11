@@ -15,7 +15,7 @@ import {
 } from "@enmo/providers";
 import type { TranscriptDto, UploadDto, UploadListResponse } from "@enmo/shared";
 import { UnrecoverableError } from "bullmq";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { uploadTranscribeProcessor } from "../../src/jobs/processors/upload-transcribe";
 import type { QueuedJob } from "../../src/jobs/types";
 import { cancelTusUpload, failAbandonedUploads } from "../../src/services/uploads";
@@ -693,6 +693,51 @@ describe("the stored file of an upload that did not become READY", () => {
     const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
     expect(row.status).toBe("READY");
     expect(await inner.exists(row.storageKey!)).toBe(true);
+  });
+
+  it("is moved once, however many times the last byte is acknowledged", async () => {
+    const slow = slowStorage(inner, { hold: true });
+    const small = await buildTestApp({ storage: slow.storage });
+    let id: string;
+    try {
+      id = await uploadWhole(small.app);
+      await slow.inside;
+      // A zero-byte PATCH at the end of the file passes tus's offset check and finishes it again.
+      const again = await send(id, 4, Buffer.alloc(0), cookie, small.app);
+      expect(again.statusCode, again.body).toBe(204);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      slow.open();
+    } finally {
+      await small.close();
+    }
+    expect(slow.keys).toHaveLength(1);
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "READY", storageKey: slow.keys[0], error: null });
+    expect(await inner.exists(row.storageKey!)).toBe(true);
+  });
+
+  it("is not turned into a failed upload when its transcript cannot be queued afterwards", async () => {
+    const client = await createClient();
+    const queue = vi
+      .spyOn(t.deps.queues, "add")
+      .mockRejectedValueOnce(new Error("Redis is not reachable"));
+    try {
+      const id = await uploadAll({ clientId: client.id, length: 4 }, Buffer.from("data"));
+      for (let i = 0; i < 200 && queue.mock.calls.length === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(queue).toHaveBeenCalledTimes(1);
+      const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+      expect(row).toMatchObject({ status: "READY", error: null });
+      expect(await t.deps.storage.exists(row.storageKey!)).toBe(true);
+      // The transcript says so, instead of waiting for ever (which would also refuse "again").
+      const transcript = await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } });
+      expect(transcript).toMatchObject({ status: "FAILED" });
+      expect(transcript.error).toMatch(/could not be queued/i);
+    } finally {
+      queue.mockRestore();
+    }
   });
 });
 
