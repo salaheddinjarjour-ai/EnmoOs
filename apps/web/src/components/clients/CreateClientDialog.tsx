@@ -256,12 +256,11 @@ function CreateClientForm({
             placeholder="Launching a new iced line in March. Wants reels and a media plan for Jordan and the Gulf."
             hint="Optional. Starts the brief; you can edit it before sending."
           />
-          <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-line px-3 py-2.5">
-            <span className="text-sm text-steel">Voice note: record or upload the client call</span>
-            <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-steel">
-              Coming next
-            </span>
-          </div>
+          <p className="rounded-md border border-dashed border-line px-3 py-2.5 text-sm leading-relaxed text-steel">
+            Have a recording of the client call? Once the client is created, record or upload it in
+            Brainstorm or when you start the brief. It is transcribed there, and the transcript can
+            go into the brief.
+          </p>
         </fieldset>
       ) : null}
       {create.isError && Object.keys(fieldErrors(create.error)).length === 0 ? (
