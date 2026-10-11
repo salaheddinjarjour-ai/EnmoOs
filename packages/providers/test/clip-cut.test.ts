@@ -7,7 +7,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CLIP_FPS,
   defaultVisualStyle,
@@ -267,6 +267,7 @@ interface SpawnCall {
   command: string;
   args: string[];
   cwd: string;
+  env: Record<string, string> | undefined;
   files: Map<string, Buffer>;
 }
 
@@ -276,13 +277,17 @@ const RECORDING = Buffer.concat([FAKE_VIDEO, Buffer.from("the recording")]);
 
 function fakeSpawn(outcome: (call: SpawnCall) => { code?: number; stderr?: string } = () => ({})) {
   const calls: SpawnCall[] = [];
-  const spawn = ((command: string, args: string[], options: { cwd: string }) => {
+  const spawn = ((
+    command: string,
+    args: string[],
+    options: { cwd: string; env?: Record<string, string> },
+  ) => {
     const child = new EventEmitter() as EventEmitter & { stderr: PassThrough };
     child.stderr = new PassThrough();
     const files = new Map(
       readdirSync(options.cwd).map((name) => [name, readFileSync(path.join(options.cwd, name))]),
     );
-    const call: SpawnCall = { command, args, cwd: options.cwd, files };
+    const call: SpawnCall = { command, args, cwd: options.cwd, env: options.env, files };
     calls.push(call);
     setImmediate(() => {
       const result = outcome(call);
@@ -356,6 +361,24 @@ describe("FfmpegClipCutter", () => {
     const meta = await sharp((await storage.get(result.posterKey))!.body).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1080, 1920]);
     expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("starts ffmpeg with a minimal environment, not the server's secrets", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://app:db-password@db.internal/enmo");
+    vi.stubEnv("SESSION_SECRET", "session-secret-value");
+    try {
+      const { spawn, calls } = fakeSpawn();
+      await cutter(spawn).cut(request());
+      expect(calls).toHaveLength(2);
+      for (const call of calls) {
+        expect(call.env).toBeDefined();
+        expect(Object.keys(call.env!)).not.toContain("DATABASE_URL");
+        expect(JSON.stringify(call.env)).not.toMatch(/db-password|session-secret-value/);
+        expect(call.env!.PATH).toBe(process.env.PATH);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("explains an ffmpeg failure, still removes the scratch directory, and stores nothing", async () => {
