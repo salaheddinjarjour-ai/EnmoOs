@@ -14,6 +14,7 @@ import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
+import { useToast } from "@/components/ui/Toast";
 import { RelativeTime } from "@/components/ui/time";
 import { formatClock, uploadStatus } from "@/components/uploads/upload-model";
 import { useUpdateBrainstormItem } from "@/hooks/useBrainstorm";
@@ -50,12 +51,25 @@ export function BrainstormCard({
   canWrite: boolean;
 }) {
   const update = useUpdateBrainstormItem();
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const archived = item.archivedAt !== null;
 
   const change = (body: { pinned?: boolean; archived?: boolean }) =>
-    update.mutate({ id: item.id, clientId: item.client.id, ...body });
+    update.mutate(
+      { id: item.id, clientId: item.client.id, ...body },
+      {
+        onSuccess: () => {
+          // A put-away card leaves the board: say where it went and how to get it back.
+          if (body.archived === true) {
+            toast.success("Put away", "Choose “Show put-away cards” to see it and bring it back.");
+          } else if (body.archived === false) {
+            toast.success("Brought back");
+          }
+        },
+      },
+    );
 
   return (
     <li

@@ -3,6 +3,7 @@
 import type { CampaignDto } from "@enmo/shared";
 import { ShareLinkPanel } from "@/components/share/ShareLinkPanel";
 import { ClientAnswers } from "./ClientAnswers";
+import { canReviewByLink } from "./review-model";
 
 /*
  * Sending a campaign's posts to the client by link, and what the client answered (Phase 2, unit
@@ -10,17 +11,12 @@ import { ClientAnswers } from "./ClientAnswers";
  * client and has begun producing posts, and none for an archived campaign.
  */
 
-const REVIEWABLE: ReadonlySet<CampaignDto["status"]> = new Set([
-  "PRODUCING",
-  "ACTIVE",
-  "COMPLETED",
-]);
-
 export function ReviewLinkAction({ campaign }: { campaign: CampaignDto }) {
   const { client } = campaign;
-  if (!client || !REVIEWABLE.has(campaign.status)) return null;
+  if (!client || !canReviewByLink(campaign.status)) return null;
   return (
     <section
+      id="client-review"
       aria-label="Client review"
       className="flex flex-col gap-4 rounded-2xl border border-line bg-panel/50 p-5"
     >

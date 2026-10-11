@@ -1,6 +1,6 @@
 import type { ProviderUsageLine } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { billedEstimateUsd, costLabel, countsLine } from "./usage-model";
+import { billedEstimateUsd, costLabel, countsLine, usageNote } from "./usage-model";
 
 const line = (overrides: Partial<ProviderUsageLine>): ProviderUsageLine => ({
   area: "agents",
@@ -41,5 +41,26 @@ describe("provider usage", () => {
         line({ estimatedUsd: 1.5 }),
       ]),
     ).toBe(4.5);
+  });
+
+  it("says one transcript, not one transcripts", () => {
+    expect(
+      countsLine([
+        { label: "transcripts", value: 1 },
+        { label: "minutes of audio", value: 1 },
+        { label: "posts published", value: 8 },
+      ]),
+    ).toBe("1 transcript · 1 minute of audio · 8 posts published");
+    expect(countsLine([{ label: "seconds of video", value: 1 }])).toBe("1 second of video");
+  });
+
+  it("explains a total that leaves the test runs out, only when there are some", () => {
+    const withTest = usageNote([
+      line({ estimatedUsd: 0.63, simulated: true }),
+      line({ estimatedUsd: 2 }),
+    ]);
+    expect(withTest).toContain("About $2.00 billed for agent runs at list prices.");
+    expect(withTest).toContain("Test runs, in brackets, bill nothing and are left out.");
+    expect(usageNote([line({ estimatedUsd: 2 })])).not.toContain("Test runs");
   });
 });

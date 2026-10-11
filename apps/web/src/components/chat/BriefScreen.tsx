@@ -171,11 +171,11 @@ function BriefHints() {
         the ENMO team for those.
       </li>
       <li>
-        Have raw footage to cut into short posts?{" "}
+        Have raw footage to cut into short posts? Upload it on the Footage shelf in{" "}
         <Link href="/lab" className="text-paper underline underline-offset-4">
           ENMO Lab
-        </Link>{" "}
-        takes uploads soon. Mention it in the brief for now.
+        </Link>
+        , then cut it into clips there.
       </li>
     </ul>
   );

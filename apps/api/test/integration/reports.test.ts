@@ -254,7 +254,7 @@ describe("report.build", () => {
       "Barada Pack published 4 posts between 2026-10-01 and 2026-10-31",
     );
     expect(built.summary).toContain("7,900 views");
-    expect(built.summary).toContain("Results for 1 version are still coming in");
+    expect(built.summary).toContain("Results for 1 platform post is still coming in");
 
     const run = await testDb().agentRun.findFirstOrThrow({
       where: { clientId: client.id, agent: "ANALYST", action: "report" },

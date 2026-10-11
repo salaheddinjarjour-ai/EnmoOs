@@ -18,14 +18,16 @@ import {
   draftErrors,
   draftToRequest,
   isDirty,
+  splitConnectionRows,
   toDraft,
   type ConnectionsDraft,
 } from "./connections-model";
 
 /*
- * Connections tab: this client's own ids at services that are only reserved so far. The live
- * Instagram, Facebook and TikTok accounts stay on the Accounts tab. Nothing reads these ids yet;
- * they are public identifiers, never keys, and keys belong in the server's environment.
+ * Connections tab: this client's own ids at other services. The live Instagram, Facebook and
+ * TikTok accounts stay on the Accounts tab. Only the ad account ids are shown anywhere so far (in a
+ * media plan, as where to set it up by hand); the rest are reserved. They are public identifiers,
+ * never keys, and keys belong in the server's environment.
  */
 
 export function ConnectionsTab({
@@ -112,51 +114,78 @@ function ConnectionsForm({
     });
   }
 
+  const { inUse, reserved } = splitConnectionRows(connectionRows());
+
+  function fieldsets(rows: typeof inUse, badge: { text: string; title: string }) {
+    return (
+      <div className="flex flex-col gap-8">
+        {rows.map(({ integration, fields }) => (
+          <fieldset key={integration.id} className="flex min-w-0 flex-col gap-4">
+            <legend className="mb-1 text-xs font-medium tracking-wide text-steel">
+              {integration.name}
+            </legend>
+            {fields.map((field) => {
+              const info = CONNECTION_FIELD_INFO[field];
+              return (
+                <Input
+                  key={field}
+                  label={info.label}
+                  aside={
+                    <Badge tone="muted" title={badge.title}>
+                      {badge.text}
+                    </Badge>
+                  }
+                  hint={info.hint}
+                  error={errors[field] ?? null}
+                  value={draft[field]}
+                  onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+                  // "e.g." so an empty field's example can't be read as a saved id.
+                  placeholder={`e.g. ${info.placeholder}`}
+                  disabled={readOnlyReason !== null}
+                  autoComplete="off"
+                  spellCheck={false}
+                  inputClassName="font-mono"
+                />
+              );
+            })}
+          </fieldset>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <EditorForm onSubmit={submit}>
       <EditorSection
-        title="Reserved for later"
-        description={
-          <>
-            These services are not connected yet, and nothing in ENMO OS reads these ids. Keep them
-            here so each is ready the day its service is switched on. They are ids, not passwords:
-            never paste a key or a token.
-          </>
-        }
+        title="Ad accounts"
+        description="Where a person sets up an approved media plan by hand. A media plan shows these ids under “Apply in this account”; ENMO OS never calls the ad account with them."
       >
-        <div className="flex flex-col gap-8">
-          {connectionRows().map(({ integration, fields }) => (
-            <fieldset key={integration.id} className="flex min-w-0 flex-col gap-4">
-              <legend className="mb-1 text-xs font-medium tracking-wide text-steel">
-                {integration.name}
-              </legend>
-              {fields.map((field) => {
-                const info = CONNECTION_FIELD_INFO[field];
-                return (
-                  <Input
-                    key={field}
-                    label={info.label}
-                    aside={
-                      <Badge tone="muted" title="The place is ready; nothing uses this id yet">
-                        Reserved: nothing uses this yet
-                      </Badge>
-                    }
-                    hint={info.hint}
-                    error={errors[field] ?? null}
-                    value={draft[field]}
-                    onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-                    // "e.g." so an empty field's example can't be read as a saved id.
-                    placeholder={`e.g. ${info.placeholder}`}
-                    disabled={readOnlyReason !== null}
-                    autoComplete="off"
-                    spellCheck={false}
-                    inputClassName="font-mono"
-                  />
-                );
-              })}
-            </fieldset>
-          ))}
-        </div>
+        {fieldsets(inUse, {
+          text: "Shown in media plans",
+          title: "A media plan for this client names this account",
+        })}
+      </EditorSection>
+      <EditorSection
+        title="Reserved for later"
+        description="Not connected yet, and nothing in ENMO OS reads these ids. You can leave them empty and fill them in the day a service is switched on. They are ids, not passwords: never paste a key or a token."
+      >
+        <details className="group rounded-xl border border-line">
+          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-paper marker:hidden [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="mr-2 text-steel group-open:hidden">
+              +
+            </span>
+            <span aria-hidden className="mr-2 hidden text-steel group-open:inline">
+              -
+            </span>
+            {reserved.length} services keep an id here for later
+          </summary>
+          <div className="border-t border-line p-4">
+            {fieldsets(reserved, {
+              text: "Reserved: nothing uses this yet",
+              title: "The place is ready; nothing uses this id yet",
+            })}
+          </div>
+        </details>
       </EditorSection>
       <SaveBar
         dirty={dirty}

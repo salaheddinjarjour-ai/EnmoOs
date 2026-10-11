@@ -132,6 +132,17 @@ describe("toReviewDraft", () => {
     expect(chosenCount(draft)).toBe(1);
   });
 
+  it("offers the website's voice but never pre-ticks it over a voice the team already wrote", () => {
+    // The voice has no earlier versions to go back to: one click must not replace written words.
+    const draft = toReviewDraft(
+      proposal(),
+      client({ brandVoice: "Plain, short, never salesy. Written by the account manager." }),
+      null,
+    );
+    expect(draft.voice).toEqual({ use: false, text: "Warm and plain." });
+    expect(draft.skill.use).toBe(true);
+  });
+
   it("copes with a proposal that has no findings", () => {
     const draft = toReviewDraft(proposal({ findings: null }), client(), null);
     expect(draft.logo).toEqual({ use: false, url: null });

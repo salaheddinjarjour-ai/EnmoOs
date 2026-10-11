@@ -1,4 +1,5 @@
 import type {
+  CampaignDto,
   PostClientReview,
   PublicReviewAnswer,
   PublicReviewPlatform,
@@ -91,6 +92,28 @@ const CLIP = 140;
 function clipped(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= CLIP ? flat : `${flat.slice(0, CLIP - 1).trimEnd()}…`;
+}
+
+/** What the two buttons on a change request do, said before anyone presses one. */
+export const WAITING_ANSWER_HELP =
+  "A client asked for changes. Request changes passes their words to the team's agents as your own request, and the post is reworked. Set aside closes the answer and leaves the post as it is.";
+
+/** The toast after a change request is dealt with: what happened to the post. */
+export function handledNotice(action: "SET_ASIDE" | "REQUEST_CHANGES", postRef: string): string {
+  return action === "REQUEST_CHANGES"
+    ? `Sent on: ${postRef} will be reworked with the client's words`
+    : `Set aside: ${postRef} is left as it is`;
+}
+
+/** A campaign can be sent to its client for review once posts are being made (and until it is archived). */
+const REVIEWABLE_STATUSES: ReadonlySet<CampaignDto["status"]> = new Set([
+  "PRODUCING",
+  "ACTIVE",
+  "COMPLETED",
+]);
+
+export function canReviewByLink(status: CampaignDto["status"]): boolean {
+  return REVIEWABLE_STATUSES.has(status);
 }
 
 /**

@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { RelativeTime } from "@/components/ui/time";
+import { useToast } from "@/components/ui/Toast";
 import { useClientReviews, useHandleClientReview } from "@/hooks/useClientReviews";
 import { errorMessage } from "@/lib/api";
+import { handledNotice, WAITING_ANSWER_HELP } from "./review-model";
 
 /*
  * What clients answered through their review links (Phase 2, unit A): the newest answer about each
@@ -47,13 +49,18 @@ export function ClientAnswers({
 }) {
   const reviews = useClientReviews(query);
   const handle = useHandleClientReview();
+  const toast = useToast();
   const items = (reviews.data ?? []).filter((review) => review.latest);
+  const anyWaiting = items.some(
+    (review) => review.decision === "CHANGES_REQUESTED" && !review.handledAt,
+  );
 
   if (reviews.isError) return <FormAlert>{errorMessage(reviews.error)}</FormAlert>;
   if (!reviews.data) return null;
   if (items.length === 0) return <p className="text-sm text-steel">{emptyText}</p>;
   return (
     <div className="flex flex-col gap-3">
+      {anyWaiting ? <p className="text-sm text-steel">{WAITING_ANSWER_HELP}</p> : null}
       <ul
         aria-label="Client answers"
         className="divide-y divide-line rounded-xl border border-line"
@@ -64,7 +71,12 @@ export function ClientAnswers({
             review={review}
             showCampaign={showCampaign}
             busy={handle.isPending && handle.variables?.id === review.id}
-            onHandle={(action, target) => handle.mutate({ id: review.id, action, target })}
+            onHandle={(action, target) =>
+              handle.mutate(
+                { id: review.id, action, target },
+                { onSuccess: () => toast.success(handledNotice(action, review.post.ref)) },
+              )
+            }
           />
         ))}
       </ul>

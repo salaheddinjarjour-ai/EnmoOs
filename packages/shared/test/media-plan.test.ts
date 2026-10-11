@@ -331,6 +331,14 @@ describe("display and export", () => {
     expect(sharePercent(1, 0)).toBe("0%");
   });
 
+  it("shows a share that isn't whole with its decimal, so the column still adds up", () => {
+    // 1,562.50 and 937.50 of 2,500.00 read as 63% and 38% (101%) when each was rounded alone.
+    expect(sharePercent(156_250, 250_000)).toBe("62.5%");
+    expect(sharePercent(93_750, 250_000)).toBe("37.5%");
+    expect(sharePercent(1, 3)).toBe("33.3%");
+    expect(sharePercent(250_000, 250_000)).toBe("100%");
+  });
+
   it("exports one row per line item, with budgets as plain numbers", () => {
     const csv = mediaPlanCsv({
       version: 2,

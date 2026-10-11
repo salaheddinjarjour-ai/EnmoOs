@@ -49,11 +49,35 @@ export function isDirty(draft: ConnectionsDraft, saved: ConnectionsDraft): boole
 }
 
 /** The catalogue's services that keep an id per client, in catalogue order, with those fields. */
-export function connectionRows(): {
+export interface ConnectionRow {
   integration: IntegrationDefinition;
   fields: ClientConnectionField[];
-}[] {
+}
+
+export function connectionRows(): ConnectionRow[] {
   return INTEGRATIONS.filter((integration) => integration.clientFields.length > 0).map(
     (integration) => ({ integration, fields: [...integration.clientFields] }),
   );
+}
+
+/**
+ * The ids a media plan names under "Apply in this account" (applyAccountsFor in the shared
+ * package): the Meta ad account and the TikTok advertiser. Every other id is only reserved.
+ */
+const USED_IN_MEDIA_PLANS: ReadonlySet<ClientConnectionField> = new Set([
+  "metaAdAccountId",
+  "tiktokAdvertiserId",
+]);
+
+/** The rows with an id something already shows, and the rows that are only a place kept for later. */
+export function splitConnectionRows(rows: readonly ConnectionRow[]): {
+  inUse: ConnectionRow[];
+  reserved: ConnectionRow[];
+} {
+  const inUse: ConnectionRow[] = [];
+  const reserved: ConnectionRow[] = [];
+  for (const row of rows) {
+    (row.fields.some((field) => USED_IN_MEDIA_PLANS.has(field)) ? inUse : reserved).push(row);
+  }
+  return { inUse, reserved };
 }

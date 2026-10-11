@@ -200,7 +200,7 @@ export function BrainstormScreen() {
               description={
                 client
                   ? "Add a note, paste a link, or record a voice note above."
-                  : "Pick a client on the left to start its notebook."
+                  : "Ideas saved in any client's notebook show up here, pinned ones first."
               }
             />
           ) : (

@@ -3,13 +3,15 @@
 import type { ClientDto, ShareLinkDto } from "@enmo/shared";
 import Link from "next/link";
 import { ClientAnswers } from "@/components/review/ClientAnswers";
+import { canReviewByLink } from "@/components/review/review-model";
 import { linkStatusLine } from "@/components/share/share-model";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import { formatDate } from "@/components/ui/time";
+import { useCampaigns } from "@/hooks/useCampaigns";
 import { useRevokeShareLink, useShareLinks } from "@/hooks/useShareLinks";
 import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
@@ -39,6 +41,8 @@ export function ClientAccessTab({
     { enabled: canManageLinks },
   );
   const revoke = useRevokeShareLink();
+  const campaigns = useCampaigns({ clientId: client.id });
+  const reviewable = (campaigns.data ?? []).filter((campaign) => canReviewByLink(campaign.status));
 
   return (
     <div className="flex flex-col gap-12">
@@ -71,7 +75,7 @@ export function ClientAccessTab({
 
       <EditorSection
         title="Review links"
-        description="Private links that let the client read a campaign's posts and answer them, with no account. Make one from the campaign's thread."
+        description="Private links that let the client read a campaign's posts and answer them, with no account. Each link belongs to one campaign."
       >
         {canManageLinks ? (
           <div className="flex flex-col gap-3">
@@ -90,13 +94,38 @@ export function ClientAccessTab({
                 ))}
               </ul>
             ) : links.data ? (
-              <p className="text-sm text-steel">
-                No review link yet. Open a campaign&apos;s thread and make one under Client review.
-              </p>
+              <p className="text-sm text-steel">No review link has been made for {client.name}.</p>
             ) : links.isError ? (
               <FormAlert>{errorMessage(links.error)}</FormAlert>
             ) : null}
             {revoke.isError ? <FormAlert>{errorMessage(revoke.error)}</FormAlert> : null}
+            {campaigns.data ? (
+              reviewable.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm text-steel">
+                    Make a link in the campaign&apos;s thread, under Client review:
+                  </p>
+                  <ul className="flex flex-wrap gap-2">
+                    {reviewable.map((campaign) => (
+                      <li key={campaign.id}>
+                        <ButtonLink
+                          href={`/brief/${encodeURIComponent(campaign.id)}#client-review`}
+                          variant="secondary"
+                          size="sm"
+                        >
+                          {campaign.name}
+                        </ButtonLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="text-sm text-steel">
+                  No campaign of {client.name} has posts to show yet. Once one is in production, its
+                  link is made in the campaign&apos;s thread.
+                </p>
+              )
+            ) : null}
           </div>
         ) : (
           <p className="text-sm text-steel">A manager or admin makes and ends review links.</p>
