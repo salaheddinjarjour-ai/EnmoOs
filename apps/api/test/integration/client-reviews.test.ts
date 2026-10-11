@@ -16,6 +16,8 @@ import { closeRedis, createWorkerConnection } from "../../src/jobs/connection";
 import { publisherScheduleProcessor } from "../../src/jobs/processors/publisher-schedule";
 import { DAY_MS, MINUTE_MS } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
+import { holdForClientIn } from "../../src/publishing/client-hold";
+import type * as ClientHold from "../../src/publishing/client-hold";
 import { publishTick, runPublish } from "../../src/publishing/publish-service";
 import { schedulePost } from "../../src/publishing/schedule";
 import { clientGateOf } from "../../src/services/client-gate";
@@ -40,6 +42,12 @@ import {
  * what the team sees of it (GET /client-reviews, POST /client-reviews/:id/handle, PostDto
  * .clientReview) and the client-approval gate in front of publisher.schedule.
  */
+
+// The real hold, behind a spy: one test makes a single post's hold fail.
+vi.mock("../../src/publishing/client-hold", async (importOriginal) => {
+  const actual = await importOriginal<typeof ClientHold>();
+  return { ...actual, holdForClientIn: vi.fn(actual.holdForClientIn) };
+});
 
 let t: TestApp;
 let team: Team;
@@ -1259,6 +1267,60 @@ describe("the client-approval gate holds at every step", () => {
       requireClientApproval: true,
     });
     expect(again.json<{ heldPosts?: number }>().heldPosts ?? 0).toBe(0);
+  });
+
+  it("holds each post in a transaction of its own, so one that fails neither undoes the switch nor the others", async () => {
+    const fixture = await setup({ postCount: 3 });
+    await scheduled(fixture, [0, 1, 2]);
+    const [first, failing, last] = fixture.posts as [Post, Post, Post];
+    const actual = await vi.importActual<typeof ClientHold>("../../src/publishing/client-hold");
+    const transactions = new Set<unknown>();
+    const warned = vi.spyOn(t.deps.logger, "error");
+    vi.mocked(holdForClientIn).mockImplementation((tx, events, postId, now, trigger) => {
+      transactions.add(tx);
+      if (postId === failing.id) return Promise.reject(new Error("the database hiccuped"));
+      return actual.holdForClientIn(tx, events, postId, now, trigger);
+    });
+    try {
+      const response = await send(
+        "PATCH",
+        `/v1/clients/${fixture.client.id}`,
+        team.cookies.manager,
+        { requireClientApproval: true },
+      );
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json<{ heldPosts?: number }>()).toMatchObject({
+        requireClientApproval: true,
+        heldPosts: 2,
+      });
+    } finally {
+      vi.mocked(holdForClientIn).mockImplementation(actual.holdForClientIn);
+    }
+
+    // The switch stays on; the posts before and after the failure are held; the failed one still
+    // has its jobs, and the claim-time guard is what stops it.
+    expect(
+      (await testDb().client.findUniqueOrThrow({ where: { id: fixture.client.id } }))
+        .requireClientApproval,
+    ).toBe(true);
+    for (const post of [first, last]) {
+      expect((await jobsOf(post.id)).map((job) => job.status)).toEqual(["CANCELLED", "CANCELLED"]);
+      expect(await statusOf(post.id)).toBe("APPROVED");
+    }
+    expect((await jobsOf(failing.id)).map((job) => job.status)).toEqual(["SCHEDULED", "SCHEDULED"]);
+    // One transaction for each post, not one for all of them.
+    expect(transactions.size).toBe(3);
+    // The failure is logged, with the post it was about.
+    expect(warned).toHaveBeenCalledWith(
+      expect.objectContaining({ postId: failing.id }),
+      expect.stringMatching(/hold/i),
+    );
+    warned.mockRestore();
+    const audit = await testDb().auditLog.findFirstOrThrow({
+      where: { action: AUDIT_ACTIONS.clientUpdate },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit.data).toMatchObject({ heldPosts: 2 });
   });
 });
 

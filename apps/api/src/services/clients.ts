@@ -197,14 +197,18 @@ export async function createClient(
  * Switching the client's own approval on holds what is already scheduled: every post of the client
  * with a job still waiting for its slot whose newest client answer doesn't approve what it shows
  * is taken off the schedule (publishing/client-hold.ts) and waits for the client. Returns how many.
+ *
+ * One small transaction per post, run after the switch itself has committed: a client with a month
+ * of scheduled posts would otherwise hold them all in one transaction long enough to hit Prisma's
+ * timeout, and then the requirement could not be switched on at all. A post that fails is logged
+ * and left as it is; it does not undo the switch or the posts already held, and the claim-time
+ * guard (publish-service `claim`) still stops it when its slot comes.
  */
 async function holdScheduledPosts(
-  tx: DbTransaction,
-  events: EventBatch,
+  deps: Pick<Deps, "prisma" | "realtime" | "clock" | "logger">,
   clientId: string,
-  now: Date,
 ): Promise<number> {
-  const posts = await tx.post.findMany({
+  const posts = await deps.prisma.post.findMany({
     where: { clientId, variants: { some: { publishJob: NOT_YET_OUT } } },
     select: { id: true },
     // A stable order, so two of these can't deadlock.
@@ -212,24 +216,41 @@ async function holdScheduledPosts(
   });
   let held = 0;
   for (const { id } of posts) {
-    await lockReopenableRounds(tx, id);
-    await lockPost(tx, id);
-    const waiting = await tx.publishJob.count({
-      where: { variant: { postId: id }, ...NOT_YET_OUT },
+    const events = new EventBatch();
+    try {
+      const wasHeld = await deps.prisma.$transaction(async (tx) => {
+        await lockReopenableRounds(tx, id);
+        await lockPost(tx, id);
+        const waiting = await tx.publishJob.count({
+          where: { variant: { postId: id }, ...NOT_YET_OUT },
+        });
+        if (waiting === 0 || !(await clientGateOf(tx, id)).owed) return false;
+        await holdForClientIn(tx, events, id, deps.clock.now(), "switch");
+        return true;
+      });
+      if (wasHeld) held += 1;
+    } catch (error) {
+      deps.logger.error(
+        { err: error, postId: id, clientId },
+        "could not hold a scheduled post for the client's approval; the publish guard still stops it",
+      );
+      continue;
+    }
+    await events.publish(deps).catch((error: unknown) => {
+      deps.logger.warn({ err: error, postId: id, clientId }, "could not announce a held post");
     });
-    if (waiting === 0 || !(await clientGateOf(tx, id)).owed) continue;
-    await holdForClientIn(tx, events, id, now, "switch");
-    held += 1;
   }
   return held;
 }
 
 /**
  * PATCH /clients/:id. Turning requireClientApproval on also holds the posts already scheduled that
- * the client hasn't approved; `heldPosts` in the response and the audit row says how many.
+ * the client hasn't approved; `heldPosts` in the response and the audit row says how many. The
+ * change and its audit row commit first, the holds follow one post at a time, and the audit row
+ * is then completed with the count.
  */
 export async function updateClient(
-  deps: Pick<Deps, "prisma" | "realtime" | "clock">,
+  deps: Pick<Deps, "prisma" | "realtime" | "clock" | "logger">,
   id: string,
   patch: UpdateClientRequest,
   actor: Actor,
@@ -240,29 +261,32 @@ export async function updateClient(
     ...(bannedWords && { bannedWords: normalizeBannedWords(bannedWords) }),
     ...(discovery !== undefined && { discovery: jsonOrDbNull(discovery) }),
   };
-  const events = new EventBatch();
+  const changed = Object.entries(patch)
+    .filter(([, value]) => value !== undefined)
+    .map(([field]) => field);
+  let saved: { client: ClientDto; auditId: string };
   try {
-    const client = await deps.prisma.$transaction(async (tx) => {
+    saved = await deps.prisma.$transaction(async (tx) => {
       await requireEditableClient(tx, id);
       const row = await updateUnarchived(tx, id, data);
-      const heldPosts =
-        patch.requireClientApproval === true
-          ? await holdScheduledPosts(tx, events, id, deps.clock.now())
-          : null;
-      await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(id), {
-        fields: Object.entries(patch)
-          .filter(([, value]) => value !== undefined)
-          .map(([field]) => field),
-        ...(heldPosts === null ? {} : { heldPosts }),
+      const audit = await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(id), {
+        fields: changed,
       });
-      return { ...toClientDto(row), ...(heldPosts === null ? {} : { heldPosts }) };
+      return { client: toClientDto(row), auditId: audit.id };
     });
-    await events.publish(deps);
-    return client;
   } catch (error) {
     if (patch.slug !== undefined && isPrismaError(error, "P2002")) throw slugTaken(patch.slug);
     throw error;
   }
+  if (patch.requireClientApproval !== true) return saved.client;
+
+  const heldPosts = await holdScheduledPosts(deps, id);
+  await deps.prisma.auditLog
+    .update({ where: { id: saved.auditId }, data: { data: { fields: changed, heldPosts } } })
+    .catch((error: unknown) => {
+      deps.logger.error({ err: error, clientId: id }, "could not add the held count to the audit");
+    });
+  return { ...saved.client, heldPosts };
 }
 
 export async function replaceApprovalChain(
