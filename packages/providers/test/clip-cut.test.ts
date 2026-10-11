@@ -464,6 +464,56 @@ describe("FfmpegClipCutter", () => {
     expect(await readdir(scratch)).toEqual([]);
   });
 
+  it("fails the clip with a clear error when the recording's download stalls or is too big, and never starts ffmpeg", async () => {
+    const remote = {
+      ...storage,
+      driver: "r2",
+      exists: () => Promise.resolve(true),
+      publicUrl: (key: string) => `https://assets.example/${key}`,
+    } as unknown as LocalStorage;
+    const stalled = (() =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array([1, 2, 3]));
+            },
+          }),
+        ),
+      )) as unknown as typeof globalThis.fetch;
+    const { spawn, calls } = fakeSpawn();
+    const cutter = (extra: object) =>
+      new FfmpegClipCutter({
+        ffmpegPath: "/opt/ffmpeg/bin/ffmpeg",
+        storage: remote,
+        spawn,
+        tmpDir: scratch,
+        ...extra,
+      });
+
+    const slow = await cutter({ fetch: stalled, copyTimeoutMs: 150 })
+      .cut(request())
+      .catch((failure: unknown) => failure);
+    expect(slow).toBeInstanceOf(VideoAssemblyError);
+    expect((slow as VideoAssemblyError).message).toMatch(
+      /The recording could not be read: .*took longer than 150 ms/,
+    );
+    expect((slow as VideoAssemblyError).retryable).toBe(true);
+
+    const big = await cutter({
+      fetch: (() => Promise.resolve(new Response(RECORDING))) as unknown as typeof fetch,
+      maxCopyBytes: 8,
+    })
+      .cut(request())
+      .catch((failure: unknown) => failure);
+    expect(big).toBeInstanceOf(VideoAssemblyError);
+    expect((big as VideoAssemblyError).message).toMatch(/larger than the 8 bytes limit/);
+    expect((big as VideoAssemblyError).retryable).toBe(false);
+
+    expect(calls).toEqual([]);
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
   it("does not download a recording for a range that cannot be cut", async () => {
     let fetched = 0;
     const { spawn, calls } = fakeSpawn();

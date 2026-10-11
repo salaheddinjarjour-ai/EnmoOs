@@ -107,7 +107,9 @@ async function withLocalCopy<T>(
   use: (filePath: string) => Promise<T>,
 ): Promise<T> {
   try {
-    return await storedFile(deps.storage, deps.fetch, key, use);
+    return await storedFile(deps.storage, deps.fetch, key, use, {
+      maxBytes: deps.config.UPLOAD_MAX_BYTES,
+    });
   } catch (error) {
     if (error instanceof StorageCopyError) {
       throw new TranscriptionError(error.message, { retryable: error.retryable });

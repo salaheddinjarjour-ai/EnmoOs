@@ -206,6 +206,10 @@ export interface FfmpegClipCutterOptions {
   tmpDir?: string;
   /** How long one ffmpeg run may take before it is killed. */
   timeoutMs?: number;
+  /** The largest recording copied to scratch: the upload size cap (UPLOAD_MAX_BYTES) in the app. */
+  maxCopyBytes?: number;
+  /** How long copying the recording to scratch may take before it is given up. */
+  copyTimeoutMs?: number;
 }
 
 export class FfmpegClipCutter implements ClipCutter {
@@ -284,7 +288,15 @@ export class FfmpegClipCutter implements ClipCutter {
         this.options.fetch ?? globalThis.fetch,
         sourceKey,
         use,
-        { dir: scratch },
+        {
+          dir: scratch,
+          ...(this.options.maxCopyBytes === undefined
+            ? {}
+            : { maxBytes: this.options.maxCopyBytes }),
+          ...(this.options.copyTimeoutMs === undefined
+            ? {}
+            : { timeoutMs: this.options.copyTimeoutMs }),
+        },
       );
     } catch (error) {
       if (error instanceof StorageCopyError) {
@@ -328,6 +340,8 @@ export function createClipCutter(
     spawn?: SpawnFunction;
     fetch?: typeof globalThis.fetch;
     tmpDir?: string;
+    /** The largest recording the cutter will copy to scratch (the upload size cap). */
+    maxRecordingBytes?: number;
   },
 ): ClipCutter {
   if (!config.ffmpegPath) return new NoClipCutter();
@@ -337,5 +351,6 @@ export function createClipCutter(
     spawn: deps.spawn ?? spawn,
     fetch: deps.fetch,
     tmpDir: deps.tmpDir,
+    ...(deps.maxRecordingBytes === undefined ? {} : { maxCopyBytes: deps.maxRecordingBytes }),
   });
 }

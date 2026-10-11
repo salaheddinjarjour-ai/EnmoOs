@@ -189,6 +189,78 @@ describe("withLocalCopy", () => {
     );
     expect(busy).toMatchObject({ status: 503, retryable: true });
   });
+
+  /** A download whose body sends a few bytes and then never ends or fails. */
+  const stalled = (() =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1, 2, 3]));
+          },
+        }),
+      ),
+    )) as unknown as typeof globalThis.fetch;
+
+  it("gives up on a download that never ends, saying how long it waited, and leaves no copy behind", async () => {
+    const copies = path.join(dir, "copies");
+    const started = Date.now();
+    const error = await withLocalCopy(
+      remote(),
+      stalled,
+      "clients/c1/uploads/u.mp4",
+      () => Promise.resolve(1),
+      { dir: copies, timeoutMs: 150 },
+    ).catch((failure: unknown) => failure);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(error).toBeInstanceOf(StorageCopyError);
+    expect(error).toMatchObject({ status: 504, retryable: true });
+    expect((error as Error).message).toMatch(/took longer than 150 ms/);
+    expect(await readdir(copies)).toEqual([]);
+  });
+
+  it("refuses a file bigger than the cap, whether the storage says so up front or only as it streams", async () => {
+    const key = "clients/c1/uploads/u.mp4";
+    const copies = path.join(dir, "copies");
+    const big = Buffer.alloc(100);
+    let used = 0;
+    const use = () => {
+      used += 1;
+      return Promise.resolve(1);
+    };
+    const declared = (() =>
+      Promise.resolve(
+        new Response(big, { headers: { "content-length": "100" } }),
+      )) as unknown as typeof globalThis.fetch;
+    const streamed = (() =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(big.subarray(0, 60));
+              controller.enqueue(big.subarray(60));
+              controller.close();
+            },
+          }),
+        ),
+      )) as unknown as typeof globalThis.fetch;
+    for (const fetchImpl of [declared, streamed]) {
+      const error = await withLocalCopy(remote(), fetchImpl, key, use, {
+        dir: copies,
+        maxBytes: 50,
+      }).catch((failure: unknown) => failure);
+      expect(error).toBeInstanceOf(StorageCopyError);
+      expect(error).toMatchObject({ status: 413, retryable: false });
+      expect((error as Error).message).toMatch(/larger than the 50 bytes limit/);
+      // Refused up front, nothing is written; refused mid-stream, the part written is removed.
+      expect(await readdir(copies).catch(() => [])).toEqual([]);
+    }
+    expect(used).toBe(0);
+
+    // A file at the cap is fine.
+    const exact = (() => Promise.resolve(new Response(big))) as unknown as typeof globalThis.fetch;
+    expect(await withLocalCopy(remote(), exact, key, use, { dir: copies, maxBytes: 100 })).toBe(1);
+  });
 });
 
 /* ─── a real ffmpeg, when there is one ───────────────────────────────────────────────────────── */
