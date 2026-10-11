@@ -28,8 +28,7 @@ import type { RouteModule } from "../types";
  * them) does not belong here: it is written to the local driver's private directory, which no URL
  * of this route can reach, and is served only by GET /v1/uploads/:id/file and /v1/clips/:id/file
  * to signed-in people. The one case left is footage made before the private space existed, which
- * is still in this directory: it is served "private, no-store", and its owner row is read through
- * the API all the same.
+ * is still in this directory and is served "private, no-store" until it is moved or removed.
  *
  * Nothing reaches the filesystem unless the URL spells a valid storage key byte for byte (see
  * keyOf), which rules out traversal, absolute paths, dotfiles (LocalStorage's temp files) and
