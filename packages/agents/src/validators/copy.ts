@@ -405,7 +405,8 @@ export function hookTargetIssues(
   const { post, revision } = input;
   const hook = copy.script?.hookTimestampSec;
   if ((post.targetHookSec === null && post.minHookSec === null) || hook === undefined) return [];
-  if (revision?.feedback.source === "HUMAN") return [];
+  // A teammate asked for this revision, or sent a client's comment on: a person's call, not QA's.
+  if (revision && revision.feedback.source !== "QA") return [];
   const previous = revision?.previous.script?.hookTimestampSec;
   if (previous !== undefined && !hookInTiming(previous, post)) return [];
   // A hook past the 3s limit already has its issue under script_timing.

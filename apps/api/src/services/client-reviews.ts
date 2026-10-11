@@ -460,11 +460,14 @@ export async function handleClientReview(
         "This post has no approval round open to send the changes to. Edit it yourself, or set the request aside.",
       );
     }
-    await decide(deps, user, round.id, {
-      decision: "REQUEST_CHANGES",
-      feedback: review.comment ?? "",
-      target: body.target,
-    });
+    // The client's words, not the teammate's: the agents fence them and bound what they change.
+    await decide(
+      deps,
+      user,
+      round.id,
+      { decision: "REQUEST_CHANGES", feedback: review.comment ?? "", target: body.target },
+      "CLIENT",
+    );
   }
 
   const now = deps.clock.now();

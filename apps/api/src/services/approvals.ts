@@ -202,7 +202,7 @@ async function scheduleApproved(deps: Deps, approved: readonly ApprovedPost[]): 
  * the chain on (the post is APPROVED after the last step). REQUEST_CHANGES stores the feedback
  * verbatim with its target, resolves the request as CHANGES_REQUESTED, moves the post to
  * CHANGES_REQUESTED with revision + 1 and appends the revision subgraph whose first task carries
- * AgentTask.feedback = {verbatim, source: HUMAN, decisionId}, queued once the decision commits.
+ * AgentTask.feedback = {verbatim, source: HUMAN (CLIENT for a client's comment sent on), decisionId}, queued once the decision commits.
  * FORBIDDEN when the chain says the user can't decide this step (REQUEST_CHANGES included: it
  * starts generation spend); CONFLICT when the request is no longer PENDING; NOT_FOUND when
  * missing.
@@ -212,6 +212,8 @@ export async function decide(
   user: ServiceUser,
   requestId: string,
   body: ApprovalDecisionRequest,
+  /** CLIENT when the words are a client's comment the user is sending on (client-reviews.ts). */
+  feedbackSource: "HUMAN" | "CLIENT" = "HUMAN",
 ): Promise<ApprovalRequestDto> {
   if (body.decision === "REQUEST_CHANGES" && (body.feedback === undefined || !body.target)) {
     throw badRequest("Requesting changes needs the feedback and a target (copy, visual or both)");
@@ -257,6 +259,7 @@ export async function decide(
       decisionId: decision.id,
       // Byte-for-byte: this string is what the agent will read.
       feedback: body.feedback ?? "",
+      source: feedbackSource,
       target: body.target ?? "COPY",
       enabledActions: deps.config.PIPELINE_ACTIONS,
     });

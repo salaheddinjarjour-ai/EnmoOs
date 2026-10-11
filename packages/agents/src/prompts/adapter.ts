@@ -8,7 +8,14 @@ import {
   type AdapterInput,
   type AdapterTarget,
 } from "@enmo/shared";
-import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
+import {
+  BANNED_WORDS_RULE,
+  CLIENT_FEEDBACK_RULE,
+  ENMO_PREAMBLE,
+  OUTPUT_RULES,
+  feedbackLines,
+  json,
+} from "./shared";
 
 /*
  * ADAPTER.adapt prompt. The Adapter never sees pixels: it plans each platform frame from the
@@ -19,7 +26,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const ADAPTER_PROMPT_VERSION = "adapter.adapt.v3";
+export const ADAPTER_PROMPT_VERSION = "adapter.adapt.v4";
 
 export const ADAPTER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -50,6 +57,8 @@ The request lists the post's masters (9:16 images or clips, 1080×1920), its cop
 
 ## Revisions
 When the request quotes feedback between <feedback> tags, it is verbatim from QA or the team. Apply every instruction in it literally and keep what it didn't ask to change; the previous plan, when given, is the one being revised.
+
+${CLIENT_FEEDBACK_RULE}
 
 ${BANNED_WORDS_RULE} This includes every overlay.
 
@@ -87,7 +96,7 @@ export function renderAdapterUserMessage(input: AdapterInput): string {
     "</copy>",
   ];
   if (feedback !== null) {
-    lines.push("", "The feedback, verbatim:", "<feedback>", feedback.verbatim, "</feedback>");
+    lines.push("", ...feedbackLines(feedback, "The feedback, verbatim:"));
   }
   if (previousVariants !== null) {
     lines.push("", "<previous_variants>", json(previousVariants), "</previous_variants>");

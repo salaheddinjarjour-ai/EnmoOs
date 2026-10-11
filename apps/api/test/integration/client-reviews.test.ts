@@ -794,6 +794,38 @@ describe("the team's side", () => {
       expect((await testDb().post.findUniqueOrThrow({ where: { id: posts[0]!.id } })).status).toBe(
         "CHANGES_REQUESTED",
       );
+
+      // The agents get the words as the client's, not as the team's: the revision tasks carry
+      // source CLIENT (inside the task's JSON), still byte for byte, tied to the decision.
+      const carried = (await testDb().agentTask.findMany({ where: { postId: posts[0]!.id } }))
+        .map((task) => task.feedback)
+        .filter((feedback) => feedback !== null);
+      expect(carried.length).toBeGreaterThan(0);
+      for (const feedback of carried) {
+        expect(feedback).toEqual({
+          verbatim: "The logo is too small.",
+          source: "CLIENT",
+          decisionId: decision.id,
+        });
+      }
+    });
+
+    it("keeps a teammate's own Request changes as team feedback", async () => {
+      const { requestIds, posts } = await answered();
+      const response = await send(
+        "POST",
+        `/v1/approvals/${requestIds[0]}/decision`,
+        team.cookies.manager,
+        { decision: "REQUEST_CHANGES", feedback: "Make the caption warmer.", target: "COPY" },
+      );
+      expect(response.statusCode, response.body).toBe(200);
+      const carried = (await testDb().agentTask.findMany({ where: { postId: posts[0]!.id } }))
+        .map((task) => task.feedback)
+        .filter((feedback) => feedback !== null);
+      expect(carried.length).toBeGreaterThan(0);
+      for (const feedback of carried) {
+        expect(feedback).toMatchObject({ verbatim: "Make the caption warmer.", source: "HUMAN" });
+      }
     });
 
     it("needs an open approval round and an approver to pass it on, and changes nothing otherwise", async () => {

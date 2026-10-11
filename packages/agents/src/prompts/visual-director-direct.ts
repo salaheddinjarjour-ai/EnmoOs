@@ -13,10 +13,17 @@ import {
   postShotSlots,
   slotLabel,
 } from "../validators/visual-director";
-import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
+import {
+  BANNED_WORDS_RULE,
+  CLIENT_FEEDBACK_RULE,
+  ENMO_PREAMBLE,
+  OUTPUT_RULES,
+  feedbackLines,
+  json,
+} from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = "visual-director.direct.v2";
+export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = "visual-director.direct.v3";
 
 export const VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -47,6 +54,7 @@ Plan the shots for the post described in the request and write one provider prom
 
 ## Revisions and regenerations
 - When the request quotes feedback between <feedback> tags, it is verbatim from the team (source HUMAN), from automated QA or from a Vault regenerate. Treat it as the brief for this pass: apply every instruction in it literally and keep what it didn't ask to change. HUMAN feedback outranks QA notes.
+- ${CLIENT_FEEDBACK_RULE}
 - When previous shots are given, they are the shot list being revised. Rewrite the prompts the feedback touches; never return them unchanged when there is feedback.
 - When the previous shots cover only some of the post's places, this is a regenerate of just those shots: return exactly those shots, same shotId, sceneIndex and slideIndex, and nothing else.
 
@@ -95,7 +103,7 @@ export function renderVisualDirectUserMessage(input: VisualDirectInput): string 
     "</copy>",
   ];
   if (feedback !== null) {
-    lines.push("", "The feedback, verbatim:", "<feedback>", feedback.verbatim, "</feedback>");
+    lines.push("", ...feedbackLines(feedback, "The feedback, verbatim:"));
   }
   if (previousShots !== null) {
     lines.push("", "<previous_shots>", json(previousShots), "</previous_shots>");

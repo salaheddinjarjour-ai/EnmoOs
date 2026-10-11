@@ -355,13 +355,18 @@ export interface HumanChangeRequest {
   decisionId: string;
   /** Verbatim, exactly as the reviewer typed it. */
   feedback: string;
+  /**
+   * Whose words these are: the teammate's own (the default), or a client's comment the teammate
+   * sent on, which the agents treat as outside text (prompts/shared.ts CLIENT_FEEDBACK_RULE).
+   */
+  source?: "HUMAN" | "CLIENT";
   target: FeedbackTarget;
   enabledActions: readonly PipelineAction[];
 }
 
 /**
  * REQUEST_CHANGES on a round: the post moves to CHANGES_REQUESTED with revision + 1 and a revision
- * chain is appended whose first task carries {verbatim, source: HUMAN, decisionId}.
+ * chain is appended whose first task carries {verbatim, source: HUMAN or CLIENT, decisionId}.
  */
 export async function routeHumanFeedback(
   tx: DbTransaction,
@@ -379,7 +384,11 @@ export async function routeHumanFeedback(
     post,
     revision: post.revision,
     target: change.target,
-    feedback: { verbatim: change.feedback, source: "HUMAN", decisionId: change.decisionId },
+    feedback: {
+      verbatim: change.feedback,
+      source: change.source ?? "HUMAN",
+      decisionId: change.decisionId,
+    },
     enabledActions: change.enabledActions,
   });
   return { post, graphId, tasks };
