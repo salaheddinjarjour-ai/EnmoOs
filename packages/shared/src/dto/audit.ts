@@ -39,6 +39,10 @@ export const AUDIT_ACTIONS = {
   contractDecline: "contract.decline",
   contractVoid: "contract.void",
   mediaPlanApprove: "media_plan.approve",
+  /** A new version of a campaign's media plan was asked for. */
+  mediaPlanRequest: "media_plan.request",
+  /** A manager sent a plan back with feedback; the next version answers it. */
+  mediaPlanRevise: "media_plan.revise",
   clientSkillWrite: "client_skill.write",
   brandKitApply: "brand_kit.apply",
   /** A save of the client's per-service ids (Client.connections). */

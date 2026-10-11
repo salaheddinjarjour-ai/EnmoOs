@@ -9,6 +9,7 @@ import {
   ManagerPlanInput,
   ManagerProfileInput,
   ManagerQaInput,
+  MediaPlanInput,
   PublisherInput,
   ReportInput,
   StrategistInput,
@@ -36,6 +37,7 @@ import { mockPlan } from "./plan";
 import { mockProfile, profileSubject } from "./profile";
 import { mockPublisherSchedule, publisherSubject } from "./publisher";
 import { mockQa, mockWeakQa } from "./qa";
+import { mediaPlanSubject, mockMediaPlan, narrateMediaPlan } from "./media-buyer";
 import { mockReport, narrateReport } from "./report";
 import { hashOf } from "./seed";
 import { mockStrategy, strategistSubject } from "./strategist";
@@ -204,6 +206,11 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: (input) => [input.client.id, input.periodStart, input.periodEnd],
     build: mockReport,
     narrate: narrateReport,
+  }),
+  "MEDIA_BUYER.plan": fixture(MediaPlanInput, {
+    subject: mediaPlanSubject,
+    build: mockMediaPlan,
+    narrate: narrateMediaPlan,
   }),
 };
 

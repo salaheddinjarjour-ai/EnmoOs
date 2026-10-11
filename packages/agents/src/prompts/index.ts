@@ -59,4 +59,9 @@ export {
   REPORT_SYSTEM_PROMPT,
   renderReportUserMessage,
 } from "./analyst-report";
+export {
+  MEDIA_BUYER_PROMPT_VERSION,
+  MEDIA_BUYER_SYSTEM_PROMPT,
+  renderMediaBuyerUserMessage,
+} from "./media-buyer";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";

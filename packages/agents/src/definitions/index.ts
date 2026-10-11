@@ -15,6 +15,8 @@ import type {
   ManagerProfileOutput,
   ManagerQaInput,
   ManagerQaOutput,
+  MediaPlanInput,
+  MediaPlanOutput,
   PublisherInput,
   PublisherOutput,
   ReportInput,
@@ -32,6 +34,7 @@ import { analystWeekly } from "./analyst";
 import { visualDirectorClips } from "./clips";
 import { analystReport } from "./analyst-report";
 import { copywriterWrite } from "./copywriter";
+import { mediaBuyerPlan } from "./media-buyer";
 import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
@@ -50,6 +53,7 @@ export {
   managerProfile,
   managerQa,
 } from "./manager";
+export { mediaBuyerPlan } from "./media-buyer";
 export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
@@ -69,6 +73,7 @@ export interface AgentDefinitions {
   "ANALYST.weekly": AgentDefinition<AnalystInput, AnalystOutput>;
   "VISUAL_DIRECTOR.clips": AgentDefinition<ClipsPickInput, ClipsPickOutput>;
   "ANALYST.report": AgentDefinition<ReportInput, ReportOutput>;
+  "MEDIA_BUYER.plan": AgentDefinition<MediaPlanInput, MediaPlanOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -89,6 +94,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "ANALYST.weekly": analystWeekly,
   "VISUAL_DIRECTOR.clips": visualDirectorClips,
   "ANALYST.report": analystReport,
+  "MEDIA_BUYER.plan": mediaBuyerPlan,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */
