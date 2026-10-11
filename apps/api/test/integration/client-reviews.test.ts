@@ -1065,6 +1065,19 @@ describe("the client-approval gate holds at every step", () => {
     expect((await alertsAbout(post.id)).map((alert) => alert.message).join("\n")).toMatch(
       /hasn't approved/i,
     );
+
+    // Their approval puts it back on the calendar.
+    await obliterateQueues(t.deps);
+    await clientAnswers(fixture.token, post, "APPROVED");
+    expect((await scheduleJobs()).map((queued) => queued.data)).toEqual([
+      { postId: post.id, round: 1 },
+    ]);
+    expect(await schedulePost(t.deps, { postId: post.id, round: 1 })).toMatchObject({
+      status: "done",
+      scheduled: 2,
+    });
+    expect(await statusOf(post.id)).toBe("SCHEDULED");
+    expect((await jobsOf(post.id)).map((each) => each.status)).toEqual(["SCHEDULED", "SCHEDULED"]);
   });
 
   it("takes a scheduled post off the schedule when the client asks for changes, and lets the team send them on", async () => {
