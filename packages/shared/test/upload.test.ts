@@ -3,9 +3,11 @@ import {
   TranscribeUploadBody,
   TranscriptSegment,
   UPLOAD_LIMITS,
+  UploadFileQuery,
   UploadListQuery,
   UploadTusMetadata,
   refuseUpload,
+  uploadFilePath,
   uploadMimeEssence,
 } from "../src";
 
@@ -65,5 +67,26 @@ describe("upload DTOs", () => {
     expect(TranscribeUploadBody.parse({}).language).toBeNull();
     expect(TranscribeUploadBody.parse({ language: "ar" }).language).toBe("ar");
     expect(TranscribeUploadBody.safeParse({ language: "Arabic" }).success).toBe(false);
+  });
+});
+
+describe("an upload's file", () => {
+  it("is addressed by an API path, never a storage link", () => {
+    expect(uploadFilePath("cmupload0000000000000000a")).toBe(
+      "/v1/uploads/cmupload0000000000000000a/file",
+    );
+    // An id is one path segment, whatever it contains.
+    expect(uploadFilePath("a/b?c")).toBe("/v1/uploads/a%2Fb%3Fc/file");
+  });
+
+  it("takes the screen's client and ?download=1", () => {
+    expect(UploadFileQuery.parse({})).toEqual({ download: false });
+    expect(UploadFileQuery.parse({ download: "1", clientId: "c1" })).toEqual({
+      download: true,
+      clientId: "c1",
+    });
+    expect(UploadFileQuery.parse({ download: "true" }).download).toBe(true);
+    expect(UploadFileQuery.parse({ download: "0" }).download).toBe(false);
+    expect(UploadFileQuery.safeParse({ download: "maybe" }).success).toBe(false);
   });
 });

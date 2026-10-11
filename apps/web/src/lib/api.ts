@@ -33,6 +33,24 @@ export function apiUrl(pathname: string, base: string = API_URL): URL {
   return new URL(`${base}${pathname}`, origin);
 }
 
+/**
+ * Where the browser loads a file the API serves (a video, an audio player, a download link): an API
+ * path such as UploadDto.url, resolved against the API's address. Private files have no storage
+ * link; this is their only address, and the session cookie goes with the request. `download` asks
+ * the API to send it as an attachment. Null stays null, and so does anything that is not an API
+ * path.
+ */
+export function mediaUrl(
+  path: string | null,
+  options: { download?: boolean } = {},
+  base: string = API_URL,
+): string | null {
+  if (path === null || !path.startsWith("/v1/")) return null;
+  const url = apiUrl(path, base);
+  if (options.download) url.searchParams.set("download", "1");
+  return url.toString();
+}
+
 export class ApiError extends Error {
   override readonly name = "ApiError";
 

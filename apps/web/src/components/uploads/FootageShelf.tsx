@@ -18,7 +18,7 @@ import {
   useUpdateUploadNote,
   useUploads,
 } from "@/hooks/useUploads";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, mediaUrl } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { TranscriptView } from "./TranscriptView";
 import {
@@ -286,9 +286,9 @@ function UploadItem({
 
       {upload.status === "READY" ? (
         <div className="flex flex-wrap items-center gap-1">
-          {upload.url ? (
+          {mediaUrl(upload.url) ? (
             <a
-              href={upload.url}
+              href={mediaUrl(upload.url) ?? undefined}
               target="_blank"
               rel="noreferrer"
               className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-steel transition duration-200 hover:bg-paper/[0.05] hover:text-paper"

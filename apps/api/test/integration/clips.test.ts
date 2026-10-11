@@ -544,7 +544,7 @@ describe("changing a clip", () => {
       (
         await patch(clip.id, { startMs: clip.startMs, endMs: clip.endMs, title: "Renamed" })
       ).json<ClipCandidateDto>(),
-    ).toMatchObject({ status: "READY", url: "http://files.test/x.mp4" });
+    ).toMatchObject({ status: "READY", url: `/v1/clips/${clip.id}/file` });
     expect(await t.deps.storage.statObject("private", key)).not.toBeNull();
 
     const trimmed = await patch(clip.id, { startMs: clip.startMs + WORD_MS, endMs: clip.endMs });

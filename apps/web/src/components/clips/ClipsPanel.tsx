@@ -7,7 +7,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { useClips, useFindClips, useRenderClips } from "@/hooks/useClips";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, mediaUrl } from "@/lib/api";
 import { ClipCard } from "./ClipCard";
 import { keptCount, pickLine } from "./clip-model";
 
@@ -103,7 +103,7 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
             <ClipCard
               key={`${clip.id}-${clip.startMs}-${clip.endMs}-${clip.status}`}
               clip={clip}
-              sourceUrl={upload.url}
+              sourceUrl={mediaUrl(upload.url)}
               durationMs={durationMs}
               canManage={canManage}
             />

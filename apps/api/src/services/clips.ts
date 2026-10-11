@@ -4,6 +4,8 @@ import {
   CLIP_LIMITS,
   TranscriptSegment,
   checkClipEdit,
+  clipFilePath,
+  clipPosterPath,
   rangesOverlap,
   transcriptSentences,
   type ClipCandidateDto,
@@ -43,6 +45,9 @@ const UPLOAD_SELECT = {
 type UploadRow = Prisma.UploadGetPayload<{ select: typeof UPLOAD_SELECT }>;
 
 export function toClipDto(row: ClipCandidate): ClipCandidateDto {
+  // A rendered clip is private footage: its only addresses are the API paths that serve it (and its
+  // poster) to a signed-in person, never a storage link.
+  const rendered = row.status === "READY" && row.storageKey !== null;
   return {
     id: row.id,
     uploadId: row.uploadId,
@@ -55,8 +60,8 @@ export function toClipDto(row: ClipCandidate): ClipCandidateDto {
     reason: row.reason,
     score: row.score,
     status: row.status,
-    url: row.url,
-    posterUrl: row.posterUrl,
+    url: rendered ? clipFilePath(row.id) : null,
+    posterUrl: rendered ? clipPosterPath(row.id) : null,
     durationSec: row.durationSec,
     bytes: row.bytes,
     error: row.error,

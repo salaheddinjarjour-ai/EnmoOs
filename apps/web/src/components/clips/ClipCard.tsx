@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { useEditClip, useMoveClip } from "@/hooks/useClips";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, mediaUrl } from "@/lib/api";
+import { MediaPlayer } from "@/components/uploads/MediaPlayer";
 import {
   clipActions,
   clipBadge,
@@ -33,7 +34,7 @@ export function ClipCard({
   canManage,
 }: {
   clip: ClipCandidateDto;
-  /** The recording the clip is cut from (UploadDto.url). */
+  /** The recording the clip is cut from: its address in the browser (mediaUrl of UploadDto.url). */
   sourceUrl: string | null;
   durationMs: number | null;
   canManage: boolean;
@@ -46,6 +47,7 @@ export function ClipCard({
   const [start, setStart] = useState(formatClipTime(clip.startMs));
   const [end, setEnd] = useState(formatClipTime(clip.endMs));
 
+  const clipSrc = mediaUrl(clip.url);
   const badge = clipBadge(clip.status);
   const actions = clipActions(clip.status);
   const startMs = parseClipTime(start);
@@ -107,18 +109,20 @@ export function ClipCard({
         </p>
       ) : null}
 
-      {clip.status === "READY" && clip.url ? (
+      {clip.status === "READY" && clipSrc ? (
         <div className="flex flex-wrap items-end gap-3">
-          <video
-            controls
-            preload="none"
-            poster={clip.posterUrl ?? undefined}
-            src={clip.url}
+          <MediaPlayer
+            kind="video"
+            noun="clip"
+            src={clipSrc}
+            poster={mediaUrl(clip.posterUrl)}
             className="aspect-[9/16] max-h-80 rounded-lg bg-black"
           />
           <a
-            href={clip.url}
+            href={mediaUrl(clip.url, { download: true }) ?? clipSrc}
             download
+            target="_blank"
+            rel="noreferrer"
             className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-steel transition duration-200 hover:bg-paper/[0.05] hover:text-paper"
           >
             Download
@@ -128,13 +132,15 @@ export function ClipCard({
 
       {sourceUrl && clip.status !== "DISMISSED" ? (
         previewing ? (
-          <video
-            ref={video}
-            controls
+          <MediaPlayer
+            kind="video"
+            noun="recording"
             autoPlay
+            videoRef={video}
             src={previewSrc(sourceUrl, clip.startMs, clip.endMs)}
             onTimeUpdate={holdRange}
             className="max-h-72 w-full rounded-lg bg-black"
+            wrapperClassName="w-full"
           />
         ) : null
       ) : null}

@@ -1,10 +1,12 @@
+import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pipeline, Transform } from "node:stream";
+import { promisify } from "node:util";
 import type { Client, ClipCandidate, Upload } from "@enmo/db";
 import {
   uploadStorageKey,
@@ -379,6 +381,81 @@ describe("a private file has no public way in", () => {
   });
 });
 
+/* ── no storage link leaves the API ── */
+
+describe("the JSON of the upload and clip routes", () => {
+  it("carries the API paths of the files and never a storage link or key", async () => {
+    const upload = await seedUpload();
+    // An older row in the public space, with the public URL it was stored under.
+    const older = await seedUpload({ space: "public" });
+    const olderUrl = t.deps.storage.publicUrl(older.storageKey!);
+    await testDb().upload.update({ where: { id: older.id }, data: { url: olderUrl } });
+    const clip = await seedClip(upload);
+    const posterKey = videoPosterKey(clip.storageKey!);
+    await testDb().clipCandidate.update({
+      where: { id: clip.id },
+      data: {
+        url: t.deps.storage.publicUrl(clip.storageKey!),
+        posterUrl: t.deps.storage.publicUrl(posterKey),
+      },
+    });
+    const unfinished = await seedUpload({ status: "UPLOADING" });
+    const waiting = await seedClip(upload, { status: "RENDERING", rank: 2 });
+
+    const bodies = [
+      (await get(`/v1/uploads?clientId=${client.id}&includeArchived=true`)).body,
+      (await get(`/v1/uploads/${upload.id}`)).body,
+      (await get(`/v1/uploads/${older.id}`)).body,
+      (await get(`/v1/uploads/${unfinished.id}`)).body,
+      (await send("PATCH", `/v1/uploads/${upload.id}`, team.cookies.editor, { note: "keep this" }))
+        .body,
+      (await send("POST", `/v1/uploads/${older.id}/archive`, team.cookies.editor)).body,
+      (await get(`/v1/clips?uploadId=${upload.id}`)).body,
+    ];
+    for (const body of bodies) {
+      expect(() => JSON.parse(body) as unknown).not.toThrow();
+      for (const secret of [
+        upload.storageKey!,
+        older.storageKey!,
+        clip.storageKey!,
+        posterKey,
+        olderUrl,
+        t.deps.config.PUBLIC_ASSET_BASE_URL,
+        "/files/",
+        ".private",
+        `clients/${client.id}/uploads`,
+        `clients/${client.id}/clips`,
+        "assets.enmo.marketing",
+      ]) {
+        expect(body, secret).not.toContain(secret);
+      }
+    }
+
+    const detail = JSON.parse(bodies[1]!) as { url: string | null; posterUrl: string | null };
+    expect(detail).toMatchObject({ url: `/v1/uploads/${upload.id}/file`, posterUrl: null });
+    expect(JSON.parse(bodies[2]!)).toMatchObject({ url: `/v1/uploads/${older.id}/file` });
+    // Nothing to read before the upload is stored.
+    expect(JSON.parse(bodies[3]!)).toMatchObject({ url: null, posterUrl: null });
+    const clips = (
+      JSON.parse(bodies[6]!) as {
+        items: { id: string; url: string | null; posterUrl: string | null }[];
+      }
+    ).items;
+    expect(clips.find((item) => item.id === clip.id)).toMatchObject({
+      url: `/v1/clips/${clip.id}/file`,
+      posterUrl: `/v1/clips/${clip.id}/poster`,
+    });
+    // A clip that is still being cut has no file to point at.
+    expect(clips.find((item) => item.id === waiting.id)).toMatchObject({
+      url: null,
+      posterUrl: null,
+    });
+    // And each path really serves the file, for a signed-in person.
+    expect((await get(detail.url!)).statusCode).toBe(200);
+    expect((await get(`/v1/clips/${clip.id}/poster`)).statusCode).toBe(200);
+  });
+});
+
 /* ── streaming ── */
 
 /** Wraps what Storage opens, to see how the bytes travel: in how many pieces, and whether closed. */
@@ -485,4 +562,82 @@ describe("how the bytes travel", () => {
       spy.mockRestore();
     }
   });
+});
+
+/* ── a real player seeking ── */
+
+const FFMPEG_PATH = process.env.FFMPEG_PATH?.trim() || null;
+
+describe("seeking in a real video", () => {
+  it.skipIf(!FFMPEG_PATH)(
+    FFMPEG_PATH
+      ? `lets a player jump into the middle of the file over ranged requests (${FFMPEG_PATH})`
+      : "lets a player seek (skipped: FFMPEG_PATH is not set, so no player to run)",
+    async () => {
+      const ffmpeg = FFMPEG_PATH!;
+      const run = promisify(execFile);
+      // Eight seconds of picture and tone; the MP4's index sits at the end, so a player has to
+      // ask for bytes from the middle and the end of the file, as a browser's video element does.
+      const source = path.join(sandbox, "seek-source.mp4");
+      await run(ffmpeg, [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=320x240:rate=25:duration=8",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=8",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-shortest",
+        source,
+      ]);
+      const upload = await seedUpload({ body: await readFile(source) });
+      const base = await (origin ??= listen());
+      const asked: Array<{ start: number; end: number } | undefined> = [];
+      const storage: Storage = t.deps.storage;
+      const original = storage.openObject.bind(storage);
+      const spy = vi.spyOn(storage, "openObject").mockImplementation((space, key, range) => {
+        asked.push(range);
+        return original(space, key, range);
+      });
+      try {
+        // Start at 5 s and decode one second, the way a clip preview starts at its range.
+        const done = await run(ffmpeg, [
+          "-hide_banner",
+          "-v",
+          "warning",
+          "-stats",
+          "-headers",
+          `Cookie: ${team.cookies.editor}\r\n`,
+          "-ss",
+          "5",
+          "-t",
+          "1",
+          "-i",
+          `${base}/v1/uploads/${upload.id}/file`,
+          "-f",
+          "null",
+          "-",
+        ]);
+        const counts = [...done.stderr.matchAll(/frame=\s*(\d+)/g)].map((m) => Number(m[1]));
+        expect(Math.max(0, ...counts), done.stderr).toBeGreaterThanOrEqual(20);
+        expect(done.stderr).not.toMatch(/error|403|404|416/i);
+        // It asked for the middle of the file, not for all of it from the start.
+        expect(asked.some((range) => range !== undefined && range.start > 0)).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+    },
+    60_000,
+  );
 });

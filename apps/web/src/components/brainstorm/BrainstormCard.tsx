@@ -15,10 +15,11 @@ import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { RelativeTime } from "@/components/ui/time";
+import { MediaPlayer } from "@/components/uploads/MediaPlayer";
 import { formatClock, uploadStatus } from "@/components/uploads/upload-model";
 import { useUpdateBrainstormItem } from "@/hooks/useBrainstorm";
 import { useUpload } from "@/hooks/useUploads";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, mediaUrl } from "@/lib/api";
 import { BrainstormComments } from "./BrainstormComments";
 import {
   itemHeading,
@@ -248,8 +249,8 @@ function VoiceBody({ item }: { item: BrainstormItemDto }) {
   if (!data) return <p className="text-xs text-steel">Loading the recording…</p>;
   return (
     <div className="flex flex-col gap-2">
-      {data.status === "READY" && data.url ? (
-        <audio controls preload="none" src={data.url} className="w-full" />
+      {data.status === "READY" && mediaUrl(data.url) ? (
+        <MediaPlayer kind="audio" noun="recording" src={mediaUrl(data.url) ?? ""} />
       ) : (
         <p className="text-xs text-steel">{uploadStatus(data).label}</p>
       )}

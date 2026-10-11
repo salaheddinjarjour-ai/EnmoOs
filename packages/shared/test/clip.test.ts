@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   CLIP_LIMITS,
+  ClipFileQuery,
   checkClipEdit,
   checkSentenceRange,
   cleanCaptionText,
   clipCaptionWords,
+  clipFilePath,
+  clipPosterPath,
   resolveClipPicks,
   snapToWords,
   transcriptSentences,
@@ -348,5 +351,26 @@ describe("editing a clip's range", () => {
         taken,
       ),
     ).toMatchObject({ code: "OVERLAP" });
+  });
+});
+
+describe("a clip's file", () => {
+  it("and its poster are addressed by API paths, never a storage link", () => {
+    expect(clipFilePath("cmclip000000000000000000a")).toBe(
+      "/v1/clips/cmclip000000000000000000a/file",
+    );
+    expect(clipPosterPath("cmclip000000000000000000a")).toBe(
+      "/v1/clips/cmclip000000000000000000a/poster",
+    );
+    expect(clipFilePath("a/b")).toBe("/v1/clips/a%2Fb/file");
+  });
+
+  it("takes the screen's client and ?download=1", () => {
+    expect(ClipFileQuery.parse({})).toEqual({ download: false });
+    expect(ClipFileQuery.parse({ download: "1", clientId: "c1" })).toEqual({
+      download: true,
+      clientId: "c1",
+    });
+    expect(ClipFileQuery.safeParse({ download: "perhaps" }).success).toBe(false);
   });
 });
