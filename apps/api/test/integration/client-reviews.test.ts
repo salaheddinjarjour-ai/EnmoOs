@@ -816,6 +816,38 @@ describe("the team's side", () => {
       }
     });
 
+    it("refuses to send on a comment about a version the post no longer shows", async () => {
+      const fixture = await answered();
+      const [first] = fixture.posts;
+      const [request] = await listReviews("?unhandled=true");
+      expect(request!.outOfDate).toBe(false);
+      // A teammate changes the post (a new picture) after the client wrote.
+      await createAsset({
+        client: fixture.client,
+        campaignId: fixture.campaignId,
+        postId: first!.id,
+      });
+      expect((await listReviews("?unhandled=true"))[0]!.outOfDate).toBe(true);
+
+      const response = await handle(request!.id, { action: "REQUEST_CHANGES", target: "COPY" });
+      expect(response.statusCode, response.body).toBe(409);
+      expect(response.json<{ error: { message: string } }>().error.message).toMatch(
+        /changed since the client wrote this/i,
+      );
+      // Nothing happened: the request is still open, the round and the post as they were.
+      expect((await listReviews("?unhandled=true")).map((review) => review.id)).toEqual([
+        request!.id,
+      ]);
+      expect(
+        await testDb().approvalDecision.count({ where: { request: { postId: first!.id } } }),
+      ).toBe(0);
+      expect(
+        (await testDb().approvalRequest.findFirstOrThrow({ where: { postId: first!.id } })).status,
+      ).toBe("PENDING");
+      // Setting it aside is still allowed.
+      expect((await handle(request!.id, { action: "SET_ASIDE" })).statusCode).toBe(200);
+    });
+
     it("keeps a teammate's own Request changes as team feedback", async () => {
       const { requestIds, posts } = await answered();
       const response = await send(

@@ -441,6 +441,7 @@ export async function handleClientReview(
     select: {
       decision: true,
       comment: true,
+      contentHash: true,
       handledAt: true,
       postId: true,
       link: { select: { clientId: true, campaignId: true } },
@@ -453,6 +454,17 @@ export async function handleClientReview(
   if (review.handledAt) throw conflict("This request was already handled");
 
   if (body.action === "REQUEST_CHANGES") {
+    // The comment is about the version the client saw. If the post has changed since, applying it
+    // to the new version would be a wasted revision: say so, and let the team set it aside.
+    const current = await deps.prisma.post.findUnique({
+      where: { id: review.postId },
+      include: POST_INCLUDE,
+    });
+    if (!current || review.contentHash !== reviewVersion(postViewOf(current))) {
+      throw conflict(
+        "The post has changed since the client wrote this, so their comment was about an earlier version and was not sent on. Set it aside, or ask the client again.",
+      );
+    }
     const round = await deps.prisma.approvalRequest.findFirst({
       where: { postId: review.postId, status: "PENDING" },
       orderBy: { round: "desc" },
