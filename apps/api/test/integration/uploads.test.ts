@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -610,13 +610,15 @@ describe("an interrupted upload", () => {
     expect(row).toMatchObject({
       status: "READY",
       bytes: BigInt(content.length),
-      // 128 random bits in the key: the URL is the only thing keeping the footage private.
+      // 128 random bits in the key: what protects the file if the storage has no private space.
       storageKey: expect.stringMatching(
         new RegExp(`^clients/${client.id}/uploads/${id}-[0-9a-f]{32}\\.mp4$`),
       ) as string,
     });
-    expect(row.url).toBe(`${t.deps.config.PUBLIC_ASSET_BASE_URL}/${row.storageKey}`);
-    const stored = await readFile(path.join(t.storageDir, row.storageKey!));
+    // Footage is private: kept where /files cannot reach, with no public URL at all.
+    expect(row.url).toBeNull();
+    await expect(readFile(path.join(t.storageDir, row.storageKey!))).rejects.toThrow(/ENOENT/);
+    const stored = await readFile(path.join(t.storageDir, ".private", row.storageKey!));
     expect(createHash("sha256").update(stored).digest("hex")).toBe(
       createHash("sha256").update(content).digest("hex"),
     );
@@ -744,7 +746,7 @@ describe("the stored file of an upload that did not become READY", () => {
     const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
     expect(row).toMatchObject({ status: "FAILED", storageKey: null, url: null });
     expect(slow.keys).toHaveLength(1);
-    expect(await inner.exists(slow.keys[0]!)).toBe(false);
+    expect(await inner.statObject("private", slow.keys[0]!)).toBeNull();
   });
 
   it("is removed when the upload was swept as abandoned while the file was still moving", async () => {
@@ -761,7 +763,7 @@ describe("the stored file of an upload that did not become READY", () => {
     }
     const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
     expect(row).toMatchObject({ status: "FAILED", storageKey: null });
-    expect(await inner.exists(slow.keys[0]!)).toBe(false);
+    expect(await inner.statObject("private", slow.keys[0]!)).toBeNull();
   });
 
   it("is removed when storing fails after the file was written", async () => {
@@ -776,7 +778,7 @@ describe("the stored file of an upload that did not become READY", () => {
     const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
     expect(row).toMatchObject({ status: "FAILED", storageKey: null, url: null });
     expect(slow.keys).toHaveLength(1);
-    expect(await inner.exists(slow.keys[0]!)).toBe(false);
+    expect(await inner.statObject("private", slow.keys[0]!)).toBeNull();
   });
 
   it("is removed with the row when a cancelled or abandoned upload still points at one", async () => {
@@ -784,8 +786,12 @@ describe("the stored file of an upload that did not become READY", () => {
     const keyOf = (n: number) =>
       `clients/${client.id}/uploads/old${n}-0123456789abcdef0123456789abcdef.mp4`;
     const ids: string[] = [];
+    const staged = path.join(t.storageDir, "staged-footage.bin");
+    await writeFile(staged, "footage");
     for (const n of [1, 2]) {
-      await t.deps.storage.put(keyOf(n), Buffer.from("footage"), "video/mp4");
+      // The first is in the private space; the second is an older one, in the public space.
+      if (n === 1) await t.deps.storage.putPrivateFile(keyOf(n), staged, "video/mp4");
+      else await t.deps.storage.put(keyOf(n), Buffer.from("footage"), "video/mp4");
       const row = await testDb().upload.create({
         data: {
           clientId: client.id,
@@ -793,15 +799,16 @@ describe("the stored file of an upload that did not become READY", () => {
           fileName: "a.mp4",
           mimeType: "video/mp4",
           storageKey: keyOf(n),
-          url: t.deps.storage.publicUrl(keyOf(n)),
+          url: n === 1 ? null : t.deps.storage.publicUrl(keyOf(n)),
           createdById: userId,
         },
       });
       ids.push(row.id);
     }
+    expect(await t.deps.storage.statObject("private", keyOf(1))).not.toBeNull();
 
     await cancelTusUpload(t.deps, ids[0]!);
-    expect(await t.deps.storage.exists(keyOf(1))).toBe(false);
+    expect(await t.deps.storage.statObject("private", keyOf(1))).toBeNull();
     expect(await failAbandonedUploads(t.deps, new Date(Date.now() + 60_000))).toBe(1);
     expect(await t.deps.storage.exists(keyOf(2))).toBe(false);
     for (const id of ids) {
@@ -822,7 +829,8 @@ describe("the stored file of an upload that did not become READY", () => {
     }
     const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
     expect(row.status).toBe("READY");
-    expect(await inner.exists(row.storageKey!)).toBe(true);
+    expect(await inner.statObject("private", row.storageKey!)).not.toBeNull();
+    expect(await inner.exists(row.storageKey!)).toBe(false);
   });
 
   it("is moved once, however many times the last byte is acknowledged", async () => {
@@ -843,7 +851,7 @@ describe("the stored file of an upload that did not become READY", () => {
     expect(slow.keys).toHaveLength(1);
     const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
     expect(row).toMatchObject({ status: "READY", storageKey: slow.keys[0], error: null });
-    expect(await inner.exists(row.storageKey!)).toBe(true);
+    expect(await inner.statObject("private", row.storageKey!)).not.toBeNull();
   });
 
   it("is not turned into a failed upload when its transcript cannot be queued afterwards", async () => {
@@ -860,7 +868,7 @@ describe("the stored file of an upload that did not become READY", () => {
       expect(queue).toHaveBeenCalledTimes(1);
       const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
       expect(row).toMatchObject({ status: "READY", error: null });
-      expect(await t.deps.storage.exists(row.storageKey!)).toBe(true);
+      expect(await t.deps.storage.statObject("private", row.storageKey!)).not.toBeNull();
       // The transcript says so, instead of waiting for ever (which would also refuse "again").
       const transcript = await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } });
       expect(transcript).toMatchObject({ status: "FAILED" });
@@ -951,7 +959,7 @@ describe("streaming", () => {
       clearInterval(timer);
 
       expect(row.status).toBe("READY");
-      expect((await stat(path.join(t.storageDir, row.storageKey!))).size).toBe(total);
+      expect((await stat(path.join(t.storageDir, ".private", row.storageKey!))).size).toBe(total);
       // Held in memory it would be 200 MB; streamed, a few chunks.
       expect(peak).toBeLessThan(60 * MB);
     } finally {
@@ -1191,6 +1199,93 @@ describe("upload.transcribe", () => {
     expect(await uploadTranscribeProcessor(job("no-such-upload"), t.deps)).toEqual({
       skipped: "not stored yet",
     });
+  });
+
+  it("reads the recording from the private space, in place on local disk", async () => {
+    const id = await storedVoiceNote();
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    const seen: { filePath: string; content: string }[] = [];
+    const reading: TranscriptionProvider = {
+      name: "mock",
+      transcribe: async (request) => {
+        seen.push({
+          filePath: request.filePath,
+          content: (await readFile(request.filePath)).toString(),
+        });
+        return new MockTranscription().transcribe(request);
+      },
+    };
+    await uploadTranscribeProcessor(job(id), withProvider(reading));
+    expect(seen).toEqual([
+      { filePath: path.join(t.storageDir, ".private", row.storageKey!), content: "aaaa" },
+    ]);
+  });
+
+  it("reads it through Storage into scratch when the storage is not on this disk, and never by URL", async () => {
+    const id = await storedVoiceNote();
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    const local = t.deps.storage as LocalStorage;
+    const opened: string[] = [];
+    // R2 as the job sees it: no local path, no public URL to build, reads only by key.
+    const remote: Storage = {
+      driver: "r2",
+      hasPrivateSpace: true,
+      put: local.put.bind(local),
+      putFile: local.putFile.bind(local),
+      get: local.get.bind(local),
+      publicUrl: () => {
+        throw new Error("a URL must never be built to read footage");
+      },
+      delete: local.delete.bind(local),
+      exists: local.exists.bind(local),
+      putPrivateFile: local.putPrivateFile.bind(local),
+      deletePrivate: local.deletePrivate.bind(local),
+      statObject: local.statObject.bind(local),
+      openObject: (space, key, range) => {
+        opened.push(`${space} ${key}`);
+        return local.openObject(space, key, range);
+      },
+    };
+    const fetched = vi.fn(() => Promise.reject(new Error("nothing is fetched by URL")));
+    const seen: { filePath: string; content: string }[] = [];
+    const reading: TranscriptionProvider = {
+      name: "mock",
+      transcribe: async (request) => {
+        seen.push({
+          filePath: request.filePath,
+          content: (await readFile(request.filePath)).toString(),
+        });
+        return new MockTranscription().transcribe(request);
+      },
+    };
+    await uploadTranscribeProcessor(job(id), {
+      ...t.deps,
+      storage: remote,
+      fetch: fetched,
+      transcription: reading,
+    });
+    expect(opened).toEqual([`private ${row.storageKey}`]);
+    expect(fetched).not.toHaveBeenCalled();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.content).toBe("aaaa");
+    expect(seen[0]!.filePath).not.toContain(".private");
+    // The scratch copy is gone once the job is done.
+    await expect(stat(seen[0]!.filePath)).rejects.toThrow(/ENOENT/);
+    expect(await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } })).toMatchObject({
+      status: "READY",
+    });
+  });
+
+  it("fails with a readable reason when the recording is no longer in storage", async () => {
+    const id = await storedVoiceNote();
+    const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
+    await t.deps.storage.deletePrivate(row.storageKey!);
+    await expect(uploadTranscribeProcessor(job(id), t.deps)).rejects.toBeInstanceOf(
+      UnrecoverableError,
+    );
+    const failed = await testDb().transcript.findUniqueOrThrow({ where: { uploadId: id } });
+    expect(failed).toMatchObject({ status: "FAILED" });
+    expect(failed.error).toMatch(/could not be found/);
   });
 
   it("shows a failure the team can read, and does not retry one that cannot work", async () => {

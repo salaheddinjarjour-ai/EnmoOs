@@ -1,4 +1,5 @@
-import { VideoAssemblyError } from "@enmo/providers";
+import { randomBytes } from "node:crypto";
+import { VideoAssemblyError, videoPosterKey } from "@enmo/providers";
 import { TranscriptSegment, VisualStyleTokens, clipCaptionWords } from "@enmo/shared";
 import { UnrecoverableError } from "bullmq";
 import { z } from "zod";
@@ -61,7 +62,9 @@ export const clipRenderProcessor: JobProcessor = async (job, deps) => {
     clip.client.visualStyle,
     `Client ${clip.clientId}.visualStyle`,
   );
-  const outKey = `clients/${clip.clientId}/clips/${clip.id}-${deps.clock.now().getTime()}.mp4`;
+  // A new key for every render, with 128 random bits: the clip is private footage, and a key
+  // nobody can guess is the only protection it has if the storage has no private space.
+  const outKey = `clients/${clip.clientId}/clips/${clip.id}-${randomBytes(16).toString("hex")}.mp4`;
 
   try {
     const result = await deps.clipCutter.cut({
@@ -88,7 +91,9 @@ export const clipRenderProcessor: JobProcessor = async (job, deps) => {
         error: null,
       },
     });
-    if (previous && previous !== result.storageKey) await removeRenderedFiles(deps, [previous]);
+    if (previous && previous !== result.storageKey) {
+      await removeRenderedFiles(deps, [previous, videoPosterKey(previous)]);
+    }
     await entityUpdated(deps, "clip", subject);
     return { durationSec: result.durationSec, captionWords: result.captionWords };
   } catch (error) {

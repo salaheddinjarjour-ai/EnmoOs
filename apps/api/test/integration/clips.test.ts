@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
 import { MockLlm, AgentEscalation } from "@enmo/agents";
 import type { Client, Upload } from "@enmo/db";
 import {
@@ -522,12 +524,11 @@ describe("changing a clip", () => {
     const { clips } = await proposed();
     const clip = clips[0]!;
     const key = `clients/${client.id}/clips/${clip.id}-1.mp4`;
-    await t.deps.storage.put(key, Buffer.from("old render"), "video/mp4");
-    await t.deps.storage.put(
-      `clients/${client.id}/clips/${clip.id}-1-poster.jpg`,
-      Buffer.from("p"),
-      "image/jpeg",
-    );
+    const posterKey = `clients/${client.id}/clips/${clip.id}-1-poster.jpg`;
+    const staged = path.join(t.storageDir, "staged-render.bin");
+    await writeFile(staged, "old render");
+    await t.deps.storage.putPrivateFile(key, staged, "video/mp4");
+    await t.deps.storage.putPrivateFile(posterKey, staged, "image/jpeg");
     await testDb().clipCandidate.update({
       where: { id: clip.id },
       data: {
@@ -544,7 +545,7 @@ describe("changing a clip", () => {
         await patch(clip.id, { startMs: clip.startMs, endMs: clip.endMs, title: "Renamed" })
       ).json<ClipCandidateDto>(),
     ).toMatchObject({ status: "READY", url: "http://files.test/x.mp4" });
-    expect(await t.deps.storage.exists(key)).toBe(true);
+    expect(await t.deps.storage.statObject("private", key)).not.toBeNull();
 
     const trimmed = await patch(clip.id, { startMs: clip.startMs + WORD_MS, endMs: clip.endMs });
     expect(trimmed.json<ClipCandidateDto>()).toMatchObject({
@@ -553,10 +554,8 @@ describe("changing a clip", () => {
       posterUrl: null,
       durationSec: null,
     });
-    expect(await t.deps.storage.exists(key)).toBe(false);
-    expect(await t.deps.storage.exists(`clients/${client.id}/clips/${clip.id}-1-poster.jpg`)).toBe(
-      false,
-    );
+    expect(await t.deps.storage.statObject("private", key)).toBeNull();
+    expect(await t.deps.storage.statObject("private", posterKey)).toBeNull();
   });
 
   it("gives another client's clip the same 404 as a missing one, on every route", async () => {
@@ -596,9 +595,11 @@ function fakeCutter(
       await behaviour(request);
       return {
         storageKey: request.outKey,
-        url: `http://files.test/${request.outKey}`,
+        // Clips are private footage: the real cutter writes them to the private space and has no
+        // public URL to give.
+        url: null,
         posterKey: request.outKey.replace(/\.mp4$/, "-poster.jpg"),
-        posterUrl: `http://files.test/${request.outKey.replace(/\.mp4$/, "-poster.jpg")}`,
+        posterUrl: null,
         durationSec: Math.round(((request.endMs - request.startMs) / 1000) * 30) / 30,
         bytes: 123_456,
         captionWords: request.words.length,
@@ -735,8 +736,9 @@ describe("clip.render", () => {
       endMs: clip.endMs,
       language: "en",
     });
+    // A new key each render, with 128 random bits.
     expect(request.outKey).toMatch(
-      new RegExp(`^clients/${client.id}/clips/${clip.id}-\\d+\\.mp4$`),
+      new RegExp(`^clients/${client.id}/clips/${clip.id}-[0-9a-f]{32}\\.mp4$`),
     );
     // The captions are the transcript's words in the range, timed from the start of the clip.
     expect(request.words).toEqual(clipCaptionWords(segments, clip.startMs, clip.endMs));
@@ -749,10 +751,28 @@ describe("clip.render", () => {
 
     const row = await testDb().clipCandidate.findUniqueOrThrow({ where: { id: clip.id } });
     expect(row).toMatchObject({ status: "READY", error: null, bytes: 123_456 });
-    expect(row.url).toBe(`http://files.test/${request.outKey}`);
-    expect(row.posterUrl).toContain("-poster.jpg");
+    expect(row).toMatchObject({ storageKey: request.outKey, url: null, posterUrl: null });
     // The length is the chosen range to within a frame.
     expect(Math.abs(row.durationSec! - (clip.endMs - clip.startMs) / 1000)).toBeLessThan(1 / 30);
+  });
+
+  it("removes the older render and its poster from the private space once the new one is cut", async () => {
+    const { clip } = await rendering();
+    const oldKey = `clients/${client.id}/clips/${clip.id}-${"0".repeat(32)}.mp4`;
+    const oldPoster = `clients/${client.id}/clips/${clip.id}-${"0".repeat(32)}-poster.jpg`;
+    const staged = path.join(t.storageDir, "staged-old-render.bin");
+    await writeFile(staged, "an older render");
+    await t.deps.storage.putPrivateFile(oldKey, staged, "video/mp4");
+    await t.deps.storage.putPrivateFile(oldPoster, staged, "image/jpeg");
+    await testDb().clipCandidate.update({ where: { id: clip.id }, data: { storageKey: oldKey } });
+
+    const cutter = fakeCutter();
+    await clipRenderProcessor(renderJob(clip.id), { ...t.deps, clipCutter: cutter });
+
+    expect(await t.deps.storage.statObject("private", oldKey)).toBeNull();
+    expect(await t.deps.storage.statObject("private", oldPoster)).toBeNull();
+    const row = await testDb().clipCandidate.findUniqueOrThrow({ where: { id: clip.id } });
+    expect(row).toMatchObject({ status: "READY", storageKey: cutter.requests[0]!.outKey });
   });
 
   it("hands Arabic words over whole, in order, with the language", async () => {

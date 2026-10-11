@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { DbClient, DbTransaction, Prisma } from "@enmo/db";
-import { uploadStorageKey } from "@enmo/providers";
+import { deleteFootage, putFootageFile, uploadStorageKey } from "@enmo/providers";
 import {
   TRANSCRIBED_UPLOAD_KINDS,
   TRANSCRIPT_SNIPPET_LENGTH,
@@ -391,15 +391,14 @@ export async function requireOwnTusUpload(deps: Deps, user: ServiceUser, id: str
 
 /**
  * Removes a stored object that no READY upload points at (the upload was cancelled, swept as
- * abandoned or failed while its file was moving into Storage). A failure to remove is logged, never
- * thrown: the row's state is what matters, and the object is unreachable by anything but its URL.
+ * abandoned or failed while its file was moving into Storage), from the private space and the
+ * public one. A failure to remove is logged, never thrown: the row's state is what matters, and
+ * nothing but the API (or, in the no-private-bucket fallback, its random key) reaches the object.
  */
 async function removeStoredObject(deps: Deps, uploadId: string, key: string): Promise<void> {
-  await deps.storage
-    .delete(key)
-    .catch((error: unknown) =>
-      deps.logger.warn({ err: error, uploadId, key }, "could not remove an upload's stored file"),
-    );
+  await deleteFootage(deps.storage, key).catch((error: unknown) =>
+    deps.logger.warn({ err: error, uploadId, key }, "could not remove an upload's stored file"),
+  );
 }
 
 /** For rows that point at a stored object while no longer being usable: removes it and forgets it. */
@@ -477,7 +476,9 @@ async function finalizeOnce(
       mimeType: row.mimeType,
     });
     unowned = key;
-    const { url } = await deps.storage.putFile(key, stagingPath, row.mimeType);
+    // Footage is private: the private space when the storage has one (then there is no URL to
+    // keep), else the public bucket under this random key (the documented fallback).
+    const { url } = await putFootageFile(deps.storage, key, stagingPath, row.mimeType);
     const marked = await deps.prisma.upload.updateMany({
       where: { id, status: "UPLOADING" },
       data: { status: "READY", storageKey: key, url, bytes: BigInt(size), error: null },

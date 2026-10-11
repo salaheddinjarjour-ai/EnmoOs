@@ -1,5 +1,5 @@
 import type { ClipCandidate, Prisma } from "@enmo/db";
-import { NO_CLIP_ENGINE_MESSAGE, videoPosterKey } from "@enmo/providers";
+import { NO_CLIP_ENGINE_MESSAGE, deleteFootage, videoPosterKey } from "@enmo/providers";
 import {
   CLIP_LIMITS,
   TranscriptSegment,
@@ -255,14 +255,17 @@ async function liveRanges(deps: Deps, uploadId: string, exceptId: string): Promi
   return others;
 }
 
-/** Removes a rendered clip's files (best effort: a file that can't be removed is only disk). */
+/**
+ * Removes a rendered clip's files from the private space and the public one (best effort: a file
+ * that can't be removed is only disk).
+ */
 export async function removeRenderedFiles(
   deps: Deps,
   keys: readonly (string | null)[],
 ): Promise<void> {
   for (const key of keys) {
     if (!key) continue;
-    await deps.storage.delete(key).catch((error: unknown) => {
+    await deleteFootage(deps.storage, key).catch((error: unknown) => {
       deps.logger.warn({ err: error, key }, "could not remove a rendered clip's file");
     });
   }
