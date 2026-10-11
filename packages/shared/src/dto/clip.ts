@@ -44,8 +44,9 @@ export const ClipCandidateDto = z.object({
   /** 0 to 10, the picker's own estimate. */
   score: z.number(),
   status: ClipStatus,
-  /** The rendered 9:16 file, once READY. */
+  /** The API path that serves the rendered 9:16 file once READY (clipFilePath); never a storage link. */
   url: z.string().nullable(),
+  /** The API path of its poster frame once READY (clipPosterPath). */
   posterUrl: z.string().nullable(),
   durationSec: z.number().nullable(),
   bytes: z.int().nullable(),
@@ -85,6 +86,22 @@ export type ClipListResponse = z.infer<typeof ClipListResponse>;
 /** Detail routes take the client the screen is showing, as the upload routes do. */
 export const ClipDetailQuery = z.object({ clientId: Id.optional() });
 export type ClipDetailQuery = z.infer<typeof ClipDetailQuery>;
+
+/** GET /v1/clips/:id/file: `?download=1` asks the browser to save it instead of playing it. */
+export const ClipFileQuery = ClipDetailQuery.extend({ download: z.stringbool().default(false) });
+export type ClipFileQuery = z.infer<typeof ClipFileQuery>;
+
+/**
+ * Where a rendered clip's bytes (ClipCandidateDto.url) and its poster frame (posterUrl) are served.
+ * Clips are private until a later step makes one into a post: no storage link, only these API
+ * paths, which need a signed-in team member.
+ */
+export function clipFilePath(id: string): string {
+  return `/v1/clips/${encodeURIComponent(id)}/file`;
+}
+export function clipPosterPath(id: string): string {
+  return `/v1/clips/${encodeURIComponent(id)}/poster`;
+}
 
 /** POST /v1/clips/find and /v1/clips/render: which upload's clips. */
 export const ClipUploadBody = z.object({ uploadId: Id, clientId: Id.optional() });

@@ -1,14 +1,23 @@
 import {
   ClipCandidateDto,
   ClipDetailQuery,
+  ClipFileQuery,
   ClipListQuery,
   ClipListResponse,
   ClipUploadBody,
   EditClipBody,
   IdParams,
 } from "@enmo/shared";
+import { sendStoredFile } from "../lib/stored-file";
 import { requireCap } from "../plugins/rbac";
-import { editClip, findClips, listClips, moveClip, renderClips } from "../services/clips";
+import {
+  editClip,
+  findClips,
+  getClipFile,
+  listClips,
+  moveClip,
+  renderClips,
+} from "../services/clips";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
 
@@ -17,6 +26,8 @@ import { serviceUserOf } from "./context";
  *   GET  /clips               uploads.read  ?uploadId (&clientId &includeDismissed): the upload's
  *                                           candidates best first, where the last search stands,
  *                                           and whether this server can render
+ *   GET  /clips/:id/file      uploads.read  the rendered clip's bytes (Range, ?download=1), to a
+ *   GET  /clips/:id/poster    uploads.read  signed-in team member only; its poster frame
  *   POST /clips/find          clips.manage  202: looks for clips in a transcribed upload
  *   POST /clips/render        clips.manage  202: renders the kept clips of an upload
  *   PATCH /clips/:id          clips.manage  a new start and end (moved to word edges), and a title
@@ -37,6 +48,25 @@ export const clipsRoutes: RouteModule = (app) => {
     },
     (request) => listClips(deps, request.query),
   );
+
+  for (const part of ["file", "poster"] as const) {
+    app.get(
+      `/clips/:id/${part}`,
+      {
+        onRequest: requireCap("uploads.read"),
+        schema: { params: IdParams, querystring: ClipFileQuery },
+      },
+      async (request, reply) => {
+        const file = await getClipFile(deps, request.params.id, part, request.query.clientId);
+        return sendStoredFile(deps.storage, request, reply, {
+          key: file.key,
+          fileName: file.fileName,
+          fallbackName: file.fallbackName,
+          download: request.query.download,
+        });
+      },
+    );
+  }
 
   app.post(
     "/clips/find",

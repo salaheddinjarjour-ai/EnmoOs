@@ -122,6 +122,24 @@ export async function getUpload(deps: Deps, id: string, clientId?: string): Prom
   return toUploadDto(await findUploadRow(deps, id, clientId));
 }
 
+/**
+ * The stored file of a READY upload, for GET /v1/uploads/:id/file. Same rules as the other detail
+ * routes: an id of another client, of an archived client, or one that doesn't exist is a 404, and
+ * so is an upload with no stored file yet. (An upload hidden from the shelf is still readable.)
+ */
+export async function getUploadFile(
+  deps: Deps,
+  id: string,
+  clientId?: string,
+): Promise<{ key: string; fileName: string }> {
+  const row = await deps.prisma.upload.findFirst({
+    where: { id, ...(clientId ? { clientId } : {}), client: { archivedAt: null } },
+    select: { status: true, storageKey: true, fileName: true },
+  });
+  if (!row || row.status !== "READY" || !row.storageKey) throw notFound("File");
+  return { key: row.storageKey, fileName: row.fileName };
+}
+
 export async function getTranscript(
   deps: Deps,
   id: string,

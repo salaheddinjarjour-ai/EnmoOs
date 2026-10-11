@@ -488,6 +488,12 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/uploads/${MISSING}/transcript`,
   },
   {
+    method: "GET",
+    route: "/v1/uploads/:id/file",
+    access: "uploads.read",
+    url: `/v1/uploads/${MISSING}/file`,
+  },
+  {
     method: "PATCH",
     route: "/v1/uploads/:id",
     access: "uploads.write",
@@ -514,6 +520,18 @@ const ROUTES: readonly RouteCase[] = [
     route: "/v1/clips",
     access: "uploads.read",
     url: `/v1/clips?uploadId=${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clips/:id/file",
+    access: "uploads.read",
+    url: `/v1/clips/${MISSING}/file`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clips/:id/poster",
+    access: "uploads.read",
+    url: `/v1/clips/${MISSING}/poster`,
   },
   {
     method: "POST",

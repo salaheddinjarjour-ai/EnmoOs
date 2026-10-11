@@ -8,6 +8,7 @@ import {
   UPLOAD_TUS_PATH,
   UploadDetailQuery,
   UploadDto,
+  UploadFileQuery,
   UploadListQuery,
   UploadListResponse,
   UploadNoteBody,
@@ -18,6 +19,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { notFound } from "../lib/errors";
 import { requireCap } from "../plugins/rbac";
 import { rateLimitGuard } from "../plugins/security";
+import { sendStoredFile } from "../lib/stored-file";
 import type { ServiceUser } from "../services/actor";
 import {
   archiveUpload,
@@ -27,6 +29,7 @@ import {
   finalizeTusUpload,
   getTranscript,
   getUpload,
+  getUploadFile,
   listUploads,
   requestTranscription,
   requireOwnTusUpload,
@@ -51,6 +54,9 @@ import { serviceUserOf } from "./context";
  *   GET    /uploads             uploads.read   newest first; ?clientId&campaignId&kind&status
  *                                              &includeArchived&limit
  *   GET    /uploads/:id         uploads.read   ?clientId: an id from another client is a 404
+ *   GET    /uploads/:id/file    uploads.read   the stored bytes, to a signed-in team member only:
+ *                                              Range (206), ?download=1, ?clientId as above. An
+ *                                              upload is private: this is the only way to read it.
  *   GET    /uploads/:id/transcript             text, language and timed segments
  *   PATCH  /uploads/:id         uploads.write  the uploader's note
  *   POST   /uploads/:id/archive uploads.write  hide it from lists
@@ -223,6 +229,23 @@ export const uploadsRoutes: RouteModule = async (app) => {
       schema: { params: IdParams, querystring: UploadDetailQuery, response: { 200: UploadDto } },
     },
     (request) => getUpload(deps, request.params.id, request.query.clientId),
+  );
+
+  app.get(
+    "/uploads/:id/file",
+    {
+      onRequest: requireCap("uploads.read"),
+      schema: { params: IdParams, querystring: UploadFileQuery },
+    },
+    async (request, reply) => {
+      const file = await getUploadFile(deps, request.params.id, request.query.clientId);
+      return sendStoredFile(deps.storage, request, reply, {
+        key: file.key,
+        fileName: file.fileName,
+        fallbackName: "recording",
+        download: request.query.download,
+      });
+    },
   );
 
   app.get(

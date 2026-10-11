@@ -151,6 +151,71 @@ describe("proxyToApi", () => {
     await reader.cancel();
   });
 
+  it("passes a ranged video request through: the Range header up, a streamed 206 down", async () => {
+    const encoder = new TextEncoder();
+    let push: ((chunk: string) => void) | undefined;
+    let closeBody: (() => void) | undefined;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        push = (chunk) => controller.enqueue(encoder.encode(chunk));
+        closeBody = () => controller.close();
+      },
+    });
+    const { calls, fetchImpl } = capture(
+      new Response(body, {
+        status: 206,
+        headers: {
+          "content-type": "video/mp4",
+          "content-range": "bytes 100-199/1000",
+          "content-length": "100",
+          "accept-ranges": "bytes",
+          "cache-control": "private, no-store",
+        },
+      }),
+    );
+    const response = await proxyToApi(
+      new Request(`${APP}/v1/uploads/u1/file?clientId=c1`, {
+        headers: { range: "bytes=100-199", cookie: "enmo_session=abc" },
+      }),
+      ENV,
+      fetchImpl,
+    );
+
+    // The browser's Range and session go to the API as they are.
+    expect(calls[0]!.init.method).toBe("GET");
+    expect(new Headers(calls[0]!.init.headers).get("range")).toBe("bytes=100-199");
+    expect(new Headers(calls[0]!.init.headers).get("cookie")).toBe("enmo_session=abc");
+    expect(calls[0]!.url).toBe(`${ENV.API_ORIGIN}/v1/uploads/u1/file?clientId=c1`);
+    // The answer keeps the status and the headers a video element seeks with.
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-range")).toBe("bytes 100-199/1000");
+    expect(response.headers.get("content-length")).toBe("100");
+    expect(response.headers.get("accept-ranges")).toBe("bytes");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    // The body is the API's stream, not a buffered copy: the first piece arrives while the API
+    // is still sending, before the body has ended.
+    const reader = response.body!.getReader();
+    push!("first piece");
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("first piece");
+    push!("second piece");
+    closeBody!();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("second piece");
+    expect((await reader.read()).done).toBe(true);
+  });
+
+  it("passes an unsatisfiable range through as the API's 416", async () => {
+    const { fetchImpl } = capture(
+      new Response(null, { status: 416, headers: { "content-range": "bytes */1000" } }),
+    );
+    const response = await proxyToApi(
+      new Request(`${APP}/v1/clips/k1/file`, { headers: { range: "bytes=5000-" } }),
+      ENV,
+      fetchImpl,
+    );
+    expect(response.status).toBe(416);
+    expect(response.headers.get("content-range")).toBe("bytes */1000");
+  });
+
   it("answers 503 in the API's error shape when API_ORIGIN is missing", async () => {
     const { calls, fetchImpl } = capture();
     const response = await proxyToApi(new Request(`${APP}/v1/auth/me`), {}, fetchImpl);

@@ -168,8 +168,12 @@ export const UploadDto = z.object({
   durationSec: z.number().nullable(),
   width: z.int().nullable(),
   height: z.int().nullable(),
-  /** Set once READY. */
+  /**
+   * Once READY, the API path that serves the file (uploadFilePath), never a storage link; the web
+   * app resolves it against the API's address. Null before that.
+   */
   url: z.string().nullable(),
+  /** Reserved: uploads have no poster file, so this is always null. */
   posterUrl: z.string().nullable(),
   note: z.string(),
   error: z.string().nullable(),
@@ -201,6 +205,20 @@ export type UploadListResponse = z.infer<typeof UploadListResponse>;
 /** Detail routes take the client the screen is showing, so an id from another client is a 404. */
 export const UploadDetailQuery = z.object({ clientId: Id.optional() });
 export type UploadDetailQuery = z.infer<typeof UploadDetailQuery>;
+
+/** GET /v1/uploads/:id/file: `?download=1` asks the browser to save it instead of playing it. */
+export const UploadFileQuery = UploadDetailQuery.extend({
+  download: z.stringbool().default(false),
+});
+export type UploadFileQuery = z.infer<typeof UploadFileQuery>;
+
+/**
+ * Where an upload's bytes are served (UploadDto.url). Uploads are private: there is no storage
+ * link, only this API path, which needs a signed-in team member and understands byte ranges.
+ */
+export function uploadFilePath(id: string): string {
+  return `/v1/uploads/${encodeURIComponent(id)}/file`;
+}
 
 export const UploadNoteBody = z.object({ note: z.string().trim().max(2000) });
 export type UploadNoteBody = z.infer<typeof UploadNoteBody>;

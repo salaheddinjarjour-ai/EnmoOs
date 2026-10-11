@@ -190,6 +190,29 @@ async function listFor(
   };
 }
 
+/**
+ * A rendered clip's file or its poster frame, for GET /v1/clips/:id/file and /poster. A clip of
+ * another client or of an archived client, an unknown id, and a clip that isn't rendered (no file
+ * yet, or one that was trimmed or dropped since) are the same 404.
+ */
+export async function getClipFile(
+  deps: Deps,
+  id: string,
+  part: "file" | "poster",
+  clientId?: string,
+): Promise<{ key: string; fileName: string; fallbackName: string }> {
+  const clip = await findClip(deps, id, clientId);
+  if (clip.status !== "READY" || !clip.storageKey) throw notFound("File");
+  const name = clip.title.trim() || `clip-${clip.rank}`;
+  return part === "file"
+    ? { key: clip.storageKey, fileName: `${name}.mp4`, fallbackName: `clip-${clip.rank}.mp4` }
+    : {
+        key: videoPosterKey(clip.storageKey),
+        fileName: `${name}.jpg`,
+        fallbackName: `clip-${clip.rank}.jpg`,
+      };
+}
+
 /** The upload's clips, best first; dismissed ones only when asked for. */
 export async function listClips(deps: Deps, query: ClipListQuery): Promise<ClipListResponse> {
   const upload = await findUpload(deps, query.uploadId, query.clientId);
