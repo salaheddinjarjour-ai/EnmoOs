@@ -494,7 +494,12 @@ describe("phase6.week-over-week", () => {
         .map((post) => post.id)
         .sort(),
     );
-    const created = await eventsOfType<LearningCreatedPayload>("learning.created");
+    // The Analyst announces its learnings and signs its note once the report row is committed, so
+    // they can trail the row the wait above ended on: wait for the event instead of reading once.
+    const created = await h.waitFor(async () => {
+      const events = await eventsOfType<LearningCreatedPayload>("learning.created");
+      return events.some((event) => event.learningId === hookLearning.id) ? events : null;
+    }, 60_000);
     expect(created).toContainEqual({
       learningId: hookLearning.id,
       clientId: client.id,
