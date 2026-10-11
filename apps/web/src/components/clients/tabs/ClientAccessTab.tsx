@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
+import { useToast } from "@/components/ui/Toast";
 import { formatDate } from "@/components/ui/time";
 import { useRevokeShareLink, useShareLinks } from "@/hooks/useShareLinks";
 import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { EditorSection } from "../EditorFrame";
+import { heldPostsNotice } from "./access-model";
 
 /*
  * What the client sees and signs off (Phase 2, unit A): whether their approval is required before
@@ -30,6 +32,7 @@ export function ClientAccessTab({
   readOnlyReason: string | null;
 }) {
   const update = useUpdateClient(client.id);
+  const toast = useToast();
   const canManageLinks = useCan("shareLinks.manage");
   const links = useShareLinks(
     { clientId: client.id, kind: "APPROVAL" },
@@ -49,7 +52,17 @@ export function ClientAccessTab({
             description="A post the team approved is scheduled only once the client has approved the same version through their review link. If the post changes after that, the client is asked again. Turning this off lets held posts go ahead."
             checked={client.requireClientApproval}
             disabled={readOnlyReason !== null || update.isPending}
-            onChange={(event) => update.mutate({ requireClientApproval: event.target.checked })}
+            onChange={(event) =>
+              update.mutate(
+                { requireClientApproval: event.target.checked },
+                {
+                  onSuccess: (saved) => {
+                    const notice = heldPostsNotice(saved.heldPosts);
+                    if (notice) toast.show({ title: notice });
+                  },
+                },
+              )
+            }
           />
           {readOnlyReason ? <p className="text-sm text-steel">{readOnlyReason}</p> : null}
           {update.isError ? <FormAlert>{errorMessage(update.error)}</FormAlert> : null}

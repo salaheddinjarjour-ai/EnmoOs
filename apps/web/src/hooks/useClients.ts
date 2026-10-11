@@ -4,6 +4,7 @@ import {
   type CreateClientInput,
   type UpdateApprovalChainRequest,
   type UpdateClientInput,
+  UpdateClientResponse,
 } from "@enmo/shared";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, apiPath } from "@/lib/api";
@@ -61,7 +62,7 @@ export function useUpdateClient(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: UpdateClientInput) =>
-      api(apiPath("clients", clientId), { method: "PATCH", body, schema: ClientDto }),
+      api(apiPath("clients", clientId), { method: "PATCH", body, schema: UpdateClientResponse }),
     onSuccess: (client) => storeClient(queryClient, client),
   });
 }
