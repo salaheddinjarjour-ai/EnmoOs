@@ -9,6 +9,8 @@ import type {
   ManagerIntakeOutput,
   ManagerPlanInput,
   ManagerPlanOutput,
+  ManagerProfileInput,
+  ManagerProfileOutput,
   ManagerQaInput,
   ManagerQaOutput,
   PublisherInput,
@@ -24,7 +26,7 @@ import type { AgentDefinition } from "../definition";
 import { adapterAdapt } from "./adapter";
 import { analystWeekly } from "./analyst";
 import { copywriterWrite } from "./copywriter";
-import { managerIntake, managerPlan, managerQa } from "./manager";
+import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
@@ -37,6 +39,7 @@ export {
   PLAN_MAX_TOKENS,
   managerIntake,
   managerPlan,
+  managerProfile,
   managerQa,
 } from "./manager";
 export { publisherSchedule } from "./publisher";
@@ -48,6 +51,7 @@ export interface AgentDefinitions {
   "MANAGER.intake": AgentDefinition<ManagerIntakeInput, ManagerIntakeOutput>;
   "MANAGER.plan": AgentDefinition<ManagerPlanInput, ManagerPlanOutput>;
   "MANAGER.qa": AgentDefinition<ManagerQaInput, ManagerQaOutput>;
+  "MANAGER.profile": AgentDefinition<ManagerProfileInput, ManagerProfileOutput>;
   "COPYWRITER.write": AgentDefinition<CopywriterInput, CopywriterOutput>;
   "VISUAL_DIRECTOR.direct": AgentDefinition<VisualDirectInput, VisualDirectOutput>;
   "VISUAL_DIRECTOR.review": AgentDefinition<VisualReviewInput, VisualReviewOutput>;
@@ -65,6 +69,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "MANAGER.intake": managerIntake,
   "MANAGER.plan": managerPlan,
   "MANAGER.qa": managerQa,
+  "MANAGER.profile": managerProfile,
   "COPYWRITER.write": copywriterWrite,
   "VISUAL_DIRECTOR.direct": visualDirectorDirect,
   "VISUAL_DIRECTOR.review": visualDirectorReview,

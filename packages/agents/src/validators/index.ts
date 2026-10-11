@@ -16,6 +16,7 @@ export {
 } from "./copy";
 export { validateIntake } from "./intake";
 export { validatePlan } from "./plan";
+export { validateProfile } from "./profile";
 export { validatePublisher } from "./publisher";
 export { validateQa } from "./qa";
 export { validateStrategistOutput } from "./strategist";

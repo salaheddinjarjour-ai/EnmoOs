@@ -6,6 +6,7 @@ import {
   DEFAULT_LLM_MODEL,
   ManagerIntakeInput,
   ManagerPlanInput,
+  ManagerProfileInput,
   ManagerQaInput,
   PublisherInput,
   StrategistInput,
@@ -29,6 +30,7 @@ import { mockCopy, mockCopyWithBannedWord } from "./copywriter";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
 import { mockIntake } from "./intake";
 import { mockPlan } from "./plan";
+import { mockProfile, profileSubject } from "./profile";
 import { mockPublisherSchedule, publisherSubject } from "./publisher";
 import { mockQa, mockWeakQa } from "./qa";
 import { hashOf } from "./seed";
@@ -40,6 +42,7 @@ import {
   narrateDirect,
   narrateIntake,
   narratePlan,
+  narrateProfile,
   narrateQa,
   narrateReview,
   narrateSchedule,
@@ -143,6 +146,11 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     build: mockQa,
     weak: mockWeakQa,
     narrate: narrateQa,
+  }),
+  "MANAGER.profile": fixture(ManagerProfileInput, {
+    subject: profileSubject,
+    build: mockProfile,
+    narrate: narrateProfile,
   }),
   "COPYWRITER.write": fixture(CopywriterInput, {
     subject: postSubject,
