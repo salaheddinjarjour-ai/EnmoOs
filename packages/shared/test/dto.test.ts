@@ -72,9 +72,19 @@ describe("client request schemas", () => {
       approvalChain: DEFAULT_APPROVAL_CHAIN,
       enabledPlatforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
       discovery: null,
+      website: null,
     });
     expect(Object.isFrozen(parsed.approvalChain)).toBe(false);
     expect(Object.isFrozen(parsed.visualStyle.palette)).toBe(false);
+  });
+
+  it("takes an optional https website, and nothing else", () => {
+    expect(
+      CreateClientRequest.parse({ name: "X", website: "https://qahwa.example/" }).website,
+    ).toBe("https://qahwa.example/");
+    for (const website of ["http://qahwa.example/", "qahwa.example"]) {
+      expect(CreateClientRequest.safeParse({ name: "X", website }).success).toBe(false);
+    }
   });
 
   it("de-duplicates banned words case-insensitively, keeping the first spelling", () => {

@@ -23,6 +23,7 @@ import { dateFromIsoDate } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
 import type { ServiceUser } from "../services/actor";
 import { recordAudit } from "../services/audit";
+import { appendAnalystLearnings } from "../services/client-skill";
 import { failureDetail, noteAnalystFailure, resolveAnalystFailure } from "./analyst-failures";
 import {
   AnalystReportStats,
@@ -435,6 +436,12 @@ export async function analyzeWeek(
     learnings,
     stats,
     agentRunId: await analystRunId(deps, client.id, job.weekOf),
+  });
+  // What the scores backed goes into the client's skill file, where every agent reads it.
+  await appendAnalystLearnings(deps, client.id, {
+    clientName: client.name,
+    weekOf: job.weekOf,
+    takeaways: learnings.map((learning) => learning.takeaway),
   });
   await afterCommit(deps, "announcing the Analyst's report", () =>
     announceReport(deps, {

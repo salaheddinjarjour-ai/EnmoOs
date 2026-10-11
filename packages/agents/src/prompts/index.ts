@@ -16,6 +16,13 @@ export {
   renderPlanUserMessage,
 } from "./manager-plan";
 export {
+  MANAGER_PROFILE_PROMPT_VERSION,
+  MANAGER_PROFILE_SYSTEM_PROMPT,
+  renderProfileUserMessage,
+  UNTRUSTED_CLOSE,
+  UNTRUSTED_OPEN,
+} from "./manager-profile";
+export {
   MANAGER_QA_PROMPT_VERSION,
   MANAGER_QA_SYSTEM_PROMPT,
   renderQaUserMessage,

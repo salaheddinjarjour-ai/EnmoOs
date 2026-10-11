@@ -38,6 +38,8 @@ export const BrandContext = z.object({
   platforms: z.array(Platform),
   /** The answered questions from the client's discovery questionnaire, if one was imported. */
   discovery: z.array(DiscoveryAnswer).optional(),
+  /** The client's current skill file (Phase 2, unit D); added when an agent runs, absent without one. */
+  skillFile: z.string().optional(),
 });
 export type BrandContext = z.infer<typeof BrandContext>;
 
