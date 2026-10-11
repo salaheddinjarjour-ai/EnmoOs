@@ -15,10 +15,15 @@ import type { Deps } from "../deps";
  * it. For the sites in the allow-list (YouTube, Vimeo, TikTok, Instagram, Facebook, Threads) it
  * asks that site's own oEmbed endpoint, a fixed host per provider, with the link as a query
  * parameter, and keeps four plain fields of the answer: provider, title, author and thumbnail. The
- * provider's `html` is dropped here and never stored. Everything fails soft: any problem (no
- * credentials for Meta, a timeout, a redirect, an error status, an answer that isn't JSON) is a
- * null preview and the link is still saved. All HTTP goes through deps.fetch, so tests aim it at a
- * fake and read every URL it was asked for.
+ * provider's `html` is dropped here and never stored. Everything fails soft: any problem (a
+ * timeout, a redirect, an error status, an answer that isn't JSON) is a null preview and the link
+ * is still saved. All HTTP goes through deps.fetch, so tests aim it at a fake and read every URL
+ * it was asked for.
+ *
+ * Meta's endpoints answer public posts without an access token (since 15 June 2026; checked live
+ * on 2026-10-11 for instagram_oembed, oembed_post and oembed_video), so no credential is ever
+ * sent. Their answer today holds only the embed `html`: no title, author or thumbnail. A Meta
+ * link's preview is therefore its provider and nothing else, unless Meta adds those fields back.
  */
 
 /** A slow provider must not hold up saving a link. */
@@ -32,11 +37,14 @@ export const OEMBED_HOSTS = {
   TIKTOK: "www.tiktok.com",
   INSTAGRAM: "graph.facebook.com",
   FACEBOOK: "graph.facebook.com",
-  THREADS: "graph.facebook.com",
+  THREADS: "graph.threads.net",
 } as const satisfies Record<BrainstormProvider, string>;
 
+/** Threads' API has its own host and version; it is not part of the Graph API's numbering. */
+const THREADS_API_VERSION = "v1.0";
+
 type OembedDeps = Pick<Deps, "fetch" | "logger"> & {
-  config: Pick<Config, "META_APP_ID" | "META_APP_SECRET" | "META_GRAPH_VERSION">;
+  config: Pick<Config, "META_GRAPH_VERSION">;
 };
 
 /** Facebook's endpoint depends on what the link points at: a video, or any other post. */
@@ -48,8 +56,7 @@ function facebookEndpoint(link: string): string {
 
 /**
  * The one request a link gets: a GET on its provider's fixed endpoint, or null when the link has
- * no provider or Meta's endpoints can't be asked (they need the app's own access token). The
- * result carries a secret for Meta, so it is never logged.
+ * no provider. It carries the link and nothing secret.
  */
 export function oembedRequestUrl(
   link: string,
@@ -71,13 +78,13 @@ export function oembedRequestUrl(
     case "TIKTOK":
       endpoint = new URL(`https://${host}/oembed`);
       break;
-    case "INSTAGRAM":
     case "THREADS":
+      endpoint = new URL(`https://${host}/${THREADS_API_VERSION}/oembed`);
+      break;
+    case "INSTAGRAM":
     case "FACEBOOK": {
-      if (!config.META_APP_ID || !config.META_APP_SECRET) return null;
       const name = provider === "FACEBOOK" ? facebookEndpoint(target) : "instagram_oembed";
       endpoint = new URL(`https://${host}/${config.META_GRAPH_VERSION}/${name}`);
-      endpoint.searchParams.set("access_token", `${config.META_APP_ID}|${config.META_APP_SECRET}`);
       endpoint.searchParams.set("omitscript", "true");
       break;
     }
@@ -163,7 +170,7 @@ export async function resolveEmbed(
     const answer = await readJson(response);
     return answer === null ? null : embedFromAnswer(provider, answer);
   } catch (error) {
-    // Only the kind of failure is logged: a Meta request URL carries the app's access token.
+    // Only the kind of failure is logged, not the link someone saved.
     deps.logger.info(
       { provider, reason: error instanceof Error ? error.name : "error" },
       "oembed: no preview",

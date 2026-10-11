@@ -281,27 +281,40 @@ describe("link previews", () => {
   });
 
   it.each([
-    ["Instagram post", INSTAGRAM, "instagram_oembed"],
-    ["Threads post", "https://www.threads.net/@qahwa/post/Cabc", "instagram_oembed"],
-    ["Facebook post", "https://www.facebook.com/qahwa/posts/123", "oembed_post"],
-    ["Facebook video", "https://www.facebook.com/qahwa/videos/123", "oembed_video"],
-    ["Facebook reel", "https://www.facebook.com/reel/123", "oembed_video"],
-  ])("asks Meta's fixed endpoint for a %s", async (_name, url, endpoint) => {
-    answer = () => jsonResponse({ author_name: "qahwa", html: "<blockquote>x</blockquote>" });
+    ["Instagram post", INSTAGRAM, "graph.facebook.com", "instagram_oembed"],
+    [
+      "Facebook post",
+      "https://www.facebook.com/qahwa/posts/123",
+      "graph.facebook.com",
+      "oembed_post",
+    ],
+    [
+      "Facebook video",
+      "https://www.facebook.com/qahwa/videos/123",
+      "graph.facebook.com",
+      "oembed_video",
+    ],
+    ["Facebook reel", "https://www.facebook.com/reel/123", "graph.facebook.com", "oembed_video"],
+    ["Threads post", "https://www.threads.net/@qahwa/post/Cabc", "graph.threads.net", null],
+  ])("asks Meta's fixed endpoint for a %s", async (_name, url, host, endpoint) => {
+    // What Meta answers today: the embed markup and no title, author or thumbnail.
+    answer = () => jsonResponse({ provider_name: "Meta", html: "<blockquote>x</blockquote>" });
     const response = await add({ clientId: client.id, kind: "LINK", url });
     const item = response.json<BrainstormItemDto>();
-    expect(item.embed).toMatchObject({ authorName: "qahwa", title: null, thumbnailUrl: null });
+    expect(item.embed).toMatchObject({ authorName: null, title: null, thumbnailUrl: null });
+    expect(item.embed?.provider).toBe(item.provider);
 
     expect(requests).toHaveLength(1);
     const request = requests[0]?.url;
-    expect(request?.origin).toBe("https://graph.facebook.com");
-    expect(request?.pathname).toBe(`/${t.deps.config.META_GRAPH_VERSION}/${endpoint}`);
+    expect(request?.origin).toBe(`https://${host}`);
+    expect(request?.pathname).toBe(
+      endpoint === null ? "/v1.0/oembed" : `/${t.deps.config.META_GRAPH_VERSION}/${endpoint}`,
+    );
     expect(request?.searchParams.get("url")).toBe(url);
-    expect(request?.searchParams.get("access_token")).toBe(`${APP_ID}|${APP_SECRET}`);
-    // The app's token goes to Meta and nowhere else.
-    expect(response.body).not.toContain(APP_SECRET);
-    const row = await testDb().brainstormItem.findUniqueOrThrow({ where: { id: item.id } });
-    expect(JSON.stringify(row)).not.toContain(APP_SECRET);
+    // Meta answers public posts without a token, so the app's secret never leaves the server.
+    expect(request?.searchParams.has("access_token")).toBe(false);
+    expect(request?.href).not.toContain(APP_SECRET);
+    expect(request?.href).not.toContain(APP_ID);
   });
 
   it.each([
@@ -332,14 +345,13 @@ describe("link previews", () => {
     expect(await testDb().brainstormItem.count()).toBe(1);
   });
 
-  it("makes no Meta request without the app's credentials being set", () => {
-    const bare = {
-      META_APP_ID: undefined,
-      META_APP_SECRET: undefined,
-      META_GRAPH_VERSION: "v26.0",
-    };
-    expect(oembedRequestUrl(INSTAGRAM, bare)).toBeNull();
+  it("needs no Meta app to preview a Meta link", () => {
+    const bare = { META_GRAPH_VERSION: "v26.0" };
+    expect(oembedRequestUrl(INSTAGRAM, bare)?.url).toBe(
+      `https://graph.facebook.com/v26.0/instagram_oembed?omitscript=true&url=${encodeURIComponent(INSTAGRAM)}`,
+    );
     expect(oembedRequestUrl(YOUTUBE, bare)?.url).toMatch(/^https:\/\/www\.youtube\.com\/oembed\?/);
+    expect(oembedRequestUrl("https://example.com/post/1", bare)).toBeNull();
   });
 
   it("keeps only plain text and an https thumbnail of what a provider says", async () => {
