@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { readdir } from "node:fs/promises";
+import path from "node:path";
 import {
   MockLlm,
   type LlmClient,
@@ -195,6 +197,19 @@ async function readyProposal(forClient: Client = client) {
   const queued = (await requestScan("manager", forClient.id)).json<BrandKitProposalDto>();
   await runJob(queued.id);
   return proposalRow(queued.id);
+}
+
+/** The logo copies in a client's Storage folder: every apply writes its own, named `logo-…`. */
+async function logoFiles(clientId: string): Promise<string[]> {
+  const dir = path.join(t.storageDir, "clients", clientId, "assets");
+  const names = await readdir(dir).catch(() => [] as string[]);
+  return names.filter((name) => name.startsWith("logo-")).sort();
+}
+
+/** The Storage key a logo URL points at, or null when it is not one of ours. */
+function keyOfLogoUrl(url: string | null): string | null {
+  const prefix = `${t.deps.config.PUBLIC_ASSET_BASE_URL}/`;
+  return url?.startsWith(prefix) ? url.slice(prefix.length) : null;
 }
 
 const proposalRow = (id: string) => testDb().brandKitProposal.findUniqueOrThrow({ where: { id } });
@@ -680,10 +695,13 @@ describe("applying a proposal", () => {
 
     const after = await clientRow(client.id);
     // The logo is a copy in our own Storage, never a link to the scanned site.
-    const logoKey = `clients/${client.id}/assets/logo-${proposal.id}.png`;
+    // Each apply stores its own copy, under a key with a random segment.
+    const logoKey = keyOfLogoUrl(after.logoUrl) ?? "";
+    expect(logoKey).toMatch(
+      new RegExp(`^clients/${client.id}/assets/logo-${proposal.id}-[0-9a-f]{32}\\.png$`),
+    );
     expect(after).toMatchObject({
       website: SITE,
-      logoUrl: `${t.deps.config.PUBLIC_ASSET_BASE_URL}/${logoKey}`,
       brandVoice: "Warm, unhurried, never pushy.",
     });
     expect(after.logoUrl).not.toContain("qahwa.example");
@@ -781,9 +799,7 @@ describe("applying a proposal", () => {
           logoUrl: null,
           brandVoice: "Still applied.",
         });
-        expect(
-          await t.deps.storage.exists(`clients/${client.id}/assets/logo-${proposal.id}.png`),
-        ).toBe(false);
+        expect(await logoFiles(client.id)).toEqual([]);
         const [applied] = await audits(AUDIT_ACTIONS.brandKitApply);
         expect(applied?.data).toMatchObject({ applied: ["website", "brandVoice"] });
       },
@@ -804,14 +820,11 @@ describe("applying a proposal", () => {
         activeSite = fakeSite({ [LOGO_URL]: { type, body } });
         const response = await apply(client.id, proposal.id, { logoUrl: LOGO_URL });
         expect(response.statusCode, response.body).toBe(200);
-        const stored = (await clientRow(client.id)).logoUrl;
-        expect(stored).toBe(
-          `${t.deps.config.PUBLIC_ASSET_BASE_URL}/clients/${client.id}/assets/logo-${proposal.id}.${ext}`,
+        const key = keyOfLogoUrl((await clientRow(client.id)).logoUrl) ?? "";
+        expect(key).toMatch(
+          new RegExp(`^clients/${client.id}/assets/logo-${proposal.id}-[0-9a-f]{32}\\.${ext}$`),
         );
-        expect(
-          (await t.deps.storage.get(`clients/${client.id}/assets/logo-${proposal.id}.${ext}`))
-            ?.body,
-        ).toEqual(body);
+        expect((await t.deps.storage.get(key))?.body).toEqual(body);
       }
     });
 
@@ -825,9 +838,7 @@ describe("applying a proposal", () => {
       });
       expect(refused.statusCode, refused.body).toBe(422);
       expect(site.calls).toEqual([]);
-      expect(
-        await t.deps.storage.exists(`clients/${client.id}/assets/logo-${proposal.id}.png`),
-      ).toBe(false);
+      expect(await logoFiles(client.id)).toEqual([]);
 
       // A person who ticks no logo costs no fetch.
       activeSite = site;
@@ -841,9 +852,44 @@ describe("applying a proposal", () => {
       await testDb().client.update({ where: { id: client.id }, data: { archivedAt: new Date() } });
       const response = await apply(client.id, proposal.id, { logoUrl: LOGO_URL });
       expect(response.statusCode).toBe(409);
-      expect(
-        await t.deps.storage.exists(`clients/${client.id}/assets/logo-${proposal.id}.png`),
-      ).toBe(false);
+      expect(await logoFiles(client.id)).toEqual([]);
+    });
+
+    it("survives a second apply of the same proposal at the same moment: one wins, and its logo is still stored", async () => {
+      const proposal = await readyProposal();
+      // Both calls have read the proposal as READY and fetched the logo before either writes.
+      let arrived = 0;
+      let release!: () => void;
+      const bothArrived = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      activeSite = {
+        fetch: async (url) => {
+          arrived += 1;
+          if (arrived === 2) release();
+          await bothArrived;
+          return {
+            url,
+            contentType: "image/png",
+            charset: null,
+            kind: "image",
+            body: PNG,
+            redirects: 0,
+          } satisfies SiteFetchResult;
+        },
+      };
+
+      const responses = await Promise.all([
+        apply(client.id, proposal.id, { logoUrl: LOGO_URL }),
+        apply(client.id, proposal.id, { logoUrl: LOGO_URL }),
+      ]);
+      expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+
+      // The client's logo points at an object that still exists; the loser's copy is gone.
+      const key = keyOfLogoUrl((await clientRow(client.id)).logoUrl);
+      expect(key).not.toBeNull();
+      expect((await t.deps.storage.get(key!))?.body.equals(PNG)).toBe(true);
+      expect(await logoFiles(client.id)).toEqual([path.basename(key!)]);
     });
   });
 

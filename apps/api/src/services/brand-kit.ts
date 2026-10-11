@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { DbClient, DbTransaction, Prisma } from "@enmo/db";
 import { assetStorageKey } from "@enmo/providers";
 import {
@@ -193,9 +194,12 @@ async function copyLogo(
     if (!type || fetched.contentType !== type.mimeType) {
       return leftOut("it is not a PNG, JPEG or WebP picture (SVG is not accepted).");
     }
+    // Its own key for every call (128 random bits, as upload keys have). Two applies of one
+    // proposal at once each write a copy, and the one that loses deletes only the copy it wrote,
+    // never the winner's.
     const key = assetStorageKey({
       clientId,
-      assetId: `logo-${proposalId}`,
+      assetId: `logo-${proposalId}-${randomBytes(16).toString("hex")}`,
       mimeType: type.mimeType,
     });
     const { url: stored } = await deps.storage.put(key, fetched.body, type.mimeType);
