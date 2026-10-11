@@ -669,6 +669,72 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/brainstorm/${MISSING}/comments`,
     payload: () => ({ text: "Love this one" }),
   },
+
+  // ── Phase 2, unit F: contracts ──
+  { method: "GET", route: "/v1/contracts", access: "contracts.read" },
+  {
+    method: "GET",
+    route: "/v1/contracts/:id",
+    access: "contracts.read",
+    url: `/v1/contracts/${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts",
+    access: "contracts.manage",
+    payload: () => ({ clientId: MISSING }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/contracts/:id",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}`,
+    payload: () => ({ title: "Service agreement" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/refill",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/refill`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/send",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/send`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/withdraw",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/withdraw`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/void",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/void`,
+  },
+  {
+    method: "GET",
+    route: "/v1/public/contract/:token",
+    access: "public",
+    url: "/v1/public/contract/matrix-missing-token",
+  },
+  {
+    method: "POST",
+    route: "/v1/public/contract/:token/accept",
+    access: "public",
+    url: "/v1/public/contract/matrix-missing-token/accept",
+    payload: () => ({ name: "Matrix Signer", version: "0".repeat(64), agree: true }),
+  },
+  {
+    method: "POST",
+    route: "/v1/public/contract/:token/decline",
+    access: "public",
+    url: "/v1/public/contract/matrix-missing-token/decline",
+    payload: () => ({ reason: "Matrix" }),
+  },
 ];
 
 /*
