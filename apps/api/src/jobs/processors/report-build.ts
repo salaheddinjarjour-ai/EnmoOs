@@ -1,8 +1,11 @@
-import type { JobProcessor } from "../types";
+import { buildReport } from "../../services/report-build";
+import { JOB, parseJobData } from "../queues";
+import { runAttempt, type JobProcessor } from "../types";
 
 /**
- * report.build: a Phase 2 stub (docs/PHASE_2_PLAN.md), registered by Step A and filled in by unit E.
- * Until then it does nothing, so a job queued early is simply dropped.
+ * report.build (agents queue, Phase 2 unit E). Parses ReportBuildJob; for that report: the
+ * period's numbers (ReportData) and ANALYST.report's summary, stored on the draft. A report
+ * already sent is left as it went out (services/report-build.ts).
  */
-export const reportBuildProcessor: JobProcessor = () =>
-  Promise.resolve({ skipped: "not built yet" });
+export const reportBuildProcessor: JobProcessor = (job, deps) =>
+  buildReport(deps, parseJobData(JOB.reportBuild, job.data).reportId, runAttempt(job));

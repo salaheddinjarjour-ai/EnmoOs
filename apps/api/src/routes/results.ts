@@ -1,4 +1,20 @@
+import { ResultsQuery, ResultsResponse } from "@enmo/shared";
+import { requireCap } from "../plugins/rbac";
+import { getResults } from "../services/results";
 import type { RouteModule } from "../types";
 
-/* Phase 2 stub (docs/PHASE_2_PLAN.md): Per-client results and monitor alerts (unit E). Registered by Step A; its unit fills it in. */
-export const resultsRoutes: RouteModule = () => {};
+/*
+ * Results (Phase 2, unit E): how one client's posts published in a range of its days did.
+ *   GET /results?clientId&from&to   reports.read   the posts, totals, breakdowns, best and worst
+ * Read-only; the numbers come from the metrics already captured (services/results.ts).
+ */
+export const resultsRoutes: RouteModule = (app) => {
+  app.get(
+    "/results",
+    {
+      onRequest: requireCap("reports.read"),
+      schema: { querystring: ResultsQuery, response: { 200: ResultsResponse } },
+    },
+    (request) => getResults(app.deps, request.query),
+  );
+};

@@ -212,7 +212,10 @@ export type ReportNumbers = z.infer<typeof ReportNumbers>;
 export const ReportBuildState = z.enum(["QUEUED", "BUILT", "FAILED"]);
 export type ReportBuildState = z.infer<typeof ReportBuildState>;
 
-/** ClientReport.data. While QUEUED (or FAILED, with the reason) the numbers are the last build's, or zero. */
+/**
+ * ClientReport.data. While QUEUED, or FAILED, the numbers are the last build's, or zero. A BUILT
+ * report may still carry an `error`: its numbers are there, its summary could not be written.
+ */
 export const ReportData = ReportNumbers.extend({
   state: ReportBuildState,
   error: z.string().nullable(),

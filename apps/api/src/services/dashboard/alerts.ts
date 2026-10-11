@@ -3,7 +3,9 @@ import {
   localSlotOf,
   missingMetricsScopes,
   missingPublishScopes,
+  PERFORMANCE_ALERT,
   PLATFORM_LABEL,
+  resultsPath,
   type AlertDto,
   type AlertKind,
   type AlertListResponse,
@@ -19,6 +21,8 @@ import { variantLabel } from "../../publishing/context";
 import { TOKEN_EXPIRY_WARNING_MS } from "../../publishing/tokens";
 import type { ServiceUser } from "../actor";
 import { utcDayStart } from "../budget";
+import { baselinesOf, PUBLISHED_VARIANT_SELECT, publishedVariantOf } from "../results";
+import { postRowOf } from "../results-model";
 import { campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
 
 /*
@@ -39,7 +43,10 @@ import { campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
  *     TOKEN_EXPIRY_WARNING_MS or lacks the publishing scopes (token_expiring), as tick.tokens
  *     judges them: a Meta account by its token's expiry, a TikTok one by its refresh token's
  *     (its 24-hour access token renews itself); and active ones that lack the insights scopes a
- *     metrics read needs (METRICS_SCOPES).
+ *     metrics read needs (METRICS_SCOPES);
+ *   - posts live within PERFORMANCE_ALERT.windowDays whose latest engagement rate, once captured at
+ *     24 hours or later, is under half (underperforming) or over twice (outperforming) their
+ *     account's baseline: they link to Results (Phase 2, unit E).
  * Each has a stable id per source and entity and the web route that resolves it. Archived
  * clients and campaigns raise nothing.
  */
@@ -430,6 +437,50 @@ async function accountAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
   });
 }
 
+/* ─── the monitor ───────────────────────────────────────────────────────────────────────────── */
+
+const asPercent = (rate: number | null) => (rate === null ? "-" : `${(rate * 100).toFixed(1)}%`);
+
+/**
+ * Posts that went live in the last PERFORMANCE_ALERT.windowDays days and stand far from their
+ * account's baseline (the same rule as Results' `signal`). An alert stays open exactly as long as
+ * the post is in the window and its latest capture is out of range.
+ */
+async function performanceAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const since = new Date(deps.clock.now().getTime() - PERFORMANCE_ALERT.windowDays * DAY_MS);
+  const rows = await deps.prisma.postVariant.findMany({
+    where: {
+      post: postInFlightScope(query),
+      publishJob: { is: { status: "PUBLISHED", publishedAt: { gte: since } } },
+      metrics: { some: { ageHours: { gte: PERFORMANCE_ALERT.minAgeHours } } },
+    },
+    select: PUBLISHED_VARIANT_SELECT,
+  });
+  if (rows.length === 0) return [];
+  const baselines = await baselinesOf(deps, [...new Set(rows.map((row) => row.post.clientId))]);
+  return rows.flatMap((row): AlertDto[] => {
+    const variant = publishedVariantOf(row);
+    if (!variant) return [];
+    const post = postRowOf(variant, baselines.get(row.post.clientId) ?? new Map());
+    if (!post.signal || post.vsBaseline === null || post.capturedAt === null) return [];
+    return [
+      {
+        id: `performance:${row.id}`,
+        kind: post.signal,
+        entityType: "PostVariant",
+        entityId: row.id,
+        message: `${PLATFORM_LABEL[row.platform]} post ${row.post.ref} is at ${post.vsBaseline.toFixed(1)} times the account's usual engagement (${asPercent(post.engagementRate)} against ${asPercent(post.baselineRate)}).`,
+        clientId: row.post.clientId,
+        campaignId: row.post.campaignId,
+        postId: row.post.id,
+        href: resultsPath(row.post.clientId),
+        action: null,
+        createdAt: post.capturedAt,
+      },
+    ];
+  });
+}
+
 /* ─── the list ──────────────────────────────────────────────────────────────────────────────── */
 
 export async function listAlerts(
@@ -437,22 +488,31 @@ export async function listAlerts(
   _user: ServiceUser,
   query: DashboardQuery,
 ): Promise<AlertListResponse> {
-  const [tasks, jobs, flagged, metrics, analyses, budget, accounts] = await Promise.all([
-    taskAlerts(deps, query),
-    publishJobAlerts(deps, query),
-    postAlerts(deps, query),
-    metricsAlerts(deps, query),
-    analystAlerts(deps, query),
-    budgetAlerts(deps, query),
-    accountAlerts(deps, query),
-  ]);
+  const [tasks, jobs, flagged, metrics, analyses, budget, accounts, performance] =
+    await Promise.all([
+      taskAlerts(deps, query),
+      publishJobAlerts(deps, query),
+      postAlerts(deps, query),
+      metricsAlerts(deps, query),
+      analystAlerts(deps, query),
+      budgetAlerts(deps, query),
+      accountAlerts(deps, query),
+      performanceAlerts(deps, query),
+    ]);
   // A post a task or job alert is about is already explained by that alert.
   const explained = new Set(
     [...tasks, ...jobs].flatMap((alert) => (alert.postId ? [alert.postId] : [])),
   );
   const posts = flagged.filter((alert) => !alert.postId || !explained.has(alert.postId));
-  const items = [...tasks, ...jobs, ...posts, ...metrics, ...analyses, ...budget, ...accounts].sort(
-    (a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
-  );
+  const items = [
+    ...tasks,
+    ...jobs,
+    ...posts,
+    ...metrics,
+    ...analyses,
+    ...budget,
+    ...accounts,
+    ...performance,
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   return { items };
 }
