@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@enmo/db";
 import {
   AUDIT_ACTIONS,
@@ -40,6 +41,11 @@ type ReportRow = Prisma.ClientReportGetPayload<{ include: typeof REPORT_INCLUDE 
 
 export function reportDataOf(row: Pick<ReportRow, "id" | "data">): ReportData {
   return parseStored(ReportData, row.data, `ClientReport ${row.id}.data`);
+}
+
+/** Names the next build of a report (ReportData.buildId). */
+export function newBuildId(): string {
+  return randomUUID();
 }
 
 /** A report's data to store; Prisma wants JSON, which a ReportData is. */
@@ -143,6 +149,7 @@ export async function claimReport(
           state: "QUEUED",
           error: null,
           builtAt: null,
+          buildId: newBuildId(),
         }),
       },
       include: REPORT_INCLUDE,
@@ -184,7 +191,13 @@ export async function requestReport(
       where: { id: row.id },
       data: {
         status: "DRAFT",
-        data: reportDataJson({ ...reportDataOf(row), state: "QUEUED", error: null }),
+        // A new build id: a build already under way for this report no longer lands.
+        data: reportDataJson({
+          ...reportDataOf(row),
+          state: "QUEUED",
+          error: null,
+          buildId: newBuildId(),
+        }),
       },
       include: REPORT_INCLUDE,
     });
@@ -224,8 +237,13 @@ export async function updateReport(
   const now = deps.clock.now();
   const updated = await deps.prisma.$transaction(async (tx) => {
     // A build or a teammate's send may have landed since the read: nothing sent is rewritten.
+    // Ready or sent only on built numbers: a build asked for since the read puts it back to QUEUED.
     const changed = await tx.clientReport.updateMany({
-      where: { id, status: { not: "SENT" } },
+      where: {
+        id,
+        status: { not: "SENT" },
+        ...(status === "DRAFT" ? {} : { data: { path: ["state"], equals: "BUILT" } }),
+      },
       data: {
         ...(body.title === undefined ? {} : { title: body.title }),
         ...(body.summary === undefined ? {} : { summary: body.summary }),
@@ -233,7 +251,13 @@ export async function updateReport(
         ...(status === "SENT" ? { sentAt: now } : {}),
       },
     });
-    if (changed.count === 0) throw conflict("This report was sent and can't be changed.");
+    if (changed.count === 0) {
+      throw conflict(
+        status === "DRAFT"
+          ? "This report was sent and can't be changed."
+          : "This report was sent or is being built again, so it can't be changed now.",
+      );
+    }
     if (status === "SENT") {
       await recordAudit(tx, {
         actorId: user.id,

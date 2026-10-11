@@ -7,9 +7,10 @@ import {
   type ResultsResponse,
 } from "@enmo/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Deps } from "../../src/deps";
 import { reportBuildProcessor } from "../../src/jobs/processors/report-build";
 import { tickReportsProcessor } from "../../src/jobs/processors/tick-reports";
-import { SUMMARY_FAILED_NOTE } from "../../src/services/report-build";
+import { EDIT_KEPT_NOTE, SUMMARY_FAILED_NOTE } from "../../src/services/report-build";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { testDb } from "../helpers/db";
 import { createClient } from "../helpers/factories";
@@ -304,6 +305,104 @@ describe("when the Analyst cannot write the summary", () => {
     expect((await patch(report.id, { summary: "A good month.", status: "READY" })).statusCode).toBe(
       200,
     );
+  });
+});
+
+describe("a build that is no longer the current one", () => {
+  /**
+   * Deps whose Analyst call first runs `during`, as the slow part of a build that other work
+   * overtakes (the real call takes seconds).
+   */
+  function slowAnalyst(during: () => Promise<void>): Deps {
+    let once = false;
+    return {
+      ...t.deps,
+      llm: {
+        provider: t.deps.llm.provider,
+        model: t.deps.llm.model,
+        complete: async (request) => {
+          if (!once) {
+            once = true;
+            await during();
+          }
+          return t.deps.llm.complete(request);
+        },
+      },
+    };
+  }
+
+  const buildWith = (reportId: string, deps: Deps) =>
+    reportBuildProcessor(job("report.build", { reportId }), deps);
+
+  it("never rewrites a report a teammate has marked ready since: the two-builds case", async () => {
+    const client = await barada();
+    const report = await requested(client.id);
+    // The same period asked for twice: two builds are queued for one report.
+    t.clock.advance(60_000);
+    await requested(client.id);
+
+    // The second build is in its Analyst call when the first finishes and a teammate reviews it.
+    const second = await buildWith(
+      report.id,
+      slowAnalyst(async () => {
+        await build(report.id);
+        expect((await patch(report.id, { summary: "Edited by hand." })).statusCode).toBe(200);
+        expect((await patch(report.id, { status: "READY" })).statusCode).toBe(200);
+      }),
+    );
+
+    expect(second).toMatchObject({ built: false });
+    expect(await reportOf(report.id)).toMatchObject({
+      status: "READY",
+      summary: "Edited by hand.",
+      data: { state: "BUILT" },
+    });
+  });
+
+  it("cannot make a report that was asked for again look built while that build is queued", async () => {
+    const client = await barada();
+    const report = await requested(client.id);
+
+    // The first build is still running when the team asks for the period again.
+    const first = await buildWith(
+      report.id,
+      slowAnalyst(async () => {
+        t.clock.advance(60_000);
+        await requested(client.id);
+      }),
+    );
+
+    expect(first).toMatchObject({ built: false });
+    expect((await reportOf(report.id)).data.state).toBe("QUEUED");
+    const ready = await patch(report.id, { summary: "Looks fine.", status: "READY" });
+    expect(ready.statusCode, ready.body).toBe(409);
+
+    // The build that was asked for last is the one that lands.
+    expect(await build(report.id)).toMatchObject({ built: true });
+    expect((await patch(report.id, { status: "READY" })).statusCode).toBe(200);
+  });
+
+  it("keeps a teammate's edit made during the build, and says it did", async () => {
+    const client = await barada();
+    const report = await requested(client.id);
+    await build(report.id);
+    t.clock.advance(60_000);
+    await requested(client.id);
+
+    const result = await buildWith(
+      report.id,
+      slowAnalyst(async () => {
+        expect((await patch(report.id, { summary: "Mine, written meanwhile." })).statusCode).toBe(
+          200,
+        );
+      }),
+    );
+
+    expect(result).toMatchObject({ built: true, summaryWritten: false });
+    const kept = await reportOf(report.id);
+    expect(kept.summary).toBe("Mine, written meanwhile.");
+    expect(kept.data).toMatchObject({ state: "BUILT", error: EDIT_KEPT_NOTE });
+    expect(kept.data.totals).toMatchObject({ posts: 4, measured: 3 });
   });
 });
 

@@ -220,6 +220,12 @@ export const ReportData = ReportNumbers.extend({
   state: ReportBuildState,
   error: z.string().nullable(),
   builtAt: IsoDateTime.nullable(),
+  /**
+   * The build this report is waiting for: set when a build is asked for, spent (null) when that
+   * build lands or fails. A build writes only while the report still waits for the one it started
+   * with, so a late or duplicate build can't overwrite a newer or a reviewed report.
+   */
+  buildId: z.string().nullable().optional(),
 });
 export type ReportData = z.infer<typeof ReportData>;
 
