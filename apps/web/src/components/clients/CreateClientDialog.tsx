@@ -92,6 +92,7 @@ function styleFrom(profile: DiscoveryProfile): Pick<CreateClientInput, "visualSt
 const FRIENDLY_ERRORS: Readonly<Record<string, string>> = {
   name: "Give the client a name",
   enabledPlatforms: "Pick at least one platform",
+  website: "Use the full address, starting with https://",
 };
 
 function CreateClientForm({
@@ -108,6 +109,7 @@ function CreateClientForm({
   const [timezone, setTimezone] = useState("UTC");
   const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(() => [...Platform.options]);
   const [brandVoice, setBrandVoice] = useState("");
+  const [website, setWebsite] = useState("");
   const [bannedWords, setBannedWords] = useState<string[]>([]);
   const [discovery, setDiscovery] = useState<ClientDiscovery | null>(null);
   const [profile, setProfile] = useState<DiscoveryProfile | null>(null);
@@ -133,6 +135,7 @@ function CreateClientForm({
       brandVoice,
       bannedWords,
       discovery,
+      website: website.trim() || null,
       ...(profile && styleFrom(profile)),
     };
     const parsed = CreateClientRequest.safeParse(input);
@@ -194,6 +197,18 @@ function CreateClientForm({
         />
         <TimeZoneSelect value={timezone} onChange={setTimezone} error={errors.timezone} />
       </div>
+      <Input
+        label="Website"
+        type="url"
+        inputMode="url"
+        value={website}
+        onChange={(event) => setWebsite(event.target.value)}
+        placeholder="https://www.qahwa.example"
+        hint="Optional. The site is read for a logo, colours, fonts and a first skill file, which you review before anything is applied."
+        error={errors.website}
+        autoComplete="off"
+        spellCheck={false}
+      />
       <PlatformPicker
         value={enabledPlatforms}
         onChange={setEnabledPlatforms}
