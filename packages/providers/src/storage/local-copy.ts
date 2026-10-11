@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
@@ -146,6 +145,10 @@ export async function withLocalCopy<T>(
       throw tooLarge();
     }
     await mkdir(dir, { recursive: true });
+    // The file is opened before anything is piped into it. A write stream opens its file in the
+    // background, so one destroyed early (a copy refused mid-stream) could still create the file
+    // after the clean-up below had looked for it, and leave it behind.
+    const handle = await open(filePath, "w");
     try {
       await pipeline(
         object.body,
@@ -157,10 +160,12 @@ export async function withLocalCopy<T>(
             yield chunk;
           }
         },
-        createWriteStream(filePath),
+        handle.createWriteStream(),
         { signal: deadline.signal },
       );
     } catch (error) {
+      // The stream closes the handle itself; closing again only matters if it never got that far.
+      await handle.close().catch(() => undefined);
       if (error instanceof CopyTooLarge) throw tooLarge();
       throw deadline.signal.aborted ? tooSlow() : error;
     }
