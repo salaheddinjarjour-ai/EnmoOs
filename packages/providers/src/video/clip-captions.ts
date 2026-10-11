@@ -177,7 +177,7 @@ export function buildCaptionTrack(input: CaptionTrackInput): CaptionTrack {
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     // White words with a dark outline read on any footage. Spacing stays 0: spaced letters don't join.
-    `Style: Caption,${face.family},76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,${face.bold ? -1 : 0},0,0,0,100,100,0,0,1,6,2,2,${marginSide},${marginSide},${marginBottom},-1`,
+    `Style: Caption,${face.family},88,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,${face.bold ? -1 : 0},0,0,0,100,100,0,0,1,6,2,2,${marginSide},${marginSide},${marginBottom},-1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
