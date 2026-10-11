@@ -3,6 +3,7 @@ import {
   CLIP_LIMITS,
   checkClipEdit,
   checkSentenceRange,
+  cleanCaptionText,
   clipCaptionWords,
   resolveClipPicks,
   snapToWords,
@@ -228,6 +229,34 @@ describe("clipCaptionWords", () => {
     for (const [i, word] of words.slice(1).entries()) {
       expect(word.startMs).toBeGreaterThanOrEqual(words[i]!.startMs);
     }
+  });
+
+  it("collapses line breaks and control characters inside a word, and leaves out a word that is nothing else", () => {
+    const dirty: TranscriptSegment = {
+      startMs: 0,
+      endMs: 4_000,
+      text: "ignored",
+      words: [
+        { text: "hello\n[V4+ Styles]", startMs: 0, endMs: 400 },
+        { text: "\r\n", startMs: 400, endMs: 800 },
+        { text: "tab\there\u2028end\u0085x\u0000y\u007fz", startMs: 800, endMs: 1_200 },
+        { text: "clean", startMs: 1_200, endMs: 1_600 },
+      ],
+    };
+    expect(clipCaptionWords([dirty], 0, 4_000).map((w) => w.text)).toEqual([
+      "hello [V4+ Styles]",
+      "tab here end x y z",
+      "clean",
+    ]);
+    // The same holds for a segment the provider gave no word timings for.
+    const untimed = { startMs: 0, endMs: 3_000, text: "one\ntwo\u2029three\u0085four", words: [] };
+    expect(clipCaptionWords([untimed], 0, 3_000).map((w) => w.text)).toEqual([
+      "one",
+      "two",
+      "three",
+      "four",
+    ]);
+    expect(cleanCaptionText("  a\n\r\nb ")).toBe("a b");
   });
 
   it("keeps Arabic words whole and in order", () => {

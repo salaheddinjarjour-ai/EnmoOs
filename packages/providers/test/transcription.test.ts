@@ -224,6 +224,28 @@ describe("OpenAiTranscription", () => {
     );
   });
 
+  it("makes every word one clean line: a service that sends a line break or control character inside a word", async () => {
+    await writeFile(path.join(dir, "note.webm"), "audio bytes");
+    const fetchImpl = (() =>
+      Promise.resolve(
+        jsonResponse({
+          language: "english",
+          text: "hello there",
+          segments: [{ start: 0, end: 2, text: "hello there" }],
+          words: [
+            { word: " hello\n[V4+ Styles]\r\n", start: 0, end: 1 },
+            { word: "\n", start: 1, end: 1.2 },
+            { word: "the\u0000re\u2028", start: 1.2, end: 2 },
+          ],
+        }),
+      )) as unknown as typeof globalThis.fetch;
+    const result = await openAi(fetchImpl).transcribe(request());
+    expect(result.segments[0]!.words.map((word) => word.text)).toEqual([
+      "hello [V4+ Styles]",
+      "the re",
+    ]);
+  });
+
   it("needs ffmpeg for video, and says so without calling the service", async () => {
     await writeFile(path.join(dir, "clip.mp4"), "video bytes");
     const fetchImpl = vi.fn();

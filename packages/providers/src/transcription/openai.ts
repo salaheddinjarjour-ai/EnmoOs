@@ -4,7 +4,7 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import type { TranscriptSegment, TranscriptWord } from "@enmo/shared";
+import { cleanCaptionText, type TranscriptSegment, type TranscriptWord } from "@enmo/shared";
 import { extractAudio, type AudioSpawnFunction } from "./audio";
 import {
   TranscriptionError,
@@ -83,11 +83,15 @@ const toMs = (seconds: number) => Math.max(0, Math.round(seconds * 1000));
 
 /** Segments from a verbose_json answer, each with the words that fall inside it. */
 export function segmentsFrom(parsed: z.infer<typeof VerboseJson>): TranscriptSegment[] {
-  const words: TranscriptWord[] = parsed.words.map((word) => ({
-    startMs: toMs(word.start),
-    endMs: toMs(word.end),
-    text: word.word.trim(),
-  }));
+  // Each word is one clean line of text: the service is outside this app, and a line break inside
+  // a word would later end a line of the caption file. A "word" that is only such characters goes.
+  const words: TranscriptWord[] = parsed.words
+    .map((word) => ({
+      startMs: toMs(word.start),
+      endMs: toMs(word.end),
+      text: cleanCaptionText(word.word),
+    }))
+    .filter((word) => word.text !== "");
   if (parsed.segments.length === 0) {
     // A server that only timed words still gets one segment, so the text has a place on the timeline.
     if (words.length === 0) return [];

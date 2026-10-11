@@ -248,6 +248,38 @@ describe("captions", () => {
     ).toBe(false);
   });
 
+  it("cannot start a new line of the script, or a new section, from inside a word", () => {
+    const hostile = [
+      "hello\n[V4+ Styles]\nStyle: Caption,Evil,400,&H00FFFFFF",
+      "a\r\n[Fonts]\r\nfontname: x.ttf",
+      "sep\u2028arator\u0085next\u0000nul\u007fdel",
+    ];
+    const track = buildCaptionTrack({
+      words: hostile.map((text, i) => ({ text, startMs: i * 400, endMs: (i + 1) * 400 })),
+      language: "en",
+      font: "INTER",
+      palette: PALETTE,
+    });
+    // No carriage return or other control character anywhere in the file but the line ends.
+    // eslint-disable-next-line no-control-regex
+    expect(track.ass).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/);
+    const lines = track.ass.split("\n");
+    for (const section of ["[Script Info]", "[V4+ Styles]", "[Events]"]) {
+      expect(
+        lines.filter((line) => line === section),
+        section,
+      ).toHaveLength(1);
+    }
+    expect(lines.some((line) => line.startsWith("[Fonts]"))).toBe(false);
+    expect(lines.filter((line) => line.startsWith("Style:"))).toHaveLength(1);
+    expect(lines.some((line) => /^fontname:/i.test(line))).toBe(false);
+    // Every other line of the dialogue is a Dialogue event, and the words stayed on theirs.
+    const dialogue = lines.filter((line) => line.startsWith("Dialogue:"));
+    expect(dialogue).toHaveLength(hostile.length);
+    expect(dialogue[0]).toContain("hello [V4+ Styles] Style: Caption,Evil,400,&H00FFFFFF");
+    expect(dialogue[2]).toContain("sep arator next nul del");
+  });
+
   it("cannot be turned into an override tag by the words themselves", () => {
     const track = buildCaptionTrack({
       words: words("{\\an8}hello c:\\path"),
