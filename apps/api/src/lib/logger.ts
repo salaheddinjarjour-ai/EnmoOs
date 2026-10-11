@@ -24,9 +24,10 @@ const REDACT_PATHS = [
  * Path segments that follow one of these are bearer secrets: the invite token is the whole
  * credential for GET /invites/:token and POST /invites/:token/accept (only its sha256 is stored).
  * DELETE /invites/:id is caught too, which costs nothing: the audit log has the id. A review link's
- * token is the same kind of secret (GET /public/review/:token).
+ * token is the same kind of secret (GET /public/review/:token), as are a report link's and a contract
+ * link's (/public/report/:token, /public/contract/:token/accept).
  */
-const SECRET_PATH_PARENTS = new Set(["invites", "review"]);
+const SECRET_PATH_PARENTS = new Set(["invites", "review", "report", "contract"]);
 
 function redactQuery(query: string): string {
   return query
