@@ -11,7 +11,7 @@ import {
   type HeadObjectCommandOutput,
   type PutObjectCommandOutput,
 } from "@aws-sdk/client-s3";
-import { assertStorageKey, mimeTypeForKey } from "./keys";
+import { PUBLIC_CACHE_CONTROL, assertStorageKey, cacheControlForKey, mimeTypeForKey } from "./keys";
 import type { Storage, StoredObject } from "./types";
 
 /*
@@ -46,10 +46,11 @@ export interface R2StorageOptions extends R2Config {
 }
 
 /**
- * Every key names one immutable file (a regenerate is a new Asset row with a new key), so the
- * public CDN and browsers may cache it for good.
+ * Every asset key names one immutable file (a regenerate is a new Asset row with a new key), so the
+ * public CDN and browsers may cache it for good. Uploads are stored "private, no-store" instead
+ * (cacheControlForKey).
  */
-export const R2_CACHE_CONTROL = "public, max-age=31536000, immutable";
+export const R2_CACHE_CONTROL = PUBLIC_CACHE_CONTROL;
 
 export class R2Storage implements Storage {
   readonly driver = "r2" as const;
@@ -69,7 +70,7 @@ export class R2Storage implements Storage {
         Body: body,
         ContentType: contentType,
         ContentLength: body.byteLength,
-        CacheControl: R2_CACHE_CONTROL,
+        CacheControl: cacheControlForKey(key),
       }),
     );
     return { url: this.publicUrl(key) };
@@ -85,7 +86,7 @@ export class R2Storage implements Storage {
         Body: createReadStream(filePath),
         ContentType: contentType,
         ContentLength: size,
-        CacheControl: R2_CACHE_CONTROL,
+        CacheControl: cacheControlForKey(key),
       }),
     );
     return { url: this.publicUrl(key) };

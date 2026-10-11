@@ -318,9 +318,39 @@ export async function requireOwnTusUpload(deps: Deps, user: ServiceUser, id: str
 }
 
 /**
+ * Removes a stored object that no READY upload points at (the upload was cancelled, swept as
+ * abandoned or failed while its file was moving into Storage). A failure to remove is logged, never
+ * thrown: the row's state is what matters, and the object is unreachable by anything but its URL.
+ */
+async function removeStoredObject(deps: Deps, uploadId: string, key: string): Promise<void> {
+  await deps.storage
+    .delete(key)
+    .catch((error: unknown) =>
+      deps.logger.warn({ err: error, uploadId, key }, "could not remove an upload's stored file"),
+    );
+}
+
+/** For rows that point at a stored object while no longer being usable: removes it and forgets it. */
+async function dropStoredObject(
+  deps: Deps,
+  row: { id: string; storageKey: string | null },
+): Promise<void> {
+  if (!row.storageKey) return;
+  await removeStoredObject(deps, row.id, row.storageKey);
+  await deps.prisma.upload.updateMany({
+    where: { id: row.id, status: { not: "READY" } },
+    data: { storageKey: null, url: null },
+  });
+}
+
+/**
  * The last byte has landed: moves the file from staging into Storage and marks the upload READY
  * (then queues its transcript). The caller removes the staging file through `discard`, whatever the
  * outcome. A storage failure marks the upload FAILED; it never throws, because nobody is waiting.
+ *
+ * Moving a big file can take minutes, and the upload can be cancelled or swept meanwhile: READY is
+ * only set while the row is still UPLOADING, and a file that arrived too late (or whose bookkeeping
+ * failed) is removed from Storage again, so no object outlives the row that was meant to own it.
  */
 export async function finalizeTusUpload(
   deps: Deps,
@@ -341,17 +371,22 @@ export async function finalizeTusUpload(
     },
   });
   if (!row || row.status !== "UPLOADING") return;
+  /** The object this call may have written and no READY row owns (yet). */
+  let unowned: string | null = null;
   try {
     const key = uploadStorageKey({
       clientId: row.clientId,
       uploadId: row.id,
       mimeType: row.mimeType,
     });
+    unowned = key;
     const { url } = await deps.storage.putFile(key, stagingPath, row.mimeType);
-    await deps.prisma.upload.update({
-      where: { id },
+    const marked = await deps.prisma.upload.updateMany({
+      where: { id, status: "UPLOADING" },
       data: { status: "READY", storageKey: key, url, bytes: BigInt(size), error: null },
     });
+    if (marked.count === 0) return; // cancelled or swept while the file was moving: removed below
+    unowned = null;
     if (TRANSCRIBED_UPLOAD_KINDS.includes(row.kind)) {
       await queueTranscript(deps, id, null, null);
     }
@@ -365,6 +400,7 @@ export async function finalizeTusUpload(
       },
     });
   } finally {
+    if (unowned) await removeStoredObject(deps, id, unowned);
     await discard().catch((error: unknown) =>
       deps.logger.warn({ err: error, uploadId: id }, "could not remove an upload's staging file"),
     );
@@ -381,9 +417,11 @@ export async function cancelTusUpload(deps: Deps, id: string): Promise<void> {
   if (result.count === 0) return;
   const row = await deps.prisma.upload.findUnique({
     where: { id },
-    select: { id: true, clientId: true, campaignId: true },
+    select: { id: true, clientId: true, campaignId: true, storageKey: true },
   });
-  if (row) await entityUpdated(deps, "upload", row);
+  if (!row) return;
+  await dropStoredObject(deps, row);
+  await entityUpdated(deps, "upload", row);
 }
 
 /** How long an upload may wait for its remaining bytes before tus forgets it (and the row fails). */
@@ -396,7 +434,7 @@ export const UPLOAD_ABANDONED_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 export async function failAbandonedUploads(deps: Deps, before: Date): Promise<number> {
   const stale = await deps.prisma.upload.findMany({
     where: { status: "UPLOADING", createdAt: { lt: before } },
-    select: { id: true, clientId: true, campaignId: true },
+    select: { id: true, clientId: true, campaignId: true, storageKey: true },
   });
   if (stale.length === 0) return 0;
   await deps.prisma.upload.updateMany({
@@ -407,6 +445,9 @@ export async function failAbandonedUploads(deps: Deps, before: Date): Promise<nu
       archivedAt: deps.clock.now(),
     },
   });
-  for (const row of stale) await entityUpdated(deps, "upload", row);
+  for (const row of stale) {
+    await dropStoredObject(deps, row);
+    await entityUpdated(deps, "upload", row);
+  }
   return stale.length;
 }

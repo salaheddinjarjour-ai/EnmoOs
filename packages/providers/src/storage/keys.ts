@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 /*
  * Storage keys: relative, slash-separated paths whose segments start with a letter or digit. That
  * rules out absolute paths, empty segments and "." / ".." (so a key can never leave the local
@@ -86,15 +88,41 @@ export function assetStorageKey(input: {
 }
 
 /**
- * Where an upload's file lives: `clients/<clientId>/uploads/<uploadId>.<ext>`. The extension comes
- * from the allow-listed type, never from the file name the uploader sent.
+ * Where an upload's file lives: `clients/<clientId>/uploads/<uploadId>-<128 random bits as hex>.<ext>`.
+ * The extension comes from the allow-listed type, never from the file name the uploader sent.
+ *
+ * Be plain about what this is: uploads are a client's raw footage and voice notes, yet they are
+ * served by the same unauthenticated /files route (local) or public bucket (R2) as publishable
+ * assets, so the URL is still the only credential. The random segment makes that URL unguessable
+ * (a cuid is not 128 random bits), and uploads are never cached (cacheControlForKey), but a URL
+ * that leaks stays valid. The full fix is a private bucket and short-lived signed URLs.
  */
 export function uploadStorageKey(input: {
   clientId: string;
   uploadId: string;
   mimeType: string;
+  /** 32 lowercase hex characters; made from randomBytes(16) unless a test pins it. */
+  random?: string;
 }): string {
+  const random = input.random ?? randomBytes(16).toString("hex");
+  if (!/^[0-9a-f]{32}$/.test(random)) throw new InvalidStorageKeyError(random);
   return assertStorageKey(
-    `clients/${input.clientId}/uploads/${input.uploadId}.${extensionForMimeType(input.mimeType)}`,
+    `clients/${input.clientId}/uploads/${input.uploadId}-${random}.${extensionForMimeType(input.mimeType)}`,
   );
+}
+
+/** `clients/<clientId>/uploads/…`: a client's own uploads, as opposed to assets made for publishing. */
+export function isUploadKey(key: string): boolean {
+  const segments = key.split("/");
+  return segments.length >= 4 && segments[0] === "clients" && segments[2] === "uploads";
+}
+
+/** Publishable assets: immutable per key, so the CDN and browsers may keep them for good. */
+export const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
+/** Uploads: private footage must not be kept by any shared cache or left on a disk. */
+export const PRIVATE_CACHE_CONTROL = "private, no-store";
+
+/** The Cache-Control a stored object is served with: private and uncached for uploads. */
+export function cacheControlForKey(key: string): string {
+  return isUploadKey(key) ? PRIVATE_CACHE_CONTROL : PUBLIC_CACHE_CONTROL;
 }

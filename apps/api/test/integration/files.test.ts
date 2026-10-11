@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { assetStorageKey } from "@enmo/providers";
+import { assetStorageKey, uploadStorageKey } from "@enmo/providers";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildTestApp, TEST_ORIGIN, type TestApp } from "../helpers/app";
@@ -115,6 +115,33 @@ describe("serving a stored file", () => {
       "content-length": String(png.length),
       "cache-control": "public, max-age=31536000, immutable",
     });
+  });
+
+  it("serves a client's upload private and uncached, not as a long-lived public asset", async () => {
+    const key = uploadStorageKey({
+      clientId: CLIENT_ID,
+      uploadId: "cmupload0000000000000000a",
+      mimeType: "video/mp4",
+    });
+    await t.deps.storage.put(key, Buffer.from("0123456789"), "video/mp4");
+
+    const response = await get(`/files/${key}`);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.headers["content-type"]).toBe("video/mp4");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+
+    const head = await t.app.inject({ method: "HEAD", url: `/files/${key}` });
+    expect(head.headers["cache-control"]).toBe("private, no-store");
+    // Scrubbing a video still works without a cache.
+    const partial = await get(`/files/${key}`, { range: "bytes=2-5" });
+    expect(partial.statusCode).toBe(206);
+    expect(partial.body).toBe("2345");
+    expect(partial.headers["cache-control"]).toBe("private, no-store");
+    // An asset is untouched.
+    expect((await get(pngPath)).headers["cache-control"]).toBe(
+      "public, max-age=31536000, immutable",
+    );
   });
 
   it("takes the content type from the key's extension", async () => {
