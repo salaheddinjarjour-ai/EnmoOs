@@ -140,6 +140,12 @@ test("Qahwa Co's settings hold its voice, style, banned words, accounts and chai
     /^Banned words/,
     "Accounts",
     /^Approval chain/,
+    // Phase 2: the client's skill file and brand kit, the links a client opens, contracts, and
+    // the ids of outside services.
+    "Profile",
+    "Client access",
+    "Contracts",
+    "Connections",
   ]);
 
   // Brand voice
