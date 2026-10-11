@@ -24,6 +24,7 @@ import {
   formatPeriod,
   formatRate,
   formatVsUsual,
+  measuredLine,
   presetOf,
   presetRange,
   RANGE_PRESETS,
@@ -31,6 +32,7 @@ import {
   SIGNAL_TONE,
   STANDING_LABEL,
   standingOf,
+  VS_USUAL_HELP,
 } from "./results-model";
 
 /*
@@ -166,7 +168,12 @@ export function ResultsScreen() {
       )}
 
       {client && data ? (
-        <ReportsPanel client={client} range={{ from: data.from, to: data.to }} className="mt-12" />
+        <ReportsPanel
+          client={client}
+          range={{ from: data.from, to: data.to }}
+          nothingPublished={data.totals.variants === 0}
+          className="mt-12"
+        />
       ) : null}
     </>
   );
@@ -200,11 +207,9 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
       <section aria-label="Totals">
         <p className="mb-3 text-sm text-steel">
           {formatPeriod(data.from, data.to)} · {data.timezone} time ·{" "}
-          {/* A post published on two platforms is one post and two versions: the tile counts
-              posts, the tables below have a row per version. */}
-          {totals.measured === totals.variants
-            ? `${totals.variants} versions measured (one per platform)`
-            : `${totals.measured} of ${totals.variants} versions (one per platform) have numbers so far`}
+          {/* A post published on two platforms is one post and two platform posts: the tile counts
+              posts, the tables below have a row per platform post. */}
+          {measuredLine(totals.measured, totals.variants)}
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Tile label="Posts published" value={formatCount(totals.posts)} />
@@ -220,9 +225,10 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
             }
           />
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-steel">{VS_USUAL_HELP}</p>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Breakdown
           title="By platform"
           rows={data.byPlatform.map((row) => ({
@@ -246,7 +252,7 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Highlights
           title="Doing best"
           empty="Posts need numbers and a usual rate before they can be ranked."

@@ -227,9 +227,11 @@ export function buildUpdateRequest(
   if (endsOn) errors.endsOn = endsOn;
   if (Object.keys(errors).length > 0 || amountMinor === "invalid") return { ok: false, errors };
 
+  // The stored text (the template's) ends with a newline and the form compares it trimmed: an
+  // untouched draft has to read as unchanged, or Send stays off with "Save your changes".
   const request: UpdateContractInput = {
-    ...(title !== contract.title ? { title } : {}),
-    ...(body !== contract.body ? { body } : {}),
+    ...(title !== contract.title.trim() ? { title } : {}),
+    ...(body !== contract.body.trim() ? { body } : {}),
     ...(currency !== contract.currency ? { currency } : {}),
     ...(amountMinor !== contract.amountMinor ? { amountMinor } : {}),
     ...((fields.startsOn || null) !== contract.startsOn

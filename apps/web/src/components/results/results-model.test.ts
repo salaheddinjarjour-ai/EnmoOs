@@ -6,11 +6,14 @@ import {
   formatPeriod,
   formatRate,
   formatVsUsual,
+  measuredLine,
   presetOf,
   presetRange,
   reportActions,
+  reportRowLine,
   reportState,
   standingOf,
+  viewsLine,
 } from "./results-model";
 
 const ZERO = {
@@ -49,6 +52,25 @@ function report(
   };
 }
 
+describe("reportRowLine", () => {
+  const period = { periodStart: "2026-10-05", periodEnd: "2026-10-11" };
+
+  it("says what a built report holds instead of repeating the period the title carries", () => {
+    const built = report("DRAFT", "x", { totals: { ...ZERO, posts: 4, views: 42436 } });
+    expect(reportRowLine({ ...period, data: built.data })).toBe("4 posts · 42,436 views");
+    const one = report("DRAFT", "x", { totals: { ...ZERO, posts: 1, views: 90 } });
+    expect(reportRowLine({ ...period, data: one.data })).toBe("1 post · 90 views");
+    expect(reportRowLine({ ...period, data: report("DRAFT", "x").data })).toBe(
+      "Nothing was published in this period",
+    );
+  });
+
+  it("falls back to the period while the report is not built", () => {
+    const queued = report("DRAFT", "", { state: "QUEUED" });
+    expect(reportRowLine({ ...period, data: queued.data })).toBe("5 Oct to 11 Oct 2026");
+  });
+});
+
 describe("formats", () => {
   it("writes counts, rates and ratios, and a dash for what is missing", () => {
     expect(formatCount(12400)).toBe("12,400");
@@ -77,6 +99,26 @@ describe("formats", () => {
     expect(formatPeriod("2026-10-01", "2026-10-31")).toBe("1 Oct to 31 Oct 2026");
     expect(formatPeriod("2025-12-20", "2026-01-15")).toBe("20 Dec 2025 to 15 Jan 2026");
     expect(formatPeriod("2026-10-01", "2026-10-01")).toBe("1 Oct 2026");
+  });
+
+  it("writes September as Sep, as the report titles do", () => {
+    expect(formatDay("2026-09-12")).toBe("12 Sep 2026");
+    expect(formatPeriod("2026-09-12", "2026-10-11")).toBe("12 Sep to 11 Oct 2026");
+  });
+
+  it("says a post's views were not captured instead of printing a dash", () => {
+    expect(viewsLine(18247, 0.094)).toBe("18,247 views · 9.4%");
+    expect(viewsLine(null, 0.031)).toBe("Views not in yet · 3.1%");
+  });
+
+  it("counts platform posts in words a person can follow", () => {
+    expect(measuredLine(8, 8)).toBe(
+      "8 platform posts measured (a post on two platforms counts twice)",
+    );
+    expect(measuredLine(1, 1)).toBe(
+      "1 platform post measured (a post on two platforms counts twice)",
+    );
+    expect(measuredLine(5, 8)).toBe("5 of 8 platform posts have numbers so far");
   });
 });
 

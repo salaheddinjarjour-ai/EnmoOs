@@ -10,7 +10,7 @@ import { useReports, useRequestReport } from "@/hooks/useResults";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { ReportEditor } from "./ReportEditor";
-import { formatPeriod, reportState } from "./results-model";
+import { formatPeriod, reportRowLine, reportState } from "./results-model";
 
 /*
  * The client's reports (Phase 2, unit E), under its results: the ones made so far, newest period
@@ -22,11 +22,14 @@ import { formatPeriod, reportState } from "./results-model";
 export function ReportsPanel({
   client,
   range,
+  nothingPublished = false,
   className,
 }: {
   client: Pick<ClientDto, "id" | "name">;
   /** The days on screen: what "make a report" covers. */
   range: { from: string; to: string };
+  /** No post went out in those days: there is nothing to put in a report. */
+  nothingPublished?: boolean;
   className?: string;
 }) {
   const canManage = useCan("reports.manage");
@@ -60,11 +63,22 @@ export function ReportsPanel({
           </p>
         </div>
         {canManage ? (
-          <Button variant="secondary" loading={request.isPending} onClick={make}>
+          <Button
+            variant="secondary"
+            loading={request.isPending}
+            disabled={nothingPublished}
+            onClick={make}
+          >
             Make a report for {formatPeriod(range.from, range.to)}
           </Button>
         ) : null}
       </div>
+      {canManage && nothingPublished ? (
+        <p className="mb-4 text-sm text-steel">
+          Nothing was published in these days, so there is nothing to report yet. Pick other days
+          above.
+        </p>
+      ) : null}
 
       {reports.isError ? (
         <p role="alert" className="text-sm text-paper/80">
@@ -74,7 +88,7 @@ export function ReportsPanel({
         <p className="rounded-xl border border-line bg-panel/40 px-4 py-6 text-sm text-steel">
           {reports.isPending
             ? "Loading reports"
-            : `No report for ${client.name} yet. One for last month is made on the first days of the month, once it published.`}
+            : `No report for ${client.name} yet. Make one above, or wait: a draft for last month appears in the first days of each month once ${client.name} has had posts published.`}
         </p>
       ) : (
         <ul className="divide-y divide-line rounded-xl border border-line bg-panel/40">
@@ -94,9 +108,7 @@ export function ReportsPanel({
                 >
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-sm text-paper">{report.title}</span>
-                    <span className="text-xs text-steel">
-                      {formatPeriod(report.periodStart, report.periodEnd)}
-                    </span>
+                    <span className="text-xs text-steel">{reportRowLine(report)}</span>
                   </span>
                   <Badge tone={state.tone}>{state.label}</Badge>
                 </button>

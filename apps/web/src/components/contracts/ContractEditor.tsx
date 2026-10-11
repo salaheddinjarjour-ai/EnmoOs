@@ -203,7 +203,7 @@ export function ContractEditor({
           ) : (
             <Textarea
               label="Text"
-              hint="Plain markdown: # headings, - lists, **bold** and *italics*. Parts marked {{like this}} need writing before it can be sent."
+              hint="Write it as plain text. A line starting with # is a heading, one starting with - is a list item, and **words between stars** are bold. Parts marked {{like this}} need writing before it can be sent."
               value={fields.body}
               rows={18}
               maxLength={CONTRACT_BODY_MAX}
@@ -290,7 +290,7 @@ export function ContractEditor({
       {actions.send && canManage && (dirty || unfilled.length > 0) ? (
         <p className="-mt-3 text-xs text-steel">
           {unfilled.length > 0
-            ? `Write the parts still marked ${unfilled.join(", ")}, then save, before sending.`
+            ? `Write the parts still marked ${unfilled.join(", ")}, then save, before sending. The fee and dates above only reach the text when it is written again from the template.`
             : "Save your changes before sending."}
         </p>
       ) : null}
@@ -301,11 +301,22 @@ export function ContractEditor({
         </h4>
         {actions.link ? (
           <>
-            <p className="mb-3 text-sm text-steel">
-              The page shows only this agreement. {clientName} reads it and accepts by typing their
-              full name, or declines with a reason. They need no account.
-            </p>
-            <p className="mb-3 text-xs text-steel">{TYPED_NAME_NOTICE}</p>
+            {contract.status === "ACCEPTED" ? (
+              <p className="mb-3 text-sm text-steel">
+                {clientName} has accepted. A link shows them the accepted copy again, to read or
+                print. They need no account.
+              </p>
+            ) : (
+              <>
+                <p className="mb-3 text-sm text-steel">
+                  The page shows only this agreement. {clientName} reads it and accepts by typing
+                  their full name, or declines with a reason. They need no account.
+                </p>
+                <p className="mb-3 text-xs text-steel">
+                  On the page they also read: {TYPED_NAME_NOTICE}
+                </p>
+              </>
+            )}
             <ShareLinkPanel
               kind="CONTRACT"
               target={{ contractId: contract.id }}
