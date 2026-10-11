@@ -8,6 +8,7 @@ import {
   sharePercent,
   type MediaPlanDto,
 } from "@enmo/shared";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { applyGroups, formatDay } from "./media-plan-model";
@@ -230,8 +231,14 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
           </ul>
         ) : (
           <p className="text-sm leading-relaxed text-steel">
-            No ad account id is saved for this client&apos;s platforms. Save it on the client&apos;s
-            page to see it here.
+            No ad account id is saved for this client&apos;s platforms. Add it on{" "}
+            <Link
+              href={`/clients/${encodeURIComponent(plan.client.id)}?tab=connections`}
+              className="text-paper underline underline-offset-4"
+            >
+              {plan.client.name}&apos;s Connections tab
+            </Link>{" "}
+            to see it here.
           </p>
         )}
         <p className="text-sm leading-relaxed text-steel">

@@ -151,9 +151,14 @@ export function formatKpiTarget(kpi: MediaKpi, currency: string): string {
   return kpi.target.toLocaleString("en-US");
 }
 
-/** A budget's share of the whole, as a whole percent: "40%". */
+/**
+ * A budget's share of the whole: "40%", or "62.5%" when it isn't whole. Rounding each share to a
+ * whole percent made 62.5% and 37.5% read as 63% and 38%, a column that added up to 101%.
+ */
 export function sharePercent(partMinor: number, totalMinor: number): string {
-  return totalMinor > 0 ? `${Math.round((partMinor / totalMinor) * 100)}%` : "0%";
+  if (totalMinor <= 0) return "0%";
+  const tenths = Math.round((partMinor / totalMinor) * 1000) / 10;
+  return `${Number.isInteger(tenths) ? tenths : tenths.toFixed(1)}%`;
 }
 
 /* ─── CSV export ────────────────────────────────────────────────────────────────────────────── */

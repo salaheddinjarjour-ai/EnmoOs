@@ -3,15 +3,13 @@
 import { PROVIDER_AREA_LABEL, PROVIDER_USAGE_DEFAULT_DAYS } from "@enmo/shared";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { useProviderUsage } from "@/hooks/useProviderUsage";
-import { billedEstimateUsd, costLabel, countsLine } from "./usage-model";
+import { costLabel, countsLine, usageNote } from "./usage-model";
 
 /*
  * Usage over the last 30 days (Phase 2, unit I): what each provider was used for, and a
  * list-price estimate where the system knows a price. It is ENMO OS's own count, not the
  * provider's bill, and says so; work done by a stand-in is marked as a test and billed nothing.
  */
-
-const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 export function ProviderUsageCard() {
   const usage = useProviderUsage();
@@ -80,9 +78,7 @@ export function ProviderUsageCard() {
             })}
           </ul>
           <p className="border-t border-line pt-3 text-xs leading-snug text-steel">
-            About {USD.format(billedEstimateUsd(usage.data.lines))} billed for agent runs at list
-            prices. This is ENMO OS&apos;s own count: renders, transcripts and anything a provider
-            prices its own way show on that provider&apos;s invoice.
+            {usageNote(usage.data.lines)}
           </p>
         </>
       )}

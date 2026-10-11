@@ -18,7 +18,7 @@ export function mockReport(input: ReportInput): ReportOutput {
   const paragraphs: string[] = [
     totals.posts === 0
       ? `${input.client.name} had no posts published between ${input.periodStart} and ${input.periodEnd}.`
-      : `${input.client.name} published ${plural(totals.posts, "post")} between ${input.periodStart} and ${input.periodEnd}, ${plural(totals.variants, "version")} across ${platforms}.`,
+      : `${input.client.name} published ${plural(totals.posts, "post")} between ${input.periodStart} and ${input.periodEnd}, counted as ${plural(totals.variants, "platform post")} across ${platforms}.`,
   ];
 
   if (totals.measured > 0) {
@@ -57,7 +57,7 @@ export function mockReport(input: ReportInput): ReportOutput {
   if (totals.measured < totals.variants) {
     const waiting = totals.variants - totals.measured;
     paragraphs.push(
-      `Results for ${plural(waiting, "version")} are still coming in and are not counted above.`,
+      `Results for ${plural(waiting, "platform post")} ${waiting === 1 ? "is" : "are"} still coming in and ${waiting === 1 ? "is" : "are"} not counted above.`,
     );
   }
   return { summary: paragraphs.join("\n\n") };
@@ -68,7 +68,7 @@ export function narrateReport(input: ReportInput, output: object): string {
   const summary = (output as Partial<ReportOutput>).summary ?? "";
   return [
     `Writing the report summary for ${input.client.name}, ${input.periodStart} to ${input.periodEnd}.`,
-    `${plural(input.totals.posts, "post")} went out and ${plural(input.totals.measured, "version")} ${input.totals.measured === 1 ? "has" : "have"} numbers. I will only use figures the page shows.`,
+    `${plural(input.totals.posts, "post")} went out and ${plural(input.totals.measured, "platform post")} ${input.totals.measured === 1 ? "has" : "have"} numbers. I will only use figures the page shows.`,
     summary ? `${plural(summary.split(/\n\n/).length, "paragraph")} drafted.` : "",
   ]
     .filter(Boolean)

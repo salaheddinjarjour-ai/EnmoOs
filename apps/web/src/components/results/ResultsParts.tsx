@@ -33,36 +33,40 @@ export interface BreakdownRow {
 
 export function Breakdown({ title, rows }: { title: string; rows: readonly BreakdownRow[] }) {
   return (
-    <section aria-label={title} className="rounded-xl border border-line bg-panel/40">
+    <section aria-label={title} className="min-w-0 rounded-xl border border-line bg-panel/40">
       <h2 className="border-b border-line px-4 py-3 font-display text-base font-medium text-paper">
         {title}
       </h2>
+      {/* No minimum width: on a phone every column has to fit the card, so the figure a client
+          came for ("Against usual") is never hidden off to the side. */}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-96 text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead className="text-xs text-steel">
             <tr>
-              <th className="px-4 py-2 font-medium">&nbsp;</th>
-              <th className="px-2 py-2 text-right font-medium">Posts</th>
-              <th className="px-2 py-2 text-right font-medium">Views</th>
-              <th className="px-2 py-2 text-right font-medium">Rate</th>
-              <th className="px-4 py-2 text-right font-medium">Against usual</th>
+              <th className="px-3 py-2 font-medium sm:px-4">&nbsp;</th>
+              <th className="px-1.5 py-2 text-right font-medium sm:px-2">Posts</th>
+              <th className="px-1.5 py-2 text-right font-medium sm:px-2">Views</th>
+              <th className="px-1.5 py-2 text-right font-medium sm:px-2">Rate</th>
+              <th className="px-3 py-2 text-right font-medium sm:px-4">Against usual</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {rows.map((row) => (
               <tr key={row.key} className="border-t border-line">
-                <td className="px-4 py-2.5 text-paper">
+                <td className="px-3 py-2.5 text-paper sm:px-4">
                   {row.label}
-                  {row.note ? <span className="ml-2 text-xs text-steel">{row.note}</span> : null}
+                  {row.note ? <span className="block text-xs text-steel">{row.note}</span> : null}
                 </td>
-                <td className="px-2 py-2.5 text-right text-paper/80">{row.figures.variants}</td>
-                <td className="px-2 py-2.5 text-right text-paper/80">
+                <td className="px-1.5 py-2.5 text-right text-paper/80 sm:px-2">
+                  {row.figures.variants}
+                </td>
+                <td className="px-1.5 py-2.5 text-right text-paper/80 sm:px-2">
                   {formatCount(row.figures.views)}
                 </td>
-                <td className="px-2 py-2.5 text-right text-paper/80">
+                <td className="px-1.5 py-2.5 text-right text-paper/80 sm:px-2">
                   {formatRate(row.figures.engagementRate)}
                 </td>
-                <td className="px-4 py-2.5 text-right text-paper">
+                <td className="px-3 py-2.5 text-right text-paper sm:px-4">
                   {formatVsUsual(row.figures.vsBaseline)}
                 </td>
               </tr>

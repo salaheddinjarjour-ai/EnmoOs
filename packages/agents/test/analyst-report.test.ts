@@ -117,7 +117,9 @@ describe("ANALYST.report", () => {
     expect(output.summary).toContain("12,400 views");
     expect(output.summary).toContain("1.8 times the account's usual rate");
     expect(output.summary).toContain('"The box that folds itself" on Instagram, at 2.5 times');
-    expect(output.summary).toContain("Results for 2 versions are still coming in");
+    // A client reads this: platform posts, not "versions".
+    expect(output.summary).toContain("counted as 8 platform posts across");
+    expect(output.summary).toContain("Results for 2 platform posts are still coming in");
   });
 
   it("is deterministic and never invents a figure for an empty period", async () => {

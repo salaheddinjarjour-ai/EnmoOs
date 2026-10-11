@@ -1,7 +1,14 @@
-import { CLIENT_CONNECTION_FIELDS } from "@enmo/shared";
+import { applyAccountsFor, CLIENT_CONNECTION_FIELDS } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import { CONNECTION_FIELD_INFO } from "@/components/integrations/connection-fields";
-import { connectionRows, draftErrors, draftToRequest, isDirty, toDraft } from "./connections-model";
+import {
+  connectionRows,
+  draftErrors,
+  draftToRequest,
+  isDirty,
+  splitConnectionRows,
+  toDraft,
+} from "./connections-model";
 
 const EMPTY = toDraft({});
 
@@ -59,6 +66,20 @@ describe("connectionRows and field labels", () => {
   it("lists every field once, under the service that keeps it", () => {
     const fields = connectionRows().flatMap((row) => row.fields);
     expect([...fields].sort()).toEqual([...CLIENT_CONNECTION_FIELDS].sort());
+  });
+
+  it("keeps apart the ids a media plan already shows and the ones only reserved", () => {
+    const { inUse, reserved } = splitConnectionRows(connectionRows());
+    const used = inUse.flatMap((row) => row.fields).sort();
+    expect(used).toEqual(["metaAdAccountId", "tiktokAdvertiserId"]);
+    expect(reserved.flatMap((row) => row.fields).sort()).toEqual(
+      CLIENT_CONNECTION_FIELDS.filter((field) => !used.includes(field)).sort(),
+    );
+    // The same two ids are what the media plan reads, and no other id makes it name an account.
+    const platforms = ["INSTAGRAM", "FACEBOOK", "TIKTOK"] as const;
+    const both = { metaAdAccountId: "act_1", tiktokAdvertiserId: "7" };
+    expect(applyAccountsFor(platforms, both)).toHaveLength(3);
+    expect(applyAccountsFor(platforms, { whatsappNumber: "+971501234567" })).toEqual([]);
   });
 
   it("labels, explains and gives an example for every field that validates", () => {

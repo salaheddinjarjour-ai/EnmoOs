@@ -8,6 +8,7 @@ import { RelativeTime } from "@/components/ui/time";
 import { shotLabel } from "@/components/vault/vault-model";
 import { useAssetList } from "@/hooks/useAssets";
 import { useClientReviews } from "@/hooks/useClientReviews";
+import { useContracts } from "@/hooks/useContracts";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { formatNavCount } from "@/lib/nav";
 
@@ -50,7 +51,9 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   const button = useRef<HTMLButtonElement>(null);
   const items = alerts.data ?? [];
   const clientAsks = useClientReviews({ unhandled: true }).data ?? [];
-  const count = items.length + approvals.length + clientAsks.length;
+  // A declined agreement stays here until someone withdraws or voids it: a person has to answer it.
+  const declined = useContracts({ status: "DECLINED" }).data ?? [];
+  const count = items.length + approvals.length + clientAsks.length + declined.length;
 
   useEffect(() => {
     if (!open) return;
@@ -116,9 +119,33 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
             {count === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-steel">
                 Nothing needs you right now. Failed renders, questions from the agents, posts
-                waiting for your approval and changes a client asked for show up here.
+                waiting for your approval, changes a client asked for and agreements a client
+                declined show up here.
               </p>
             ) : null}
+            {/* What a client said comes first: a person on the other side is waiting for an answer. */}
+            {clientAsks.map((review) => (
+              <Row
+                key={review.id}
+                href={`/brief/${encodeURIComponent(review.campaign.id)}`}
+                tone="amber"
+                label={`${review.reviewerName || "The client"} asked for changes`}
+                text={`${review.client.name} · ${review.post.ref}${review.comment ? `: ${review.comment}` : ""}`}
+                at={review.createdAt}
+                onNavigate={() => setOpen(false)}
+              />
+            ))}
+            {declined.map((contract) => (
+              <Row
+                key={contract.id}
+                href={`/clients/${encodeURIComponent(contract.client.id)}?tab=contracts`}
+                tone="amber"
+                label={`${contract.client.name} declined an agreement`}
+                text={`${contract.number}${contract.declinedReason ? `: ${contract.declinedReason}` : ""}`}
+                at={contract.declinedAt ?? contract.updatedAt}
+                onNavigate={() => setOpen(false)}
+              />
+            ))}
             {items.map((alert) => (
               <Row
                 key={alert.id}
@@ -136,19 +163,8 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 href={`/approvals?clientId=${encodeURIComponent(request.client.id)}`}
                 tone="green"
                 label="Waiting for your approval"
-                text={`${request.client.name} · ${request.campaign.name}`}
+                text={`${request.client.name} · ${request.campaign.name} · ${request.post.ref}`}
                 at={request.createdAt}
-                onNavigate={() => setOpen(false)}
-              />
-            ))}
-            {clientAsks.map((review) => (
-              <Row
-                key={review.id}
-                href={`/brief/${encodeURIComponent(review.campaign.id)}`}
-                tone="amber"
-                label={`${review.reviewerName || "The client"} asked for changes`}
-                text={`${review.client.name} · ${review.post.ref}${review.comment ? `: ${review.comment}` : ""}`}
-                at={review.createdAt}
                 onNavigate={() => setOpen(false)}
               />
             ))}

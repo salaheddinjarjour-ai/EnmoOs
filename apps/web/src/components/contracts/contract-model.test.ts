@@ -185,6 +185,16 @@ describe("buildUpdateRequest", () => {
     });
   });
 
+  it("reads an untouched draft as unchanged although the template's text ends with a newline", () => {
+    // The drafted text comes from the template with a trailing newline; the form compares it
+    // trimmed. Without this an untouched draft kept Send off with "Save your changes".
+    const draft = contract({ body: "# Agreement\n\nText.\n", title: "Service agreement " });
+    expect(buildUpdateRequest(draft, draftFields(draft))).toEqual({ ok: true, request: null });
+    expect(
+      buildUpdateRequest(draft, { ...draftFields(draft), body: "# Agreement\n\nText, edited.\n" }),
+    ).toEqual({ ok: true, request: { body: "# Agreement\n\nText, edited." } });
+  });
+
   it("round-trips the fee through the form", () => {
     const draft = contract({ amountMinor: 250050 });
     expect(draftFields(draft).amount).toBe("2500.50");

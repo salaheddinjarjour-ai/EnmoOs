@@ -128,7 +128,9 @@ export function toReviewDraft(
     logo: { use: firstLogo !== null && client.logoUrl === null, url: firstLogo },
     palette,
     typography,
-    voice: { use: voice.trim() !== "" && voice.trim() !== client.brandVoice.trim(), text: voice },
+    // The brand voice has no earlier versions to go back to (the skill file does), so a written
+    // one is replaced only when the person ticks it: offered, never pre-ticked over their words.
+    voice: { use: voice.trim() !== "" && client.brandVoice.trim() === "", text: voice },
     skill: {
       use: skill.trim() !== "" && skill.trim() !== (currentSkill ?? "").trim(),
       text: skill,

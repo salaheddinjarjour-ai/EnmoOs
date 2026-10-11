@@ -37,6 +37,24 @@ export const STANDING_LABEL: Readonly<Record<Standing, string>> = {
   below: "Below usual",
 };
 
+/** What the "against usual" figure means, in words a client can use. */
+export const VS_USUAL_HELP =
+  "Against usual compares a post's engagement rate with this account's usual rate. 1.0× is an ordinary post for the account, 2.0× is twice as engaging as usual.";
+
+/** "18,247 views · 9.4%"; a post whose views were not captured says so instead of showing a dash. */
+export function viewsLine(views: number | null, rate: number | null): string {
+  const seen = views === null ? "Views not in yet" : `${formatCount(views)} views`;
+  return `${seen} · ${formatRate(rate)}`;
+}
+
+/** How many numbers the Results tables are built from, in plain words: a post on two platforms counts twice. */
+export function measuredLine(measured: number, variants: number): string {
+  const posts = (count: number) => `${count} platform ${count === 1 ? "post" : "posts"}`;
+  return measured === variants
+    ? `${posts(variants)} measured (a post on two platforms counts twice)`
+    : `${measured} of ${posts(variants)} have numbers so far`;
+}
+
 export const SIGNAL_LABEL: Readonly<Record<PerformanceSignal, string>> = {
   underperforming: "Needs a look",
   outperforming: "Doing very well",
@@ -79,32 +97,36 @@ export function presetOf(
   );
 }
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
+/* Written out, not left to Intl: some browsers say "Sept" and the API's report titles say "Sep". */
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
 
-function atNoon(date: string): Date {
-  return new Date(`${date}T12:00:00Z`);
+function dayAndMonth(date: string): string {
+  return `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
 }
 
 /** "1 Oct 2026" from a YYYY-MM-DD day, whatever the viewer's zone. */
 export function formatDay(date: string): string {
-  return DAY.format(atNoon(date));
+  return `${dayAndMonth(date)} ${date.slice(0, 4)}`;
 }
 
 /** "1 Oct to 31 Oct 2026"; the year on both ends when they differ. */
 export function formatPeriod(start: string, end: string): string {
   if (start === end) return formatDay(start);
   return start.slice(0, 4) === end.slice(0, 4)
-    ? `${SHORT_DAY.format(atNoon(start))} to ${formatDay(end)}`
+    ? `${dayAndMonth(start)} to ${formatDay(end)}`
     : `${formatDay(start)} to ${formatDay(end)}`;
 }
 
@@ -137,6 +159,20 @@ export function reportState(report: Pick<ReportDto, "status" | "summary" | "data
   return report.status === "READY"
     ? { label: "Ready", tone: "positive", note: null }
     : { label: "Draft", tone: "neutral", note: null };
+}
+
+/**
+ * The second line of a report in the list. The title already carries the period, so this says what
+ * the report holds: its posts and views once it is built.
+ */
+export function reportRowLine(
+  report: Pick<ReportDto, "periodStart" | "periodEnd" | "data">,
+): string {
+  const { data } = report;
+  if (data.state !== "BUILT") return formatPeriod(report.periodStart, report.periodEnd);
+  const { posts, views } = data.totals;
+  if (posts === 0) return "Nothing was published in this period";
+  return `${posts} ${posts === 1 ? "post" : "posts"} · ${COUNT.format(views)} views`;
 }
 
 export interface ReportActions {

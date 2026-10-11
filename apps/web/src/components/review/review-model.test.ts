@@ -1,14 +1,34 @@
 import type { PostClientReview, PublicReviewAnswer, PublicReviewPlatform } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  canReviewByLink,
   clientReviewLine,
   clientReviewTone,
   groupPlatforms,
+  handledNotice,
   hashtagText,
   needsAnswer,
   ownAnswerLine,
   pageSummary,
 } from "./review-model";
+
+describe("the team's side of a client's answer", () => {
+  it("says what happened to the post after a change request is dealt with", () => {
+    expect(handledNotice("REQUEST_CHANGES", "p2")).toBe(
+      "Sent on: p2 will be reworked with the client's words",
+    );
+    expect(handledNotice("SET_ASIDE", "p2")).toBe("Set aside: p2 is left as it is");
+  });
+
+  it("offers a review link only for a campaign that is making or has made posts", () => {
+    expect(
+      (["PRODUCING", "ACTIVE", "COMPLETED"] as const).map((status) => canReviewByLink(status)),
+    ).toEqual([true, true, true]);
+    expect(
+      (["BRIEFING", "PLANNING", "ARCHIVED"] as const).map((status) => canReviewByLink(status)),
+    ).toEqual([false, false, false]);
+  });
+});
 
 const answer = (overrides: Partial<PublicReviewAnswer> = {}): PublicReviewAnswer => ({
   decision: "APPROVED",
@@ -29,9 +49,12 @@ describe("the client's page", () => {
   it("says how many posts wait", () => {
     expect(pageSummary([])).toMatch(/nothing is ready/i);
     expect(pageSummary([{ answer: answer() }])).toBe("Thank you. You have answered every post.");
-    expect(pageSummary([{ answer: null }])).toBe("1 post is waiting for your answer.");
+    // A client who opens the link for the first time is told what to do, not only how many.
+    expect(pageSummary([{ answer: null }])).toBe(
+      "1 post is waiting for your answer. Read it, then approve it or ask for changes.",
+    );
     expect(pageSummary([{ answer: null }, { answer: answer({ outOfDate: true }) }])).toBe(
-      "2 posts are waiting for your answer.",
+      "2 posts are waiting for your answer. Read each one, then approve it or ask for changes.",
     );
   });
 

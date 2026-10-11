@@ -15,6 +15,8 @@ import {
   formatVsUsual,
   STANDING_LABEL,
   standingOf,
+  viewsLine,
+  VS_USUAL_HELP,
 } from "./results-model";
 
 /*
@@ -116,8 +118,9 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
                 note={standing ? STANDING_LABEL[standing] : null}
               />
             </div>
+            <p className="mt-3 text-xs leading-relaxed text-steel">{VS_USUAL_HELP}</p>
             {totals.measured < totals.variants ? (
-              <p className="mt-3 text-xs text-steel">
+              <p className="mt-2 text-xs text-steel">
                 Numbers for {totals.variants - totals.measured} of {totals.variants} posts were not
                 in yet when this report was made, and are not counted.
               </p>
@@ -176,7 +179,7 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
                         {formatVsUsual(post.vsBaseline)}
                       </span>
                       <span className="text-xs text-steel">
-                        {formatCount(post.views)} views · {formatRate(post.engagementRate)}
+                        {viewsLine(post.views, post.engagementRate)}
                       </span>
                     </span>
                   </li>
