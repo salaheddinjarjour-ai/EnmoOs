@@ -18,6 +18,7 @@ import { DAY_MS, MINUTE_MS } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { publishTick, runPublish } from "../../src/publishing/publish-service";
 import { schedulePost } from "../../src/publishing/schedule";
+import { clientGateOf } from "../../src/services/client-gate";
 import { reviewVersion } from "../../src/services/client-review-model";
 import { awaitingClientApproval } from "../../src/services/client-reviews";
 import { POST_INCLUDE, postViewOf } from "../../src/services/posts";
@@ -885,6 +886,13 @@ describe("a client that requires its own approval", () => {
       comment: "Wait, the price is wrong.",
       reviewerName: "Ahmad",
     });
+    // The request reopened the team's approval (the post was approved but not scheduled), and the
+    // client's approval is still owed. Once the team approves again, the post waits for the client.
+    expect((await clientGateOf(testDb(), id)).owed).toBe(true);
+    const reopened = await testDb().approvalRequest.findFirstOrThrow({
+      where: { postId: id, status: "PENDING" },
+    });
+    expect((await approveInternally(reopened.id)).statusCode).toBe(200);
     expect(await awaitingClientApproval(t.deps, id)).toBe(true);
 
     t.clock.advance(1000);
@@ -1002,6 +1010,33 @@ describe("the client-approval gate holds at every step", () => {
         },
       },
     };
+    // The answer reopened the post's approval, so the Publisher's round is stale and nothing is
+    // scheduled; the client's approval is still owed.
+    expect(await schedulePost(racing, { postId: post.id, round: 1 })).toEqual({ status: "stale" });
+    expect(await jobsOf(post.id)).toEqual([]);
+    expect(await statusOf(post.id)).toBe("PENDING_APPROVAL");
+    expect((await clientGateOf(testDb(), post.id)).owed).toBe(true);
+  });
+
+  it("holds the post when the requirement is switched on while the Publisher is picking slots", async () => {
+    const fixture = await setup();
+    const post = fixture.posts[0]!;
+    await approveInternally(fixture.requestIds[0]!);
+
+    const racing: Deps = {
+      ...t.deps,
+      llm: {
+        provider: t.deps.llm.provider,
+        model: t.deps.llm.model,
+        complete: async (request) => {
+          await testDb().client.update({
+            where: { id: fixture.client.id },
+            data: { requireClientApproval: true },
+          });
+          return t.deps.llm.complete(request);
+        },
+      },
+    };
     expect(await schedulePost(racing, { postId: post.id, round: 1 })).toEqual({ status: "held" });
     expect(await jobsOf(post.id)).toEqual([]);
     expect(await statusOf(post.id)).toBe("APPROVED");
@@ -1113,6 +1148,71 @@ describe("the client-approval gate holds at every step", () => {
     );
     expect(sent.statusCode, sent.body).toBe(200);
     expect(await statusOf(post.id)).toBe("CHANGES_REQUESTED");
+  });
+
+  /** The team's "send on" for the client's newest unhandled change request. */
+  async function sendOn() {
+    const [request] = (
+      await send("GET", "/v1/client-reviews?unhandled=true", team.cookies.manager)
+    ).json<ClientReviewListResponse>().items;
+    return send("POST", `/v1/client-reviews/${request!.id}/handle`, team.cookies.manager, {
+      action: "REQUEST_CHANGES",
+      target: "VISUAL",
+    });
+  }
+
+  /** A change request for an approved post nothing has scheduled: the approval opens again. */
+  async function expectReopenedForTheTeam(postId: string) {
+    expect(await jobsOf(postId)).toEqual([]);
+    const row = await testDb().post.findUniqueOrThrow({ where: { id: postId } });
+    expect(row).toMatchObject({ status: "PENDING_APPROVAL", needsAttention: true });
+    expect(row.attentionReason).toMatch(/client asked for changes/i);
+    const open = await testDb().approvalRequest.findFirstOrThrow({
+      where: { postId, status: "PENDING" },
+    });
+    expect(open.round).toBe(2);
+    expect((await alertsAbout(postId)).map((alert) => alert.message).join("\n")).toMatch(
+      /client asked for changes/i,
+    );
+
+    // "Send on" has a round to send the client's words to, instead of a 409.
+    const sent = await sendOn();
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await statusOf(postId)).toBe("CHANGES_REQUESTED");
+  }
+
+  it("reopens the approval when the client asks for changes to a post held for them, and lets the team send them on", async () => {
+    const fixture = await setup({ requireClientApproval: true });
+    const post = fixture.posts[0]!;
+    expect((await approveInternally(fixture.requestIds[0]!)).statusCode).toBe(200);
+    expect(await schedulePost(t.deps, { postId: post.id, round: 1 })).toEqual({ status: "held" });
+    expect(await statusOf(post.id)).toBe("APPROVED");
+
+    await clientAnswers(fixture.token, post, "CHANGES_REQUESTED", "The logo is too small.");
+    await expectReopenedForTheTeam(post.id);
+  });
+
+  it("reopens the approval when the client asks for changes to an approved post nothing has scheduled yet", async () => {
+    const fixture = await setup({ requireClientApproval: true });
+    const post = fixture.posts[0]!;
+    expect((await approveInternally(fixture.requestIds[0]!)).statusCode).toBe(200);
+    expect(await statusOf(post.id)).toBe("APPROVED");
+
+    await clientAnswers(fixture.token, post, "CHANGES_REQUESTED", "The logo is too small.");
+    await expectReopenedForTheTeam(post.id);
+    // The Publisher's job for the old round, still in the queue, finds the post no longer approved.
+    expect(await schedulePost(t.deps, { postId: post.id, round: 1 })).toEqual({ status: "stale" });
+  });
+
+  it("leaves an approved, unscheduled post alone when its client does not require approval", async () => {
+    const fixture = await setup();
+    const post = fixture.posts[0]!;
+    expect((await approveInternally(fixture.requestIds[0]!)).statusCode).toBe(200);
+
+    await clientAnswers(fixture.token, post, "CHANGES_REQUESTED", "Hmm.");
+    expect(await statusOf(post.id)).toBe("APPROVED");
+    expect(await testDb().approvalRequest.count({ where: { postId: post.id } })).toBe(1);
+    expect((await sendOn()).statusCode).toBe(409);
   });
 
   it("leaves a scheduled post alone when its client does not require approval", async () => {

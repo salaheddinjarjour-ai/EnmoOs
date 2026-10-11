@@ -14,7 +14,7 @@ import { publisherNote } from "./context";
 /*
  * Taking a post off the schedule because its client's answer doesn't (or no longer does) approve
  * it. Three things trigger it, all under the post's locks (rounds first, then the post):
- *   answer  the client asked for changes to a post that is already scheduled (services/client-reviews);
+ *   answer  the client asked for changes to a post the team approved, scheduled or not (services/client-reviews);
  *   claim   a job's slot came and the publish guard found the client's approval missing;
  *   switch  the client now requires its approval and a scheduled post doesn't have it (services/clients).
  * The post's waiting jobs are cancelled with the reason the client's approval schedules them again

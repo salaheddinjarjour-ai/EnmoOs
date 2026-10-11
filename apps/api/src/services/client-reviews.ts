@@ -45,7 +45,7 @@ import { invalidShareLink, resolveShareLink, type ResolvedShareLink } from "./sh
  * the scheduling (submitPublicReview). The rule is "a post goes out only if the client's newest
  * answer about its current version is APPROVED", and it is checked again where it could be
  * overtaken: when scheduling commits (publishing/schedule.ts), when a job is claimed for publishing
- * (publishing/guards.ts), when the client asks for changes to a scheduled post, and when the
+ * (publishing/guards.ts), when the client asks for changes to an approved post, and when the
  * switch is turned on over posts that are already scheduled (publishing/client-hold.ts).
  */
 
@@ -193,11 +193,12 @@ export async function submitPublicReview(
       },
       ip,
     });
-    // A client that requires its approval changed its mind about a post that is scheduled: it
-    // comes off the schedule and the team hears why (publishing/client-hold.ts).
+    // A client that requires its approval asked for changes to a post the team approved, whether
+    // it is scheduled or not (held for the client, or not scheduled yet): it comes off the
+    // schedule and its approval opens again, and the team hears why (publishing/client-hold.ts).
     if (
       body.decision === "CHANGES_REQUESTED" &&
-      found.status === "SCHEDULED" &&
+      (found.status === "SCHEDULED" || found.status === "APPROVED") &&
       found.client.requireClientApproval
     ) {
       await holdForClientIn(tx, events, postId, now, "answer");
