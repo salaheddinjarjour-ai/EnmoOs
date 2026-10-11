@@ -11,6 +11,7 @@ import {
 import type { VideoAssembler } from "./types";
 
 export { FfmpegAssembler, type FfmpegAssemblerOptions, type SpawnFunction } from "./ffmpeg";
+export { LOCAL_FILES_ONLY, demuxersFor, safeInputArgs, whyNotMedia } from "./ffmpeg-input";
 export {
   CLIP_CAPTIONS_FILE,
   FfmpegClipCutter,

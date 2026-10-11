@@ -4,6 +4,7 @@ import { R2Storage, type R2Config } from "./r2";
 import type { Storage } from "./types";
 
 export { LocalStorage, type LocalStorageOptions } from "./local";
+export { StorageCopyError, withLocalCopy, type LocalCopyOptions } from "./local-copy";
 export {
   R2_CACHE_CONTROL,
   R2Storage,

@@ -116,6 +116,22 @@ describe("planClipCut", () => {
     expect(plan.posterArgs.at(-1)).toBe(OUTPUT_POSTER);
   });
 
+  it("opens only a local file, as only the containers its type allows, before reading it", () => {
+    const { args, posterArgs } = planClipCut(request(), "/data/u1.mp4");
+    const before = args.slice(0, args.indexOf("-i"));
+    expect(before.slice(before.indexOf("-protocol_whitelist"))).toEqual(
+      expect.arrayContaining(["-protocol_whitelist", "file", "-format_whitelist"]),
+    );
+    expect(args[args.indexOf("-protocol_whitelist") + 1]).toBe("file");
+    expect(args[args.indexOf("-format_whitelist") + 1]).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+    // A recording stored as .webm is pinned to Matroska, not to MP4.
+    const webm = planClipCut(request({ sourceKey: "clients/c1/uploads/u1.webm" }), "/data/u1.webm");
+    expect(webm.args[webm.args.indexOf("-format_whitelist") + 1]).toBe("matroska,webm");
+    // The poster is read back from the clip ffmpeg just wrote, with the same restrictions.
+    expect(posterArgs.indexOf("-protocol_whitelist")).toBeLessThan(posterArgs.indexOf("-i"));
+    expect(posterArgs[posterArgs.indexOf("-protocol_whitelist") + 1]).toBe("file");
+  });
+
   it("refuses a range with no length", () => {
     expect(() => planClipCut(request({ startMs: 5_000, endMs: 5_000 }), "x")).toThrow(
       VideoAssemblyError,
@@ -255,6 +271,8 @@ interface SpawnCall {
 }
 
 const FAKE_VIDEO = Buffer.from("\x00\x00\x00\x18ftypisom cut by the fake ffmpeg");
+/** What a recording looks like to the check that refuses text and playlists: it starts like an MP4. */
+const RECORDING = Buffer.concat([FAKE_VIDEO, Buffer.from("the recording")]);
 
 function fakeSpawn(outcome: (call: SpawnCall) => { code?: number; stderr?: string } = () => ({})) {
   const calls: SpawnCall[] = [];
@@ -301,7 +319,7 @@ describe("FfmpegClipCutter", () => {
     scratch = path.join(dir, "scratch");
     await mkdir(scratch);
     storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/files" });
-    await storage.put("clients/c1/uploads/u1.mp4", Buffer.from("the recording"), "video/mp4");
+    await storage.put("clients/c1/uploads/u1.mp4", RECORDING, "video/mp4");
   });
 
   afterEach(async () => {
@@ -352,6 +370,86 @@ describe("FfmpegClipCutter", () => {
     expect((error as VideoAssemblyError).retryable).toBe(false);
     expect(await readdir(scratch)).toEqual([]);
     expect(await storage.exists("clients/c1/clips/k1-1.mp4")).toBe(false);
+  });
+
+  it("never hands ffmpeg a URL: a recording in remote storage is copied to the scratch directory first", async () => {
+    const urls: string[] = [];
+    const remote = {
+      ...storage,
+      driver: "r2",
+      exists: () => Promise.resolve(true),
+      publicUrl: (key: string) => `https://assets.example/${key}`,
+      put: storage.put.bind(storage),
+      putFile: storage.putFile.bind(storage),
+      get: storage.get.bind(storage),
+    } as unknown as LocalStorage;
+    const fetchImpl = ((url: string) => {
+      urls.push(url);
+      return Promise.resolve(new Response(RECORDING));
+    }) as unknown as typeof globalThis.fetch;
+    let copyDuring: string[] = [];
+    const { spawn, calls } = fakeSpawn((call) => {
+      copyDuring = readdirSync(call.cwd);
+      return {};
+    });
+    await new FfmpegClipCutter({
+      ffmpegPath: "/opt/ffmpeg/bin/ffmpeg",
+      storage: remote,
+      spawn,
+      tmpDir: scratch,
+      fetch: fetchImpl,
+    }).cut(request());
+
+    expect(urls).toEqual(["https://assets.example/clients/c1/uploads/u1.mp4"]);
+    const input = calls[0]!.args[calls[0]!.args.indexOf("-i") + 1]!;
+    expect(input).not.toMatch(/^[a-z]+:\/\//);
+    expect(path.isAbsolute(input)).toBe(true);
+    expect(path.dirname(input).startsWith(scratch)).toBe(true);
+    expect(copyDuring.some((name) => name.endsWith("u1.mp4"))).toBe(true);
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("does not download a recording for a range that cannot be cut", async () => {
+    let fetched = 0;
+    const { spawn, calls } = fakeSpawn();
+    const remote = {
+      ...storage,
+      exists: () => Promise.resolve(true),
+      publicUrl: (key: string) => `https://assets.example/${key}`,
+    } as unknown as LocalStorage;
+    await expect(
+      new FfmpegClipCutter({
+        ffmpegPath: "ffmpeg",
+        storage: remote,
+        spawn,
+        tmpDir: scratch,
+        fetch: () => {
+          fetched += 1;
+          return Promise.resolve(new Response(RECORDING));
+        },
+      }).cut(request({ startMs: 9_000, endMs: 9_000 })),
+    ).rejects.toThrow(/needs a start/);
+    expect(fetched).toBe(0);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a playlist or a text file declared as a recording before ffmpeg is started", async () => {
+    const { spawn, calls } = fakeSpawn();
+    for (const body of [
+      "#EXTM3U\n#EXTINF:1,\nhttp://169.254.169.254/x.ts\n",
+      "ffconcat version 1.0\n",
+      "hello",
+    ]) {
+      await storage.put("clients/c1/uploads/u1.mp4", Buffer.from(body), "video/mp4");
+      const error = await cutter(spawn)
+        .cut(request())
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(VideoAssemblyError);
+      expect((error as VideoAssemblyError).message).toMatch(/not audio or video/);
+      expect((error as VideoAssemblyError).retryable).toBe(false);
+    }
+    expect(calls).toEqual([]);
+    expect(await readdir(scratch)).toEqual([]);
   });
 
   it("refuses a recording that is not in storage, and a key that is not a key", async () => {

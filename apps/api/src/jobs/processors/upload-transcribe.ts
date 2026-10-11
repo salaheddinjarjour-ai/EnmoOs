@@ -1,10 +1,4 @@
-import { createWriteStream } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { LocalStorage, TranscriptionError } from "@enmo/providers";
+import { StorageCopyError, TranscriptionError, withLocalCopy as storedFile } from "@enmo/providers";
 import { TRANSCRIBED_UPLOAD_KINDS } from "@enmo/shared";
 import { UnrecoverableError } from "bullmq";
 import type { Deps } from "../../deps";
@@ -103,29 +97,21 @@ async function setTranscript(
 }
 
 /**
- * Runs `use` with the stored file on local disk: in place for the local driver, else downloaded
- * from its public URL into a temporary file (streamed, never held in memory) that is removed after.
+ * Runs `use` with the stored file on local disk (in place for the local driver, else a streamed
+ * temporary copy that is removed after: the shared helper in @enmo/providers, which the clip
+ * cutter uses too). A file that can't be fetched is a TranscriptionError.
  */
 async function withLocalCopy<T>(
   deps: Deps,
   key: string,
   use: (filePath: string) => Promise<T>,
 ): Promise<T> {
-  if (deps.storage instanceof LocalStorage) return use(deps.storage.localPath(key));
-
-  const response = await deps.fetch(deps.storage.publicUrl(key));
-  if (!response.ok || !response.body) {
-    throw new TranscriptionError(`The stored file could not be fetched (${response.status})`, {
-      retryable: response.status >= 500,
-    });
-  }
-  const dir = path.join(tmpdir(), "enmo-transcribe-in");
-  await mkdir(dir, { recursive: true });
-  const filePath = path.join(dir, `${path.basename(key)}-${process.pid}-${Date.now()}`);
   try {
-    await pipeline(Readable.fromWeb(response.body), createWriteStream(filePath));
-    return await use(filePath);
-  } finally {
-    await rm(filePath, { force: true });
+    return await storedFile(deps.storage, deps.fetch, key, use);
+  } catch (error) {
+    if (error instanceof StorageCopyError) {
+      throw new TranscriptionError(error.message, { retryable: error.retryable });
+    }
+    throw error;
   }
 }

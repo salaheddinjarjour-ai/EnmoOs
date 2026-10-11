@@ -11,7 +11,8 @@ import {
   type VisualStyleTokens,
 } from "@enmo/shared";
 import { brandFontFile } from "../imaging/fonts";
-import { LocalStorage } from "../storage/local";
+import { mimeTypeForKey } from "../storage/keys";
+import { StorageCopyError, withLocalCopy } from "../storage/local-copy";
 import type { Storage } from "../storage/types";
 import { buildCaptionTrack } from "./clip-captions";
 import { COMMON_ARGS, ENCODE_ARGS, OUTPUT_POSTER, OUTPUT_VIDEO, seconds } from "./ffmpeg-args";
@@ -22,6 +23,7 @@ import {
   runFfmpeg,
   type SpawnFunction,
 } from "./ffmpeg";
+import { safeInputArgs, whyNotMedia } from "./ffmpeg-input";
 import { VIDEO_SIZE } from "./ffmpeg-overlay";
 import { messageOf, storageKeyOrRefuse } from "./sources";
 import { VideoAssemblyError, videoPosterKey } from "./types";
@@ -118,12 +120,8 @@ export function clipFilter(): string {
   ].join(",");
 }
 
-/**
- * Plans the cut: ffmpeg seeks to the start before opening the input (frame accurate, since the
- * video is re-encoded) and keeps exactly the frames the chosen range spans. `input` is what
- * ffmpeg opens: a path on local disk or the source's public URL.
- */
-export function planClipCut(request: ClipCutRequest, input: string): ClipCutPlan {
+/** Whole frames at CLIP_FPS for the chosen range; refuses a range with no length. */
+function clipLength(request: ClipCutRequest): { frames: number; durationSec: number } {
   const lengthMs = request.endMs - request.startMs;
   if (!Number.isFinite(lengthMs) || request.startMs < 0 || lengthMs <= 0) {
     throw new VideoAssemblyError(
@@ -132,7 +130,17 @@ export function planClipCut(request: ClipCutRequest, input: string): ClipCutPlan
     );
   }
   const frames = Math.max(1, Math.round((lengthMs / 1000) * CLIP_FPS));
-  const durationSec = frames / CLIP_FPS;
+  return { frames, durationSec: frames / CLIP_FPS };
+}
+
+/**
+ * Plans the cut: ffmpeg seeks to the start before opening the input (frame accurate, since the
+ * video is re-encoded) and keeps exactly the frames the chosen range spans. `input` is what
+ * ffmpeg opens: a path on local disk, never a URL. The recording is an upload, so it is opened as
+ * a local file only and as only the containers its type (read from the key's extension) can be.
+ */
+export function planClipCut(request: ClipCutRequest, input: string): ClipCutPlan {
+  const { frames, durationSec } = clipLength(request);
   const text = request.words.map((word) => word.text).join(" ");
   const font = brandFontForText(request.fonts.body, text);
   const track = buildCaptionTrack({
@@ -145,6 +153,7 @@ export function planClipCut(request: ClipCutRequest, input: string): ClipCutPlan
     ...COMMON_ARGS,
     "-ss",
     seconds(request.startMs / 1000),
+    ...safeInputArgs(mimeTypeForKey(request.sourceKey)),
     "-i",
     input,
     "-map",
@@ -164,6 +173,8 @@ export function planClipCut(request: ClipCutRequest, input: string): ClipCutPlan
     ...COMMON_ARGS,
     "-ss",
     seconds(Math.min(1, durationSec / 2)),
+    // The clip ffmpeg just wrote, an MP4.
+    ...safeInputArgs("video/mp4"),
     "-i",
     OUTPUT_VIDEO,
     "-frames:v",
@@ -190,6 +201,8 @@ export interface FfmpegClipCutterOptions {
   ffmpegPath: string;
   storage: Storage;
   spawn: SpawnFunction;
+  /** Fetches a recording from remote storage to scratch (ffmpeg never gets a URL); the global fetch by default. */
+  fetch?: typeof globalThis.fetch;
   tmpDir?: string;
   /** How long one ffmpeg run may take before it is killed. */
   timeoutMs?: number;
@@ -213,9 +226,8 @@ export class FfmpegClipCutter implements ClipCutter {
         retryable: false,
       });
     }
-    const input =
-      storage instanceof LocalStorage ? storage.localPath(sourceKey) : storage.publicUrl(sourceKey);
-    const plan = planClipCut(request, input);
+    // A range that can't be cut is refused before anything is downloaded.
+    clipLength(request);
 
     const scratch = await mkdtemp(path.join(this.options.tmpDir ?? tmpdir(), "enmo-clip-")).catch(
       (error: unknown) => {
@@ -226,32 +238,62 @@ export class FfmpegClipCutter implements ClipCutter {
       },
     );
     try {
-      await writeFile(path.join(scratch, CLIP_CAPTIONS_FILE), plan.ass, "utf8");
-      await copyFile(brandFontFile(plan.font), path.join(scratch, plan.fontFile));
-      await this.#ffmpeg(plan.args, scratch, "cutting the clip");
-      await readOutput(scratch, OUTPUT_VIDEO);
-      await this.#ffmpeg(plan.posterArgs, scratch, "extracting the poster");
-      const poster = await sharp(await readOutput(scratch, OUTPUT_POSTER))
-        .jpeg({ quality: 90 })
-        .toBuffer();
-      const file = path.join(scratch, OUTPUT_VIDEO);
-      const bytes = (await stat(file)).size;
-      const stored = await this.#store(() => storage.putFile(outKey, file, "video/mp4"), outKey);
-      const storedPoster = await this.#store(
-        () => storage.put(posterKey, poster, "image/jpeg"),
-        posterKey,
-      );
-      return {
-        storageKey: outKey,
-        url: stored.url,
-        posterKey,
-        posterUrl: storedPoster.url,
-        durationSec: plan.durationSec,
-        bytes,
-        captionWords: plan.captionWords,
-      };
+      // ffmpeg is only ever given a local file: in place on local disk, else a copy in scratch.
+      return await this.#withRecording(sourceKey, scratch, async (input) => {
+        const refusal = await whyNotMedia(input);
+        if (refusal) throw new VideoAssemblyError(refusal, { retryable: false });
+        const plan = planClipCut(request, input);
+        await writeFile(path.join(scratch, CLIP_CAPTIONS_FILE), plan.ass, "utf8");
+        await copyFile(brandFontFile(plan.font), path.join(scratch, plan.fontFile));
+        await this.#ffmpeg(plan.args, scratch, "cutting the clip");
+        await readOutput(scratch, OUTPUT_VIDEO);
+        await this.#ffmpeg(plan.posterArgs, scratch, "extracting the poster");
+        const poster = await sharp(await readOutput(scratch, OUTPUT_POSTER))
+          .jpeg({ quality: 90 })
+          .toBuffer();
+        const file = path.join(scratch, OUTPUT_VIDEO);
+        const bytes = (await stat(file)).size;
+        const stored = await this.#store(() => storage.putFile(outKey, file, "video/mp4"), outKey);
+        const storedPoster = await this.#store(
+          () => storage.put(posterKey, poster, "image/jpeg"),
+          posterKey,
+        );
+        return {
+          storageKey: outKey,
+          url: stored.url,
+          posterKey,
+          posterUrl: storedPoster.url,
+          durationSec: plan.durationSec,
+          bytes,
+          captionWords: plan.captionWords,
+        };
+      });
     } finally {
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  async #withRecording<T>(
+    sourceKey: string,
+    scratch: string,
+    use: (input: string) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await withLocalCopy(
+        this.options.storage,
+        this.options.fetch ?? globalThis.fetch,
+        sourceKey,
+        use,
+        { dir: scratch },
+      );
+    } catch (error) {
+      if (error instanceof StorageCopyError) {
+        throw new VideoAssemblyError(`The recording could not be read: ${error.message}`, {
+          retryable: error.retryable,
+          cause: error,
+        });
+      }
+      throw error;
     }
   }
 
@@ -281,13 +323,19 @@ export class FfmpegClipCutter implements ClipCutter {
 /** The cutter FFMPEG_PATH selects: ffmpeg when it is set, else NoClipCutter. */
 export function createClipCutter(
   config: { ffmpegPath: string | null },
-  deps: { storage: Storage; spawn?: SpawnFunction; tmpDir?: string },
+  deps: {
+    storage: Storage;
+    spawn?: SpawnFunction;
+    fetch?: typeof globalThis.fetch;
+    tmpDir?: string;
+  },
 ): ClipCutter {
   if (!config.ffmpegPath) return new NoClipCutter();
   return new FfmpegClipCutter({
     ffmpegPath: config.ffmpegPath,
     storage: deps.storage,
     spawn: deps.spawn ?? spawn,
+    fetch: deps.fetch,
     tmpDir: deps.tmpDir,
   });
 }

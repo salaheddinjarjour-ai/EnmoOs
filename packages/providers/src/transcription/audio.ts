@@ -1,10 +1,13 @@
 import { spawn as nodeSpawn } from "node:child_process";
+import { safeInputArgs, whyNotMedia } from "../video/ffmpeg-input";
 import { TranscriptionError } from "./types";
 
 /*
  * Footage is video, often gigabytes, and a transcription service takes a few tens of MB. ffmpeg
  * (FFMPEG_PATH) pulls the speech out as mono 16 kHz MP3: about 14 MB an hour, which is all a
- * speech model needs.
+ * speech model needs. The file is uploaded, untrusted data: it is opened as a local file only and
+ * as only the containers its declared type can be, and a playlist or text file is refused before
+ * ffmpeg starts (video/ffmpeg-input.ts).
  */
 
 /** The slice of child_process.spawn that extractAudio uses; tests inject a fake. */
@@ -18,19 +21,46 @@ export type AudioSpawnFunction = (
   once(event: "close", listener: (code: number | null) => void): unknown;
 };
 
-export function audioExtractArgs(input: string, output: string): string[] {
-  return ["-nostdin", "-y", "-i", input, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", output];
+export interface AudioExtractOptions {
+  /** The upload's declared type: decides which containers ffmpeg may read it as. */
+  mimeType: string;
+  spawn?: AudioSpawnFunction;
+}
+
+export function audioExtractArgs(
+  input: string,
+  output: string,
+  options: Pick<AudioExtractOptions, "mimeType">,
+): string[] {
+  return [
+    "-nostdin",
+    "-y",
+    ...safeInputArgs(options.mimeType),
+    "-i",
+    input,
+    "-vn",
+    "-ac",
+    "1",
+    "-ar",
+    "16000",
+    "-b:a",
+    "32k",
+    output,
+  ];
 }
 
 /** Writes the audio of `input` to `output` (an .mp3 path). */
-export function extractAudio(
+export async function extractAudio(
   ffmpegPath: string,
   input: string,
   output: string,
-  spawn: AudioSpawnFunction = nodeSpawn,
+  options: AudioExtractOptions,
 ): Promise<void> {
+  const refusal = await whyNotMedia(input);
+  if (refusal) throw new TranscriptionError(refusal, { retryable: false });
+  const spawn = options.spawn ?? nodeSpawn;
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpegPath, audioExtractArgs(input, output), {
+    const child = spawn(ffmpegPath, audioExtractArgs(input, output, options), {
       stdio: ["ignore", "ignore", "pipe"],
     });
     let stderr = "";

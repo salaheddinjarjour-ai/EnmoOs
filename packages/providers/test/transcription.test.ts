@@ -8,10 +8,18 @@ import {
   OpenAiTranscription,
   TranscriptionError,
   createTranscriptionProvider,
+  audioExtractArgs,
   languageCode,
   type AudioSpawnFunction,
   type TranscribeRequest,
 } from "../src";
+
+/** The start of an MP4 file: what the check that refuses playlists and text lets through. */
+const MP4_HEAD = Buffer.concat([
+  Buffer.from([0, 0, 0, 0x18]),
+  Buffer.from("ftypisom"),
+  Buffer.alloc(16),
+]);
 
 let dir: string;
 
@@ -233,7 +241,7 @@ describe("OpenAiTranscription", () => {
   });
 
   it("sends only the speech of a video, taken out by ffmpeg, and removes it afterwards", async () => {
-    await writeFile(path.join(dir, "clip.mp4"), "video bytes");
+    await writeFile(path.join(dir, "clip.mp4"), MP4_HEAD);
     const argsSeen: string[][] = [];
     const spawn: AudioSpawnFunction = (_command, args) => {
       argsSeen.push([...args]);
@@ -264,8 +272,71 @@ describe("OpenAiTranscription", () => {
     expect(await readdir(path.join(dir, "tmp"))).toEqual([]);
   });
 
+  it("opens the upload as a local file and as only the containers its type allows", async () => {
+    await writeFile(path.join(dir, "clip.mp4"), MP4_HEAD);
+    const argsSeen: string[][] = [];
+    const spawn: AudioSpawnFunction = (_command, args) => {
+      argsSeen.push([...args]);
+      const child = new EventEmitter();
+      void writeFile(args.at(-1)!, "mp3 bytes").then(() => child.emit("close", 0));
+      return Object.assign(child, { stderr: null });
+    };
+    const fetchImpl = (() =>
+      Promise.resolve(jsonResponse({ text: "ok" }))) as unknown as typeof globalThis.fetch;
+    await openAi(fetchImpl, { ffmpegPath: "/usr/bin/ffmpeg", spawn }).transcribe(
+      request({
+        filePath: path.join(dir, "clip.mp4"),
+        fileName: "clip.mp4",
+        mimeType: "video/mp4",
+        bytes: 2e9,
+      }),
+    );
+    const args = argsSeen[0]!;
+    expect(args.indexOf("-protocol_whitelist")).toBeLessThan(args.indexOf("-i"));
+    expect(args[args.indexOf("-protocol_whitelist") + 1]).toBe("file");
+    expect(args.indexOf("-format_whitelist")).toBeLessThan(args.indexOf("-i"));
+    expect(args[args.indexOf("-format_whitelist") + 1]).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+    expect(audioExtractArgs("a", "b", { mimeType: "video/webm" })).toContain("matroska,webm");
+    expect(audioExtractArgs("a", "b", { mimeType: "audio/mpeg" })).toContain("mp3");
+  });
+
+  it("refuses a playlist or a text file declared as video before ffmpeg is started", async () => {
+    let started = 0;
+    const spawn: AudioSpawnFunction = () => {
+      started += 1;
+      return Object.assign(new EventEmitter(), { stderr: null });
+    };
+    for (const body of [
+      "#EXTM3U\n#EXTINF:1,\nhttp://169.254.169.254/latest/x.ts\n",
+      "ffconcat version 1.0\nfile 'x'\n",
+      "plain words",
+    ]) {
+      await writeFile(path.join(dir, "clip.mp4"), body);
+      const error = await openAi(vi.fn() as unknown as typeof globalThis.fetch, {
+        ffmpegPath: "/usr/bin/ffmpeg",
+        spawn,
+      })
+        .transcribe(
+          request({
+            filePath: path.join(dir, "clip.mp4"),
+            fileName: "clip.mp4",
+            mimeType: "video/mp4",
+            bytes: 2e9,
+          }),
+        )
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(TranscriptionError);
+      expect(error).toMatchObject({
+        retryable: false,
+        message: expect.stringContaining("not audio or video") as string,
+      });
+    }
+    expect(started).toBe(0);
+    expect(await readdir(path.join(dir, "tmp")).catch(() => [])).toEqual([]);
+  });
+
   it("reports an ffmpeg failure as final", async () => {
-    await writeFile(path.join(dir, "clip.mp4"), "video bytes");
+    await writeFile(path.join(dir, "clip.mp4"), MP4_HEAD);
     const spawn: AudioSpawnFunction = () => {
       const child = new EventEmitter();
       queueMicrotask(() => child.emit("close", 1));

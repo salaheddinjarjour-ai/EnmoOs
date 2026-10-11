@@ -193,7 +193,10 @@ export class OpenAiTranscription implements TranscriptionProvider {
     const output = path.join(dir, `${randomUUID()}.mp3`);
     const cleanup = () => rm(output, { force: true });
     try {
-      await extractAudio(this.#options.ffmpegPath, request.filePath, output, this.#options.spawn);
+      await extractAudio(this.#options.ffmpegPath, request.filePath, output, {
+        mimeType: request.mimeType,
+        spawn: this.#options.spawn,
+      });
       if ((await stat(output)).size > limit) {
         throw new TranscriptionError(
           "Even as audio only, this recording is too long for the transcription service to take in one go",
