@@ -9,12 +9,14 @@ import {
   type PublicReviewPost,
   type PublicReviewResponse,
 } from "@enmo/shared";
+import { Worker, type Job } from "bullmq";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Deps } from "../../src/deps";
+import { closeRedis, createWorkerConnection } from "../../src/jobs/connection";
 import { publisherScheduleProcessor } from "../../src/jobs/processors/publisher-schedule";
-import { DAY_MS } from "../../src/lib/clock";
+import { DAY_MS, MINUTE_MS } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
-import { runPublish } from "../../src/publishing/publish-service";
+import { publishTick, runPublish } from "../../src/publishing/publish-service";
 import { schedulePost } from "../../src/publishing/schedule";
 import { awaitingClientApproval } from "../../src/services/client-reviews";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
@@ -1024,5 +1026,94 @@ describe("the client-approval gate holds at every step", () => {
       requireClientApproval: true,
     });
     expect(again.json<{ heldPosts?: number }>().heldPosts ?? 0).toBe(0);
+  });
+});
+
+describe("a client's release that could not be queued", () => {
+  /** The Publisher's job for the round ran and held the post: finished, in BullMQ's books too. */
+  async function finishScheduleJob(postId: string) {
+    const jobId = `schedule-${postId}-r1`;
+    const connection = createWorkerConnection(t.deps.config.REDIS_URL, t.deps.logger);
+    const worker = new Worker("agents", null, { connection, prefix: t.deps.queues.prefix });
+    try {
+      const token = `test-${jobId}`;
+      const job = (await worker.getNextJob(token, { block: false })) as Job | undefined;
+      if (job?.id !== jobId) throw new Error(`Expected ${jobId} waiting, got ${job?.id}`);
+      await job.moveToCompleted(undefined, token, false);
+    } finally {
+      await worker.close();
+      await closeRedis(connection);
+    }
+  }
+
+  const alertsAbout = async (postId: string) =>
+    (await testDb().realtimeEvent.findMany({ where: { type: "alert" } }))
+      .map((row) => row.payload as { kind: string; entityId: string | null; message: string })
+      .filter((alert) => alert.entityId === postId);
+
+  /** A post the team approved, whose held Publisher job has finished. */
+  async function heldPost(options: { requireClientApproval: boolean }) {
+    const fixture = await setup({ requireClientApproval: options.requireClientApproval });
+    const id = fixture.posts[0]!.id;
+    expect((await approveInternally(fixture.requestIds[0]!)).statusCode).toBe(200);
+    await finishScheduleJob(id);
+    return { ...fixture, id };
+  }
+
+  it("is queued again by tick.publish, and raised as an alert when it fails", async () => {
+    const { id, token } = await heldPost({ requireClientApproval: true });
+    const { version } = await postOf(token, id);
+
+    // Redis is down for exactly the one call that would release the post.
+    vi.spyOn(t.deps.queues, "add").mockRejectedValueOnce(new Error("redis is down"));
+    t.clock.advance(1000);
+    const answer = await publicAnswer(token, id, {
+      decision: "APPROVED",
+      reviewerName: "Ahmad",
+      version,
+    });
+    vi.restoreAllMocks();
+    expect(answer.statusCode, answer.body).toBe(200);
+    const review = await testDb().clientReview.findFirstOrThrow({ where: { postId: id } });
+    expect(await scheduleJobs()).toEqual([]);
+    expect(await awaitingClientApproval(t.deps, id)).toBe(false);
+    expect((await alertsAbout(id)).map((alert) => alert.kind)).toEqual(["failed"]);
+
+    // Nothing else would ever look at it again, but the sweep does.
+    t.clock.advance(6 * MINUTE_MS);
+    expect((await publishTick(t.deps)).rescheduled).toBe(1);
+    expect((await scheduleJobs()).map((job) => job.id)).toEqual([
+      `schedule-${id}-r1-client-${review.id}`,
+    ]);
+    // And once queued it is left alone.
+    expect((await publishTick(t.deps)).rescheduled).toBe(0);
+  });
+
+  it("leaves a post alone that is still waiting for the client", async () => {
+    const { id } = await heldPost({ requireClientApproval: true });
+    t.clock.advance(6 * MINUTE_MS);
+    expect((await publishTick(t.deps)).rescheduled).toBe(0);
+    expect(await scheduleJobs()).toEqual([]);
+    expect(await awaitingClientApproval(t.deps, id)).toBe(true);
+  });
+
+  it("covers the posts held for a switch that was turned off", async () => {
+    const { id, client } = await heldPost({ requireClientApproval: true });
+
+    vi.spyOn(t.deps.queues, "add").mockRejectedValueOnce(new Error("redis is down"));
+    const off = await send("PATCH", `/v1/clients/${client.id}`, team.cookies.manager, {
+      requireClientApproval: false,
+    });
+    vi.restoreAllMocks();
+    expect(off.statusCode, off.body).toBe(200);
+    expect(await scheduleJobs()).toEqual([]);
+    expect((await alertsAbout(id)).map((alert) => alert.kind)).toEqual(["failed"]);
+
+    t.clock.advance(6 * MINUTE_MS);
+    expect((await publishTick(t.deps)).rescheduled).toBe(1);
+    const jobs = await scheduleJobs();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ data: { postId: id, round: 1 } });
+    expect((await publishTick(t.deps)).rescheduled).toBe(0);
   });
 });

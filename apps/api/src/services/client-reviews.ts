@@ -11,7 +11,6 @@ import {
 import type { Deps } from "../deps";
 import { enqueuePublisherSchedule } from "../jobs/queues";
 import { conflict, notFound } from "../lib/errors";
-import { afterCommit } from "../orchestrator/after-commit";
 import { isoDate } from "../orchestrator/context";
 import { lockReopenableRounds } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
@@ -22,7 +21,7 @@ import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { decide } from "./approvals";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
-import { clientGateOf } from "./client-gate";
+import { clientGateOf, clientReleaseToken } from "./client-gate";
 import {
   REVIEWABLE_STATUSES,
   reviewPlatforms,
@@ -205,9 +204,7 @@ export async function submitPublicReview(
     campaignId: campaign.id,
   });
   if (body.decision === "APPROVED") {
-    await afterCommit(deps, "scheduling the post the client approved", () =>
-      releaseHeldPost(deps, postId, `client-${review.id}`),
-    );
+    await releaseOrRaise(deps, postId, clientReleaseToken(review.id));
   }
   return toPublicPost({ ...row, clientReviews: [review] });
 }
@@ -265,8 +262,49 @@ async function releaseHeldPost(deps: Deps, postId: string, token: string): Promi
 }
 
 /**
+ * releaseHeldPost after the change that cleared the post has committed. The change stands whether
+ * or not the queue takes the job, so a failure is raised as an alert for the team (the same kind
+ * as a Publisher that couldn't schedule); tick.publish finds the post unscheduled and tries again
+ * (publishing/publish-service.ts redriveLostSchedules).
+ */
+async function releaseOrRaise(deps: Deps, postId: string, token: string): Promise<boolean> {
+  try {
+    return await releaseHeldPost(deps, postId, token);
+  } catch (error) {
+    deps.logger.warn(
+      { err: error, postId },
+      "scheduling a post the client released failed after its change committed",
+    );
+    try {
+      const post = await deps.prisma.post.findUnique({
+        where: { id: postId },
+        select: { ref: true, clientId: true, campaignId: true },
+      });
+      if (post) {
+        await new EventBatch()
+          .alert({
+            kind: "failed",
+            entityType: "Post",
+            entityId: postId,
+            message: `${post.ref} is cleared to be scheduled, but the Publisher couldn't be queued for it. It will be tried again within a few minutes; if it stays unscheduled, pick its days on the calendar.`,
+            clientId: post.clientId,
+            campaignId: post.campaignId,
+          })
+          .publish(deps);
+      }
+    } catch (alertError) {
+      deps.logger.warn(
+        { err: alertError, postId },
+        "could not raise the alert for a failed release",
+      );
+    }
+    return false;
+  }
+}
+
+/**
  * For a client that stopped requiring approval: starts the scheduling of every post that was held
- * for it. Returns how many were queued.
+ * for it. Returns how many were queued; one that can't be queued is raised and left to tick.publish.
  */
 export async function releaseHeldPosts(deps: Deps, clientId: string): Promise<number> {
   const posts = await deps.prisma.post.findMany({
@@ -277,7 +315,7 @@ export async function releaseHeldPosts(deps: Deps, clientId: string): Promise<nu
   const token = `release-${deps.clock.now().getTime()}`;
   let queued = 0;
   for (const { id } of posts) {
-    if (await releaseHeldPost(deps, id, token)) queued += 1;
+    if (await releaseOrRaise(deps, id, token)) queued += 1;
   }
   return queued;
 }

@@ -56,6 +56,7 @@ import {
 } from "./outcomes";
 import { describeIssues } from "./payload";
 import { ensureRenditions, type Rendition } from "./renditions";
+import { releaseTokenOf } from "../services/client-gate";
 import { UNSCHEDULED_ATTENTION_PREFIXES } from "./schedule";
 import { renewTikTokToken, type TikTokRenewal } from "./tiktok-tokens";
 
@@ -777,19 +778,38 @@ async function driveOrphans(deps: Deps, report: PublishTickReport): Promise<void
 
 /**
  * What became of publisher.schedule for this round: "handled" (queued, running or done), "lost"
- * (never queued, or it failed: queue it once more under SCHEDULE_REDRIVE_TOKEN), or "gave up"
- * (that re-driven job failed too) with BullMQ's reason.
+ * (never queued, or it failed, or it only held the post for its client and the client has since
+ * cleared it: queue it once more under `token`), or "gave up" (that re-driven job failed too)
+ * with BullMQ's reason.
  */
-type ScheduleFate = { kind: "handled" } | { kind: "lost" } | { kind: "gaveUp"; reason: string };
+type ScheduleFate =
+  { kind: "handled" } | { kind: "lost"; token: RequeueToken } | { kind: "gaveUp"; reason: string };
+
+/** The state of the re-driven job under `token`: not queued yet, handled, or given up. */
+async function redrivenFate(
+  deps: Deps,
+  postId: string,
+  round: number,
+  token: RequeueToken,
+): Promise<ScheduleFate> {
+  const id = jobIds.publisherSchedule({ postId, round }, token);
+  const state = await runState(deps, "agents", id);
+  if (state === null) return { kind: "lost", token };
+  if (state !== "failed") return { kind: "handled" };
+  return { kind: "gaveUp", reason: await failedReasonOf(deps, "agents", id) };
+}
 
 async function scheduleFate(deps: Deps, postId: string, round: number): Promise<ScheduleFate> {
   const first = await runState(deps, "agents", jobIds.publisherSchedule({ postId, round }));
+  if (first === "completed") {
+    // Done, yet the post has nothing scheduled: the job held it for the client's approval. If that
+    // is cleared now (the client approved, or stopped requiring it) nothing else would release
+    // it when the post-commit enqueue was lost.
+    const release = await releaseTokenOf(deps.prisma, postId);
+    return release ? redrivenFate(deps, postId, round, release) : { kind: "handled" };
+  }
   if (first !== null && first !== "failed") return { kind: "handled" };
-  const sweepId = jobIds.publisherSchedule({ postId, round }, SCHEDULE_REDRIVE_TOKEN);
-  const sweep = await runState(deps, "agents", sweepId);
-  if (sweep === null) return { kind: "lost" };
-  if (sweep !== "failed") return { kind: "handled" };
-  return { kind: "gaveUp", reason: await failedReasonOf(deps, "agents", sweepId) };
+  return redrivenFate(deps, postId, round, SCHEDULE_REDRIVE_TOKEN);
 }
 
 /**
@@ -867,7 +887,7 @@ async function redriveLostSchedules(deps: Deps): Promise<number> {
       await enqueuePublisherSchedule(
         deps.queues,
         { postId: post.id, round: round.round },
-        { requeue: SCHEDULE_REDRIVE_TOKEN },
+        { requeue: fate.token },
       );
       count += 1;
     } catch (error) {

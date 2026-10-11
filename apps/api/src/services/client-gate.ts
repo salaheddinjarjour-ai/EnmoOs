@@ -23,6 +23,42 @@ export interface ClientGate {
 
 const OPEN: ClientGate = { owed: false, changesRequested: false, changesOpen: false };
 
+/**
+ * The requeue token of the publisher.schedule job that follows a client's approval: one job per
+ * answer, so the immediate release after the answer and the sweep that finds it undone are the
+ * same job to BullMQ and never run twice.
+ */
+export function clientReleaseToken(reviewId: string): string {
+  return `client-${reviewId}`;
+}
+
+/**
+ * For a post whose publisher.schedule job ended without scheduling because it held the post for
+ * its client (the job is done, the post still APPROVED with nothing scheduled): the requeue token
+ * of the job that releases it now, or null while the client's approval is still owed. The token
+ * names what opened the gate, the client's approving answer or the switch being turned off, so
+ * asking again is idempotent.
+ */
+export async function releaseTokenOf(db: Db, postId: string): Promise<string | null> {
+  if ((await clientGateOf(db, postId)).owed) return null;
+  const post = await db.post.findUnique({
+    where: { id: postId },
+    select: {
+      client: { select: { requireClientApproval: true, updatedAt: true } },
+      clientReviews: {
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 1,
+        select: { id: true },
+      },
+    },
+  });
+  if (!post) return null;
+  const approving = post.client.requireClientApproval ? post.clientReviews[0] : undefined;
+  return approving
+    ? clientReleaseToken(approving.id)
+    : `released-${post.client.updatedAt.getTime()}`;
+}
+
 export async function clientGateOf(db: Db, postId: string): Promise<ClientGate> {
   // Most clients don't require it: one small read settles them.
   const flag = await db.post.findUnique({
