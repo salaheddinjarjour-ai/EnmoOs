@@ -85,6 +85,17 @@ const HttpUrl = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/
 /** Taken verbatim: OAuth providers compare the redirect URI byte for byte with the registered one. */
 const ExactHttpUrl = z.url({ protocol: /^https?$/ });
 
+/** localhost, 127.0.0.0/8 and ::1: a server on this machine, where nothing crosses a network. */
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(hostname);
+}
+
+/** An HTTP(S) base URL that is https, except for a server on this machine (a local Whisper). */
+const SecureHttpUrl = HttpUrl.refine((url) => {
+  const { protocol, hostname } = new URL(url);
+  return protocol === "https:" || isLoopbackHost(hostname);
+}, "must be https (plain http is only allowed for a server on localhost, 127.0.0.1 or [::1])");
+
 const Origin = z.string().refine((value) => {
   try {
     return new URL(value).origin === value;
@@ -327,8 +338,11 @@ const EnvSchema = z.object({
   UPLOAD_STAGING_DIR: z.string().trim().min(1).optional(),
   /** Who turns speech into text: mock (a fixed script, no account) or openai (an OpenAI-compatible API). */
   TRANSCRIPTION_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
-  /** The API base, e.g. https://api.openai.com/v1; ENMO appends /audio/transcriptions. */
-  TRANSCRIPTION_API_URL: HttpUrl.optional(),
+  /**
+   * The API base, e.g. https://api.openai.com/v1; ENMO appends /audio/transcriptions. The key and a
+   * client's audio go there, so it must be https, except a server on this machine.
+   */
+  TRANSCRIPTION_API_URL: SecureHttpUrl.optional(),
   TRANSCRIPTION_API_KEY: secret.optional(),
   TRANSCRIPTION_MODEL: z.string().trim().min(1).default("whisper-1"),
 

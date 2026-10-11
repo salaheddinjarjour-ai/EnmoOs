@@ -660,4 +660,38 @@ describe("uploads and transcription settings", () => {
       UPLOAD_MAX_BYTES: 1_000_000,
     });
   });
+
+  it("send the key and a client's audio over https, or to a server on this machine", () => {
+    const load = (url: string) =>
+      loadConfig({
+        NODE_ENV: "test",
+        TRANSCRIPTION_PROVIDER: "openai",
+        TRANSCRIPTION_API_URL: url,
+        TRANSCRIPTION_API_KEY: "not-a-real-key",
+      });
+    // Plain http would send the Authorization header and the audio in the clear.
+    for (const url of [
+      "http://stt.example/v1",
+      "http://203.0.113.9:8000/v1",
+      "http://localhost.evil.example/v1",
+      "http://127.0.0.1.evil.example/v1",
+      "http://10.0.0.5/v1",
+    ]) {
+      expect(() => load(url), url).toThrow(/must be https[^]*at TRANSCRIPTION_API_URL/);
+    }
+    // A local Whisper server is the one reason to allow it.
+    for (const url of [
+      "https://stt.example/v1",
+      "http://localhost:8000/v1",
+      "http://127.0.0.1:9000/v1",
+      "http://127.12.0.1/v1",
+      "http://[::1]:8080/v1",
+    ]) {
+      expect(load(url).TRANSCRIPTION_API_URL, url).toBe(url.replace(/\/+$/, ""));
+    }
+    // Also when nothing needs it yet (the mock transcriber): a typo should not wait for the switch.
+    expect(() =>
+      loadConfig({ NODE_ENV: "test", TRANSCRIPTION_API_URL: "http://stt.example/v1" }),
+    ).toThrow(/must be https[^]*at TRANSCRIPTION_API_URL/);
+  });
 });
