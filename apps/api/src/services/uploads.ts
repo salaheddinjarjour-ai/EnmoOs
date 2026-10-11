@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Prisma } from "@enmo/db";
+import type { DbClient, DbTransaction, Prisma } from "@enmo/db";
 import { uploadStorageKey } from "@enmo/providers";
 import {
   TRANSCRIBED_UPLOAD_KINDS,
@@ -243,8 +243,8 @@ export function displayFileName(raw: string): string {
 /*
  * How much one person may have going at once. Staged bytes sit on this machine's disk until they are
  * moved into Storage (or for up to three days if the upload is abandoned), so without a limit one
- * account could fill the disk for everybody. It's a guard against runaway use, not a precise
- * quota: two requests in the same instant can both pass it.
+ * account could fill the disk for everybody. The check and the row it protects are made under one
+ * lock per person (createTusUpload), so starts that arrive together cannot all pass it.
  */
 /** Uploads one person may have unfinished (UPLOADING) at the same time. */
 export const UPLOAD_MAX_IN_FLIGHT_PER_USER = 20;
@@ -257,8 +257,12 @@ function gigabytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
-async function requireRoomForUpload(deps: Deps, user: ServiceUser, length: number): Promise<void> {
-  const inFlight = await deps.prisma.upload.aggregate({
+async function requireRoomForUpload(
+  db: DbClient | DbTransaction,
+  user: ServiceUser,
+  length: number,
+): Promise<void> {
+  const inFlight = await db.upload.aggregate({
     where: { createdById: user.id, status: "UPLOADING" },
     _count: { _all: true },
     _sum: { bytes: true },
@@ -331,20 +335,24 @@ export async function createTusUpload(
     if (!campaign) throw tusRefusal(404, "Campaign not found for this client");
   }
 
-  await requireRoomForUpload(deps, user, length);
-
-  const row = await deps.prisma.upload.create({
-    data: {
-      clientId: meta.clientId,
-      campaignId: meta.campaignId ?? null,
-      kind: meta.kind,
-      fileName: displayFileName(meta.filename),
-      mimeType: uploadMimeEssence(meta.filetype),
-      bytes: BigInt(length),
-      note: meta.note ?? "",
-      createdById: user.id,
-    },
-    select: { id: true, clientId: true, campaignId: true },
+  // The count and the row are one step per person: this person's other starts wait here, so each
+  // sees the rows the ones before it created.
+  const row = await deps.prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`upload-quota:${user.id}`}))`;
+    await requireRoomForUpload(tx, user, length);
+    return tx.upload.create({
+      data: {
+        clientId: meta.clientId,
+        campaignId: meta.campaignId ?? null,
+        kind: meta.kind,
+        fileName: displayFileName(meta.filename),
+        mimeType: uploadMimeEssence(meta.filetype),
+        bytes: BigInt(length),
+        note: meta.note ?? "",
+        createdById: user.id,
+      },
+      select: { id: true, clientId: true, campaignId: true },
+    });
   });
   await entityUpdated(deps, "upload", row);
   return row.id;

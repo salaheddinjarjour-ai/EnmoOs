@@ -369,6 +369,39 @@ describe("how much one person may have in flight", () => {
     expect((await start({ clientId: client.id, length: 8 })).statusCode).toBe(201);
   });
 
+  it("holds the cap against starts that arrive together: no more than the allowed number are created", async () => {
+    const client = await createClient();
+    const together = UPLOAD_MAX_IN_FLIGHT_PER_USER + 10;
+    const answers = await Promise.all(
+      Array.from({ length: together }, () => start({ clientId: client.id, length: 8 })),
+    );
+    const codes = answers.map((answer) => answer.statusCode);
+    expect(codes.filter((code) => code === 201)).toHaveLength(UPLOAD_MAX_IN_FLIGHT_PER_USER);
+    expect(codes.filter((code) => code === 429)).toHaveLength(10);
+    expect(await testDb().upload.count({ where: { createdById: userId } })).toBe(
+      UPLOAD_MAX_IN_FLIGHT_PER_USER,
+    );
+  });
+
+  it("holds the declared-bytes cap against starts that arrive together", async () => {
+    const client = await createClient();
+    // Room for exactly four of the largest files, and six are started at once.
+    const length = UPLOAD_MAX_IN_FLIGHT_BYTES_PER_USER / 4;
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        start({
+          clientId: client.id,
+          kind: "FOOTAGE",
+          type: "video/mp4",
+          fileName: "big.mp4",
+          length,
+        }),
+      ),
+    );
+    const codes = answers.map((answer) => answer.statusCode).sort();
+    expect(codes).toEqual([201, 201, 201, 201, 429, 429]);
+  });
+
   it("allows a total of declared bytes, counting only uploads still arriving", async () => {
     const client = await createClient();
     const seed = (bytes: number, status: "UPLOADING" | "READY") =>
