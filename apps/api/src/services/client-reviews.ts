@@ -134,7 +134,6 @@ export async function submitPublicReview(
 ): Promise<PublicReviewPost> {
   const link = await resolveShareLink(deps, token, "APPROVAL");
   const campaign = await campaignOf(deps, link);
-  const now = deps.clock.now();
   const events = new EventBatch();
 
   const { row, review, repeated } = await deps.prisma.$transaction(async (tx) => {
@@ -149,6 +148,10 @@ export async function submitPublicReview(
     // claimed either runs wholly before this answer or sees it.
     await lockReopenableRounds(tx, postId);
     await lockPost(tx, postId);
+    // The time of the answer is taken here, once this transaction holds the locks: "the newest
+    // answer wins" must mean the one that committed last, and a time taken before a wait for the
+    // lock could put a later answer behind an earlier one.
+    const now = deps.clock.now();
     const found = await tx.post.findFirst({ where: ours, include: POST_INCLUDE });
     if (!found) throw notFound("Post");
     const version = reviewVersion(postViewOf(found));

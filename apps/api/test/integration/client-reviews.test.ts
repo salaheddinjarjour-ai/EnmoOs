@@ -15,7 +15,8 @@ import type { Deps } from "../../src/deps";
 import { closeRedis, createWorkerConnection } from "../../src/jobs/connection";
 import { publisherScheduleProcessor } from "../../src/jobs/processors/publisher-schedule";
 import { DAY_MS, MINUTE_MS } from "../../src/lib/clock";
-import { currentContentHash } from "../../src/orchestrator/approval-round";
+import { currentContentHash, lockReopenableRounds } from "../../src/orchestrator/approval-round";
+import type * as ApprovalRound from "../../src/orchestrator/approval-round";
 import { holdForClientIn } from "../../src/publishing/client-hold";
 import type * as ClientHold from "../../src/publishing/client-hold";
 import { publishTick, runPublish } from "../../src/publishing/publish-service";
@@ -47,6 +48,11 @@ import {
 vi.mock("../../src/publishing/client-hold", async (importOriginal) => {
   const actual = await importOriginal<typeof ClientHold>();
   return { ...actual, holdForClientIn: vi.fn(actual.holdForClientIn) };
+});
+// The real lock, behind a spy: one test holds one answer back before it takes the post's locks.
+vi.mock("../../src/orchestrator/approval-round", async (importOriginal) => {
+  const actual = await importOriginal<typeof ApprovalRound>();
+  return { ...actual, lockReopenableRounds: vi.fn(actual.lockReopenableRounds) };
 });
 
 let t: TestApp;
@@ -1353,6 +1359,57 @@ describe("the client-approval gate holds at every step", () => {
       orderBy: { createdAt: "desc" },
     });
     expect(audit.data).toMatchObject({ heldPosts: 2 });
+  });
+
+  it("takes an answer's time after the post's lock, so the answer that commits last is the newest", async () => {
+    const fixture = await setup({ requireClientApproval: true });
+    const post = fixture.posts[0]!;
+    const version = await currentVersion(post.id);
+    const actual = await vi.importActual<typeof ApprovalRound>(
+      "../../src/orchestrator/approval-round",
+    );
+    let atTheLock!: () => void;
+    const arrived = new Promise<void>((resolve) => {
+      atTheLock = resolve;
+    });
+    let letThrough!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      letThrough = resolve;
+    });
+    // The first answer to reach the post's locks waits there until the test lets it through.
+    vi.mocked(lockReopenableRounds).mockImplementationOnce(async (tx, postId) => {
+      atTheLock();
+      await gate;
+      return actual.lockReopenableRounds(tx, postId);
+    });
+
+    const start = Date.now();
+    t.clock.set(start);
+    const changes = publicAnswer(fixture.token, post.id, {
+      version,
+      decision: "CHANGES_REQUESTED",
+      comment: "The logo is too small.",
+      reviewerName: "Ahmad",
+    });
+    await arrived;
+    // A second answer is sent later and commits before it ...
+    t.clock.set(start + 1000);
+    const approval = await publicAnswer(fixture.token, post.id, {
+      version,
+      decision: "APPROVED",
+      reviewerName: "Ahmad",
+    });
+    expect(approval.statusCode, approval.body).toBe(200);
+    // ... so the first one, which commits last, is the client's last word.
+    t.clock.set(start + 2000);
+    letThrough();
+    const first = await changes;
+    expect(first.statusCode, first.body).toBe(200);
+
+    expect(await clientGateOf(testDb(), post.id)).toMatchObject({
+      owed: true,
+      changesRequested: true,
+    });
   });
 });
 
