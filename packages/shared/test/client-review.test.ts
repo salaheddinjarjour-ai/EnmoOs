@@ -9,19 +9,39 @@ import {
 
 /* What a client sends through a review link, and what the team sends back about it (unit A). */
 
+/** The version of the post the page showed (reviewVersion): a sha256 hex. */
+const VERSION = "a".repeat(64);
+
 describe("SubmitClientReviewRequest", () => {
   it("takes an approval with or without a comment, and trims the name but not the words", () => {
     expect(
-      SubmitClientReviewRequest.parse({ decision: "APPROVED", reviewerName: "  Ahmad " }),
-    ).toEqual({ decision: "APPROVED", reviewerName: "Ahmad" });
+      SubmitClientReviewRequest.parse({
+        decision: "APPROVED",
+        reviewerName: "  Ahmad ",
+        version: VERSION,
+      }),
+    ).toEqual({ decision: "APPROVED", reviewerName: "Ahmad", version: VERSION });
     const words = "  Lovely.\n\nCould the logo be bigger?  ";
     expect(
       SubmitClientReviewRequest.parse({
         decision: "APPROVED",
         comment: words,
         reviewerName: "Ahmad",
+        version: VERSION,
       }).comment,
     ).toBe(words);
+  });
+
+  it("needs the version of the post the client saw, so an answer never lands on one they did not", () => {
+    for (const version of [undefined, "", "x".repeat(65)]) {
+      expect(
+        SubmitClientReviewRequest.safeParse({
+          decision: "APPROVED",
+          reviewerName: "Ahmad",
+          ...(version === undefined ? {} : { version }),
+        }).success,
+      ).toBe(false);
+    }
   });
 
   it("asks what to change when changes are wanted", () => {
@@ -42,6 +62,7 @@ describe("SubmitClientReviewRequest", () => {
         decision: "CHANGES_REQUESTED",
         comment: "Use our green.",
         reviewerName: "Ahmad",
+        version: VERSION,
       }).success,
     ).toBe(true);
   });

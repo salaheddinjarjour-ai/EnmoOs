@@ -119,7 +119,7 @@ const POST_CHANGED = "This post changed while you were looking at it. Reload the
 
 /**
  * POST /public/review/:token/posts/:postId. Stores the answer about the version of the post the
- * page showed (or the current one when the page doesn't say), and audits it with the client's
+ * page showed (refused with a 409 when the post has changed since), and audits it with the client's
  * address. The same answer as the newest one on file for the post and version is not stored again:
  * it comes back as it is, with no audit row and no event. A post that isn't in this link's campaign, or isn't ready for the client, is 404 like
  * any other id that isn't theirs. An approval that completes what a client requires starts the
@@ -152,7 +152,7 @@ export async function submitPublicReview(
     const found = await tx.post.findFirst({ where: ours, include: POST_INCLUDE });
     if (!found) throw notFound("Post");
     const version = reviewVersion(postViewOf(found));
-    if (body.version !== undefined && body.version !== version) throw conflict(POST_CHANGED);
+    if (body.version !== version) throw conflict(POST_CHANGED);
 
     // The same answer again (a double click, a retry, a loop): it is already on file.
     const newest = found.clientReviews[0];

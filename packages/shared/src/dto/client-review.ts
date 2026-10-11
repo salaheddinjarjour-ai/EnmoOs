@@ -84,15 +84,16 @@ export type PublicReviewPostParams = z.infer<typeof PublicReviewPostParams>;
 
 /**
  * POST /v1/public/review/:token/posts/:postId: the comment is kept word for word. `version` is the
- * one the page showed: when the post changed since, the answer is refused (409) rather than
- * landing on a version the client never saw. Left out, the answer is about the post as it is now.
+ * one the page showed and is required: when the post changed since, the answer is refused (409)
+ * rather than landing on a version the client never saw. An answer that doesn't say which version it
+ * is about would be taken for one about whatever the post is now, and the scheduling gate trusts it.
  */
 export const SubmitClientReviewRequest = z
   .object({
     decision: ClientDecision,
     comment: VerbatimText.optional(),
     reviewerName: z.string().trim().min(1).max(REVIEWER_NAME_MAX),
-    version: z.string().min(1).max(64).optional(),
+    version: z.string().min(1).max(64),
   })
   .refine((body) => body.decision !== "CHANGES_REQUESTED" || body.comment !== undefined, {
     message: "Say what you would like changed",

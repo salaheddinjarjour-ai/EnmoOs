@@ -18,7 +18,9 @@ import { DAY_MS, MINUTE_MS } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { publishTick, runPublish } from "../../src/publishing/publish-service";
 import { schedulePost } from "../../src/publishing/schedule";
+import { reviewVersion } from "../../src/services/client-review-model";
 import { awaitingClientApproval } from "../../src/services/client-reviews";
+import { POST_INCLUDE, postViewOf } from "../../src/services/posts";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { testDb } from "../helpers/db";
 import { createAsset, createClient } from "../helpers/factories";
@@ -67,6 +69,29 @@ const publicAnswer = (token: string, postId: string, payload: object) =>
     headers: browserHeaders(),
     payload,
   });
+
+/** A version no post has: for the answers that are refused before the version matters. */
+const ANY_VERSION = "a".repeat(64);
+
+/**
+ * An answer about the version of the post the page shows now, as the shipped page sends it; a
+ * `version` in the payload wins. (The API refuses an answer that doesn't name one.)
+ */
+async function answerNow(token: string, postId: string, payload: object) {
+  return publicAnswer(token, postId, { version: await currentVersion(postId), ...payload });
+}
+
+/**
+ * The version the page shows for the post, worked out from the database: asking the page for it
+ * would count against the address's request limit, which the whole file shares.
+ */
+async function currentVersion(postId: string): Promise<string> {
+  const row = await testDb().post.findUniqueOrThrow({
+    where: { id: postId },
+    include: POST_INCLUDE,
+  });
+  return reviewVersion(postViewOf(row));
+}
 
 interface Fixture {
   client: Client;
@@ -371,6 +396,20 @@ describe("what one link can make the API do", () => {
 });
 
 describe("POST /v1/public/review/:token/posts/:postId", () => {
+  it("refuses an answer that does not say which version of the post it is about", async () => {
+    const { token, posts } = await setup();
+    const post = await postOf(token, posts[0]!.id);
+    for (const decision of ["APPROVED", "CHANGES_REQUESTED"] as const) {
+      const response = await publicAnswer(token, post.id, {
+        decision,
+        reviewerName: "Ahmad",
+        comment: "Fine.",
+      });
+      expect(response.statusCode, response.body).toBe(400);
+    }
+    expect(await testDb().clientReview.count()).toBe(0);
+  });
+
   it("answers the same answer twice with the first one: no new row, audit row or event", async () => {
     const { token, posts } = await setup();
     const post = await postOf(token, posts[0]!.id);
@@ -380,12 +419,12 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
       reviewerName: "Ahmad",
       version: post.version,
     };
-    const first = await publicAnswer(token, post.id, answer);
+    const first = await answerNow(token, post.id, answer);
     expect(first.statusCode, first.body).toBe(200);
 
     const publish = vi.spyOn(t.deps.realtime, "publish");
     t.clock.advance(1000);
-    const again = await publicAnswer(token, post.id, answer);
+    const again = await answerNow(token, post.id, answer);
     expect(again.statusCode, again.body).toBe(200);
     expect(again.json<PublicReviewPost>().answer).toEqual(first.json<PublicReviewPost>().answer);
     expect(await testDb().clientReview.count({ where: { postId: post.id } })).toBe(1);
@@ -397,15 +436,15 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
 
     // Any difference is a new answer: other words, or another decision after them.
     t.clock.advance(1000);
-    await publicAnswer(token, post.id, { ...answer, comment: "Bigger still." });
+    await answerNow(token, post.id, { ...answer, comment: "Bigger still." });
     t.clock.advance(1000);
-    await publicAnswer(token, post.id, {
+    await answerNow(token, post.id, {
       decision: "APPROVED",
       reviewerName: "Ahmad",
       version: post.version,
     });
     t.clock.advance(1000);
-    await publicAnswer(token, post.id, answer);
+    await answerNow(token, post.id, answer);
     expect(await testDb().clientReview.count({ where: { postId: post.id } })).toBe(4);
   });
 
@@ -415,7 +454,7 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
     const post = await postOf(token, posts[0]!.id);
     const words = "  Please make the logo bigger.\n\nAnd the green  more minty — thanks!  ";
 
-    const response = await publicAnswer(token, post.id, {
+    const response = await answerNow(token, post.id, {
       decision: "CHANGES_REQUESTED",
       comment: words,
       reviewerName: " Ahmad ",
@@ -473,21 +512,21 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
     const [first, second] = posts;
     const name = { reviewerName: "Ahmad" };
 
-    await publicAnswer(token, first!.id, { decision: "APPROVED", ...name });
+    await answerNow(token, first!.id, { decision: "APPROVED", ...name });
     t.clock.advance(1000);
-    await publicAnswer(token, first!.id, {
+    await answerNow(token, first!.id, {
       decision: "CHANGES_REQUESTED",
       comment: "Actually, no.",
       ...name,
     });
     t.clock.advance(1000);
-    await publicAnswer(token, second!.id, {
+    await answerNow(token, second!.id, {
       decision: "CHANGES_REQUESTED",
       comment: "Too dark.",
       ...name,
     });
     t.clock.advance(1000);
-    await publicAnswer(token, second!.id, { decision: "APPROVED", ...name });
+    await answerNow(token, second!.id, { decision: "APPROVED", ...name });
 
     const view = await viewOf(token);
     expect(view.posts.map((post) => post.answer?.decision)).toEqual([
@@ -500,7 +539,7 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
   it("shows an answer as out of date once the post changed", async () => {
     const { token, posts } = await setup();
     const post = await postOf(token, posts[0]!.id);
-    await publicAnswer(token, post.id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    await answerNow(token, post.id, { decision: "APPROVED", reviewerName: "Ahmad" });
     expect((await postOf(token, post.id)).answer?.outOfDate).toBe(false);
 
     await testDb().post.update({
@@ -518,7 +557,7 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
     const post = await postOf(token, posts[0]!.id);
     await testDb().post.update({ where: { id: post.id }, data: { copy: testCopy("Edited") } });
 
-    const stale = await publicAnswer(token, post.id, {
+    const stale = await answerNow(token, post.id, {
       decision: "APPROVED",
       reviewerName: "Ahmad",
       version: post.version,
@@ -527,7 +566,7 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
     expect(await testDb().clientReview.count()).toBe(0);
 
     const current = await postOf(token, post.id);
-    const fresh = await publicAnswer(token, post.id, {
+    const fresh = await answerNow(token, post.id, {
       decision: "APPROVED",
       reviewerName: "Ahmad",
       version: current.version,
@@ -545,7 +584,7 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
       { decision: "CHANGES_REQUESTED", reviewerName: "Ahmad" },
       { decision: "CHANGES_REQUESTED", comment: "   ", reviewerName: "Ahmad" },
     ]) {
-      const response = await publicAnswer(token, id, payload);
+      const response = await publicAnswer(token, id, { version: ANY_VERSION, ...payload });
       expect(response.statusCode, JSON.stringify(payload)).toBe(400);
     }
     expect(await testDb().clientReview.count()).toBe(0);
@@ -564,7 +603,7 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
         status: "DRAFTING",
       },
     });
-    const body = { decision: "APPROVED", reviewerName: "Ahmad" };
+    const body = { decision: "APPROVED", reviewerName: "Ahmad", version: ANY_VERSION };
     for (const id of [elsewhere.posts[0]!.id, drafting.id, "no-such-post"]) {
       const response = await publicAnswer(token, id, body);
       expect(response.statusCode, id).toBe(404);
@@ -576,7 +615,7 @@ describe("POST /v1/public/review/:token/posts/:postId", () => {
 
   it("does not accept an answer through a revoked or expired link", async () => {
     const { token, posts, linkId } = await setup();
-    const body = { decision: "APPROVED", reviewerName: "Ahmad" };
+    const body = { decision: "APPROVED", reviewerName: "Ahmad", version: ANY_VERSION };
     await testDb().shareLink.update({ where: { id: linkId }, data: { revokedAt: new Date() } });
     expect((await publicAnswer(token, posts[0]!.id, body)).statusCode).toBe(404);
     await testDb().shareLink.update({ where: { id: linkId }, data: { revokedAt: null } });
@@ -590,13 +629,13 @@ describe("the team's side", () => {
   async function answered() {
     const fixture = await setup();
     const [first, second] = fixture.posts;
-    await publicAnswer(fixture.token, first!.id, {
+    await answerNow(fixture.token, first!.id, {
       decision: "CHANGES_REQUESTED",
       comment: "The logo is too small.",
       reviewerName: "Ahmad",
     });
     t.clock.advance(1000);
-    await publicAnswer(fixture.token, second!.id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    await answerNow(fixture.token, second!.id, { decision: "APPROVED", reviewerName: "Ahmad" });
     return fixture;
   }
 
@@ -609,7 +648,7 @@ describe("the team's side", () => {
   it("lists answers newest first, filtered, with who and what they were about", async () => {
     const { client, campaignId, posts } = await answered();
     const other = await setup();
-    await publicAnswer(other.token, other.posts[0]!.id, {
+    await answerNow(other.token, other.posts[0]!.id, {
       decision: "APPROVED",
       reviewerName: "Sara",
     });
@@ -641,13 +680,13 @@ describe("the team's side", () => {
   it("marks what was superseded, and what the post has changed since", async () => {
     const { token, posts } = await setup();
     const id = posts[0]!.id;
-    await publicAnswer(token, id, {
+    await answerNow(token, id, {
       decision: "CHANGES_REQUESTED",
       comment: "Bigger logo.",
       reviewerName: "Ahmad",
     });
     t.clock.advance(1000);
-    await publicAnswer(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    await answerNow(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
 
     const [newest, oldest] = await listReviews();
     expect(newest).toMatchObject({ decision: "APPROVED", latest: true, outOfDate: false });
@@ -810,7 +849,7 @@ describe("a client that requires its own approval", () => {
     expect(manual.body).toContain("approves each post");
 
     await obliterateQueues(t.deps);
-    const answer = await publicAnswer(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    const answer = await answerNow(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
     expect(answer.statusCode, answer.body).toBe(200);
     const review = await testDb().clientReview.findFirstOrThrow({ where: { postId: id } });
     expect((await scheduleJobs()).map((job) => job.id)).toEqual([
@@ -824,7 +863,7 @@ describe("a client that requires its own approval", () => {
     const { posts, requestIds, token } = await setup({ requireClientApproval: true });
     const id = posts[0]!.id;
 
-    await publicAnswer(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    await answerNow(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
     expect(await scheduleJobs()).toEqual([]);
     expect((await postDto(id)).clientReview).toMatchObject({ waiting: false });
 
@@ -838,10 +877,10 @@ describe("a client that requires its own approval", () => {
     const id = posts[0]!.id;
     await approveInternally(requestIds[0]!);
 
-    await publicAnswer(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    await answerNow(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
     expect(await awaitingClientApproval(t.deps, id)).toBe(false);
     t.clock.advance(1000);
-    await publicAnswer(token, id, {
+    await answerNow(token, id, {
       decision: "CHANGES_REQUESTED",
       comment: "Wait, the price is wrong.",
       reviewerName: "Ahmad",
@@ -849,7 +888,7 @@ describe("a client that requires its own approval", () => {
     expect(await awaitingClientApproval(t.deps, id)).toBe(true);
 
     t.clock.advance(1000);
-    await publicAnswer(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    await answerNow(token, id, { decision: "APPROVED", reviewerName: "Ahmad" });
     expect(await awaitingClientApproval(t.deps, id)).toBe(false);
     // The copy changes after the client's approval: it no longer covers what would go out.
     await testDb().post.update({ where: { id }, data: { copy: testCopy("New price") } });
@@ -860,7 +899,7 @@ describe("a client that requires its own approval", () => {
   it("does not hold a client that does not require approval, even with answers on file", async () => {
     const { posts, requestIds, token } = await setup();
     const id = posts[0]!.id;
-    await publicAnswer(token, id, {
+    await answerNow(token, id, {
       decision: "CHANGES_REQUESTED",
       comment: "Hmm.",
       reviewerName: "Ahmad",
@@ -871,7 +910,7 @@ describe("a client that requires its own approval", () => {
 
     // And a client's approval of a post that is not waiting for it queues nothing.
     await obliterateQueues(t.deps);
-    await publicAnswer(token, posts[1]!.id, { decision: "APPROVED", reviewerName: "Ahmad" });
+    await answerNow(token, posts[1]!.id, { decision: "APPROVED", reviewerName: "Ahmad" });
     expect(await scheduleJobs()).toEqual([]);
   });
 
@@ -909,12 +948,10 @@ describe("the client-approval gate holds at every step", () => {
     decision: "APPROVED" | "CHANGES_REQUESTED",
     comment = "Wait, the price is wrong.",
   ) {
-    const { version } = await postOf(token, post.id);
     t.clock.advance(1000);
-    const response = await publicAnswer(token, post.id, {
+    const response = await answerNow(token, post.id, {
       decision,
       reviewerName: "Ahmad",
-      version,
       ...(decision === "CHANGES_REQUESTED" ? { comment } : {}),
     });
     expect(response.statusCode, response.body).toBe(200);
@@ -1150,7 +1187,7 @@ describe("a client's release that could not be queued", () => {
     // Redis is down for exactly the one call that would release the post.
     vi.spyOn(t.deps.queues, "add").mockRejectedValueOnce(new Error("redis is down"));
     t.clock.advance(1000);
-    const answer = await publicAnswer(token, id, {
+    const answer = await answerNow(token, id, {
       decision: "APPROVED",
       reviewerName: "Ahmad",
       version,
