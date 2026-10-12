@@ -1,15 +1,33 @@
 @import "tailwindcss";
 
-/* ENMO design tokens (DESIGN §G, MASTER_PLAN §04). Enmo Green is for actions only. */
+/*
+ * ENMO design tokens (DESIGN §G, MASTER_PLAN §04), dark appearance. A near-black page, slightly
+ * lighter cards, hairline borders and one green accent used sparingly: Enmo Green marks actions,
+ * live states and the numbers that matter. This block is the dark appearance; the light one
+ * overrides the values below it.
+ */
 @theme {
-  --color-void: #060606;
-  --color-panel: #0c0c0d;
-  --color-enmo: #4ade80;
+  /* The page, cards, and the surface of rows, inputs, hover states and the active nav pill. */
+  --color-void: #070a08;
+  --color-panel: #0d120f;
+  --color-raised: #131a16;
+  --color-line: rgb(226 240 231 / 0.08);
+  /* Borders that need to be seen: the active nav pill, inputs, a hovered card. */
+  --color-line-strong: rgb(226 240 231 / 0.14);
+  --color-paper: #eef4f0;
+  --color-steel: #8b958f;
+
+  /* The green ramp. */
+  --color-enmo: #3ddc84;
   /* Primary buttons on hover. */
-  --color-enmo-hover: #62e392;
-  --color-paper: #f5f5f4;
-  --color-steel: #8b8b90;
-  --color-line: rgb(245 245 244 / 0.08);
+  --color-enmo-hover: #5fe89b;
+  --color-enmo-deep: #0f3d26;
+  /* Tinted chips and badges: soft green behind green text. */
+  --color-enmo-soft: rgb(61 220 132 / 0.14);
+  /* The highlighted bar, and progress fills on the hero. */
+  --color-enmo-mint: #c8f5dc;
+  /* Text on a filled accent (primary buttons, filled counts). */
+  --color-on-enmo: #04180d;
 
   --color-ig: #c13584;
   --color-fb: #5b7ff0;
@@ -64,13 +82,13 @@
   /* Soft green halo for active agents: grows and fades, never bounces. */
   @keyframes agent-pulse {
     0% {
-      box-shadow: 0 0 0 0 rgb(74 222 128 / 0.45);
+      box-shadow: 0 0 0 0 rgb(61 220 132 / 0.45);
     }
     70% {
-      box-shadow: 0 0 0 6px rgb(74 222 128 / 0);
+      box-shadow: 0 0 0 6px rgb(61 220 132 / 0);
     }
     100% {
-      box-shadow: 0 0 0 0 rgb(74 222 128 / 0);
+      box-shadow: 0 0 0 0 rgb(61 220 132 / 0);
     }
   }
 
@@ -117,23 +135,101 @@
  */
 :root:not([data-theme="dark"]) {
   color-scheme: light;
-  --color-void: #f5f5f7;
+  --color-void: #f3f6f4;
   --color-panel: #ffffff;
-  --color-paper: #1d1d1f;
-  --color-steel: #6e6e73;
-  --color-line: rgb(0 0 0 / 0.09);
+  --color-raised: #f6f9f7;
+  --color-line: rgb(12 40 24 / 0.09);
+  --color-line-strong: rgb(12 40 24 / 0.16);
+  --color-paper: #14201a;
+  --color-steel: #647067;
   /*
-   * Darker green so light text on primary buttons, and green text on white, meet WCAG AA's 4.5:1
-   * (theme-contrast.test.ts checks every pairing). Hover goes darker still, never lighter.
+   * Deep green so white text on primary buttons, and green text on white or on its own soft tint
+   * (chips, badges), meet WCAG AA's 4.5:1 (theme-contrast.test.ts checks every pairing). Hover
+   * goes darker still, never lighter.
    */
-  --color-enmo: #177a41;
-  --color-enmo-hover: #146b39;
+  --color-enmo: #15773b;
+  --color-enmo-hover: #115f30;
+  --color-enmo-deep: #0f3d26;
+  --color-enmo-soft: rgb(21 119 59 / 0.1);
+  --color-enmo-mint: #bfe9d0;
+  --color-on-enmo: #ffffff;
+  /* Cards carry a very soft shadow on the light page and none on the dark one. */
+  --card-shadow: 0 1px 2px rgb(12 40 24 / 0.04);
 
   /* Warning and error text is tuned for a dark page; use deeper shades of the same hues here. */
   --color-red-200: oklch(44.4% 0.177 26.899);
   --color-red-300: oklch(50.5% 0.213 27.518);
   --color-amber-100: oklch(41.4% 0.112 45.904);
   --color-amber-200: oklch(47.3% 0.137 46.201);
+}
+
+/*
+ * The hero surface: one card per screen at most (Command Center's overview, the first totals on
+ * Results), a deep-to-bright green gradient with a faint square grid fading out towards the left.
+ * The same in both appearances, so its text is white and its colours are its own variables, which
+ * print turns into dark ink on white (the client's report prints as a PDF).
+ */
+@utility hero-surface {
+  --hero-ink: #ffffff;
+  /* 85% white: at least 4.5:1 even on the brightest end of the gradient. */
+  --hero-ink-muted: rgb(255 255 255 / 0.85);
+  --hero-line: rgb(255 255 255 / 0.12);
+  --hero-track: rgb(255 255 255 / 0.16);
+  --hero-fill: var(--color-enmo-mint);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--hero-ink);
+  background: linear-gradient(120deg, #0b2a1b 0%, #114a2e 55%, #1a7044 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 75%);
+  }
+
+  &:focus-visible,
+  & :focus-visible {
+    outline-color: #ffffff;
+  }
+
+  @media print {
+    --hero-ink: #111111;
+    --hero-ink-muted: #444444;
+    --hero-line: #d4d4d4;
+    --hero-track: #e5e5e5;
+    --hero-fill: #15773b;
+    background: none;
+    box-shadow: inset 0 0 0 1px #d4d4d4;
+
+    &::before {
+      display: none;
+    }
+  }
+}
+@utility hero-ink {
+  color: var(--hero-ink);
+}
+@utility hero-ink-muted {
+  color: var(--hero-ink-muted);
+}
+@utility hero-line {
+  border-color: var(--hero-line);
+}
+
+/* The card shadow: soft on the light page, none on the dark one (see --card-shadow). */
+@utility card-shadow {
+  box-shadow: var(--card-shadow, none);
 }
 
 /* Skeleton surface for anything still rendering (post previews, lists). */
@@ -173,11 +269,12 @@
   }
 
   ::selection {
-    background-color: color-mix(in srgb, var(--color-paper) 16%, transparent);
+    background-color: color-mix(in srgb, var(--color-enmo) 28%, transparent);
   }
 
+  /* Green rings: at least 3:1 against the page in both appearances (theme-contrast.test.ts). */
   :focus-visible {
-    outline: 1px solid var(--color-paper);
+    outline: 2px solid var(--color-enmo);
     outline-offset: 2px;
   }
 }
