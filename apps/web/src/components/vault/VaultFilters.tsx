@@ -2,16 +2,19 @@
 
 import { ASSET_SEARCH_MAX_LENGTH, type CampaignDto } from "@enmo/shared";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { cx } from "@/components/ui/cx";
 import { Input } from "@/components/ui/Input";
 import { Select, type SelectOption } from "@/components/ui/Select";
+import { LAB_SHELVES, type LabShelf } from "@/components/lab/lab-model";
 import { PLACE_OPTIONS, placeOf, withPlace, type VaultFilters as Filters } from "./vault-model";
 
 /*
- * Search and filters above ENMO Lab's grid. The search box is controlled here and debounced by the
- * screen, so typing stays instant while the API sees one query per pause. The client comes from the
- * Lab's client rail and the kind (or the Adapter's platform frames) from its shelves, so the
- * campaign list holds the picked client's campaigns only. "Scene or slide" narrows to the takes of
- * one script scene or carousel slide across the posts shown.
+ * ENMO Lab's toolbar, one row that wraps on a narrow screen: the shelves (everything, videos,
+ * images, the Adapter's platform frames) as pills, then search, campaign, scene or slide and "show
+ * all versions". The search box is controlled here and debounced by the screen, so typing stays
+ * instant while the API sees one query per pause. The client comes from the Lab's client column,
+ * so the campaign list holds the picked client's campaigns only. "Scene or slide" narrows to the
+ * takes of one script scene or carousel slide across the posts shown.
  */
 
 const ALL = "";
@@ -20,10 +23,14 @@ export function VaultFilters({
   filters,
   onChange,
   campaigns,
+  shelf,
+  onShelf,
 }: {
   filters: Filters;
   onChange: (next: Filters) => void;
   campaigns: readonly CampaignDto[];
+  shelf: LabShelf;
+  onShelf: (next: LabShelf) => void;
 }) {
   const campaignOptions: SelectOption[] = [
     { value: ALL, label: "All campaigns" },
@@ -33,7 +40,30 @@ export function VaultFilters({
   ];
 
   return (
-    <div role="search" aria-label="ENMO Lab" className="mb-8 flex flex-col gap-4">
+    <div role="search" aria-label="ENMO Lab" className="flex flex-wrap items-center gap-2">
+      <div
+        role="tablist"
+        aria-label="Shelves"
+        className="flex gap-1 overflow-x-auto rounded-full border border-line bg-panel p-1"
+      >
+        {LAB_SHELVES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={shelf === item.id}
+            onClick={() => onShelf(item.id)}
+            className={cx(
+              "h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-200",
+              shelf === item.id
+                ? "border-line-strong bg-raised text-paper"
+                : "border-transparent text-steel hover:text-paper",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <Input
         label="Search the Lab"
         labelHidden
@@ -42,31 +72,30 @@ export function VaultFilters({
         value={filters.q}
         maxLength={ASSET_SEARCH_MAX_LENGTH}
         onChange={(event) => onChange({ ...filters, q: event.target.value })}
-        inputClassName="h-11 text-[15px]"
+        className="min-w-52 flex-1"
       />
-      <div className="flex flex-wrap items-end gap-3">
-        <Select
-          label="Campaign"
-          options={campaignOptions}
-          value={filters.campaignId ?? ALL}
-          onChange={(event) => onChange({ ...filters, campaignId: event.target.value || null })}
-          className="w-56"
-        />
-        <Select
-          label="Scene or slide"
-          options={PLACE_OPTIONS}
-          value={placeOf(filters)}
-          onChange={(event) => onChange(withPlace(filters, event.target.value))}
-          className="w-48"
-        />
-        <Checkbox
-          label="Show all versions"
-          description="Earlier and rejected takes too"
-          checked={filters.allVersions}
-          onChange={(event) => onChange({ ...filters, allVersions: event.target.checked })}
-          className="mb-1.5 ml-auto"
-        />
-      </div>
+      <Select
+        label="Campaign"
+        labelHidden
+        options={campaignOptions}
+        value={filters.campaignId ?? ALL}
+        onChange={(event) => onChange({ ...filters, campaignId: event.target.value || null })}
+        className="w-44"
+      />
+      <Select
+        label="Scene or slide"
+        labelHidden
+        options={PLACE_OPTIONS}
+        value={placeOf(filters)}
+        onChange={(event) => onChange(withPlace(filters, event.target.value))}
+        className="w-40"
+      />
+      <Checkbox
+        label="Show all versions"
+        checked={filters.allVersions}
+        onChange={(event) => onChange({ ...filters, allVersions: event.target.checked })}
+        className="items-center px-1 text-[13px]"
+      />
     </div>
   );
 }

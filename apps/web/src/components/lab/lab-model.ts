@@ -241,3 +241,43 @@ export function namesLine(takes: readonly Named[], shown = 2): string {
   const rest = takes.length - names.length;
   return rest > 0 ? `${names.join(", ")} and ${rest} more` : names.join(" and ");
 }
+
+/* ── Tabs ───────────────────────────────────────────────────────────────────────────────────── */
+
+/** The Lab's sections: the takes, the raw footage and voice notes, and what is rendering now. */
+export type LabTab = "assets" | "footage" | "rendering";
+
+export const LAB_TABS: ReadonlyArray<{ id: LabTab; label: string }> = [
+  { id: "assets", label: "Assets" },
+  { id: "footage", label: "Footage" },
+  { id: "rendering", label: "Rendering now" },
+];
+
+/** The tab the address names (`?tab=`); anything else is Assets. */
+export function tabOf(value: string | null): LabTab {
+  return LAB_TABS.find((tab) => tab.id === value)?.id ?? "assets";
+}
+
+/** A search string ("" or "?a=b") with the tab added; Assets, the default, stays out of the address. */
+export function withTab(search: string, tab: LabTab): string {
+  if (tab === "assets") return search;
+  const params = new URLSearchParams(search);
+  params.set("tab", tab);
+  return `?${params.toString()}`;
+}
+
+/** Rendering now is only worth a tab while something renders, or while it is the open one. */
+export function visibleTabs(active: LabTab, rendering: number): typeof LAB_TABS {
+  return LAB_TABS.filter(
+    (tab) => tab.id !== "rendering" || rendering > 0 || active === "rendering",
+  );
+}
+
+/** A tile's one line: its shot, then the campaign (or client) unless one is already picked. */
+export function tileLine(
+  heading: string,
+  campaignName: string | null,
+  hideCampaign: boolean,
+): string {
+  return hideCampaign || !campaignName ? heading : `${heading} · ${campaignName}`;
+}
