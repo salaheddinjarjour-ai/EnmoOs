@@ -8,9 +8,9 @@
  */
 @theme {
   /* The page, cards, and the surface of rows, inputs, hover states and the active nav pill. */
-  --color-void: #070a08;
-  --color-panel: #0d120f;
-  --color-raised: #131a16;
+  --color-void: #0f1512;
+  --color-panel: #151d19;
+  --color-raised: #1c2620;
   --color-line: rgb(226 240 231 / 0.08);
   /* Borders that need to be seen: the active nav pill, inputs, a hovered card. */
   --color-line-strong: rgb(226 240 231 / 0.14);

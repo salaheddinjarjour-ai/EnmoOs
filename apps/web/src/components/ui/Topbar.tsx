@@ -1,33 +1,41 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import type { Capability } from "@enmo/shared";
+import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Logo, LogoMark } from "@/components/brand/Logo";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { TopNav } from "@/components/shell/TopNav";
 import { UserMenu } from "@/components/shell/UserMenu";
-import { activeNavItem } from "@/lib/nav";
+import { useNavShortcuts } from "@/components/shell/useNavShortcuts";
+import { visibleNavItems } from "@/lib/nav";
 import { SIDEBAR_ID } from "./Sidebar";
 
 /*
- * Top bar of the authenticated shell (UI revision R2): where you are on the left (the sidebar's
- * current screen, and below lg the button that opens the sidebar), the quick links in the middle,
- * then the bell and the account menu. The runtime modes it used to carry as chips (test agents,
- * dry run, …) live on Command Center's System card now, so the bar stays calm.
+ * The authenticated shell's one top bar (style refresh): the ENMO OS mark at the left, the primary
+ * pill navigation (from 768px; below that the menu button opens the drawer), then the appearance
+ * switch, the bell and the account menu at the right. It also owns the "G then a letter" keys, so
+ * they work whether the pills or the drawer are showing.
  */
 export function Topbar({
-  center,
+  capabilities,
+  counts,
   children,
   onOpenNav,
+  onCloseNav,
   navOpen = false,
 }: {
-  /** The middle of the bar (the quick links). */
-  center?: ReactNode;
+  capabilities?: readonly Capability[];
+  counts?: Readonly<Record<string, number>>;
   /** Before the account menu (the bell). */
   children?: ReactNode;
   onOpenNav?: () => void;
+  onCloseNav?: () => void;
   navOpen?: boolean;
 }) {
-  const screen = activeNavItem(usePathname());
   const menuRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(navOpen);
+  useNavShortcuts({ items: visibleNavItems(capabilities), onNavigate: onCloseNav });
 
   // Closing the drawer hands focus back to the button that opened it.
   useEffect(() => {
@@ -36,42 +44,46 @@ export function Topbar({
   }, [navOpen]);
 
   return (
-    <header className="sticky top-0 z-20 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-line bg-void/85 px-4 backdrop-blur-md sm:px-6 lg:px-10">
-      <div className="flex min-w-0 items-center gap-3">
-        {onOpenNav ? (
-          <button
-            ref={menuRef}
-            type="button"
-            onClick={onOpenNav}
-            aria-label="Open menu"
-            aria-expanded={navOpen}
-            aria-controls={SIDEBAR_ID}
-            className="-ml-1.5 flex size-9 flex-none items-center justify-center rounded-xl text-paper/70 transition-colors hover:bg-raised hover:text-paper lg:hidden"
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-void/85 px-4 backdrop-blur-md sm:px-6 xl:px-8">
+      {onOpenNav ? (
+        <button
+          ref={menuRef}
+          type="button"
+          onClick={onOpenNav}
+          aria-label="Open menu"
+          aria-expanded={navOpen}
+          aria-controls={SIDEBAR_ID}
+          className="-ml-1.5 flex size-9 flex-none items-center justify-center rounded-xl text-paper/70 transition-colors hover:bg-raised hover:text-paper md:hidden"
+        >
+          <svg
+            aria-hidden
+            viewBox="0 0 16 16"
+            className="size-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeLinecap="round"
           >
-            <svg
-              aria-hidden
-              viewBox="0 0 16 16"
-              className="size-[18px]"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinecap="round"
-            >
-              <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h7" />
-            </svg>
-          </button>
-        ) : null}
-        {screen ? (
-          <span
-            key={screen.href}
-            className="animate-fade-in truncate text-[15px] font-semibold tracking-[-0.006em] text-paper"
-          >
-            {screen.label}
+            <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h7" />
+          </svg>
+        </button>
+      ) : null}
+      <Link
+        href="/command"
+        aria-label="ENMO OS home"
+        className="mr-1 flex shrink-0 items-center text-paper xl:mr-3"
+      >
+        <span className="flex items-center gap-2.5 max-lg:hidden">
+          <Logo className="text-[17px]" />
+          <span className="rounded-md border border-line-strong bg-raised px-1.5 py-[3px] text-xs leading-none tabular-nums text-steel">
+            OS
           </span>
-        ) : null}
-      </div>
-      <div className="flex justify-center">{center}</div>
-      <div className="flex items-center justify-end gap-2">
+        </span>
+        <LogoMark className="text-[18px] lg:hidden" />
+      </Link>
+      <TopNav capabilities={capabilities} counts={counts} />
+      <div className="ml-auto flex items-center gap-1">
+        <ThemeToggle />
         {children}
         <UserMenu />
       </div>

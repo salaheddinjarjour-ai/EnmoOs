@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
-import { addChips, openClientTab, primaryNav, signIn, toast } from "./helpers";
+import { addChips, openAccountMenu, openClientTab, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 1 exit (DESIGN "Phase 1 — Foundation"): log in, create a client, see the dashboard.
@@ -76,7 +76,11 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
     "href",
     "/clients",
   );
-  await expect(primaryNav(page).getByRole("link", { name: "Admin" })).toBeVisible();
+  // Admin lives under "System" in the account menu now.
+  await expect(
+    (await openAccountMenu(page)).getByRole("menuitem", { name: "Admin" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("region", { name: "System" })).toContainText("Dry run");
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
@@ -244,7 +248,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
   browser,
 }) => {
   await signIn(page, E2E_ADMIN);
-  await primaryNav(page).getByRole("link", { name: "Admin" }).click();
+  await (await openAccountMenu(page)).getByRole("menuitem", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
   await expect(page.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
 
@@ -274,7 +278,10 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
     const nav = primaryNav(editor);
     await expect(nav.getByRole("link", { name: "Clients" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await expect(
+      (await openAccountMenu(editor)).getByRole("menuitem", { name: "Admin" }),
+    ).toHaveCount(0);
+    await editor.keyboard.press("Escape");
 
     // Editors read clients but can't create or change them, on any settings tab.
     await nav.getByRole("link", { name: "Clients" }).click();
@@ -367,7 +374,10 @@ test("a teammate revoked mid-session is sent to sign in; restored and promoted, 
     // Archiving clients, connected accounts and the team stay with admins.
     await expect(layla.getByRole("button", { name: "Archive client" })).toHaveCount(0);
     await expect(primaryNav(layla).getByRole("link", { name: "Clients" })).toBeVisible();
-    await expect(primaryNav(layla).getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await expect(
+      (await openAccountMenu(layla)).getByRole("menuitem", { name: "Admin" }),
+    ).toHaveCount(0);
+    await layla.keyboard.press("Escape");
     const laylaAccounts = await openClientTab(layla, "Accounts");
     await expect(laylaAccounts.getByRole("list", { name: "Connected accounts" })).toContainText(
       "@qahwaco",

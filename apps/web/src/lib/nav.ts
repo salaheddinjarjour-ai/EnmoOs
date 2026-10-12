@@ -105,7 +105,7 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
   );
 }
 
-/** The screen the pathname belongs to, if it is one of the sidebar's. */
+/** The screen the pathname belongs to, if it is one of the primary navigation's. */
 export function activeNavItem(pathname: string): NavItem | undefined {
   return NAV_ITEMS.find((item) => isNavItemActive(item, pathname));
 }
@@ -131,11 +131,10 @@ export function navSections(capabilities: readonly Capability[] | undefined): Na
 
 /*
  * Keyboard navigation: press G, then a screen's letter within NAV_CHORD_TIMEOUT_MS ("G then A"
- * opens Approvals); "[" folds the sidebar to its icon rail and back. Never while typing.
+ * opens Approvals). Never while typing.
  */
 export const NAV_CHORD_LEADER = "g";
 export const NAV_CHORD_TIMEOUT_MS = 1500;
-export const RAIL_TOGGLE_KEY = "[";
 
 /** The item a chord's second key opens, among the items the session can see. */
 export function navItemForShortcut(key: string, items: readonly NavItem[]): NavItem | undefined {

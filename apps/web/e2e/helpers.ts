@@ -48,6 +48,14 @@ export function primaryNav(page: Page): Locator {
   return page.getByRole("navigation", { name: "Primary" });
 }
 
+/** Opens the account menu in the top bar (it holds Integrations and Admin under "System"). */
+export async function openAccountMenu(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "Account menu" }).click();
+  const menu = page.getByRole("menu", { name: "Account menu" });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 /** A tab panel of the client settings page, after selecting its tab. */
 export async function openClientTab(page: Page, name: string): Promise<Locator> {
   await page.getByRole("tablist", { name: "Client settings" }).getByRole("tab", { name }).click();

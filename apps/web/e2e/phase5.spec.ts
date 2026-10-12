@@ -389,10 +389,10 @@ test("Command Center's System card names the visual provider, the video assemble
     }
     await expect(system).toContainText("Test mode");
 
-    // The top bar no longer carries the modes: it names the screen and holds the quick links.
+    // The top bar no longer carries the modes: it holds the primary navigation.
     const banner = page.getByRole("banner");
     await expect(banner.getByText("Dry run", { exact: true })).toHaveCount(0);
-    await expect(banner.getByRole("navigation", { name: "Quick links" })).toBeVisible();
+    await expect(banner.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
     // A phone still sees every mode on the card.
     await page.setViewportSize({ width: 390, height: 844 });
