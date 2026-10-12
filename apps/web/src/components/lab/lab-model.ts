@@ -281,3 +281,21 @@ export function tileLine(
 ): string {
   return hideCampaign || !campaignName ? heading : `${heading} · ${campaignName}`;
 }
+
+/* ── Show more ──────────────────────────────────────────────────────────────────────────────── */
+
+/** How many cards the grid adds each time: a screenful, not an endless page. */
+export const LAB_PAGE_STEP = 20;
+
+/**
+ * What "Show more" does: show another step of what is already loaded, and fetch the next page from
+ * the API only when that step would run past what is loaded.
+ */
+export function nextShown(
+  shown: number,
+  loaded: number,
+  hasNextPage: boolean,
+): { shown: number; fetch: boolean } {
+  const next = shown + LAB_PAGE_STEP;
+  return { shown: next, fetch: next > loaded && hasNextPage };
+}

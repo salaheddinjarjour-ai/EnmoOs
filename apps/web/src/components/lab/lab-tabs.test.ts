@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tabOf, tileLine, visibleTabs, withTab } from "./lab-model";
+import { nextShown, tabOf, tileLine, visibleTabs, withTab } from "./lab-model";
 
 describe("tabOf", () => {
   it("reads the tab from the address and falls back to Assets", () => {
@@ -36,5 +36,13 @@ describe("tileLine", () => {
     expect(tileLine("p2 · s4", "Launch", false)).toBe("p2 · s4 · Launch");
     expect(tileLine("p2 · s4", "Launch", true)).toBe("p2 · s4");
     expect(tileLine("p2 · s4", null, false)).toBe("p2 · s4");
+  });
+});
+
+describe("nextShown", () => {
+  it("shows another step, and fetches only when it would run past what is loaded", () => {
+    expect(nextShown(20, 48, true)).toEqual({ shown: 40, fetch: false });
+    expect(nextShown(40, 48, true)).toEqual({ shown: 60, fetch: true });
+    expect(nextShown(40, 48, false)).toEqual({ shown: 60, fetch: false });
   });
 });

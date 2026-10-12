@@ -33,7 +33,9 @@ import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { downloadClientZip, type ZipProgress } from "./download";
 import {
+  LAB_PAGE_STEP,
   namesLine,
+  nextShown,
   shelfOf,
   tabOf,
   visibleTabs,
@@ -106,6 +108,15 @@ export function LabScreen() {
   );
 
   const assets: AssetDto[] = list.data?.pages.flatMap((page) => page.items) ?? [];
+  // Only a screenful of cards at first; "Show more" adds another step (and fetches when needed).
+  const filterKey = JSON.stringify(applied);
+  const [step, setStep] = useState({ key: filterKey, shown: LAB_PAGE_STEP });
+  const shown = step.key === filterKey ? step.shown : LAB_PAGE_STEP;
+  const showMore = () => {
+    const next = nextShown(shown, assets.length, list.hasNextPage);
+    setStep({ key: filterKey, shown: next.shown });
+    if (next.fetch) void list.fetchNextPage();
+  };
   const shelf = shelfOf(filters);
   const narrowed = hasActiveFilters({ ...applied, clientId: null, kind: null, variants: false });
   const unit = applied.variants ? ["frame", "frames"] : ["take", "takes"];
@@ -218,13 +229,13 @@ export function LabScreen() {
             {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}
           </p>
           <AssetGrid
-            assets={assets}
+            assets={assets.slice(0, shown)}
             frames={applied.variants}
             hideCampaign={Boolean(applied.campaignId)}
             onOpen={openTake}
-            hasNextPage={list.hasNextPage}
+            hasNextPage={assets.length > shown || list.hasNextPage}
             fetchingNextPage={list.isFetchingNextPage}
-            onLoadMore={() => void list.fetchNextPage()}
+            onLoadMore={showMore}
           />
         </div>
       )}
