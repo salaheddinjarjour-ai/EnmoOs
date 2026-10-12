@@ -36,7 +36,7 @@ export function Topbar({
   }, [navOpen]);
 
   return (
-    <header className="sticky top-0 z-20 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-line bg-void/80 px-4 backdrop-blur-md sm:px-6 lg:px-10">
+    <header className="sticky top-0 z-20 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-line bg-void/85 px-4 backdrop-blur-md sm:px-6 lg:px-10">
       <div className="flex min-w-0 items-center gap-3">
         {onOpenNav ? (
           <button
@@ -46,7 +46,7 @@ export function Topbar({
             aria-label="Open menu"
             aria-expanded={navOpen}
             aria-controls={SIDEBAR_ID}
-            className="-ml-1.5 flex size-9 flex-none items-center justify-center rounded-lg text-paper/70 transition-colors hover:bg-paper/[0.05] hover:text-paper lg:hidden"
+            className="-ml-1.5 flex size-9 flex-none items-center justify-center rounded-xl text-paper/70 transition-colors hover:bg-raised hover:text-paper lg:hidden"
           >
             <svg
               aria-hidden
@@ -64,7 +64,7 @@ export function Topbar({
         {screen ? (
           <span
             key={screen.href}
-            className="animate-fade-in truncate text-[15px] font-medium tracking-[-0.006em] text-paper"
+            className="animate-fade-in truncate text-[15px] font-semibold tracking-[-0.006em] text-paper"
           >
             {screen.label}
           </span>

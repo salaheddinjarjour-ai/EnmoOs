@@ -63,10 +63,10 @@ export function Dialog({
       )}
     >
       {open ? (
-        <div className="flex max-h-[calc(100dvh-4rem)] flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
+        <div className="flex max-h-[calc(100dvh-4rem)] flex-col overflow-hidden rounded-2xl border border-line-strong bg-panel shadow-[0_32px_100px_-40px_rgb(7_10_8/0.7)]">
           <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
             <div className="flex flex-col gap-1">
-              <h2 id={titleId} className="font-display text-lg font-medium tracking-tight">
+              <h2 id={titleId} className="font-display text-lg font-semibold tracking-tight">
                 {title}
               </h2>
               {description ? (
@@ -80,7 +80,7 @@ export function Dialog({
               onClick={onClose}
               disabled={!dismissible}
               aria-label="Close"
-              className="-mr-2 rounded-md p-1.5 text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper disabled:opacity-40"
+              className="-mr-2 rounded-lg p-1.5 text-steel transition duration-200 hover:bg-raised hover:text-paper disabled:opacity-40"
             >
               <svg
                 aria-hidden

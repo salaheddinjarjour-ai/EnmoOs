@@ -110,7 +110,7 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
           >
             <span className="flex items-center gap-2.5 transition-[opacity,translate] duration-300 ease-enmo lg:group-data-[rail=true]/sb:-translate-x-2 lg:group-data-[rail=true]/sb:opacity-0">
               <Logo className="text-[17px]" />
-              <span className="rounded-[4px] border border-paper/15 px-1.5 py-[3px] tabular-nums text-xs leading-none text-steel">
+              <span className="rounded-md border border-line-strong bg-raised px-1.5 py-[3px] tabular-nums text-xs leading-none text-steel">
                 OS
               </span>
             </span>
@@ -132,7 +132,7 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
             <Link
               href="/brief"
               onClick={onMobileClose}
-              className="group/cta flex h-10 items-center gap-3 overflow-hidden rounded-lg border border-line bg-paper/[0.03] pr-2.5 pl-[14px] text-[14px] font-medium tracking-[-0.006em] text-paper transition-[background-color,border-color,scale] duration-200 hover:border-paper/20 hover:bg-paper/[0.06] active:scale-[0.985]"
+              className="group/cta flex h-10 items-center gap-3 overflow-hidden rounded-xl border border-line-strong bg-raised pr-2.5 pl-[14px] text-[14px] font-medium tracking-[-0.006em] text-paper transition-[background-color,border-color,scale] duration-200 hover:border-paper/25 hover:bg-paper/[0.06] active:scale-[0.985]"
             >
               <Glyph
                 d="M8 3.5v9M3.5 8h9"
@@ -151,12 +151,10 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
           className="relative min-h-0 flex-1 overflow-y-auto px-3 pb-4 lg:group-data-[rail=true]/sb:overflow-visible"
         >
           <div className="relative">
-            <Glide href={activeHref} className="rounded-lg bg-paper/[0.07]">
-              <span className="absolute top-2.5 bottom-2.5 left-0 w-[2px] rounded-full bg-paper" />
-            </Glide>
+            <Glide href={activeHref} className="rounded-xl border border-line-strong bg-raised" />
             <Glide
               href={hoverHref === activeHref ? null : hoverHref}
-              className="rounded-lg bg-paper/[0.035]"
+              className="rounded-xl bg-paper/[0.04]"
             />
 
             {sections.map((section, sectionIndex) => (
@@ -184,7 +182,7 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
               onClick={() => setRail(!rail)}
               aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}
               aria-controls={SIDEBAR_ID}
-              className="flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg pr-2 pl-[15px] text-[13px] text-paper/75 transition-colors hover:bg-paper/[0.04] hover:text-paper/90"
+              className="flex h-9 w-full items-center gap-3 overflow-hidden rounded-xl pr-2 pl-[15px] text-[13px] text-paper/75 transition-colors hover:bg-raised hover:text-paper/90"
             >
               <Glyph
                 d="M10 4 6 8l4 4"
@@ -261,7 +259,7 @@ function NavRow({
         aria-current={active ? "page" : undefined}
         onClick={onNavigate}
         className={cx(
-          "group/link relative flex h-10 items-center gap-3 overflow-hidden rounded-lg pr-2 pl-[15px] text-[14.5px] font-medium tracking-[-0.006em]",
+          "group/link relative flex h-10 items-center gap-3 overflow-hidden rounded-xl pr-2 pl-[15px] text-[14.5px] font-medium tracking-[-0.006em]",
           "transition-[color,scale] duration-200 ease-enmo active:scale-[0.985]",
           active ? "text-paper" : "text-paper/75 hover:text-paper/90",
         )}
@@ -274,7 +272,7 @@ function NavRow({
               key={badge}
               aria-hidden
               className={cx(
-                "inline-flex h-5 min-w-5 flex-none animate-badge-in items-center justify-center rounded-full bg-paper px-1.5 tabular-nums text-xs font-semibold text-void  transition-opacity duration-200",
+                "inline-flex h-5 min-w-5 flex-none animate-badge-in items-center justify-center rounded-full bg-enmo px-1.5 tabular-nums text-xs font-semibold text-on-enmo transition-opacity duration-200",
                 "lg:group-hover/link:opacity-0 lg:group-hover/link:delay-500 lg:group-data-[chord=true]/sb:opacity-0 lg:group-data-[chord=true]/sb:delay-0 lg:group-data-[rail=true]/sb:opacity-0",
               )}
             >
@@ -282,7 +280,7 @@ function NavRow({
             </span>
             <span
               aria-hidden
-              className="absolute top-[5px] left-[27px] inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-paper px-1 tabular-nums text-xs font-semibold text-void  opacity-0 ring-2 ring-panel transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-100"
+              className="absolute top-[5px] left-[27px] inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-enmo px-1 tabular-nums text-xs font-semibold text-on-enmo opacity-0 ring-2 ring-panel transition-opacity duration-300 lg:group-data-[rail=true]/sb:opacity-100"
             >
               {badge}
             </span>
@@ -404,7 +402,7 @@ function Tooltip({ keys, children }: { keys?: readonly string[]; children: React
     <span
       aria-hidden
       className={cx(
-        "pointer-events-none absolute top-1/2 left-full z-50 ml-4 hidden -translate-x-1 -translate-y-1/2 items-center gap-2 rounded-md border border-line bg-panel px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-paper opacity-0 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.95)]",
+        "pointer-events-none absolute top-1/2 left-full z-50 ml-4 hidden -translate-x-1 -translate-y-1/2 items-center gap-2 rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-paper opacity-0 shadow-[0_16px_40px_-12px_rgb(7_10_8/0.7)]",
         "transition-[opacity,translate] duration-200 ease-enmo lg:group-data-[rail=true]/sb:flex",
         "group-hover/item:translate-x-0 group-hover/item:opacity-100 group-has-[:focus-visible]/item:translate-x-0 group-has-[:focus-visible]/item:opacity-100",
       )}
@@ -422,10 +420,10 @@ function Keys({ keys }: { keys: readonly string[] }) {
         <kbd
           key={`${key}-${index}`}
           className={cx(
-            "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-paper/10 bg-void/50 px-1 text-xs leading-none font-medium text-steel transition-colors duration-200",
+            "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md border border-line-strong bg-raised px-1 text-xs leading-none font-medium text-steel transition-colors duration-200",
             index === 0 &&
               keys.length > 1 &&
-              "group-data-[chord=true]/sb:border-paper/30 group-data-[chord=true]/sb:text-paper",
+              "group-data-[chord=true]/sb:border-enmo group-data-[chord=true]/sb:text-paper",
           )}
         >
           {key}

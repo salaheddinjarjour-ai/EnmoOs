@@ -3,7 +3,7 @@ import { cx } from "./cx";
 
 /** Shimmering placeholder for anything still loading or rendering. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cx("shimmer rounded-md bg-paper/[0.03]", className)} />;
+  return <div aria-hidden className={cx("shimmer rounded-lg bg-raised", className)} />;
 }
 
 /** A few lines of text-shaped skeleton, the last one shorter. */

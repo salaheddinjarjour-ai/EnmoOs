@@ -4,7 +4,8 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
- * WAI-ARIA tabs (automatic activation): arrow keys, Home and End move between tabs, and every
+ * Pill tabs: the selected one is a raised, bordered pill. WAI-ARIA tabs (automatic activation):
+ * arrow keys, Home and End move between tabs, and every
  * panel is labelled by its tab. With `keepMounted`, inactive panels stay in the DOM (hidden) so
  * unsaved drafts survive switching tabs.
  */
@@ -77,7 +78,7 @@ export function Tabs({
         aria-label={label}
         onKeyDown={onKeyDown}
         className={cx(
-          "flex items-center gap-1 overflow-x-auto border-b border-line",
+          "flex items-center gap-1.5 overflow-x-auto border-b border-line py-2",
           listClassName,
         )}
       >
@@ -94,19 +95,14 @@ export function Tabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => select(item.id)}
               className={cx(
-                "relative flex h-11 shrink-0 items-center gap-2 px-3.5 text-sm transition-colors duration-200 ease-enmo",
-                selected ? "text-paper" : "text-steel hover:text-paper",
+                "relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors duration-200 ease-enmo",
+                selected
+                  ? "border-line-strong bg-raised text-paper"
+                  : "border-transparent text-steel hover:bg-raised hover:text-paper",
               )}
             >
               {item.label}
               {item.badge}
-              <span
-                aria-hidden
-                className={cx(
-                  "absolute inset-x-2 bottom-0 h-px bg-paper transition-opacity duration-250 ease-enmo",
-                  selected ? "opacity-100" : "opacity-0",
-                )}
-              />
             </button>
           );
         })}

@@ -31,21 +31,21 @@ export function EmptyState({
   return (
     <section
       className={cx(
-        "relative isolate flex flex-col items-center overflow-hidden rounded-2xl border border-line bg-panel/40 px-8 py-20 text-center",
+        "relative isolate flex flex-col items-center overflow-hidden rounded-2xl border border-line bg-panel/40 px-8 py-20 text-center card-shadow",
         className,
       )}
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-40 -z-10 mx-auto h-80 max-w-2xl rounded-full bg-[radial-gradient(closest-side,rgb(245_245_244/0.07),transparent)]"
+        className="pointer-events-none absolute inset-x-0 -top-40 -z-10 mx-auto h-80 max-w-2xl rounded-full bg-[radial-gradient(closest-side,var(--color-enmo-soft),transparent)]"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-12 bottom-0 -z-10 h-px bg-linear-to-r from-transparent via-paper/15 to-transparent"
+        className="pointer-events-none absolute inset-x-12 bottom-0 -z-10 h-px bg-linear-to-r from-transparent via-enmo/30 to-transparent"
       />
       {visual ? <div className="mb-10">{visual}</div> : null}
       {eyebrow ? <p className="mb-4 text-xs text-steel font-medium">{eyebrow}</p> : null}
-      <Heading className="max-w-2xl font-display text-3xl font-medium tracking-tight text-balance text-paper sm:text-4xl">
+      <Heading className="max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance text-paper sm:text-4xl">
         {title}
       </Heading>
       {description ? (

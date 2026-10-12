@@ -96,9 +96,9 @@ function ToastItem({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: n
     <div
       role={toast.tone === "error" ? "alert" : "status"}
       className={cx(
-        "pointer-events-auto flex items-start gap-3 rounded-lg border bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)] backdrop-blur",
+        "pointer-events-auto flex items-start gap-3 rounded-xl border bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-24px_rgb(7_10_8/0.7)] backdrop-blur",
         "translate-y-0 opacity-100 transition-[opacity,translate] duration-250 ease-enmo starting:translate-y-2 starting:opacity-0",
-        toast.tone === "error" ? "border-red-400/30" : "border-line",
+        toast.tone === "error" ? "border-red-400/30" : "border-line-strong",
       )}
     >
       <span

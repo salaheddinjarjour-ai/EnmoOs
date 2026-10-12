@@ -30,10 +30,10 @@ export function QuickLinks({ approvals }: { approvals: number }) {
             href={link.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-200",
+              "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors duration-200",
               active
-                ? "bg-paper/[0.08] text-paper"
-                : "text-steel hover:bg-paper/[0.05] hover:text-paper",
+                ? "border-line-strong bg-raised text-paper"
+                : "border-transparent text-steel hover:bg-raised hover:text-paper",
             )}
           >
             {link.href === "/brief" ? (
@@ -43,7 +43,7 @@ export function QuickLinks({ approvals }: { approvals: number }) {
             ) : null}
             {link.label}
             {count > 0 ? (
-              <span className="rounded-full bg-enmo/15 px-1.5 py-px text-[11px] tabular-nums text-enmo">
+              <span className="rounded-full bg-enmo-soft px-1.5 py-px text-[11px] font-semibold tabular-nums text-enmo">
                 {formatNavCount(count)}
               </span>
             ) : null}
