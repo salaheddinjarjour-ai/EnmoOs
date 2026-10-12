@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { addDays, viewerToday } from "@/components/calendar/calendar-model";
+import { LiveStatus } from "@/components/dashboard/LiveStatus";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
@@ -66,7 +67,7 @@ export function CommandCenter() {
 
   return (
     <>
-      <PageHeader hidden title="Command Center" />
+      <PageHeader hidden title="Command Center" actions={<LiveStatus />} />
       <OverviewTiles
         // A read that failed shows a dash (null), not a skeleton that never resolves.
         clients={clients.isError ? null : clients.data?.length}
