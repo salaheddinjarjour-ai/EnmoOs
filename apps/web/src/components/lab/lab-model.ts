@@ -284,8 +284,8 @@ export function tileLine(
 
 /* ── Show more ──────────────────────────────────────────────────────────────────────────────── */
 
-/** How many cards the grid adds each time: a screenful, not an endless page. */
-export const LAB_PAGE_STEP = 20;
+/** How many cards the grid adds each time: a screenful (two rows of eight), not an endless page. */
+export const LAB_PAGE_STEP = 16;
 
 /**
  * What "Show more" does: show another step of what is already loaded, and fetch the next page from

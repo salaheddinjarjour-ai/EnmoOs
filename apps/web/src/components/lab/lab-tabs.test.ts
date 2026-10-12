@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextShown, tabOf, tileLine, visibleTabs, withTab } from "./lab-model";
+import { LAB_PAGE_STEP, nextShown, tabOf, tileLine, visibleTabs, withTab } from "./lab-model";
 
 describe("tabOf", () => {
   it("reads the tab from the address and falls back to Assets", () => {
@@ -41,8 +41,11 @@ describe("tileLine", () => {
 
 describe("nextShown", () => {
   it("shows another step, and fetches only when it would run past what is loaded", () => {
-    expect(nextShown(20, 48, true)).toEqual({ shown: 40, fetch: false });
-    expect(nextShown(40, 48, true)).toEqual({ shown: 60, fetch: true });
-    expect(nextShown(40, 48, false)).toEqual({ shown: 60, fetch: false });
+    // In steps, whatever a step is: three steps are loaded.
+    const step = LAB_PAGE_STEP;
+    const loaded = step * 3;
+    expect(nextShown(step, loaded, true)).toEqual({ shown: step * 2, fetch: false });
+    expect(nextShown(loaded, loaded, true)).toEqual({ shown: step * 4, fetch: true });
+    expect(nextShown(loaded, loaded, false)).toEqual({ shown: step * 4, fetch: false });
   });
 });

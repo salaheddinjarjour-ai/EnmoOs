@@ -13,9 +13,13 @@ import { FrameGroups } from "./FrameGroups";
  */
 
 /** The first rows are above the fold: load their images right away. */
-const EAGER_TILES = 10;
+const EAGER_TILES = 16;
 
-export const GRID_CLASS = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
+/*
+ * Dense on purpose: the cells are tall (portrait takes), so eight across on a wide screen puts a
+ * page of sixteen in two rows, which fits a laptop window under the toolbar without scrolling.
+ */
+export const GRID_CLASS = "grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8";
 
 export function AssetGrid({
   assets,
