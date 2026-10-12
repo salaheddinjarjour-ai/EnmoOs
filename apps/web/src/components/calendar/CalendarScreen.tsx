@@ -1,11 +1,9 @@
 "use client";
 
-import { PLATFORM_LABEL, Platform, type CalendarItemDto, type CalendarJobItem } from "@enmo/shared";
+import { PLATFORM_LABEL, type CalendarItemDto, type CalendarJobItem } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { PostDetailDrawer } from "@/components/post/PostDetailDrawer";
-import { DryRunTag, PublishMark } from "@/components/post/PublishStatus";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -19,7 +17,9 @@ import { usePendingMoves, useReschedulePublishJob } from "@/hooks/usePublishJobs
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { definePreference } from "@/lib/preference";
+import { AgendaList } from "./AgendaList";
 import {
+  agendaDays,
   calendarQuery,
   calendarSearch,
   formatDayTimeIn,
@@ -30,19 +30,25 @@ import {
   parseMonth,
   placeItems,
   shiftMonth,
+  upNext,
   viewerTimeZone,
   viewerToday,
 } from "./calendar-model";
 import { DayDialog } from "./DayDialog";
 import { EventDialog } from "./EventDialog";
 import { MonthGrid } from "./MonthGrid";
+import { UpNextCard } from "./UpNextCard";
 
 /*
- * The Calendar (MASTER_PLAN §03): a month across all clients (or one), colour-coded by platform.
- * Each publish job sits on its client-local day at its client-local time; planned posts without a
- * job show as ghost slots. Dragging a SCHEDULED job to another day moves it at once, while the
- * Publisher's optimizer picks the best free hour there (a toast says which); a refusal puts it
- * back. The address carries the month and the client filter (`?month=2026-10&client=…`).
+ * The Calendar (MASTER_PLAN §03): a month across all clients (or one). Each publish job sits on its
+ * client-local day at its client-local time; planned posts without a job show as ghost slots.
+ * Dragging a SCHEDULED job to another day moves it at once, while the Publisher's optimizer picks
+ * the best free hour there (a toast says which); a refusal puts it back. The address carries the
+ * month and the client filter (`?month=2026-10&client=…`).
+ *
+ * Style refresh: one header row (month, previous / today / next, the filters), a month that fits
+ * the window (three chips a day, "+N more" opens the day), "Up next" in a narrow panel beside it,
+ * and below 768px an agenda grouped by day instead of the grid.
  */
 
 /** The viewer's day, rolling over at their midnight while the page stays open. */
@@ -59,6 +65,9 @@ function useViewerToday(): string {
   }, [today]);
   return today;
 }
+
+/** How many posts "Up next" lists. */
+const UP_NEXT_COUNT = 5;
 
 export function CalendarScreen() {
   const router = useRouter();
@@ -87,6 +96,12 @@ export function CalendarScreen() {
 
   const items = useMemo(() => calendar.data?.items ?? [], [calendar.data]);
   const byDay = useMemo(() => placeItems(items, moves), [items, moves]);
+  const agenda = useMemo(() => agendaDays(byDay, month), [byDay, month]);
+  // "Now" is when the month was last read, so the list moves on with each refetch.
+  const coming = useMemo(
+    () => upNext(items, calendar.dataUpdatedAt, UP_NEXT_COUNT),
+    [items, calendar.dataUpdatedAt],
+  );
   const openItem = items.find((item) => item.id === openItemId) ?? null;
 
   const show = (view: { month: string; clientId: string | null }) =>
@@ -122,8 +137,8 @@ export function CalendarScreen() {
         description="Scheduled and planned posts in each client's own time zone. Drag a scheduled post to another day to move it."
       />
 
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-1">
           <Button
             size="sm"
             variant="ghost"
@@ -134,7 +149,7 @@ export function CalendarScreen() {
           </Button>
           <h2
             aria-live="polite"
-            className="min-w-44 text-center font-display text-xl font-medium tracking-tight text-paper"
+            className="min-w-36 text-center font-display text-lg font-semibold tracking-tight text-paper"
           >
             {formatMonth(month)}
           </h2>
@@ -155,42 +170,46 @@ export function CalendarScreen() {
             Today
           </Button>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          {clientId === null ? (
-            <div
-              role="group"
-              aria-label="Show"
-              className="flex rounded-full border border-line bg-panel p-1"
-            >
-              {VIEWS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={view === option.id}
-                  onClick={() => setView(option.id)}
-                  className={cx(
-                    "h-8 rounded-full px-3 text-xs font-medium transition-colors duration-200",
-                    view === option.id
-                      ? "bg-paper text-void"
-                      : "text-steel hover:bg-paper/[0.05] hover:text-paper",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <Select
-            label="Client"
-            options={clientOptions}
-            value={clientId ?? ""}
-            onChange={(event) => show({ month, clientId: event.target.value || null })}
-            className="w-56"
-          />
-        </div>
+        {clientId === null ? (
+          <div
+            role="group"
+            aria-label="Show"
+            className="flex rounded-full border border-line bg-panel p-1"
+          >
+            {VIEWS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={view === option.id}
+                onClick={() => setView(option.id)}
+                className={cx(
+                  "h-8 rounded-full border px-3 text-xs font-medium transition-colors duration-200",
+                  view === option.id
+                    ? "border-line-strong bg-raised text-paper"
+                    : "border-transparent text-steel hover:text-paper",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <Select
+          label="Client"
+          labelHidden
+          options={clientOptions}
+          value={clientId ?? ""}
+          onChange={(event) => show({ month, clientId: event.target.value || null })}
+          className="w-48"
+        />
+        <p role="status" className="text-xs font-medium text-steel lg:ml-auto">
+          {calendar.isPending
+            ? "Loading the month…"
+            : items.length === 0
+              ? `Nothing scheduled or planned for ${formatMonth(month)}`
+              : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${ghosts} planned`}
+        </p>
       </div>
-
-      <Legend />
 
       {calendar.isError ? (
         <div className="mb-5 flex flex-col items-start gap-3">
@@ -201,31 +220,43 @@ export function CalendarScreen() {
         </div>
       ) : null}
 
-      <p role="status" className="mb-2 text-xs text-steel font-medium">
-        {calendar.isPending
-          ? "Loading the month…"
-          : items.length === 0
-            ? `Nothing scheduled or planned for ${formatMonth(month)}`
-            : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${ghosts} planned`}
-      </p>
-
-      <div
-        aria-busy={calendar.isPending || settling || undefined}
-        className={cx(
-          "transition-opacity duration-200 ease-enmo",
-          (calendar.isPending || settling) && "opacity-60",
-        )}
-      >
-        <MonthGrid
-          grid={grid}
-          byDay={byDay}
-          today={today}
-          viewerZone={viewerZone}
-          canReschedule={canReschedule}
-          onMove={move}
-          onOpen={(item: CalendarItemDto) => setOpenItemId(item.id)}
-          onShowDay={(day, dayClientId) => setOpenDay({ day, clientId: dayClientId ?? null })}
-          byClient={byClient}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div
+          aria-busy={calendar.isPending || settling || undefined}
+          className={cx(
+            "min-w-0 transition-opacity duration-200 ease-enmo",
+            (calendar.isPending || settling) && "opacity-60",
+          )}
+        >
+          <div className="max-md:hidden">
+            <MonthGrid
+              grid={grid}
+              byDay={byDay}
+              today={today}
+              viewerZone={viewerZone}
+              canReschedule={canReschedule}
+              onMove={move}
+              onOpen={(item: CalendarItemDto) => setOpenItemId(item.id)}
+              onShowDay={(day, dayClientId) => setOpenDay({ day, clientId: dayClientId ?? null })}
+              byClient={byClient}
+              showClient={clientId === null}
+            />
+          </div>
+          <div className="md:hidden">
+            <AgendaList
+              days={agenda}
+              today={today}
+              viewerZone={viewerZone}
+              showClient={clientId === null}
+              onOpen={(item) => setOpenItemId(item.id)}
+            />
+          </div>
+        </div>
+        <UpNextCard
+          items={coming}
+          month={month}
+          onOpen={(item) => setOpenItemId(item.id)}
+          className="max-md:hidden"
         />
       </div>
 
@@ -265,35 +296,4 @@ function PostDrawer({ postId, onClose }: { postId: string; onClose: () => void }
   return post.data ? (
     <PostDetailDrawer post={post.data} open onClose={onClose} showCampaignLink />
   ) : null;
-}
-
-function Legend() {
-  return (
-    <ul
-      aria-label="Legend"
-      className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-steel"
-    >
-      {Platform.options.map((platform) => (
-        <li key={platform} className="inline-flex items-center gap-1.5">
-          <span aria-hidden className={cx("h-3 w-[3px] rounded-full", PLATFORM_DOT[platform])} />
-          {PLATFORM_LABEL[platform]}
-        </li>
-      ))}
-      <li className="inline-flex items-center gap-1.5">
-        <span
-          aria-hidden
-          className="h-3 w-5 rounded-sm border border-dashed border-paper/40 opacity-60"
-        />
-        Planned, not scheduled yet
-      </li>
-      <li className="inline-flex items-center gap-1.5">
-        <PublishMark status={{ label: "LIVE", tone: "live" }} />
-        links to the live post
-      </li>
-      <li className="inline-flex items-center gap-1.5">
-        <DryRunTag />
-        dry run, nothing posted
-      </li>
-    </ul>
-  );
 }

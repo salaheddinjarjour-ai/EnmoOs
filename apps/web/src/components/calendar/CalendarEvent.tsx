@@ -63,6 +63,8 @@ export interface EventChipProps {
   lifted?: boolean;
   /** The copy that follows the pointer (DragOverlay). */
   overlay?: boolean;
+  /** Name the client on the chip; off when the month is one client's, where the title shows. */
+  showClient?: boolean;
 }
 
 export function EventChip({
@@ -73,6 +75,7 @@ export function EventChip({
   dragProps,
   lifted = false,
   overlay = false,
+  showClient = true,
 }: EventChipProps) {
   const { item, moving } = entry;
   const status = eventStatus(item);
@@ -83,7 +86,7 @@ export function EventChip({
   const draggable = Boolean(dragProps);
 
   const className = cx(
-    "group/event relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border py-1 pr-1.5 pl-2.5 text-left transition duration-200 ease-enmo",
+    "group/event relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border py-0.5 pr-1.5 pl-2.5 text-left transition duration-200 ease-enmo",
     item.kind === "ghost"
       ? "border-dashed border-paper/30 bg-transparent"
       : "border-line bg-panel hover:border-paper/20",
@@ -104,18 +107,17 @@ export function EventChip({
           item.kind === "ghost" && "opacity-70",
         )}
       />
-      <EventThumb url={item.thumbUrl} platform={item.platform} className="w-4" />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-1.5">
-          {item.kind === "job" ? (
-            <span className="tabular-nums text-xs leading-none text-paper ">
-              {time?.local ?? "…"}
-            </span>
-          ) : null}
-          {status.tone === "waiting" ? null : <PublishMark status={status} className="min-w-0" />}
-          {item.kind === "job" && item.dryRun ? <DryRunTag className="ml-auto" /> : null}
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        {item.kind === "job" ? (
+          <span className="text-[11px] leading-none tabular-nums text-paper">
+            {time?.local ?? "…"}
+          </span>
+        ) : null}
+        {status.tone === "waiting" ? null : <PublishMark status={status} className="min-w-0" />}
+        <span className="min-w-0 flex-1 truncate text-[11px] leading-tight text-steel">
+          {showClient ? item.clientName : item.title}
         </span>
-        <span className="truncate text-xs leading-tight text-steel">{item.clientName}</span>
+        {item.kind === "job" && item.dryRun ? <DryRunTag /> : null}
       </span>
     </>
   );
@@ -157,11 +159,13 @@ export function CalendarEvent({
   viewerZone,
   draggable,
   onOpen,
+  showClient = true,
 }: {
   entry: CalendarEntry;
   viewerZone: string;
   draggable: boolean;
   onOpen: () => void;
+  showClient?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: entry.item.id,
@@ -176,6 +180,7 @@ export function CalendarEvent({
       dragRef={draggable ? setNodeRef : undefined}
       dragProps={draggable ? { ...attributes, ...listeners } : undefined}
       lifted={isDragging}
+      showClient={showClient}
     />
   );
 }

@@ -390,3 +390,35 @@ export function withJob(response: CalendarResponse, job: PublishJobDto): Calenda
   };
   return { ...response, items: [...others, updated].sort(compareItems) };
 }
+
+/* ── Agenda and Up next (style refresh) ─────────────────────────────────────────────────────── */
+
+/** One day of the phone agenda: a day of the month that has something on it. */
+export interface AgendaDay {
+  day: string;
+  entries: CalendarEntry[];
+}
+
+/** The month's days that have items, in date order (days of the neighbouring months drop out). */
+export function agendaDays(
+  byDay: ReadonlyMap<string, CalendarEntry[]>,
+  month: MonthKey,
+): AgendaDay[] {
+  return [...byDay.entries()]
+    .filter(([day, entries]) => monthOf(day) === month && entries.length > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([day, entries]) => ({ day, entries }));
+}
+
+/** The next scheduled jobs that have not gone out yet, soonest first. */
+export function upNext(
+  items: readonly CalendarItemDto[],
+  nowMs: number,
+  limit: number,
+): CalendarJobItem[] {
+  return items
+    .filter(isReschedulable)
+    .filter((item) => Date.parse(item.scheduledFor) >= nowMs)
+    .sort((a, b) => Date.parse(a.scheduledFor) - Date.parse(b.scheduledFor))
+    .slice(0, limit);
+}
