@@ -40,8 +40,8 @@ const ICON_PATHS: Record<NavIconName, string> = {
   // A light bulb, and a rising line over a baseline.
   brainstorm: "M6 11.5h4M6.5 13.5h3M5 9.5A4 4 0 1 1 11 9.5c-.6.5-1 1.2-1 2H6c0-.8-.4-1.5-1-2z",
   results: "M3 13h10M3.5 10.5 6.5 7.5 9 9.5 12.5 4.5M12.5 4.5H10M12.5 4.5V7",
-  // A plug: two prongs, its body and the cable.
-  integrations: "M6 2.5V6M10 2.5V6M4.5 6h7v2a3.5 3.5 0 0 1-7 0zM8 11.5V14",
+  // Code brackets with a slash.
+  developer: "M6 4 2.5 8 6 12M10 4l3.5 4-3.5 4M8.8 3.5 7.2 12.5",
 };
 
 export function NavIcon({ name, className }: { name: NavIconName; className?: string }) {

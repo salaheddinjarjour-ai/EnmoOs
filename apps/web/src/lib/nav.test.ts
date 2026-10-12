@@ -31,21 +31,30 @@ describe("navSections", () => {
     expect(sections.at(-1)?.items.map((item) => item.href)).toEqual(["/admin/users"]);
   });
 
-  it("shows Integrations in System to those who hold integrations.read, before Admin", () => {
+  it("shows Developer in System to those who hold integrations.read, before Admin", () => {
     const managers = navSections(["integrations.read"]);
     expect(managers.at(-1)).toMatchObject({ id: "system", label: "System" });
-    expect(managers.at(-1)?.items.map((item) => item.href)).toEqual(["/integrations"]);
+    expect(managers.at(-1)?.items.map((item) => item.href)).toEqual(["/developer"]);
     const admins = navSections(["integrations.read", "users.manage"]);
-    expect(admins.at(-1)?.items.map((item) => item.href)).toEqual([
-      "/integrations",
-      "/admin/users",
-    ]);
+    expect(admins.at(-1)?.items.map((item) => item.href)).toEqual(["/developer", "/admin/users"]);
   });
 
-  it("hides Integrations without integrations.read", () => {
+  it("hides Developer without integrations.read", () => {
     expect(
       visibleNavItems(["clients.read", "users.manage"]).map((item) => item.href),
-    ).not.toContain("/integrations");
+    ).not.toContain("/developer");
+  });
+
+  it("makes Developer the last pill and keeps Admin in the account menu", () => {
+    const pills = visibleNavItems(["integrations.read", "users.manage"])
+      .filter((item) => item.placement !== "menu")
+      .map((item) => item.label);
+    expect(pills.at(-1)).toBe("Developer");
+    expect(pills).not.toContain("Admin");
+  });
+
+  it("treats the old /integrations address as Developer", () => {
+    expect(activeNavItem("/integrations")?.href).toBe("/developer");
   });
 
   it("keeps gated items hidden while capabilities load", () => {
@@ -58,7 +67,7 @@ describe("activeNavItem", () => {
     expect(activeNavItem("/brief/cm123")?.label).toBe("The Brief");
     expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
     expect(activeNavItem("/clients")?.label).toBe("Clients");
-    expect(activeNavItem("/integrations")?.label).toBe("Integrations");
+    expect(activeNavItem("/developer/anything")?.label).toBe("Developer");
     expect(activeNavItem("/lab")?.label).toBe("ENMO Lab");
     expect(activeNavItem("/vault")?.label).toBe("ENMO Lab");
   });
@@ -83,9 +92,9 @@ describe("shortcuts", () => {
     expect(navItemForShortcut("u", visible)).toBeUndefined();
     expect(navItemForShortcut("u", visibleNavItems(["users.manage"]))?.href).toBe("/admin/users");
     expect(navItemForShortcut("z", visible)).toBeUndefined();
-    expect(navItemForShortcut("i", visible)).toBeUndefined();
-    expect(navItemForShortcut("i", visibleNavItems(["integrations.read"]))?.href).toBe(
-      "/integrations",
+    expect(navItemForShortcut("d", visible)).toBeUndefined();
+    expect(navItemForShortcut("d", visibleNavItems(["integrations.read"]))?.href).toBe(
+      "/developer",
     );
   });
 });

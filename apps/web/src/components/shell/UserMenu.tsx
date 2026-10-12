@@ -43,8 +43,8 @@ export function initials(name: string): string {
 /** Account button in the top bar: who is signed in, appearance, change password, sign out. */
 export function UserMenu() {
   const { user, capabilities } = useSession();
-  // Integrations and Admin left the top bar; they stay here, for those who hold their capability.
-  const systemItems = visibleNavItems(capabilities).filter((item) => item.section === "system");
+  // Admin is not a pill in the top bar; it is here, for those who hold users.manage.
+  const systemItems = visibleNavItems(capabilities).filter((item) => item.placement === "menu");
   const logout = useLogout();
   const [open, setOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);

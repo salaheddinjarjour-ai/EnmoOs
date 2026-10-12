@@ -20,8 +20,7 @@ import { ClientDashboard } from "./ClientDashboard";
 import { ClientStatusList } from "./ClientStatusList";
 import { clientStatusRows, upcomingCounts } from "./command-model";
 import { OverviewTiles } from "./OverviewTiles";
-import { ProviderUsageCard } from "./ProviderUsageCard";
-import { SystemCard } from "./SystemCard";
+import { SystemNotice } from "./SystemNotice";
 
 /*
  * Command Center (MASTER_PLAN §03, UI revision R4–R7): the overview tiles, each client's status
@@ -84,17 +83,14 @@ export function CommandCenter() {
               : undefined
         }
       />
-      <div className="mb-10 grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <SystemNotice />
+      <div className="mb-10">
         <ClientStatusList
           rows={rows}
           loading={clients.isPending}
           canAddClient={canAddClients}
           onOpen={openClient}
         />
-        <div className="flex min-w-0 flex-col gap-4">
-          <SystemCard />
-          <ProviderUsageCard />
-        </div>
       </div>
 
       <div ref={tabsRef} className="scroll-mt-20">

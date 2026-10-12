@@ -298,9 +298,10 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     await expect(page).toHaveURL(/[?&]q=/);
     const tile = grid.getByRole("article", { name: label, exact: true });
     await expect(tile).toBeVisible();
-    await expect(tile).toContainText("v1");
-    await expect(tile).toContainText("Placeholder");
+    // A tile is the picture, one line (the shot) and a status chip; the version, the provider and
+    // the prompt are in the drawer it opens.
     await expect(tile).toContainText(staticPost.ref);
+    await expect(tile).toContainText("Ready");
     // What the grid shows is what the API finds for the same search.
     const found = await apiGet<AssetListResponse>(page, "/assets", {
       q: phrase,

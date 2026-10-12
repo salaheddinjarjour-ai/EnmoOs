@@ -11,7 +11,7 @@ import { formatNavCount, isNavItemActive, NAV_CHORD_LEADER, visibleNavItems } fr
  * Primary navigation (style refresh): pill tabs in the top bar from 768px up. From 1280px they show
  * icon and label; between 768 and 1279px only the icon (the label stays as the accessible name and
  * appears as a tooltip), except the current screen, which keeps its label. Below 768px the drawer
- * (ui/Sidebar) takes over. Integrations and Admin live in the account menu, not here. "G then a
+ * (ui/Sidebar) takes over. Admin lives in the account menu, not here. "G then a
  * letter" shortcuts (useNavShortcuts, mounted by the top bar) still open every screen.
  */
 
@@ -24,7 +24,7 @@ export function TopNav({
   counts?: Readonly<Record<string, number>>;
 }) {
   const pathname = usePathname();
-  const items = visibleNavItems(capabilities).filter((item) => item.section !== "system");
+  const items = visibleNavItems(capabilities).filter((item) => item.placement !== "menu");
   return (
     <nav aria-label="Primary" className="hidden min-w-0 items-center gap-0.5 md:flex">
       {items.map((item) => {

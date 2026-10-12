@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { IntegrationsScreen } from "@/components/integrations/IntegrationsScreen";
-
-export const metadata: Metadata = { title: "Integrations" };
+// Integrations moved into the Developer tab.
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <IntegrationsScreen />;
+  redirect("/developer?tab=integrations");
 }

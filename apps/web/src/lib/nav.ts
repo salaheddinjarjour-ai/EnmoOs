@@ -10,7 +10,7 @@ export type NavIconName =
   | "admin"
   | "brainstorm"
   | "results"
-  | "integrations";
+  | "developer";
 
 export type NavSectionId = "workspace" | "library" | "system";
 
@@ -25,6 +25,8 @@ export interface NavItem {
   requires?: Capability;
   /** Also active on these path prefixes (e.g. /admin/* for Admin). */
   matches?: readonly string[];
+  /** Where it lives: the top bar's pills by default; "menu" is the account menu only. */
+  placement?: "menu";
 }
 
 export interface NavSection {
@@ -79,14 +81,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   { href: "/results", label: "Results", icon: "results", section: "workspace", shortcut: "r" },
   { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
-  // Phase 2, unit J: where each outside service's keys and accounts have their place.
+  // Everything about the system from an IT and development point of view: its status, the outside
+  // services' keys and accounts (Phase 2, unit J), usage and the changelog.
   {
-    href: "/integrations",
-    label: "Integrations",
-    icon: "integrations",
+    href: "/developer",
+    label: "Developer",
+    icon: "developer",
     section: "system",
-    shortcut: "i",
+    shortcut: "d",
     requires: "integrations.read",
+    matches: ["/integrations"],
   },
   {
     href: "/admin/users",
@@ -96,6 +100,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "u",
     requires: "users.manage",
     matches: ["/admin"],
+    placement: "menu",
   },
 ];
 

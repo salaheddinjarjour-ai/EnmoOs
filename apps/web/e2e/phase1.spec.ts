@@ -81,6 +81,8 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
     (await openAccountMenu(page)).getByRole("menuitem", { name: "Admin" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
+  // The System card moved from the Command Center to Developer, Status.
+  await page.goto("/developer?tab=status");
   await expect(page.getByRole("region", { name: "System" })).toContainText("Dry run");
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
@@ -117,6 +119,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   );
   // A narrow window still says the run is a test.
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/developer?tab=status");
   const system = page.getByRole("region", { name: "System" });
   await expect(system).toContainText("Dry run");
   await expect(system).toContainText(

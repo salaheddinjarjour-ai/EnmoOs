@@ -364,7 +364,7 @@ test("the variant tabs preview each platform at its native ratio, and the carous
   }
 });
 
-test("Command Center's System card names the visual provider, the video assembler and TikTok's audit", async ({
+test("Developer's Status tab: the System card names the visual provider, the video assembler and TikTok's audit", async ({
   browser,
 }) => {
   const { context, page } = await openAs(browser);
@@ -375,7 +375,7 @@ test("Command Center's System card names the visual provider, the video assemble
       videoAssembly: "noop",
       tiktok: { audited: false },
     });
-    await page.goto("/command");
+    await page.goto("/developer?tab=status");
     const system = page.getByRole("region", { name: "System" });
     await expect(system).toBeVisible();
     for (const label of [

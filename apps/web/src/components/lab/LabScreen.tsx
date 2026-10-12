@@ -113,6 +113,11 @@ export function LabScreen() {
   const [step, setStep] = useState({ key: filterKey, shown: LAB_PAGE_STEP });
   const shown = step.key === filterKey ? step.shown : LAB_PAGE_STEP;
   const showMore = () => {
+    // The platform frames are grouped under their masters: they show as loaded.
+    if (applied.variants) {
+      void list.fetchNextPage();
+      return;
+    }
     const next = nextShown(shown, assets.length, list.hasNextPage);
     setStep({ key: filterKey, shown: next.shown });
     if (next.fetch) void list.fetchNextPage();
@@ -229,11 +234,11 @@ export function LabScreen() {
             {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}
           </p>
           <AssetGrid
-            assets={assets.slice(0, shown)}
+            assets={applied.variants ? assets : assets.slice(0, shown)}
             frames={applied.variants}
             hideCampaign={Boolean(applied.campaignId)}
             onOpen={openTake}
-            hasNextPage={assets.length > shown || list.hasNextPage}
+            hasNextPage={(!applied.variants && assets.length > shown) || list.hasNextPage}
             fetchingNextPage={list.isFetchingNextPage}
             onLoadMore={showMore}
           />
