@@ -19,12 +19,12 @@ export function SystemCard() {
   return (
     <section
       aria-labelledby="system-card"
-      className="flex flex-col gap-4 rounded-2xl border border-line bg-panel p-5"
+      className="card-shadow flex flex-col gap-4 rounded-2xl border border-line bg-panel p-5"
     >
       <header className="flex items-center justify-between gap-3">
         <h2
           id="system-card"
-          className="font-display text-base font-medium tracking-tight text-paper"
+          className="font-display text-[15px] font-semibold tracking-tight text-paper"
         >
           System
         </h2>
@@ -42,13 +42,13 @@ export function SystemCard() {
           the connected accounts.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {chips.map((chip) => (
-            <li key={`${chip.id}-${chip.label}`} className="flex gap-3">
+            <li key={`${chip.id}-${chip.label}`} className="flex gap-3 rounded-xl bg-raised px-3 py-2.5">
               <span
                 aria-hidden
                 className={cx(
-                  "mt-1.5 size-2 flex-none rounded-full",
+                  "mt-1.5 size-2 flex-none rounded-[3px]",
                   chip.kind === "simulated" && "bg-amber-400",
                   chip.kind === "limited" && "bg-steel/60",
                   chip.kind === "provider" && "bg-enmo",
@@ -63,7 +63,7 @@ export function SystemCard() {
         </ul>
       )}
       {summary === "Simulated" ? (
-        <p className="rounded-lg bg-amber-400/10 px-3 py-2 text-xs leading-snug text-amber-200">
+        <p className="rounded-xl bg-amber-400/10 px-3 py-2 text-xs leading-snug text-amber-200">
           Test mode: what you see here doesn&apos;t reach a real client account.
         </p>
       ) : null}
