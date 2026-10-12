@@ -87,7 +87,9 @@ describe.each([
   it.each(PAIRS)("%s on %s is at least 4.5:1", (text, background) => {
     expect(palette[text], `--color-${text}`).toBeDefined();
     expect(palette[background], `--color-${background}`).toBeDefined();
-    expect(contrast(toRgb(palette[text]!), toRgb(palette[background]!))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(toRgb(palette[text]!), toRgb(palette[background]!))).toBeGreaterThanOrEqual(
+      4.5,
+    );
   });
 
   it.each(["panel", "raised", "void"] as const)(

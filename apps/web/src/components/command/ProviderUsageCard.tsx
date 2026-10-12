@@ -43,10 +43,7 @@ export function ProviderUsageCard() {
             {usage.data.lines.map((line) => {
               const cost = costLabel(line);
               return (
-                <li
-                  key={`${line.area}-${line.provider}`}
-                  className="flex items-start gap-3"
-                >
+                <li key={`${line.area}-${line.provider}`} className="flex items-start gap-3">
                   <span
                     aria-hidden
                     className="grid size-8 flex-none place-items-center rounded-lg bg-raised text-xs font-semibold text-steel"

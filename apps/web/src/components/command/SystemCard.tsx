@@ -44,7 +44,10 @@ export function SystemCard() {
       ) : (
         <ul className="flex flex-col gap-2">
           {chips.map((chip) => (
-            <li key={`${chip.id}-${chip.label}`} className="flex gap-3 rounded-xl bg-raised px-3 py-2.5">
+            <li
+              key={`${chip.id}-${chip.label}`}
+              className="flex gap-3 rounded-xl bg-raised px-3 py-2.5"
+            >
               <span
                 aria-hidden
                 className={cx(
