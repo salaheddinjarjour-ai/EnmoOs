@@ -33,13 +33,18 @@ function context(size: number): CanvasRenderingContext2D {
   return ctx;
 }
 
+/** Whether the caption face is loaded, so canvas metrics are its own and safe to keep. */
+function faceLoaded(): boolean {
+  return document.fonts.check(FONT_PROBE, "عربي Latin");
+}
+
 /** The rendered width of a string in the caption face (canvas metrics, Arabic shaping included). */
 function measure(text: string, size: number): number {
   const key = `${size}|${text}`;
   const hit = widths.get(key);
   if (hit !== undefined) return hit;
   const w = context(size).measureText(text).width;
-  widths.set(key, w);
+  if (faceLoaded()) widths.set(key, w);
   return w;
 }
 
@@ -59,8 +64,21 @@ function inkBox(text: string, size: number): { top: number; bottom: number; base
     bottom: baseline + m.actualBoundingBoxDescent,
     baseline,
   };
-  boxes.set(key, box);
+  if (faceLoaded()) boxes.set(key, box);
   return box;
+}
+
+/**
+ * Resolves once the caption face is really loaded. `document.fonts.load` resolves at once, with no
+ * faces, when the face hasn't been added yet (loadFont adds it asynchronously); a render tab that
+ * measured then laid one card out with a fallback face's metrics and jumped on every frame it drew.
+ */
+async function captionFace(): Promise<void> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const faces = await document.fonts.load(FONT_PROBE, "عربي Latin");
+    if (faces.length > 0 && faceLoaded()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
 }
 
 /** Scales an absolute path (M, C, S, L with x,y pairs only) from a 0-1 design square to pixels. */
@@ -79,8 +97,7 @@ function useFontReady(): boolean {
   useEffect(() => {
     if (ready) return;
     const handle = delayRender("caption font");
-    void document.fonts
-      .load(FONT_PROBE)
+    void captionFace()
       .then(() => document.fonts.ready)
       .then(() => {
         widths.clear();
