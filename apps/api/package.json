@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "create-admin": "tsx --env-file-if-exists=.env src/scripts/create-admin.ts"
+    "create-admin": "tsx --env-file-if-exists=.env src/scripts/create-admin.ts",
+    "import-client": "tsx --env-file-if-exists=.env src/scripts/import-client.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.128.0",
