@@ -12,13 +12,17 @@ import { parseManifest } from "./import-client/manifest";
 /*
  * Imports one client, and the work already made for it, from a manifest file:
  *
- *   pnpm --filter @enmo/api import-client <manifest.json> [--dry-run] [--actor <admin email>]
+ *   pnpm --filter @enmo/api import-client <manifest.json> [--dry-run] [--existing] [--actor <admin email>]
  *
  * The manifest (see import-client/manifest.ts) names the client by slug, its profile, logo and skill
  * file, its campaigns with their posts (caption, date, platforms and the delivered files), and the
  * files that can't be assets (PDFs) as private uploads. Paths are relative to the manifest's folder.
  * It reads the same environment as the server (DATABASE_URL, STORAGE_DRIVER and its settings), so
  * it writes through the same Prisma client and storage driver as the API.
+ *
+ * --existing says the client is already there (a re-run, or updating ENMO): without it a taken slug is
+ * refused, and with it an unknown slug is. A re-run never overwrites what a person changed in the app
+ * (see import-client/import.ts); it lists what it left alone.
  *
  * Run it twice and nothing is duplicated: the client is found by slug, a campaign by name, a post by
  * its manifest ref, an asset or upload by its file path; changed fields are updated, new manifest
@@ -32,7 +36,7 @@ import { parseManifest } from "./import-client/manifest";
  */
 
 const USAGE =
-  "Usage: pnpm --filter @enmo/api import-client <manifest.json> [--dry-run] [--actor <email>]";
+  "Usage: pnpm --filter @enmo/api import-client <manifest.json> [--dry-run] [--existing] [--actor <email>]";
 
 class UsageError extends Error {}
 
@@ -43,6 +47,7 @@ async function main(): Promise<void> {
       args: process.argv.slice(2).filter((arg) => arg !== "--"),
       options: {
         "dry-run": { type: "boolean" },
+        existing: { type: "boolean" },
         actor: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
@@ -84,7 +89,11 @@ async function main(): Promise<void> {
         log: (line) => console.log(line),
       },
       manifest,
-      { dryRun: parsed.values["dry-run"] === true, manifestDir: path.dirname(manifestPath) },
+      {
+        dryRun: parsed.values["dry-run"] === true,
+        existing: parsed.values.existing === true,
+        manifestDir: path.dirname(manifestPath),
+      },
     );
     console.log(JSON.stringify(report, null, 2));
   } finally {

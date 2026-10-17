@@ -206,20 +206,39 @@ export function resolveManifestPath(
   return path.resolve(root, file);
 }
 
-/** Every file the manifest names, absolute, for an up-front existence check. */
-export function manifestFiles(manifest: ImportManifest, manifestDir: string): string[] {
+/** The folder every relative path of the manifest starts in, and may not leave. */
+export function manifestRoot(manifest: Pick<ImportManifest, "baseDir">, manifestDir: string) {
+  return manifest.baseDir === undefined ? manifestDir : path.resolve(manifestDir, manifest.baseDir);
+}
+
+export interface ManifestFile {
+  /** Absolute. */
+  file: string;
+  /** The logo may be an explicit absolute path outside the base folder; nothing else may. */
+  logo: boolean;
+  /** Written as an absolute path in the manifest. */
+  explicit: boolean;
+}
+
+/** Every file the manifest names, for the up-front checks (they exist, stay inside the base folder). */
+export function manifestFiles(manifest: ImportManifest, manifestDir: string): ManifestFile[] {
   const at = (file: string) => resolveManifestPath(manifestDir, manifest.baseDir, file);
-  const files: string[] = [];
-  if (manifest.client.logo) files.push(at(manifest.client.logo));
-  if (manifest.client.skill?.file) files.push(at(manifest.client.skill.file));
+  const entry = (file: string, logo = false): ManifestFile => ({
+    file: at(file),
+    logo,
+    explicit: path.isAbsolute(file),
+  });
+  const files: ManifestFile[] = [];
+  if (manifest.client.logo) files.push(entry(manifest.client.logo, true));
+  if (manifest.client.skill?.file) files.push(entry(manifest.client.skill.file));
   for (const campaign of manifest.campaigns) {
     for (const post of campaign.posts) {
       for (const media of post.media) {
-        files.push(at(media.file));
-        if (media.poster) files.push(at(media.poster));
+        files.push(entry(media.file));
+        if (media.poster) files.push(entry(media.poster));
       }
     }
   }
-  for (const upload of manifest.uploads) files.push(at(upload.file));
+  for (const upload of manifest.uploads) files.push(entry(upload.file));
   return files;
 }
