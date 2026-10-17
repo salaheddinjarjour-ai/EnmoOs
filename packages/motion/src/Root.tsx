@@ -56,6 +56,7 @@ export function Root() {
           lines: [],
           captionStyle: "karaoke",
           cards: [],
+          captionPlate: 0,
           emphasis: [],
           broll: [],
           cutaways: [],

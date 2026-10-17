@@ -81,14 +81,22 @@ function Ground({
   );
 }
 
-function Pill({ children, color }: { children: ReactNode; color: string }) {
+function Pill({
+  children,
+  color,
+  size = 44,
+}: {
+  children: ReactNode;
+  color: string;
+  size?: number;
+}) {
   return (
     <div
       dir="rtl"
       style={{
         fontFamily: AR_BLACK,
         fontWeight: 900,
-        fontSize: 44,
+        fontSize: size,
         color: "#fff",
         backgroundColor: color,
         borderRadius: 999,
@@ -170,12 +178,13 @@ function Rolls({ data, palette }: { data: SceneData; palette: Palette }) {
   const n = Math.max(1, data.items.length);
   const gap = 34;
   const width = Math.min(210, (940 - gap * (n - 1)) / n);
-  const floor = 1270;
-  const maxHeight = 660;
+  // Title below the platforms' top overlay; the floor above the caption zone at the bottom.
+  const floor = 1380;
+  const maxHeight = 640;
   const ellipse = width * 0.24;
   return (
     <AbsoluteFill>
-      <Title text={data.title} palette={palette} />
+      <Title text={data.title} palette={palette} top={330} size={56} />
       {/* The floor's soft shadow. */}
       <div
         style={{
@@ -296,7 +305,18 @@ function Rolls({ data, palette }: { data: SceneData; palette: Palette }) {
   );
 }
 
-function Title({ text, palette }: { text: string | null; palette: Palette }) {
+function Title({
+  text,
+  palette,
+  top = 190,
+  size,
+}: {
+  text: string | null;
+  palette: Palette;
+  /** Below the platforms' top overlay (about 14% of the frame) when the scene has the room. */
+  top?: number;
+  size?: number;
+}) {
   const frame = useCurrentFrame();
   if (!text) return null;
   const k = ramp(frame, 0, 10);
@@ -304,7 +324,7 @@ function Title({ text, palette }: { text: string | null; palette: Palette }) {
     <div
       style={{
         position: "absolute",
-        top: 190,
+        top,
         left: 0,
         right: 0,
         display: "flex",
@@ -313,7 +333,9 @@ function Title({ text, palette }: { text: string | null; palette: Palette }) {
         transform: `translateY(${(1 - k) * -30}px)`,
       }}
     >
-      <Pill color={palette.accent}>{text}</Pill>
+      <Pill color={palette.accent} size={size}>
+        {text}
+      </Pill>
     </div>
   );
 }

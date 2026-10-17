@@ -176,6 +176,8 @@ export const TalkingHeadProps = z.object({
    */
   captionStyle: z.enum(["karaoke", "reveal", "phrase", "cards"]).default("karaoke"),
   cards: z.array(TalkingHeadCard).default([]),
+  /** cards: how dark a soft pool of the ink colour under each card is (0 = none), for light footage. */
+  captionPlate: z.number().min(0).max(1).default(0),
   emphasis: z.array(TalkingHeadEmphasis).default([]),
   broll: z.array(TalkingHeadBroll).default([]),
   cutaways: z.array(TalkingHeadCutaway).default([]),

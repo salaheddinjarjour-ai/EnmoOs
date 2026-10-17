@@ -19,6 +19,8 @@ import { units, withKashida } from "./typing";
 const FONT_PROBE = '900 40px "ENMO Tajawal Black"';
 /** The word box's line height, in ems. Rows are trimmed back to their ink, so it only sets room. */
 const LINE = 1.6;
+/** How far a word's clip reaches past its box, so its text shadow (24 px blur) is never cut. */
+const BLEED = 48;
 
 let canvas: HTMLCanvasElement | null = null;
 const widths = new Map<string, number>();
@@ -105,12 +107,23 @@ export function KineticCaptions(props: TalkingHeadProps) {
 
 type Palette = TalkingHeadProps["palette"];
 
+/** The palette's ink colour (#RRGGBB) at an alpha. */
+function ink(palette: Palette, alpha: number): string {
+  const hex = palette.ink.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+}
+
 function Card({
   card,
   words,
   emphasis,
   palette,
-}: { card: TalkingHeadCard } & Pick<TalkingHeadProps, "words" | "emphasis" | "palette">) {
+  captionPlate,
+}: { card: TalkingHeadCard } & Pick<
+  TalkingHeadProps,
+  "words" | "emphasis" | "palette" | "captionPlate"
+>) {
   const frame = useCurrentFrame();
   // Out fast (4 frames, ending as the next card starts) so two cards never overlap long.
   const leave = ramp(frame, card.to - 4, 4);
@@ -145,6 +158,17 @@ function Card({
         filter: leave > 0.01 ? `blur(${leave * 6}px)` : undefined,
       }}
     >
+      {captionPlate > 0 ? (
+        // A soft dark pool under the words, for light or busy footage (a shirt, a white product).
+        <div
+          style={{
+            position: "absolute",
+            inset: "-70px -80px",
+            background: `radial-gradient(closest-side, ${ink(palette, captionPlate)}, ${ink(palette, captionPlate * 0.55)} 55%, rgba(0,0,0,0) 100%)`,
+            opacity: ramp(frame, plan[0]!.at - 2, 6),
+          }}
+        />
+      ) : null}
       {card.lines.map((line, li) => {
         const { at, starts, end } = plan[li]!;
         const rise = line.anim === "rise" ? ramp(frame, at, 6) : 1;
@@ -311,7 +335,11 @@ function TypeWord({
             style={{
               ...textStyle,
               ...anchor,
-              clipPath: ltr ? `inset(-40% ${slot}px -40% 0)` : `inset(-40% 0 -40% ${slot}px)`,
+              // Only the typing edge is cut; the outer edges reach past the shadow, so a finished
+              // word's shadow is never clipped into a visible box on smooth footage.
+              clipPath: ltr
+                ? `inset(-40% ${slot > 0.5 ? `${slot}px` : `-${BLEED}px`} -40% -${BLEED}px)`
+                : `inset(-40% -${BLEED}px -40% ${slot > 0.5 ? `${slot}px` : `-${BLEED}px`})`,
             }}
           >
             {shownText}
@@ -321,7 +349,9 @@ function TypeWord({
               style={{
                 ...textStyle,
                 ...anchor,
-                clipPath: ltr ? `inset(-40% 0 -40% ${before}px)` : `inset(-40% ${before}px -40% 0)`,
+                clipPath: ltr
+                  ? `inset(-40% -${BLEED}px -40% ${before}px)`
+                  : `inset(-40% ${before}px -40% -${BLEED}px)`,
                 opacity: Math.min(1, 0.35 + pop),
                 transform: `translateY(${-(1 - pop) * size * 0.2}px) scale(${1 + 0.2 * (1 - pop)})`,
                 transformOrigin: ltr ? `${before + slot / 2}px 60%` : `${slot / 2}px 60%`,
