@@ -37,7 +37,7 @@ export function Cutaway({ cutaway, palette }: { cutaway: TalkingHeadCutaway; pal
         filter: punch.blur > 0.1 ? `blur(${punch.blur}px) brightness(${punch.bright})` : undefined,
       }}
     >
-      {cutaway.image && !["stats", "cards", "chips"].includes(cutaway.kind) ? (
+      {cutaway.image && !["stats", "cards", "chips", "rolls"].includes(cutaway.kind) ? (
         <Backplate src={cutaway.image} length={length} dim={0.62} />
       ) : null}
       {cutaway.kind === "likes" ? (
@@ -50,7 +50,10 @@ export function Cutaway({ cutaway, palette }: { cutaway: TalkingHeadCutaway; pal
         <Funnel length={length} palette={palette} markAt={cutaway.markAt} />
       ) : null}
       {cutaway.kind === "method" ? <Method length={length} palette={palette} /> : null}
-      {cutaway.kind === "stats" || cutaway.kind === "cards" || cutaway.kind === "chips" ? (
+      {cutaway.kind === "stats" ||
+      cutaway.kind === "cards" ||
+      cutaway.kind === "chips" ||
+      cutaway.kind === "rolls" ? (
         <BrandScene cutaway={cutaway} palette={palette} />
       ) : null}
       {/* Shade at the bottom, under the captions. */}

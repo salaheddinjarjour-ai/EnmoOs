@@ -132,6 +132,166 @@ export function BrandScene({
       {cutaway.kind === "stats" ? <Stats data={data} palette={palette} /> : null}
       {cutaway.kind === "cards" ? <Cards data={data} palette={palette} /> : null}
       {cutaway.kind === "chips" ? <Chips data={data} palette={palette} /> : null}
+      {cutaway.kind === "rolls" ? <Rolls data={data} palette={palette} /> : null}
+    </AbsoluteFill>
+  );
+}
+
+/** How a roll of film is shaded in each colour: body gradient (left to right) and its top face. */
+function rollShade(color: string): { body: string; top: string; edge: string } {
+  if (color === "clear") {
+    return {
+      body: "linear-gradient(90deg, rgba(225,236,250,0.55) 0%, rgba(255,255,255,0.95) 22%, rgba(214,228,246,0.6) 48%, rgba(255,255,255,0.85) 70%, rgba(190,208,232,0.55) 100%)",
+      top: "rgba(238,245,255,0.9)",
+      edge: "rgba(255,255,255,0.9)",
+    };
+  }
+  if (color === "#FFFFFF" || color.toLowerCase() === "white") {
+    return {
+      body: "linear-gradient(90deg, #D9DEE7 0%, #FFFFFF 24%, #EEF1F6 52%, #FFFFFF 72%, #C9D0DC 100%)",
+      top: "#F4F6FA",
+      edge: "#FFFFFF",
+    };
+  }
+  return {
+    body: `linear-gradient(90deg, ${color} 0%, color-mix(in srgb, ${color} 70%, white) 24%, ${color} 55%, color-mix(in srgb, ${color} 82%, white) 74%, color-mix(in srgb, ${color} 75%, black) 100%)`,
+    top: `color-mix(in srgb, ${color} 85%, white)`,
+    edge: `color-mix(in srgb, ${color} 60%, white)`,
+  };
+}
+
+/**
+ * Rolls of film standing side by side, rising in turn from short to tall, each with its size tag
+ * on a dotted leader above it (as in a product post), on the client's ground.
+ */
+function Rolls({ data, palette }: { data: SceneData; palette: Palette }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const n = Math.max(1, data.items.length);
+  const gap = 34;
+  const width = Math.min(210, (940 - gap * (n - 1)) / n);
+  const floor = 1270;
+  const maxHeight = 660;
+  const ellipse = width * 0.24;
+  return (
+    <AbsoluteFill>
+      <Title text={data.title} palette={palette} />
+      {/* The floor's soft shadow. */}
+      <div
+        style={{
+          position: "absolute",
+          left: 90,
+          right: 90,
+          top: floor - 10,
+          height: 60,
+          borderRadius: "50%",
+          background: "radial-gradient(closest-side, rgba(0,0,0,0.45), rgba(0,0,0,0))",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: 0,
+          height: floor,
+          display: "flex",
+          flexDirection: "row",
+          justifyContent: "center",
+          alignItems: "flex-end",
+          gap,
+        }}
+      >
+        {data.items.map((item, i) => {
+          const s = spring({
+            frame: frame - 6 - i * 6,
+            fps,
+            config: { damping: 13, stiffness: 140 },
+          });
+          const tag = ramp(frame, 16 + i * 6, 10);
+          const height = maxHeight * Math.min(1, Math.max(0.2, item.to ?? 1));
+          const shade = rollShade(data.swatches[i] ?? "clear");
+          const core = width * 0.3;
+          return (
+            <div
+              key={i}
+              style={{
+                width,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                transform: `translateY(${(1 - s) * 260}px)`,
+                opacity: Math.min(1, s * 1.4),
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: NUM,
+                  fontWeight: 600,
+                  fontSize: 46,
+                  color: "#fff",
+                  whiteSpace: "nowrap",
+                  direction: "ltr",
+                  opacity: tag,
+                  transform: `translateY(${(1 - tag) * 16}px)`,
+                }}
+              >
+                {item.label}
+              </div>
+              <div
+                style={{
+                  height: 70,
+                  borderLeft: "4px dotted rgba(255,255,255,0.85)",
+                  marginTop: 8,
+                  marginBottom: 6,
+                  opacity: tag,
+                }}
+              />
+              <div style={{ position: "relative", width, height: height + ellipse }}>
+                {/* Body. */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: ellipse / 2,
+                    left: 0,
+                    width,
+                    height,
+                    background: shade.body,
+                    borderRadius: `0 0 ${width / 2}px ${width / 2}px / 0 0 ${ellipse / 2}px ${ellipse / 2}px`,
+                    boxShadow: "0 24px 50px rgba(0,0,0,0.35)",
+                  }}
+                />
+                {/* Top face with the cardboard core. */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width,
+                    height: ellipse,
+                    borderRadius: "50%",
+                    background: shade.top,
+                    border: `2px solid ${shade.edge}`,
+                    boxSizing: "border-box",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: core,
+                      height: core * (ellipse / width),
+                      borderRadius: "50%",
+                      background: "radial-gradient(circle, #6B4A2B 0%, #A8794B 55%, #C99A68 100%)",
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </AbsoluteFill>
   );
 }

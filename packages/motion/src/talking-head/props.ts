@@ -38,9 +38,11 @@ export const TalkingHeadCutaway = z.object({
   /**
    * ENMO's own scenes (likes, designs, funnel, method), or scenes drawn from `data` for a client
    * brand: stats (counters and colour swatches), cards (a stack of product cards, optionally with
-   * a layer cross-section), chips (a cloud of options).
+   * a layer cross-section), chips (a cloud of options), rolls (product rolls standing side by side,
+   * one per item: `label` is its size tag, `to` its height relative to the tallest, and the
+   * swatch at the same index its colour).
    */
-  kind: z.enum(["likes", "designs", "funnel", "method", "stats", "cards", "chips"]),
+  kind: z.enum(["likes", "designs", "funnel", "method", "stats", "cards", "chips", "rolls"]),
   /** staticFile() name of the still behind it (a Higgsfield render), if any. */
   image: z.string().nullable(),
   /** A cue inside the scene (frames from its start), such as the "doesn't sell" stamp. */
