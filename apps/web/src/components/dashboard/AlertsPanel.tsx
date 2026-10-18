@@ -95,7 +95,7 @@ export function AlertsPanel({
         </p>
       ) : clear ? (
         <p className="rounded-xl border border-line bg-panel/50 px-4 py-3 text-sm text-steel">
-          All clear. Nothing is waiting on a human.
+          All clear. No failures, stuck work or unusual results to act on.
         </p>
       ) : count > 0 ? (
         <ul className="flex flex-col gap-2">

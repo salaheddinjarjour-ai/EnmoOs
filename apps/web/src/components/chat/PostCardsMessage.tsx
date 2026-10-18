@@ -26,14 +26,16 @@ export function PostCardsMessage({
   const current = payload.postIds.filter((id) => owners.get(id) === messageId);
   const moved = payload.postIds.filter((id) => owners.get(id) !== messageId);
 
+  // The list's column is an explicit minmax(0, 1fr): a card is never wider than the thread on a
+  // phone (an implicit column would grow to the card's intrinsic width and scroll sideways).
   return (
     <div className="flex flex-col gap-3">
       {current.length > 0 ? (
-        <ul aria-label="Posts for approval" className="grid gap-3 xl:grid-cols-2">
+        <ul aria-label="Posts for approval" className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {current.map((postId) => {
             const post = posts?.get(postId);
             return (
-              <li key={postId}>
+              <li key={postId} className="min-w-0">
                 {post ? <PostCard post={post} /> : <Skeleton className="h-72 w-full rounded-xl" />}
               </li>
             );
