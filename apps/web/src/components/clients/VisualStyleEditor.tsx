@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ChipInput } from "@/components/ui/ChipInput";
 import { cx } from "@/components/ui/cx";
+import { FieldError } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
@@ -12,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
 import { EditorForm, EditorSection, SaveBar } from "./EditorFrame";
+import { hexTypingError, parseHex } from "./visual-style-model";
 
 /*
  * Visual style tab: the VisualStyleTokens the Visual Director keeps consistent across shots.
@@ -235,8 +237,6 @@ export function VisualStyleEditor({
   );
 }
 
-const HEX = /^#?([0-9a-f]{6})$/i;
-
 function ColourSwatch({
   label,
   value,
@@ -249,8 +249,10 @@ function ColourSwatch({
   disabled: boolean;
 }) {
   const id = useId();
-  // Text being typed that isn't a full colour yet; the swatch keeps the last valid value.
+  // Text being typed that isn't a full colour yet; the swatch keeps the last valid value, and the
+  // box says what it is waiting for until the text is one.
   const [typing, setTyping] = useState<string | null>(null);
+  const typingError = typing === null ? null : hexTypingError(typing);
 
   return (
     <div className="flex flex-col gap-2">
@@ -277,22 +279,25 @@ function ColourSwatch({
       <span className="text-xs text-paper">{label}</span>
       <input
         aria-label={`${label} hex`}
+        aria-invalid={typingError ? true : undefined}
+        aria-describedby={typingError ? `${id}-error` : undefined}
         value={typing ?? value}
         readOnly={disabled}
         maxLength={7}
         spellCheck={false}
         onChange={(event) => {
-          const digits = HEX.exec(event.target.value.trim())?.[1];
-          if (digits) {
-            onChange(`#${digits.toUpperCase()}`);
+          const colour = parseHex(event.target.value);
+          if (colour) {
+            onChange(colour);
             setTyping(null);
           } else {
             setTyping(event.target.value);
           }
         }}
         onBlur={() => setTyping(null)}
-        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-none font-medium"
+        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-none font-medium aria-[invalid=true]:border-red-400/50"
       />
+      {typingError ? <FieldError id={`${id}-error`}>{typingError}</FieldError> : null}
     </div>
   );
 }
