@@ -444,6 +444,22 @@ describe("import-client", () => {
 
   /* ── M1: campaigns ── */
 
+  it("gives an imported campaign its chat thread, and adds one to a campaign imported without it", async () => {
+    await first();
+    const campaign = await testDb().campaign.findFirstOrThrow();
+    expect(await testDb().chatThread.count({ where: { campaignId: campaign.id } })).toBe(1);
+
+    // The first version of the script wrote campaigns without a thread, which the API needs to
+    // list the campaign at all.
+    await testDb().chatThread.deleteMany({ where: { campaignId: campaign.id } });
+    const repaired = await importClient(ctx, manifest(), opts());
+    expect(repaired.campaigns).toMatchObject({ created: 0, updated: 1 });
+    expect(await testDb().chatThread.count({ where: { campaignId: campaign.id } })).toBe(1);
+
+    const again = await importClient(ctx, manifest(), opts());
+    expect(again.campaigns).toMatchObject({ created: 0, updated: 0, unchanged: 1 });
+  });
+
   it("refuses to adopt a campaign the import didn't create", async () => {
     await first();
     const client = await testDb().client.findUniqueOrThrow({ where: { slug: "import-demo" } });
