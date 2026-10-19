@@ -54,6 +54,9 @@ describe("proxyFromNode", () => {
     const sent = calls[0]!.init.headers as Headers;
     expect(sent.get("x-enmo-client-ip")).toBe("198.51.100.4");
     expect(sent.get("x-enmo-edge-auth")).toBe(SECRET);
+    // Hostinger routes on X-Forwarded-Host: the app's host would send the request back to the app.
+    expect(sent.get("x-forwarded-host")).toBeNull();
+    expect(sent.get("x-forwarded-proto")).toBe("https");
     expect(response.headers.get("content-encoding")).toBeNull();
     expect(response.headers.get("content-length")).toBeNull();
     expect(response.headers.getSetCookie()).toEqual(["enmo_session=abc; Path=/; HttpOnly"]);

@@ -29,12 +29,28 @@ export function forwardedVisitor(request: Request): string | null {
   return hops?.at(-1) ?? null;
 }
 
+/**
+ * Hostinger's front proxy picks the site by X-Forwarded-Host, so a request carrying the web app's
+ * host is routed back to the web app's vhost and answered with a bare 404. The API never reads the
+ * header, so it is left off on this path.
+ */
+const fetchWithoutForwardedHost: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.delete("x-forwarded-host");
+  return fetch(input, { ...init, headers });
+};
+
 export async function proxyFromNode(request: Request): Promise<Response> {
   const env = {
     API_ORIGIN: process.env.API_ORIGIN,
     EDGE_PROXY_SECRET: process.env.EDGE_PROXY_SECRET,
   };
-  const upstream = await proxyToApi(request, env, fetch, forwardedVisitor(request));
+  const upstream = await proxyToApi(
+    request,
+    env,
+    fetchWithoutForwardedHost,
+    forwardedVisitor(request),
+  );
   const headers = new Headers(upstream.headers);
   for (const name of DROPPED_RESPONSE_HEADERS) headers.delete(name);
   return new Response(upstream.body, {
