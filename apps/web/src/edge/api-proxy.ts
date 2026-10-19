@@ -62,8 +62,16 @@ function errorResponse(status: number, code: "UNAVAILABLE", message: string): Re
   );
 }
 
-/** The headers sent upstream: the browser's own, minus hop and spoofable ones, plus ours. */
-export function upstreamHeaders(request: Request, env: ProxyEnv): Headers {
+/**
+ * The headers sent upstream: the browser's own, minus hop and spoofable ones, plus ours. `visitor`
+ * is the client address the host in front of this proxy reports: Cloudflare's CF-Connecting-IP on
+ * the Worker (the default), or what the Node server read from its own reverse proxy (Hostinger).
+ */
+export function upstreamHeaders(
+  request: Request,
+  env: ProxyEnv,
+  visitor: string | null | undefined = request.headers.get("cf-connecting-ip"),
+): Headers {
   const headers = new Headers();
   request.headers.forEach((value, name) => {
     const lower = name.toLowerCase();
@@ -74,11 +82,10 @@ export function upstreamHeaders(request: Request, env: ProxyEnv): Headers {
   const url = new URL(request.url);
   headers.set("x-forwarded-host", url.host);
   headers.set("x-forwarded-proto", url.protocol.replace(":", ""));
-  // Cloudflare's edge writes CF-Connecting-IP on the request that reached this Worker.
-  const visitor = request.headers.get("cf-connecting-ip")?.trim();
+  const client = visitor?.trim();
   const secret = env.EDGE_PROXY_SECRET?.trim();
-  if (visitor && secret) {
-    headers.set("x-enmo-client-ip", visitor);
+  if (client && secret) {
+    headers.set("x-enmo-client-ip", client);
     headers.set("x-enmo-edge-auth", secret);
   }
   return headers;
@@ -92,13 +99,14 @@ export async function proxyToApi(
   request: Request,
   env: ProxyEnv,
   fetchImpl: typeof fetch = fetch,
+  visitor?: string | null,
 ): Promise<Response> {
   const origin = apiOrigin(env);
   if (!origin) {
     return errorResponse(
       503,
       "UNAVAILABLE",
-      "The web app has no API to talk to yet: set API_ORIGIN on the Cloudflare Worker.",
+      "The web app has no API to talk to yet: set API_ORIGIN.",
     );
   }
   const incoming = new URL(request.url);
@@ -108,7 +116,10 @@ export async function proxyToApi(
   try {
     upstream = await fetchImpl(target.toString(), {
       method: request.method,
-      headers: upstreamHeaders(request, env),
+      headers:
+        visitor === undefined
+          ? upstreamHeaders(request, env)
+          : upstreamHeaders(request, env, visitor),
       // API bodies are small JSON documents; buffering keeps Content-Length exact.
       body: hasBody ? await request.arrayBuffer() : undefined,
       redirect: "manual",

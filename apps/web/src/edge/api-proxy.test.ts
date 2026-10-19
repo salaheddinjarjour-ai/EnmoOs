@@ -79,6 +79,27 @@ describe("upstreamHeaders", () => {
   });
 });
 
+describe("upstreamHeaders on a Node host", () => {
+  it("vouches for the visitor the caller names instead of CF-Connecting-IP", () => {
+    const request = new Request(`${APP}/v1/auth/me`, {
+      headers: { "cf-connecting-ip": "6.6.6.6", "x-forwarded-for": "6.6.6.6, 198.51.100.4" },
+    });
+    const headers = upstreamHeaders(request, ENV, "198.51.100.4");
+    expect(headers.get("x-enmo-client-ip")).toBe("198.51.100.4");
+    expect(headers.get("x-enmo-edge-auth")).toBe(ENV.EDGE_PROXY_SECRET);
+    expect(headers.get("x-forwarded-for")).toBeNull();
+  });
+
+  it("vouches for nobody when the caller knows no visitor", () => {
+    const request = new Request(`${APP}/v1/auth/me`, {
+      headers: { "cf-connecting-ip": "6.6.6.6" },
+    });
+    const headers = upstreamHeaders(request, ENV, null);
+    expect(headers.get("x-enmo-client-ip")).toBeNull();
+    expect(headers.get("x-enmo-edge-auth")).toBeNull();
+  });
+});
+
 describe("proxyToApi", () => {
   it("forwards method, path, query and body to API_ORIGIN without following redirects", async () => {
     const { calls, fetchImpl } = capture(new Response(null, { status: 204 }));
