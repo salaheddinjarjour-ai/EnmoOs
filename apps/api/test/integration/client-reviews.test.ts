@@ -886,6 +886,91 @@ describe("the team's side", () => {
       expect((await handle(request!.id, { action: "SET_ASIDE" }, "editor")).statusCode).toBe(200);
     });
 
+    it("holds a scheduled post the client objected to, then sends the words on (no approval switch)", async () => {
+      const fixture = await setup();
+      const [first] = fixture.posts;
+      const postId = first!.id;
+      expect((await approveInternally(fixture.requestIds[0]!)).statusCode).toBe(200);
+      await testDb().approvalRequest.updateMany({
+        where: { postId },
+        data: { contentHash: await currentContentHash(testDb(), postId) },
+      });
+      expect(await schedulePost(t.deps, { postId, round: 1 })).toMatchObject({
+        status: "done",
+        scheduled: 2,
+      });
+      const statusOf = async () =>
+        (await testDb().post.findUniqueOrThrow({ where: { id: postId } })).status;
+      const jobStatuses = async () =>
+        (await testDb().publishJob.findMany({ where: { variant: { postId } } })).map(
+          (job) => job.status,
+        );
+      expect(await statusOf()).toBe("SCHEDULED");
+
+      // The client doesn't gate publishing, so their objection holds nothing by itself.
+      t.clock.advance(1000);
+      const answer = await answerNow(fixture.token, postId, {
+        decision: "CHANGES_REQUESTED",
+        comment: "Please show the price on the second slide.",
+        reviewerName: "Ahmad",
+      });
+      expect(answer.statusCode, answer.body).toBe(200);
+      expect(await statusOf()).toBe("SCHEDULED");
+      const [request] = await listReviews("?unhandled=true");
+
+      // Someone who can't decide the first step can't send it on; nothing moves.
+      const refused = await handle(request!.id, { action: "REQUEST_CHANGES" }, "editor");
+      expect(refused.statusCode, refused.body).toBe(403);
+      expect(await statusOf()).toBe("SCHEDULED");
+      expect(await jobStatuses()).toEqual(["SCHEDULED", "SCHEDULED"]);
+
+      // An approver sends it on: the post comes off the schedule, its approval opens again and
+      // the words go to the agents as the client's, through the new round.
+      const response = await handle(request!.id, { action: "REQUEST_CHANGES", target: "COPY" });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json<ClientReviewDto>().handledBy?.id).toBe(team.manager.id);
+      expect(await statusOf()).toBe("CHANGES_REQUESTED");
+      expect(await jobStatuses()).toEqual(["CANCELLED", "CANCELLED"]);
+      const rounds = await testDb().approvalRequest.findMany({
+        where: { postId },
+        orderBy: { round: "asc" },
+        include: { decisions: true },
+      });
+      expect(rounds.map((round) => [round.round, round.status])).toEqual([
+        [1, "CANCELLED"],
+        [2, "CHANGES_REQUESTED"],
+      ]);
+      expect(rounds[1]!.decisions).toMatchObject([
+        {
+          userId: team.manager.id,
+          decision: "REQUEST_CHANGES",
+          feedback: "Please show the price on the second slide.",
+          target: "COPY",
+        },
+      ]);
+      const carried = (await testDb().agentTask.findMany({ where: { postId } }))
+        .map((task) => task.feedback)
+        .filter((feedback) => feedback !== null);
+      expect(carried.length).toBeGreaterThan(0);
+      for (const feedback of carried) {
+        expect(feedback).toMatchObject({
+          verbatim: "Please show the price on the second slide.",
+          source: "CLIENT",
+        });
+      }
+
+      // The team hears why: in the thread and as an alert.
+      const held =
+        "p1 was taken off the schedule: the client asked for changes, and the team sent their note on to the agents.";
+      const notes = await testDb().chatMessage.findMany({ where: { agent: "PUBLISHER" } });
+      expect(notes.map((note) => note.content)).toContainEqual(held);
+      const alerts = (await testDb().realtimeEvent.findMany({ where: { type: "alert" } }))
+        .map((row) => row.payload as { entityId: string | null; message: string })
+        .filter((alert) => alert.entityId === postId);
+      expect(alerts.map((alert) => alert.message)).toContainEqual(held);
+      expect(await listReviews("?unhandled=true")).toEqual([]);
+    });
+
     it("only handles change requests, and knows what it does not know", async () => {
       await answered();
       const approval = (await listReviews()).find((review) => review.decision === "APPROVED")!;
@@ -1282,15 +1367,24 @@ describe("the client-approval gate holds at every step", () => {
     expect(await schedulePost(t.deps, { postId: post.id, round: 1 })).toEqual({ status: "stale" });
   });
 
-  it("leaves an approved, unscheduled post alone when its client does not require approval", async () => {
+  it("leaves an approved, unscheduled post alone when its client does not require approval, until the team sends the words on", async () => {
     const fixture = await setup();
     const post = fixture.posts[0]!;
     expect((await approveInternally(fixture.requestIds[0]!)).statusCode).toBe(200);
 
+    // The answer alone holds nothing: this client doesn't gate the post.
     await clientAnswers(fixture.token, post, "CHANGES_REQUESTED", "Hmm.");
     expect(await statusOf(post.id)).toBe("APPROVED");
     expect(await testDb().approvalRequest.count({ where: { postId: post.id } })).toBe(1);
-    expect((await sendOn()).statusCode).toBe(409);
+    // The team's send-on needs a round to send the words to, so it opens the approval again
+    // rather than dead-ending; the team hears why.
+    const sent = await sendOn();
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await statusOf(post.id)).toBe("CHANGES_REQUESTED");
+    expect(await testDb().approvalRequest.count({ where: { postId: post.id } })).toBe(2);
+    expect((await alertsAbout(post.id)).map((alert) => alert.message)).toContainEqual(
+      "p1 went back to the agents: the client asked for changes, and the team sent their note on.",
+    );
   });
 
   it("leaves a scheduled post alone when its client does not require approval", async () => {

@@ -1,6 +1,9 @@
 import type { Prisma } from "@enmo/db";
 import {
+  ApprovalChain,
   AUDIT_ACTIONS,
+  canDecideStep,
+  CLIP_POST_CHANGES_NOTE,
   type ClientReviewDto,
   type ClientReviewListQuery,
   type HandleClientReviewRequest,
@@ -10,10 +13,12 @@ import {
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueuePublisherSchedule } from "../jobs/queues";
-import { conflict, notFound } from "../lib/errors";
+import { conflict, forbidden, notFound } from "../lib/errors";
+import { parseStored } from "../lib/stored";
 import { isoDate } from "../orchestrator/context";
 import { lockReopenableRounds } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
+import { plannedGraphOf } from "../orchestrator/feedback";
 import { lockPost } from "../orchestrator/locks";
 import { refNumber } from "../orchestrator/progress";
 import { holdForClientIn } from "../publishing/client-hold";
@@ -423,12 +428,72 @@ async function getClientReview(deps: Pick<Deps, "prisma">, id: string): Promise<
   return dto!;
 }
 
+const NO_ROUND_TO_SEND_TO =
+  "This post has no approval round open to send the changes to. Edit it yourself, or set the request aside.";
+
+/** Post statuses in which a client's change request can still pull the post back. */
+const HOLDABLE_STATUSES: ReadonlySet<string> = new Set(["APPROVED", "SCHEDULED"]);
+
+/**
+ * The round to send a client's words to, for a post that stands approved (scheduled or not) with
+ * no round open: the case of a client without the approval switch, whose request held nothing
+ * when it came in. The post is held now, as holdForClientIn holds one for a client with the
+ * switch: its waiting jobs come off the schedule, its approval opens again and the team hears
+ * why in the thread and the bell. Checked first, so the hold never lands without the words
+ * following it: the sender must be an approver of the chain's first step (else `decide` would
+ * refuse them), and the post must have agents to send the words to. Null when the post isn't in
+ * a state a hold can pull back.
+ */
+async function reopenForSendOn(
+  deps: Deps,
+  user: ServiceUser,
+  postId: string,
+): Promise<{ id: string } | null> {
+  const post = await deps.prisma.post.findUnique({
+    where: { id: postId },
+    select: { status: true, clientId: true, client: { select: { approvalChain: true } } },
+  });
+  if (!post || !HOLDABLE_STATUSES.has(post.status)) return null;
+  const chain = parseStored(
+    ApprovalChain,
+    post.client.approvalChain,
+    `Client ${post.clientId}.approvalChain`,
+  );
+  if (!canDecideStep(user, chain, 0)) {
+    throw forbidden(
+      "You're not an approver for the first step of this client's chain, so you can't send the client's words on; set the request aside, or ask an approver to send it",
+    );
+  }
+  if ((await plannedGraphOf(deps.prisma, postId)) === null) throw conflict(CLIP_POST_CHANGES_NOTE);
+
+  const events = new EventBatch();
+  const round = await deps.prisma.$transaction(async (tx) => {
+    await lockReopenableRounds(tx, postId);
+    await lockPost(tx, postId);
+    const current = await tx.post.findUniqueOrThrow({
+      where: { id: postId },
+      select: { status: true },
+    });
+    if (!HOLDABLE_STATUSES.has(current.status)) return null;
+    const held = await holdForClientIn(tx, events, postId, deps.clock.now(), "sendOn");
+    if (!held.reopened) return null;
+    return tx.approvalRequest.findFirst({
+      where: { postId, status: "PENDING" },
+      orderBy: { round: "desc" },
+      select: { id: true },
+    });
+  });
+  await events.publish(deps);
+  return round;
+}
+
 /**
  * POST /client-reviews/:id/handle. A change request is dealt with once: SET_ASIDE closes it,
  * REQUEST_CHANGES first sends the client's words, as the handling teammate's own decision, to the
  * post's open approval round (so the chain's rules apply to them: 403 when they aren't an
- * approver, 409 when no round is open), then closes it. Anything else the client said needs no
- * handling.
+ * approver, 409 when no round is open), then closes it. A post that stands approved with no
+ * round open is held first (reopenForSendOn), so a client's objection never dead-ends while the
+ * post waits to go out. Anything else the client said needs no handling.
  */
 export async function handleClientReview(
   deps: Deps,
@@ -465,16 +530,13 @@ export async function handleClientReview(
         "The post has changed since the client wrote this, so their comment was about an earlier version and was not sent on. Set it aside, or ask the client again.",
       );
     }
-    const round = await deps.prisma.approvalRequest.findFirst({
-      where: { postId: review.postId, status: "PENDING" },
-      orderBy: { round: "desc" },
-      select: { id: true },
-    });
-    if (!round) {
-      throw conflict(
-        "This post has no approval round open to send the changes to. Edit it yourself, or set the request aside.",
-      );
-    }
+    const round =
+      (await deps.prisma.approvalRequest.findFirst({
+        where: { postId: review.postId, status: "PENDING" },
+        orderBy: { round: "desc" },
+        select: { id: true },
+      })) ?? (await reopenForSendOn(deps, user, review.postId));
+    if (!round) throw conflict(NO_ROUND_TO_SEND_TO);
     // The client's words, not the teammate's: the agents fence them and bound what they change.
     await decide(
       deps,

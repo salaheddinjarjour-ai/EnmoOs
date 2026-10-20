@@ -13,18 +13,22 @@ import { publisherNote } from "./context";
 
 /*
  * Taking a post off the schedule because its client's answer doesn't (or no longer does) approve
- * it. Three things trigger it, all under the post's locks (rounds first, then the post):
+ * it. Four things trigger it, all under the post's locks (rounds first, then the post):
  *   answer  the client asked for changes to a post the team approved, scheduled or not (services/client-reviews);
  *   claim   a job's slot came and the publish guard found the client's approval missing;
- *   switch  the client now requires its approval and a scheduled post doesn't have it (services/clients).
+ *   switch  the client now requires its approval and a scheduled post doesn't have it (services/clients);
+ *   sendOn  a teammate sends a client's change request on for a post that stands approved with
+ *           no round open (a client without the approval switch): the round is opened again
+ *           whatever the gate says, so the words have somewhere to go (services/client-reviews).
  * The post's waiting jobs are cancelled with the reason the client's approval schedules them again
- * from. When the newest answer is a request for changes nobody dealt with, the post's approval is
- * opened again, so the team's "send on" has a round to send the client's words to; otherwise the
- * post simply waits, approved, for the client (PostDto.clientReview.waiting). Either way the team
- * gets an alert and a Publisher note that name the client's answer as the reason.
+ * from. When the newest answer is a request for changes nobody dealt with (or the team is sending
+ * one on), the post's approval is opened again, so the team's "send on" has a round to send the
+ * client's words to; otherwise the post simply waits, approved, for the client
+ * (PostDto.clientReview.waiting). Either way the team gets an alert and a Publisher note that name
+ * the client's answer as the reason.
  */
 
-export type HoldTrigger = "answer" | "claim" | "switch";
+export type HoldTrigger = "answer" | "claim" | "switch" | "sendOn";
 
 export interface ClientHold {
   /** Jobs cancelled here (the claimed job of a "claim" is cancelled by its caller). */
@@ -33,7 +37,17 @@ export interface ClientHold {
   reopened: boolean;
 }
 
-function holdMessage(ref: string, gate: ClientGate, trigger: HoldTrigger): string {
+function holdMessage(
+  ref: string,
+  gate: ClientGate,
+  trigger: HoldTrigger,
+  cancelled: number,
+): string {
+  if (trigger === "sendOn") {
+    return cancelled > 0
+      ? `${ref} was taken off the schedule: the client asked for changes, and the team sent their note on to the agents.`
+      : `${ref} went back to the agents: the client asked for changes, and the team sent their note on.`;
+  }
   if (gate.changesRequested) {
     return `${ref} was taken off the schedule: the client asked for changes. Their words are under the post; send them on or set them aside.`;
   }
@@ -63,11 +77,11 @@ export async function holdForClientIn(
   });
   const cancelled = await cancelScheduledForPost(tx, events, postId, "clientApproval");
   const gate = await clientGateOf(tx, postId);
-  const message = holdMessage(post.ref, gate, trigger);
+  const message = holdMessage(post.ref, gate, trigger, cancelled);
   const waiting = post.status === "APPROVED" || post.status === "SCHEDULED";
 
   let reopened = false;
-  if (waiting && gate.changesOpen) {
+  if (waiting && (gate.changesOpen || trigger === "sendOn")) {
     const context = { campaignId: post.campaignId, clientId: post.clientId };
     const rounds = await cancelOpenRounds(tx, postId, now);
     const updated = await requireTransition(tx, postId, "PENDING_APPROVAL", {
