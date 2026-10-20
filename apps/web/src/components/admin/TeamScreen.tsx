@@ -34,8 +34,9 @@ export function TeamScreen() {
     <>
       <PageHeader
         hidden
-        title="Team"
-        description="Admins manage the team, Managers set up clients and approve plans, Editors brief campaigns and edit posts. ENMO doesn't send email: copy each invite link and share it yourself."
+        // Named as the account menu names it, so the menu item and the page agree.
+        title="Admin"
+        description="The team: Admins manage it, Managers set up clients and approve plans, Editors brief campaigns and edit posts. ENMO doesn't send email: copy each invite link and share it yourself."
         actions={
           canInvite ? (
             <Button variant="primary" onClick={() => setInviting(true)}>

@@ -17,6 +17,7 @@ import { formatDateTime } from "@/components/ui/time";
 import { useClients } from "@/hooks/useClients";
 import { useResults } from "@/hooks/useResults";
 import { errorMessage } from "@/lib/api";
+import { clientIdFromParams } from "@/lib/client-param";
 import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
@@ -51,7 +52,7 @@ export function ResultsScreen() {
   const clients = useClients();
 
   const roster = useMemo(() => clients.data ?? [], [clients.data]);
-  const clientId = params.get("client") ?? roster[0]?.id ?? null;
+  const clientId = clientIdFromParams(params) ?? roster[0]?.id ?? null;
   const client = roster.find((candidate) => candidate.id === clientId) ?? null;
   const from = params.get("from");
   const to = params.get("to");
@@ -274,11 +275,12 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
 function PostName({ post }: { post: ResultsPostDto }) {
   return (
     <span className="flex min-w-0 flex-col">
+      {/* A 36px-tall link: a tap target on a phone, not a line of text. */}
       <Link
         href={`/brief/${encodeURIComponent(post.campaignId)}`}
-        className="truncate text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
+        className="flex min-h-9 max-w-full items-center text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
       >
-        {post.title}
+        <span className="truncate">{post.title}</span>
       </Link>
       <span className="truncate text-xs text-steel">
         {post.campaignName} · {post.ref} · {PLATFORM_LABEL[post.platform]}

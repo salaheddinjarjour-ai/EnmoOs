@@ -13,6 +13,7 @@ import {
   type AssetOrigin,
   type NamedRef,
 } from "@enmo/shared";
+import { clientIdFromParams } from "@/lib/client-param";
 import { isRendering } from "./media";
 
 /*
@@ -82,7 +83,8 @@ export function filtersFromSearchParams(params: {
   const sceneIndex = placeIndex(params.get("sceneIndex"), COPY_LIMITS.scenesMax);
   return {
     q: (params.get("q") ?? "").slice(0, ASSET_SEARCH_MAX_LENGTH),
-    clientId: params.get("clientId") || null,
+    // `?client=` as everywhere else; the Lab's own older `?clientId=` still opens it.
+    clientId: clientIdFromParams(params),
     campaignId: params.get("campaignId") || null,
     sceneIndex,
     // A take fills a scene or a slide, never both: a scene wins.

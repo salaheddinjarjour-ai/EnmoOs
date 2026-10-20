@@ -1,13 +1,14 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
  * Pill tabs: the selected one is a raised, bordered pill. WAI-ARIA tabs (automatic activation):
  * arrow keys, Home and End move between tabs, and every
  * panel is labelled by its tab. With `keepMounted`, inactive panels stay in the DOM (hidden) so
- * unsaved drafts survive switching tabs.
+ * unsaved drafts survive switching tabs. A row wider than its box scrolls sideways: the cut edge
+ * fades so it reads as "more this way", and the active tab is scrolled into view.
  */
 
 export interface TabItem {
@@ -31,6 +32,17 @@ export interface TabsProps {
   panelClassName?: string;
 }
 
+/** How much of a cut edge fades, and how much room the active tab keeps from an edge. */
+const EDGE_PX = 28;
+
+/** The mask that fades whichever edges hide more tabs. */
+function edgeMask(cut: { start: boolean; end: boolean }): string | undefined {
+  if (!cut.start && !cut.end) return undefined;
+  const from = cut.start ? `transparent, black ${EDGE_PX}px` : "black";
+  const to = cut.end ? `black calc(100% - ${EDGE_PX}px), transparent` : "black";
+  return `linear-gradient(to right, ${from}, ${to})`;
+}
+
 export function Tabs({
   label,
   items,
@@ -46,9 +58,48 @@ export function Tabs({
   const [uncontrolled, setUncontrolled] = useState(defaultValue ?? items[0]?.id ?? "");
   const requested = value ?? uncontrolled;
   const active = items.some((item) => item.id === requested) ? requested : (items[0]?.id ?? "");
+  const listRef = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState({ start: false, end: false });
 
   const tabId = (id: string) => `${baseId}-tab-${id}`;
   const panelId = (id: string) => `${baseId}-panel-${id}`;
+
+  // Which edges hide tabs, kept current as the row scrolls or the box resizes.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const start = list.scrollLeft > 1;
+      const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      setCut((current) =>
+        current.start === start && current.end === end ? current : { start, end },
+      );
+    };
+    measure();
+    list.addEventListener("scroll", measure, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(list);
+    return () => {
+      list.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+  }, [items.length]);
+
+  // The active tab comes into view sideways (the page itself never moves) when it changes.
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = document.getElementById(tabId(active));
+    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    const left = tab.offsetLeft;
+    const right = left + tab.offsetWidth;
+    if (left < list.scrollLeft + EDGE_PX) {
+      list.scrollTo({ left: Math.max(0, left - EDGE_PX), behavior: "smooth" });
+    } else if (right > list.scrollLeft + list.clientWidth - EDGE_PX) {
+      list.scrollTo({ left: right - list.clientWidth + EDGE_PX, behavior: "smooth" });
+    }
+    // tabId only depends on baseId, which never changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   function select(id: string) {
     if (value === undefined) setUncontrolled(id);
@@ -71,14 +122,18 @@ export function Tabs({
     document.getElementById(tabId(next.id))?.focus();
   }
 
+  const mask = edgeMask(cut);
+
   return (
     <div className={cx("flex flex-col", className)}>
       <div
+        ref={listRef}
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
+        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         className={cx(
-          "flex items-center gap-1.5 overflow-x-auto border-b border-line py-2",
+          "relative flex items-center gap-1.5 overflow-x-auto border-b border-line py-2",
           listClassName,
         )}
       >

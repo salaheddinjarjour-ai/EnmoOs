@@ -51,6 +51,8 @@ const clients = [
   { id: "c", name: "Cedar Clinic", counts: { posts: 0, campaigns: 0, socialAccounts: 0 } },
 ];
 
+const nothingElse = { held: 0, unscheduled: 0 };
+
 describe("upcomingCounts", () => {
   it("counts jobs still ahead of their slot, and planned posts apart", () => {
     expect(
@@ -96,6 +98,7 @@ describe("clientStatusRows", () => {
         rendering: 2,
         needsInput: 1,
         failed: 0,
+        ...nothingElse,
         quiet: false,
       },
       {
@@ -107,6 +110,7 @@ describe("clientStatusRows", () => {
         rendering: 0,
         needsInput: 0,
         failed: 2,
+        ...nothingElse,
         quiet: false,
       },
       {
@@ -118,6 +122,7 @@ describe("clientStatusRows", () => {
         rendering: 0,
         needsInput: 0,
         failed: 0,
+        ...nothingElse,
         quiet: true,
       },
     ]);
@@ -136,6 +141,31 @@ describe("clientStatusRows", () => {
       ],
     });
     expect(row).toMatchObject({ needsInput: 1, quiet: false });
+  });
+
+  it("is not quiet about held posts or approved posts nobody has scheduled", () => {
+    const rows = clientStatusRows(clients, {
+      approvals: [],
+      calendar: [],
+      rendering: [],
+      alerts: [
+        { kind: "held", clientId: "a" },
+        // Good news and bad numbers are alerts too, but not this row's business.
+        { kind: "outperforming", clientId: "b" },
+        { kind: "underperforming", clientId: "b" },
+      ],
+      approvedPosts: [
+        { clientId: "b", status: "APPROVED" },
+        { clientId: "b", status: "APPROVED" },
+        // Scheduled already: not waiting for a day.
+        { clientId: "c", status: "SCHEDULED" },
+      ],
+    });
+    expect(rows.map((row) => [row.id, row.held, row.unscheduled, row.quiet])).toEqual([
+      ["b", 0, 2, false],
+      ["a", 1, 0, false],
+      ["c", 0, 0, true],
+    ]);
   });
 
   it("calls a client quiet while nothing waits, fails or asks, however busy it is", () => {
