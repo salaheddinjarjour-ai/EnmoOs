@@ -240,6 +240,47 @@ describe("POST /v1/publish-jobs (schedule)", () => {
     expect(notApproved.json()).toMatchObject({
       error: { message: "Only an approved post can be scheduled; this one is pending approval" },
     });
+    // An approved post whose latest round isn't approved is refused for that reason, not as
+    // "this one is approved".
+    const odd = await unscheduledPost({ ref: "p5" });
+    await testDb().approvalRequest.updateMany({
+      where: { postId: odd.post.id },
+      data: { status: "CANCELLED" },
+    });
+    const roundCancelled = await schedule(odd.post.id);
+    expect(roundCancelled.statusCode).toBe(409);
+    expect(roundCancelled.json()).toMatchObject({
+      error: {
+        message:
+          "This post's latest approval round is cancelled, not approved, so it can't be scheduled",
+      },
+    });
+    // A post brought in from outside the app (the client import) stands APPROVED with no round
+    // and no variants at all (the Publisher never prepared it): it is approved, its variant for
+    // the platform is made from its copy, and it goes on the day like any other.
+    await testDb().approvalRequest.deleteMany({ where: { postId: odd.post.id } });
+    await testDb().postVariant.deleteMany({ where: { postId: odd.post.id } });
+    const noRound = await schedule(odd.post.id);
+    expect(noRound.statusCode, noRound.body).toBe(201);
+    expect(noRound.json<PublishJobDto>()).toMatchObject({
+      postId: odd.post.id,
+      platform: "INSTAGRAM",
+      status: "SCHEDULED",
+      date: WEDNESDAY,
+      slotSource: "manual",
+    });
+    const made = await testDb().postVariant.findMany({ where: { postId: odd.post.id } });
+    expect(made.map((variant) => variant.platform)).toEqual(["INSTAGRAM"]);
+    expect(made[0]!.caption.length).toBeGreaterThan(0);
+    // A day that has already ended in the client's calendar is refused as such, not as "full".
+    const past = await schedule(scheduled.post.id, "FACEBOOK", "2027-02-28");
+    expect(past.statusCode).toBe(409);
+    expect(past.json()).toMatchObject({
+      error: {
+        message:
+          "2027-02-28 has already passed for this client (it is 2027-03-01 in Asia/Riyadh); pick today or a later day",
+      },
+    });
     // A scored post is done with.
     const scored = await unscheduledPost({ status: "SCORED", ref: "p4" });
     expect((await schedule(scored.post.id)).statusCode).toBe(409);
@@ -255,7 +296,8 @@ describe("POST /v1/publish-jobs (schedule)", () => {
       },
     });
     expect((await schedule("nope")).statusCode).toBe(404);
-    expect(await testDb().publishJob.count()).toBe(1);
+    // The fixture's job and the one the post with no round got; no refusal made one.
+    expect(await testDb().publishJob.count()).toBe(2);
   });
 });
 
@@ -415,6 +457,12 @@ describe("PATCH /v1/publish-jobs/:id (reschedule)", () => {
       date: "2027-02-27",
     });
     expect(response.statusCode, response.body).toBe(409);
+    expect(response.json()).toMatchObject({
+      error: {
+        message:
+          "2027-02-27 has already passed for this client (it is 2027-03-01 in Asia/Riyadh); pick today or a later day",
+      },
+    });
   });
 
   it.each(["QUEUED", "PUBLISHING", "PUBLISHED", "FAILED", "CANCELLED"] as const)(

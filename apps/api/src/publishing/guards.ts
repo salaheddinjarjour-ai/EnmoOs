@@ -18,7 +18,9 @@ import { publishingAccountUnchosen } from "../services/social-accounts";
 /*
  * The publish guard (DESIGN §F "Publishing safety"): when a job's slot comes, nothing goes out
  * unless (0) neither its campaign nor its client is archived, (1) the post's latest approval round
- * is APPROVED, (2) its contentHash still matches what the post holds now, (2b) when the client
+ * is APPROVED, (2) its contentHash still matches what the post holds now (a post with no round at
+ * all was brought in from outside the app standing approved: (1) and (2) have nothing to hold it
+ * to, and it goes out as approved), (2b) when the client
  * requires its own approval, its newest answer about this version of the post is APPROVED (it may
  * have asked for changes since the job was scheduled), (3) no text going out
  * uses the client's banned words (the list may have grown since approval), and (4) for a live job,
@@ -160,17 +162,17 @@ export function evaluateGuards(snapshot: GuardSnapshot): GuardFailure | null {
       accountStatus: null,
     };
   }
+  // No round at all: the post came in from outside the app (the client import) standing approved.
+  // There is no round to be unapproved and no approved hash to hold its content to.
   const round = snapshot.latestRound;
-  if (!round || round.status !== "APPROVED") {
+  if (round && round.status !== "APPROVED") {
     return {
       guard: "approval",
-      message: round
-        ? `The post's latest approval round is ${round.status.toLowerCase().replaceAll("_", " ")}, not approved`
-        : "The post has no approval round",
+      message: `The post's latest approval round is ${round.status.toLowerCase().replaceAll("_", " ")}, not approved`,
       accountStatus: null,
     };
   }
-  if (round.contentHash !== snapshot.currentHash) {
+  if (round && round.contentHash !== snapshot.currentHash) {
     return {
       guard: "contentHash",
       message: "The post's content changed after it was approved",

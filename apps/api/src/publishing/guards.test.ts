@@ -38,16 +38,32 @@ describe("evaluateGuards", () => {
   });
 
   it("refuses unless the latest round is APPROVED", () => {
-    expect(evaluateGuards(snapshot({ latestRound: null }))).toMatchObject({
-      guard: "approval",
-      message: "The post has no approval round",
-    });
     expect(
       evaluateGuards(snapshot({ latestRound: { status: "PENDING", contentHash: "hash-1" } })),
     ).toMatchObject({
       guard: "approval",
       message: "The post's latest approval round is pending, not approved",
     });
+    expect(
+      evaluateGuards(snapshot({ latestRound: { status: "CANCELLED", contentHash: "hash-1" } })),
+    ).toMatchObject({
+      guard: "approval",
+      message: "The post's latest approval round is cancelled, not approved",
+    });
+  });
+
+  it("lets a post with no round at all through: it came in from outside the app, approved", () => {
+    // The client import brings posts in standing APPROVED with no round. Nothing is unapproved
+    // about them, and there is no approved hash to hold their content to.
+    expect(evaluateGuards(snapshot({ latestRound: null }))).toBeNull();
+    expect(evaluateGuards(snapshot({ latestRound: null, currentHash: "hash-2" }))).toBeNull();
+    // The later guards still apply to them.
+    expect(evaluateGuards(snapshot({ latestRound: null, clientApproval: "owed" }))?.guard).toBe(
+      "clientApproval",
+    );
+    expect(evaluateGuards(snapshot({ latestRound: null, token: { kind: "missing" } }))?.guard).toBe(
+      "token",
+    );
   });
 
   it("refuses content that changed after approval", () => {
