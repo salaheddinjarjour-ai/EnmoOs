@@ -4,6 +4,7 @@ import {
   ApprovalChain,
   AssetParams,
   canDecideRequest,
+  carryCaptionEdit,
   compareShotPosition,
   COPY_EDITABLE_STATUSES,
   CopywriterOutput,
@@ -431,7 +432,22 @@ export function editRejection(
 }
 
 /**
+ * The edit as it is stored: a change of the main caption carried into the platform captions that
+ * were following it (carryCaptionEdit), because the platform caption is what goes out and what the
+ * client's review page shows. An edit of a post whose stored copy doesn't parse is taken as sent.
+ */
+function withCarriedCaptions(
+  stored: Prisma.JsonValue | null,
+  edited: CopywriterOutput,
+): CopywriterOutput {
+  const previous = CopywriterOutput.safeParse(stored);
+  if (!previous.success) return edited;
+  return { ...edited, platformCaptions: carryCaptionEdit(previous.data, edited) };
+}
+
+/**
  * PATCH /posts/:id/copy. Replaces Post.copy with the human's edit and increments humanEditCount.
+ * A change of the main caption is carried into each platform caption that still followed it.
  * UNPROCESSABLE (422) when scanForBannedWords finds the client's banned words (details
  * BannedWordsErrorDetails) or the copy breaks the Copywriter contract for this post (details
  * CopyRuleErrorDetails); both are reported at once when both apply. An edit after approval
@@ -466,7 +482,8 @@ export async function editCopy(
   if (!post) throw notFound("Post");
   const blocked = whyNotEditable(post);
   if (blocked) throw conflict(blocked);
-  const rejection = editRejection(post, post.client.bannedWords, patch.copy);
+  const copy = withCarriedCaptions(post.copy, patch.copy);
+  const rejection = editRejection(post, post.client.bannedWords, copy);
   if (rejection) throw rejection;
 
   const now = deps.clock.now();
@@ -483,9 +500,9 @@ export async function editCopy(
     if (!current) throw notFound("Post");
     const changed = whyNotEditable(current);
     if (changed) throw conflict(changed);
-    const edit = { copy: patch.copy, humanEditCount: { increment: 1 } };
+    const edit = { copy, humanEditCount: { increment: 1 } };
 
-    if ((await shotGaps(tx, post, patch.copy)).length > 0) {
+    if ((await shotGaps(tx, post, copy)).length > 0) {
       const graphId = await plannedGraphOf(tx, postId);
       if (!graphId) {
         throw conflict(
@@ -508,8 +525,8 @@ export async function editCopy(
     }
 
     if (
-      (await frameWordsChanged(tx, { id: postId, copy: current.copy }, patch.copy)) ||
-      (await videoTimingChanged(tx, postId, patch.copy))
+      (await frameWordsChanged(tx, { id: postId, copy: current.copy }, copy)) ||
+      (await videoTimingChanged(tx, postId, copy))
     ) {
       const graphId = await plannedGraphOf(tx, postId);
       if (graphId) {
@@ -528,7 +545,7 @@ export async function editCopy(
       }
       // Outside any plan the frames are cut again by a re-cut job: no round covers the old ones
       // meanwhile, and the re-cut opens the next once the new frames are ready.
-      await refreshVariantText(tx, postId, patch.copy);
+      await refreshVariantText(tx, postId, copy);
       const updated = await tx.post.update({ where: { id: postId }, data: edit });
       await holdApprovalForReCut(tx, deps, postId, "copyEdited", events);
       reCutToken = `edit${updated.humanEditCount}`;
@@ -537,7 +554,7 @@ export async function editCopy(
 
     // No adapt task follows this edit, so the variants take its caption and hashtags now: the
     // round opened below hashes, and the variant tabs show, the text that goes out.
-    await refreshVariantText(tx, postId, patch.copy);
+    await refreshVariantText(tx, postId, copy);
     const cancelled = await cancelOpenRounds(tx, postId, now);
     let updated = await tx.post.update({ where: { id: postId }, data: edit });
     if (cancelled.length > 0) {

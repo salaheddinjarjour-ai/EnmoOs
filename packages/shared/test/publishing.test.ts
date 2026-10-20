@@ -27,6 +27,7 @@ import {
   bestTimePrior,
   blendSlotScore,
   calendarGhostId,
+  carryCaptionEdit,
   hashtagsIn,
   missingMetricsScopes,
   missingPublishScopes,
@@ -207,6 +208,54 @@ describe("publishing limits", () => {
     expect(publishedTextFit("FACEBOOK", text.caption, text.hashtags).maxHashtags).toBeNull();
     expect(PLATFORM_LIMITS.INSTAGRAM.imageMimeTypes).toEqual(["image/jpeg"]);
     expect(PLATFORM_LIMITS.FACEBOOK.imageMimeTypes).toBeNull();
+  });
+
+  it("carries an edit of the main caption into the platform captions that followed it", () => {
+    const previous = {
+      caption: "Three ways to enjoy the loaf.",
+      platformCaptions: [
+        {
+          platform: "INSTAGRAM" as const,
+          caption: "Three ways to enjoy the loaf.\n\nTag a friend.",
+        },
+        { platform: "FACEBOOK" as const, caption: "Three ways to enjoy the loaf." },
+        { platform: "TIKTOK" as const, caption: "Loaf season. Which way is yours?" },
+      ],
+    };
+    const edited = { ...previous, caption: "Fresh every morning from 7am." };
+    expect(carryCaptionEdit(previous, edited)).toEqual([
+      { platform: "INSTAGRAM", caption: "Fresh every morning from 7am.\n\nTag a friend." },
+      { platform: "FACEBOOK", caption: "Fresh every morning from 7am." },
+      // Never followed the main caption: left as it is.
+      { platform: "TIKTOK", caption: "Loaf season. Which way is yours?" },
+    ]);
+
+    // A platform caption the same edit changed by hand is kept as sent.
+    const both = {
+      caption: "Fresh every morning from 7am.",
+      platformCaptions: [
+        { platform: "INSTAGRAM" as const, caption: "Hand-written for Instagram." },
+        { platform: "FACEBOOK" as const, caption: "Three ways to enjoy the loaf." },
+      ],
+    };
+    expect(carryCaptionEdit(previous, both)).toEqual([
+      { platform: "INSTAGRAM", caption: "Hand-written for Instagram." },
+      { platform: "FACEBOOK", caption: "Fresh every morning from 7am." },
+    ]);
+
+    // Nothing to carry: the main caption didn't change, or there was none to follow.
+    expect(carryCaptionEdit(previous, previous)).toEqual(previous.platformCaptions);
+    const blank = { caption: "", platformCaptions: previous.platformCaptions };
+    expect(carryCaptionEdit(blank, { ...blank, caption: "New" })).toEqual(
+      previous.platformCaptions,
+    );
+    // A platform the copy gained is sent as it is.
+    expect(
+      carryCaptionEdit(
+        { caption: "Old", platformCaptions: [] },
+        { caption: "New", platformCaptions: [{ platform: "FACEBOOK", caption: "Old" }] },
+      ),
+    ).toEqual([{ platform: "FACEBOOK", caption: "Old" }]);
   });
 
   it("lists missing publish scopes", () => {

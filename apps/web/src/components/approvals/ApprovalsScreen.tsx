@@ -22,6 +22,8 @@ import { PlansPanel } from "./PlansPanel";
 import { planRows } from "./plans-model";
 import {
   approvalsSearch,
+  approveAllNotice,
+  batchTitle,
   filtersFromSearchParams,
   hasFilters,
   keepSelectable,
@@ -45,9 +47,12 @@ import {
 
 const GRID_CLASS = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
+const TAB_DESCRIPTION = {
+  posts:
+    "Posts waiting for sign-off, across all clients, newest first. Approve them one at a time, or select several and approve them together.",
+  plans:
+    "Campaign plans waiting for approval, across all clients, and running ones you can ask more of. Nothing is generated until a plan is approved.",
+} as const;
 
 export function ApprovalsScreen() {
   const router = useRouter();
@@ -69,6 +74,7 @@ export function ApprovalsScreen() {
   const mine = useMemo(() => (canBatch ? selectableIds(requests) : []), [canBatch, requests]);
   // Rounds that left the queue (or stopped waiting on the viewer) drop out of the selection.
   const selected = keepSelectable(chosen, requests);
+  const selectedRequests = requests.filter((request) => selected.has(request.id));
   const allMineSelected = mine.length > 0 && mine.every((id) => selected.has(id));
   const waitingOnMe = requests.filter((request) => request.canDecide).length;
   const tab = params.get("tab") === "plans" ? "plans" : "posts";
@@ -103,15 +109,10 @@ export function ApprovalsScreen() {
       onSuccess: (result) => {
         setConfirming(false);
         setChosen(new Set());
-        const moved =
-          result.pendingCount > 0
-            ? ` ${plural(result.pendingCount, "post")} moved on to the next step of the chain.`
-            : "";
-        const skipped =
-          result.skippedCount > 0 ? ` ${plural(result.skippedCount, "post")} skipped.` : "";
+        const notice = approveAllNotice(result);
         toast.success(
-          `${plural(result.approvedCount, "post")} approved`,
-          `Logged to the audit trail as one approve-all by ${user.name}.${moved}${skipped}`,
+          notice.title,
+          `${notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all by ${user.name}.`,
         );
       },
     });
@@ -119,11 +120,7 @@ export function ApprovalsScreen() {
 
   return (
     <>
-      <PageHeader
-        hidden
-        title="Approvals"
-        description="Posts waiting for sign-off, across all clients, newest first. Approve them one at a time, or select several and approve them together."
-      />
+      <PageHeader hidden title="Approvals" description={TAB_DESCRIPTION[tab]} />
 
       <Tabs
         label="Approvals"
@@ -194,9 +191,12 @@ export function ApprovalsScreen() {
                     </p>
                     <ul aria-label="Waiting for approval" className={GRID_CLASS}>
                       {requests.map((request) => (
+                        // Keyed by the post: an edit from the tile's drawer closes the round
+                        // and opens the next, and the tile (drawer and all) stays mounted.
                         <ApprovalTile
-                          key={request.id}
+                          key={request.postId}
                           request={request}
+                          viewerId={user.id}
                           selectable={canBatch && mine.includes(request.id)}
                           selected={selected.has(request.id)}
                           onSelectedChange={(on) => toggle(request.id, on)}
@@ -241,12 +241,13 @@ export function ApprovalsScreen() {
         open={confirming}
         onClose={() => setConfirming(false)}
         tone="primary"
-        title={`Approve ${plural(selected.size, "post")}?`}
+        title={batchTitle(selectedRequests)}
         description={
           <>
             Your step of the approval chain is approved on each selected post. It&apos;s logged to
-            the audit trail as one approve-all by {user.name}. Posts with later steps move on to
-            them; the rest go to the Publisher to be scheduled.
+            the audit trail as one approve-all by {user.name}. A post whose chain has later steps,
+            or whose step needs another signature, waits for them; the rest go to the Publisher to
+            be scheduled.
           </>
         }
         confirmLabel={`Approve ${selected.size}`}

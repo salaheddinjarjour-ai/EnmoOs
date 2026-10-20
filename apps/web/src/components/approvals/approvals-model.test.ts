@@ -2,6 +2,8 @@ import type { ApprovalRequestDto, PostDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   approvalsSearch,
+  approveAllNotice,
+  batchTitle,
   filtersFromSearchParams,
   hasFilters,
   isSelectable,
@@ -9,6 +11,7 @@ import {
   NO_FILTERS,
   roundLine,
   selectableIds,
+  stepProgress,
   toApprovalListQuery,
   waitingOn,
 } from "./approvals-model";
@@ -151,5 +154,96 @@ describe("round lines", () => {
     const later = request({ round: 2, chain: TWO_STEPS, currentStep: 1, canDecide: false });
     expect(roundLine(later)).toBe("Round 2 · step 2 of 2: Brand lead");
     expect(waitingOn(later)).toBe("Waiting on Brand lead");
+  });
+});
+
+const TWO_SIGNATURES = {
+  steps: [
+    {
+      name: "Second sign-off",
+      approverRoles: ["ADMIN" as const, "MANAGER" as const],
+      approverUserIds: [],
+      minApprovals: 2,
+    },
+  ],
+};
+
+function approval(userId: string, step = 0, decision: "APPROVE" | "REQUEST_CHANGES" = "APPROVE") {
+  return {
+    id: `decision-${userId}-${step}`,
+    step,
+    user: { id: userId, name: userId },
+    decision,
+    feedback: null,
+    target: null,
+    viaApproveAll: false,
+    createdAt: AT,
+  };
+}
+
+describe("a step that needs more than one signature", () => {
+  const signed = request({
+    chain: TWO_SIGNATURES,
+    canDecide: false,
+    decisions: [approval("me")],
+  });
+
+  it("tells the viewer who signed that one more approver is needed", () => {
+    expect(stepProgress(signed, "me")).toEqual({ approvals: 1, required: 2, signed: true });
+    expect(waitingOn(signed, "me")).toBe("You signed · 1 of 2 · one more approver needed");
+    // Anyone else sees whose step it is.
+    expect(waitingOn(signed, "other")).toBe("Waiting on Second sign-off");
+    expect(waitingOn(signed)).toBe("Waiting on Second sign-off");
+  });
+
+  it("counts each approver once, on the current step only", () => {
+    const three = {
+      steps: [{ ...TWO_SIGNATURES.steps[0]!, minApprovals: 3 }],
+    };
+    const noisy = request({
+      chain: three,
+      canDecide: false,
+      decisions: [approval("me"), approval("me"), approval("them"), approval("old", 1)],
+    });
+    expect(stepProgress(noisy, "me")).toEqual({ approvals: 2, required: 3, signed: true });
+    expect(waitingOn(noisy, "me")).toBe("You signed · 2 of 3 · one more approver needed");
+    expect(
+      waitingOn(request({ chain: three, canDecide: false, decisions: [approval("me")] }), "me"),
+    ).toBe("You signed · 1 of 3 · 2 more approvers needed");
+  });
+});
+
+describe("approve-all wording", () => {
+  it("asks to approve the posts only when the selection finishes every chain", () => {
+    expect(batchTitle([request(), request({ id: "request-2" })])).toBe("Approve 2 posts?");
+    expect(batchTitle([request()])).toBe("Approve 1 post?");
+    // A first step of two, or the first of two signatures: only the viewer's step is approved.
+    expect(batchTitle([request(), request({ id: "r2", chain: TWO_STEPS })])).toBe(
+      "Approve your step on 2 posts?",
+    );
+    expect(batchTitle([request({ chain: TWO_SIGNATURES })])).toBe("Approve your step on 1 post?");
+    // The last signature of a two-signature step does finish it.
+    expect(
+      batchTitle([request({ chain: TWO_SIGNATURES, decisions: [approval("someone-else")] })]),
+    ).toBe("Approve 1 post?");
+  });
+
+  it("says what the batch did, in the viewer's terms", () => {
+    expect(approveAllNotice({ approvedCount: 0, pendingCount: 2, skippedCount: 0 })).toEqual({
+      title: "Your step approved on 2 posts",
+      detail: "They wait on the next signature of the chain.",
+    });
+    expect(approveAllNotice({ approvedCount: 0, pendingCount: 1, skippedCount: 1 })).toEqual({
+      title: "Your step approved on 1 post",
+      detail: "It waits on the next signature of the chain. 1 post skipped.",
+    });
+    expect(approveAllNotice({ approvedCount: 2, pendingCount: 1, skippedCount: 0 })).toEqual({
+      title: "2 posts approved",
+      detail: "1 post moved on to the next step of the chain.",
+    });
+    expect(approveAllNotice({ approvedCount: 1, pendingCount: 0, skippedCount: 0 })).toEqual({
+      title: "1 post approved",
+      detail: "",
+    });
   });
 });
