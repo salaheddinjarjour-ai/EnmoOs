@@ -10,11 +10,13 @@ import {
   type AlertKind,
   type AlertListResponse,
   type DashboardQuery,
+  type PostStatus,
 } from "@enmo/shared";
 import type { Deps } from "../../deps";
 import { metricsAlertMessage } from "../../learning/metrics-failures";
 import { DAY_MS, MINUTE_MS } from "../../lib/clock";
 import { asSentence } from "../../orchestrator/escalation";
+import { PUBLISH_CANCEL_REASONS, type PublishCancelReason } from "../../orchestrator/publishing";
 import { STALL_REQUEUE_NOTE, STUCK_AFTER_MS } from "../../orchestrator/sweeper";
 import { describeTask } from "../../orchestrator/tasks";
 import { variantLabel } from "../../publishing/context";
@@ -32,8 +34,12 @@ import { campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
  *   - AgentTasks ESCALATED (escalated) or FAILED (failed), and those the sweeper found stalled and
  *     re-queued once (stuck), which it stops, FAILED, if they stall again;
  *   - PublishJobs FAILED (failed);
- *   - posts flagged needsAttention or FAILED that no task or job alert above already explains
- *     (failed: the Publisher couldn't schedule or held back a variant);
+ *   - posts taken off the schedule (held): every publish job of the post CANCELLED and the newest
+ *     of them for a lifecycle reason the publish guard or the client's answer wrote
+ *     (publishing/outcomes.ts, publishing/client-hold.ts), one alert per post, until a re-approval
+ *     schedules the post again;
+ *   - posts flagged needsAttention or FAILED that no task, job or hold alert above already
+ *     explains (failed: the Publisher couldn't schedule or held back a variant);
  *   - published variants whose metrics can't be read, which keeps their post from being scored
  *     (failed);
  *   - weekly analyses the Analyst escalated (escalated) or whose job ran out of retries (failed),
@@ -171,6 +177,129 @@ async function publishJobAlerts(deps: Deps, query: DashboardQuery): Promise<Aler
 
 /* ─── posts ─────────────────────────────────────────────────────────────────────────────────── */
 
+/** "p2: the reason", unless the reason already names the post ("p2 was taken off the schedule…"). */
+function withRef(ref: string, reason: string): string {
+  return new RegExp(`^${ref}\\b`).test(reason) ? reason : `${ref}: ${reason}`;
+}
+
+/**
+ * Cancel reasons that take a post off the schedule until something changes: the publish guard's
+ * (banned words, content changed, approval withdrawn) and the client's answer. Not a person's own
+ * cancel, not an archive, and not the approval lifecycle's own edits, which reopen approval and
+ * schedule the post again when it passes.
+ */
+const HOLD_REASONS = [
+  "clientApproval",
+  "bannedWords",
+  "contentChanged",
+  "approvalWithdrawn",
+] as const satisfies readonly PublishCancelReason[];
+type HoldReason = (typeof HOLD_REASONS)[number];
+const HOLD_REASON_OF = new Map<string, HoldReason>(
+  HOLD_REASONS.map((reason) => [PUBLISH_CANCEL_REASONS[reason], reason]),
+);
+const HOLD_MESSAGES = [...HOLD_REASON_OF.keys()];
+
+const IN_PRODUCTION: ReadonlySet<PostStatus> = new Set([
+  "IDEA",
+  "DRAFTING",
+  "VISUALIZING",
+  "ADAPTING",
+  "QA",
+]);
+
+/** What happens to a held post next, from where it stands now (the Publisher's thread note says the same). */
+function holdNext(status: PostStatus, reason: HoldReason): string {
+  if (IN_PRODUCTION.has(status)) {
+    return " It's back with the agents and comes round for approval again.";
+  }
+  if (status === "PENDING_APPROVAL" || status === "CHANGES_REQUESTED") {
+    return " Its approval is open again.";
+  }
+  if (status === "APPROVED") {
+    return reason === "bannedWords"
+      ? " Edit the copy to drop them; that reopens its approval."
+      : " Approve it again to put it back on the schedule.";
+  }
+  return "";
+}
+
+const HOLD_WHY: Readonly<Record<Exclude<HoldReason, "clientApproval">, string>> = {
+  bannedWords: "the content uses the client's banned words",
+  contentChanged: "the content changed after it was approved",
+  approvalWithdrawn: "its approval no longer stood",
+};
+
+function holdMessage(
+  post: {
+    ref: string;
+    status: PostStatus;
+    needsAttention: boolean;
+    attentionReason: string | null;
+  },
+  reason: HoldReason,
+): string {
+  // The hold itself wrote the post's note (publishing/client-hold.ts, the guard's flag): it is the
+  // most specific account, the client's words or the banned words included.
+  if (post.needsAttention && post.attentionReason) {
+    return asSentence(withRef(post.ref, post.attentionReason));
+  }
+  if (reason === "clientApproval") {
+    return `${post.ref} was taken off the schedule: the client hasn't approved this version yet.`;
+  }
+  return `${post.ref} was held back at publish time: ${HOLD_WHY[reason]}.${holdNext(post.status, reason)}`;
+}
+
+/**
+ * Posts taken off the schedule: every publish job CANCELLED, the newest for a hold reason. A
+ * re-approval puts the same jobs back on their slots, which ends the alert; a person's own cancel
+ * or an archive's never raises one. The thread is where the post is dealt with (the client's
+ * words, the reopened approval, the agents' rework).
+ */
+async function heldAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const posts = await deps.prisma.post.findMany({
+    where: {
+      ...postInFlightScope(query),
+      variants: {
+        some: { publishJob: { is: { status: "CANCELLED", lastError: { in: HOLD_MESSAGES } } } },
+        none: { publishJob: { is: { status: { not: "CANCELLED" } } } },
+      },
+    },
+    select: {
+      id: true,
+      ref: true,
+      status: true,
+      campaignId: true,
+      clientId: true,
+      needsAttention: true,
+      attentionReason: true,
+      variants: { select: { publishJob: { select: { lastError: true, updatedAt: true } } } },
+    },
+  });
+  return posts.flatMap((post): AlertDto[] => {
+    const newest = post.variants
+      .flatMap((variant) => (variant.publishJob ? [variant.publishJob] : []))
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+    const reason = newest?.lastError ? HOLD_REASON_OF.get(newest.lastError) : undefined;
+    if (!newest || !reason) return [];
+    return [
+      {
+        id: `held:${post.id}`,
+        kind: "held",
+        entityType: "Post",
+        entityId: post.id,
+        message: holdMessage(post, reason),
+        clientId: post.clientId,
+        campaignId: post.campaignId,
+        postId: post.id,
+        href: briefHref(post.campaignId),
+        action: null,
+        createdAt: newest.updatedAt.toISOString(),
+      },
+    ];
+  });
+}
+
 async function postAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
   const posts = await deps.prisma.post.findMany({
     where: { ...postInFlightScope(query), OR: [{ needsAttention: true }, { status: "FAILED" }] },
@@ -194,7 +323,7 @@ async function postAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]
       kind: "failed",
       entityType: "Post",
       entityId: post.id,
-      message: asSentence(`${post.ref}: ${reason}`),
+      message: asSentence(withRef(post.ref, reason)),
       clientId: post.clientId,
       campaignId: post.campaignId,
       postId: post.id,
@@ -488,10 +617,11 @@ export async function listAlerts(
   _user: ServiceUser,
   query: DashboardQuery,
 ): Promise<AlertListResponse> {
-  const [tasks, jobs, flagged, metrics, analyses, budget, accounts, performance] =
+  const [tasks, jobs, held, flagged, metrics, analyses, budget, accounts, performance] =
     await Promise.all([
       taskAlerts(deps, query),
       publishJobAlerts(deps, query),
+      heldAlerts(deps, query),
       postAlerts(deps, query),
       metricsAlerts(deps, query),
       analystAlerts(deps, query),
@@ -499,14 +629,15 @@ export async function listAlerts(
       accountAlerts(deps, query),
       performanceAlerts(deps, query),
     ]);
-  // A post a task or job alert is about is already explained by that alert.
+  // A post a task, job or hold alert is about is already explained by that alert.
   const explained = new Set(
-    [...tasks, ...jobs].flatMap((alert) => (alert.postId ? [alert.postId] : [])),
+    [...tasks, ...jobs, ...held].flatMap((alert) => (alert.postId ? [alert.postId] : [])),
   );
   const posts = flagged.filter((alert) => !alert.postId || !explained.has(alert.postId));
   const items = [
     ...tasks,
     ...jobs,
+    ...held,
     ...posts,
     ...metrics,
     ...analyses,

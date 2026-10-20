@@ -25,6 +25,7 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Deps } from "../../src/deps";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../../src/lib/clock";
+import { PUBLISH_CANCEL_REASONS } from "../../src/orchestrator/publishing";
 import { STALL_REQUEUE_NOTE, sweep } from "../../src/orchestrator/sweeper";
 import { toServiceUser } from "../../src/services/actor";
 import { listAlerts } from "../../src/services/dashboard/alerts";
@@ -728,6 +729,121 @@ describe("GET /v1/dashboard/alerts", () => {
       cookie,
     );
     expect(goneOnly.items).toEqual([]);
+  });
+
+  it("raises one held alert per post taken off the schedule, from its cancelled jobs", async () => {
+    const client = await createClient({ name: "Hold Co" });
+    const campaign = await campaignOf(client);
+    const cancelled = (reason: keyof typeof PUBLISH_CANCEL_REASONS, minutesAgo: number) =>
+      ({
+        job: "CANCELLED",
+        lastError: PUBLISH_CANCEL_REASONS[reason],
+        scheduledFor: at("2027-03-26T16:00:00.000Z"),
+        jobUpdatedAt: ago(minutesAgo * MINUTE_MS),
+      }) as const;
+
+    // The client asked for changes: the hold reopened approval and wrote the post's note.
+    const askedBack = await postIn(campaign, {
+      status: "PENDING_APPROVAL",
+      needsAttention: true,
+      rounds: ["CHANGES_REQUESTED", "PENDING"],
+      variants: [
+        { platform: "INSTAGRAM", ...cancelled("clientApproval", 10) },
+        { platform: "FACEBOOK", ...cancelled("clientApproval", 10) },
+      ],
+      updatedAt: ago(10 * MINUTE_MS),
+    });
+    await testDb().post.update({
+      where: { id: askedBack.id },
+      data: {
+        attentionReason: `${askedBack.ref} was taken off the schedule: the client asked for changes. Their words are under the post; send them on or set them aside.`,
+      },
+    });
+    // The client-approval switch went on: the post waits, approved, with no note of its own.
+    const waiting = await postIn(campaign, {
+      status: "APPROVED",
+      approvedAt: ago(DAY_MS),
+      rounds: ["APPROVED"],
+      variants: [{ platform: "INSTAGRAM", ...cancelled("clientApproval", 20) }],
+    });
+    // Banned words at publish time: the guard sent the post back to the Copywriter.
+    const banned = await postIn(campaign, {
+      status: "DRAFTING",
+      rounds: ["APPROVED"],
+      variants: [
+        { platform: "INSTAGRAM", ...cancelled("bannedWords", 30) },
+        { platform: "FACEBOOK", ...cancelled("bannedWords", 31) },
+      ],
+    });
+    // Approved and scheduled again after an earlier hold: nothing is held any more.
+    await postIn(campaign, {
+      status: "SCHEDULED",
+      approvedAt: ago(HOUR_MS),
+      rounds: ["APPROVED"],
+      variants: [
+        { platform: "INSTAGRAM", ...cancelled("bannedWords", 90) },
+        { platform: "FACEBOOK", job: "SCHEDULED", scheduledFor: at("2027-03-27T16:00:00.000Z") },
+      ],
+    });
+    // A person's own cancel, and the lifecycle's own re-approval cancel: no hold.
+    await postIn(campaign, {
+      status: "APPROVED",
+      approvedAt: ago(HOUR_MS),
+      variants: [
+        {
+          platform: "INSTAGRAM",
+          job: "CANCELLED",
+          lastError: "Cancelled by Mona Manager",
+          jobUpdatedAt: ago(5 * MINUTE_MS),
+        },
+      ],
+    });
+    await postIn(campaign, {
+      status: "PENDING_APPROVAL",
+      rounds: ["APPROVED", "PENDING"],
+      variants: [{ platform: "INSTAGRAM", ...cancelled("copyEdited", 5) }],
+    });
+
+    const cookie = await cookieFor("EDITOR");
+    const { items } = await get<AlertListResponse>(
+      `/v1/dashboard/alerts?clientId=${client.id}`,
+      cookie,
+    );
+    const base = {
+      kind: "held",
+      entityType: "Post",
+      clientId: client.id,
+      campaignId: campaign.id,
+      href: `/brief/${campaign.id}`,
+      action: null,
+    };
+    expect(items).toEqual([
+      {
+        ...base,
+        id: `held:${askedBack.id}`,
+        entityId: askedBack.id,
+        postId: askedBack.id,
+        // The hold's own note, once: not "p1: p1 was taken off…".
+        message: `${askedBack.ref} was taken off the schedule: the client asked for changes. Their words are under the post; send them on or set them aside.`,
+        createdAt: ago(10 * MINUTE_MS).toISOString(),
+      },
+      {
+        ...base,
+        id: `held:${waiting.id}`,
+        entityId: waiting.id,
+        postId: waiting.id,
+        message: `${waiting.ref} was taken off the schedule: the client hasn't approved this version yet.`,
+        createdAt: ago(20 * MINUTE_MS).toISOString(),
+      },
+      {
+        ...base,
+        id: `held:${banned.id}`,
+        entityId: banned.id,
+        postId: banned.id,
+        message: `${banned.ref} was held back at publish time: the content uses the client's banned words. It's back with the agents and comes round for approval again.`,
+        createdAt: ago(30 * MINUTE_MS).toISOString(),
+      },
+    ]);
   });
 
   it("raises the budget alert while today's budget is spent, for every client", async () => {
@@ -1630,10 +1746,10 @@ describe("query counts", () => {
     for (let index = 2; index <= 5; index++) await seedClientWorld(index);
     expect(await queriesPerRead()).toEqual(one);
     // pipeline: GROUP BY status, FAILED placements, attention count, 7 columns' ids, the cards;
-    // alerts: tasks, jobs, blocked tasks, today's usage, accounts, posts, unread metrics, failed
-    // weekly analyses, live variants with a 24-hour capture (and, if any, their baselines);
-    // learnings: one page; growth: clients, campaigns, approved posts, scored
+    // alerts: tasks, jobs, held posts, blocked tasks, today's usage, accounts, posts, unread
+    // metrics, failed weekly analyses, live variants with a 24-hour capture (and, if any, their
+    // baselines); learnings: one page; growth: clients, campaigns, approved posts, scored
     // variants, newest baselines.
-    expect(one).toEqual([11, 9, 1, 5]);
+    expect(one).toEqual([11, 10, 1, 5]);
   });
 });

@@ -1,0 +1,53 @@
+/*
+ * The current client in the address (final review X-1, X-5). Every screen that works on one client
+ * names it the same way, `?client=<id>`, and the navigation carries it from screen to screen. The
+ * older `?clientId=` is still read, so links written before the change (bookmarks, the API's
+ * alerts, tests) keep working.
+ */
+
+export const CLIENT_PARAM = "client";
+export const LEGACY_CLIENT_PARAM = "clientId";
+
+/** The client an address names: `?client=` first, the older `?clientId=` as an alias; blank is none. */
+export function clientIdFromParams(params: { get(name: string): string | null }): string | null {
+  return params.get(CLIENT_PARAM) || params.get(LEGACY_CLIENT_PARAM) || null;
+}
+
+/** The client whose own page a pathname is (`/clients/<id>` and its tabs), else null. */
+export function clientIdFromPathname(pathname: string): string | null {
+  const match = /^\/clients\/([^/?#]+)/.exec(pathname);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+/** `?client=<id>`, or "" for no client: the search of a screen's address. */
+export function clientSearch(clientId: string | null | undefined): string {
+  return clientId ? `?${CLIENT_PARAM}=${encodeURIComponent(clientId)}` : "";
+}
+
+/**
+ * `href` with the client carried along as `?client=`: added to its search, replacing a client it
+ * already names under either name. With no client, `href` as it was. `param` names the parameter
+ * for a screen that still reads only the older one.
+ */
+export function withClient(
+  href: string,
+  clientId: string | null | undefined,
+  param: string = CLIENT_PARAM,
+): string {
+  if (!clientId) return href;
+  const hashAt = href.indexOf("#");
+  const hash = hashAt === -1 ? "" : href.slice(hashAt);
+  const beforeHash = hashAt === -1 ? href : href.slice(0, hashAt);
+  const queryAt = beforeHash.indexOf("?");
+  const path = queryAt === -1 ? beforeHash : beforeHash.slice(0, queryAt);
+  const params = new URLSearchParams(queryAt === -1 ? "" : beforeHash.slice(queryAt + 1));
+  params.delete(CLIENT_PARAM);
+  params.delete(LEGACY_CLIENT_PARAM);
+  params.set(param, clientId);
+  return `${path}?${params.toString()}${hash}`;
+}

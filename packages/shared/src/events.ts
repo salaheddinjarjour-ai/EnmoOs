@@ -129,11 +129,16 @@ export const PublishUpdatedPayload = z.object({
 });
 export type PublishUpdatedPayload = z.infer<typeof PublishUpdatedPayload>;
 
-/** `underperforming` and `outperforming` are the monitor's (Phase 2, unit E): a post far off its baseline. */
+/**
+ * `held`: a post taken off the schedule by the publish guard or the client's answer (its jobs
+ * CANCELLED with a lifecycle reason) until it is approved and scheduled again. `underperforming`
+ * and `outperforming` are the monitor's (Phase 2, unit E): a post far off its baseline.
+ */
 export const AlertKind = z.enum([
   "stuck",
   "failed",
   "escalated",
+  "held",
   "budget",
   "token_expiring",
   "underperforming",

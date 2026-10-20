@@ -1,4 +1,4 @@
-import type { AlertDto } from "@enmo/shared";
+import type { AlertDto, AlertKind } from "@enmo/shared";
 import type { LiveAlert } from "@/lib/realtime";
 
 /*
@@ -7,7 +7,41 @@ import type { LiveAlert } from "@/lib/realtime";
  * about something the list doesn't carry (yet, or ever: a Manager step that failed before any
  * post existed). Once the list carries it, the live alert is retired (coveredLiveAlerts): when its
  * cause goes away and the list drops it, it must not come back as a live row.
+ *
+ * The words and colours for each kind live here, so the bell and the Alerts panel say the same
+ * thing about the same alert.
  */
+
+/** One word per kind, the same in the bell and the Alerts panel. */
+export const ALERT_KIND_LABEL: Readonly<Record<AlertKind, string>> = {
+  failed: "Failed",
+  stuck: "Stuck",
+  escalated: "Needs your input",
+  held: "Held",
+  budget: "Budget",
+  token_expiring: "Account",
+  underperforming: "Below its usual",
+  outperforming: "Beating its usual",
+};
+
+/** Red for trouble, amber for something to look at or wait on, green for good news. */
+export type AlertTone = "red" | "amber" | "green";
+
+export const ALERT_KIND_TONE: Readonly<Record<AlertKind, AlertTone>> = {
+  failed: "red",
+  stuck: "red",
+  token_expiring: "red",
+  escalated: "amber",
+  held: "amber",
+  budget: "amber",
+  underperforming: "amber",
+  outperforming: "green",
+};
+
+/** Whether an alert asks a person for anything. Good news is read, not acted on. */
+export function alertNeedsAction(kind: AlertKind): boolean {
+  return ALERT_KIND_TONE[kind] !== "green";
+}
 
 /** Stable per alert source and entity, as AlertDto.id is on the API's side. */
 function entityKey(alert: Pick<AlertDto, "entityType" | "entityId">): string | null {
