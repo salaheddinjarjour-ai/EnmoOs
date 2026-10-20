@@ -8,6 +8,7 @@ import {
   ClientListQuery,
   CreateClientRequest,
   CreateInviteResponse,
+  CreateShareLinkRequest,
   CreateSocialAccountRequest,
   DEFAULT_APPROVAL_CHAIN,
   DEFAULT_VISUAL_STYLE,
@@ -115,6 +116,32 @@ describe("client request schemas", () => {
   it("parses includeArchived from the query string", () => {
     expect(ClientListQuery.parse({})).toEqual({ includeArchived: false });
     expect(ClientListQuery.parse({ includeArchived: "true" })).toEqual({ includeArchived: true });
+  });
+});
+
+describe("share link requests", () => {
+  const review = { kind: "APPROVAL" as const, campaignId: "campaign-1" };
+
+  it("needs to know who the link is for", () => {
+    expect(CreateShareLinkRequest.parse({ ...review, label: "  Nadia, owner " })).toMatchObject({
+      label: "Nadia, owner",
+      expiresInDays: 14,
+    });
+    for (const label of ["", "   ", undefined]) {
+      const result = CreateShareLinkRequest.safeParse({ ...review, label });
+      expect(result.success, JSON.stringify(label)).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain("label");
+    }
+    expect(
+      CreateShareLinkRequest.safeParse({ ...review, label: "Nadia" }).error?.issues ?? [],
+    ).toEqual([]);
+  });
+
+  it("ties each kind to its own target", () => {
+    expect(CreateShareLinkRequest.safeParse({ kind: "APPROVAL", label: "x" }).success).toBe(false);
+    expect(
+      CreateShareLinkRequest.safeParse({ kind: "REPORT", reportId: "r1", label: "x" }).success,
+    ).toBe(true);
   });
 });
 

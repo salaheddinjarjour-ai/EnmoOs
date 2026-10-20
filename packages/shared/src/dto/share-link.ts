@@ -66,7 +66,8 @@ export const CreateShareLinkRequest = z
     campaignId: Id.optional(),
     reportId: Id.optional(),
     contractId: Id.optional(),
-    label: z.string().trim().max(120).default(""),
+    /** Required: the team tells links apart by it (and revokes the right one). */
+    label: z.string().trim().min(1, "Say who the link is for").max(120),
     expiresInDays: z.int().min(1).max(SHARE_LINK_MAX_DAYS).default(SHARE_LINK_DEFAULT_DAYS),
   })
   .refine(
