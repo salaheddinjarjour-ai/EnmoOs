@@ -24,6 +24,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useReplaceApprovalChain } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
+import { nextStepDefaults } from "./approval-chain-editor-model";
 import { chainTeamIssues } from "./chain-health";
 import { EditorForm, EditorSection, SaveBar } from "./EditorFrame";
 
@@ -126,13 +127,7 @@ export function ApprovalChainEditor({
   function addStep() {
     setSteps((current) => [
       ...current,
-      {
-        key: crypto.randomUUID(),
-        name: `Step ${current.length + 1}`,
-        approverRoles: ["ADMIN"],
-        approverUserIds: [],
-        minApprovals: 1,
-      },
+      { key: crypto.randomUUID(), ...nextStepDefaults(toChain(current).steps) },
     ]);
   }
 
@@ -501,6 +496,7 @@ function IconButton({
   onClick: () => void;
   children: ReactNode;
 }) {
+  // 36px square: a tap target on a phone, not only a pointer target.
   return (
     <button
       type="button"
@@ -508,7 +504,7 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="rounded-md p-1.5 text-steel transition duration-200 ease-enmo hover:bg-paper/[0.06] hover:text-paper disabled:pointer-events-none disabled:opacity-30"
+      className="inline-flex size-9 items-center justify-center rounded-md text-steel transition duration-200 ease-enmo hover:bg-paper/[0.06] hover:text-paper disabled:pointer-events-none disabled:opacity-30"
     >
       <svg
         aria-hidden
