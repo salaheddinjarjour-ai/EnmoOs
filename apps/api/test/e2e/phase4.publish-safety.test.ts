@@ -480,7 +480,9 @@ describe("the publish guard", () => {
     });
     const feedback = Feedback.parse(write.feedback);
     expect(feedback).toMatchObject({ source: "QA", decisionId: null });
-    expect(feedback.verbatim).toContain(`Uses the banned term "${word}"`);
+    // The note is written for a reader: the word and where the post uses it, no JSON paths.
+    expect(feedback.verbatim).toContain(`The client has banned "${word}", and the post uses it in`);
+    expect(feedback.verbatim).not.toMatch(/\[\d+\]|→/);
     expect((await publisherNotes(seeded.threadId)).at(-1)).toBe(
       `I held back p1 on Instagram: ${message}. It's back with the Copywriter.`,
     );
