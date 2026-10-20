@@ -45,6 +45,7 @@ export function AgendaList({
                   entry={entry}
                   viewerZone={viewerZone}
                   showClient={showClient}
+                  roomy
                   onOpen={() => onOpen(entry.item)}
                 />
               </li>

@@ -49,6 +49,9 @@ export function DayDialog({
             <EventChip
               entry={entry}
               viewerZone={viewerZone}
+              // One client's day names the posts and their platforms; the client is in the title.
+              showClient={!clientId}
+              roomy
               onOpen={() => {
                 onClose();
                 onOpen(entry.item);
