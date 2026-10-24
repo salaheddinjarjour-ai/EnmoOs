@@ -308,7 +308,7 @@ test("the Approvals Queue approves one post from its thumbnail, then the rest in
     await page.goto("/approvals");
     await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
     await page.getByLabel("Client").selectOption({ label: CLIENT });
-    await expect(page).toHaveURL(new RegExp(`[?&]clientId=${shared.clientId}`));
+    await expect(page).toHaveURL(new RegExp(`[?&]client=${shared.clientId}`));
 
     const queue = page.getByRole("list", { name: "Waiting for approval" });
     const tiles = queue.getByRole("article", { name: new RegExp(`^p\\d+ · ${CLIENT}$`) });

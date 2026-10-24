@@ -467,9 +467,10 @@ reading links (`hop-*`, `c-*`).
    per screen), `client-param.test.ts`.
 2. **One parameter name** (X-5): every screen reads `?client=` first and the older `?clientId=` as
    an alias (`lib/client-param.ts`), and the Brief, the Lab and every link into them write
-   `?client=`. Approvals still writes `?clientId=` when its own filter changes (its address writer
-   was left as it was; the e2e `phase4` expects it); both names open it. `b5078e8`, `27049c1`
-   (the Brainstorm hand-off test).
+   `?client=`. Approvals, the last screen still writing `?clientId=` when its own filter changed,
+   writes `?client=` too, and its description names the picked client ("for Audit Co") instead of
+   "across all clients". `b5078e8`, `27049c1` (the Brainstorm hand-off test), `2ea0fc1` and the
+   `phase4` e2e expectation in the commit after it.
 3. **Admin → Users scrolled the page sideways** (X-2): below 640 px both tables stack as cards with
    a label per value; at 390 the page no longer scrolls sideways. `16056d0`.
 4. **Tab rows cut with no sign** (X-3, S5-5): a row that scrolls fades at its cut edge and brings
