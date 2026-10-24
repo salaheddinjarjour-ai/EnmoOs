@@ -2,6 +2,7 @@ import { Prisma } from "@enmo/db";
 import {
   addIsoDays,
   approvalPassRate,
+  AUDIT_ACTIONS,
   BaselineSource,
   DAYS_PER_WEEK,
   GROWTH_WEEKS,
@@ -32,7 +33,9 @@ import { clientScope, postHistoryScope } from "./scope";
  *     slotted before slottedAt was kept counts from its post's approval).
  *   Both as medians over those campaigns, in hours.
  *   - The approval pass rate: approved posts approved in round 1 with no human edit ÷ all
- *     approved posts (approvalPassRate).
+ *     approved posts (approvalPassRate). The round a scheduler opens approved for a post brought in
+ *     by the client import (its decision is linked to the publish.schedule audit row) is no review:
+ *     it counts neither as a pass nor as a round opened.
  *   - Weekly scores: for each of the last GROWTH_WEEKS client-local weeks (weekStartOf the
  *     variant's publishedAt, as the Analyst's feature table buckets them), the mean score of the
  *     variants scored so far, their mean engagement rate and the mean baseline they were scored
@@ -117,7 +120,13 @@ async function approvalStats(deps: Deps, query: DashboardQuery) {
       status: true,
       approvedAt: true,
       humanEditCount: true,
-      approvalRequests: { select: { round: true, status: true } },
+      approvalRequests: {
+        // Reviews only: not the scheduler's approval of an imported post.
+        where: {
+          decisions: { none: { auditLog: { action: AUDIT_ACTIONS.publishSchedule } } },
+        },
+        select: { round: true, status: true },
+      },
     },
   });
   const approved = posts

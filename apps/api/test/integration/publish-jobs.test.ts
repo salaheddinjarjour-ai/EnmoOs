@@ -1,9 +1,18 @@
-import type { Client } from "@enmo/db";
-import { AUDIT_ACTIONS, CopywriterOutput, type Platform, type PublishJobDto } from "@enmo/shared";
+import type { Asset, Client } from "@enmo/db";
+import {
+  AUDIT_ACTIONS,
+  CopywriterOutput,
+  type GrowthDto,
+  type Platform,
+  type PublishJobDto,
+} from "@enmo/shared";
 import sharp from "sharp";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { scoreIfComplete } from "../../src/learning/scoring";
 import { HOUR_MS } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
+import { lockPost } from "../../src/orchestrator/locks";
+import type * as Locks from "../../src/orchestrator/locks";
 import { PUBLISH_CANCEL_REASONS } from "../../src/orchestrator/publishing";
 import { promoteVaultTake } from "../../src/orchestrator/vault-takes";
 import { runPublish } from "../../src/publishing/publish-service";
@@ -14,6 +23,12 @@ import { testDb } from "../helpers/db";
 import { createAsset, createClient, createUser, type TestUser } from "../helpers/factories";
 import { RIYADH, seedPublishPost, type SeedPublishedPostInput } from "../helpers/publish-fixtures";
 import { obliterateQueues, queuedJobs, sender } from "../helpers/route-fixtures";
+
+// The real post lock, behind a spy: one test lets a scheduling come in while an edit holds the post.
+vi.mock("../../src/orchestrator/locks", async (importOriginal) => {
+  const actual = await importOriginal<typeof Locks>();
+  return { ...actual, lockPost: vi.fn(actual.lockPost) };
+});
 
 /*
  * The publish-job controls behind the calendar (DESIGN §E "calendar"): a drag moves a SCHEDULED
@@ -274,9 +289,11 @@ describe("POST /v1/publish-jobs (schedule)", () => {
       date: WEDNESDAY,
       slotSource: "manual",
     });
+    // Its variants are made for all its platforms at once, so the scheduler's approval covers the
+    // post as imported and its other platform goes on a day under the same round.
     const made = await testDb().postVariant.findMany({ where: { postId: odd.post.id } });
-    expect(made.map((variant) => variant.platform)).toEqual(["INSTAGRAM"]);
-    expect(made[0]!.caption.length).toBeGreaterThan(0);
+    expect(made.map((variant) => variant.platform).sort()).toEqual(["FACEBOOK", "INSTAGRAM"]);
+    expect(made.every((variant) => variant.caption.length > 0)).toBe(true);
     // A day that has already ended in the client's calendar is refused as such, not as "full".
     const past = await schedule(scheduled.post.id, "FACEBOOK", "2027-02-28");
     expect(past.statusCode).toBe(409);
@@ -303,6 +320,33 @@ describe("POST /v1/publish-jobs (schedule)", () => {
     expect((await schedule("nope")).statusCode).toBe(404);
     // The fixture's job and the one the post with no round got; no refusal made one.
     expect(await testDb().publishJob.count()).toBe(2);
+  });
+
+  it("leaves the variants of a post approved in the app to the Publisher", async () => {
+    // Approved a moment ago: the Publisher's first transaction, which makes every platform's
+    // variant and schedules them, hasn't run yet.
+    const { post } = await unscheduledPost();
+    await testDb().postVariant.deleteMany({ where: { postId: post.id } });
+    await testDb().approvalRequest.updateMany({
+      where: { postId: post.id },
+      data: { contentHash: await currentContentHash(testDb(), post.id) },
+    });
+    const early = await send("POST", "/v1/publish-jobs", cookies.manager, {
+      postId: post.id,
+      platform: "INSTAGRAM",
+      date: WEDNESDAY,
+    });
+    expect(early.statusCode, early.body).toBe(409);
+    expect(early.json()).toMatchObject({
+      error: {
+        message: "The Publisher hasn't prepared this post for Instagram yet; try again in a minute",
+      },
+    });
+    // Nothing the Publisher would then skip: the post is still approved, with no variant or job.
+    expect(await testDb().postVariant.count({ where: { postId: post.id } })).toBe(0);
+    expect((await testDb().post.findUniqueOrThrow({ where: { id: post.id } })).status).toBe(
+      "APPROVED",
+    );
   });
 });
 
@@ -983,14 +1027,45 @@ describe("a post brought in standing approved, with no approval round", () => {
     return `${step}${step === "published" ? "" : `: ${(await jobOf(jobId)).lastError}`}`;
   };
 
-  it("is approved by whoever schedules it: round 1, over what goes out, on the record", async () => {
-    const { post, take } = await importedPost();
+  /** The take's master in storage, so a job showing it can really go out. */
+  async function stored(take: Asset) {
     const master = await sharp({
       create: { width: take.width!, height: take.height!, channels: 3, background: "#0E7C66" },
     })
       .png()
       .toBuffer();
     await t.deps.storage.put(take.storageKey!, master, "image/png");
+  }
+
+  /** A caption edit that fits the post's platforms. */
+  function captionEdit(post: { copy: unknown; platforms: readonly Platform[] }, caption: string) {
+    const copy = CopywriterOutput.parse(post.copy);
+    return {
+      copy: {
+        ...copy,
+        caption,
+        platformCaptions: post.platforms.map((platform) => ({ platform, caption })),
+      },
+    };
+  }
+
+  /** The client's chain: one step only an admin signs. */
+  const OWNER_SIGN_OFF = {
+    steps: [
+      { name: "Owner sign-off", approverRoles: ["ADMIN"], approverUserIds: [], minApprovals: 1 },
+    ],
+  };
+
+  const scheduleAttempt = (postId: string) =>
+    send("POST", "/v1/publish-jobs", cookies.manager, {
+      postId,
+      platform: "INSTAGRAM",
+      date: WEDNESDAY,
+    });
+
+  it("is approved by whoever schedules it: round 1, over what goes out, on the record", async () => {
+    const { post, take } = await importedPost();
+    await stored(take);
     const instagram = await scheduled(post.id);
 
     const [audit] = await auditOf(AUDIT_ACTIONS.publishSchedule);
@@ -1104,6 +1179,122 @@ describe("a post brought in standing approved, with no approval round", () => {
       attentionReason: "The post has no approval round",
     });
     expect(await roundsOf(post.id)).toEqual([[1, "PENDING"]]);
+  });
+
+  it("goes through the client's chain when it is edited before anyone schedules it", async () => {
+    await testDb().client.update({
+      where: { id: client.id },
+      data: { approvalChain: OWNER_SIGN_OFF },
+    });
+    const { post } = await importedPost();
+    const edited = await send(
+      "PATCH",
+      `/v1/posts/${post.id}/copy`,
+      cookies.editor,
+      captionEdit(post, "Fresh from the oven at seven."),
+    );
+    expect(edited.statusCode, edited.body).toBe(200);
+    // Approved as imported, not as edited: round 1 waits on the client's chain.
+    expect((await postOf(post.id)).status).toBe("PENDING_APPROVAL");
+    const [round, ...more] = await testDb().approvalRequest.findMany({
+      where: { postId: post.id },
+    });
+    expect(more).toEqual([]);
+    expect(round).toMatchObject({ round: 1, status: "PENDING", chain: OWNER_SIGN_OFF });
+
+    // A manager can neither schedule it nor sign the owner's step.
+    const refused = await scheduleAttempt(post.id);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      error: { message: "Only an approved post can be scheduled; this one is pending approval" },
+    });
+    const decide = (cookie: CookieHeader) =>
+      send("POST", `/v1/approvals/${round!.id}/decision`, cookie, { decision: "APPROVE" });
+    expect((await decide(cookies.manager)).statusCode).toBe(403);
+    expect((await decide(cookies.admin)).statusCode).toBe(200);
+    expect((await postOf(post.id)).status).toBe("APPROVED");
+    expect(await testDb().publishJob.count()).toBe(0);
+  });
+
+  it("goes back to approval when a Vault take replaces its take before anyone schedules it", async () => {
+    const { post } = await importedPost();
+    const trial = await vaultTake(post);
+    await promoteVaultTake(t.deps, trial.id);
+    expect((await postOf(post.id)).status).toBe("PENDING_APPROVAL");
+    expect(await roundsOf(post.id)).toEqual([[1, "PENDING"]]);
+    expect((await scheduleAttempt(post.id)).statusCode).toBe(409);
+  });
+
+  it("waits for its re-cut when the take its platform frames show is replaced before scheduling", async () => {
+    const { post } = await importedPost();
+    await createAsset({
+      client,
+      campaignId: post.campaignId,
+      postId: post.id,
+      role: "VARIANT_FRAME",
+    });
+    const trial = await vaultTake(post);
+    await promoteVaultTake(t.deps, trial.id);
+    // The re-cut opens round 1 once the new frames are in; nothing goes on a day meanwhile.
+    expect((await postOf(post.id)).status).toBe("PENDING_APPROVAL");
+    expect(await roundsOf(post.id)).toEqual([]);
+    expect((await scheduleAttempt(post.id)).statusCode).toBe(409);
+  });
+
+  it("refuses to schedule it after an edit that landed while the scheduling waited for the post", async () => {
+    const { post } = await importedPost();
+    const actual = await vi.importActual<typeof Locks>("../../src/orchestrator/locks");
+    let scheduling: ReturnType<typeof scheduleAttempt> | undefined;
+    vi.mocked(lockPost).mockImplementationOnce(async (tx, postId) => {
+      // The edit holds the post; the scheduling comes in now and waits for it.
+      await actual.lockPost(tx, postId);
+      scheduling = scheduleAttempt(post.id);
+      for (let tries = 0; tries < 60; tries += 1) {
+        const [waiting] = await testDb().$queryRaw<{ count: bigint }[]>`
+          SELECT count(*) AS count FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        if (waiting && waiting.count > 0n) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    });
+    const edited = await send(
+      "PATCH",
+      `/v1/posts/${post.id}/copy`,
+      cookies.editor,
+      captionEdit(post, "Fresh from the oven at seven."),
+    );
+    expect(edited.statusCode, edited.body).toBe(200);
+    const refused = await scheduling!;
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(await testDb().publishJob.count()).toBe(0);
+    expect(await roundsOf(post.id)).toEqual([[1, "PENDING"]]);
+  });
+
+  it("keeps its other platform schedulable once the first is live and scored", async () => {
+    const { post, take } = await importedPost();
+    await stored(take);
+    const instagram = await scheduled(post.id);
+    expect(await publishAt(instagram.id)).toBe("published");
+    expect((await postOf(post.id)).status).toBe("LIVE");
+
+    // Instagram's variant is scored: Facebook, still to go out, keeps the post from being done.
+    await testDb().postVariant.updateMany({
+      where: { postId: post.id, platform: "INSTAGRAM" },
+      data: { scoredAt: new Date(NOW) },
+    });
+    const scored = await testDb().$transaction((tx) => scoreIfComplete(tx, post.id, new Date(NOW)));
+    expect(scored).toBeNull();
+    expect((await postOf(post.id)).status).toBe("LIVE");
+    await scheduled(post.id, "FACEBOOK");
+  });
+
+  it("leaves the scheduler's approval out of the first-round approval rate", async () => {
+    const { post } = await importedPost();
+    await scheduled(post.id);
+    const growth = await send("GET", `/v1/dashboard/growth?clientId=${client.id}`, cookies.manager);
+    expect(growth.statusCode, growth.body).toBe(200);
+    // Approved outside the app: counted as approved, never as passing review the first time.
+    expect(growth.json<GrowthDto>()).toMatchObject({ approvedPosts: 1, approvalPassRate: 0 });
   });
 });
 

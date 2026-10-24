@@ -42,7 +42,7 @@ import { EventBatch } from "../orchestrator/events";
 import { plannedGraphOf, routeLayoutRevision, routeVisualRevision } from "../orchestrator/feedback";
 import { advance } from "../orchestrator/graph";
 import { lockPost, shareLockCampaign } from "../orchestrator/locks";
-import { postUpdated, requireTransition } from "../orchestrator/post-status";
+import { postUpdated, requireTransition, STANDS_APPROVED } from "../orchestrator/post-status";
 import { refNumber } from "../orchestrator/progress";
 import { cancelScheduledForPost } from "../orchestrator/publishing";
 import { shotGaps } from "../orchestrator/takes";
@@ -557,7 +557,9 @@ export async function editCopy(
     await refreshVariantText(tx, postId, copy);
     const cancelled = await cancelOpenRounds(tx, postId, now);
     let updated = await tx.post.update({ where: { id: postId }, data: edit });
-    if (cancelled.length > 0) {
+    // A post standing approved with no round to cancel (brought in by the client import) is
+    // approved as it was imported, not as edited: the edit sends it through the client's chain.
+    if (cancelled.length > 0 || STANDS_APPROVED.has(current.status)) {
       await cancelScheduledForPost(tx, events, postId, "copyEdited");
       updated = await requireTransition(tx, postId, "PENDING_APPROVAL", {
         approvedAt: null,

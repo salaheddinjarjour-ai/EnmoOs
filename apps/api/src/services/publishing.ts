@@ -8,7 +8,10 @@ import {
   RETRYABLE_PUBLISH_STATUSES,
   SlotSource,
   variantFormat,
+  type CopywriterOutput,
   type KnownAuditAction,
+  type Platform,
+  type PostType,
   type PublishJobDto,
   type PublishStatus,
   type SchedulePublishJobBody,
@@ -22,7 +25,6 @@ import { parseStored } from "../lib/stored";
 import { afterCommit } from "../orchestrator/after-commit";
 import {
   approvalResolved,
-  currentContentHash,
   lockReopenableRounds,
   openApprovedRound,
 } from "../orchestrator/approval-round";
@@ -234,6 +236,25 @@ function throwIfPast(date: string, now: Date, timezone: string): void {
   }
 }
 
+/** A variant, made from the copy as the Publisher makes it, for each platform of the post lacking one. */
+async function makeMissingVariants(
+  tx: DbTransaction,
+  post: { id: string; type: PostType; platforms: readonly Platform[] },
+  copy: CopywriterOutput,
+): Promise<void> {
+  const made = await tx.postVariant.findMany({
+    where: { postId: post.id },
+    select: { platform: true },
+  });
+  for (const platform of post.platforms) {
+    const format = variantFormat(post.type, platform);
+    if (!format || made.some((variant) => variant.platform === platform)) continue;
+    await tx.postVariant.create({
+      data: { postId: post.id, platform, format, ...variantCopyOf(copy, platform) },
+    });
+  }
+}
+
 /** Every platform of the post that takes its type has a job that counts (not CANCELLED). */
 async function fullyScheduled(tx: DbTransaction, postId: string): Promise<boolean> {
   const post = await tx.post.findUniqueOrThrow({
@@ -260,9 +281,11 @@ async function fullyScheduled(tx: DbTransaction, postId: string): Promise<boolea
  * this one is out too). The variant is checked as the Publisher checks it (publishing rules,
  * banned words), and scheduling the post's last unscheduled platform answers the Publisher's flag.
  * A post with no approval round at all (brought in from outside the app standing approved, by the
- * client import) is approved by whoever schedules it: its round 1 opens APPROVED over what it holds
- * once its variant is made, with their decision, so the publish guard and every later edit hold it
- * to that approval like any other post's. Audited publish.schedule (data.approvedRound when it
+ * client import, and untouched since: any edit, take or re-cut sends it through the client's chain
+ * first) is approved by whoever schedules it, by owner decision: its variants are made for all its
+ * platforms, and its round 1 opens APPROVED over what it holds, with their decision, so the publish
+ * guard and every later edit hold it to that approval like any other post's. A post with a round
+ * waits for the Publisher to make its variants. Audited publish.schedule (data.approvedRound when it
  * opened that round). CONFLICT unless the post stands approved (its status one that follows
  * its publish jobs) and the platform has no job that counts, or when the day has no free slot, or
  * while the client's own approval of the post is still owed (Client.requireClientApproval);
@@ -287,9 +310,8 @@ export async function schedule(
         approvalRequests: {
           orderBy: { round: "desc" },
           take: 1,
-          select: { id: true, status: true, contentHash: true },
+          select: { id: true, status: true },
         },
-        variants: { where: { platform }, include: { publishJob: true } },
       },
     });
     if (!post) throw notFound("Post");
@@ -326,35 +348,29 @@ export async function schedule(
       throw conflict(`This post isn't going to ${label}`, { platform });
     }
     const copy = copyOf(post);
-    let [variant] = post.variants;
-    if (!variant) {
-      // The Publisher makes a post's variants when it schedules an approved round, and extends the
-      // round's hash over them while nothing else changed since the approval. That never happens
-      // for a post with no round (it came in from outside the app), nor for the other platforms of
-      // one whose round 1 its scheduler opened here: the variant for this platform is made here
-      // from the copy, as the Publisher makes it, and covered the same way. A post whose content
-      // moved on from its round is the Publisher's (or the guard's) to deal with.
-      if (round && round.contentHash !== (await currentContentHash(tx, postId))) {
-        throw conflict(
-          `The Publisher hasn't prepared this post for ${label} yet; try again in a minute`,
-          { platform },
-        );
-      }
+    if (!round) {
+      // The Publisher makes a post's variants when it schedules an approved round, which never
+      // happens for a post with no round (it came in from outside the app). Its variants are made
+      // here from its copy, as the Publisher makes them, for every platform of the post at once:
+      // the scheduler's round 1 below covers the post as imported, its other platforms go on a day
+      // under that round, and one live on a platform isn't scored as done while the rest wait.
       if (!copy) {
         throw unprocessable(`It can't go out on ${label}: the post has no copy to publish`, {
           platform,
         });
       }
-      variant = await tx.postVariant.create({
-        data: { postId, platform, format, ...variantCopyOf(copy, platform) },
-        include: { publishJob: true },
-      });
-      if (round) {
-        await tx.approvalRequest.update({
-          where: { id: round.id },
-          data: { contentHash: await currentContentHash(tx, postId) },
-        });
-      }
+      await makeMissingVariants(tx, post, copy);
+    }
+    const variant = await tx.postVariant.findUnique({
+      where: { postId_platform: { postId, platform } },
+      include: { publishJob: true },
+    });
+    if (!variant) {
+      // A post with a round is the Publisher's: its variants are a moment away.
+      throw conflict(
+        `The Publisher hasn't prepared this post for ${label} yet; try again in a minute`,
+        { platform },
+      );
     }
     const current = variant.publishJob;
     if (current && current.status !== "CANCELLED") {

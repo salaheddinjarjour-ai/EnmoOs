@@ -58,6 +58,13 @@ export const FROZEN_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
   "FAILED",
 ]);
 
+/**
+ * Posts that stand approved and wait to go out. One of these with no round to cancel came in from
+ * outside the app (the client import): an edit, a new take or a re-cut of it still has to reopen its
+ * approval, since nobody approved the changed post.
+ */
+export const STANDS_APPROVED: ReadonlySet<PostStatus> = new Set(["APPROVED", "SCHEDULED"]);
+
 export function canTransition(from: PostStatus, to: PostStatus): boolean {
   return POST_TRANSITIONS[to].includes(from);
 }
