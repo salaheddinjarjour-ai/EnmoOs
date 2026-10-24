@@ -525,6 +525,19 @@ function waitForFrameVersion(h: Harness, postId: string, version: number) {
   }, 45_000);
 }
 
+/** A revision's tasks from the first (which waits on none of them) along what each waits on. */
+function inChainOrder<T extends { id: string; dependsOn: string[] }>(tasks: readonly T[]): T[] {
+  const ids = new Set(tasks.map((task) => task.id));
+  const ordered: T[] = [];
+  let next = tasks.find((task) => !task.dependsOn.some((id) => ids.has(id)));
+  while (next) {
+    ordered.push(next);
+    const previous: T = next;
+    next = tasks.find((task) => task.dependsOn.includes(previous.id));
+  }
+  return ordered;
+}
+
 /** Every round of the post, oldest first, as [round, status]. */
 async function roundsOf(postId: string) {
   const rounds = await testDb().approvalRequest.findMany({
@@ -1297,7 +1310,9 @@ describe("a reel without video assembly", () => {
     );
     // The take that goes out follows the script: the Copywriter lengthens scene 0 and the Visual
     // Director renders the takes again at the new length, before the Adapter cuts and QA looks.
-    const revision = tasks.filter((task) => task.revision === 1);
+    // Read in chain order (each task waits on the one before it): the chain's tasks are written a
+    // millisecond or less apart, so their createdAt can tie, or run backwards when the clock steps.
+    const revision = inChainOrder(tasks.filter((task) => task.revision === 1));
     expect(revision.map((task) => [task.action, task.status])).toEqual([
       ["write", "SUCCEEDED"],
       ["direct", "SUCCEEDED"],
