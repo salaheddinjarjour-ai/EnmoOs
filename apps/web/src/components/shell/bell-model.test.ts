@@ -79,6 +79,20 @@ describe("bellBadge", () => {
       tone: null,
     });
   });
+
+  it("counts a held post that is back in approval on you once, as the approval", () => {
+    const held = alert({ id: "held:p1", kind: "held", postId: "p1" });
+    const elsewhere = alert({ id: "held:p2", kind: "held", postId: "p2" });
+    expect(
+      bellBadge({
+        alerts: [held, elsewhere],
+        approvals: 1,
+        approvalPostIds: ["p1"],
+        clientAsks: 0,
+        declined: 0,
+      }),
+    ).toEqual({ count: 2, tone: "amber" });
+  });
 });
 
 describe("dismissed alerts", () => {

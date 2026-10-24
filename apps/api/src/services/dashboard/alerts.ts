@@ -239,13 +239,18 @@ function holdMessage(
   },
   reason: HoldReason,
 ): string {
-  // The hold itself wrote the post's note (publishing/client-hold.ts, the guard's flag): it is the
-  // most specific account, the client's words or the banned words included.
+  // The hold itself wrote the post's note (publishing/client-hold.ts, the guard's flag): while the
+  // flag stands it is the most specific account, the client's words or the banned words included.
   if (post.needsAttention && post.attentionReason) {
     return asSentence(withRef(post.ref, post.attentionReason));
   }
   if (reason === "clientApproval") {
-    return `${post.ref} was taken off the schedule: the client hasn't approved this version yet.`;
+    // Still approved: it waits for the client. Moved on (the team sent the client's change request
+    // on, or the round reopened): it is the client's changes that took it off, and the post is now
+    // with the agents or in approval, so the alert says where, not "waiting for the client".
+    return post.status === "APPROVED" || post.status === "SCHEDULED"
+      ? `${post.ref} was taken off the schedule: the client hasn't approved this version yet.`
+      : `${post.ref} was taken off the schedule: the client asked for changes.${holdNext(post.status, reason)}`;
   }
   return `${post.ref} was held back at publish time: ${HOLD_WHY[reason]}.${holdNext(post.status, reason)}`;
 }
@@ -313,14 +318,24 @@ async function postAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]
       approvedAt: true,
       targetDate: true,
       updatedAt: true,
+      variants: { select: { publishJob: { select: { status: true, lastError: true } } } },
     },
   });
   return posts.map((post): AlertDto => {
     const reason =
       post.attentionReason ?? (post.status === "FAILED" ? "it failed" : "it needs a human");
+    // Part of the post went out and the guard held the rest back (a banned word on one platform):
+    // nothing failed, so it reads "Held", like a post held back whole.
+    const heldPart =
+      post.status !== "FAILED" &&
+      post.variants.some(
+        (variant) =>
+          variant.publishJob?.status === "CANCELLED" &&
+          HOLD_REASON_OF.has(variant.publishJob.lastError ?? ""),
+      );
     return {
       id: `post:${post.id}`,
-      kind: "failed",
+      kind: heldPart ? "held" : "failed",
       entityType: "Post",
       entityId: post.id,
       message: asSentence(withRef(post.ref, reason)),

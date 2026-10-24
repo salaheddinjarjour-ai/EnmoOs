@@ -61,6 +61,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   const badge = bellBadge({
     alerts: current,
     approvals: approvals.length,
+    approvalPostIds: approvals.map((request) => request.post.id),
     clientAsks: clientAsks.length,
     declined: declined.length,
   });

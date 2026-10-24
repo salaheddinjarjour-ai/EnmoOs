@@ -59,20 +59,29 @@ function strongest(tones: readonly AlertTone[]): AlertTone | null {
 /**
  * What the badge says: every approval waiting on the viewer (green), every client ask and declined
  * agreement (amber: a person outside is waiting), and the current alerts that ask for something.
- * Good news ("Beating its usual") and older alerts are listed but don't count.
+ * Good news ("Beating its usual") and older alerts are listed but don't count, and a held post
+ * that is back in approval and waiting on the viewer counts once, as the approval.
  */
 export function bellBadge({
   alerts,
   approvals,
+  approvalPostIds = [],
   clientAsks,
   declined,
 }: {
-  alerts: readonly Pick<AlertDto, "kind">[];
+  alerts: readonly Pick<AlertDto, "kind" | "postId">[];
   approvals: number;
+  /** The posts of the approvals waiting on the viewer. */
+  approvalPostIds?: readonly string[];
   clientAsks: number;
   declined: number;
 }): BellBadge {
-  const counted = alerts.filter((alert) => alertNeedsAction(alert.kind));
+  const awaiting = new Set(approvalPostIds);
+  const counted = alerts.filter(
+    (alert) =>
+      alertNeedsAction(alert.kind) &&
+      !(alert.kind === "held" && alert.postId !== null && awaiting.has(alert.postId)),
+  );
   const tones: AlertTone[] = counted.map((alert) => ALERT_KIND_TONE[alert.kind]);
   if (approvals > 0) tones.push("green");
   if (clientAsks + declined > 0) tones.push("amber");

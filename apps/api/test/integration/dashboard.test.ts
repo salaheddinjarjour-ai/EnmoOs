@@ -775,6 +775,19 @@ describe("GET /v1/dashboard/alerts", () => {
         { platform: "FACEBOOK", ...cancelled("bannedWords", 31) },
       ],
     });
+    // Instagram went out; the guard held Facebook back for a banned word and flagged the post.
+    const partlyOut = await postIn(campaign, {
+      status: "LIVE",
+      approvedAt: ago(DAY_MS),
+      needsAttention: true,
+      attentionReason: 'The post uses the client\'s banned words: "written"',
+      rounds: ["APPROVED"],
+      variants: [
+        { platform: "INSTAGRAM", job: "PUBLISHED", publishedAt: ago(HOUR_MS) },
+        { platform: "FACEBOOK", ...cancelled("bannedWords", 26) },
+      ],
+      updatedAt: ago(25 * MINUTE_MS),
+    });
     // Approved and scheduled again after an earlier hold: nothing is held any more.
     await postIn(campaign, {
       status: "SCHEDULED",
@@ -837,12 +850,64 @@ describe("GET /v1/dashboard/alerts", () => {
       },
       {
         ...base,
+        // The flagged post's own alert, "Held" rather than "Failed": nothing failed.
+        id: `post:${partlyOut.id}`,
+        entityId: partlyOut.id,
+        postId: partlyOut.id,
+        message: `${partlyOut.ref}: The post uses the client's banned words: "written".`,
+        href: `/calendar?client=${client.id}`,
+        createdAt: ago(25 * MINUTE_MS).toISOString(),
+      },
+      {
+        ...base,
         id: `held:${banned.id}`,
         entityId: banned.id,
         postId: banned.id,
         message: `${banned.ref} was held back at publish time: the content uses the client's banned words. It's back with the agents and comes round for approval again.`,
         createdAt: ago(30 * MINUTE_MS).toISOString(),
       },
+    ]);
+  });
+
+  it("words a client hold by where the post is now, once the team sent the changes on", async () => {
+    const client = await createClient({ name: "Sent On Co" });
+    const campaign = await campaignOf(client);
+    const cancelledForClient = (minutesAgo: number) =>
+      ({
+        job: "CANCELLED",
+        lastError: PUBLISH_CANCEL_REASONS.clientApproval,
+        scheduledFor: at("2027-03-26T16:00:00.000Z"),
+        jobUpdatedAt: ago(minutesAgo * MINUTE_MS),
+      }) as const;
+    // The team sent the client's words on: the agents are reworking it, the hold's flag is spent.
+    const reworking = await postIn(campaign, {
+      status: "DRAFTING",
+      rounds: ["APPROVED", "CANCELLED"],
+      variants: [{ platform: "INSTAGRAM", ...cancelledForClient(10) }],
+    });
+    // The rework is done and the post is in approval again.
+    const inApproval = await postIn(campaign, {
+      status: "PENDING_APPROVAL",
+      rounds: ["APPROVED", "CANCELLED", "PENDING"],
+      variants: [{ platform: "INSTAGRAM", ...cancelledForClient(20) }],
+    });
+
+    const { items } = await get<AlertListResponse>(
+      `/v1/dashboard/alerts?clientId=${client.id}`,
+      await cookieFor("EDITOR"),
+    );
+    // Not "the client hasn't approved this version yet": the post isn't waiting for the client.
+    expect(items.map((item) => [item.kind, item.postId, item.message])).toEqual([
+      [
+        "held",
+        reworking.id,
+        `${reworking.ref} was taken off the schedule: the client asked for changes. It's back with the agents and comes round for approval again.`,
+      ],
+      [
+        "held",
+        inApproval.id,
+        `${inApproval.ref} was taken off the schedule: the client asked for changes. Its approval is open again.`,
+      ],
     ]);
   });
 
