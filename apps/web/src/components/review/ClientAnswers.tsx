@@ -144,7 +144,7 @@ function AnswerRow({
           </Button>
           <Link
             href={`/brief/${encodeURIComponent(review.campaign.id)}`}
-            className="text-xs text-steel hover:text-paper"
+            className="inline-flex min-h-9 items-center text-xs text-steel hover:text-paper"
           >
             Open the thread
           </Link>
