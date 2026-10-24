@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -16,6 +16,7 @@ import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
+import { activeClientId, withoutClient } from "@/lib/client-param";
 import { ApprovalFilters } from "./ApprovalFilters";
 import { ApprovalTile } from "./ApprovalTile";
 import { PlansPanel } from "./PlansPanel";
@@ -61,9 +62,21 @@ export function ApprovalsScreen() {
   const params = useSearchParams();
   const toast = useToast();
   const { user } = useSession();
-  const filters = useMemo(() => filtersFromSearchParams(params), [params]);
-  const approvals = useApprovals(toApprovalListQuery(filters));
   const clients = useClients();
+  const requested = useMemo(() => filtersFromSearchParams(params), [params]);
+  // A client archived or gone since the link was made is no filter: the queue is every client's,
+  // as the page says, and the address drops it.
+  const staleClient =
+    requested.clientId !== null && activeClientId(requested.clientId, clients.data) === null;
+  const filters = useMemo(
+    () => (staleClient ? { ...requested, clientId: null } : requested),
+    [requested, staleClient],
+  );
+  useEffect(() => {
+    if (staleClient)
+      router.replace(`${pathname}${withoutClient(params.toString())}`, { scroll: false });
+  }, [staleClient, params, pathname, router]);
+  const approvals = useApprovals(toApprovalListQuery(filters));
   const campaigns = useCampaigns();
   const canBatch = useCan("approvals.approveAll");
   const canBrief = useCan("campaigns.create");

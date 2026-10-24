@@ -3,7 +3,7 @@
 import { PLATFORM_LABEL, type ResultsPostDto, type ResultsResponse } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -17,7 +17,7 @@ import { formatDateTime } from "@/components/ui/time";
 import { useClients } from "@/hooks/useClients";
 import { useResults } from "@/hooks/useResults";
 import { errorMessage } from "@/lib/api";
-import { clientIdFromParams } from "@/lib/client-param";
+import { activeClientId, clientIdFromParams, withoutClient } from "@/lib/client-param";
 import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
@@ -53,8 +53,17 @@ export function ResultsScreen() {
   const clients = useClients();
 
   const roster = useMemo(() => clients.data ?? [], [clients.data]);
-  const clientId = clientIdFromParams(params) ?? roster[0]?.id ?? null;
+  const requested = clientIdFromParams(params);
+  // A client archived or gone since the link was made: the first client's results instead of a
+  // page that never loads, and the address drops it.
+  const staleClient = requested !== null && activeClientId(requested, clients.data) === null;
+  const clientId = (staleClient ? null : requested) ?? roster[0]?.id ?? null;
   const client = roster.find((candidate) => candidate.id === clientId) ?? null;
+  useEffect(() => {
+    if (staleClient) {
+      router.replace(`${pathname}${withoutClient(params.toString())}`, { scroll: false });
+    }
+  }, [staleClient, params, pathname, router]);
   const from = params.get("from");
   const to = params.get("to");
   const range = from && to && DAY_PATTERN.test(from) && DAY_PATTERN.test(to) ? { from, to } : null;

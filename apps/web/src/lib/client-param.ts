@@ -13,6 +13,30 @@ export function clientIdFromParams(params: { get(name: string): string | null })
   return params.get(CLIENT_PARAM) || params.get(LEGACY_CLIENT_PARAM) || null;
 }
 
+/**
+ * The client an address names, when it is one of the active clients (`active`, the clients list;
+ * null or undefined while it loads, when the address is taken at its word). A client archived or
+ * gone since the link was made (an old bookmark, a page of an archived client) names none: the
+ * navigation doesn't carry it on, and a screen shows every client (or its first) instead of an
+ * empty page filtered to it.
+ */
+export function activeClientId(
+  requested: string | null,
+  active: readonly { id: string }[] | null | undefined,
+): string | null {
+  if (!requested || !active) return requested;
+  return active.some((client) => client.id === requested) ? requested : null;
+}
+
+/** A search (without its "?") less the client it names under either name: "?rest", or "". */
+export function withoutClient(search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete(CLIENT_PARAM);
+  params.delete(LEGACY_CLIENT_PARAM);
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
+
 /** The client whose own page a pathname is (`/clients/<id>` and its tabs), else null. */
 export function clientIdFromPathname(pathname: string): string | null {
   const match = /^\/clients\/([^/?#]+)/.exec(pathname);

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { filtersFromSearchParams as approvalFilters } from "@/components/approvals/approvals-model";
 import { filtersFromSearchParams as labFilters } from "@/components/vault/vault-model";
-import { clientIdFromParams, clientIdFromPathname, clientSearch, withClient } from "./client-param";
+import {
+  activeClientId,
+  clientIdFromParams,
+  clientIdFromPathname,
+  clientSearch,
+  withClient,
+  withoutClient,
+} from "./client-param";
 
 describe("clientIdFromParams", () => {
   it("reads ?client=, falls back to the older ?clientId=, and treats blank as none", () => {
@@ -42,6 +49,28 @@ describe("withClient", () => {
     expect(withClient("/lab", "a b")).toBe("/lab?client=a+b");
     expect(clientSearch("a/b")).toBe("?client=a%2Fb");
     expect(clientSearch(null)).toBe("");
+  });
+});
+
+describe("a client the address names that isn't an active client", () => {
+  const active = [{ id: "cl1" }, { id: "cl2" }];
+
+  it("names none once the active clients are known: archived or gone, it isn't carried on", () => {
+    expect(activeClientId("cl1", active)).toBe("cl1");
+    expect(activeClientId("archived", active)).toBeNull();
+    expect(activeClientId("archived", [])).toBeNull();
+    expect(activeClientId(null, active)).toBeNull();
+    // Still loading: the address is taken at its word until the list says otherwise.
+    expect(activeClientId("cl1", undefined)).toBe("cl1");
+    expect(activeClientId("archived", null)).toBe("archived");
+  });
+
+  it("is dropped from the address, which keeps everything else", () => {
+    expect(withoutClient("client=old&tab=plans")).toBe("?tab=plans");
+    expect(withoutClient("clientId=old&from=2027-02-01&to=2027-02-07")).toBe(
+      "?from=2027-02-01&to=2027-02-07",
+    );
+    expect(withoutClient("client=old")).toBe("");
   });
 });
 
