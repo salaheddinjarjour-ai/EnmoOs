@@ -505,4 +505,62 @@ writer.
 
 ## Validation on the final head
 
+### Fixes after the independent review
+
+An agent that wrote none of this code reviewed `9d24dd5..2ea0fc1` (one high, two medium, eight
+low findings), and the CI mirror on `2ea0fc1` failed four API test files and one shared test.
+Each fix below has a test that failed without it.
+
+- **H1, an edit to a scheduled imported post went out unapproved.** Imported posts stand approved
+  with no approval round, and the publish guard let a post with no round through, so an edit (or a
+  new Vault take) after scheduling was published with nobody approving it. Scheduling such a post
+  now records the scheduler's approval as round 1 over what goes out (their decision, linked to
+  the schedule's audit row); every later edit, take or re-cut reopens approval and takes it off the
+  calendar like any approved post. A later platform of the same post is covered by that round.
+  The guard again refuses a post with no round, and also refuses a post whose own status is back
+  in approval, whatever its rounds say. `237fbe3`.
+- **M1, share-link tests out of date.** The label became required, so five share-link tests
+  failed and two "wrong kind of link" checks passed without testing anything. Every payload now
+  carries a label, the 400 cases check the per-kind target rule's own message, and the review
+  links in the report and contract tests must be created (201) first. `37e1f43`.
+- **The copy-edit test** expected one banned-word hit and got two: the edited caption is carried
+  into the Instagram caption that followed it (`2a366b4`), and that is what goes out, so both are
+  flagged. The expectation changed, not the code. `a5b7c7b`.
+- **The intake "two turns at once" test** passed here and on the base commit, three runs each,
+  with no code change; the intake code is untouched on this branch. Its failure ordered the
+  Manager's brief before messages written earlier, which only a clock stepping back explains, and
+  this WSL machine logs "Time jumped backwards" several times an hour, once minutes before the CI
+  run. Left as an environment flake.
+- **The banned-word cost test** took 5.3 s while the CI mirror and the site loaded the machine; it
+  takes about 0.4 s idle on this head and on the base. Its 5 s bound is unchanged.
+- **M2, a dismissed bell alert never came back.** Dismissals are now kept per occurrence (the
+  alert's id and when it was raised), forgotten once the alert is gone, and stored per user, so an
+  alert that returns is shown and counted again. Checked in the browser. `70f35d4`.
+- **L1** "Sale" → "Offer" no longer turns a hand-written "Sales open Monday" into "Offers open
+  Monday": only a whole main caption is carried. `b32ac78`.
+- **L2** The "sent their note on" alert and thread note are written only after the client's words
+  were really sent on; if that fails, the post's note says the words are still to be sent.
+  **L3** A post held back at publish time raises a "Held" alert on the post, not a "Failed" one on
+  its job, so the Alerts panel no longer shows both. `bfdd061`.
+- **L4** The import's thread repair no longer stops on a thread the API added meanwhile.
+  `509268d`.
+- **L5** A stale or archived `?client=` is dropped: the navigation carries only active clients,
+  and Approvals and Results drop it from the address and show every client's queue or the first
+  client's results (seen in the browser before and after). `cb5ee74`.
+- **L6** Not a defect: moving from a client's page to Approvals, then Calendar, then back, the tab
+  title was each page's own; nothing overwrote it. No change.
+- **L7** The Command Center counts a post held for its client once, as held, not also as approved
+  and unscheduled. `b86ee41`.
+- **L8** The alerts list reads a post's ref as text, not as a pattern. `e8fcc40`.
+
+Two things the H1 fix leaves as they are: an imported post edited before anyone schedules it
+stays approved with no round, and the person who schedules it approves the edited version; and
+the growth tiles' approval pass rate counts the scheduler's round 1 as a first-round approval.
+
+Checks: `p2-verify types` before each commit (lint and typecheck 16/16 each time). `p2-verify all`
+on `cb5ee74` (every fix committed), on this review's own test database: lint and typecheck 16/16;
+shared 469, agents 272, db 48, providers 328 (7 skipped), web 638, API unit 718, API integration
+69 files and 1440 tests (1 skipped), all passing. The browser e2e suite and the production build
+were not run after these fixes.
+
 ## What remains unverified
