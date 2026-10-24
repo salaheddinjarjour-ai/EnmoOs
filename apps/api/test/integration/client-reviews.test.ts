@@ -15,12 +15,15 @@ import type { Deps } from "../../src/deps";
 import { closeRedis, createWorkerConnection } from "../../src/jobs/connection";
 import { publisherScheduleProcessor } from "../../src/jobs/processors/publisher-schedule";
 import { DAY_MS, MINUTE_MS } from "../../src/lib/clock";
+import { conflict } from "../../src/lib/errors";
 import { currentContentHash, lockReopenableRounds } from "../../src/orchestrator/approval-round";
 import type * as ApprovalRound from "../../src/orchestrator/approval-round";
 import { holdForClientIn } from "../../src/publishing/client-hold";
 import type * as ClientHold from "../../src/publishing/client-hold";
 import { publishTick, runPublish } from "../../src/publishing/publish-service";
 import { schedulePost } from "../../src/publishing/schedule";
+import { decide } from "../../src/services/approvals";
+import type * as Approvals from "../../src/services/approvals";
 import { clientGateOf } from "../../src/services/client-gate";
 import { reviewVersion } from "../../src/services/client-review-model";
 import { awaitingClientApproval } from "../../src/services/client-reviews";
@@ -53,6 +56,11 @@ vi.mock("../../src/publishing/client-hold", async (importOriginal) => {
 vi.mock("../../src/orchestrator/approval-round", async (importOriginal) => {
   const actual = await importOriginal<typeof ApprovalRound>();
   return { ...actual, lockReopenableRounds: vi.fn(actual.lockReopenableRounds) };
+});
+// The real decision, behind a spy: one test makes a send-on's decision fail after its hold.
+vi.mock("../../src/services/approvals", async (importOriginal) => {
+  const actual = await importOriginal<typeof Approvals>();
+  return { ...actual, decide: vi.fn(actual.decide) };
 });
 
 let t: TestApp;
@@ -1385,6 +1393,38 @@ describe("the client-approval gate holds at every step", () => {
     expect((await alertsAbout(post.id)).map((alert) => alert.message)).toContainEqual(
       "p1 went back to the agents: the client asked for changes, and the team sent their note on.",
     );
+  });
+
+  it("says the client's words were sent on only once they were", async () => {
+    const fixture = await setup();
+    const post = fixture.posts[0]!;
+    expect((await approveInternally(fixture.requestIds[0]!)).statusCode).toBe(200);
+    await clientAnswers(fixture.token, post, "CHANGES_REQUESTED", "Hmm.");
+    const sentOn = /sent their note on/;
+    const notes = async () =>
+      (await testDb().chatMessage.findMany({ where: { agent: "PUBLISHER" } })).map(
+        (message) => message.content,
+      );
+
+    // The send-on holds the post, then its decision fails (a reviewer decided the round first).
+    vi.mocked(decide).mockRejectedValueOnce(conflict("This approval round is no longer pending"));
+    const failed = await sendOn();
+    expect(failed.statusCode, failed.body).toBe(409);
+    expect((await alertsAbout(post.id)).map((alert) => alert.message).join("\n")).not.toMatch(
+      sentOn,
+    );
+    expect((await notes()).join("\n")).not.toMatch(sentOn);
+    // What the post says is still true: the words are under it, to send on or set aside.
+    const held = await testDb().post.findUniqueOrThrow({ where: { id: post.id } });
+    expect(held).toMatchObject({ status: "PENDING_APPROVAL", needsAttention: true });
+    expect(held.attentionReason).toBe(
+      "p1's approval is open again: the client asked for changes. Their words are under the post; send them on or set them aside.",
+    );
+
+    // Sent on again, they go to the round the hold opened.
+    const sent = await sendOn();
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await statusOf(post.id)).toBe("CHANGES_REQUESTED");
   });
 
   it("leaves a scheduled post alone when its client does not require approval", async () => {

@@ -372,11 +372,12 @@ describe("the publish guard", () => {
     });
     expect(rounds.map((round) => round.status)).toEqual(["CANCELLED", "PENDING"]);
     expect(rounds[1]!.contentHash).toBe(await currentContentHash(db, postId));
+    // A hold, about the post: the open alerts list's "held" row for it, not a "Failed" one beside it.
     expect(await alertsAfter(h, 1)).toEqual([
       {
-        kind: "failed",
-        entityType: "PublishJob",
-        entityId: job!.id,
+        kind: "held",
+        entityType: "Post",
+        entityId: postId,
         message: `Held back p1 on Instagram: ${message}.`,
         clientId: seeded.client.id,
         campaignId: seeded.campaignId,
@@ -419,7 +420,7 @@ describe("the publish guard", () => {
     expect(rounds.map((round) => round.status)).toEqual(["CANCELLED", "PENDING"]);
     expect(
       (await alertsAfter(h, 1)).map((alert) => [alert.kind, alert.entityType, alert.entityId]),
-    ).toEqual([["failed", "PublishJob", job!.id]]);
+    ).toEqual([["held", "Post", postId]]);
     expect((await publisherNotes(seeded.threadId)).at(-1)).toBe(
       `I held back p1 on Instagram: ${message}. Its approval is open again.`,
     );

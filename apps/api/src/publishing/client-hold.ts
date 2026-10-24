@@ -9,7 +9,7 @@ import type { EventBatch } from "../orchestrator/events";
 import { postUpdated, requireTransition } from "../orchestrator/post-status";
 import { cancelScheduledForPost, syncPostPublishStatus } from "../orchestrator/publishing";
 import { clientGateOf, type ClientGate } from "../services/client-gate";
-import { publisherNote } from "./context";
+import { heldAlert, publisherNote } from "./context";
 
 /*
  * Taking a post off the schedule because its client's answer doesn't (or no longer does) approve
@@ -24,8 +24,10 @@ import { publisherNote } from "./context";
  * from. When the newest answer is a request for changes nobody dealt with (or the team is sending
  * one on), the post's approval is opened again, so the team's "send on" has a round to send the
  * client's words to; otherwise the post simply waits, approved, for the client
- * (PostDto.clientReview.waiting). Either way the team gets an alert and a Publisher note that name
- * the client's answer as the reason.
+ * (PostDto.clientReview.waiting). Either way the team gets a "held" alert and a Publisher note that
+ * name the client's answer as the reason; for a send-on, those say the note was sent on, so the
+ * caller writes them once the decision that sends it has gone through (announceSentOnIn), and the
+ * post's own note meanwhile says the words are still to be sent on.
  */
 
 export type HoldTrigger = "answer" | "claim" | "switch" | "sendOn";
@@ -35,6 +37,16 @@ export interface ClientHold {
   cancelled: number;
   /** The post's approval was opened again for the client's change request. */
   reopened: boolean;
+  /** A send-on's alert and note, for announceSentOnIn once the words have gone on. */
+  sentOn?: SentOnNote;
+}
+
+export interface SentOnNote {
+  postId: string;
+  clientId: string;
+  campaignId: string;
+  threadId: string | null;
+  message: string;
 }
 
 function holdMessage(
@@ -44,9 +56,10 @@ function holdMessage(
   cancelled: number,
 ): string {
   if (trigger === "sendOn") {
+    // True until the words have gone on (and if sending them fails): the round is open for them.
     return cancelled > 0
-      ? `${ref} was taken off the schedule: the client asked for changes, and the team sent their note on to the agents.`
-      : `${ref} went back to the agents: the client asked for changes, and the team sent their note on.`;
+      ? `${ref} was taken off the schedule: the client asked for changes. Their words are under the post; send them on or set them aside.`
+      : `${ref}'s approval is open again: the client asked for changes. Their words are under the post; send them on or set them aside.`;
   }
   if (gate.changesRequested) {
     return `${ref} was taken off the schedule: the client asked for changes. Their words are under the post; send them on or set them aside.`;
@@ -108,14 +121,30 @@ export async function holdForClientIn(
     }
   }
 
-  events.alert({
-    kind: "failed",
-    entityType: "Post",
-    entityId: postId,
-    message,
-    clientId: post.clientId,
-    campaignId: post.campaignId,
-  });
+  if (trigger === "sendOn") {
+    const sentOn: SentOnNote = {
+      postId,
+      clientId: post.clientId,
+      campaignId: post.campaignId,
+      threadId: post.campaign.thread?.id ?? null,
+      message:
+        cancelled > 0
+          ? `${post.ref} was taken off the schedule: the client asked for changes, and the team sent their note on to the agents.`
+          : `${post.ref} went back to the agents: the client asked for changes, and the team sent their note on.`,
+    };
+    return { cancelled, reopened, sentOn };
+  }
+  heldAlert(events, { postId, clientId: post.clientId, campaignId: post.campaignId }, message);
   await publisherNote(tx, events, post.campaign.thread?.id, message);
   return { cancelled, reopened };
+}
+
+/** A send-on's alert and Publisher note, once the decision that sent the words on committed. */
+export async function announceSentOnIn(
+  tx: DbTransaction,
+  events: EventBatch,
+  note: SentOnNote,
+): Promise<void> {
+  heldAlert(events, note, note.message);
+  await publisherNote(tx, events, note.threadId, note.message);
 }

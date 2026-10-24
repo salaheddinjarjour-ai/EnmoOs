@@ -15,13 +15,14 @@ import type { Deps } from "../deps";
 import { enqueuePublisherSchedule } from "../jobs/queues";
 import { conflict, forbidden, notFound } from "../lib/errors";
 import { parseStored } from "../lib/stored";
+import { afterCommit } from "../orchestrator/after-commit";
 import { isoDate } from "../orchestrator/context";
 import { lockReopenableRounds } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
 import { plannedGraphOf } from "../orchestrator/feedback";
 import { lockPost } from "../orchestrator/locks";
 import { refNumber } from "../orchestrator/progress";
-import { holdForClientIn } from "../publishing/client-hold";
+import { announceSentOnIn, holdForClientIn, type SentOnNote } from "../publishing/client-hold";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { decide } from "./approvals";
@@ -448,7 +449,7 @@ async function reopenForSendOn(
   deps: Deps,
   user: ServiceUser,
   postId: string,
-): Promise<{ id: string } | null> {
+): Promise<{ id: string; sentOn: SentOnNote | null } | null> {
   const post = await deps.prisma.post.findUnique({
     where: { id: postId },
     select: { status: true, clientId: true, client: { select: { approvalChain: true } } },
@@ -477,14 +478,22 @@ async function reopenForSendOn(
     if (!HOLDABLE_STATUSES.has(current.status)) return null;
     const held = await holdForClientIn(tx, events, postId, deps.clock.now(), "sendOn");
     if (!held.reopened) return null;
-    return tx.approvalRequest.findFirst({
+    const open = await tx.approvalRequest.findFirst({
       where: { postId, status: "PENDING" },
       orderBy: { round: "desc" },
       select: { id: true },
     });
+    return open ? { id: open.id, sentOn: held.sentOn ?? null } : null;
   });
   await events.publish(deps);
   return round;
+}
+
+/** The team hears that the client's words went on: only once the decision that sent them has. */
+async function announceSentOn(deps: Deps, note: SentOnNote): Promise<void> {
+  const events = new EventBatch();
+  await deps.prisma.$transaction((tx) => announceSentOnIn(tx, events, note));
+  await events.publish(deps);
 }
 
 /**
@@ -530,7 +539,7 @@ export async function handleClientReview(
         "The post has changed since the client wrote this, so their comment was about an earlier version and was not sent on. Set it aside, or ask the client again.",
       );
     }
-    const round =
+    const round: { id: string; sentOn?: SentOnNote | null } | null =
       (await deps.prisma.approvalRequest.findFirst({
         where: { postId: review.postId, status: "PENDING" },
         orderBy: { round: "desc" },
@@ -545,6 +554,13 @@ export async function handleClientReview(
       { decision: "REQUEST_CHANGES", feedback: review.comment ?? "", target: body.target },
       "CLIENT",
     );
+    // A hold made for this send-on says the words went on only now that they have.
+    const { sentOn } = round;
+    if (sentOn) {
+      await afterCommit(deps, "telling the team the client's words went on", () =>
+        announceSentOn(deps, sentOn),
+      );
+    }
   }
 
   const now = deps.clock.now();

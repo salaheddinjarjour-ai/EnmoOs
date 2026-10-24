@@ -23,6 +23,7 @@ import {
 } from "../orchestrator/publishing";
 import {
   accountAlert,
+  heldAlert,
   jobAlert,
   loadPublishJob,
   publisherNote,
@@ -455,7 +456,12 @@ export async function refuseIn(
 
   const label = labelOf(job);
   const why = clause(failure.message);
-  jobAlert(events, "failed", cancelled, post, `Held back ${label}: ${why}.`);
+  // A hold, not a failure: the post's "held" alert, which the open alerts list carries too.
+  heldAlert(
+    events,
+    { postId: post.id, clientId: post.clientId, campaignId: post.campaignId },
+    `Held back ${label}: ${why}.`,
+  );
   await publisherNote(tx, events, post.campaign.thread?.id, `I held back ${label}: ${why}.${next}`);
   return { revisedGraph };
 }
