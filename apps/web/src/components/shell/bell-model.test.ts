@@ -4,8 +4,11 @@ import {
   BELL_STALE_DAYS,
   bellAlerts,
   bellBadge,
+  dismissalKey,
+  dismissedAlertsKey,
   DISMISSED_ALERTS_MAX,
   parseDismissed,
+  prunedDismissed,
   withDismissed,
 } from "./bell-model";
 
@@ -35,10 +38,36 @@ describe("bellAlerts", () => {
     const stale = alert({ id: "agent-task:t2", createdAt: daysAgo(BELL_STALE_DAYS + 1) });
     const edge = alert({ id: "agent-task:t3", createdAt: daysAgo(BELL_STALE_DAYS) });
     const dismissed = alert({ id: "metrics:v1" });
-    expect(bellAlerts([fresh, stale, edge, dismissed], new Set(["metrics:v1"]), NOW)).toEqual({
+    expect(
+      bellAlerts([fresh, stale, edge, dismissed], new Set([dismissalKey(dismissed)]), NOW),
+    ).toEqual({
       current: [fresh, edge],
       older: [stale],
     });
+  });
+
+  it("hides a dismissed alert until it goes, and shows it when it comes back", () => {
+    const spent = alert({ id: "budget", kind: "budget", createdAt: daysAgo(1) });
+    let kept = withDismissed([], dismissalKey(spent), [spent]);
+    expect(bellAlerts([spent], new Set(kept), NOW).current).toEqual([]);
+    // Still open on the next fetch: the dismissal stands.
+    expect(prunedDismissed(kept, [spent])).toBeNull();
+
+    // The budget resets: the alert is gone from the next fetch, and the dismissal with it.
+    kept = prunedDismissed(kept, []) ?? kept;
+    expect(kept).toEqual([]);
+    // It runs out again: the same id, shown and counted again.
+    const again = alert({ id: "budget", kind: "budget", createdAt: daysAgo(0) });
+    expect(bellAlerts([again], new Set(kept), NOW).current).toEqual([again]);
+  });
+
+  it("shows an alert that came back between two fetches, though its id is the same", () => {
+    // Dismissed yesterday, the browser closed while it went and came back: a new occurrence.
+    const yesterday = alert({ id: "held:p1", kind: "held", createdAt: daysAgo(1) });
+    const today = alert({ id: "held:p1", kind: "held", createdAt: daysAgo(0) });
+    const kept = withDismissed([], dismissalKey(yesterday), [yesterday]);
+    expect(bellAlerts([today], new Set(kept), NOW).current).toEqual([today]);
+    expect(prunedDismissed(kept, [today])).toEqual([]);
   });
 });
 
@@ -103,18 +132,26 @@ describe("dismissed alerts", () => {
     expect(parseDismissed('["a", 2, "b"]')).toEqual(["a", "b"]);
   });
 
-  it("adds an id once, forgets ids whose alert is gone, and stays bounded", () => {
-    const open = [alert({ id: "a" }), alert({ id: "b" }), alert({ id: "c" })];
-    expect(withDismissed(["a", "gone"], "b", open)).toEqual(["a", "b"]);
-    expect(withDismissed(["a", "b"], "a", open)).toEqual(["b", "a"]);
-    const many = Array.from({ length: DISMISSED_ALERTS_MAX + 5 }, (_, index) => `x${index}`);
-    const kept = withDismissed(
-      many,
-      "last",
-      many.map((id) => alert({ id })),
+  it("adds a dismissal once, forgets those whose alert is gone, and stays bounded", () => {
+    const [a, b, c] = ["a", "b", "c"].map((id) => alert({ id }));
+    const key = (one: AlertDto | undefined) => dismissalKey(one!);
+    const open = [a!, b!, c!];
+    expect(withDismissed([key(a), "gone@then"], key(b), open)).toEqual([key(a), key(b)]);
+    expect(withDismissed([key(a), key(b)], key(a), open)).toEqual([key(b), key(a)]);
+    const many = Array.from({ length: DISMISSED_ALERTS_MAX + 5 }, (_, index) =>
+      alert({ id: `x${index}` }),
     );
+    const kept = withDismissed(many.map(dismissalKey), "last@now", [
+      ...many,
+      alert({ id: "last", createdAt: "now" }),
+    ]);
     expect(kept).toHaveLength(DISMISSED_ALERTS_MAX);
-    expect(kept.at(-1)).toBe("last");
-    expect(kept[0]).toBe("x6");
+    expect(kept.at(-1)).toBe("last@now");
+    expect(kept[0]).toBe(dismissalKey(many[6]!));
+  });
+
+  it("keeps each person's dismissals under their own key", () => {
+    expect(dismissedAlertsKey("u1")).not.toBe(dismissedAlertsKey("u2"));
+    expect(dismissedAlertsKey("u1")).toBe(dismissedAlertsKey("u1"));
   });
 });

@@ -28,13 +28,13 @@ export interface BellAlerts {
   older: AlertDto[];
 }
 
-/** The API's alerts less the dismissed ones, split into current and older. */
+/** The API's alerts less the dismissed ones (by dismissalKey), split into current and older. */
 export function bellAlerts(
   alerts: readonly AlertDto[],
   dismissed: ReadonlySet<string>,
   now: Date,
 ): BellAlerts {
-  const kept = alerts.filter((alert) => !dismissed.has(alert.id));
+  const kept = alerts.filter((alert) => !dismissed.has(dismissalKey(alert)));
   return {
     current: kept.filter((alert) => !isStaleAlert(alert, now)),
     older: kept.filter((alert) => isStaleAlert(alert, now)),
@@ -90,11 +90,29 @@ export function bellBadge({
 
 /* ─── dismissed alerts, this browser's ───────────────────────────────────────────────────────── */
 
+/*
+ * An alert's id names its cause (a task, a post, "budget"), so the same id comes back each time
+ * the cause does. A dismissal hides one occurrence: it is kept under the alert's id and createdAt,
+ * and forgotten once the alert is no longer open (prunedDismissed, on every fetch). An alert that
+ * comes back, even between two fetches, is shown and counted again.
+ */
+
+/** The localStorage key prefix; each signed-in person has their own list (dismissedAlertsKey). */
 export const DISMISSED_ALERTS_KEY = "enmo-dismissed-alerts";
-/** Ids kept, oldest dropped first; the list is pruned to open alerts whenever one is added. */
+/** Dismissals kept, oldest dropped first. */
 export const DISMISSED_ALERTS_MAX = 200;
 
-/** The stored list (a JSON array of alert ids); anything else reads as none. */
+/** Where `userId`'s dismissals are kept in this browser. */
+export function dismissedAlertsKey(userId: string): string {
+  return `${DISMISSED_ALERTS_KEY}:${userId}`;
+}
+
+/** What a dismissal of this occurrence of the alert is kept as. */
+export function dismissalKey(alert: Pick<AlertDto, "id" | "createdAt">): string {
+  return `${alert.id}@${alert.createdAt}`;
+}
+
+/** The stored list (a JSON array of dismissal keys); anything else reads as none. */
 export function parseDismissed(raw: string | null): string[] {
   if (!raw) return [];
   try {
@@ -106,15 +124,28 @@ export function parseDismissed(raw: string | null): string[] {
 }
 
 /**
- * The list with `id` added, less ids the open list no longer carries (their cause is gone, so the
- * dismissal is spent), capped at DISMISSED_ALERTS_MAX.
+ * The list with `key` added, less dismissals of alerts the open list no longer carries (that
+ * occurrence is over, so the dismissal is spent), capped at DISMISSED_ALERTS_MAX.
  */
 export function withDismissed(
-  ids: readonly string[],
-  id: string,
-  open: readonly Pick<AlertDto, "id">[],
+  keys: readonly string[],
+  key: string,
+  open: readonly Pick<AlertDto, "id" | "createdAt">[],
 ): string[] {
-  const openIds = new Set(open.map((alert) => alert.id));
-  const kept = ids.filter((existing) => existing !== id && openIds.has(existing));
-  return [...kept, id].slice(-DISMISSED_ALERTS_MAX);
+  const openKeys = new Set(open.map(dismissalKey));
+  const kept = keys.filter((existing) => existing !== key && openKeys.has(existing));
+  return [...kept, key].slice(-DISMISSED_ALERTS_MAX);
+}
+
+/**
+ * The list less dismissals of alerts no longer open, for each fresh fetch of the open alerts; null
+ * when every one still stands (nothing to write).
+ */
+export function prunedDismissed(
+  keys: readonly string[],
+  open: readonly Pick<AlertDto, "id" | "createdAt">[],
+): string[] | null {
+  const openKeys = new Set(open.map(dismissalKey));
+  const kept = keys.filter((key) => openKeys.has(key));
+  return kept.length === keys.length ? null : kept;
 }

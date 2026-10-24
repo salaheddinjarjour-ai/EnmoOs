@@ -15,6 +15,7 @@ import { useAssetList } from "@/hooks/useAssets";
 import { useClientReviews } from "@/hooks/useClientReviews";
 import { useContracts } from "@/hooks/useContracts";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
+import { useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { formatNavCount } from "@/lib/nav";
 import { BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
@@ -50,7 +51,8 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const items = alerts.data;
-  const { dismissed, dismiss } = useDismissedAlerts();
+  const { user } = useSession();
+  const { dismissed, dismiss } = useDismissedAlerts(user.id, items);
   const { current, older } = useMemo(
     () => bellAlerts(items ?? [], dismissed, new Date()),
     [items, dismissed],
@@ -95,7 +97,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
       text={alert.message}
       at={alert.createdAt}
       onNavigate={() => setOpen(false)}
-      onDismiss={() => dismiss(alert.id, items ?? [])}
+      onDismiss={() => dismiss(alert)}
     />
   );
 

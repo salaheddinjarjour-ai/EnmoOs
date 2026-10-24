@@ -1,40 +1,52 @@
 "use client";
 
 import type { AlertDto } from "@enmo/shared";
-import { useCallback, useSyncExternalStore } from "react";
-import { DISMISSED_ALERTS_KEY, parseDismissed, withDismissed } from "./bell-model";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import {
+  DISMISSED_ALERTS_KEY,
+  dismissalKey,
+  dismissedAlertsKey,
+  parseDismissed,
+  prunedDismissed,
+  withDismissed,
+} from "./bell-model";
 
 /*
- * The alerts dismissed from the bell in this browser (bell-model.ts): a small list in localStorage
- * that follows other tabs through the storage event. Storage can be missing or throw (private
- * windows, blocked site data); a dismissal then lasts for this page's lifetime.
+ * The alerts the signed-in person dismissed from the bell in this browser (bell-model.ts): a small
+ * list in localStorage under their own key, following other tabs through the storage event, and
+ * pruned to the open alerts on every fetch, so an alert that goes and comes back shows again.
+ * Storage can be missing or throw (private windows, blocked site data); a dismissal then lasts for
+ * this page's lifetime.
  */
 
 const listeners = new Set<() => void>();
-let fallback: ReadonlySet<string> | null = null;
-let cached: { raw: string | null; ids: ReadonlySet<string> } | null = null;
+const fallback = new Map<string, ReadonlySet<string>>();
+let cached: { storageKey: string; raw: string | null; keys: ReadonlySet<string> } | null = null;
 const EMPTY: ReadonlySet<string> = new Set();
 
-function readStored(): ReadonlySet<string> {
+function readStored(storageKey: string): ReadonlySet<string> {
   let raw: string | null = null;
   try {
-    raw = window.localStorage.getItem(DISMISSED_ALERTS_KEY);
+    raw = window.localStorage.getItem(storageKey);
   } catch {
     raw = null;
   }
   // The same Set for the same stored text, so useSyncExternalStore sees a stable snapshot.
-  if (!cached || cached.raw !== raw) cached = { raw, ids: new Set(parseDismissed(raw)) };
-  return cached.ids;
+  if (!cached || cached.storageKey !== storageKey || cached.raw !== raw) {
+    cached = { storageKey, raw, keys: new Set(parseDismissed(raw)) };
+  }
+  return cached.keys;
 }
 
-const getSnapshot = (): ReadonlySet<string> => fallback ?? readStored();
+const snapshotOf = (storageKey: string): ReadonlySet<string> =>
+  fallback.get(storageKey) ?? readStored(storageKey);
 const getServerSnapshot = (): ReadonlySet<string> => EMPTY;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== DISMISSED_ALERTS_KEY) return;
-    fallback = null;
+    if (!event.key?.startsWith(DISMISSED_ALERTS_KEY)) return;
+    fallback.delete(event.key);
     listener();
   };
   window.addEventListener("storage", onStorage);
@@ -44,24 +56,47 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function write(ids: string[]): void {
+function write(storageKey: string, keys: string[]): void {
   try {
-    window.localStorage.setItem(DISMISSED_ALERTS_KEY, JSON.stringify(ids));
-    fallback = null;
+    window.localStorage.setItem(storageKey, JSON.stringify(keys));
+    fallback.delete(storageKey);
   } catch {
-    fallback = new Set(ids);
+    fallback.set(storageKey, new Set(keys));
   }
   for (const listener of listeners) listener();
 }
 
-export function useDismissedAlerts(): {
+/**
+ * `userId`'s dismissals in this browser; `open` is the API's open alerts as last fetched (undefined
+ * until they are), against which the list is pruned.
+ */
+export function useDismissedAlerts(
+  userId: string,
+  open: readonly AlertDto[] | undefined,
+): {
   dismissed: ReadonlySet<string>;
-  /** Hides the alert in this browser; `open` is the list as it stands, to forget spent dismissals. */
-  dismiss: (id: string, open: readonly Pick<AlertDto, "id">[]) => void;
+  /** Hides this occurrence of the alert in this browser, for this person. */
+  dismiss: (alert: AlertDto) => void;
 } {
+  const storageKey = dismissedAlertsKey(userId);
+  const getSnapshot = useCallback(() => snapshotOf(storageKey), [storageKey]);
   const dismissed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const dismiss = useCallback((id: string, open: readonly Pick<AlertDto, "id">[]) => {
-    write(withDismissed([...getSnapshot()], id, open));
-  }, []);
+
+  // Each fetch forgets the dismissals of alerts that are no longer open.
+  useEffect(() => {
+    if (!open) return;
+    const pruned = prunedDismissed([...snapshotOf(storageKey)], open);
+    if (pruned) write(storageKey, pruned);
+  }, [open, storageKey]);
+
+  const dismiss = useCallback(
+    (alert: AlertDto) => {
+      write(
+        storageKey,
+        withDismissed([...snapshotOf(storageKey)], dismissalKey(alert), open ?? [alert]),
+      );
+    },
+    [open, storageKey],
+  );
   return { dismissed, dismiss };
 }
