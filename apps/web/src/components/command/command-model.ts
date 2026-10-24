@@ -51,7 +51,10 @@ export interface ClientStatusRow {
   failed: number;
   /** Posts taken off the schedule (held alerts): waiting for the client, or sent back. */
   held: number;
-  /** Approved posts nobody has put on a day yet (status APPROVED: approved, nothing scheduled). */
+  /**
+   * Approved posts nobody has put on a day yet (status APPROVED: approved, nothing scheduled), less
+   * the held ones: a post held for its client is counted once, as held.
+   */
   unscheduled: number;
   /** Nothing waiting, failing, held, unscheduled or asking. */
   quiet: boolean;
@@ -61,10 +64,10 @@ export interface StatusSources {
   approvals: readonly Pick<ApprovalRequestDto, "client" | "canDecide">[];
   calendar: readonly CalendarItemDto[];
   rendering: readonly Pick<AssetDto, "client">[];
-  alerts: readonly Pick<AlertDto, "kind" | "clientId">[];
+  alerts: readonly Pick<AlertDto, "kind" | "clientId" | "postId">[];
   campaigns?: readonly Pick<CampaignDto, "client" | "status" | "clarifyCount">[];
   /** The posts with status APPROVED (GET /posts?status=APPROVED): approved, not scheduled. */
-  approvedPosts?: readonly Pick<PostDto, "clientId" | "status">[];
+  approvedPosts?: readonly Pick<PostDto, "id" | "clientId" | "status">[];
 }
 
 function countBy<T>(items: readonly T[], key: (item: T) => string | null | undefined) {
@@ -108,12 +111,13 @@ export function clientStatusRows(
     sources.alerts.filter((alert) => alert.kind === "failed" || alert.kind === "stuck"),
     (alert) => alert.clientId,
   );
-  const held = countBy(
-    sources.alerts.filter((alert) => alert.kind === "held"),
-    (alert) => alert.clientId,
-  );
+  const heldAlerts = sources.alerts.filter((alert) => alert.kind === "held");
+  const held = countBy(heldAlerts, (alert) => alert.clientId);
+  const heldPosts = new Set(heldAlerts.map((alert) => alert.postId));
   const unscheduled = countBy(
-    (sources.approvedPosts ?? []).filter((post) => post.status === "APPROVED"),
+    (sources.approvedPosts ?? []).filter(
+      (post) => post.status === "APPROVED" && !heldPosts.has(post.id),
+    ),
     (post) => post.clientId,
   );
 

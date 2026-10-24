@@ -82,10 +82,10 @@ describe("clientStatusRows", () => {
         { client: { id: "b", name: "Atlas Gym" } },
       ],
       alerts: [
-        { kind: "escalated", clientId: "b" },
-        { kind: "failed", clientId: "a" },
-        { kind: "stuck", clientId: "a" },
-        { kind: "budget", clientId: null },
+        { kind: "escalated", clientId: "b", postId: "p9" },
+        { kind: "failed", clientId: "a", postId: null },
+        { kind: "stuck", clientId: "a", postId: null },
+        { kind: "budget", clientId: null, postId: null },
       ],
     });
     expect(rows).toEqual([
@@ -149,16 +149,16 @@ describe("clientStatusRows", () => {
       calendar: [],
       rendering: [],
       alerts: [
-        { kind: "held", clientId: "a" },
+        { kind: "held", clientId: "a", postId: "p1" },
         // Good news and bad numbers are alerts too, but not this row's business.
-        { kind: "outperforming", clientId: "b" },
-        { kind: "underperforming", clientId: "b" },
+        { kind: "outperforming", clientId: "b", postId: "p2" },
+        { kind: "underperforming", clientId: "b", postId: "p3" },
       ],
       approvedPosts: [
-        { clientId: "b", status: "APPROVED" },
-        { clientId: "b", status: "APPROVED" },
+        { id: "p2", clientId: "b", status: "APPROVED" },
+        { id: "p3", clientId: "b", status: "APPROVED" },
         // Scheduled already: not waiting for a day.
-        { clientId: "c", status: "SCHEDULED" },
+        { id: "p4", clientId: "c", status: "SCHEDULED" },
       ],
     });
     expect(rows.map((row) => [row.id, row.held, row.unscheduled, row.quiet])).toEqual([
@@ -166,6 +166,21 @@ describe("clientStatusRows", () => {
       ["a", 1, 0, false],
       ["c", 0, 0, true],
     ]);
+  });
+
+  it("counts a post held for its client once, as held, not also as waiting for a day", () => {
+    const [row] = clientStatusRows([clients[0]!], {
+      approvals: [],
+      calendar: [],
+      rendering: [],
+      // p1 stands approved but is held: its client hasn't approved this version.
+      alerts: [{ kind: "held", clientId: "a", postId: "p1" }],
+      approvedPosts: [
+        { id: "p1", clientId: "a", status: "APPROVED" },
+        { id: "p2", clientId: "a", status: "APPROVED" },
+      ],
+    });
+    expect(row).toMatchObject({ held: 1, unscheduled: 1, quiet: false });
   });
 
   it("calls a client quiet while nothing waits, fails or asks, however busy it is", () => {
