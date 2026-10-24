@@ -204,8 +204,11 @@ describe("filters", () => {
     expect(vaultSearch({ ...EMPTY_FILTERS, campaignId: "c1", sceneIndex: 0 }, null)).toBe(
       "?campaignId=c1&sceneIndex=0",
     );
+    // The client under the one name every screen uses (lib/client-param.ts).
+    expect(vaultSearch({ ...EMPTY_FILTERS, clientId: "cl1" }, null)).toBe("?client=cl1");
     // The round trip is stable, so syncing the address never loops.
     for (const filters of [
+      { ...EMPTY_FILTERS, clientId: "cl1", campaignId: "c1" },
       { ...EMPTY_FILTERS, campaignId: "c1", allVersions: true },
       { ...EMPTY_FILTERS, sceneIndex: 0, kind: "VIDEO" as const },
       { ...EMPTY_FILTERS, q: "latte", slideIndex: 4 },

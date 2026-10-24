@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { currentClientIdNow } from "@/lib/current-client";
 import {
   isTypingTarget,
   NAV_CHORD_LEADER,
   NAV_CHORD_TIMEOUT_MS,
+  navHref,
   navItemForShortcut,
   type NavItem,
 } from "@/lib/nav";
@@ -47,7 +49,8 @@ export function useNavShortcuts({
       if (!item) return;
       event.preventDefault();
       onNavigate?.();
-      router.push(item.href);
+      // The chord opens the screen on the client the person is on, as the pills do.
+      router.push(navHref(item, currentClientIdNow()));
       return;
     }
     if (event.key.toLowerCase() === NAV_CHORD_LEADER) {

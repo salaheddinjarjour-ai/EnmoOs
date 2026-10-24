@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  clientIdFromParams,
-  clientIdFromPathname,
-  clientSearch,
-  LEGACY_CLIENT_PARAM,
-  withClient,
-} from "./client-param";
+import { filtersFromSearchParams as approvalFilters } from "@/components/approvals/approvals-model";
+import { filtersFromSearchParams as labFilters } from "@/components/vault/vault-model";
+import { clientIdFromParams, clientIdFromPathname, clientSearch, withClient } from "./client-param";
 
 describe("clientIdFromParams", () => {
   it("reads ?client=, falls back to the older ?clientId=, and treats blank as none", () => {
@@ -42,13 +38,22 @@ describe("withClient", () => {
     );
   });
 
-  it("can write the older name for a screen that still reads only that", () => {
-    expect(withClient("/approvals", "cl1", LEGACY_CLIENT_PARAM)).toBe("/approvals?clientId=cl1");
-  });
-
   it("escapes the id", () => {
     expect(withClient("/lab", "a b")).toBe("/lab?client=a+b");
     expect(clientSearch("a/b")).toBe("?client=a%2Fb");
     expect(clientSearch(null)).toBe("");
+  });
+});
+
+describe("the screens' own address readers", () => {
+  // The Calendar, Results, Brainstorm and the Brief read the address with clientIdFromParams
+  // directly; Approvals and the Lab parse theirs in a model, checked here.
+  it("open on the client the navigation carries, under the new name or the old", () => {
+    for (const search of ["client=cl1", "clientId=cl1"]) {
+      const params = new URLSearchParams(`${search}&platform=INSTAGRAM`);
+      expect(approvalFilters(params)).toMatchObject({ clientId: "cl1", platform: "INSTAGRAM" });
+      expect(labFilters(params).clientId).toBe("cl1");
+    }
+    expect(approvalFilters(new URLSearchParams("")).clientId).toBeNull();
   });
 });

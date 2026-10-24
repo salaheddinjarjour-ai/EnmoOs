@@ -4,6 +4,7 @@ import {
   formatNavCount,
   isTypingTarget,
   NAV_ITEMS,
+  navHref,
   navItemForShortcut,
   navSections,
   visibleNavItems,
@@ -75,6 +76,24 @@ describe("activeNavItem", () => {
   it("does not match lookalike prefixes", () => {
     expect(activeNavItem("/briefing")).toBeUndefined();
     expect(activeNavItem("/")).toBeUndefined();
+  });
+});
+
+describe("navHref", () => {
+  const byHref = (href: string) => NAV_ITEMS.find((item) => item.href === href)!;
+
+  it("carries the current client to the screens that work on one client, under one name", () => {
+    for (const href of ["/brief", "/calendar", "/approvals", "/lab", "/brainstorm", "/results"]) {
+      expect(navHref(byHref(href), "cl1")).toBe(`${href}?client=cl1`);
+    }
+  });
+
+  it("leaves screens about everything, and every screen without a client, as they are", () => {
+    for (const href of ["/command", "/clients", "/developer", "/admin/users"]) {
+      expect(navHref(byHref(href), "cl1")).toBe(href);
+    }
+    expect(navHref(byHref("/calendar"), null)).toBe("/calendar");
+    expect(navHref(byHref("/calendar"), undefined)).toBe("/calendar");
   });
 });
 

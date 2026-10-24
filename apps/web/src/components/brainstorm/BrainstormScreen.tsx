@@ -15,6 +15,7 @@ import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { briefHandoffHref, setBriefHandoff } from "@/lib/brief-handoff";
+import { clientIdFromParams } from "@/lib/client-param";
 import { BrainstormCard } from "./BrainstormCard";
 import { BrainstormComposer } from "./BrainstormComposer";
 import {
@@ -46,7 +47,7 @@ export function BrainstormScreen() {
   const [showPutAway, setShowPutAway] = useState(false);
 
   const roster = useMemo(() => clients.data ?? [], [clients.data]);
-  const requested = params.get("client");
+  const requested = clientIdFromParams(params);
   // A client that is gone (or archived) in the address is the same as none: everyone's notebook.
   const client = roster.find((item) => item.id === requested) ?? null;
   const clientId = client?.id ?? null;

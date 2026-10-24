@@ -1,4 +1,5 @@
 import { Platform, type ApprovalListQuery, type ApprovalRequestDto } from "@enmo/shared";
+import { clientIdFromParams } from "@/lib/client-param";
 
 /*
  * The Approvals Queue's view model (MASTER_PLAN §03 "Approvals Queue", DESIGN §E "approvals"):
@@ -15,13 +16,16 @@ export interface ApprovalFilters {
 
 export const NO_FILTERS: ApprovalFilters = { clientId: null, platform: null, campaignId: null };
 
-/** Filters from `/approvals?clientId=…&platform=…&campaignId=…`; anything unknown is dropped. */
+/**
+ * Filters from `/approvals?client=…&platform=…&campaignId=…` (the older `?clientId=` still names
+ * the client, lib/client-param.ts); anything unknown is dropped.
+ */
 export function filtersFromSearchParams(params: {
   get(name: string): string | null;
 }): ApprovalFilters {
   const platform = Platform.safeParse(params.get("platform"));
   return {
-    clientId: params.get("clientId") || null,
+    clientId: clientIdFromParams(params),
     platform: platform.success ? platform.data : null,
     campaignId: params.get("campaignId") || null,
   };

@@ -5,6 +5,8 @@
  * never outlives the tab and never reaches the address bar.
  */
 
+import { withClient } from "./client-param";
+
 const KEY = "enmo:brief-handoff";
 
 export interface BriefHandoff {
@@ -39,5 +41,5 @@ export function takeBriefHandoff(): BriefHandoff | null {
 
 /** Where the sender goes after setBriefHandoff(). */
 export function briefHandoffHref(clientId: string | null): string {
-  return clientId ? `/brief?clientId=${encodeURIComponent(clientId)}` : "/brief";
+  return withClient("/brief", clientId);
 }

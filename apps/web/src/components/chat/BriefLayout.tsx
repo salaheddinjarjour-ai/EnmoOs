@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, Suspense, useContext, useMemo, useState, type ReactNode } from "react";
 import { CreateClientDialog } from "@/components/clients/CreateClientDialog";
 import { useToast } from "@/components/ui/Toast";
+import { withClient } from "@/lib/client-param";
 import { BriefSidebar } from "./BriefSidebar";
 import { firstBriefText } from "./brief-model";
 
@@ -63,7 +64,7 @@ export function BriefLayout({ children }: { children: ReactNode }) {
             `${client.name} added`,
             "The client profile is ready. Finish the first brief and send it to the Manager.",
           );
-          router.push(`/brief?clientId=${encodeURIComponent(client.id)}`);
+          router.push(withClient("/brief", client.id));
         }}
       />
     </BriefWorkspaceContext.Provider>

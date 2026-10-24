@@ -15,7 +15,7 @@ import { useAssetList } from "@/hooks/useAssets";
 import { useClientReviews } from "@/hooks/useClientReviews";
 import { useContracts } from "@/hooks/useContracts";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
-import { LEGACY_CLIENT_PARAM, withClient } from "@/lib/client-param";
+import { withClient } from "@/lib/client-param";
 import { formatNavCount } from "@/lib/nav";
 import { BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
 import { useDismissedAlerts } from "./useDismissedAlerts";
@@ -184,8 +184,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
             {approvals.map((request) => (
               <Row
                 key={request.id}
-                // The Approvals screen still reads only the older name (approvals-model.ts).
-                href={withClient("/approvals", request.client.id, LEGACY_CLIENT_PARAM)}
+                href={withClient("/approvals", request.client.id)}
                 tone="green"
                 label="Waiting for your approval"
                 text={`${request.client.name} · ${request.campaign.name} · ${request.post.ref}`}

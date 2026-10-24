@@ -31,14 +31,9 @@ export function clientSearch(clientId: string | null | undefined): string {
 
 /**
  * `href` with the client carried along as `?client=`: added to its search, replacing a client it
- * already names under either name. With no client, `href` as it was. `param` names the parameter
- * for a screen that still reads only the older one.
+ * already names under either name. With no client, `href` as it was.
  */
-export function withClient(
-  href: string,
-  clientId: string | null | undefined,
-  param: string = CLIENT_PARAM,
-): string {
+export function withClient(href: string, clientId: string | null | undefined): string {
   if (!clientId) return href;
   const hashAt = href.indexOf("#");
   const hash = hashAt === -1 ? "" : href.slice(hashAt);
@@ -48,6 +43,6 @@ export function withClient(
   const params = new URLSearchParams(queryAt === -1 ? "" : beforeHash.slice(queryAt + 1));
   params.delete(CLIENT_PARAM);
   params.delete(LEGACY_CLIENT_PARAM);
-  params.set(param, clientId);
+  params.set(CLIENT_PARAM, clientId);
   return `${path}?${params.toString()}${hash}`;
 }

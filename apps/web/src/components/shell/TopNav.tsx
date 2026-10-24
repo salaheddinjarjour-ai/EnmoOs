@@ -3,9 +3,17 @@
 import type { Capability } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { cx } from "@/components/ui/cx";
 import { NavIcon } from "@/components/ui/NavIcon";
-import { formatNavCount, isNavItemActive, NAV_CHORD_LEADER, visibleNavItems } from "@/lib/nav";
+import { useCurrentClientId } from "@/lib/current-client";
+import {
+  formatNavCount,
+  isNavItemActive,
+  NAV_CHORD_LEADER,
+  navHref,
+  visibleNavItems,
+} from "@/lib/nav";
 
 /*
  * Primary navigation (style refresh): pill tabs in the top bar from 768px up. From 1400px they show
@@ -14,15 +22,37 @@ import { formatNavCount, isNavItemActive, NAV_CHORD_LEADER, visibleNavItems } fr
  * pills ran under the bell and the account menu.) Below 768px the drawer
  * (ui/Sidebar) takes over. Admin lives in the account menu, not here. "G then a
  * letter" shortcuts (useNavShortcuts, mounted by the top bar) still open every screen.
+ *
+ * The screens that work on one client open on the client the person is on (lib/current-client):
+ * from Audit Co's calendar, Approvals opens on Audit Co. Reading the address needs a Suspense
+ * boundary; until it resolves the pills point at the bare screens.
  */
 
-export function TopNav({
-  capabilities,
-  counts,
-}: {
+interface TopNavProps {
   capabilities?: readonly Capability[];
   /** Counts shown on items, keyed by href (e.g. approvals waiting on the viewer). */
   counts?: Readonly<Record<string, number>>;
+}
+
+export function TopNav(props: TopNavProps) {
+  return (
+    <Suspense fallback={<Pills {...props} clientId={null} />}>
+      <PillsOnCurrentClient {...props} />
+    </Suspense>
+  );
+}
+
+function PillsOnCurrentClient(props: TopNavProps) {
+  const clientId = useCurrentClientId();
+  return <Pills {...props} clientId={clientId} />;
+}
+
+function Pills({
+  capabilities,
+  counts,
+  clientId,
+}: TopNavProps & {
+  clientId: string | null;
 }) {
   const pathname = usePathname();
   const items = visibleNavItems(capabilities).filter((item) => item.placement !== "menu");
@@ -35,7 +65,7 @@ export function TopNav({
         return (
           <Link
             key={item.href}
-            href={item.href}
+            href={navHref(item, clientId)}
             data-nav-href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(

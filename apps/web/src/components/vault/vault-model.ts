@@ -13,7 +13,7 @@ import {
   type AssetOrigin,
   type NamedRef,
 } from "@enmo/shared";
-import { clientIdFromParams } from "@/lib/client-param";
+import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 import { isRendering } from "./media";
 
 /*
@@ -154,7 +154,8 @@ export function withPlace(filters: VaultFilters, value: string): VaultFilters {
 export function vaultSearch(filters: VaultFilters, assetId: string | null): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(toAssetListFilters(filters))) {
-    params.set(key, String(value));
+    // The client is `?client=` in every screen's address (lib/client-param.ts), not the API's name.
+    params.set(key === "clientId" ? CLIENT_PARAM : key, String(value));
   }
   if (assetId) params.set("asset", assetId);
   const search = params.toString();

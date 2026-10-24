@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
-import { LEGACY_CLIENT_PARAM, withClient } from "@/lib/client-param";
+import { withClient } from "@/lib/client-param";
 import type { ClientStatusRow } from "./command-model";
 
 /*
@@ -107,11 +107,7 @@ export function ClientStatusList({
                     </Pill>
                   ) : null}
                   {row.waiting > 0 ? (
-                    <Pill
-                      tone="green"
-                      // The Approvals screen still reads only the older name (approvals-model.ts).
-                      href={withClient("/approvals", row.id, LEGACY_CLIENT_PARAM)}
-                    >
+                    <Pill tone="green" href={withClient("/approvals", row.id)}>
                       {row.waiting} to approve
                     </Pill>
                   ) : null}

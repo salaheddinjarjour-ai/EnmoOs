@@ -115,7 +115,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   ).toBeVisible();
   await expect(clientPanel.getByRole("link", { name: "Start a brief" })).toHaveAttribute(
     "href",
-    /\/brief\?clientId=/,
+    /\/brief\?client=/,
   );
   // A narrow window still says the run is a test.
   await page.setViewportSize({ width: 390, height: 844 });
