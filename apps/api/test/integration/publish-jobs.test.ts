@@ -1,7 +1,12 @@
 import type { Client } from "@enmo/db";
-import { AUDIT_ACTIONS, type PublishJobDto } from "@enmo/shared";
+import { AUDIT_ACTIONS, CopywriterOutput, type Platform, type PublishJobDto } from "@enmo/shared";
+import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { HOUR_MS } from "../../src/lib/clock";
+import { currentContentHash } from "../../src/orchestrator/approval-round";
+import { PUBLISH_CANCEL_REASONS } from "../../src/orchestrator/publishing";
+import { promoteVaultTake } from "../../src/orchestrator/vault-takes";
+import { runPublish } from "../../src/publishing/publish-service";
 import { bestSlotOn } from "../../src/publishing/slot-optimizer";
 import { buildTestApp, type TestApp } from "../helpers/app";
 import { sessionCookieFor, type CookieHeader } from "../helpers/auth";
@@ -927,5 +932,210 @@ describe("POST /v1/publish-jobs/:id/cancel", () => {
     expect((await send("POST", "/v1/publish-jobs/nope/cancel", cookies.admin)).statusCode).toBe(
       404,
     );
+  });
+});
+
+describe("a post brought in standing approved, with no approval round", () => {
+  /**
+   * As the client import leaves a post: APPROVED with its copy and a take, but no round and no
+   * variants (the Publisher never prepared it).
+   */
+  async function importedPost() {
+    const seeded = await seedPublishPost({ createdBy: admin, client, status: "APPROVED" });
+    const postId = seeded.post.id;
+    await testDb().approvalRequest.deleteMany({ where: { postId } });
+    await testDb().postVariant.deleteMany({ where: { postId } });
+    const take = await createAsset({ client, campaignId: seeded.campaignId, postId });
+    return { post: seeded.post, take };
+  }
+
+  async function scheduled(postId: string, platform: Platform = "INSTAGRAM") {
+    const response = await send("POST", "/v1/publish-jobs", cookies.manager, {
+      postId,
+      platform,
+      date: WEDNESDAY,
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    return response.json<PublishJobDto>();
+  }
+
+  /** A take accepted in the Vault for the post's only place, waiting to go up. */
+  function vaultTake(post: { id: string; campaignId: string }) {
+    return createAsset({
+      client,
+      campaignId: post.campaignId,
+      postId: post.id,
+      isCurrent: false,
+      params: { origin: "vault", taskId: null, onTrial: true },
+    });
+  }
+
+  const roundsOf = async (postId: string) =>
+    (await testDb().approvalRequest.findMany({ where: { postId }, orderBy: { round: "asc" } })).map(
+      (round) => [round.round, round.status],
+    );
+  const jobOf = (id: string) => testDb().publishJob.findUniqueOrThrow({ where: { id } });
+  const postOf = (id: string) => testDb().post.findUniqueOrThrow({ where: { id } });
+  /** The job's run at its slot: what it came to, and why when it didn't go out. */
+  const publishAt = async (jobId: string) => {
+    await testDb().publishJob.update({ where: { id: jobId }, data: { status: "QUEUED" } });
+    const step = await runPublish(t.deps, { publishJobId: jobId, attempt: 1 }, { isLast: false });
+    return `${step}${step === "published" ? "" : `: ${(await jobOf(jobId)).lastError}`}`;
+  };
+
+  it("is approved by whoever schedules it: round 1, over what goes out, on the record", async () => {
+    const { post, take } = await importedPost();
+    const master = await sharp({
+      create: { width: take.width!, height: take.height!, channels: 3, background: "#0E7C66" },
+    })
+      .png()
+      .toBuffer();
+    await t.deps.storage.put(take.storageKey!, master, "image/png");
+    const instagram = await scheduled(post.id);
+
+    const [audit] = await auditOf(AUDIT_ACTIONS.publishSchedule);
+    expect(audit!.data).toMatchObject({ postId: post.id, platform: "INSTAGRAM", approvedRound: 1 });
+    const rounds = await testDb().approvalRequest.findMany({
+      where: { postId: post.id },
+      include: { decisions: true },
+    });
+    expect(rounds).toEqual([
+      expect.objectContaining({
+        round: 1,
+        status: "APPROVED",
+        contentHash: await currentContentHash(testDb(), post.id),
+        resolvedAt: new Date(NOW),
+        decisions: [
+          expect.objectContaining({
+            userId: manager.id,
+            decision: "APPROVE",
+            auditLogId: audit!.id,
+          }),
+        ],
+      }),
+    ]);
+
+    // Its other platform goes on a day under the same approval, which then covers that variant.
+    await scheduled(post.id, "FACEBOOK");
+    expect(await roundsOf(post.id)).toEqual([[1, "APPROVED"]]);
+    const [round] = await testDb().approvalRequest.findMany({ where: { postId: post.id } });
+    expect(round!.contentHash).toBe(await currentContentHash(testDb(), post.id));
+
+    // At its slot the guard holds it to that approval, and it goes out.
+    expect(await publishAt(instagram.id)).toBe("published");
+  });
+
+  it("goes back to approval, off the calendar, when its copy is edited", async () => {
+    const { post } = await importedPost();
+    const job = await scheduled(post.id);
+    const copy = CopywriterOutput.parse(post.copy);
+
+    const edited = await send("PATCH", `/v1/posts/${post.id}/copy`, cookies.editor, {
+      copy: {
+        ...copy,
+        cta: "Order ahead",
+        platformCaptions: post.platforms.map((platform) => ({ platform, caption: copy.caption })),
+      },
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect(await jobOf(job.id)).toMatchObject({
+      status: "CANCELLED",
+      lastError: PUBLISH_CANCEL_REASONS.copyEdited,
+    });
+    expect(await roundsOf(post.id)).toEqual([
+      [1, "CANCELLED"],
+      [2, "PENDING"],
+    ]);
+    expect((await postOf(post.id)).status).toBe("PENDING_APPROVAL");
+  });
+
+  it("goes back to approval, off the calendar, when a Vault take replaces its take", async () => {
+    const { post, take } = await importedPost();
+    const job = await scheduled(post.id);
+
+    const trial = await vaultTake(post);
+    await promoteVaultTake(t.deps, trial.id);
+    expect((await testDb().asset.findUniqueOrThrow({ where: { id: take.id } })).isCurrent).toBe(
+      false,
+    );
+    expect(await jobOf(job.id)).toMatchObject({
+      status: "CANCELLED",
+      lastError: PUBLISH_CANCEL_REASONS.takeReplaced,
+    });
+    expect(await roundsOf(post.id)).toEqual([
+      [1, "CANCELLED"],
+      [2, "PENDING"],
+    ]);
+    expect((await postOf(post.id)).status).toBe("PENDING_APPROVAL");
+  });
+
+  it("waits for its re-cut, off the calendar, when the take its platform frames show is replaced", async () => {
+    const { post } = await importedPost();
+    const job = await scheduled(post.id);
+    await createAsset({
+      client,
+      campaignId: post.campaignId,
+      postId: post.id,
+      role: "VARIANT_FRAME",
+    });
+
+    const trial = await vaultTake(post);
+    await promoteVaultTake(t.deps, trial.id);
+    expect(await jobOf(job.id)).toMatchObject({
+      status: "CANCELLED",
+      lastError: PUBLISH_CANCEL_REASONS.takeReplaced,
+    });
+    // No round covers the frames cut from the old take; the re-cut opens the next one.
+    expect(await roundsOf(post.id)).toEqual([[1, "CANCELLED"]]);
+    expect((await postOf(post.id)).status).toBe("PENDING_APPROVAL");
+  });
+
+  it("is held back at its slot when it was scheduled with no round on record", async () => {
+    const { post } = await importedPost();
+    const job = await scheduled(post.id);
+    // As scheduling it before the scheduler's approval was recorded left it.
+    await testDb().approvalRequest.deleteMany({ where: { postId: post.id } });
+
+    expect(await publishAt(job.id)).toBe(`refused: ${PUBLISH_CANCEL_REASONS.approvalWithdrawn}`);
+    expect((await jobOf(job.id)).status).toBe("CANCELLED");
+    expect(await postOf(post.id)).toMatchObject({
+      status: "PENDING_APPROVAL",
+      needsAttention: true,
+      attentionReason: "The post has no approval round",
+    });
+    expect(await roundsOf(post.id)).toEqual([[1, "PENDING"]]);
+  });
+});
+
+describe("the publish guard and the post's own status", () => {
+  it("never publishes a job whose post went back to approval, whatever its rounds say", async () => {
+    const { jobs, post } = await seedPublishPost({
+      createdBy: admin,
+      client,
+      jobs: [{ platform: "INSTAGRAM", status: "QUEUED", scheduledFor: TUESDAY_1100 }],
+    });
+    await createAsset({ client, postId: post.id });
+    // An approved round over exactly what the post holds, but the post itself waits on approval
+    // (a hold that missed its job): the job must not go out.
+    await testDb().approvalRequest.updateMany({
+      where: { postId: post.id },
+      data: { contentHash: await currentContentHash(testDb(), post.id) },
+    });
+    await testDb().post.update({ where: { id: post.id }, data: { status: "PENDING_APPROVAL" } });
+
+    const job = jobs.INSTAGRAM!;
+    const step = await runPublish(t.deps, { publishJobId: job.id, attempt: 1 }, { isLast: false });
+    const stored = await testDb().publishJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(step, stored.lastError ?? "").toBe("refused");
+    expect(stored).toMatchObject({
+      status: "CANCELLED",
+      lastError: PUBLISH_CANCEL_REASONS.approvalWithdrawn,
+      externalId: null,
+    });
+    expect(await testDb().post.findUniqueOrThrow({ where: { id: post.id } })).toMatchObject({
+      status: "PENDING_APPROVAL",
+      needsAttention: true,
+      attentionReason: "The post is pending approval, not approved",
+    });
   });
 });

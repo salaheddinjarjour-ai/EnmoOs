@@ -9,7 +9,6 @@ import {
   SlotSource,
   variantFormat,
   type KnownAuditAction,
-  type PostStatus,
   type PublishJobDto,
   type PublishStatus,
   type SchedulePublishJobBody,
@@ -21,7 +20,12 @@ import { calendarDay } from "../lib/clock";
 import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { afterCommit } from "../orchestrator/after-commit";
-import { lockReopenableRounds } from "../orchestrator/approval-round";
+import {
+  approvalResolved,
+  currentContentHash,
+  lockReopenableRounds,
+  openApprovedRound,
+} from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
 import { lockPost } from "../orchestrator/locks";
 import { postUpdated } from "../orchestrator/post-status";
@@ -33,6 +37,7 @@ import {
   syncPostPublishStatus,
 } from "../orchestrator/publishing";
 import { activeAccountOf, copyOf, currentTakesOf } from "../publishing/context";
+import { PUBLISHING_POST_STATUSES } from "../publishing/guards";
 import { announceLive } from "../publishing/outcomes";
 import { variantCopyOf } from "../publishing/payload";
 import { isUnscheduledAttention, variantProblem } from "../publishing/schedule";
@@ -63,18 +68,9 @@ export { listCalendar } from "./calendar";
 
 const AUDITED_ENTITY = "PublishJob";
 
-/**
- * Post statuses that follow their publish jobs; any other means it went back to approval (or, once
- * SCORED, the post is done). A platform of such a post can still be put on a day: the rest being
- * out (or failed) doesn't stop a platform nothing was scheduled on from going out later.
- */
-const PUBLISHING_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
-  "APPROVED",
-  "SCHEDULED",
-  "PUBLISHING",
-  "LIVE",
-  "FAILED",
-]);
+// PUBLISHING_POST_STATUSES (publishing/guards.ts): a post in any other status went back to
+// approval (or, once SCORED, is done). A platform of such a post can still be put on a day: the
+// rest being out (or failed) doesn't stop a platform nothing was scheduled on from going out later.
 
 const JOB_DTO_INCLUDE = {
   variant: {
@@ -263,7 +259,11 @@ async function fullyScheduled(tx: DbTransaction, postId: string): Promise<boolea
  * call, and the post's other platforms may be out already (a LIVE post is PUBLISHING again until
  * this one is out too). The variant is checked as the Publisher checks it (publishing rules,
  * banned words), and scheduling the post's last unscheduled platform answers the Publisher's flag.
- * Audited publish.schedule. CONFLICT unless the post stands approved (its status one that follows
+ * A post with no approval round at all (brought in from outside the app standing approved, by the
+ * client import) is approved by whoever schedules it: its round 1 opens APPROVED over what it holds
+ * once its variant is made, with their decision, so the publish guard and every later edit hold it
+ * to that approval like any other post's. Audited publish.schedule (data.approvedRound when it
+ * opened that round). CONFLICT unless the post stands approved (its status one that follows
  * its publish jobs) and the platform has no job that counts, or when the day has no free slot, or
  * while the client's own approval of the post is still owed (Client.requireClientApproval);
  * UNPROCESSABLE when the variant can't go out; NOT_FOUND when the post is missing.
@@ -284,7 +284,11 @@ export async function schedule(
       include: {
         client: { select: { timezone: true, bannedWords: true, archivedAt: true } },
         campaign: { select: { status: true } },
-        approvalRequests: { orderBy: { round: "desc" }, take: 1, select: { status: true } },
+        approvalRequests: {
+          orderBy: { round: "desc" },
+          take: 1,
+          select: { id: true, status: true, contentHash: true },
+        },
         variants: { where: { platform }, include: { publishJob: true } },
       },
     });
@@ -301,8 +305,9 @@ export async function schedule(
       );
     }
     // The post stands approved. One with a round on record needs that round approved (the publish
-    // guard holds the content to its hash); one with no round at all was brought in from outside
-    // the app (the client import) standing approved, and is scheduled like any approved post.
+    // guard holds the content to its hash). One with no round at all was brought in from outside
+    // the app (the client import) standing approved: the teammate scheduling it approves it, and
+    // its round 1 opens below, APPROVED over what goes out.
     const round = post.approvalRequests[0];
     if (round && round.status !== "APPROVED") {
       throw conflict(
@@ -323,11 +328,13 @@ export async function schedule(
     const copy = copyOf(post);
     let [variant] = post.variants;
     if (!variant) {
-      // The Publisher makes a post's variants when it schedules an approved round. A post with no
-      // round came in from outside the app, so that never happens for it: its variant for this
-      // platform is made here from its copy, as the Publisher would make it. A post with a round
-      // is the Publisher's; its variants are a moment away.
-      if (round) {
+      // The Publisher makes a post's variants when it schedules an approved round, and extends the
+      // round's hash over them while nothing else changed since the approval. That never happens
+      // for a post with no round (it came in from outside the app), nor for the other platforms of
+      // one whose round 1 its scheduler opened here: the variant for this platform is made here
+      // from the copy, as the Publisher makes it, and covered the same way. A post whose content
+      // moved on from its round is the Publisher's (or the guard's) to deal with.
+      if (round && round.contentHash !== (await currentContentHash(tx, postId))) {
         throw conflict(
           `The Publisher hasn't prepared this post for ${label} yet; try again in a minute`,
           { platform },
@@ -342,6 +349,12 @@ export async function schedule(
         data: { postId, platform, format, ...variantCopyOf(copy, platform) },
         include: { publishJob: true },
       });
+      if (round) {
+        await tx.approvalRequest.update({
+          where: { id: round.id },
+          data: { contentHash: await currentContentHash(tx, postId) },
+        });
+      }
     }
     const current = variant.publishJob;
     if (current && current.status !== "CANCELLED") {
@@ -388,6 +401,9 @@ export async function schedule(
         { platform },
       );
     }
+    // A post with no round: the scheduler's approval, round 1 over what goes out (its variant made
+    // above), with their decision below.
+    const approval = round ? null : await openApprovedRound(tx, post, now);
     const fields = {
       socialAccountId: account?.id ?? null,
       platform,
@@ -422,14 +438,33 @@ export async function schedule(
       });
       postUpdated(events, answered);
     }
-    await recordAudit(tx, {
+    const audit = await recordAudit(tx, {
       actorId: user.id,
       ip: user.ip,
       action: AUDIT_ACTIONS.publishSchedule,
       entityType: AUDITED_ENTITY,
       entityId: job.id,
-      data: { postId, platform, date, to: job.scheduledFor.toISOString(), score: slot.score },
+      data: {
+        postId,
+        platform,
+        date,
+        to: job.scheduledFor.toISOString(),
+        score: slot.score,
+        ...(approval ? { approvedRound: approval.round } : {}),
+      },
     });
+    if (approval) {
+      await tx.approvalDecision.create({
+        data: {
+          requestId: approval.id,
+          step: approval.currentStep,
+          userId: user.id,
+          decision: "APPROVE",
+          auditLogId: audit.id,
+        },
+      });
+      approvalResolved(events, approval, { campaignId: post.campaignId, clientId: post.clientId });
+    }
     const stored = await loadJob(tx, job.id);
     if (!stored) throw notFound("Publish job");
     return toPublishJobDto(stored);
