@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   figuresOf,
   newestBaselines,
+  periodPhrase,
   postRowOf,
   previousMonth,
   reportNumbersOf,
@@ -241,6 +242,12 @@ describe("periods", () => {
     expect(reportTitle("2026-09-01", "2026-09-29")).toBe("Report for 1 Sep to 29 Sep 2026");
     expect(reportTitle("2026-09-16", "2026-10-15")).toBe("Report for 16 Sep to 15 Oct 2026");
     expect(reportTitle("2025-12-20", "2026-01-15")).toBe("Report for 20 Dec 2025 to 15 Jan 2026");
+  });
+
+  it("puts the period in a sentence in the title's words, not ISO dates", () => {
+    expect(periodPhrase("2026-09-01", "2026-09-30")).toBe("in September 2026");
+    expect(periodPhrase("2026-09-19", "2026-10-18")).toBe("between 19 Sep and 18 Oct 2026");
+    expect(periodPhrase("2025-12-20", "2026-01-15")).toBe("between 20 Dec 2025 and 15 Jan 2026");
   });
 
   it("finds the month before a day, across years and leap days", () => {

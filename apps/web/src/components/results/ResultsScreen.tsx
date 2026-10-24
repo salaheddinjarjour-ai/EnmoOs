@@ -22,6 +22,7 @@ import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
   formatCount,
+  formatMeasured,
   formatPeriod,
   formatRate,
   formatVsUsual,
@@ -214,9 +215,9 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Tile label="Posts published" value={formatCount(totals.posts)} />
-          <Tile label="Views" value={formatCount(totals.views)} />
-          <Tile label="Reach" value={formatCount(totals.reach)} />
-          <Tile label="Engagements" value={formatCount(totals.engagements)} />
+          <Tile label="Views" value={formatMeasured(totals.views, totals)} />
+          <Tile label="Reach" value={formatMeasured(totals.reach, totals)} />
+          <Tile label="Engagements" value={formatMeasured(totals.engagements, totals)} />
           <Tile label="Engagement rate" value={formatRate(totals.engagementRate)} />
           <Tile
             label="Against usual"

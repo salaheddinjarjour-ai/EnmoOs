@@ -16,6 +16,7 @@ import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import {
   formatCount,
+  formatMeasured,
   formatPeriod,
   formatRate,
   formatVsUsual,
@@ -112,8 +113,8 @@ export function ReportEditor({
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
         {[
           ["Posts", formatCount(totals.posts)],
-          ["Views", formatCount(totals.views)],
-          ["Reach", formatCount(totals.reach)],
+          ["Views", formatMeasured(totals.views, totals)],
+          ["Reach", formatMeasured(totals.reach, totals)],
           ["Engagement rate", formatRate(totals.engagementRate)],
           ["Against usual", formatVsUsual(totals.vsBaseline)],
         ].map(([label, value]) => (

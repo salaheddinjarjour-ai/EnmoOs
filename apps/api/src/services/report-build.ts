@@ -9,7 +9,7 @@ import { runAgentFor } from "../orchestrator/agent-run";
 import { entityUpdated } from "../realtime/entity";
 import { claimReport, queueReportBuild, reportDataJson, reportDataOf } from "./reports";
 import { inclusiveDays, resultsFor, type ResultsClient } from "./results";
-import { previousMonth, reportNumbersOf } from "./results-model";
+import { periodPhrase, previousMonth, reportNumbersOf } from "./results-model";
 
 /*
  * report.build and tick.reports (Phase 2, unit E). The build snapshots a period's numbers
@@ -38,7 +38,7 @@ export function unmeasuredSummary(
   numbers: ReportNumbers,
 ): string {
   const { posts, variants } = numbers.totals;
-  const days = `between ${period.periodStart} and ${period.periodEnd}`;
+  const days = periodPhrase(period.periodStart, period.periodEnd);
   if (variants === 0) return `${clientName} had no posts published ${days}.`;
   return `${posts === 1 ? "1 post was" : `${posts} posts were`} published for ${clientName} ${days}. Their results haven't been captured yet, so there are no figures to report.`;
 }
