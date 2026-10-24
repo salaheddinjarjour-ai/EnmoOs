@@ -734,7 +734,9 @@ describe("GET /v1/public/report/:token", () => {
     const review = await send("POST", "/v1/share-links", team.cookies.manager, {
       kind: "APPROVAL",
       campaignId,
+      label: "Ahmad at Barada",
     });
+    expect(review.statusCode, review.body).toBe(201);
     const wrongKind = await publicGet(review.json<CreateShareLinkResponse>().token);
     expect(wrongKind.statusCode).toBe(404);
     expect(wrongKind.json()).toEqual(unknown);

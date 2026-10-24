@@ -44,6 +44,9 @@ async function campaignFor(clientName = "Bayt Coffee") {
   return { client, campaign };
 }
 
+/** Who a link is for: required, so every payload that should get past validation carries one. */
+const LABEL = "Ahmad at Bayt";
+
 const post = (payload: object, as: string = cookie) =>
   t.app.inject({
     method: "POST",
@@ -52,8 +55,14 @@ const post = (payload: object, as: string = cookie) =>
     payload,
   });
 
+/** The messages of a 400's validation issues. */
+function issueMessages(response: Awaited<ReturnType<typeof post>>): string[] {
+  const body = response.json<{ error: { details: { issues: { message: string }[] } } }>();
+  return body.error.details.issues.map((issue) => issue.message);
+}
+
 async function create(payload: object): Promise<CreateShareLinkResponse> {
-  const response = await post(payload);
+  const response = await post({ label: LABEL, ...payload });
   if (response.statusCode !== 201) {
     throw new Error(`create link failed: ${response.statusCode} ${response.body}`);
   }
@@ -112,32 +121,51 @@ describe("POST /v1/share-links", () => {
 
   it("takes exactly the target its kind needs", async () => {
     const { campaign } = await campaignFor();
+    // Each carries a valid label, so the 400 is the per-kind target rule's and nothing else's.
     for (const payload of [
       { kind: "APPROVAL" },
       { kind: "REPORT", campaignId: campaign.id },
       { kind: "CONTRACT", campaignId: campaign.id },
       { kind: "APPROVAL", campaignId: campaign.id, reportId: "r1" },
-      { kind: "APPROVAL", campaignId: campaign.id, expiresInDays: 0 },
-      { kind: "APPROVAL", campaignId: campaign.id, expiresInDays: 400 },
     ]) {
-      expect((await post(payload)).statusCode).toBe(400);
+      const response = await post({ ...payload, label: LABEL });
+      expect(response.statusCode, JSON.stringify(payload)).toBe(400);
+      expect(issueMessages(response)).toEqual([
+        "A review link names a campaign, a report link a report and a contract link a contract",
+      ]);
     }
-    expect((await post({ kind: "APPROVAL", campaignId: "nope" })).statusCode).toBe(404);
-    expect((await post({ kind: "REPORT", reportId: "nope" })).statusCode).toBe(404);
-    expect((await post({ kind: "CONTRACT", contractId: "nope" })).statusCode).toBe(404);
+    for (const expiresInDays of [0, 400]) {
+      const response = await post({
+        kind: "APPROVAL",
+        campaignId: campaign.id,
+        label: LABEL,
+        expiresInDays,
+      });
+      expect(response.statusCode, `expiresInDays ${expiresInDays}`).toBe(400);
+    }
+    // The label is required: the team tells its links apart by it.
+    for (const label of [undefined, "   "]) {
+      const response = await post({ kind: "APPROVAL", campaignId: campaign.id, label });
+      expect(response.statusCode, `label ${JSON.stringify(label)}`).toBe(400);
+    }
+    const unknown = { label: LABEL };
+    expect((await post({ ...unknown, kind: "APPROVAL", campaignId: "nope" })).statusCode).toBe(404);
+    expect((await post({ ...unknown, kind: "REPORT", reportId: "nope" })).statusCode).toBe(404);
+    expect((await post({ ...unknown, kind: "CONTRACT", contractId: "nope" })).statusCode).toBe(404);
+    expect(await testDb().shareLink.count()).toBe(0);
   });
 
   it("refuses a campaign that has no client yet", async () => {
     const { campaign } = await seedCampaign({ createdBy: manager });
-    const response = await post({ kind: "APPROVAL", campaignId: campaign.id });
-    expect(response.statusCode).toBe(422);
+    const response = await post({ kind: "APPROVAL", campaignId: campaign.id, label: LABEL });
+    expect(response.statusCode, response.body).toBe(422);
   });
 
   it("is for managers and admins: an editor is refused, and so is nobody", async () => {
     const { campaign } = await campaignFor();
     const editor = await createUser({ role: "EDITOR" });
     const editorCookie = await sessionCookieFor(editor, { now: t.clock.now(), ttlDays: 365 });
-    const payload = { kind: "APPROVAL", campaignId: campaign.id };
+    const payload = { kind: "APPROVAL", campaignId: campaign.id, label: LABEL };
     expect((await post(payload, editorCookie)).statusCode).toBe(403);
     const anonymous = await t.app.inject({
       method: "POST",
