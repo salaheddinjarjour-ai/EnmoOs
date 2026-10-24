@@ -460,6 +460,39 @@ describe("import-client", () => {
     expect(again.campaigns).toMatchObject({ created: 0, updated: 0, unchanged: 1 });
   });
 
+  it("repairs a missing thread the API's self-heal added meanwhile without failing", async () => {
+    await first();
+    const campaign = await testDb().campaign.findFirstOrThrow();
+    await testDb().chatThread.deleteMany({ where: { campaignId: campaign.id } });
+    // The import finds no thread; before it writes one, a teammate opens the campaign list and
+    // the API gives the campaign its thread (services/campaigns.ts).
+    const selfHealing = new Proxy(ctx.prisma, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        if (key !== "chatThread") {
+          return typeof value === "function" ? (value.bind(target) as unknown) : value;
+        }
+        const threads = value as typeof target.chatThread;
+        return {
+          ...threads,
+          create: threads.create.bind(threads),
+          createMany: threads.createMany.bind(threads),
+          findUnique: async (args: Parameters<typeof threads.findUnique>[0]) => {
+            const found = await threads.findUnique(args);
+            await testDb().chatThread.createMany({
+              data: [{ campaignId: campaign.id }],
+              skipDuplicates: true,
+            });
+            return found;
+          },
+        };
+      },
+    });
+    const repaired = await importClient({ ...ctx, prisma: selfHealing }, manifest(), opts());
+    expect(repaired.campaigns).toMatchObject({ created: 0, updated: 1 });
+    expect(await testDb().chatThread.count({ where: { campaignId: campaign.id } })).toBe(1);
+  });
+
   it("refuses to adopt a campaign the import didn't create", async () => {
     await first();
     const client = await testDb().client.findUniqueOrThrow({ where: { slug: "import-demo" } });

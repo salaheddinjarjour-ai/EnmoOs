@@ -666,7 +666,14 @@ export async function importClient(
     }
     if (campaign && threadMissing) {
       say("repair", `campaign "${campaignSpec.name}": add the chat thread it was imported without`);
-      if (write) await prisma.chatThread.create({ data: { campaignId: campaign.id } });
+      // The API gives such a campaign its thread too when someone lists it (services/campaigns.ts):
+      // one it added since the check above is the same repair, not a conflict.
+      if (write) {
+        await prisma.chatThread.createMany({
+          data: [{ campaignId: campaign.id }],
+          skipDuplicates: true,
+        });
+      }
     }
 
     for (const plan of plans.filter((candidate) => candidate.campaignName === campaignSpec.name)) {
