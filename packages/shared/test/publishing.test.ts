@@ -258,6 +258,23 @@ describe("publishing limits", () => {
     ).toEqual([{ platform: "FACEBOOK", caption: "Old" }]);
   });
 
+  it("carries the main caption only as a whole: a caption that merely starts with its letters is kept", () => {
+    const previous = {
+      caption: "Sale",
+      platformCaptions: [
+        { platform: "INSTAGRAM" as const, caption: "Sale\n\nTag a friend." },
+        { platform: "FACEBOOK" as const, caption: "Sales open Monday" },
+        { platform: "TIKTOK" as const, caption: "Sale today" },
+      ],
+    };
+    expect(carryCaptionEdit(previous, { ...previous, caption: "Offer" })).toEqual([
+      { platform: "INSTAGRAM", caption: "Offer\n\nTag a friend." },
+      // Hand-written, not "Sale" plus a line of its own: not "Offers open Monday".
+      { platform: "FACEBOOK", caption: "Sales open Monday" },
+      { platform: "TIKTOK", caption: "Offer today" },
+    ]);
+  });
+
   it("lists missing publish scopes", () => {
     expect(missingPublishScopes("INSTAGRAM", [...META_OAUTH_SCOPES])).toEqual([]);
     expect(missingPublishScopes("FACEBOOK", [...META_OAUTH_SCOPES])).toEqual([]);

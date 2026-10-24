@@ -406,8 +406,10 @@ export type CaptionEdit = Pick<VariantTextSource, "caption" | "platformCaptions"
  * The Copywriter writes each platform's caption as the main one, often with a line of its own
  * added (a tag prompt for Instagram, say), and the platform caption is what goes out
  * (variantTextOf). So a platform caption that the edit left alone, and that read as the old main
- * caption or as the old main caption plus its own suffix, now reads as the new main caption plus
- * that suffix. One the edit changed, or that never followed the main caption, is kept as sent.
+ * caption or as the old main caption plus its own suffix (starting with a space or a line break),
+ * now reads as the new main caption plus that suffix. One the edit changed, one that only starts
+ * with the main caption's letters ("Sales open Monday" under "Sale"), or one that never followed
+ * the main caption, is kept as sent.
  */
 export function carryCaptionEdit(
   previous: CaptionEdit,
@@ -417,9 +419,11 @@ export function carryCaptionEdit(
   if (next.caption === base || base.trim() === "") {
     return next.platformCaptions.map((entry) => ({ ...entry }));
   }
+  const follows = (caption: string) =>
+    caption === base || (caption.startsWith(base) && /^\s/.test(caption.slice(base.length)));
   return next.platformCaptions.map((entry) => {
     const before = previous.platformCaptions.find((item) => item.platform === entry.platform);
-    if (!before || before.caption !== entry.caption || !before.caption.startsWith(base)) {
+    if (!before || before.caption !== entry.caption || !follows(before.caption)) {
       return { ...entry };
     }
     return { platform: entry.platform, caption: next.caption + before.caption.slice(base.length) };
