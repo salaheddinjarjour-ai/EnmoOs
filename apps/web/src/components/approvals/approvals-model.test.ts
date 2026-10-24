@@ -1,6 +1,7 @@
 import type { ApprovalRequestDto, PostDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  approvalsScope,
   approvalsSearch,
   approveAllNotice,
   batchTitle,
@@ -113,11 +114,20 @@ describe("filters", () => {
     expect(hasFilters({ ...NO_FILTERS, clientId: "c1" })).toBe(true);
   });
 
-  it("writes the same filters back to the address", () => {
+  it("writes the same filters back to the address, the client as ?client=", () => {
     expect(approvalsSearch(NO_FILTERS)).toBe("");
     const filters = { clientId: "c1", platform: "TIKTOK" as const, campaignId: null };
-    expect(approvalsSearch(filters)).toBe("?clientId=c1&platform=TIKTOK");
+    expect(approvalsSearch(filters)).toBe("?client=c1&platform=TIKTOK");
     expect(filtersFromSearchParams(new URLSearchParams(approvalsSearch(filters)))).toEqual(filters);
+    // An older link still opens the same queue.
+    expect(filtersFromSearchParams(new URLSearchParams("clientId=c1&platform=TIKTOK"))).toEqual(
+      filters,
+    );
+  });
+
+  it("says whose posts the queue shows", () => {
+    expect(approvalsScope(null)).toBe("across all clients");
+    expect(approvalsScope("Khobz Baladi")).toBe("for Khobz Baladi");
   });
 });
 

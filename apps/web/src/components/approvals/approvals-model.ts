@@ -1,5 +1,5 @@
 import { Platform, type ApprovalListQuery, type ApprovalRequestDto } from "@enmo/shared";
-import { clientIdFromParams } from "@/lib/client-param";
+import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 
 /*
  * The Approvals Queue's view model (MASTER_PLAN §03 "Approvals Queue", DESIGN §E "approvals"):
@@ -44,9 +44,23 @@ export function hasFilters(filters: ApprovalFilters): boolean {
 }
 
 /** The address for a set of filters ("" when there are none). */
+/**
+ * The filters as the address carries them: the client under `?client=`, the name every screen
+ * reads (lib/client-param.ts), so moving on from Approvals keeps it. The API is still asked with
+ * `clientId` (toApprovalListQuery).
+ */
 export function approvalsSearch(filters: ApprovalFilters): string {
-  const search = new URLSearchParams(toApprovalListQuery(filters)).toString();
+  const search = new URLSearchParams({
+    ...(filters.clientId && { [CLIENT_PARAM]: filters.clientId }),
+    ...(filters.platform && { platform: filters.platform }),
+    ...(filters.campaignId && { campaignId: filters.campaignId }),
+  }).toString();
   return search ? `?${search}` : "";
+}
+
+/** The queue's description: "across all clients", or the one client the filter picked. */
+export function approvalsScope(clientName: string | null): string {
+  return clientName ? `for ${clientName}` : "across all clients";
 }
 
 /** Whether the viewer may approve this round's current step now (so it may join a batch). */

@@ -21,6 +21,7 @@ import { ApprovalTile } from "./ApprovalTile";
 import { PlansPanel } from "./PlansPanel";
 import { planRows } from "./plans-model";
 import {
+  approvalsScope,
   approvalsSearch,
   approveAllNotice,
   batchTitle,
@@ -47,12 +48,12 @@ import {
 
 const GRID_CLASS = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
-const TAB_DESCRIPTION = {
-  posts:
-    "Posts waiting for sign-off, across all clients, newest first. Approve them one at a time, or select several and approve them together.",
-  plans:
-    "Campaign plans waiting for approval, across all clients, and running ones you can ask more of. Nothing is generated until a plan is approved.",
-} as const;
+/** The page description for a tab, naming the client when the filter picked one. */
+function tabDescription(tab: "posts" | "plans", scope: string): string {
+  return tab === "plans"
+    ? `Campaign plans waiting for approval, ${scope}, and running ones you can ask more of. Nothing is generated until a plan is approved.`
+    : `Posts waiting for sign-off, ${scope}, newest first. Approve them one at a time, or select several and approve them together.`;
+}
 
 export function ApprovalsScreen() {
   const router = useRouter();
@@ -120,7 +121,18 @@ export function ApprovalsScreen() {
 
   return (
     <>
-      <PageHeader hidden title="Approvals" description={TAB_DESCRIPTION[tab]} />
+      <PageHeader
+        hidden
+        title="Approvals"
+        description={tabDescription(
+          tab,
+          approvalsScope(
+            (filters.clientId &&
+              clients.data?.find((client) => client.id === filters.clientId)?.name) ||
+              null,
+          ),
+        )}
+      />
 
       <Tabs
         label="Approvals"
