@@ -156,10 +156,9 @@ describe("revision chains through the Adapter", () => {
     });
     const post = await waitForRevision(h, postId, 1);
 
-    const chain = await testDb().agentTask.findMany({
-      where: { postId, revision: 1 },
-      orderBy: { createdAt: "asc" },
-    });
+    const chain = inChainOrder(
+      await testDb().agentTask.findMany({ where: { postId, revision: 1 } }),
+    );
     expect(chain.map((task) => [task.action, task.status])).toEqual([
       ["direct", "SUCCEEDED"],
       ["adapt", "SUCCEEDED"],
@@ -240,10 +239,7 @@ describe("revision chains through the Adapter", () => {
     const { postId } = await runToApproval(h, [{ type: "CAROUSEL" }]);
     const post = await waitForRevision(h, postId, 1);
 
-    const tasks = await testDb().agentTask.findMany({
-      where: { postId },
-      orderBy: { createdAt: "asc" },
-    });
+    const tasks = inChainOrder(await testDb().agentTask.findMany({ where: { postId } }));
     expect(tasks.map((task) => `${task.action}.r${task.revision}`)).toEqual([
       "write.r0",
       "direct.r0",
@@ -286,10 +282,9 @@ describe("revision chains through the Adapter", () => {
       copy: { ...copy, onScreenText: "Cold, finally." },
     });
     const revised = await waitForRevision(h, postId, 1);
-    const chain = await testDb().agentTask.findMany({
-      where: { postId, revision: 1 },
-      orderBy: { createdAt: "asc" },
-    });
+    const chain = inChainOrder(
+      await testDb().agentTask.findMany({ where: { postId, revision: 1 } }),
+    );
     expect(chain.map((task) => [task.action, task.feedback])).toEqual([
       ["adapt", null],
       ["qa", null],
@@ -525,17 +520,29 @@ function waitForFrameVersion(h: Harness, postId: string, version: number) {
   }, 45_000);
 }
 
-/** A revision's tasks from the first (which waits on none of them) along what each waits on. */
-function inChainOrder<T extends { id: string; dependsOn: string[] }>(tasks: readonly T[]): T[] {
+/**
+ * A post's tasks in the order they run: revision by revision, each task after those it waits on.
+ * Not by createdAt alone: a chain's tasks are written a millisecond or less apart in one
+ * transaction, so their createdAt can tie, or run backwards when the machine's clock steps back.
+ */
+function inChainOrder<
+  T extends { id: string; dependsOn: string[]; revision: number; createdAt: Date },
+>(tasks: readonly T[]): T[] {
   const ids = new Set(tasks.map((task) => task.id));
+  const queue = [...tasks].sort(
+    (a, b) => a.revision - b.revision || a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+  const placed = new Set<string>();
   const ordered: T[] = [];
-  let next = tasks.find((task) => !task.dependsOn.some((id) => ids.has(id)));
-  while (next) {
+  for (;;) {
+    const next = queue.find(
+      (task) =>
+        !placed.has(task.id) && task.dependsOn.every((id) => !ids.has(id) || placed.has(id)),
+    );
+    if (!next) return ordered;
+    placed.add(next.id);
     ordered.push(next);
-    const previous: T = next;
-    next = tasks.find((task) => task.dependsOn.includes(previous.id));
   }
-  return ordered;
 }
 
 /** Every round of the post, oldest first, as [round, status]. */
@@ -1302,7 +1309,7 @@ describe("a reel without video assembly", () => {
     const postId = planned!.id;
     const db = testDb();
 
-    const tasks = await db.agentTask.findMany({ where: { postId }, orderBy: { createdAt: "asc" } });
+    const tasks = inChainOrder(await db.agentTask.findMany({ where: { postId } }));
     const [firstQa] = tasks.filter((task) => task.action === "qa");
     const input = firstQa!.input as { automatedChecks: { name: string; passed: boolean }[] };
     expect(input.automatedChecks).toContainEqual(
@@ -1310,9 +1317,7 @@ describe("a reel without video assembly", () => {
     );
     // The take that goes out follows the script: the Copywriter lengthens scene 0 and the Visual
     // Director renders the takes again at the new length, before the Adapter cuts and QA looks.
-    // Read in chain order (each task waits on the one before it): the chain's tasks are written a
-    // millisecond or less apart, so their createdAt can tie, or run backwards when the clock steps.
-    const revision = inChainOrder(tasks.filter((task) => task.revision === 1));
+    const revision = tasks.filter((task) => task.revision === 1);
     expect(revision.map((task) => [task.action, task.status])).toEqual([
       ["write", "SUCCEEDED"],
       ["direct", "SUCCEEDED"],
