@@ -178,8 +178,10 @@ async function publishJobAlerts(deps: Deps, query: DashboardQuery): Promise<Aler
 /* ─── posts ─────────────────────────────────────────────────────────────────────────────────── */
 
 /** "p2: the reason", unless the reason already names the post ("p2 was taken off the schedule…"). */
-function withRef(ref: string, reason: string): string {
-  return new RegExp(`^${ref}\\b`).test(reason) ? reason : `${ref}: ${reason}`;
+export function withRef(ref: string, reason: string): string {
+  // The ref is text, never a pattern: the reason starts with it, and not with a longer ref.
+  const named = reason.startsWith(ref) && !/^[\p{L}\p{N}_]/u.test(reason.slice(ref.length));
+  return named ? reason : `${ref}: ${reason}`;
 }
 
 /**
