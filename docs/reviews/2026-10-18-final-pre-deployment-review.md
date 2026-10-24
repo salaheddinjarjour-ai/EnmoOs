@@ -375,7 +375,132 @@ failure (`brainstorm-model.test.ts`, the hand-off to the Brief) is in that work 
 
 ### Stage 5: monitoring and reporting
 
+Walked on 20 and 24 October with Playwright at 1280×800 and 390×844: Command Center → a client's
+tab → Results → a report → its public link, on Audit Co and Khobz Baladi, with the bell open on
+every screen. ENMO was only read, except "Run analysis now" on its tab (as the audit did), which
+found too little to analyse; its refresh of metrics and baselines is what the Monday run does.
+Screenshots are in the reviewer's folder (`final-review/s5x/shots/`, cited below).
+
+What was checked and holds:
+
+- **Command Center**: the hero tiles, "Clients at a glance" with a word per state and the
+  Brief / Lab / Calendar shortcuts, the per-client tabs with Alerts, Growth, the weekly score
+  chart and its table, Learnings and the folded pipeline. No sideways scroll at 390.
+- **Results** (ENMO, Audit Co): totals, by platform and type, "Doing best", "Needs a look", every
+  post, ranges kept in the address, the client's time zone stated.
+- **Reports**: "Building the report", the editor (Title, Summary, Save, Mark ready, Back to draft,
+  Build again), "Mark the report ready first" before a link can be made, the link shown once
+  ("Report link made for Nadia, Audit Co owner (October report) · Copy it now: the address is
+  shown this once"), and the public page signed out at 390: no sideways scroll, "Print or save as
+  PDF", the honest "Numbers for 1 of 1 posts were not in yet" (`r-public-report-390`).
+
+What was wrong, and the fix:
+
+1. **The bell counted good news and old news as needing attention** (S5-1): "19 need attention"
+   in red included four "Beating its usual" rows and a two-week-old render failure nothing could
+   clear. The badge now counts approvals waiting on you, client asks, declined agreements and the
+   alerts that ask for something; good news is listed but not counted; alerts older than two
+   weeks sit under "Older than 2 weeks · not counted"; any alert can be dismissed from this
+   browser; the badge is red, amber or green by the strongest thing it counts; a held post that
+   is also waiting on your approval counts once. `eb05e4c`, `1fd7e1f`; `bell-model.test.ts`.
+2. **Held posts were "Failed", with a doubled ref, or raised nothing** (S4-6, S4-2). Alerts have
+   a "Held" kind (amber): one per post whose jobs the client's answer or the publish guard
+   (banned words, changed content, withdrawn approval) cancelled, until a re-approval schedules it
+   again, worded from the post's own note ("p2 was taken off the schedule: …", not "p2: p2 …"). A
+   publish-time banned-word cancel now shows in the bell, the Alerts panel and the client row:
+   on Audit Co, "Held · p2 was held back at publish time: the content uses the client's banned
+   words. Its approval is open again." and, for the post that went out on Instagram with Facebook
+   held back, "Held · p3: The post uses the client's banned words: "written"." (it read "Failed").
+   Once the team sends a client's change request on, the alert says where the post is now
+   ("… the client asked for changes. It's back with the agents …") instead of "the client hasn't
+   approved this version yet". This reads what publishing already writes (job status and cancel
+   reason, post status and note); `publishing/outcomes.ts` is unchanged. `eb05e4c`, `1fd7e1f`;
+   `dashboard.test.ts` (held alerts, the send-on wording, the query count).
+3. **"All quiet" for clients with nothing scheduled** (S5-2): Barada Pack and OPERA had every post
+   approved and none scheduled. The client rows now say "N held" and "N approved, not scheduled"
+   (linking to that client's calendar), so Barada Pack reads "14 approved, not scheduled" and
+   OPERA "3 approved, not scheduled". `16056d0`; `command-model.test.ts`.
+4. **Alerts at 390 were a column a dozen characters wide** (S5-3): each alert now stacks (kind,
+   message, time and the way out); the message is 324 px wide at 390 (`c-alerts-auditco-390`).
+   The kind words and colours are shared with the bell (X-7). `eb05e4c`.
+5. **"Run analysis now" said "the week of 5 Oct" and "2026-10-05" in one toast, with no reason**
+   (S5-4). It now reads "Nothing to analyse for the week of 12–18 Oct · Only 1 post went live that
+   week; the Analyst needs at least 4 scored posts, and a post is scored a day or more after it
+   goes live. The Analyst reads the last full week, Monday to Sunday, once its posts have had time
+   to be scored." `16056d0`; `learning-model.test.ts`.
+6. **Report toasts** (X-9): "Mark ready" and "Back to draft" gave no toast because the editor
+   re-keys itself on the saved report and dropped its callbacks. They now say "Marked ready ·
+   Make the link for Audit Co below and send it." and "Back to draft · The link shows the client
+   nothing until it is ready again." (seen 24 Oct). `16056d0`.
+7. **The public report said "Views 0, Reach 0" under "no figures to report", with ISO dates**: sums
+   over posts none of which has numbers yet read "-" on the report page, the report editor, the
+   Results tiles and the per-platform rows; the plain summary of an unmeasured period says
+   "between 19 Sep and 18 Oct 2026" or "in October 2026", in the title's words. `c6fb99f`;
+   `results-model.test.ts` (web and API), `reports.test.ts`. The "-" was not seen on screen:
+   Audit Co's post was scored before the check, so its live Results show real numbers.
+8. **Tap targets at 390** (S5-6): Results post links are 36 px rows (233–256×36 measured).
+   `16056d0`.
+
+Left as is, or for another stage:
+
+- Dismissing an alert is this browser's only (localStorage): the API keeps an alert open exactly
+  as long as its cause, and a shared dismissal needs a table (no schema change in this review).
+- The Analyst's report summary is written from ISO dates in its input; the mock repeats them. A
+  real model may too; left for the owners to judge on a real report.
+- The Approvals page description says "across all clients" even with one client picked (the
+  approvals screen; wording only).
+- The public report's browser tab reads "Report"; the page itself carries the client and period.
+
 ### Cross-cutting
+
+Checked at 1280 and 390 on 24 October by clicking the top-bar pills and the phone drawer, not by
+reading links (`hop-*`, `c-*`).
+
+1. **The client now travels with the navigation** (X-1, high). From Audit Co's Brief the pills open
+   `/lab?client=…`, `/calendar?client=…`, `/approvals?client=…`, `/results?client=…`,
+   `/brainstorm?client=…` and back to `/brief?client=…`, and each screen shows Audit Co picked
+   (the Lab's header "Audit Co · 1 campaign · 3 posts"); the same at 390 through the drawer for
+   Khobz Baladi; from a campaign thread (whose address names no client) the Calendar opens on the
+   thread's client; the "g then a" chord carries it too; from the Command Center (every client)
+   the pills stay bare, so "All clients" stays a choice. `lib/current-client.ts` reads the client
+   from the address, a client's own page, or the open thread. `b5078e8`; `nav.test.ts` (navHref
+   per screen), `client-param.test.ts`.
+2. **One parameter name** (X-5): every screen reads `?client=` first and the older `?clientId=` as
+   an alias (`lib/client-param.ts`), and the Brief, the Lab and every link into them write
+   `?client=`. Approvals still writes `?clientId=` when its own filter changes (its address writer
+   was left as it was; the e2e `phase4` expects it); both names open it. `b5078e8`, `27049c1`
+   (the Brainstorm hand-off test).
+3. **Admin → Users scrolled the page sideways** (X-2): below 640 px both tables stack as cards with
+   a label per value; at 390 the page no longer scrolls sideways. `16056d0`.
+4. **Tab rows cut with no sign** (X-3, S5-5): a row that scrolls fades at its cut edge and brings
+   the active tab into view; Developer "Updates" and the client page's "Connections" are fully
+   visible at 390 with the fade on the hidden side (`c-tabs-390-client`). `16056d0`.
+5. **Two status vocabularies** (X-4): the publish line, calendar chips and event dialog said
+   "SCHEDULED", "LIVE", "PLANNED", "DRY RUN" beside sentence-case pills. They now say Not
+   scheduled, Planned, Scheduled, Queued, Publishing, Live, Failed, Cancelled and "Dry run"
+   ("Dry" on a chip); a card reads "Instagram · Live · Dry run · View live post" beside "Results
+   in" (`c-x4-card-1280`). `9eb141e`; `publishing.test.ts`, `calendar-model.test.ts`, and the
+   `phase4`/`phase5` e2e expectations.
+6. **Page titles** (X-6): a thread's tab reads "Sourdough Loaf Push · ENMO OS", a client's "Audit
+   Co · ENMO OS", and the Admin item opens a page titled "Admin". `16056d0`.
+7. **One wording per alert** (X-7): the bell and the Alerts panel share one label and colour per
+   kind ("Beating its usual" in both). `eb05e4c`.
+8. **Tap targets at 390** (X-8): client-row shortcuts 36 px tall (43×36, 37×36, 68×36), the
+   dialog close button 36×36, carousel slide dots 28×36 in the drawer. "Open the thread" in the
+   client answers is 36 px tall by its class but could not be opened on screen by the script.
+   `16056d0`, `682d8ef`.
+9. **Quiet state changes** (X-9): see Stage 5, item 6; the review-link toasts are Stage 3's
+   (`5d5a8e8`), and "Report link made for …" was seen.
+10. **Appearance** (X-10): `docs/DESIGN.md` says light is the default, dark is a per-browser
+    choice, and the system's dark mode is not followed on purpose. No behaviour change. `16056d0`.
+
+Checks for stage 5 and cross-cutting: `p2-verify types` before each commit (lint and typecheck
+16/16 each time); the touched web unit suites, `results-model.test.ts` (API unit) and the API
+integration files `dashboard` (18) and `reports` (24) pass on this review's own test database.
+`p2-verify unit` on `682d8ef`: lint and typecheck 16/16; shared 468, agents 272, db 48,
+providers 328 (7 skipped), web 630, API unit 715, all passing (the hand-off failure the stage 3-4
+run saw is fixed in `27049c1`). The e2e suite and the production build were not run by this
+writer.
 
 ## Validation on the final head
 
