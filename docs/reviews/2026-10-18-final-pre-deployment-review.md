@@ -192,7 +192,186 @@ pass; `p2-verify unit` on `db6a2f5` is recorded in the stage-1/2 report.
 
 ### Stage 3: review and approval
 
+Walked on 20 October on the auditor's client "Audit Co" (chain: "Manager review", one approval,
+then "Second sign-off", two approvals; banned word "cheap"), as the local admin, as the audit's
+manager "Mona Manager (audit)" for second signatures, and as the client "Nadia" through her review
+link on a phone, with Playwright at 1280×800 and 390×844. The read-only audit's list (S3-1 to
+S3-14) was the starting point; S3-1 and S3-4 had been fixed by the stage-1/2 writer. The
+screenshots of that walk were lost when the Windows temp folder was wiped on 21–24 October; what
+each one showed is written out below, and the checks re-run on 24 October have screenshots in
+`~/final-review/shots/s34/` (`c1-*`, `c2-*`).
+
+What was checked and holds:
+
+- **The chain**: tiles and the drawer say "Round 5 · step 1 of 2: Manager review · Your call",
+  then "step 2 of 2: Second sign-off". After the admin's signature on the two-signature step the
+  Approve button is gone for them; the manager's signature approved the post ("p3 approved") and
+  the Publisher scheduled it within seconds.
+- **The client's page**: "Change my answer" → "Ask for changes" → "Send to the team"; the words
+  stay and the card reads "You asked for changes." The team's "What they answered" shows the
+  answer as "Asked for changes", and "Dealt with by …" once handled.
+- **The queue**: counts ("2 waiting · 1 on you"), the client filter in the address, the batch
+  checkbox only on rounds the viewer decides, approve-all's audit note.
+- At 390 the queue, the tiles and the drawer fit with no sideways scroll.
+
+What was wrong, and the fix:
+
+1. **Editing the caption changed nothing that goes out** (S3-2). The Instagram and Facebook
+   captions, which the client's review page shows and the Publisher sends, kept the old words. A
+   change of the main caption is now carried into every platform caption that still followed it
+   (the same words, or the same words plus the platform's own line), as you type and again when
+   the API stores the edit; a platform caption edited by hand stops following, and a hint under
+   "Caption" says the platform captions are what go out. Seen: typing in "Caption" updated the
+   Instagram caption with its own last line kept, while a hand-edited Facebook caption stayed as
+   typed, and both were stored that way. `2a366b4`; `carryCaptionEdit` (shared unit) and
+   `PATCH /posts/:id/copy` (`posts.test.ts`).
+2. **A client's change request on a scheduled post dead-ended** (S3-3). For a client without the
+   approval switch, the team's "Request changes" on the client's answer was refused ("no approval
+   round open") and the post stayed scheduled. Sending it on now holds the post first: its jobs
+   are cancelled, its approval opens again, the client's words go to the agents as the client's,
+   and the thread says "p3 was taken off the schedule: the client asked for changes, and the team
+   sent their note on to the agents." Only an approver of the chain's first step may send it on.
+   Walked on p3, scheduled for 6 Nov: Nadia asked for changes (still scheduled) → "Sent on: p3
+   will be reworked with the client's words" → both jobs cancelled, round 3 reopened, the agents'
+   rework back in approval as round 4 within a minute. `eb2b396`; `client-reviews.test.ts`.
+3. **Approve-all said the wrong thing** (S3-5): "Approve 2 posts?" and then "0 posts approved"
+   when only the viewer's step was approved. Now "Approve your step on 1 post?" and "Your step
+   approved on 1 post · It waits on the next signature of the chain." `2a366b4`;
+   `approvals-model.test.ts`.
+4. **A signature on a two-signature step said nothing about the second** (S3-6). The toast reads
+   "You signed p3 · 1 of 2 approvals on this step; one more approver is needed before it moves
+   on." and the tile "You signed · 1 of 2 · one more approver needed". `2a366b4`.
+5. **"Save copy" from an approvals tile made the drawer vanish with no word** (S3-7): the tile was
+   keyed by the round the save closed. Tiles are keyed by the post and the "saved" toast comes
+   from the mutation hook: "p3 copy saved · Approval round 5 is open for it; the earlier round is
+   closed.", with the drawer still open. `2a366b4`.
+6. **Review links** (S3-9, S3-10). An empty "Who is it for?" silently made a link labelled "No
+   name given"; "Revoke" acted at once with no confirmation or toast. The label is required ("Say
+   who the link is for, so the team can tell the links apart later.", no link made), making a link
+   toasts ("Review link made for … Copy it now: the address is shown this once."), and revoking
+   asks first ("Anyone who has it is shut out at once …") then toasts, in the thread and on the
+   Client access tab. The client-approval switch on that tab saved without a word unless it held a
+   post; it now toasts either way. `5d5a8e8`; `dto.test.ts`, `access-model.test.ts`.
+7. **The editor warned about the new round only once something was typed** (S3-12), and the Plans
+   tab was described as posts waiting for sign-off (S3-11). The editor opens with "Round 4 is open
+   on this post, at step 1 of 2. Saving closes it, approvals already given with it, and opens a
+   new round."; the Plans tab reads "Campaign plans waiting for approval, across all clients, and
+   running ones you can ask more of." (re-checked 24 Oct, `c1-approvals-plans-1280`). `2a366b4`.
+8. **The approval chain editor** (S3-13, S3-14): "Add step" made an Admin-only step, and the move
+   and remove buttons were 28 px. A new step starts with the previous step's roles (Admin and
+   Manager on Audit Co); the buttons are 36 px. `9654e29`; `approval-chain-editor-model.test.ts`.
+
+**Open owner decision: S3-8, a requester approving their own request.** Acceptance criterion 3
+says a requester cannot approve their own request; today that holds for media plans only. The
+admin who briefed a campaign can approve its plan and sign every chain step of its posts; only the
+second signature of a two-signature step must come from someone else. The owners decided not to
+enforce it now. Enforcing it later needs a rule in `packages/shared/src/approval-chain.ts` (chain
+steps) and `apps/api/src/services/task-graphs.ts` (plans), and a decision on who the "requester"
+is for a post the agents made.
+
+Left as is, or for another stage:
+
+- The bell row for p3 after the send-on read "p3 was taken off the schedule: the client hasn't
+  approved this version yet" and stayed while the post was already back in approval; the thread
+  note and the stored alert carry the real reason. It comes from the dashboard's alert model
+  (`services/dashboard/alerts.ts`, `holdMessage`), the cross-cutting writer's area.
+- An EDITOR can still open "Edit" on a post in approval, and the save closes the round (S3-12, by
+  design: every role holds `posts.editCopy`); the notice now says so before anything is typed.
+
 ### Stage 4: scheduling and publishing
+
+Walked on 20 October on Audit Co (p3 from the stage-3 approval through the Publisher's slot to a
+dry-run publish; p2 for the banned-word hold) and on OPERA (test client), whose four posts came in
+through the client import standing approved with no approval round and no variants, as Barada
+Pack's fourteen did. Slots were brought forward with a one-line update of one job's
+`scheduledFor` in the dev database, as the audit did, because the dev API runs without the e2e
+clock hook and the real slots were weeks away. Re-checked on 24 October (`c1-*`, `c2-*`).
+
+What was checked and holds:
+
+- **Approval to schedule**: the second signature approved p3 and the Publisher put it on its
+  planned day within seconds (Instagram Fri 6 Nov 11:00, Facebook 09:00, Africa/Cairo), with the
+  slot reason in the thread; the month shows both chips and "Up next" lists them.
+- **Dry-run publish**: p3's Instagram slot came → PUBLISHED with a `dryrun.enmo.marketing` link,
+  the post PUBLISHING while Facebook waited, Results listing "Sourdough Loaf Push · p3 ·
+  Instagram"; OPERA's p2 the same, the post LIVE (later SCORED). The month shows "14:04 · LIVE ·
+  DRY" chips that open the live post.
+- **The calendar**: the ghost dialog's "Schedule on date" and the toast "Scheduled on Instagram ·
+  Thu 22 Oct, 11:00 (Asia/Riyadh)"; the one-client month with `?client=` in the address; the
+  phone agenda grouped by day.
+
+What was wrong, and the fix:
+
+1. **Imported posts could not be scheduled at all** (S4-1). "Schedule" on a calendar ghost
+   answered "Only an approved post can be scheduled; this one is approved": `schedule()` required
+   the latest approval round to be APPROVED, and the import writes none. Behind it the next
+   refusal would have been "The Publisher hasn't prepared this post for Instagram yet; try again
+   in a minute", for ever, since the Publisher makes variants only when it schedules an approved
+   round. **Owner decision: an APPROVED post with no round counts as approved and may be scheduled
+   and published.** `schedule()` now takes it and makes the platform's variant from its copy as
+   the Publisher would; the publish guard takes it too, with no content hash to hold it to (there
+   is none). A post whose latest round isn't approved is refused for that reason ("This post's
+   latest approval round is cancelled, not approved, so it can't be scheduled"). Walked on OPERA
+   p2: ghost → Schedule on 22 Oct → toast, chip, Up next; slot brought forward → PUBLISHED in dry
+   run, post LIVE. `44b537b`; `publish-jobs.test.ts` (a post with no round and no variant is
+   scheduled; the round-status message), `guards.test.ts`.
+2. **A past day was refused as "no free slot left"** (S4-5). On schedule and on move the API now
+   says "2026-10-19 has already passed for this client (it is 2026-10-20 in Africa/Cairo); pick
+   today or a later day" (seen from the running API). `44b537b`; `publish-jobs.test.ts`.
+3. **The pill said "Scheduled" for an approved post nothing had scheduled** (S4-4). APPROVED has
+   its own word, "Approved": OPERA's three unscheduled posts carry it and the ghost dialog reads
+   "PLANNED · Approved" (re-checked 24 Oct, `c1-opera-ghost-dialog-1280`). `44b537b`;
+   `status.test.ts`; the web's optimistic approval follows it, `151dbcd`.
+4. **The banned-word hold's revision note was machine text** (S4-3): `script.scenes[0].voiceover:
+   Uses the banned term "" ("")`. It now names the word and where the post uses it. Walked on p2:
+   a word from its copy banned after approval, the Instagram slot came, both jobs cancelled
+   ("Cancelled at publish time: the content uses the client's banned words"), the post back with
+   the Copywriter, whose task carries `The client has banned "sourdough", and the post uses it in
+   slide 1's body, slide 1's headline, slide 2's body, slide 4's body, the alt text, the caption,
+   the Instagram caption and the Facebook caption. Rewrite those without it; the whole post is
+   checked again before it goes out.` (The mock Copywriter deletes the banned word from all it
+   echoes, its own note included, so the reworked caption shows empty quotes; a real Copywriter
+   reads the note as stored.) `c47bdf4`; `banned-note.test.ts` and the e2e
+   `phase4.publish-safety` assertion on the note.
+5. **Calendar rows, chips and the event dialog** (S4-8, S4-9, S4-10). The day dialog's rows read
+   "09:00 Audit Co DRY" with nothing to tell two posts apart; the phone agenda's rows were 20 px
+   tall; "DRY" was clipped to "DR" in the month grid. The day dialog and the agenda use a 44 px
+   chip that names the platform and the post ("PLANNED · Instagram · Cold, slow and silky: the
+   sourdough loaf."); the month chip's gaps are tightened so "18:05 · LIVE · DRY" fits; at 390
+   every agenda row is 44 px and the page doesn't scroll sideways (`c1-agenda-390`). `eac78b1`.
+   The event dialog's close button is 36 px (`16056d0`, cross-cutting), and at 390 its "Waiting
+   for approval" pill ran past the dialog's content; the facts now stack below `sm`
+   (`c2-ghost-dialog-390`, `c2-ghost-dialog-1280`). `0059c30`.
+
+Left as is, or for another stage:
+
+- **S4-2** (a publish-time banned-word cancel raised no alert) and **S4-6** (hold alerts labelled
+  "Failed"): the dashboard's alert model, addressed by the cross-cutting writer in `eb05e4c`; not
+  re-walked here beyond the bell row noted under Stage 3.
+- **S4-7**, **S4-11**: "no connected account" against "dry run", a FAILED job with its Retry and
+  Cancel, and live publishing need the owners' accounts; the dry-run publisher cannot fail.
+- The ghost dialog's explanation ("the Publisher found no free slot for it inside the campaign
+  window, or its publish there was cancelled") is written for the Publisher's own posts; for an
+  imported post neither happened. Wording only; left.
+- The Publisher's re-drive of approved-but-unscheduled posts (`publish-service.ts`) still skips
+  posts with no round, so imported posts are placed by hand from the calendar, as the owners'
+  decision describes.
+
+Walkthrough data changed in stages 3 and 4 (nothing of Barada Pack or ENMO): Audit Co's
+client-approval switch is off; a review link "Nadia (s34 check)" was made and revoked; p3 went
+back on Nadia's change request, was approved again and went out on Instagram (dry run), its
+Facebook job cancelled by a test banned word; p2 was approved, scheduled and cancelled by a test
+banned word and is back in approval (round 6); both test words were taken off again (the list is
+"cheap"). OPERA's p2 was scheduled and published in dry run.
+
+Checks for stages 3 and 4: `p2-verify types` before the commits (lint and typecheck 16/16, then
+15/16 on 24 October with the only error in the other writer's temporary
+`apps/web/.s5x-hop.mjs`); the touched unit suites pass; the API integration files `posts`,
+`client-reviews` and `publish-jobs` and the e2e `phase4.publish-safety` pass on this review's own
+test database. `p2-verify unit` on `151dbcd` with the other writer's work in progress in the tree:
+shared 468, agents 272, db 48, providers 328 (7 skipped), API unit 714, web 627 of 628; the one
+failure (`brainstorm-model.test.ts`, the hand-off to the Brief) is in that work in progress
+(`lib/brief-handoff.ts`, uncommitted).
 
 ### Stage 5: monitoring and reporting
 
