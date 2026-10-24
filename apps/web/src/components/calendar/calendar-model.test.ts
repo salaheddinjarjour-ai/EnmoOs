@@ -246,18 +246,18 @@ describe("items", () => {
     expect(liveUrlOf(ghost())).toBeNull();
   });
 
-  it("shows a published job as LIVE and a ghost as planned", () => {
-    expect(eventStatus(job({ status: "PUBLISHED" }))).toEqual({ label: "LIVE", tone: "live" });
-    expect(eventStatus(job({ status: "FAILED" }))).toEqual({ label: "FAILED", tone: "failed" });
-    expect(eventStatus(ghost())).toEqual({ label: "PLANNED", tone: "planned" });
+  it("shows a published job as Live and a ghost as Planned, in the pills' sentence case", () => {
+    expect(eventStatus(job({ status: "PUBLISHED" }))).toEqual({ label: "Live", tone: "live" });
+    expect(eventStatus(job({ status: "FAILED" }))).toEqual({ label: "Failed", tone: "failed" });
+    expect(eventStatus(ghost())).toEqual({ label: "Planned", tone: "planned" });
   });
 
   it("names a chip by client, platform, time, state and title", () => {
     expect(eventLabel(job(), "19:00")).toBe(
-      "Qahwa Co · Instagram · 19:00 · SCHEDULED · Iced cardamom, in two seconds",
+      "Qahwa Co · Instagram · 19:00 · Scheduled · Iced cardamom, in two seconds",
     );
     expect(eventLabel(job(), null)).toBe(
-      "Qahwa Co · Instagram · moving · SCHEDULED · Iced cardamom, in two seconds",
+      "Qahwa Co · Instagram · moving · Scheduled · Iced cardamom, in two seconds",
     );
     expect(eventLabel(ghost(), null)).toBe("Qahwa Co · Facebook · planned · p2");
   });

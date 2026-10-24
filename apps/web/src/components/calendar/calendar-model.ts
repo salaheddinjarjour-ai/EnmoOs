@@ -237,9 +237,9 @@ export function liveUrlOf(item: CalendarItemDto): string | null {
   return item.kind === "job" && item.status === "PUBLISHED" ? item.liveUrl : null;
 }
 
-/** A job's publish state (a published one reads LIVE); a ghost is PLANNED. */
+/** A job's publish state (a published one reads Live); a ghost is Planned. */
 export function eventStatus(item: CalendarItemDto): PublishMarkStatus {
-  return item.kind === "ghost" ? { label: "PLANNED", tone: "planned" } : publishMark(item.status);
+  return item.kind === "ghost" ? { label: "Planned", tone: "planned" } : publishMark(item.status);
 }
 
 export const SLOT_SOURCE_LABEL: Readonly<Record<SlotSource, string>> = {

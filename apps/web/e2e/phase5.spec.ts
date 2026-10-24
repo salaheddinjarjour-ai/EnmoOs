@@ -32,7 +32,7 @@ import { primaryNav, signIn, toast } from "./helpers";
  *   - ENMO Lab's Platform frames shelf shows the frames, grouped under the master each was cut from.
  *   - Approved, the posts publish themselves (the ENMO_E2E tick hook runs tick.publish at the last
  *     slot), and each platform's tab links its live post: the carousel has three LIVE links, one
- *     per platform, each with its DRY RUN tag.
+ *     per platform, each with its "Dry run" tag.
  *   - Connect TikTok (admin): what the server lacks, the callback's result, and a TikTok account
  *     showing SELF_ONLY and its tokens.
  *
@@ -516,7 +516,7 @@ test("approved, the posts publish in dry run to all three platforms and each tab
       .toEqual(["LIVE", "LIVE"]);
 
     // The carousel has three live URLs, one per platform, each on that platform's tab with the
-    // DRY RUN tag; the TikTok has its own.
+    // "Dry run" tag; the TikTok has its own.
     const posts = await campaignPosts(page);
     const { carousel } = await postsByType(page);
     const urls = carousel.publishing.map((entry) => entry.liveUrl);
@@ -537,8 +537,8 @@ test("approved, the posts publish in dry run to all three platforms and each tab
         const state = panel.getByRole("region", {
           name: `${PLATFORM_LABEL[entry.platform]} publishing`,
         });
-        await expect(state).toContainText("LIVE");
-        await expect(state).toContainText("DRY RUN");
+        await expect(state).toContainText("Live");
+        await expect(state).toContainText("Dry run");
         const link = state.getByRole("link", { name: "View live post" });
         await expect(link).toHaveAttribute("href", entry.liveUrl!);
         await expect(link).toHaveAttribute("target", "_blank");

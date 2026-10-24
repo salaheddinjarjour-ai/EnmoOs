@@ -32,7 +32,7 @@ import {
  * per platform of the post (Instagram, Facebook, TikTok), each with the Adapter's cut at the
  * platform's native ratio (a carousel steps through its slides; a video plays, live as the
  * EnmoReel where the assembler didn't burn its overlays in), the text that goes out there counted
- * against the platform's limits, and that platform's publish state: LIVE with its link, DRY RUN,
+ * against the platform's limits, and that platform's publish state: Live with its link, Dry run,
  * or the last error. On TikTok it says when posts go out SELF_ONLY (an app TikTok hasn't audited yet).
  * VariantStrip is the card's row of small cuts, each opening the drawer on its tab.
  */
