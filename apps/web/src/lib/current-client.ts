@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useClients } from "@/hooks/useClients";
-import { activeClientId, clientIdFromParams, clientIdFromPathname } from "./client-param";
+import { clientCheck, clientIdFromParams, clientIdFromPathname } from "./client-param";
 
 /*
  * The client the person is on right now (final review X-1), for the navigation to carry along:
@@ -11,14 +11,14 @@ import { activeClientId, clientIdFromParams, clientIdFromPathname } from "./clie
  * open (`/clients/<id>`), or the one a screen has told us about because its address can't (a
  * campaign thread at `/brief/<campaignId>`: the thread's client, once loaded). Nothing is
  * remembered across screens on purpose: a screen showing every client hands on no client, so
- * "All clients" stays a real choice. Only an active client is handed on (activeClientId): one
+ * "All clients" stays a real choice. Only an active client is handed on (useStaleClient): one
  * archived or gone since the address was made would open the next screen filtered to nothing.
  */
 
 const listeners = new Set<() => void>();
 let pageClient: string | null = null;
-/** The active clients as last loaded, for currentClientIdNow; null until they are. */
-let activeClients: readonly { id: string }[] | null = null;
+/** Clients the clients list, fetched again for them, showed archived or gone (for currentClientIdNow). */
+const staleClients = new Set<string>();
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -48,6 +48,33 @@ export function usePageClient(clientId: string | null | undefined): void {
 }
 
 /**
+ * Whether the client an address names is archived or gone (clientCheck): missing from the cached
+ * clients list, the list is fetched again once, and only a client the fresh list lacks too is
+ * stale. False while that is being checked, so a client made a moment ago keeps its filter.
+ */
+export function useStaleClient(requested: string | null): boolean {
+  const clients = useClients();
+  const [recheckedFor, setRecheckedFor] = useState<string | null>(null);
+  const check = clientCheck(requested, clients.data, recheckedFor);
+  const { refetch } = clients;
+  useEffect(() => {
+    if (check !== "recheck" || requested === null) return;
+    let live = true;
+    void refetch({ cancelRefetch: false }).then(() => {
+      if (live) setRecheckedFor(requested);
+    });
+    return () => {
+      live = false;
+    };
+  }, [check, requested, refetch]);
+  const stale = check === "drop";
+  useEffect(() => {
+    if (stale && requested !== null) staleClients.add(requested);
+  }, [stale, requested]);
+  return stale;
+}
+
+/**
  * The current client's id, or null when the screen is about every client (or none). Reads the
  * address with useSearchParams, so the caller sits under a Suspense boundary (as every screen
  * that reads its address does).
@@ -56,23 +83,17 @@ export function useCurrentClientId(): string | null {
   const pathname = usePathname();
   const params = useSearchParams();
   const announced = useSyncExternalStore(subscribe, getPageClient, getServerPageClient);
-  const clients = useClients();
-  useEffect(() => {
-    activeClients = clients.data ?? null;
-  }, [clients.data]);
-  return activeClientId(
-    clientIdFromParams(params) ?? clientIdFromPathname(pathname) ?? announced,
-    clients.data,
-  );
+  const named = clientIdFromParams(params) ?? clientIdFromPathname(pathname) ?? announced;
+  return useStaleClient(named) ? null : named;
 }
 
 /** The same, read once from the window inside an event handler (the keyboard chords). */
 export function currentClientIdNow(): string | null {
-  if (typeof window === "undefined") return activeClientId(pageClient, activeClients);
-  return activeClientId(
-    clientIdFromParams(new URLSearchParams(window.location.search)) ??
-      clientIdFromPathname(window.location.pathname) ??
-      pageClient,
-    activeClients,
-  );
+  const named =
+    typeof window === "undefined"
+      ? pageClient
+      : (clientIdFromParams(new URLSearchParams(window.location.search)) ??
+        clientIdFromPathname(window.location.pathname) ??
+        pageClient);
+  return named !== null && staleClients.has(named) ? null : named;
 }

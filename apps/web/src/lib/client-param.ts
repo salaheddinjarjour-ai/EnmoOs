@@ -28,6 +28,21 @@ export function activeClientId(
   return active.some((client) => client.id === requested) ? requested : null;
 }
 
+/**
+ * What to make of the client an address names, against the clients list (cached for a while, so a
+ * client made a moment ago elsewhere may not be on it yet): "keep" it (none named, the list still
+ * loading, or the client is on it), "recheck" (missing: fetch the list again once), or "drop"
+ * (missing from the list fetched again for it, `recheckedFor`: archived or gone).
+ */
+export function clientCheck(
+  requested: string | null,
+  active: readonly { id: string }[] | null | undefined,
+  recheckedFor: string | null,
+): "keep" | "recheck" | "drop" {
+  if (requested === null || activeClientId(requested, active) !== null) return "keep";
+  return recheckedFor === requested ? "drop" : "recheck";
+}
+
 /** A search (without its "?") less the client it names under either name: "?rest", or "". */
 export function withoutClient(search: string): string {
   const params = new URLSearchParams(search);

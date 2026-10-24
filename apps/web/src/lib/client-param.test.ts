@@ -3,6 +3,7 @@ import { filtersFromSearchParams as approvalFilters } from "@/components/approva
 import { filtersFromSearchParams as labFilters } from "@/components/vault/vault-model";
 import {
   activeClientId,
+  clientCheck,
   clientIdFromParams,
   clientIdFromPathname,
   clientSearch,
@@ -63,6 +64,18 @@ describe("a client the address names that isn't an active client", () => {
     // Still loading: the address is taken at its word until the list says otherwise.
     expect(activeClientId("cl1", undefined)).toBe("cl1");
     expect(activeClientId("archived", null)).toBe("archived");
+  });
+
+  it("is checked against the clients list fetched again once before it is dropped", () => {
+    // The list is cached for a while: a client made a moment ago may not be on it yet.
+    expect(clientCheck("cl1", active, null)).toBe("keep");
+    expect(clientCheck("new", active, null)).toBe("recheck");
+    // Fetched again and still missing: archived or gone.
+    expect(clientCheck("new", active, "new")).toBe("drop");
+    // Fetched again for another address: this one gets its own check.
+    expect(clientCheck("other", active, "new")).toBe("recheck");
+    expect(clientCheck(null, active, null)).toBe("keep");
+    expect(clientCheck("new", undefined, null)).toBe("keep");
   });
 
   it("is dropped from the address, which keeps everything else", () => {

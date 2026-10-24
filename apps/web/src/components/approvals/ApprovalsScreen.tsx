@@ -16,7 +16,8 @@ import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
-import { activeClientId, withoutClient } from "@/lib/client-param";
+import { withoutClient } from "@/lib/client-param";
+import { useStaleClient } from "@/lib/current-client";
 import { ApprovalFilters } from "./ApprovalFilters";
 import { ApprovalTile } from "./ApprovalTile";
 import { PlansPanel } from "./PlansPanel";
@@ -65,9 +66,8 @@ export function ApprovalsScreen() {
   const clients = useClients();
   const requested = useMemo(() => filtersFromSearchParams(params), [params]);
   // A client archived or gone since the link was made is no filter: the queue is every client's,
-  // as the page says, and the address drops it.
-  const staleClient =
-    requested.clientId !== null && activeClientId(requested.clientId, clients.data) === null;
+  // as the page says, and the address drops it (once a fresh clients list confirms it).
+  const staleClient = useStaleClient(requested.clientId);
   const filters = useMemo(
     () => (staleClient ? { ...requested, clientId: null } : requested),
     [requested, staleClient],

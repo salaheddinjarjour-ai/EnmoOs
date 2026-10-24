@@ -17,7 +17,8 @@ import { formatDateTime } from "@/components/ui/time";
 import { useClients } from "@/hooks/useClients";
 import { useResults } from "@/hooks/useResults";
 import { errorMessage } from "@/lib/api";
-import { activeClientId, clientIdFromParams, withoutClient } from "@/lib/client-param";
+import { clientIdFromParams, withoutClient } from "@/lib/client-param";
+import { useStaleClient } from "@/lib/current-client";
 import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
@@ -55,8 +56,8 @@ export function ResultsScreen() {
   const roster = useMemo(() => clients.data ?? [], [clients.data]);
   const requested = clientIdFromParams(params);
   // A client archived or gone since the link was made: the first client's results instead of a
-  // page that never loads, and the address drops it.
-  const staleClient = requested !== null && activeClientId(requested, clients.data) === null;
+  // page that never loads, and the address drops it (once a fresh clients list confirms it).
+  const staleClient = useStaleClient(requested);
   const clientId = (staleClient ? null : requested) ?? roster[0]?.id ?? null;
   const client = roster.find((candidate) => candidate.id === clientId) ?? null;
   useEffect(() => {
