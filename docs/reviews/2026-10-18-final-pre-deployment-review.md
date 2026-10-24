@@ -553,14 +553,51 @@ Each fix below has a test that failed without it.
   and unscheduled. `b86ee41`.
 - **L8** The alerts list reads a post's ref as text, not as a pattern. `e8fcc40`.
 
-Two things the H1 fix leaves as they are: an imported post edited before anyone schedules it
-stays approved with no round, and the person who schedules it approves the edited version; and
-the growth tiles' approval pass rate counts the scheduler's round 1 as a first-round approval.
+`p2-verify all` on `cb5ee74` passed: lint and typecheck 16/16; shared 469, agents 272, db 48,
+providers 328 (7 skipped), web 638, API unit 718, API integration 1440 (1 skipped).
 
-Checks: `p2-verify types` before each commit (lint and typecheck 16/16 each time). `p2-verify all`
-on `cb5ee74` (every fix committed), on this review's own test database: lint and typecheck 16/16;
-shared 469, agents 272, db 48, providers 328 (7 skipped), web 638, API unit 718, API integration
-69 files and 1440 tests (1 skipped), all passing. The browser e2e suite and the production build
-were not run after these fixes.
+A second independent review of `fa6f2dc..d170f89` found H1 closed and raised the points below,
+and the CI mirror on `d170f89` failed one e2e test.
+
+- **The scheduler's approval covered edits and skipped the client's chain** (medium). An editor
+  could edit an imported post's caption and a manager then schedule it, which approved the edited
+  caption in the manager's name at the chain's last step, even for an "Owner sign-off, admins
+  only" chain; an edit landing while the scheduling waited for the post was approved the same way
+  (reproduced). Now any edit or new take of an imported post that stands approved with no round
+  sends it back to approval: round 1 opens pending on the client's chain. A re-cut already held it
+  for its own round, and now also takes anything still scheduled off the calendar. So the
+  scheduler's approval only ever covers the post exactly as imported, and skips the chain only
+  for that, by owner decision; scheduling refuses a post edited meanwhile. `30dd913`.
+- **Agent-made posts** (low): scheduling one platform before the Publisher had prepared the post
+  built its variant early, and the Publisher then never scheduled the other platforms. Variants
+  are made by scheduling only for an imported post (all its platforms at once); a post with a
+  round waits for the Publisher as before. `30dd913`.
+- **Approval pass rate** (low): the scheduler's round 1 counted as a first-round pass. Rounds whose
+  decision is linked to the schedule's audit row are left out of it and of the review rounds
+  behind hours saved. `30dd913`.
+- **An imported post live on one platform became "scored" and done**, so its other platforms
+  could never be scheduled. With every platform's variant made when the post is first scheduled,
+  it stays live until the rest go out or are dropped, and they can still be scheduled (tested). A
+  post scheduled under the earlier versions of this branch with one variant only could still hit
+  it; none exists in the local data. `30dd913`.
+- **The reel revision e2e test** read the revision's tasks by creation time, which are written a
+  millisecond or less apart; two of them swapped (a shared millisecond, or the clock stepping
+  back). Not a regression: it fails before anything is published, and it passed 8 runs of 8. The
+  next full run tripped the same way in another test of that file (LAYOUT revision; 5 of 5 on
+  its own), so every task-order assertion there now reads the tasks in the order they run.
+  `d9eb7c8`, `161b442`. Other e2e files still list tasks by creation time.
+- **A link to a client made a moment ago lost its filter**: the clients list is cached for 30 s.
+  A client missing from it is now fetched again once before it is dropped (reproduced and checked
+  in the browser). `97b3f6c`.
+- **Not changed**: account alerts take their time from the last token check, so a dismissal of
+  one returns after the next daily check. That time also keeps a lasting account problem counted
+  on the bell (alerts older than two weeks stop counting), so a fixed time would hide an expired
+  account; left as is.
+
+Checks: `p2-verify types` before each commit (lint and typecheck 16/16 each time). `p2-verify
+all` on `161b442` (every fix committed): lint and typecheck 16/16; shared 469, agents 272, db 48,
+providers 328 (7 skipped), web 639, API unit 718, API integration 69 files and 1447 tests (1
+skipped), all passing. The browser e2e suite and the production build were not run after these
+fixes.
 
 ## What remains unverified
