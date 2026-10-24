@@ -322,17 +322,17 @@ What was wrong, and the fix:
    its own word, "Approved": OPERA's three unscheduled posts carry it and the ghost dialog reads
    "PLANNED · Approved" (re-checked 24 Oct, `c1-opera-ghost-dialog-1280`). `44b537b`;
    `status.test.ts`; the web's optimistic approval follows it, `151dbcd`.
-4. **The banned-word hold's revision note was machine text** (S4-3): `script.scenes[0].voiceover:
-   Uses the banned term "" ("")`. It now names the word and where the post uses it. Walked on p2:
-   a word from its copy banned after approval, the Instagram slot came, both jobs cancelled
-   ("Cancelled at publish time: the content uses the client's banned words"), the post back with
-   the Copywriter, whose task carries `The client has banned "sourdough", and the post uses it in
-   slide 1's body, slide 1's headline, slide 2's body, slide 4's body, the alt text, the caption,
-   the Instagram caption and the Facebook caption. Rewrite those without it; the whole post is
-   checked again before it goes out.` (The mock Copywriter deletes the banned word from all it
-   echoes, its own note included, so the reworked caption shows empty quotes; a real Copywriter
-   reads the note as stored.) `c47bdf4`; `banned-note.test.ts` and the e2e
-   `phase4.publish-safety` assertion on the note.
+4. **The banned-word hold's revision note was machine text** (S4-3): it read
+   `script.scenes[0].voiceover: Uses the banned term "" ("")`. It now names the word and where
+   the post uses it. Walked on p2: a word from its copy banned after approval, the Instagram slot
+   came, both jobs cancelled ("Cancelled at publish time: the content uses the client's banned
+   words"), the post back with the Copywriter, whose task carries: "The client has banned
+   "sourdough", and the post uses it in slide 1's body, slide 1's headline, slide 2's body, slide
+   4's body, the alt text, the caption, the Instagram caption and the Facebook caption. Rewrite
+   those without it; the whole post is checked again before it goes out." (The mock Copywriter
+   deletes the banned word from all it echoes, its own note included, so the reworked caption
+   shows empty quotes; a real Copywriter reads the note as stored.) `c47bdf4`;
+   `banned-note.test.ts` and the e2e `phase4.publish-safety` assertion on the note.
 5. **Calendar rows, chips and the event dialog** (S4-8, S4-9, S4-10). The day dialog's rows read
    "09:00 Audit Co DRY" with nothing to tell two posts apart; the phone agenda's rows were 20 px
    tall; "DRY" was clipped to "DR" in the month grid. The day dialog and the agenda use a 44 px
