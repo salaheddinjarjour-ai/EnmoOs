@@ -37,11 +37,11 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
       className="flex flex-col gap-4 rounded-xl border border-line bg-panel px-5 py-4"
     >
       <div className="flex items-baseline justify-between gap-4">
-        <p aria-live="polite" className="font-mono text-[13px] leading-relaxed text-paper">
+        <p aria-live="polite" className="tabular-nums text-[13px] leading-relaxed text-paper">
           {payload.line || "Queued…"}
         </p>
         {activity ? (
-          <span className="hidden shrink-0 font-mono text-[10px] tracking-[0.14em] text-steel/80 uppercase sm:inline">
+          <span className="hidden shrink-0 text-xs text-steel sm:inline font-medium">
             Click an agent to watch
           </span>
         ) : null}
@@ -56,7 +56,7 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
           const row = (
             <>
               <AgentAvatar agent={entry.agent} size="sm" active={busy} />
-              <span className="truncate font-mono text-[11px] tracking-[0.12em] text-paper/85 uppercase">
+              <span className="truncate text-xs text-paper/85 font-medium">
                 {AGENT_LABEL[entry.agent]}
               </span>
               <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-paper/[0.06]">
@@ -75,7 +75,7 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
               </span>
               <span
                 className={cx(
-                  "font-mono text-[11px] tabular-nums",
+                  "tabular-nums text-xs ",
                   entry.escalated > 0 ? "text-amber-200" : "text-steel",
                 )}
               >
@@ -102,7 +102,7 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
                   <svg
                     aria-hidden
                     viewBox="0 0 16 16"
-                    className="size-3.5 text-steel/60 transition-[color,translate] duration-200 group-hover:translate-x-0.5 group-hover:text-paper"
+                    className="size-3.5 text-steel transition-[color,translate] duration-200 group-hover:translate-x-0.5 group-hover:text-paper"
                     fill="none"
                     stroke="currentColor"
                   >

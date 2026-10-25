@@ -7,10 +7,19 @@ import {
 import { cx } from "@/components/ui/cx";
 
 /*
- * Status pills (MASTER_PLAN §04): mono 11px, rounded, one of PLANNING · PENDING_APPROVAL ·
- * SCHEDULED · LIVE · LEARNED. Anything past human approval gets the green border; LIVE carries the
- * pulsing live dot. The pill shows the machine token verbatim ("the machines speak mono").
+ * Status pills (MASTER_PLAN §04): rounded, one of the board's stages (PLANNING · PENDING_APPROVAL ·
+ * APPROVED · SCHEDULED · LIVE · LEARNED), said in plain words. Anything past human approval gets
+ * the green border; LIVE carries the pulsing live dot.
  */
+
+const PILL_LABEL: Readonly<Record<StatusPillValue, string>> = {
+  PLANNING: "In progress",
+  PENDING_APPROVAL: "Waiting for approval",
+  APPROVED: "Approved",
+  SCHEDULED: "Scheduled",
+  LIVE: "Live",
+  LEARNED: "Results in",
+};
 
 export interface StatusPillProps {
   pill: StatusPillValue;
@@ -25,7 +34,7 @@ export function StatusPill({ pill, approved = false, failed = false, className }
   return (
     <span
       className={cx(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] leading-none tracking-[0.08em] whitespace-nowrap",
+        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs leading-none font-medium whitespace-nowrap",
         failed
           ? "border-red-400/40 text-red-300"
           : approved
@@ -37,8 +46,8 @@ export function StatusPill({ pill, approved = false, failed = false, className }
       {pill === "LIVE" && !failed ? (
         <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
       ) : null}
-      {pill}
-      {failed ? <span className="text-red-300/80"> · FAILED</span> : null}
+      {PILL_LABEL[pill]}
+      {failed ? <span className="text-red-300/80"> · Failed</span> : null}
     </span>
   );
 }

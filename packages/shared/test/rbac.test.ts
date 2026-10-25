@@ -42,6 +42,23 @@ const EXPECTED: Record<Capability, Grant> = {
   "publish.cancel": MANAGER_UP,
   "publish.retry": MANAGER_UP,
   "analyst.run": MANAGER_UP,
+  // Phase 2 (docs/PHASE_2_PLAN.md)
+  "uploads.read": ALL,
+  "uploads.write": ALL,
+  "clips.manage": ALL,
+  "brainstorm.read": ALL,
+  "brainstorm.write": ALL,
+  "clientProfile.write": MANAGER_UP,
+  "shareLinks.manage": MANAGER_UP,
+  "clientReviews.handle": ALL,
+  "reports.read": ALL,
+  "reports.manage": MANAGER_UP,
+  "contracts.read": ALL,
+  "contracts.manage": MANAGER_UP,
+  "mediaPlans.read": ALL,
+  "mediaPlans.request": ALL,
+  "mediaPlans.approve": MANAGER_UP,
+  "integrations.read": MANAGER_UP,
 };
 
 const ROLE_INDEX = { ADMIN: 0, MANAGER: 1, EDITOR: 2 } as const;

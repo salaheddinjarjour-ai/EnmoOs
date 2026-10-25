@@ -6,6 +6,7 @@ import { PostActions } from "@/components/post/PostActions";
 import { PostCard } from "@/components/post/PostCard";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { RelativeTime } from "@/components/ui/time";
 import { roundLine, waitingOn } from "./approvals-model";
 
@@ -17,11 +18,14 @@ import { roundLine, waitingOn } from "./approvals-model";
 
 export function ApprovalTile({
   request,
+  viewerId,
   selectable,
   selected,
   onSelectedChange,
 }: {
   request: ApprovalRequestDto;
+  /** The viewer, so a step they already signed says so. */
+  viewerId: string | null;
   /** Offer the batch checkbox (the viewer may approve-all, and decides this step). */
   selectable: boolean;
   selected: boolean;
@@ -44,7 +48,7 @@ export function ApprovalTile({
           <header className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
               <p className="flex items-center gap-2">
-                <span className="font-mono text-sm text-paper">{post.ref}</span>
+                <span className="tabular-nums text-sm text-paper">{post.ref}</span>
                 <PostTypeChip type={post.type} />
               </p>
               <p
@@ -67,10 +71,11 @@ export function ApprovalTile({
           <p className="line-clamp-3 text-xs leading-relaxed break-words text-paper/80">
             {post.copy?.caption ?? post.angle ?? "No caption yet."}
           </p>
-          <p className="font-mono text-[10px] leading-relaxed tracking-[0.08em] text-steel uppercase">
-            {roundLine(request)} · {waitingOn(request)} ·{" "}
+          <p className="text-xs leading-relaxed text-steel font-medium">
+            {roundLine(request)} · {waitingOn(request, viewerId)} ·{" "}
             <RelativeTime iso={request.createdAt} className="normal-case" />
           </p>
+          <ClientAnswerLine review={post.clientReview} />
           <PostActions post={post} className="mt-auto pt-1" />
         </div>
       </article>

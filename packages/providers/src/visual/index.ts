@@ -10,6 +10,7 @@ export {
   HIGGSFIELD_MAX_SEED,
   HiggsfieldError,
   HiggsfieldProvider,
+  higgsfieldSeed,
   type HiggsfieldConfig,
   type HiggsfieldProviderOptions,
 } from "./higgsfield";

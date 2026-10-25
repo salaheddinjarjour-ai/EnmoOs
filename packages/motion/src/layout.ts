@@ -1,4 +1,10 @@
-import type { BrandFont, FrameOverlay } from "@enmo/shared";
+import {
+  ARABIC_BRAND_FONT,
+  ARABIC_MIN_LINE_HEIGHT,
+  brandFontForText,
+  type BrandFont,
+  type FrameOverlay,
+} from "@enmo/shared";
 import { REEL_BLOCK_MAX_HEIGHT, REEL_TEXT_STYLES, reelSafeArea } from "./constants";
 import type { ReelFonts } from "./props";
 
@@ -64,17 +70,25 @@ export function overlayType(
   fonts: ReelFonts,
 ): OverlayType {
   const style = REEL_TEXT_STYLES[overlay.style];
-  const font = style.font === "display" ? fonts.display : fonts.body;
+  const font = brandFontForText(
+    style.font === "display" ? fonts.display : fonts.body,
+    overlay.text,
+  );
   const safe = reelSafeArea();
   const width = safe.width * WIDTH_SLACK;
   const maxHeight = safe.height * REEL_BLOCK_MAX_HEIGHT[overlay.position];
   const longest = overlay.text.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), "");
   const smallest = style.sizes[style.sizes.length - 1]!;
+  // Arabic needs room between lines for its marks (see ARABIC_MIN_LINE_HEIGHT).
+  const lineHeight =
+    font === ARABIC_BRAND_FONT
+      ? Math.max(style.lineHeight, ARABIC_MIN_LINE_HEIGHT)
+      : style.lineHeight;
   const fontSize =
     style.sizes.find((size) => {
       if (estimateTextWidth(longest, font, size) > width) return false;
       const lines = wrapWords(overlay.text, font, size, width).length;
-      return lines * size * style.lineHeight <= maxHeight;
+      return lines * size * lineHeight <= maxHeight;
     }) ?? smallest;
-  return { font, fontSize, lineHeight: style.lineHeight };
+  return { font, fontSize, lineHeight };
 }

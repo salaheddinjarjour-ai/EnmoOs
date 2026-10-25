@@ -257,6 +257,28 @@ describe("GET /v1/assets", () => {
     expect(await ids("clientId=nobody")).toEqual([]);
   });
 
+  it("keeps only takes still queued or rendering with inFlight=true, current or not", async () => {
+    const vault = await seedVault();
+    const onRamadan = { client: vault.qahwa, campaignId: vault.ramadanId, postId: vault.p1.id };
+    const queued = await createAsset({
+      ...onRamadan,
+      shotId: "s3",
+      status: "QUEUED",
+      createdAt: at(6),
+    });
+    // A regenerate renders beside the current take, so it is not current yet.
+    const rendering = await createAssetVersion(vault.latte, {
+      status: "RENDERING",
+      isCurrent: false,
+      createdAt: at(7),
+    });
+
+    expect(await ids("inFlight=true")).toEqual([rendering.id, queued.id]);
+    expect(await ids(`inFlight=true&clientId=${vault.other.id}`)).toEqual([]);
+    expect(await ids("inFlight=true&kind=VIDEO")).toEqual([]);
+    expect(await ids("inFlight=false")).not.toContain(rendering.id);
+  });
+
   it("filters by carousel slide, which lives in the take's shot, as it does by scene", async () => {
     const vault = await seedVault();
     const onRamadan = { client: vault.qahwa, campaignId: vault.ramadanId, postId: vault.p1.id };
@@ -409,6 +431,7 @@ describe("GET /v1/assets", () => {
       "slideIndex=-1",
       "slideIndex=1.5",
       "allVersions=maybe",
+      "inFlight=soon",
       `q=${"a".repeat(ASSET_SEARCH_MAX_LENGTH + 1)}`,
       "cursor=",
     ];

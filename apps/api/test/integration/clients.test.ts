@@ -9,6 +9,7 @@ import {
 } from "@enmo/shared";
 import type { InjectOptions } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { brandContextOf } from "../../src/orchestrator/context";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { sessionCookieFor, type CookieHeader } from "../helpers/auth";
 import { testDb } from "../helpers/db";
@@ -393,6 +394,41 @@ describe("PATCH /v1/clients/:id", () => {
     expect(visualStyle.keywords).toEqual([]);
   });
 
+  it("takes a logo only from our own Storage, or none; any other address is a 400 pointing at the brand kit", async () => {
+    const client = await createViaApi({ name: "Qahwa Co" });
+    const other = await createViaApi({ name: "Other Co" });
+    const patch = (logoUrl: unknown) =>
+      send("PATCH", `/v1/clients/${client.id}`, cookies.manager, { logoUrl });
+    const mine = t.deps.storage.publicUrl(`clients/${client.id}/assets/logo-abc-0123.png`);
+    const theirs = t.deps.storage.publicUrl(`clients/${other.id}/assets/logo-abc-0123.png`);
+    const upload = t.deps.storage.publicUrl(`clients/${client.id}/uploads/raw-0123.mp4`);
+
+    for (const refused of [
+      "https://qahwa.example/logo.png",
+      "https://evil.example/clients/x/assets/logo.png",
+      "http://qahwa.example/logo.png",
+      "not an address",
+      theirs,
+      upload,
+      `${mine}/../../uploads/raw.mp4`,
+      `${mine}?x=https://evil.example`,
+    ]) {
+      const response = await patch(refused);
+      expect(response.statusCode, `${refused}: ${response.body}`).toBe(400);
+      expect(response.json<{ error: { message: string } }>().error.message).toMatch(/brand kit/i);
+    }
+    expect((await testDb().client.findUniqueOrThrow({ where: { id: client.id } })).logoUrl).toBe(
+      null,
+    );
+
+    const set = await patch(mine);
+    expect(set.statusCode, set.body).toBe(200);
+    expect(set.json<ClientDto>().logoUrl).toBe(mine);
+    const cleared = await patch(null);
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(cleared.json<ClientDto>().logoUrl).toBeNull();
+  });
+
   it("normalises banned words", async () => {
     const client = await createViaApi({ name: "Qahwa Co" });
     const response = await send("PATCH", `/v1/clients/${client.id}`, cookies.admin, {
@@ -466,6 +502,63 @@ describe("PATCH /v1/clients/:id", () => {
   it("returns 404 for an unknown client", async () => {
     const response = await send("PATCH", "/v1/clients/nope", cookies.admin, { brandVoice: "x" });
     expect(response.statusCode).toBe(404);
+  });
+});
+
+describe("discovery questionnaire", () => {
+  const discovery = {
+    source: "Discovery - Qahwa Co.csv",
+    importedAt: "2026-10-04T10:00:00.000Z",
+    answers: [
+      {
+        section: "Brand Overview",
+        question: "What is the official brand name?",
+        answer: "Qahwa Co",
+      },
+      { section: "Brand Overview", question: "Are stock images acceptable?", answer: "YES" },
+      { section: "Delivery", question: "Are there file naming requirements?", answer: "-" },
+    ],
+  };
+
+  it("keeps the answers from create, replaces them on update and clears them with null", async () => {
+    const created = await createViaApi({ name: "Qahwa Co", discovery });
+    expect(created.discovery).toEqual(discovery);
+    expect((await createViaApi({ name: "Noor" })).discovery).toBeNull();
+
+    const replaced = { ...discovery, source: "second.csv", answers: discovery.answers.slice(0, 1) };
+    const patched = await send("PATCH", `/v1/clients/${created.id}`, cookies.manager, {
+      discovery: replaced,
+    });
+    expect(patched.statusCode, patched.body).toBe(200);
+    expect(patched.json<ClientDto>().discovery).toEqual(replaced);
+
+    const cleared = await send("PATCH", `/v1/clients/${created.id}`, cookies.manager, {
+      discovery: null,
+    });
+    expect(cleared.json<ClientDto>().discovery).toBeNull();
+    expect((await testDb().client.findUniqueOrThrow({ where: { id: created.id } })).discovery).toBe(
+      null,
+    );
+  });
+
+  it("rejects answers that don't fit the schema, and editors can't change them", async () => {
+    const created = await createViaApi({ name: "Qahwa Co" });
+    const bad = await send("PATCH", `/v1/clients/${created.id}`, cookies.admin, {
+      discovery: { ...discovery, answers: [] },
+    });
+    expect(bad.statusCode).toBe(400);
+    const editor = await send("PATCH", `/v1/clients/${created.id}`, cookies.editor, { discovery });
+    expect(editor.statusCode).toBe(403);
+  });
+
+  it("hands the answered questions to the agents with the brand", async () => {
+    const created = await createViaApi({ name: "Qahwa Co", discovery });
+    const row = await testDb().client.findUniqueOrThrow({ where: { id: created.id } });
+    expect(brandContextOf(row).discovery).toEqual(discovery.answers.slice(0, 2));
+    const plain = await testDb().client.findUniqueOrThrow({
+      where: { id: (await createViaApi({ name: "Noor" })).id },
+    });
+    expect("discovery" in brandContextOf(plain)).toBe(false);
   });
 });
 

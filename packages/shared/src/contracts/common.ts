@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Platform, PostType } from "../enums";
+import { DiscoveryAnswer } from "../discovery";
 import { VisualStyleTokens } from "../visual-style";
 import { IsoDate } from "../dto/common";
 
@@ -35,6 +36,10 @@ export const BrandContext = z.object({
   visualStyle: VisualStyleTokens,
   /** The client's enabled platforms. */
   platforms: z.array(Platform),
+  /** The answered questions from the client's discovery questionnaire, if one was imported. */
+  discovery: z.array(DiscoveryAnswer).optional(),
+  /** The client's current skill file (Phase 2, unit D); added when an agent runs, absent without one. */
+  skillFile: z.string().optional(),
 });
 export type BrandContext = z.infer<typeof BrandContext>;
 
@@ -89,7 +94,12 @@ export const BriefDraft = z.object({
 });
 export type BriefDraft = z.infer<typeof BriefDraft>;
 
-export const FeedbackSource = z.enum(["HUMAN", "QA"]);
+/**
+ * Where revision feedback came from: a teammate (HUMAN), automated QA, or a client's comment on a
+ * post that the team sent on (CLIENT: outside text from a review link, so the agents' prompts fence
+ * it and bound what it can change). Stored inside AgentTask.feedback (JSON), not as a database enum.
+ */
+export const FeedbackSource = z.enum(["HUMAN", "QA", "CLIENT"]);
 export type FeedbackSource = z.infer<typeof FeedbackSource>;
 
 /**
@@ -99,7 +109,7 @@ export type FeedbackSource = z.infer<typeof FeedbackSource>;
 export const Feedback = z.object({
   verbatim: z.string(),
   source: FeedbackSource,
-  /** The ApprovalDecision the feedback came from (HUMAN only). */
+  /** The ApprovalDecision the feedback came from (HUMAN and CLIENT only). */
   decisionId: z.string().nullable(),
 });
 export type Feedback = z.infer<typeof Feedback>;

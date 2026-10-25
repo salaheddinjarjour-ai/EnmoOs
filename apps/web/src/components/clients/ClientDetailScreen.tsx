@@ -22,8 +22,13 @@ import { BannedWordsEditor } from "./BannedWordsEditor";
 import { BrandVoiceForm } from "./BrandVoiceForm";
 import { chainTeamIssues } from "./chain-health";
 import { ConnectedAccounts } from "./ConnectedAccounts";
+import { DiscoveryPanel } from "./Discovery";
 import { PlatformBadges } from "./platforms";
 import { VisualStyleEditor } from "./VisualStyleEditor";
+import { ClientAccessTab } from "./tabs/ClientAccessTab";
+import { ConnectionsTab } from "./tabs/ConnectionsTab";
+import { ContractsTab } from "./tabs/ContractsTab";
+import { ProfileTab } from "./tabs/ProfileTab";
 
 export function ClientDetailScreen({ clientId }: { clientId: string }) {
   const client = useClient(clientId);
@@ -34,8 +39,7 @@ export function ClientDetailScreen({ clientId }: { clientId: string }) {
     if (client.error instanceof ApiError && client.error.status === 404) {
       return (
         <EmptyState
-          eyebrow="Clients"
-          title="This client isn't on the roster."
+          title="Client not found."
           description="It may have been removed, or the link is wrong."
           action={
             <ButtonLink href="/clients" variant="secondary">
@@ -69,7 +73,11 @@ const sliceKey = (value: unknown) => JSON.stringify(value);
 function ClientDetail({ client }: { client: ClientDto }) {
   const router = useRouter();
   // `?tab=accounts`: where Meta's sign-in comes back to (OAuthResultNotice reads the rest).
-  const initialTab = useSearchParams().get("tab") ?? undefined;
+  // Otherwise the questionnaire when there is one, as the profile was drafted from it.
+  const initialTab =
+    useSearchParams().get("tab") ?? (client.discovery ? "discovery" : "brand-voice");
+  // Controlled, so the Connections tab can send the reader to Accounts.
+  const [tab, setTab] = useState(initialTab);
   const toast = useToast();
   const canWrite = useCan("clients.write");
   const canArchive = useCan("clients.archive");
@@ -88,7 +96,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
       : "View only · Managers and Admins edit client settings";
 
   const count = (value: number) => (
-    <span aria-hidden className="font-mono text-[10px] text-steel/80 tabular-nums">
+    <span aria-hidden className="tabular-nums text-xs text-steel ">
       {value}
     </span>
   );
@@ -97,7 +105,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
     <>
       <Link
         href="/clients"
-        className="mb-6 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-steel transition-colors duration-200 hover:text-paper"
+        className="mb-6 inline-flex items-center gap-2 text-xs text-steel transition-colors duration-200 hover:text-paper font-medium"
       >
         <span aria-hidden>←</span> Clients
       </Link>
@@ -105,7 +113,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
         title={client.name}
         meta={
           <>
-            <span className="font-mono text-[11px] text-steel">
+            <span className="tabular-nums text-xs text-steel">
               /{client.slug} · {client.timezone}
             </span>
             <PlatformBadges platforms={client.enabledPlatforms} />
@@ -124,8 +132,15 @@ function ClientDetail({ client }: { client: ClientDto }) {
       <Tabs
         label="Client settings"
         keepMounted
-        defaultValue={initialTab}
+        value={tab}
+        onValueChange={setTab}
         items={[
+          {
+            id: "discovery",
+            label: "Discovery",
+            badge: client.discovery ? count(client.discovery.answers.length) : undefined,
+            content: <DiscoveryPanel client={client} readOnlyReason={readOnlyReason} />,
+          },
           {
             id: "brand-voice",
             label: "Brand voice",
@@ -201,6 +216,34 @@ function ClientDetail({ client }: { client: ClientDto }) {
               />
             ),
           },
+          // Phase 2 (docs/PHASE_2_PLAN.md): each tab is its unit's own component.
+          {
+            id: "profile",
+            label: "Profile",
+            content: <ProfileTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          {
+            id: "client-access",
+            label: "Client access",
+            content: <ClientAccessTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          {
+            id: "contracts",
+            label: "Contracts",
+            content: <ContractsTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          // Unit J: the client's ids at services that are only reserved so far.
+          {
+            id: "connections",
+            label: "Connections",
+            content: (
+              <ConnectionsTab
+                client={client}
+                readOnlyReason={archived ? readOnlyReason : null}
+                onShowAccounts={() => setTab("accounts")}
+              />
+            ),
+          },
         ]}
       />
 
@@ -208,7 +251,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
         open={confirmingArchive}
         onClose={() => setConfirmingArchive(false)}
         title={`Archive ${client.name}?`}
-        description="The client leaves the roster and its settings become read-only. Its history (campaigns, posts, assets) is kept."
+        description="The client is hidden from the list and its settings become read-only. Its history (campaigns, posts, assets) is kept."
         confirmLabel="Archive client"
         pending={archive.isPending}
         error={archive.isError ? errorMessage(archive.error) : null}

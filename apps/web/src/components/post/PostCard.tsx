@@ -3,6 +3,7 @@
 import type { Platform, PostDto } from "@enmo/shared";
 import { useState } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { useClient } from "@/hooks/useClients";
@@ -91,10 +92,10 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
           // the ref, the caption's first lines and the format; attention shows as a dot.
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex items-center justify-between gap-1.5">
-              <span className="font-mono text-[11px] text-paper">{post.ref}</span>
+              <span className="tabular-nums text-xs text-paper">{post.ref}</span>
               <PlatformChips platforms={post.platforms} compact />
             </div>
-            <p className="line-clamp-2 text-[11px] leading-snug break-words text-steel">
+            <p className="line-clamp-2 text-xs leading-snug break-words text-steel">
               {post.copy?.caption ?? post.angle ?? "Drafting…"}
             </p>
             <div className="flex items-center gap-1.5">
@@ -140,7 +141,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <header className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm text-paper">{post.ref}</span>
+          <span className="tabular-nums text-sm text-paper">{post.ref}</span>
           <PostTypeChip type={post.type} />
           <StatusPill pill={post.pill} approved={post.approved} failed={post.failed} />
           {post.needsAttention ? (
@@ -152,7 +153,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
         <div className="flex flex-wrap items-center gap-2">
           <PlatformChips platforms={post.platforms} />
           {post.targetDate ? (
-            <span className="font-mono text-[11px] tracking-[0.08em] text-steel">
+            <span className="tabular-nums text-xs text-steel">
               {formatCalendarDay(post.targetDate)}
             </span>
           ) : null}
@@ -166,6 +167,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
           publishing={post.publishing}
           timeZone={client.data?.timezone ?? viewerTimeZone()}
         />
+        <ClientAnswerLine review={post.clientReview} />
         {post.copy ? (
           <p className="line-clamp-4 text-sm leading-relaxed whitespace-pre-line text-paper/85">
             {post.copy.caption}
@@ -182,15 +184,11 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
                 : "border-line text-steel",
             )}
           >
-            <span className="mr-1.5 font-mono text-[10px] tracking-[0.12em] uppercase">
-              Manager QA
-            </span>
+            <span className="mr-1.5 text-xs font-medium">Manager QA</span>
             {qaNote.text}
           </p>
         ) : null}
-        {round ? (
-          <p className="font-mono text-[11px] tracking-[0.08em] text-steel uppercase">{round}</p>
-        ) : null}
+        {round ? <p className="text-xs text-steel font-medium">{round}</p> : null}
         <PostActions post={post} onEdit={() => open("edit")} className="mt-auto" />
       </div>
       {drawerElement}

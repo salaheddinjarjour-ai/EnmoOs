@@ -740,6 +740,7 @@ describe("realtime events", () => {
       "approval.resolved",
       "asset.updated",
       "budget.updated",
+      "entity.updated",
       "learning.created",
       "message.created",
       "message.updated",

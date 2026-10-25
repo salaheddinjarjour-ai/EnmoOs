@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -9,16 +9,24 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { useApprovals, useApproveAll } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
+import { withoutClient } from "@/lib/client-param";
+import { useStaleClient } from "@/lib/current-client";
 import { ApprovalFilters } from "./ApprovalFilters";
 import { ApprovalTile } from "./ApprovalTile";
+import { PlansPanel } from "./PlansPanel";
+import { planRows } from "./plans-model";
 import {
+  approvalsScope,
   approvalsSearch,
+  approveAllNotice,
+  batchTitle,
   filtersFromSearchParams,
   hasFilters,
   keepSelectable,
@@ -34,12 +42,19 @@ import {
  * or requests changes on its own; rounds the viewer decides can also be selected and approved
  * together, after a confirmation, as one logged approve-all (MANAGER+, never skipping a chain
  * step). Nothing publishes without passing the chain.
+ *
+ * A second tab holds the plans (UI revision R21): approve a proposed one or ask for changes, and
+ * ask for more on a running one, without digging through The Brief. The tab is in the address
+ * (`?tab=plans`).
  */
 
 const GRID_CLASS = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
+/** The page description for a tab, naming the client when the filter picked one. */
+function tabDescription(tab: "posts" | "plans", scope: string): string {
+  return tab === "plans"
+    ? `Campaign plans waiting for approval, ${scope}, and running ones you can ask more of. Nothing is generated until a plan is approved.`
+    : `Posts waiting for sign-off, ${scope}, newest first. Approve them one at a time, or select several and approve them together.`;
 }
 
 export function ApprovalsScreen() {
@@ -48,9 +63,20 @@ export function ApprovalsScreen() {
   const params = useSearchParams();
   const toast = useToast();
   const { user } = useSession();
-  const filters = useMemo(() => filtersFromSearchParams(params), [params]);
-  const approvals = useApprovals(toApprovalListQuery(filters));
   const clients = useClients();
+  const requested = useMemo(() => filtersFromSearchParams(params), [params]);
+  // A client archived or gone since the link was made is no filter: the queue is every client's,
+  // as the page says, and the address drops it (once a fresh clients list confirms it).
+  const staleClient = useStaleClient(requested.clientId);
+  const filters = useMemo(
+    () => (staleClient ? { ...requested, clientId: null } : requested),
+    [requested, staleClient],
+  );
+  useEffect(() => {
+    if (staleClient)
+      router.replace(`${pathname}${withoutClient(params.toString())}`, { scroll: false });
+  }, [staleClient, params, pathname, router]);
+  const approvals = useApprovals(toApprovalListQuery(filters));
   const campaigns = useCampaigns();
   const canBatch = useCan("approvals.approveAll");
   const canBrief = useCan("campaigns.create");
@@ -62,8 +88,21 @@ export function ApprovalsScreen() {
   const mine = useMemo(() => (canBatch ? selectableIds(requests) : []), [canBatch, requests]);
   // Rounds that left the queue (or stopped waiting on the viewer) drop out of the selection.
   const selected = keepSelectable(chosen, requests);
+  const selectedRequests = requests.filter((request) => selected.has(request.id));
   const allMineSelected = mine.length > 0 && mine.every((id) => selected.has(id));
   const waitingOnMe = requests.filter((request) => request.canDecide).length;
+  const tab = params.get("tab") === "plans" ? "plans" : "posts";
+  const waitingPlans = planRows(campaigns.data ?? [], filters.clientId).filter(
+    (row) => row.waiting,
+  ).length;
+
+  function showTab(id: string) {
+    const next = new URLSearchParams(params);
+    if (id === "plans") next.set("tab", "plans");
+    else next.delete("tab");
+    const search = next.toString();
+    router.replace(`${pathname}${search ? `?${search}` : ""}`, { scroll: false });
+  }
 
   const setFilters = (next: Filters) => {
     setChosen(new Set());
@@ -84,15 +123,10 @@ export function ApprovalsScreen() {
       onSuccess: (result) => {
         setConfirming(false);
         setChosen(new Set());
-        const moved =
-          result.pendingCount > 0
-            ? ` ${plural(result.pendingCount, "post")} moved on to the next step of the chain.`
-            : "";
-        const skipped =
-          result.skippedCount > 0 ? ` ${plural(result.skippedCount, "post")} skipped.` : "";
+        const notice = approveAllNotice(result);
         toast.success(
-          `${plural(result.approvedCount, "post")} approved`,
-          `Logged to the audit trail as one approve-all by ${user.name}.${moved}${skipped}`,
+          notice.title,
+          `${notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all by ${user.name}.`,
         );
       },
     });
@@ -101,115 +135,144 @@ export function ApprovalsScreen() {
   return (
     <>
       <PageHeader
-        eyebrow="Approvals"
-        title="Nothing speaks for a brand unapproved."
-        description="Everything waiting on a human, across all clients, newest first. Approve from the thumbnails one by one, or select the posts waiting on you and approve them in one logged batch."
+        hidden
+        title="Approvals"
+        description={tabDescription(
+          tab,
+          approvalsScope(
+            (filters.clientId &&
+              clients.data?.find((client) => client.id === filters.clientId)?.name) ||
+              null,
+          ),
+        )}
       />
 
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <ApprovalFilters
-          filters={filters}
-          onChange={setFilters}
-          clients={clients.data ?? []}
-          campaigns={campaigns.data ?? []}
-        />
-        {mine.length > 0 ? (
-          <Checkbox
-            label={`Select all ${mine.length} waiting on you`}
-            checked={allMineSelected}
-            onChange={(event) => setChosen(new Set(event.target.checked ? mine : []))}
-            className="mb-2.5"
-          />
-        ) : null}
-      </div>
+      <Tabs
+        label="Approvals"
+        value={tab}
+        onValueChange={showTab}
+        items={[
+          {
+            id: "posts",
+            label: "Posts",
+            badge: waitingOnMe > 0 ? <TabCount count={waitingOnMe} /> : undefined,
+            content: (
+              <>
+                <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                  <ApprovalFilters
+                    filters={filters}
+                    onChange={setFilters}
+                    clients={clients.data ?? []}
+                    campaigns={campaigns.data ?? []}
+                  />
+                  {mine.length > 0 ? (
+                    <Checkbox
+                      label={`Select all ${mine.length} waiting on you`}
+                      checked={allMineSelected}
+                      onChange={(event) => setChosen(new Set(event.target.checked ? mine : []))}
+                      className="mb-2.5"
+                    />
+                  ) : null}
+                </div>
 
-      {approvals.isPending ? (
-        <LoadingRegion label="Loading approvals">
-          <div className={GRID_CLASS}>
-            {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton key={index} className="h-52 w-full rounded-xl" />
-            ))}
-          </div>
-        </LoadingRegion>
-      ) : approvals.isError ? (
-        <div className="flex flex-col items-start gap-4">
-          <FormAlert>{errorMessage(approvals.error)}</FormAlert>
-          <Button onClick={() => void approvals.refetch()}>Try again</Button>
-        </div>
-      ) : requests.length === 0 && !hasFilters(filters) ? (
-        <EmptyState
-          eyebrow="Approvals"
-          title={
-            <>
-              Nothing is waiting on a human.{" "}
-              <span className="text-steel">Every post has had its say.</span>
-            </>
-          }
-          description="Posts that pass Manager QA land here with their preview, caption and platforms, from every client, newest first."
-          action={
-            canBrief ? (
-              <ButtonLink href="/brief" variant="primary" size="lg">
-                Give the Arsenal a brief
-              </ButtonLink>
-            ) : null
-          }
-        />
-      ) : requests.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 py-16 text-center">
-          <p className="text-sm text-steel">Nothing waiting for approval matches these filters.</p>
-          <Button size="sm" onClick={() => setFilters(NO_FILTERS)}>
-            Clear filters
-          </Button>
-        </div>
-      ) : (
-        <>
-          <p className="mb-4 font-mono text-[11px] tracking-[0.16em] text-steel/80 uppercase">
-            {requests.length} waiting · {waitingOnMe} on you
-          </p>
-          <ul aria-label="Waiting for approval" className={GRID_CLASS}>
-            {requests.map((request) => (
-              <ApprovalTile
-                key={request.id}
-                request={request}
-                selectable={canBatch && mine.includes(request.id)}
-                selected={selected.has(request.id)}
-                onSelectedChange={(on) => toggle(request.id, on)}
-              />
-            ))}
-          </ul>
-        </>
-      )}
+                {approvals.isPending ? (
+                  <LoadingRegion label="Loading approvals">
+                    <div className={GRID_CLASS}>
+                      {Array.from({ length: 6 }, (_, index) => (
+                        <Skeleton key={index} className="h-52 w-full rounded-xl" />
+                      ))}
+                    </div>
+                  </LoadingRegion>
+                ) : approvals.isError ? (
+                  <div className="flex flex-col items-start gap-4">
+                    <FormAlert>{errorMessage(approvals.error)}</FormAlert>
+                    <Button onClick={() => void approvals.refetch()}>Try again</Button>
+                  </div>
+                ) : requests.length === 0 && !hasFilters(filters) ? (
+                  <EmptyState
+                    title="Nothing to approve."
+                    description="Posts appear here with their preview and caption once the Manager has checked them."
+                    action={
+                      canBrief ? (
+                        <ButtonLink href="/brief" variant="primary" size="lg">
+                          Start a brief
+                        </ButtonLink>
+                      ) : null
+                    }
+                  />
+                ) : requests.length === 0 ? (
+                  <div className="flex flex-col items-center gap-4 py-16 text-center">
+                    <p className="text-sm text-steel">
+                      Nothing waiting for approval matches these filters.
+                    </p>
+                    <Button size="sm" onClick={() => setFilters(NO_FILTERS)}>
+                      Clear filters
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <p className="mb-4 text-xs text-steel font-medium">
+                      {requests.length} waiting · {waitingOnMe} on you
+                    </p>
+                    <ul aria-label="Waiting for approval" className={GRID_CLASS}>
+                      {requests.map((request) => (
+                        // Keyed by the post: an edit from the tile's drawer closes the round
+                        // and opens the next, and the tile (drawer and all) stays mounted.
+                        <ApprovalTile
+                          key={request.postId}
+                          request={request}
+                          viewerId={user.id}
+                          selectable={canBatch && mine.includes(request.id)}
+                          selected={selected.has(request.id)}
+                          onSelectedChange={(on) => toggle(request.id, on)}
+                        />
+                      ))}
+                    </ul>
+                  </>
+                )}
 
-      {selected.size > 0 ? (
-        <div
-          role="region"
-          aria-label="Batch approve"
-          className="sticky bottom-6 z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur"
-        >
-          <p className="flex items-center gap-3 text-sm text-paper/90">
-            <span>
-              <span className="font-mono text-paper">{selected.size}</span> selected
-            </span>
-            <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
-              Clear
-            </Button>
-          </p>
-          <Button variant="primary" size="sm" onClick={() => setConfirming(true)}>
-            Approve selected ({selected.size})
-          </Button>
-        </div>
-      ) : null}
+                {selected.size > 0 ? (
+                  <div
+                    role="region"
+                    aria-label="Batch approve"
+                    className="sticky bottom-6 z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur"
+                  >
+                    <p className="flex items-center gap-3 text-sm text-paper/90">
+                      <span>
+                        <span className="tabular-nums text-paper">{selected.size}</span> selected
+                      </span>
+                      <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
+                        Clear
+                      </Button>
+                    </p>
+                    <Button variant="primary" size="sm" onClick={() => setConfirming(true)}>
+                      Approve selected ({selected.size})
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            ),
+          },
+          {
+            id: "plans",
+            label: "Plans",
+            badge: waitingPlans > 0 ? <TabCount count={waitingPlans} /> : undefined,
+            content: <PlansPanel clientId={filters.clientId} />,
+          },
+        ]}
+      />
 
       <ConfirmDialog
         open={confirming}
         onClose={() => setConfirming(false)}
         tone="primary"
-        title={`Approve ${plural(selected.size, "post")}?`}
+        title={batchTitle(selectedRequests)}
         description={
           <>
             Your step of the approval chain is approved on each selected post. It&apos;s logged to
-            the audit trail as one approve-all by {user.name}. Posts with later steps move on to
-            them; the rest go to the Publisher to be scheduled.
+            the audit trail as one approve-all by {user.name}. A post whose chain has later steps,
+            or whose step needs another signature, waits for them; the rest go to the Publisher to
+            be scheduled.
           </>
         }
         confirmLabel={`Approve ${selected.size}`}
@@ -218,5 +281,13 @@ export function ApprovalsScreen() {
         onConfirm={approveSelected}
       />
     </>
+  );
+}
+
+function TabCount({ count }: { count: number }) {
+  return (
+    <span className="ml-1.5 rounded-full bg-paper/[0.08] px-1.5 text-xs tabular-nums text-steel">
+      {count}
+    </span>
   );
 }

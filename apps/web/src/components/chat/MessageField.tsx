@@ -28,6 +28,13 @@ export interface MessageFieldProps {
   rows?: number;
   autoFocus?: boolean;
   className?: string;
+  /** What the field starts with; change the component's key to start over. */
+  initialText?: string;
+  /**
+   * Text to add after what is already typed (a voice note's transcript). Each new `key` adds its
+   * text once; the same key again does nothing.
+   */
+  insert?: { key: string; text: string } | null;
 }
 
 export function MessageField({
@@ -43,10 +50,19 @@ export function MessageField({
   rows = 2,
   autoFocus,
   className,
+  initialText = "",
+  insert = null,
 }: MessageFieldProps) {
   const id = useId();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
+  const [insertedKey, setInsertedKey] = useState<string | null>(null);
   const blank = text.trim().length === 0;
+
+  // A new insert joins the typed text (React's way of reacting to a changed prop during render).
+  if (insert && insert.key !== insertedKey) {
+    setInsertedKey(insert.key);
+    setText(text.trim() ? `${text.trimEnd()}\n\n${insert.text}` : insert.text);
+  }
 
   async function send() {
     if (blank || disabled || pending) return;
@@ -91,16 +107,13 @@ export function MessageField({
         autoFocus={autoFocus}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : `${id}-hint`}
-        className="field-sizing-content max-h-72 min-h-12 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed text-paper placeholder:text-steel/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-steel disabled:placeholder:text-steel/60"
+        className="field-sizing-content max-h-72 min-h-12 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed text-paper placeholder:text-steel focus-visible:outline-none disabled:cursor-not-allowed disabled:text-steel disabled:placeholder:text-steel"
       />
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           {toolbar}
-          <span
-            id={`${id}-hint`}
-            className="font-mono text-[10px] tracking-[0.12em] text-steel/70 uppercase"
-          >
+          <span id={`${id}-hint`} className="text-xs text-steel font-medium">
             Enter to send · Shift+Enter for a new line
           </span>
         </div>

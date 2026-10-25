@@ -11,6 +11,9 @@ export * from "./progress";
 export * from "./events";
 export * from "./metrics";
 export * from "./platform-notes";
+export * from "./discovery";
+export * from "./house-style";
+export * from "./clip-post";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";
@@ -45,3 +48,22 @@ export * from "./dto/calendar";
 export * from "./dto/oauth";
 export * from "./dto/variant";
 export * from "./dto/dashboard";
+
+// Phase 2 (docs/PHASE_2_PLAN.md). Each file belongs to one unit; this list is Step A's.
+export * from "./contracts/clips";
+export * from "./contracts/profile";
+export * from "./contracts/report";
+export * from "./contracts/media-buyer";
+export * from "./dto/share-link";
+export * from "./dto/upload";
+export * from "./dto/clip";
+export * from "./dto/brainstorm";
+export * from "./dto/client-profile";
+export * from "./dto/client-review";
+export * from "./dto/results";
+export * from "./dto/contract";
+export * from "./dto/media-plan";
+export * from "./dto/provider-usage";
+export * from "./integrations";
+export * from "./dto/client-connections";
+export * from "./dto/integrations";

@@ -14,11 +14,12 @@ export const AGENT_MONOGRAM: Readonly<Record<AgentName, string>> = {
   ADAPTER: "AD",
   ANALYST: "AN",
   PUBLISHER: "PB",
+  MEDIA_BUYER: "MB",
 };
 
 const SIZES = {
-  sm: { box: "size-7 text-[10px]", dot: "size-2 border-[1.5px]" },
-  md: { box: "size-9 text-[11px]", dot: "size-2.5 border-2" },
+  sm: { box: "size-7 text-xs", dot: "size-2 border-[1.5px]" },
+  md: { box: "size-9 text-xs", dot: "size-2.5 border-2" },
   lg: { box: "size-12 text-[13px]", dot: "size-3 border-2" },
 } as const;
 
@@ -37,7 +38,7 @@ export function AgentAvatar({ agent, active = false, size = "md", className }: A
       aria-label={active ? `${name}, working` : name}
       title={name}
       className={cx(
-        "relative inline-flex shrink-0 items-center justify-center rounded-full border bg-panel font-mono font-medium tracking-[0.06em] transition-colors duration-300 ease-enmo",
+        "relative inline-flex shrink-0 items-center justify-center rounded-full border bg-panel tabular-nums font-medium transition-colors duration-300 ease-enmo",
         active ? "border-paper/25 text-paper" : "border-line text-steel",
         SIZES[size].box,
         className,

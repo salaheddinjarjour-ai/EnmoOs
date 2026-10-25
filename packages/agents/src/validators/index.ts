@@ -1,5 +1,6 @@
 export { validateAdapterOutput } from "./adapter";
 export { validateAnalystOutput } from "./analyst";
+export { validateClipsPick } from "./clips";
 export {
   COPY_BANNED_SCAN_IGNORE,
   COPY_RULES,
@@ -16,6 +17,7 @@ export {
 } from "./copy";
 export { validateIntake } from "./intake";
 export { validatePlan } from "./plan";
+export { validateProfile } from "./profile";
 export { validatePublisher } from "./publisher";
 export { validateQa } from "./qa";
 export { validateStrategistOutput } from "./strategist";

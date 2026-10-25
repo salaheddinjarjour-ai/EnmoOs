@@ -78,16 +78,21 @@ services:
       - key: TRUST_PROXY
         value: loopback,uniquelocal,cloudflare
       # Real providers are opt-in from the Dashboard. `sync: false` keys are never touched by a
-      # Blueprint sync, so a key or provider set there survives the next push. Left blank, the
-      # agents run on the mock LLM and visuals are mock renders, as before.
-      # LLM_PROVIDER blank means anthropic when ANTHROPIC_API_KEY is set, else mock.
+      # Blueprint sync, so a key or provider set there survives the next push. Leave them blank
+      # when a new preview asks for them: the agents then run on the mock LLM and visuals are mock
+      # renders. On a preview created before these became `sync: false`, LLM_PROVIDER and
+      # VISUAL_PROVIDER still read "mock" and the new keys don't exist yet: add the keys in the
+      # Dashboard and set the provider itself (anthropic, higgsfield) there too.
+      # A blank LLM_PROVIDER means anthropic when ANTHROPIC_API_KEY is set, else mock.
       - key: LLM_PROVIDER
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
-      # Input + output tokens per UTC day across all agents; tasks wait once it is reached.
+      # Input + output tokens per UTC day across all agents; tasks wait once it is reached. The mock
+      # LLM's simulated usage counts too (a 3-post campaign is about 106K), so the keyless preview
+      # keeps the app default. Lower it here, in the same PR, when the preview moves to anthropic.
       - key: DAILY_TOKEN_CAP
-        value: "300000"
+        value: "2000000"
       # Paces the mock agents so live progress is visible in the Brief.
       - key: MOCK_LLM_DELAY_MS
         value: "300"
@@ -102,6 +107,10 @@ services:
       - key: HIGGSFIELD_IMAGE_MODEL
         sync: false
       - key: HIGGSFIELD_VIDEO_MODEL
+        sync: false
+      # Renders the Higgsfield account runs at once; the rest wait in our queue. Blank means 2.
+      # Raise it to the limit the Higgsfield Console shows, which grows with recent top-ups.
+      - key: HIGGSFIELD_MAX_IN_FLIGHT
         sync: false
       # VIDEO_ASSEMBLER stays at its default (auto: no ffmpeg here, so the noop assembler): the
       # Remotion engine drives a Chromium that needs ~1-2 GB RAM, more than this free 512 MB

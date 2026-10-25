@@ -24,6 +24,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useReplaceApprovalChain } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
+import { nextStepDefaults } from "./approval-chain-editor-model";
 import { chainTeamIssues } from "./chain-health";
 import { EditorForm, EditorSection, SaveBar } from "./EditorFrame";
 
@@ -126,13 +127,7 @@ export function ApprovalChainEditor({
   function addStep() {
     setSteps((current) => [
       ...current,
-      {
-        key: crypto.randomUUID(),
-        name: `Step ${current.length + 1}`,
-        approverRoles: ["ADMIN"],
-        approverUserIds: [],
-        minApprovals: 1,
-      },
+      { key: crypto.randomUUID(), ...nextStepDefaults(toChain(current).steps) },
     ]);
   }
 
@@ -205,7 +200,7 @@ export function ApprovalChainEditor({
             >
               Restore default
             </Button>
-            <span className="font-mono text-[11px] text-steel/70">
+            <span className="tabular-nums text-xs text-steel">
               {steps.length} / {APPROVAL_CHAIN_MAX_STEPS} steps
             </span>
           </div>
@@ -233,8 +228,8 @@ export function ApprovalChainEditor({
 
 function ChainSummary({ steps }: { steps: readonly DraftStep[] }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] uppercase tracking-[0.14em] text-steel">
-      <span className="text-paper/60">Draft</span>
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel font-medium">
+      <span className="text-paper/75">Draft</span>
       {steps.map((step) => (
         <span key={step.key} className="flex items-center gap-2">
           <span aria-hidden>→</span>
@@ -305,12 +300,10 @@ function StepCard({
     >
       <div className="flex items-center justify-between gap-4">
         <h3 id={headingId} className="flex items-center gap-3">
-          <span className="flex size-7 items-center justify-center rounded-full border border-line font-mono text-[11px] text-paper">
+          <span className="flex size-7 items-center justify-center rounded-full border border-line tabular-nums text-xs text-paper">
             {number}
           </span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-steel">
-            Step {number}
-          </span>
+          <span className="text-xs text-steel font-medium">Step {number}</span>
         </h3>
         {readOnly ? null : (
           <div className="flex items-center gap-1">
@@ -413,7 +406,7 @@ function NamedApprovers({
   if (loading) return <Skeleton className="h-16 w-full" />;
 
   const none = (
-    <span className="text-sm text-steel/70">None: anyone in the roles above can decide.</span>
+    <span className="text-sm text-steel">None: anyone in the roles above can decide.</span>
   );
 
   if (!team) {
@@ -424,12 +417,12 @@ function NamedApprovers({
           : selected.map((userId) => (
               <Checkbox
                 key={userId}
-                label={<span className="font-mono text-xs">{userId}</span>}
+                label={<span className="tabular-nums text-xs">{userId}</span>}
                 checked
                 onChange={() => onToggle(userId, false)}
               />
             ))}
-        <span className="text-xs text-steel/70">The team list couldn&apos;t be loaded.</span>
+        <span className="text-xs text-steel">The team list couldn&apos;t be loaded.</span>
       </div>
     );
   }
@@ -456,7 +449,7 @@ function NamedApprovers({
       {unknown.map((userId) => (
         <Checkbox
           key={userId}
-          label={<span className="font-mono text-xs">{userId}</span>}
+          label={<span className="tabular-nums text-xs">{userId}</span>}
           description="No longer on the team"
           checked
           onChange={() => onToggle(userId, false)}
@@ -476,7 +469,7 @@ function EligibleApprovers({ step, team }: { step: ApprovalStep; team: readonly 
   return (
     <p
       className={cx(
-        "font-mono text-[11px] tracking-[0.08em] uppercase",
+        "text-xs font-medium",
         eligible.length < step.minApprovals ? "text-red-300" : "text-steel",
       )}
     >
@@ -503,6 +496,7 @@ function IconButton({
   onClick: () => void;
   children: ReactNode;
 }) {
+  // 36px square: a tap target on a phone, not only a pointer target.
   return (
     <button
       type="button"
@@ -510,7 +504,7 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="rounded-md p-1.5 text-steel transition duration-200 ease-enmo hover:bg-paper/[0.06] hover:text-paper disabled:pointer-events-none disabled:opacity-30"
+      className="inline-flex size-9 items-center justify-center rounded-md text-steel transition duration-200 ease-enmo hover:bg-paper/[0.06] hover:text-paper disabled:pointer-events-none disabled:opacity-30"
     >
       <svg
         aria-hidden

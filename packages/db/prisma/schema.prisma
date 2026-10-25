@@ -63,6 +63,8 @@ enum AgentName {
   ADAPTER
   ANALYST
   PUBLISHER
+  /// Phase 2: drafts the advisory media plan; never writes to an ad account.
+  MEDIA_BUYER
 }
 
 enum CampaignStatus {
@@ -201,6 +203,19 @@ model User {
   graphsApproved    TaskGraph[]        @relation("GraphApprover")
   accountsConnected SocialAccount[]    @relation("AccountConnector")
   assetsCreated     Asset[]            @relation("AssetCreator")
+
+  // Phase 2
+  uploads            Upload[]            @relation("UploadCreator")
+  brainstormItems    BrainstormItem[]    @relation("BrainstormCreator")
+  brainstormComments BrainstormComment[] @relation("BrainstormCommenter")
+  skillVersions      ClientSkill[]       @relation("SkillAuthor")
+  brandKits          BrandKitProposal[]  @relation("BrandKitRequester")
+  shareLinks         ShareLink[]         @relation("ShareLinkCreator")
+  reviewsHandled     ClientReview[]      @relation("ClientReviewHandler")
+  reports            ClientReport[]      @relation("ReportCreator")
+  contracts          Contract[]          @relation("ContractCreator")
+  mediaPlansAsked    MediaPlan[]         @relation("MediaPlanRequester")
+  mediaPlansApproved MediaPlan[]         @relation("MediaPlanApprover")
 }
 
 model Session {
@@ -239,21 +254,31 @@ model Invite {
 // ───────────────────────────────── Clients ─────────────────────────────────
 
 model Client {
-  id               String     @id @default(cuid())
-  name             String
-  slug             String     @unique
+  id                    String     @id @default(cuid())
+  name                  String
+  slug                  String     @unique
   /// IANA zone; slots and "best time" priors are computed in client-local time.
-  timezone         String     @default("UTC")
-  brandVoice       String     @default("")
+  timezone              String     @default("UTC")
+  brandVoice            String     @default("")
   /// VisualStyleTokens (@enmo/shared).
-  visualStyle      Json
-  bannedWords      String[]   @default([])
+  visualStyle           Json
+  bannedWords           String[]   @default([])
   /// ApprovalChain (@enmo/shared); snapshotted onto each ApprovalRequest.
-  approvalChain    Json
-  enabledPlatforms Platform[] @default([INSTAGRAM, FACEBOOK, TIKTOK])
-  archivedAt       DateTime?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  approvalChain         Json
+  enabledPlatforms      Platform[] @default([INSTAGRAM, FACEBOOK, TIKTOK])
+  /// ClientDiscovery (@enmo/shared): the discovery questionnaire's answers, as imported.
+  discovery             Json?
+  /// Phase 2: the client's own site, the source of its brand kit.
+  website               String?
+  /// Phase 2: the logo shown on what the client sees (review links, reports, contracts).
+  logoUrl               String?
+  /// Phase 2: when true, an approved post is scheduled only once the client approved it by link.
+  requireClientApproval Boolean    @default(false)
+  /// Phase 2, unit J: ClientConnections (@enmo/shared), the client's ids at services not wired yet.
+  connections           Json       @default("{}")
+  archivedAt            DateTime?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
 
   socialAccounts  SocialAccount[]
   campaigns       Campaign[]
@@ -265,6 +290,17 @@ model Client {
   analystReports  AnalystReport[]
   analystFailures AnalystFailure[]
   learnings       LearningLog[]
+
+  // Phase 2
+  uploads         Upload[]
+  clipCandidates  ClipCandidate[]
+  brainstormItems BrainstormItem[]
+  skillVersions   ClientSkill[]
+  brandKits       BrandKitProposal[]
+  shareLinks      ShareLink[]
+  reports         ClientReport[]
+  contracts       Contract[]
+  mediaPlans      MediaPlan[]
 
   @@index([archivedAt])
 }
@@ -332,6 +368,12 @@ model Campaign {
   agentRuns        AgentRun[]
   appliedLearnings LearningLog[]
 
+  // Phase 2
+  uploads    Upload[]
+  shareLinks ShareLink[]
+  contracts  Contract[]
+  mediaPlans MediaPlan[]
+
   @@index([clientId, status])
   @@index([status, createdAt])
 }
@@ -386,6 +428,9 @@ model TaskGraph {
   updatedAt     DateTime        @updatedAt
 
   tasks AgentTask[]
+
+  /// Phase 2: contracts drafted from this plan.
+  contracts Contract[]
 
   @@unique([campaignId, version])
 }
@@ -457,6 +502,12 @@ model AgentRun {
 
   analystReports AnalystReport[]
 
+  // Phase 2
+  clipCandidates ClipCandidate[]
+  brandKits      BrandKitProposal[]
+  reports        ClientReport[]
+  mediaPlans     MediaPlan[]
+
   @@index([taskId])
   @@index([campaignId, createdAt])
   @@index([createdAt])
@@ -515,6 +566,8 @@ model Post {
   assets           Asset[]
   tasks            AgentTask[]
   approvalRequests ApprovalRequest[]
+  /// Phase 2: what the client said about this post through a review link.
+  clientReviews    ClientReview[]
 
   @@unique([campaignId, ref])
   @@index([clientId, status])
@@ -842,4 +895,421 @@ model RealtimeEvent {
 
   @@index([channel, id])
   @@index([createdAt])
+}
+
+// ══════════════════════ Phase 2 (docs/PHASE_2_PLAN.md): additive, migration 0011 ══════════════════════
+
+enum UploadKind {
+  FOOTAGE
+  VOICE_NOTE
+  BRAND_FILE
+  REFERENCE
+}
+
+enum UploadStatus {
+  UPLOADING
+  READY
+  FAILED
+}
+
+enum TranscriptStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+}
+
+enum ClipStatus {
+  PROPOSED
+  SELECTED
+  RENDERING
+  READY
+  FAILED
+  DISMISSED
+}
+
+enum BrainstormKind {
+  LINK
+  NOTE
+  IMAGE
+  VOICE
+}
+
+enum SkillSource {
+  ONBOARDING
+  MANUAL
+  ANALYST
+  BRAND_KIT
+}
+
+enum BrandKitStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  APPLIED
+  DISMISSED
+}
+
+enum ShareKind {
+  APPROVAL
+  REPORT
+  CONTRACT
+}
+
+enum ClientDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+enum ReportStatus {
+  DRAFT
+  READY
+  SENT
+}
+
+enum ContractStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  VOID
+}
+
+enum MediaPlanStatus {
+  DRAFTING
+  PROPOSED
+  APPROVED
+  SUPERSEDED
+  FAILED
+}
+
+// ─────────────────────────── Uploads, transcripts and clips ───────────────────────────
+
+/// A file a teammate uploaded for a client: raw footage, a voice note, a brand file or a reference.
+model Upload {
+  id          String       @id @default(cuid())
+  clientId    String
+  client      Client       @relation(fields: [clientId], references: [id])
+  campaignId  String?
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  kind        UploadKind
+  status      UploadStatus @default(UPLOADING)
+  fileName    String
+  mimeType    String
+  /// BigInt: raw footage passes 2 GB.
+  bytes       BigInt       @default(0)
+  durationSec Float?
+  width       Int?
+  height      Int?
+  storageKey  String?
+  url         String?
+  posterUrl   String?
+  /// What the uploader said about it (which parts matter, who is speaking).
+  note        String       @default("")
+  error       String?
+  createdById String?
+  createdBy   User?        @relation("UploadCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  archivedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  transcript      Transcript?
+  clips           ClipCandidate[]
+  brainstormItems BrainstormItem[]
+
+  @@index([clientId, kind, createdAt])
+}
+
+model Transcript {
+  id        String           @id @default(cuid())
+  uploadId  String           @unique
+  upload    Upload           @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  status    TranscriptStatus @default(QUEUED)
+  /// BCP-47, as detected or asked for ("ar", "en").
+  language  String?
+  text      String           @default("")
+  /// TranscriptSegment[] (@enmo/shared): start and end in ms, the text, and word timings when the
+  /// provider gives them.
+  segments  Json             @default("[]")
+  /// mock | whisper | openai | elevenlabs
+  provider  String
+  error     String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+/// One stretch of an upload proposed as a short: ranked, with the reason, rendered once chosen.
+model ClipCandidate {
+  id          String     @id @default(cuid())
+  uploadId    String
+  upload      Upload     @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  clientId    String
+  client      Client     @relation(fields: [clientId], references: [id])
+  /// 1 is the strongest candidate.
+  rank        Int
+  startMs     Int
+  endMs       Int
+  title       String
+  hook        String
+  /// Why this stretch works as a short, in a sentence or two.
+  reason      String
+  /// 0 to 10, the picker's own estimate.
+  score       Float
+  status      ClipStatus @default(PROPOSED)
+  /// The rendered 9:16 clip, once made.
+  storageKey  String?
+  url         String?
+  posterUrl   String?
+  durationSec Float?
+  bytes       Int?
+  error       String?
+  agentRunId  String?
+  agentRun    AgentRun?  @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([uploadId, rank])
+  @@index([clientId, status])
+}
+
+// ─────────────────────────────────── Brainstorm ───────────────────────────────────
+
+/// One entry in a client's team notebook: a link with its preview, a note, an image or a voice note.
+model BrainstormItem {
+  id          String         @id @default(cuid())
+  clientId    String
+  client      Client         @relation(fields: [clientId], references: [id])
+  kind        BrainstormKind
+  title       String         @default("")
+  text        String         @default("")
+  url         String?
+  /// BrainstormEmbed (@enmo/shared): what the link's oEmbed answered (provider, title, author,
+  /// thumbnail).
+  embed       Json?
+  uploadId    String?
+  upload      Upload?        @relation(fields: [uploadId], references: [id], onDelete: SetNull)
+  pinned      Boolean        @default(false)
+  createdById String?
+  createdBy   User?          @relation("BrainstormCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  archivedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  comments BrainstormComment[]
+
+  @@index([clientId, archivedAt, createdAt])
+}
+
+model BrainstormComment {
+  id        String         @id @default(cuid())
+  itemId    String
+  item      BrainstormItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User           @relation("BrainstormCommenter", fields: [userId], references: [id])
+  text      String
+  createdAt DateTime       @default(now())
+
+  @@index([itemId, createdAt])
+}
+
+// ─────────────────────────────── Client profile ───────────────────────────────
+
+/// One version of a client's skill file: what every agent should know about this client. The
+/// highest version is the one agents read; older ones are kept.
+model ClientSkill {
+  id          String      @id @default(cuid())
+  clientId    String
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  version     Int
+  /// Markdown.
+  content     String
+  source      SkillSource
+  /// What changed, in a line.
+  note        String      @default("")
+  createdById String?
+  createdBy   User?       @relation("SkillAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now())
+
+  @@unique([clientId, version])
+}
+
+/// What a scan of the client's website proposed for its brand: a person confirms before it applies.
+model BrandKitProposal {
+  id           String         @id @default(cuid())
+  clientId     String
+  client       Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  url          String
+  status       BrandKitStatus @default(QUEUED)
+  /// BrandKitFindings (@enmo/shared): colours, fonts, logo candidates, images, the site's own words.
+  findings     Json?
+  voiceSummary String?
+  error        String?
+  agentRunId   String?
+  agentRun     AgentRun?      @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdBy    User?          @relation("BrandKitRequester", fields: [createdById], references: [id], onDelete: SetNull)
+  appliedAt    DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([clientId, createdAt])
+}
+
+// ─────────────────────── What the client sees: links, reviews, reports, contracts ───────────────────────
+
+/// A no-login link for a client: to review a campaign's posts, read a report or accept a contract.
+model ShareLink {
+  id           String        @id @default(cuid())
+  clientId     String
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  kind         ShareKind
+  /// sha256 of the token in the link; the raw token is shown once and never stored.
+  tokenHash    String        @unique
+  /// APPROVAL: the campaign whose posts the client reviews.
+  campaignId   String?
+  campaign     Campaign?     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  reportId     String?
+  report       ClientReport? @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  contractId   String?
+  contract     Contract?     @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /// Who it was made for ("Ahmad at Barada Pack"); the team sees it, the client doesn't.
+  label        String        @default("")
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastOpenedAt DateTime?
+  openCount    Int           @default(0)
+  createdById  String?
+  createdBy    User?         @relation("ShareLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  reviews ClientReview[]
+
+  @@index([clientId, kind, createdAt])
+}
+
+/// What the client said about one post through a review link.
+model ClientReview {
+  id           String         @id @default(cuid())
+  linkId       String
+  link         ShareLink      @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  postId       String
+  post         Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  decision     ClientDecision
+  /// The client's words, verbatim.
+  comment      String?
+  reviewerName String         @default("")
+  /// The hash of what the client saw (the approval round's contentHash), so a later edit shows as
+  /// not yet reviewed.
+  contentHash  String
+  /// Set once a teammate dealt with a change request (sent it to the agents, or set it aside).
+  handledAt    DateTime?
+  handledById  String?
+  handledBy    User?          @relation("ClientReviewHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  createdAt    DateTime       @default(now())
+
+  @@index([postId, createdAt])
+  @@index([linkId, createdAt])
+}
+
+/// A report for the client over a period: the numbers as they stood, and a written summary.
+model ClientReport {
+  id          String       @id @default(cuid())
+  clientId    String
+  client      Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  periodStart DateTime     @db.Date
+  periodEnd   DateTime     @db.Date
+  title       String
+  status      ReportStatus @default(DRAFT)
+  /// Drafted by the Analyst, edited by a person before it goes out.
+  summary     String       @default("")
+  /// ReportData (@enmo/shared): counts, results and posts as they stood when it was built.
+  data        Json
+  agentRunId  String?
+  agentRun    AgentRun?    @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?        @relation("ReportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  sentAt      DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  links ShareLink[]
+
+  @@unique([clientId, periodStart, periodEnd])
+}
+
+/// An agreement drafted from an approved plan, edited by a person, accepted by the client by link.
+model Contract {
+  id               String         @id @default(cuid())
+  clientId         String
+  client           Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  campaignId       String?
+  campaign         Campaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  /// The approved plan it was drafted from.
+  taskGraphId      String?
+  taskGraph        TaskGraph?     @relation(fields: [taskGraphId], references: [id], onDelete: SetNull)
+  /// "ENMO-2026-0007": unique, printed on the document.
+  number           String         @unique
+  title            String
+  status           ContractStatus @default(DRAFT)
+  /// Markdown; editable until it is sent.
+  body             String
+  currency         String         @default("USD")
+  /// The fee in minor units (cents); null when the contract names none.
+  amountMinor      Int?
+  startsOn         DateTime?      @db.Date
+  endsOn           DateTime?      @db.Date
+  sentAt           DateTime?
+  acceptedAt       DateTime?
+  acceptedName     String?
+  acceptedIp       String?
+  /// sha256 of the body the client accepted.
+  acceptedBodyHash String?
+  declinedAt       DateTime?
+  declinedReason   String?
+  createdById      String?
+  createdBy        User?          @relation("ContractCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  links ShareLink[]
+
+  @@index([clientId, createdAt])
+}
+
+// ─────────────────────────────── Media plan (advisory) ───────────────────────────────
+
+/// The Media Buyer's plan for a campaign's paid budget. Advisory: a person approves it and applies
+/// it by hand; nothing here writes to an ad account.
+model MediaPlan {
+  id               String          @id @default(cuid())
+  clientId         String
+  client           Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  campaignId       String
+  campaign         Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  version          Int
+  status           MediaPlanStatus @default(DRAFTING)
+  currency         String          @default("USD")
+  /// The whole budget in minor units (cents).
+  totalBudgetMinor Int
+  /// What the teammate asked for (markets, goals, limits), verbatim.
+  request          String          @default("")
+  summary          String          @default("")
+  /// MediaPlanBody (@enmo/shared): the split per platform, audiences, placements, flights, KPIs,
+  /// tests and ad copy.
+  plan             Json?
+  error            String?
+  agentRunId       String?
+  agentRun         AgentRun?       @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  requestedById    String?
+  requestedBy      User?           @relation("MediaPlanRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  approvedById     String?
+  approvedBy       User?           @relation("MediaPlanApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt       DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([campaignId, version])
+  @@index([clientId, createdAt])
 }

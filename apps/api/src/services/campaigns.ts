@@ -232,6 +232,35 @@ async function enqueueReplan(
   await enqueuePlanDraft(deps, data, message.id);
 }
 
+/**
+ * Every campaign gets its chat thread as it is created (createCampaignFromMessage), but a row
+ * written outside the API (the first client import did this) may lack one, and one such row must
+ * not take the whole list, and with it The Brief and the Command Center, down. The thread is
+ * created here, since a campaign without one can't be opened at all, and the gap is logged so the
+ * producer gets fixed.
+ */
+async function withThreads(
+  deps: Pick<Deps, "prisma" | "logger">,
+  rows: readonly CampaignRow[],
+): Promise<CampaignRow[]> {
+  const missing = rows.filter((row) => row.thread === null).map((row) => row.id);
+  if (missing.length === 0) return [...rows];
+  deps.logger.warn({ campaignIds: missing }, "campaigns without a chat thread: creating them");
+  // Two readers may notice the same gap at once: the unique campaignId makes one of them a no-op.
+  await deps.prisma.chatThread.createMany({
+    data: missing.map((campaignId) => ({ campaignId })),
+    skipDuplicates: true,
+  });
+  const threads = await deps.prisma.chatThread.findMany({
+    where: { campaignId: { in: missing } },
+    select: { id: true, campaignId: true },
+  });
+  const byCampaign = new Map(threads.map((thread) => [thread.campaignId, { id: thread.id }]));
+  return rows.map((row) =>
+    row.thread === null ? { ...row, thread: byCampaign.get(row.id) ?? null } : row,
+  );
+}
+
 /** GET /campaigns: newest first, filtered by client and status. */
 export async function listCampaigns(deps: Deps, query: CampaignListQuery): Promise<CampaignDto[]> {
   const rows = await deps.prisma.campaign.findMany({
@@ -239,7 +268,7 @@ export async function listCampaigns(deps: Deps, query: CampaignListQuery): Promi
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: CAMPAIGN_INCLUDE,
   });
-  return rows.map(toCampaignDto);
+  return (await withThreads(deps, rows)).map(toCampaignDto);
 }
 
 /** GET /campaigns/:id. NOT_FOUND when missing. */
@@ -249,7 +278,8 @@ export async function getCampaign(deps: Deps, campaignId: string): Promise<Campa
     include: CAMPAIGN_INCLUDE,
   });
   if (!row) throw notFound("Campaign");
-  return toCampaignDto(row);
+  const [withThread] = await withThreads(deps, [row]);
+  return toCampaignDto(withThread ?? row);
 }
 
 /**

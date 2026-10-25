@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultVisualStyle } from "@enmo/shared";
+import { AI_LOOK_NEGATIVE_TERMS, NO_LETTERING, defaultVisualStyle } from "@enmo/shared";
 import {
   HIGGSFIELD_DEFAULT_MAX_VIDEO_SEC,
   HiggsfieldError,
@@ -110,6 +110,13 @@ describe("HiggsfieldProvider.capabilities", () => {
     }
   });
 
+  it("tells the render loop the account's concurrency limit, none unless configured", () => {
+    const route = () => json({});
+    expect(provider(route).higgsfield.maxInFlight).toBeUndefined();
+    expect(provider(route, { maxInFlight: null }).higgsfield.maxInFlight).toBeUndefined();
+    expect(provider(route, { maxInFlight: 10 }).higgsfield.maxInFlight).toBe(10);
+  });
+
   it("is what createVisualProvider builds for VISUAL_PROVIDER=higgsfield, with its fetch", async () => {
     const { fetch, calls } = fakeFetch(() => json({ request_id: "r1", status: "queued" }));
     const higgsfield = createVisualProvider(
@@ -149,26 +156,30 @@ describe("HiggsfieldProvider.submit", () => {
     expect(call!.headers.get("authorization")).toBe("Key kid:ksecret");
     expect(call!.headers.get("content-type")).toBe("application/json");
     expect(call!.body).toEqual({
-      prompt: "Cold brew on dark marble, golden hour",
+      prompt: `Cold brew on dark marble, golden hour. ${NO_LETTERING}`,
       // Higgsfield has no 4:5: the shot renders at 3:4 and the Adapter crops it.
       aspect_ratio: "3:4",
-      negative_prompt: "text, watermark",
-      seed: 43,
+      negative_prompt: ["text, watermark", ...AI_LOOK_NEGATIVE_TERMS].join(", "),
+      seed: 42,
     });
   });
 
   it("fits the aspect ratio and seed to what Higgsfield accepts", async () => {
     const { higgsfield, calls } = provider(() => json({ request_id: "req-9", status: "queued" }));
-    for (const seed of [0, 999_999, 1_000_000, 4_294_967_295]) {
+    for (const seed of [0, 42, 1_000_000, 1_000_001, 4_294_967_295]) {
       await higgsfield.submit(request({ aspectRatio: "9:16", seed }));
     }
     await higgsfield.submit(request({ aspectRatio: "1:1" }));
     await higgsfield.submit(request({ aspectRatio: "4:5" }));
 
     const bodies = calls.map((call) => call.body as { aspect_ratio: string; seed: number });
-    // SOUL V2 takes seeds 1..1,000,000; one seed still maps to one value.
-    expect(bodies.slice(0, 4).map((body) => body.seed)).toEqual([1, 1_000_000, 1, 967_296]);
+    // SOUL V2 takes seeds 1..1,000,000: those go out as they are (the seed a take shows is the
+    // one it rendered with), 0 becomes the largest, and larger seeds fold into range.
+    expect(bodies.slice(0, 5).map((body) => body.seed)).toEqual([
+      1_000_000, 42, 1_000_000, 1, 967_295,
+    ]);
     expect(bodies.map((body) => body.aspect_ratio)).toEqual([
+      "9:16",
       "9:16",
       "9:16",
       "9:16",
@@ -193,8 +204,9 @@ describe("HiggsfieldProvider.submit", () => {
     expect(submitted.model).toBe("higgsfield-ai/dop/standard");
     expect(calls[0]!.url).toBe(`${BASE_URL}/higgsfield-ai/dop/standard`);
     expect(calls[0]!.body).toEqual({
-      prompt: "Cold brew on dark marble, golden hour",
+      prompt: `Cold brew on dark marble, golden hour. ${NO_LETTERING}`,
       aspect_ratio: "9:16",
+      negative_prompt: AI_LOOK_NEGATIVE_TERMS.join(", "),
       duration: 5,
       input_images: [
         {
@@ -222,14 +234,17 @@ describe("HiggsfieldProvider.submit", () => {
     );
     expect(calls[0]!.body).toEqual({
       // "golden hour" is in the prompt already; the rest is appended once, in the brand's order.
-      prompt: "Cold brew on dark marble, golden hour. Style: Cinematic, grain.",
+      prompt: `Cold brew on dark marble, golden hour. Style: Cinematic, grain. ${NO_LETTERING}`,
       aspect_ratio: "9:16",
-      negative_prompt: "text, watermark, logos, plastic cups",
-      seed: 43,
+      negative_prompt: ["text, watermark, logos, plastic cups", ...AI_LOOK_NEGATIVE_TERMS].join(
+        ", ",
+      ),
+      seed: 42,
       duration: 4,
     });
 
-    // A prompt that already names every keyword goes out as the Visual Director wrote it.
+    // A prompt that already names every keyword goes out as the Visual Director wrote it; only
+    // the terms for the generated look are always asked for.
     await higgsfield.submit(
       request({
         prompt: "Grain, cinematic, golden hour light.",
@@ -238,10 +253,25 @@ describe("HiggsfieldProvider.submit", () => {
       }),
     );
     expect(calls[1]!.body).toEqual({
-      prompt: "Grain, cinematic, golden hour light.",
+      prompt: `Grain, cinematic, golden hour light. ${NO_LETTERING}`,
       aspect_ratio: "3:4",
-      seed: 43,
+      negative_prompt: AI_LOOK_NEGATIVE_TERMS.join(", "),
+      seed: 42,
     });
+  });
+
+  it("always asks to avoid the generated look, without repeating a term the shot already names", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "req-5", status: "queued" }));
+    await higgsfield.submit(request({ negativePrompt: "text, Plastic Skin" }));
+    const negative = (calls[0]!.body as { negative_prompt: string }).negative_prompt;
+    expect(negative.startsWith("text, Plastic Skin, garbled text")).toBe(true);
+    expect(negative.match(/plastic skin/gi)).toHaveLength(1);
+    for (const term of AI_LOOK_NEGATIVE_TERMS)
+      expect(negative.toLowerCase()).toContain(term.toLowerCase());
+
+    // The words go over the image later: every prompt says so, once.
+    await higgsfield.submit(request({ prompt: `A cup on marble. ${NO_LETTERING}` }));
+    expect((calls[1]!.body as { prompt: string }).prompt).toBe(`A cup on marble. ${NO_LETTERING}`);
   });
 
   it("asks for whole seconds of video, never past the model's longest clip", async () => {

@@ -244,6 +244,7 @@ describe("publishing", () => {
         postId: seeded.post.id,
         clientId: client.id,
         archived: null,
+        postStatus: seeded.post.status,
         copy: seeded.post.copy,
         bannedWords: client.bannedWords,
         variant: { platform: "INSTAGRAM", caption: "Cold brew", hashtags: [] },

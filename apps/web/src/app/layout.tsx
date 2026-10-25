@@ -27,10 +27,29 @@ const jetbrainsMono = localFont({
   display: "swap",
 });
 
+// ENMO's brand fonts (Poppins for Latin, Tajawal for Arabic), the same TTFs the renderers use
+// (packages/providers/fonts), so a client's previews match its renders.
+const poppins = localFont({
+  src: [
+    { path: "../../../../packages/providers/fonts/Poppins-Medium.ttf", weight: "500" },
+    { path: "../../../../packages/providers/fonts/Poppins-SemiBold.ttf", weight: "600" },
+  ],
+  variable: "--font-poppins-file",
+  display: "swap",
+});
+
+const tajawal = localFont({
+  src: [
+    { path: "../../../../packages/providers/fonts/Tajawal-Medium.ttf", weight: "500" },
+    { path: "../../../../packages/providers/fonts/Tajawal-Bold.ttf", weight: "700" },
+  ],
+  variable: "--font-tajawal-file",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: { default: "ENMO OS", template: "%s · ENMO OS" },
-  description:
-    "The autonomous marketing department. Every pixel has intent. Every post has a memory.",
+  description: "ENMO's workspace for planning, making, approving and scheduling client content.",
   robots: { index: false, follow: false },
 };
 
@@ -44,7 +63,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     // The boot script may set data-theme before React hydrates, so that attribute can differ.
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable} ${poppins.variable} ${tajawal.variable}`}
       suppressHydrationWarning
     >
       <head>

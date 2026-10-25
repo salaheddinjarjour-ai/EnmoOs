@@ -15,6 +15,7 @@ import {
   RESCORE_AGE_HOURS,
   SCORE_AGE_HOURS,
   StorageDriver,
+  UPLOAD_DEFAULT_MAX_BYTES,
   VideoAssemblerName,
   VisualProviderName,
 } from "@enmo/shared";
@@ -83,6 +84,17 @@ const EffortLevel = z.enum(EFFORT_LEVELS);
 const HttpUrl = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, ""));
 /** Taken verbatim: OAuth providers compare the redirect URI byte for byte with the registered one. */
 const ExactHttpUrl = z.url({ protocol: /^https?$/ });
+
+/** localhost, 127.0.0.0/8 and ::1: a server on this machine, where nothing crosses a network. */
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(hostname);
+}
+
+/** An HTTP(S) base URL that is https, except for a server on this machine (a local Whisper). */
+const SecureHttpUrl = HttpUrl.refine((url) => {
+  const { protocol, hostname } = new URL(url);
+  return protocol === "https:" || isLoopbackHost(hostname);
+}, "must be https (plain http is only allowed for a server on localhost, 127.0.0.1 or [::1])");
 
 const Origin = z.string().refine((value) => {
   try {
@@ -244,6 +256,7 @@ const EnvSchema = z.object({
   AGENT_EFFORT_ADAPTER: EffortLevel.optional(),
   AGENT_EFFORT_ANALYST: EffortLevel.optional(),
   AGENT_EFFORT_PUBLISHER: EffortLevel.optional(),
+  AGENT_EFFORT_MEDIA_BUYER: EffortLevel.optional(),
 
   // ── Visuals ──
   VISUAL_PROVIDER: VisualProviderName.default("mock"),
@@ -256,6 +269,12 @@ const EnvSchema = z.object({
   HIGGSFIELD_BASE_URL: HttpUrl.default("https://api.higgsfield.ai"),
   HIGGSFIELD_IMAGE_MODEL: z.string().trim().min(1).optional(),
   HIGGSFIELD_VIDEO_MODEL: z.string().trim().min(1).optional(),
+  /**
+   * How many renders the Higgsfield account runs at once (its concurrency limit, shown in the
+   * Higgsfield Console; it grows with the account's recent top-ups). Renders past it wait in our
+   * queue instead of waiting at Higgsfield, where ENMO's poll window would run out on them.
+   */
+  HIGGSFIELD_MAX_IN_FLIGHT: int(1, 100).default(2),
   /**
    * The ffmpeg binary for multi-scene video assembly (VideoAssembler "ffmpeg"); without it the
    * NoopAssembler keeps each video variant's first clip and the overlays stay metadata.
@@ -304,10 +323,34 @@ const EnvSchema = z.object({
   R2_ACCESS_KEY_ID: secret.optional(),
   R2_SECRET_ACCESS_KEY: secret.optional(),
   R2_BUCKET: z.string().trim().min(1).optional(),
+  /**
+   * A second bucket, with no public domain, for client recordings and the clips cut from them (the
+   * same credentials and endpoint). Without it, STORAGE_DRIVER=r2 keeps them in R2_BUCKET under
+   * their random keys and GET /v1/capabilities says footage is not private.
+   */
+  R2_PRIVATE_BUCKET: z.string().trim().min(1).optional(),
   /** Overrides https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com (tests, S3-compatible stores). */
   R2_ENDPOINT: HttpUrl.optional(),
   /** The bucket's public domain, which every R2 asset URL starts with. */
   R2_PUBLIC_BASE_URL: HttpUrl.default(DEFAULT_R2_PUBLIC_BASE_URL),
+
+  // ── Uploads and transcripts (Phase 2, unit B) ──
+  /** The most one upload may be; each kind has its own, lower, cap too (UPLOAD_LIMITS). */
+  UPLOAD_MAX_BYTES: int(1, Number.MAX_SAFE_INTEGER).default(UPLOAD_DEFAULT_MAX_BYTES),
+  /**
+   * Where tus keeps an upload while it arrives, before it moves into Storage. Never served; defaults
+   * to a dot-directory inside STORAGE_LOCAL_DIR (storage keys can't start with a dot).
+   */
+  UPLOAD_STAGING_DIR: z.string().trim().min(1).optional(),
+  /** Who turns speech into text: mock (a fixed script, no account) or openai (an OpenAI-compatible API). */
+  TRANSCRIPTION_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  /**
+   * The API base, e.g. https://api.openai.com/v1; ENMO appends /audio/transcriptions. The key and a
+   * client's audio go there, so it must be https, except a server on this machine.
+   */
+  TRANSCRIPTION_API_URL: SecureHttpUrl.optional(),
+  TRANSCRIPTION_API_KEY: secret.optional(),
+  TRANSCRIPTION_MODEL: z.string().trim().min(1).default("whisper-1"),
 
   // ── Publishing ──
   /**
@@ -352,6 +395,30 @@ const EnvSchema = z.object({
   TIKTOK_REDIRECT_URI: ExactHttpUrl.optional(),
   /** Until TikTok audits the app, every post goes out SELF_ONLY (only the creator sees it). */
   TIKTOK_APP_AUDITED: bool(false),
+
+  // ── Reserved integrations (Phase 2, unit J) ──
+  // The places for services nothing calls yet (packages/shared/src/integrations.ts). All optional
+  // and unread by any adapter; GET /v1/integrations only reports whether each one is present.
+  META_BUSINESS_ID: secret.optional(),
+  META_SYSTEM_USER_TOKEN: secret.optional(),
+  META_AD_LIBRARY_TOKEN: secret.optional(),
+  WHATSAPP_BUSINESS_ACCOUNT_ID: secret.optional(),
+  WHATSAPP_PHONE_NUMBER_ID: secret.optional(),
+  WHATSAPP_ACCESS_TOKEN: secret.optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: secret.optional(),
+  TELEGRAM_BOT_TOKEN: secret.optional(),
+  TELEGRAM_WEBHOOK_SECRET: secret.optional(),
+  LINKEDIN_CLIENT_ID: secret.optional(),
+  LINKEDIN_CLIENT_SECRET: secret.optional(),
+  TIKTOK_BUSINESS_APP_ID: secret.optional(),
+  TIKTOK_BUSINESS_SECRET: secret.optional(),
+  CANVA_CLIENT_ID: secret.optional(),
+  CANVA_CLIENT_SECRET: secret.optional(),
+  ELEVENLABS_API_KEY: secret.optional(),
+  GOOGLE_CLIENT_ID: secret.optional(),
+  GOOGLE_CLIENT_SECRET: secret.optional(),
+  /** The service account's key file, as JSON text. */
+  GOOGLE_SERVICE_ACCOUNT_JSON: secret.optional(),
 
   // ── Secrets and seed ──
   /** 32 random bytes as base64 (`openssl rand -base64 32`) or 64 hex chars; AES-256-GCM key. */
@@ -496,6 +563,14 @@ function resolveConfig(env: Env) {
       "VISUAL_PROVIDER=higgsfield requires HIGGSFIELD_IMAGE_MODEL: every post type needs still images (HIGGSFIELD_VIDEO_MODEL is optional)",
     );
   }
+  if (
+    env.TRANSCRIPTION_PROVIDER === "openai" &&
+    !(env.TRANSCRIPTION_API_URL && env.TRANSCRIPTION_API_KEY)
+  ) {
+    problems.push(
+      "TRANSCRIPTION_PROVIDER=openai requires TRANSCRIPTION_API_URL and TRANSCRIPTION_API_KEY",
+    );
+  }
   if (env.VIDEO_ASSEMBLER === "ffmpeg" && !env.FFMPEG_PATH) {
     problems.push("VIDEO_ASSEMBLER=ffmpeg requires FFMPEG_PATH (the ffmpeg binary)");
   }
@@ -505,6 +580,16 @@ function resolveConfig(env: Env) {
   ) {
     problems.push(
       "STORAGE_DRIVER=r2 requires R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET",
+    );
+  }
+  if (env.R2_PRIVATE_BUCKET && env.STORAGE_DRIVER !== "r2") {
+    problems.push(
+      "R2_PRIVATE_BUCKET only applies to STORAGE_DRIVER=r2; the local driver keeps footage in a private directory",
+    );
+  }
+  if (env.R2_PRIVATE_BUCKET && env.R2_PRIVATE_BUCKET === env.R2_BUCKET) {
+    problems.push(
+      "R2_PRIVATE_BUCKET must be a different bucket from R2_BUCKET: the public one has a public domain",
     );
   }
   if (env.STORAGE_DRIVER === "r2" && env.PUBLIC_ASSET_BASE_URL) {
@@ -586,6 +671,15 @@ export function loadConfig(source: EnvSource = process.env): Config {
     throw new ConfigError(`Invalid API configuration:\n${z.prettifyError(parsed.error)}`);
   }
   return resolveConfig(parsed.data);
+}
+
+/**
+ * Whether client footage (recordings, voice notes, rendered clips) has a private space: the local
+ * driver's private directory, or R2_PRIVATE_BUCKET. Without one, STORAGE_DRIVER=r2 keeps footage in
+ * the public bucket under its random key (GET /v1/capabilities reports it).
+ */
+export function footageIsPrivate(config: Pick<Config, "STORAGE_DRIVER" | "R2_PRIVATE_BUCKET">) {
+  return config.STORAGE_DRIVER === "local" || Boolean(config.R2_PRIVATE_BUCKET);
 }
 
 /** Which external integrations have credentials (GET /v1/capabilities). Never exposes values. */

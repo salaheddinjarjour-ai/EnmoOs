@@ -9,7 +9,7 @@ import { ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const PUBLISHER_PROMPT_VERSION = "publisher.schedule.v1";
+export const PUBLISHER_PROMPT_VERSION = "publisher.schedule.v2";
 
 export const PUBLISHER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 

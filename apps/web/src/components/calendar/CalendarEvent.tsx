@@ -1,7 +1,7 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import type { Platform } from "@enmo/shared";
+import { PLATFORM_LABEL, type Platform } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { DryRunTag, PublishMark } from "@/components/post/PublishStatus";
@@ -63,6 +63,13 @@ export interface EventChipProps {
   lifted?: boolean;
   /** The copy that follows the pointer (DragOverlay). */
   overlay?: boolean;
+  /** Name the client on the chip; off when the month is one client's, where the title shows. */
+  showClient?: boolean;
+  /**
+   * A row with room (the day dialog, the phone agenda): a tap-sized chip that names the platform
+   * and the post, so two posts of one client on one day can be told apart without opening them.
+   */
+  roomy?: boolean;
 }
 
 export function EventChip({
@@ -73,6 +80,8 @@ export function EventChip({
   dragProps,
   lifted = false,
   overlay = false,
+  showClient = true,
+  roomy = false,
 }: EventChipProps) {
   const { item, moving } = entry;
   const status = eventStatus(item);
@@ -83,9 +92,11 @@ export function EventChip({
   const draggable = Boolean(dragProps);
 
   const className = cx(
-    "group/event relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border py-1 pr-1.5 pl-2.5 text-left transition duration-200 ease-enmo",
+    "group/event relative flex w-full min-w-0 items-center overflow-hidden rounded-md border text-left transition duration-200 ease-enmo",
+    // In a month cell every pixel counts: tight gaps, so the time, state and DRY tag all fit.
+    roomy ? "min-h-11 gap-2 py-2 pr-2.5 pl-3" : "gap-1 py-0.5 pr-1 pl-2",
     item.kind === "ghost"
-      ? "border-dashed border-paper/30 bg-transparent opacity-40 hover:opacity-60"
+      ? "border-dashed border-paper/30 bg-transparent"
       : "border-line bg-panel hover:border-paper/20",
     status.tone === "failed" && "border-red-400/35",
     moving && "shimmer",
@@ -93,6 +104,7 @@ export function EventChip({
     lifted && "opacity-30",
     overlay && "cursor-grabbing border-paper/30 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.9)]",
   );
+  const textClass = roomy ? "text-xs" : "text-[11px]";
 
   const body: ReactNode = (
     <>
@@ -104,18 +116,26 @@ export function EventChip({
           item.kind === "ghost" && "opacity-70",
         )}
       />
-      <EventThumb url={item.thumbUrl} platform={item.platform} className="w-4" />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-1.5">
-          {item.kind === "job" ? (
-            <span className="font-mono text-[10px] leading-none text-paper tabular-nums">
-              {time?.local ?? "…"}
-            </span>
-          ) : null}
-          {status.tone === "waiting" ? null : <PublishMark status={status} className="min-w-0" />}
-          {item.kind === "job" && item.dryRun ? <DryRunTag className="ml-auto" /> : null}
+      <span className={cx("flex min-w-0 flex-1 items-center", roomy ? "gap-2" : "gap-1")}>
+        {item.kind === "job" ? (
+          <span className={cx("leading-none tabular-nums text-paper", textClass)}>
+            {time?.local ?? "…"}
+          </span>
+        ) : null}
+        {status.tone === "waiting" ? null : <PublishMark status={status} className="min-w-0" />}
+        {roomy ? (
+          <span className={cx("shrink-0 leading-none text-paper/85", textClass)}>
+            {PLATFORM_LABEL[item.platform]}
+          </span>
+        ) : null}
+        <span className={cx("min-w-0 flex-1 truncate leading-tight text-steel", textClass)}>
+          {roomy
+            ? `${showClient ? `${item.clientName} · ` : ""}${item.title}`
+            : showClient
+              ? item.clientName
+              : item.title}
         </span>
-        <span className="truncate text-[11px] leading-tight text-steel">{item.clientName}</span>
+        {item.kind === "job" && item.dryRun ? <DryRunTag /> : null}
       </span>
     </>
   );
@@ -157,11 +177,13 @@ export function CalendarEvent({
   viewerZone,
   draggable,
   onOpen,
+  showClient = true,
 }: {
   entry: CalendarEntry;
   viewerZone: string;
   draggable: boolean;
   onOpen: () => void;
+  showClient?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: entry.item.id,
@@ -176,6 +198,7 @@ export function CalendarEvent({
       dragRef={draggable ? setNodeRef : undefined}
       dragProps={draggable ? { ...attributes, ...listeners } : undefined}
       lifted={isDragging}
+      showClient={showClient}
     />
   );
 }

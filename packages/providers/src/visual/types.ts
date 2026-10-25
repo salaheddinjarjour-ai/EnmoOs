@@ -77,6 +77,11 @@ export interface VisualProvider {
   readonly name: VisualProviderName;
   /** What it can render; the Visual Director plans shots within these limits. */
   capabilities(): VisualCapabilities;
+  /**
+   * How many of its renders may be pending at once (an account concurrency limit). The render loop
+   * holds further takes back until one settles; undefined means no limit (MockProvider).
+   */
+  readonly maxInFlight?: number | undefined;
   submit(request: VisualRequest): Promise<VisualSubmitResult>;
   status(jobId: string): Promise<VisualJobStatus>;
   /** Best effort; providers without cancellation leave it out. */

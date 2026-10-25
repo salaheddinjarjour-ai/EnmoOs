@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ChipInput } from "@/components/ui/ChipInput";
 import { cx } from "@/components/ui/cx";
+import { FieldError } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
@@ -12,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
 import { EditorForm, EditorSection, SaveBar } from "./EditorFrame";
+import { hexTypingError, parseHex } from "./visual-style-model";
 
 /*
  * Visual style tab: the VisualStyleTokens the Visual Director keeps consistent across shots.
@@ -34,12 +36,16 @@ const FONT_LABEL: Readonly<Record<BrandFont, string>> = {
   SPACE_GROTESK: "Space Grotesk",
   INTER: "Inter",
   JETBRAINS_MONO: "JetBrains Mono",
+  POPPINS: "Poppins",
+  TAJAWAL: "Tajawal (Arabic and Latin)",
 };
 
 const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
-  SPACE_GROTESK: "font-display",
+  SPACE_GROTESK: "font-grotesk",
   INTER: "font-sans",
   JETBRAINS_MONO: "font-mono",
+  POPPINS: "font-poppins",
+  TAJAWAL: "font-tajawal",
 };
 
 const OVERLAY_LABEL: Readonly<Record<OverlayPosition, string>> = {
@@ -231,8 +237,6 @@ export function VisualStyleEditor({
   );
 }
 
-const HEX = /^#?([0-9a-f]{6})$/i;
-
 function ColourSwatch({
   label,
   value,
@@ -245,8 +249,10 @@ function ColourSwatch({
   disabled: boolean;
 }) {
   const id = useId();
-  // Text being typed that isn't a full colour yet; the swatch keeps the last valid value.
+  // Text being typed that isn't a full colour yet; the swatch keeps the last valid value, and the
+  // box says what it is waiting for until the text is one.
   const [typing, setTyping] = useState<string | null>(null);
+  const typingError = typing === null ? null : hexTypingError(typing);
 
   return (
     <div className="flex flex-col gap-2">
@@ -273,22 +279,25 @@ function ColourSwatch({
       <span className="text-xs text-paper">{label}</span>
       <input
         aria-label={`${label} hex`}
+        aria-invalid={typingError ? true : undefined}
+        aria-describedby={typingError ? `${id}-error` : undefined}
         value={typing ?? value}
         readOnly={disabled}
         maxLength={7}
         spellCheck={false}
         onChange={(event) => {
-          const digits = HEX.exec(event.target.value.trim())?.[1];
-          if (digits) {
-            onChange(`#${digits.toUpperCase()}`);
+          const colour = parseHex(event.target.value);
+          if (colour) {
+            onChange(colour);
             setTyping(null);
           } else {
             setTyping(event.target.value);
           }
         }}
         onBlur={() => setTyping(null)}
-        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 font-mono text-[11px] text-paper uppercase transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-none"
+        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-none font-medium aria-[invalid=true]:border-red-400/50"
       />
+      {typingError ? <FieldError id={`${id}-error`}>{typingError}</FieldError> : null}
     </div>
   );
 }
@@ -365,7 +374,7 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
           </span>
           {mood ? (
             <span
-              className={cx("text-[10px] leading-snug", FONT_CLASS[typography.body])}
+              className={cx("text-xs leading-snug", FONT_CLASS[typography.body])}
               style={{ color: palette.text }}
             >
               {mood}
@@ -381,7 +390,7 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
             {PALETTE_SLOTS.map((slot) => (
               <li
                 key={slot.key}
-                className="flex items-center gap-1.5 font-mono text-[11px] text-steel"
+                className="flex items-center gap-1.5 tabular-nums text-xs text-steel"
               >
                 <span
                   aria-hidden
@@ -414,14 +423,12 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
 function SheetRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[6.5rem_1fr] gap-3">
-      <span className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-steel/80">
-        {label}
-      </span>
+      <span className="pt-0.5 text-xs text-steel font-medium">{label}</span>
       <div className="min-w-0 text-paper/90">{children}</div>
     </div>
   );
 }
 
 function Unset() {
-  return <span className="text-steel/60">Not set</span>;
+  return <span className="text-steel">Not set</span>;
 }

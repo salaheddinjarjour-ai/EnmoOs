@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { frameSizeOf, isVideoTake } from "@/components/vault/media";
@@ -129,7 +130,7 @@ function DrawerBody({
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="font-mono text-[11px] tracking-[0.2em] text-steel uppercase">
+          <p className="text-xs text-steel font-medium">
             {client.data?.name ?? "Post"}
             {post.targetDate ? ` · ${formatCalendarDay(post.targetDate)}` : ""}
           </p>
@@ -137,7 +138,7 @@ function DrawerBody({
             id={titleId}
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"
           >
-            <span className="font-mono text-base text-steel">{post.ref}</span>
+            <span className="tabular-nums text-base text-steel">{post.ref}</span>
             <span className="truncate">{post.angle ?? "Untitled post"}</span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -185,6 +186,7 @@ function DrawerBody({
               <PostPreview post={post} palette={client.data?.visualStyle.palette} />
               <div className="flex min-w-0 flex-1 flex-col gap-4">
                 <ApprovalLine post={post} />
+                <ClientAnswerLine review={post.clientReview} />
                 {post.needsAttention && post.attentionReason ? (
                   <p className="rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2 text-sm text-amber-100">
                     {post.attentionReason}
@@ -235,9 +237,7 @@ function DrawerBody({
               </p>
             )}
             {approval ? null : (
-              <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
-                No approval round yet
-              </p>
+              <p className="text-xs text-steel font-medium">No approval round yet</p>
             )}
           </div>
         )}
@@ -253,7 +253,7 @@ function shotPlace(take: AssetThumbDto): string {
   return take.shotId ?? "Shot";
 }
 
-/** The current take of each shot, in the order the post reads; each opens in the Vault. */
+/** The current take of each shot, in the order the post reads; each opens in ENMO Lab. */
 function ShotsStrip({ post }: { post: PostDto }) {
   const ratio = aspectRatioFor(post.type);
   const shots = post.currentAssets;
@@ -266,7 +266,7 @@ function ShotsStrip({ post }: { post: PostDto }) {
             <li key={take.id} className="shrink-0">
               <Link
                 href={vaultTakeHref(take.id)}
-                aria-label={`Open ${name} in the Vault`}
+                aria-label={`Open ${name} in ENMO Lab`}
                 className="flex w-24 flex-col gap-1.5 rounded-lg border border-line p-1.5 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/25"
               >
                 <TakeFrame
@@ -284,16 +284,14 @@ function ShotsStrip({ post }: { post: PostDto }) {
                     />
                   )}
                 </TakeFrame>
-                <span className="flex items-center justify-between gap-1 font-mono text-[10px] leading-none">
+                <span className="flex items-center justify-between gap-1 tabular-nums text-xs leading-none">
                   <span className="truncate text-paper">
                     {take.shotId ?? "shot"}
                     {isVideoTake(take) ? <span className="text-steel"> · clip</span> : null}
                   </span>
                   <span className="text-steel">v{take.version}</span>
                 </span>
-                <span className="truncate text-[11px] leading-none text-steel">
-                  {shotPlace(take)}
-                </span>
+                <span className="truncate text-xs leading-none text-steel">{shotPlace(take)}</span>
               </Link>
             </li>
           );
@@ -313,7 +311,7 @@ function ApprovalLine({ post }: { post: PostDto }) {
         ? ` · ${approval.stepName}`
         : "";
   return (
-    <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
+    <p className="text-xs text-steel font-medium">
       Round {approval.round} · {approval.status.replace("_", " ").toLowerCase()}
       {approval.status === "PENDING" ? step : ""}
       {post.humanEditCount > 0
@@ -334,7 +332,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
           <ul className="flex flex-col gap-3">
             {copy.platformCaptions.map((entry) => (
               <li key={entry.platform} className="rounded-md border border-line px-3 py-2.5">
-                <p className="mb-1 font-mono text-[10px] tracking-[0.14em] text-steel uppercase">
+                <p className="mb-1 text-xs text-steel font-medium">
                   {PLATFORM_LABEL[entry.platform]}
                 </p>
                 <p className="text-sm leading-relaxed whitespace-pre-wrap text-paper/85">
@@ -352,7 +350,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
           <ol className="flex flex-col divide-y divide-line rounded-md border border-line">
             {copy.script.scenes.map((scene) => (
               <li key={scene.index} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[5.5rem_1fr]">
-                <span className="font-mono text-[11px] text-steel tabular-nums">
+                <span className="tabular-nums text-xs text-steel ">
                   {formatSeconds(scene.startSec)}–
                   {formatSeconds(scene.startSec + scene.durationSec)}
                 </span>
@@ -361,7 +359,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
                   <p className="text-xs text-steel">
                     On screen: <span className="text-paper/80">{scene.overlayText}</span>
                   </p>
-                  <p className="text-xs text-steel/80 italic">{scene.visualNote}</p>
+                  <p className="text-xs text-steel italic">{scene.visualNote}</p>
                 </div>
               </li>
             ))}
@@ -374,7 +372,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
             {copy.slides.map((slide, index) => (
               <li key={slide.index} className="rounded-md border border-line px-3 py-2.5">
                 <p className="text-sm font-medium text-paper">
-                  <span className="mr-2 font-mono text-[11px] text-steel">{index + 1}</span>
+                  <span className="mr-2 tabular-nums text-xs text-steel">{index + 1}</span>
                   {slide.headline}
                 </p>
                 <p className="mt-1 text-sm text-steel">{slide.body}</p>
@@ -398,7 +396,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
       </div>
       {copy.hashtags.length > 0 ? (
         <Detail label="Hashtags">
-          <p className="font-mono text-xs leading-relaxed text-steel">
+          <p className="tabular-nums text-xs leading-relaxed text-steel">
             {copy.hashtags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`)).join(" ")}
           </p>
         </Detail>
@@ -410,7 +408,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">{label}</h3>
+      <h3 className="text-xs text-steel font-medium">{label}</h3>
       {children}
     </section>
   );

@@ -11,6 +11,7 @@ import {
 } from "../contracts/copywriter";
 import { Issue } from "../contracts/issues";
 import { AssetThumbDto } from "./asset";
+import { PostClientReview } from "./client-review";
 import { Id, IsoDate, IsoDateTime, listResponse } from "./common";
 import { PostVariantDto } from "./variant";
 
@@ -45,6 +46,13 @@ export const PostPlatformPublishDto = z.object({
   lastError: z.string().nullable(),
 });
 export type PostPlatformPublishDto = z.infer<typeof PostPlatformPublishDto>;
+
+/**
+ * Where a post came from when no plan made it. A clip post (POST /v1/clips/:id/post) has no
+ * agents behind it: nobody can ask them for changes, so its caption is edited by hand.
+ */
+export const PostSource = z.object({ kind: z.literal("clip"), clipId: Id });
+export type PostSource = z.infer<typeof PostSource>;
 
 export const PostDto = z.object({
   id: Id,
@@ -92,6 +100,13 @@ export const PostDto = z.object({
    */
   variants: z.array(PostVariantDto),
   currentApproval: ApprovalSummary.nullable(),
+  /**
+   * What the client said through a review link, and whether the post waits for it. Left out for a
+   * client with no review link, no answer and the approval switch off.
+   */
+  clientReview: PostClientReview.optional(),
+  /** Left out for a post the agents made from a plan. */
+  source: PostSource.optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

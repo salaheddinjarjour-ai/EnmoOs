@@ -4,23 +4,22 @@ import { cx } from "./cx";
 
 /*
  * Enmo Green is reserved for actions, success and live states (MASTER_PLAN §04), so only the
- * primary variant carries it. Hover lifts by a pixel over 200ms; nothing bounces.
+ * primary variant carries it. Hover only changes colour: no glow, no lift.
  */
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition duration-200 ease-enmo disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40";
+  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition duration-200 ease-enmo disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary:
-    "bg-enmo text-void shadow-[0_10px_30px_-14px_rgb(74_222_128/0.8)] hover:-translate-y-px hover:brightness-110 hover:shadow-[0_14px_34px_-14px_rgb(74_222_128/0.9)] active:translate-y-0",
+  primary: "bg-enmo text-on-enmo hover:bg-enmo-hover",
   secondary:
-    "border border-line bg-paper/[0.04] text-paper hover:-translate-y-px hover:border-paper/20 hover:bg-paper/[0.08] active:translate-y-0",
-  ghost: "text-steel hover:bg-paper/[0.05] hover:text-paper",
+    "border border-line-strong bg-raised text-paper hover:border-paper/25 hover:bg-paper/[0.06]",
+  ghost: "text-steel hover:bg-raised hover:text-paper",
   danger:
-    "border border-red-400/25 bg-red-500/10 text-red-300 hover:-translate-y-px hover:border-red-400/40 hover:bg-red-500/20 active:translate-y-0",
+    "border border-red-400/25 bg-red-500/10 text-red-300 hover:border-red-400/40 hover:bg-red-500/20",
 };
 
 const SIZES: Record<ButtonSize, string> = {

@@ -9,15 +9,22 @@ import {
   type ApprovalStatus,
   type BannedWordHit,
   type Platform,
+  type PostStatus,
 } from "@enmo/shared";
 import { currentContentHash } from "../orchestrator/approval-round";
 import { TokenCryptoError, type TokenCipher } from "../lib/crypto";
+import { clientGateOf } from "../services/client-gate";
 import { publishingAccountUnchosen } from "../services/social-accounts";
 
 /*
  * The publish guard (DESIGN §F "Publishing safety"): when a job's slot comes, nothing goes out
- * unless (0) neither its campaign nor its client is archived, (1) the post's latest approval round
- * is APPROVED, (2) its contentHash still matches what the post holds now, (3) no text going out
+ * unless (0) neither its campaign nor its client is archived, (1) the post itself stands approved
+ * (its status one that follows its publish jobs, not back in approval) and its latest approval
+ * round is APPROVED (a post with no round has nothing approved to go out: one brought in from
+ * outside the app gets its round 1 from whoever schedules it, services/publishing.ts schedule),
+ * (2) its contentHash still matches what the post holds now, (2b) when the client
+ * requires its own approval, its newest answer about this version of the post is APPROVED (it may
+ * have asked for changes since the job was scheduled), (3) no text going out
  * uses the client's banned words (the list may have grown since approval), and (4) for a live job,
  * the account is ACTIVE with a token that decrypts, hasn't expired and carries the publishing
  * scopes. An access token that lapsed while its refresh token holds (TikTok's) isn't expired: the
@@ -25,7 +32,8 @@ import { publishingAccountUnchosen } from "../services/social-accounts";
  * decision; checkPublishGuards reads its inputs inside the publish transaction.
  */
 
-export type GuardName = "archived" | "approval" | "contentHash" | "bannedWords" | "token";
+export type GuardName =
+  "archived" | "approval" | "contentHash" | "clientApproval" | "bannedWords" | "token";
 
 export interface GuardFailure {
   guard: GuardName;
@@ -62,12 +70,31 @@ export type TokenState =
       decrypts: boolean;
     };
 
+/**
+ * Post statuses that follow their publish jobs: the post stands approved, and its jobs move it
+ * (services/publishing.ts schedules and retries only these). Any other means it went back to
+ * approval (or never left it), and nothing of it may go out.
+ */
+export const PUBLISHING_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
+  "APPROVED",
+  "SCHEDULED",
+  "PUBLISHING",
+  "LIVE",
+  "FAILED",
+]);
+
 export interface GuardSnapshot {
   platform: Platform;
   /** What of the post's is archived, if anything. */
   archived: "campaign" | "client" | null;
+  postStatus: PostStatus;
   latestRound: { status: ApprovalStatus; contentHash: string } | null;
   currentHash: string;
+  /**
+   * The client requires its own approval and its newest answer doesn't approve this version: it
+   * asked for changes, or hasn't answered it. Absent when nothing is owed.
+   */
+  clientApproval?: "owed" | "changes";
   bannedHits: readonly BannedWordHit[];
   /** Null for a dry run, which uses no token. */
   token: TokenState | null;
@@ -151,6 +178,15 @@ export function evaluateGuards(snapshot: GuardSnapshot): GuardFailure | null {
       accountStatus: null,
     };
   }
+  // A post back in approval (a hold that missed this job, say) is not approved, whatever its
+  // rounds say.
+  if (!PUBLISHING_POST_STATUSES.has(snapshot.postStatus)) {
+    return {
+      guard: "approval",
+      message: `The post is ${snapshot.postStatus.toLowerCase().replaceAll("_", " ")}, not approved`,
+      accountStatus: null,
+    };
+  }
   const round = snapshot.latestRound;
   if (!round || round.status !== "APPROVED") {
     return {
@@ -165,6 +201,16 @@ export function evaluateGuards(snapshot: GuardSnapshot): GuardFailure | null {
     return {
       guard: "contentHash",
       message: "The post's content changed after it was approved",
+      accountStatus: null,
+    };
+  }
+  if (snapshot.clientApproval) {
+    return {
+      guard: "clientApproval",
+      message:
+        snapshot.clientApproval === "changes"
+          ? "The client asked for changes to this post"
+          : "The client hasn't approved this version of the post",
       accountStatus: null,
     };
   }
@@ -184,6 +230,8 @@ export interface GuardInput {
   postId: string;
   clientId: string;
   archived: "campaign" | "client" | null;
+  /** The post's status, as read under its lock. */
+  postStatus: PostStatus;
   /** Post.copy as stored. */
   copy: unknown;
   bannedWords: readonly string[];
@@ -278,11 +326,16 @@ export async function checkPublishGuards(
     }
   }
 
+  const gate = await clientGateOf(tx, input.postId);
   const failure = evaluateGuards({
     platform: input.variant.platform,
     archived: input.archived,
+    postStatus: input.postStatus,
     latestRound: round,
     currentHash,
+    ...(gate.owed
+      ? { clientApproval: gate.changesRequested ? ("changes" as const) : ("owed" as const) }
+      : {}),
     bannedHits,
     token,
     now: input.now,

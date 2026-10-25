@@ -42,6 +42,8 @@ export const AgentName = z.enum([
   "ADAPTER",
   "ANALYST",
   "PUBLISHER",
+  /** Phase 2: drafts the advisory media plan; never writes to an ad account. */
+  "MEDIA_BUYER",
 ]);
 export type AgentName = z.infer<typeof AgentName>;
 
@@ -128,6 +130,58 @@ export type AccountStatus = z.infer<typeof AccountStatus>;
 export const Confidence = z.enum(["LOW", "MEDIUM", "HIGH"]);
 export type Confidence = z.infer<typeof Confidence>;
 
+/* Phase 2 (docs/PHASE_2_PLAN.md) */
+
+export const UploadKind = z.enum(["FOOTAGE", "VOICE_NOTE", "BRAND_FILE", "REFERENCE"]);
+export type UploadKind = z.infer<typeof UploadKind>;
+
+export const UploadStatus = z.enum(["UPLOADING", "READY", "FAILED"]);
+export type UploadStatus = z.infer<typeof UploadStatus>;
+
+export const TranscriptStatus = z.enum(["QUEUED", "RUNNING", "READY", "FAILED"]);
+export type TranscriptStatus = z.infer<typeof TranscriptStatus>;
+
+export const ClipStatus = z.enum([
+  "PROPOSED",
+  "SELECTED",
+  "RENDERING",
+  "READY",
+  "FAILED",
+  "DISMISSED",
+]);
+export type ClipStatus = z.infer<typeof ClipStatus>;
+
+export const BrainstormKind = z.enum(["LINK", "NOTE", "IMAGE", "VOICE"]);
+export type BrainstormKind = z.infer<typeof BrainstormKind>;
+
+export const SkillSource = z.enum(["ONBOARDING", "MANUAL", "ANALYST", "BRAND_KIT"]);
+export type SkillSource = z.infer<typeof SkillSource>;
+
+export const BrandKitStatus = z.enum([
+  "QUEUED",
+  "RUNNING",
+  "READY",
+  "FAILED",
+  "APPLIED",
+  "DISMISSED",
+]);
+export type BrandKitStatus = z.infer<typeof BrandKitStatus>;
+
+export const ShareKind = z.enum(["APPROVAL", "REPORT", "CONTRACT"]);
+export type ShareKind = z.infer<typeof ShareKind>;
+
+export const ClientDecision = z.enum(["APPROVED", "CHANGES_REQUESTED"]);
+export type ClientDecision = z.infer<typeof ClientDecision>;
+
+export const ReportStatus = z.enum(["DRAFT", "READY", "SENT"]);
+export type ReportStatus = z.infer<typeof ReportStatus>;
+
+export const ContractStatus = z.enum(["DRAFT", "SENT", "ACCEPTED", "DECLINED", "VOID"]);
+export type ContractStatus = z.infer<typeof ContractStatus>;
+
+export const MediaPlanStatus = z.enum(["DRAFTING", "PROPOSED", "APPROVED", "SUPERSEDED", "FAILED"]);
+export type MediaPlanStatus = z.infer<typeof MediaPlanStatus>;
+
 /** Name → schema for every Prisma-mirrored enum; the db drift test iterates this. */
 export const PRISMA_ENUMS = {
   Role,
@@ -151,6 +205,18 @@ export const PRISMA_ENUMS = {
   MessageKind,
   AccountStatus,
   Confidence,
+  UploadKind,
+  UploadStatus,
+  TranscriptStatus,
+  ClipStatus,
+  BrainstormKind,
+  SkillSource,
+  BrandKitStatus,
+  ShareKind,
+  ClientDecision,
+  ReportStatus,
+  ContractStatus,
+  MediaPlanStatus,
 } as const;
 
 /* App-level enums with no Prisma counterpart (stored as plain strings or only used in config). */
@@ -179,4 +245,5 @@ export const AGENT_LABEL: Readonly<Record<AgentName, string>> = {
   ADAPTER: "Adapter",
   ANALYST: "Analyst",
   PUBLISHER: "Publisher",
+  MEDIA_BUYER: "Media Buyer",
 };

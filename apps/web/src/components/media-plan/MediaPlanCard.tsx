@@ -1,0 +1,197 @@
+"use client";
+
+import { formatMinor, mediaPlanApprovalBlock, type MediaPlanDto } from "@enmo/shared";
+import { useState, type FormEvent } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/Field";
+import { Textarea } from "@/components/ui/Textarea";
+import { formatDateTime } from "@/components/ui/time";
+import { useApproveMediaPlan, useReviseMediaPlan } from "@/hooks/useMediaPlans";
+import { errorMessage } from "@/lib/api";
+import { useCan, useMe } from "@/lib/auth";
+import { csvDownload, draftIsStale, statusLabel, statusTone } from "./media-plan-model";
+import { PlanBody } from "./PlanBody";
+import { useNow } from "./useNow";
+
+/*
+ * One version of a campaign's media plan (Phase 2, unit H): its state, the plan, and what a
+ * manager can do with it. A plan waiting for approval is approved by someone other than whoever
+ * asked for it (the API enforces the same rule), or sent back with feedback, which drafts the next
+ * version. Export gives the plan as a CSV file. Nothing here reaches an ad account.
+ */
+
+function downloadCsv(plan: MediaPlanDto) {
+  const file = csvDownload(plan);
+  if (!file) return;
+  const url = URL.createObjectURL(new Blob([file.content], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function Decision({ plan }: { plan: MediaPlanDto }) {
+  const canApprove = useCan("mediaPlans.approve");
+  const me = useMe();
+  const approve = useApproveMediaPlan();
+  const revise = useReviseMediaPlan();
+  const [sendingBack, setSendingBack] = useState(false);
+  const [feedback, setFeedback] = useState("");
+
+  if (!canApprove) {
+    return <p className="text-sm text-steel">A manager or admin approves media plans.</p>;
+  }
+  const blocked = mediaPlanApprovalBlock(plan, me.data?.user.id ?? "");
+
+  function sendBack(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    revise.mutate(
+      { id: plan.id, feedback },
+      {
+        onSuccess: () => {
+          setFeedback("");
+          setSendingBack(false);
+        },
+      },
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="primary"
+          loading={approve.isPending}
+          disabled={blocked !== null}
+          onClick={() => approve.mutate(plan.id)}
+        >
+          Approve this plan
+        </Button>
+        <Button variant="secondary" onClick={() => setSendingBack((open) => !open)}>
+          Ask for changes
+        </Button>
+      </div>
+      {blocked ? <p className="text-sm text-steel">{blocked}</p> : null}
+      {approve.isError ? <FormAlert>{errorMessage(approve.error)}</FormAlert> : null}
+      {sendingBack ? (
+        <form onSubmit={sendBack} className="flex flex-col gap-3">
+          <Textarea
+            label="What should change?"
+            hint="The Media Buyer drafts the next version from this, and this version is replaced."
+            value={feedback}
+            onChange={(event) => setFeedback(event.target.value)}
+            maxLength={1500}
+            showCount
+            rows={3}
+          />
+          <div>
+            <Button
+              type="submit"
+              variant="secondary"
+              loading={revise.isPending}
+              disabled={!feedback.trim()}
+            >
+              Send feedback
+            </Button>
+          </div>
+          {revise.isError ? <FormAlert>{errorMessage(revise.error)}</FormAlert> : null}
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+export function MediaPlanCard({
+  plan,
+  defaultOpen,
+  onAskAgain,
+}: {
+  plan: MediaPlanDto;
+  defaultOpen: boolean;
+  /** Offered on a failed version: ask again with the same budget. */
+  onAskAgain?: () => void;
+}) {
+  const now = useNow(plan.status === "DRAFTING");
+  const stale = draftIsStale(plan, now);
+  const written = plan.plan !== null;
+
+  return (
+    <article
+      aria-label={`Version ${plan.version}`}
+      className="flex flex-col gap-4 rounded-xl border border-line bg-void/40 p-4"
+    >
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h3 className="font-display text-base font-medium text-paper">Version {plan.version}</h3>
+        <Badge tone={statusTone(plan)} dot>
+          {statusLabel(plan)}
+        </Badge>
+        <span className="text-sm text-steel">
+          {formatMinor(plan.totalBudgetMinor, plan.currency)}
+          {plan.requestedBy ? `, asked for by ${plan.requestedBy.name}` : ""},{" "}
+          {formatDateTime(plan.createdAt)}
+        </span>
+        {written ? (
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => downloadCsv(plan)}>
+            Export CSV
+          </Button>
+        ) : null}
+      </header>
+
+      {plan.status === "DRAFTING" ? (
+        <p role="status" className="text-sm leading-relaxed text-steel">
+          {stale
+            ? "This is taking longer than it should. Ask for a new version if it does not appear."
+            : "The Media Buyer is drafting this version. It appears here when it is ready."}
+        </p>
+      ) : null}
+
+      {plan.status === "FAILED" ? (
+        <div className="flex flex-col gap-3">
+          <FormAlert>{plan.error ?? "This plan could not be drafted."}</FormAlert>
+          {onAskAgain ? (
+            <div>
+              <Button variant="secondary" size="sm" onClick={onAskAgain}>
+                Ask again
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {written ? (
+        <>
+          <p className="text-sm leading-relaxed text-paper/90">{plan.summary}</p>
+          {plan.status === "APPROVED" ? (
+            <p className="text-sm leading-relaxed text-steel">
+              Approved by {plan.approvedBy?.name ?? "a manager"}
+              {plan.approvedAt ? `, ${formatDateTime(plan.approvedAt)}` : ""}. A person now applies
+              it by hand in the ad accounts.
+            </p>
+          ) : null}
+          {plan.status === "SUPERSEDED" ? (
+            <p className="text-sm text-steel">A newer version replaced this one.</p>
+          ) : null}
+          {plan.request.trim() ? (
+            <details className="text-sm text-steel">
+              <summary className="cursor-pointer">What was asked for</summary>
+              <p className="mt-2 whitespace-pre-line leading-relaxed text-paper/80">
+                {plan.request}
+              </p>
+            </details>
+          ) : null}
+          <details open={defaultOpen}>
+            <summary className="cursor-pointer text-sm font-medium text-paper">The plan</summary>
+            <div className="mt-4">
+              <PlanBody plan={plan} />
+            </div>
+          </details>
+          {plan.status === "PROPOSED" ? <Decision plan={plan} /> : null}
+        </>
+      ) : null}
+    </article>
+  );
+}

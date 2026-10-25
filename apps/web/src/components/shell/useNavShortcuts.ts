@@ -2,27 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { currentClientIdNow } from "@/lib/current-client";
 import {
   isTypingTarget,
   NAV_CHORD_LEADER,
   NAV_CHORD_TIMEOUT_MS,
+  navHref,
   navItemForShortcut,
-  RAIL_TOGGLE_KEY,
   type NavItem,
 } from "@/lib/nav";
 
 /**
- * The sidebar's keyboard layer: G then a screen's letter opens it, "[" folds the rail. Keys typed
- * into a field, with a modifier held, or behind an open dialog are left alone. Returns whether a
- * chord is waiting for its second key, so the sidebar can light up the letters.
+ * The navigation's keyboard layer: G then a screen's letter opens it. Keys typed into a field,
+ * with a modifier held, or behind an open dialog are left alone. Returns whether a chord is
+ * waiting for its second key.
  */
 export function useNavShortcuts({
   items,
-  onToggleRail,
   onNavigate,
 }: {
   items: readonly NavItem[];
-  onToggleRail: () => void;
   onNavigate?: () => void;
 }): boolean {
   const router = useRouter();
@@ -50,16 +49,12 @@ export function useNavShortcuts({
       if (!item) return;
       event.preventDefault();
       onNavigate?.();
-      router.push(item.href);
+      // The chord opens the screen on the client the person is on, as the pills do.
+      router.push(navHref(item, currentClientIdNow()));
       return;
     }
     if (event.key.toLowerCase() === NAV_CHORD_LEADER) {
       setChord(true);
-      return;
-    }
-    if (event.key === RAIL_TOGGLE_KEY) {
-      event.preventDefault();
-      onToggleRail();
     }
   });
 

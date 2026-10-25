@@ -23,15 +23,16 @@ import { previewText } from "./format";
 
 export type PreviewSize = "full" | "compact" | "thumb";
 
+// The full frame narrows on a phone, where it shares the card's row with the copy.
 const FRAME: Record<PreviewSize, string> = {
-  full: "w-40 rounded-lg p-3.5",
+  full: "w-32 rounded-lg p-3.5 sm:w-40",
   compact: "w-9 rounded p-1",
   thumb: "w-24 rounded-md p-2",
 };
 
 /** The same frames without the text layout's padding: a visual runs to the edge. */
 const MEDIA_FRAME: Record<PreviewSize, string> = {
-  full: "w-40 rounded-lg",
+  full: "w-32 rounded-lg sm:w-40",
   compact: "w-9 rounded",
   thumb: "w-24 rounded-md",
 };
@@ -39,7 +40,7 @@ const MEDIA_FRAME: Record<PreviewSize, string> = {
 const HOOK: Record<PreviewSize, string> = {
   full: "text-[15px] leading-snug line-clamp-6",
   compact: "text-[5px] leading-tight line-clamp-6",
-  thumb: "text-[9px] leading-snug line-clamp-6",
+  thumb: "text-xs leading-snug line-clamp-6",
 };
 
 type Palette = VisualStyleTokens["palette"];
@@ -120,7 +121,7 @@ function VisualPreview({
       {size === "compact" ? null : (
         <>
           {count > 1 ? (
-            <span className="absolute top-1.5 right-1.5 inline-flex h-5 items-center rounded-full bg-void/75 px-1.5 font-mono text-[10px] text-paper tabular-nums backdrop-blur-sm">
+            <span className="absolute top-1.5 right-1.5 inline-flex h-5 items-center rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper  backdrop-blur-sm">
               <span aria-hidden>
                 {visual.index + 1}/{count}
               </span>
@@ -137,7 +138,7 @@ function VisualPreview({
                 <span />
               )}
               {rendering > 0 ? (
-                <span className="inline-flex h-5 items-center gap-1 rounded-full bg-void/75 px-1.5 font-mono text-[10px] text-paper backdrop-blur-sm">
+                <span className="inline-flex h-5 items-center gap-1 rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper backdrop-blur-sm">
                   <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
                   {rendering} rendering
                 </span>
@@ -175,10 +176,7 @@ function TextPreview({
         )}
       >
         {size === "full" ? (
-          <span
-            aria-hidden
-            className="font-mono text-[10px] tracking-[0.14em] text-steel uppercase"
-          >
+          <span aria-hidden className="text-xs text-steel font-medium">
             Drafting…
           </span>
         ) : null}
@@ -210,7 +208,7 @@ function TextPreview({
             {text.lines.map((line, index) => (
               <li
                 key={index}
-                className="line-clamp-2 text-[10px] leading-snug"
+                className="line-clamp-2 text-xs leading-snug"
                 style={{ color: colors.text }}
               >
                 {line}
@@ -222,7 +220,7 @@ function TextPreview({
       {size === "compact" ? null : (
         <p
           aria-hidden
-          className="mt-2 flex items-center justify-between gap-2 font-mono text-[9px] tracking-[0.12em] text-steel/80 uppercase"
+          className="mt-2 flex items-center justify-between gap-2 text-xs text-steel font-medium"
         >
           <span>{post.ref}</span>
           <span className="truncate">{text.meta}</span>

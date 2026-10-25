@@ -237,9 +237,9 @@ export function liveUrlOf(item: CalendarItemDto): string | null {
   return item.kind === "job" && item.status === "PUBLISHED" ? item.liveUrl : null;
 }
 
-/** A job's publish state (a published one reads LIVE); a ghost is PLANNED. */
+/** A job's publish state (a published one reads Live); a ghost is Planned. */
 export function eventStatus(item: CalendarItemDto): PublishMarkStatus {
-  return item.kind === "ghost" ? { label: "PLANNED", tone: "planned" } : publishMark(item.status);
+  return item.kind === "ghost" ? { label: "Planned", tone: "planned" } : publishMark(item.status);
 }
 
 export const SLOT_SOURCE_LABEL: Readonly<Record<SlotSource, string>> = {
@@ -296,6 +296,58 @@ export function placeItems(
   return byDay;
 }
 
+/* ── By client (UI revision R20) ─────────────────────────────────────────────────────────────── */
+
+/** One client's share of a day: a chip in the "By client" month. */
+export interface ClientDayChip {
+  clientId: string;
+  clientName: string;
+  /** Every item of that client on the day: jobs and planned posts. */
+  count: number;
+  /** Planned, none of them scheduled yet: drawn dashed like a ghost. */
+  plannedOnly: boolean;
+  /** A reschedule onto this day is still in flight. */
+  moving: boolean;
+}
+
+/** A day's entries folded per client, in the order the client first appears that day. */
+export function clientChips(entries: readonly CalendarEntry[]): ClientDayChip[] {
+  const chips = new Map<string, ClientDayChip>();
+  for (const { item, moving } of entries) {
+    const chip = chips.get(item.clientId);
+    if (chip) {
+      chip.count += 1;
+      chip.plannedOnly &&= item.kind === "ghost";
+      chip.moving ||= moving;
+    } else {
+      chips.set(item.clientId, {
+        clientId: item.clientId,
+        clientName: item.clientName,
+        count: 1,
+        plannedOnly: item.kind === "ghost",
+        moving,
+      });
+    }
+  }
+  return [...chips.values()];
+}
+
+/** The dot that tells clients apart in the month, stable per client id. */
+const CLIENT_TONES = [
+  "bg-enmo",
+  "bg-sky-400",
+  "bg-violet-400",
+  "bg-amber-400",
+  "bg-rose-400",
+  "bg-teal-400",
+] as const;
+
+export function clientTone(clientId: string): (typeof CLIENT_TONES)[number] {
+  let hash = 0;
+  for (let i = 0; i < clientId.length; i++) hash = (hash * 31 + clientId.charCodeAt(i)) >>> 0;
+  return CLIENT_TONES[hash % CLIENT_TONES.length]!;
+}
+
 function pushTo(byDay: Map<string, CalendarEntry[]>, entry: CalendarEntry): void {
   const day = byDay.get(entry.date);
   if (day) day.push(entry);
@@ -337,4 +389,36 @@ export function withJob(response: CalendarResponse, job: PublishJobDto): Calenda
     lastError: job.lastError,
   };
   return { ...response, items: [...others, updated].sort(compareItems) };
+}
+
+/* ── Agenda and Up next (style refresh) ─────────────────────────────────────────────────────── */
+
+/** One day of the phone agenda: a day of the month that has something on it. */
+export interface AgendaDay {
+  day: string;
+  entries: CalendarEntry[];
+}
+
+/** The month's days that have items, in date order (days of the neighbouring months drop out). */
+export function agendaDays(
+  byDay: ReadonlyMap<string, CalendarEntry[]>,
+  month: MonthKey,
+): AgendaDay[] {
+  return [...byDay.entries()]
+    .filter(([day, entries]) => monthOf(day) === month && entries.length > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([day, entries]) => ({ day, entries }));
+}
+
+/** The next scheduled jobs that have not gone out yet, soonest first. */
+export function upNext(
+  items: readonly CalendarItemDto[],
+  nowMs: number,
+  limit: number,
+): CalendarJobItem[] {
+  return items
+    .filter(isReschedulable)
+    .filter((item) => Date.parse(item.scheduledFor) >= nowMs)
+    .sort((a, b) => Date.parse(a.scheduledFor) - Date.parse(b.scheduledFor))
+    .slice(0, limit);
 }

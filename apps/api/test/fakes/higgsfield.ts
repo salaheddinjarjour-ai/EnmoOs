@@ -121,6 +121,11 @@ export interface FakeHiggsfield {
   settleNext(outcome: HiggsfieldOutcome, times?: number): void;
   /** Every request taken, in submit order. */
   requests(): FakeHiggsfieldRequest[];
+  /**
+   * The most requests pending (queued or in progress) at once since the last reset: what
+   * Higgsfield's per-account concurrency limit counts.
+   */
+  maxPending(): number;
   /** The bytes the CDN serves at `url`, if any. */
   file(url: string): Buffer | undefined;
   /** Forgets the calls, requests and files and restores the initial controls. */
@@ -252,7 +257,13 @@ interface FakeState {
   files: Map<string, { bytes: Buffer; type: string }>;
   /** Requests submitted since the last reset, for their ids. */
   submitted: number;
+  /** The most requests pending at once since the last reset (FakeHiggsfield.maxPending). */
+  maxPending: number;
   baseUrl: () => string;
+}
+
+function isPending(request: FakeHiggsfieldRequest): boolean {
+  return request.state === "queued" || request.state === "in_progress";
 }
 
 function authorized(request: FastifyRequest): boolean {
@@ -382,6 +393,9 @@ function registerEndpoints(app: FastifyInstance, state: FakeState): void {
       outcome: state.controls.outcomes.shift() ?? "completed",
       outputs: [],
     });
+    // Requests only settle on a status poll, so the peak is always reached right after a submit.
+    const pending = [...state.requests.values()].filter(isPending).length;
+    state.maxPending = Math.max(state.maxPending, pending);
     return reply.send({ status: "queued", ...links(state, id) });
   });
 }
@@ -396,6 +410,7 @@ export async function startFakeHiggsfield(): Promise<FakeHiggsfield> {
     requests: new Map(),
     files: new Map(),
     submitted: 0,
+    maxPending: 0,
     baseUrl: () => url,
   };
 
@@ -432,12 +447,14 @@ export async function startFakeHiggsfield(): Promise<FakeHiggsfield> {
       for (let i = 0; i < times; i += 1) controls.outcomes.push(outcome);
     },
     requests: () => [...state.requests.values()],
+    maxPending: () => state.maxPending,
     file: (fileUrl) => state.files.get(new URL(fileUrl).pathname)?.bytes,
     reset: () => {
       calls.length = 0;
       state.requests.clear();
       state.files.clear();
       state.submitted = 0;
+      state.maxPending = 0;
       Object.assign(controls, initialControls());
     },
     close: () => app.close(),

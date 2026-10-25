@@ -33,16 +33,16 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
         <h3 className="font-display text-lg font-medium tracking-tight text-paper">
           {brief.title}
         </h3>
-        <span className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
+        <span className="text-xs text-steel font-medium">
           {formatCalendarRange(brief.window.start, brief.window.end)}
         </span>
       </header>
       <p className="text-sm leading-relaxed text-paper/85">{brief.objective}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-mono text-xs text-paper">
+        <span className="tabular-nums text-xs text-paper">
           {brief.postCount} {brief.postCount === 1 ? "post" : "posts"}
         </span>
-        <span className="font-mono text-xs text-steel">{formatPostMix(brief.postMix)}</span>
+        <span className="tabular-nums text-xs text-steel">{formatPostMix(brief.postMix)}</span>
         <PlatformChips platforms={brief.platforms} />
       </div>
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
@@ -70,9 +70,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
       </dl>
       {brief.assumptions.length > 0 ? (
         <div className="rounded-md border border-line bg-paper/[0.02] px-3.5 py-3">
-          <p className="mb-2 font-mono text-[10px] tracking-[0.16em] text-steel uppercase">
-            Assumed, not asked
-          </p>
+          <p className="mb-2 text-xs text-steel font-medium">Assumed, not asked</p>
           <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-paper/80 marker:text-steel">
             {brief.assumptions.map((line) => (
               <li key={line}>{line}</li>
@@ -87,7 +85,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="contents">
-      <dt className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">{term}</dt>
+      <dt className="text-xs text-steel font-medium">{term}</dt>
       <dd className="text-paper/85">{children}</dd>
     </div>
   );

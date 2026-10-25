@@ -16,11 +16,13 @@ import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
 import { useApprovePlan, useRequestPlanChanges, useTaskGraph } from "@/hooks/useTaskGraph";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { deliverables, expectedOutput, PLAN_STATUS_BADGE, postingTimeline } from "./plan-model";
 
 /*
  * The plan, for a human to approve BEFORE any generation spend (DESIGN "Plan approval"): the
- * plain-language summary, every planned post, and the code-computed estimate against what is left
- * of today's token budget. Approving (MANAGER+) creates the posts and starts the Arsenal; anyone
+ * plain-language summary, the checklist (deliverables per platform, the expected output, the
+ * posting timeline and the approval it waits on; UI revision R13), every planned post, and the
+ * code-computed estimate against what is left of today's token budget. Approving (MANAGER+) creates the posts and starts the Arsenal; anyone
  * who can brief may ask for a new version, with their words passed to the Manager verbatim.
  */
 
@@ -67,17 +69,6 @@ export function PlanCard({ graphId, version }: { graphId: string; version: numbe
   return <PlanBody graph={graph.data} />;
 }
 
-const STATUS_BADGE: Record<
-  TaskGraphDto["status"],
-  { label: string; tone: "muted" | "neutral" | "positive" | "warning" }
-> = {
-  PROPOSED: { label: "Awaiting approval", tone: "neutral" },
-  APPROVED: { label: "Approved", tone: "positive" },
-  COMPLETED: { label: "Completed", tone: "positive" },
-  SUPERSEDED: { label: "Superseded", tone: "muted" },
-  REJECTED: { label: "Rejected", tone: "muted" },
-};
-
 function PlanBody({ graph }: { graph: TaskGraphDto }) {
   // Owned here, not by PlanActions: approving unmounts the actions, and the mutation must still
   // hear back (its toast) after they are gone.
@@ -85,7 +76,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
   const requestChanges = useRequestPlanChanges();
   const proposed = graph.status === "PROPOSED";
   const inactive = graph.status === "SUPERSEDED" || graph.status === "REJECTED";
-  const badge = STATUS_BADGE[graph.status];
+  const badge = PLAN_STATUS_BADGE[graph.status];
 
   return (
     <section
@@ -99,16 +90,14 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2.5 font-display text-lg font-medium tracking-tight text-paper">
           The plan
-          <span className="font-mono text-xs text-steel">v{graph.version}</span>
+          <span className="tabular-nums text-xs text-steel">v{graph.version}</span>
         </h3>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </header>
 
       {graph.changeRequest !== null ? (
         <blockquote className="border-l border-paper/20 pl-3 text-sm text-steel">
-          <span className="mb-1 block font-mono text-[10px] tracking-[0.16em] uppercase">
-            You asked
-          </span>
+          <span className="mb-1 block text-xs font-medium">You asked</span>
           <span className="whitespace-pre-wrap text-paper/80">{graph.changeRequest}</span>
         </blockquote>
       ) : null}
@@ -117,8 +106,10 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         {graph.summary}
       </p>
 
+      <PlanChecklist graph={graph} />
+
       <div className="flex flex-col gap-2">
-        <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">
+        <h4 className="text-xs text-steel font-medium">
           {graph.posts.length} planned {graph.posts.length === 1 ? "post" : "posts"}
         </h4>
         <ol
@@ -130,7 +121,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
               key={post.ref}
               className="grid grid-cols-[2.5rem_1fr] items-start gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[2.5rem_6.5rem_1fr_auto]"
             >
-              <span className="font-mono text-xs text-paper">{post.ref}</span>
+              <span className="tabular-nums text-xs text-paper">{post.ref}</span>
               <span className="flex items-center">
                 <PostTypeChip type={post.type} />
               </span>
@@ -139,7 +130,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
               </span>
               <span className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:justify-end">
                 <PlatformChips platforms={post.platforms} compact />
-                <span className="font-mono text-[11px] text-steel tabular-nums">
+                <span className="tabular-nums text-xs text-steel ">
                   {formatCalendarDay(post.targetDate)}
                 </span>
               </span>
@@ -154,12 +145,106 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         <PlanActions graph={graph} approve={approve} requestChanges={requestChanges} />
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
-        <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
+        <p className="text-xs text-steel font-medium">
           Approved by {graph.approvedBy.name}
           {graph.approvedAt ? ` · ${formatDateTime(graph.approvedAt)}` : ""}
         </p>
       ) : null}
     </section>
+  );
+}
+
+function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
+  const delivered = deliverables(graph.posts);
+  const timeline = postingTimeline(graph.posts);
+  const proposed = graph.status === "PROPOSED";
+  const approved = graph.status === "APPROVED" || graph.status === "COMPLETED";
+
+  return (
+    <ol
+      aria-label="Plan checklist"
+      className="flex flex-col gap-3.5 rounded-lg border border-line bg-void/40 px-4 py-3.5"
+    >
+      <CheckItem state="done" title="Deliverables">
+        <ul className="flex flex-col gap-0.5">
+          {delivered.map((item) => (
+            <li key={item.platform}>
+              <span className="text-paper/90">{item.label}</span>: {item.items}
+            </li>
+          ))}
+        </ul>
+      </CheckItem>
+      <CheckItem state="done" title="Expected output">
+        {expectedOutput(graph.posts)}
+      </CheckItem>
+      <CheckItem state="done" title="Posting timeline">
+        {timeline.range ? <p className="tabular-nums">{timeline.range}</p> : null}
+        <ul className="mt-1 flex flex-wrap gap-1.5">
+          {timeline.weeks.map((week) => (
+            <li
+              key={week.monday}
+              className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-xs tabular-nums"
+            >
+              {week.label} · {week.count} {week.count === 1 ? "post" : "posts"}
+            </li>
+          ))}
+        </ul>
+      </CheckItem>
+      <CheckItem
+        state={approved ? "done" : proposed ? "waiting" : "inactive"}
+        title={approved ? "Approved" : proposed ? "Waiting for your approval" : "Not approved"}
+      >
+        {approved
+          ? "Production started when this plan was approved."
+          : proposed
+            ? "Nothing is made until a Manager approves. Approve below, or ask for changes."
+            : graph.status === "REJECTED"
+              ? "This plan was set aside without being approved."
+              : "A newer version replaced this one."}
+      </CheckItem>
+    </ol>
+  );
+}
+
+function CheckItem({
+  state,
+  title,
+  children,
+}: {
+  state: "done" | "waiting" | "inactive";
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[1.25rem_1fr] gap-x-3">
+      <span
+        aria-hidden
+        className={cx(
+          "mt-0.5 flex size-5 items-center justify-center rounded-full border",
+          state === "done" && "border-enmo/50 bg-enmo/15 text-enmo",
+          state === "waiting" && "border-amber-400/60 text-amber-400",
+          state === "inactive" && "border-line text-steel",
+        )}
+      >
+        {state === "done" ? (
+          <svg
+            viewBox="0 0 16 16"
+            className="size-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path d="m3.5 8.5 3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : state === "waiting" ? (
+          <span className="size-1.5 rounded-full bg-current" />
+        ) : null}
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="text-[13px] font-medium text-paper">{title}</span>
+        <span className="text-sm leading-relaxed text-steel">{children}</span>
+      </span>
+    </li>
   );
 }
 
@@ -171,8 +256,8 @@ function EstimatePanel({ graph, live }: { graph: TaskGraphDto; live: boolean }) 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-line bg-void/50 px-4 py-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">Estimate</h4>
-        <p className="font-mono text-xs text-paper tabular-nums">
+        <h4 className="text-xs text-steel font-medium">Estimate</h4>
+        <p className="tabular-nums text-xs text-paper ">
           {estimate.calls} calls · {formatTokens(estimate.inputTokens)} in ·{" "}
           {formatTokens(estimate.outputTokens)} out · {USD.format(estimate.usd)}
         </p>
@@ -241,7 +326,7 @@ function PlanActions({
   function approvePlan() {
     approve.mutate(graph.id, {
       onSuccess: () =>
-        toast.success("Plan approved", "The Arsenal is on it. Progress shows here live."),
+        toast.success("Plan approved", "Work has started. Progress shows here as it happens."),
     });
   }
 

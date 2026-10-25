@@ -1,4 +1,4 @@
-import type { Asset, Client, Prisma, User } from "@enmo/db";
+import { Prisma, type Asset, type Client, type User } from "@enmo/db";
 import { assetStorageKey } from "@enmo/providers";
 import {
   AssetParams,
@@ -66,7 +66,12 @@ export async function createClient(input: CreateTestClientInput = {}): Promise<C
   const { archivedAt = null, ...request } = input;
   const data = CreateClientRequest.parse({ name: `Test Client ${n}`, ...request });
   return testDb().client.create({
-    data: { ...data, slug: data.slug ?? `${slugify(data.name)}-${n}`, archivedAt },
+    data: {
+      ...data,
+      slug: data.slug ?? `${slugify(data.name)}-${n}`,
+      discovery: data.discovery ?? Prisma.DbNull,
+      archivedAt,
+    },
   });
 }
 

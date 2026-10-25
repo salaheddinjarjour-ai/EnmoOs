@@ -1,7 +1,17 @@
 import type { Capability } from "@enmo/shared";
+import { withClient } from "./client-param";
 
 export type NavIconName =
-  "command" | "brief" | "calendar" | "vault" | "approvals" | "clients" | "admin";
+  | "command"
+  | "brief"
+  | "calendar"
+  | "vault"
+  | "approvals"
+  | "clients"
+  | "admin"
+  | "brainstorm"
+  | "results"
+  | "developer";
 
 export type NavSectionId = "workspace" | "library" | "system";
 
@@ -16,6 +26,13 @@ export interface NavItem {
   requires?: Capability;
   /** Also active on these path prefixes (e.g. /admin/* for Admin). */
   matches?: readonly string[];
+  /** Where it lives: the top bar's pills by default; "menu" is the account menu only. */
+  placement?: "menu";
+  /**
+   * The screen works on one client at a time, so the navigation carries the current client to it
+   * (`?client=`, see lib/client-param.ts) instead of opening it on every client.
+   */
+  takesClient?: true;
 }
 
 export interface NavSection {
@@ -43,17 +60,68 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "workspace",
     shortcut: "h",
   },
-  { href: "/brief", label: "The Brief", icon: "brief", section: "workspace", shortcut: "b" },
-  { href: "/calendar", label: "Calendar", icon: "calendar", section: "workspace", shortcut: "l" },
+  {
+    href: "/brief",
+    label: "The Brief",
+    icon: "brief",
+    section: "workspace",
+    shortcut: "b",
+    takesClient: true,
+  },
+  {
+    href: "/calendar",
+    label: "Calendar",
+    icon: "calendar",
+    section: "workspace",
+    shortcut: "l",
+    takesClient: true,
+  },
   {
     href: "/approvals",
     label: "Approvals",
     icon: "approvals",
     section: "workspace",
     shortcut: "a",
+    takesClient: true,
   },
-  { href: "/vault", label: "The Vault", icon: "vault", section: "library", shortcut: "v" },
+  {
+    href: "/lab",
+    label: "ENMO Lab",
+    icon: "vault",
+    section: "workspace",
+    shortcut: "v",
+    matches: ["/vault"],
+    takesClient: true,
+  },
+  // Phase 2 (docs/PHASE_2_PLAN.md)
+  {
+    href: "/brainstorm",
+    label: "Brainstorm",
+    icon: "brainstorm",
+    section: "workspace",
+    shortcut: "n",
+    takesClient: true,
+  },
+  {
+    href: "/results",
+    label: "Results",
+    icon: "results",
+    section: "workspace",
+    shortcut: "r",
+    takesClient: true,
+  },
   { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
+  // Everything about the system from an IT and development point of view: its status, the outside
+  // services' keys and accounts (Phase 2, unit J), usage and the changelog.
+  {
+    href: "/developer",
+    label: "Developer",
+    icon: "developer",
+    section: "system",
+    shortcut: "d",
+    requires: "integrations.read",
+    matches: ["/integrations"],
+  },
   {
     href: "/admin/users",
     label: "Admin",
@@ -62,8 +130,17 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "u",
     requires: "users.manage",
     matches: ["/admin"],
+    placement: "menu",
   },
 ];
+
+/** Where an item opens from the current client: its screen on that client, or the bare screen. */
+export function navHref(
+  item: Pick<NavItem, "href" | "takesClient">,
+  clientId: string | null | undefined,
+): string {
+  return item.takesClient ? withClient(item.href, clientId) : item.href;
+}
 
 export function isNavItemActive(item: NavItem, pathname: string): boolean {
   return [item.href, ...(item.matches ?? [])].some(
@@ -71,7 +148,7 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
   );
 }
 
-/** The screen the pathname belongs to, if it is one of the sidebar's. */
+/** The screen the pathname belongs to, if it is one of the primary navigation's. */
 export function activeNavItem(pathname: string): NavItem | undefined {
   return NAV_ITEMS.find((item) => isNavItemActive(item, pathname));
 }
@@ -97,11 +174,10 @@ export function navSections(capabilities: readonly Capability[] | undefined): Na
 
 /*
  * Keyboard navigation: press G, then a screen's letter within NAV_CHORD_TIMEOUT_MS ("G then A"
- * opens Approvals); "[" folds the sidebar to its icon rail and back. Never while typing.
+ * opens Approvals). Never while typing.
  */
 export const NAV_CHORD_LEADER = "g";
 export const NAV_CHORD_TIMEOUT_MS = 1500;
-export const RAIL_TOGGLE_KEY = "[";
 
 /** The item a chord's second key opens, among the items the session can see. */
 export function navItemForShortcut(key: string, items: readonly NavItem[]): NavItem | undefined {

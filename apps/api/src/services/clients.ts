@@ -3,9 +3,11 @@ import {
   ApprovalChain,
   AUDIT_ACTIONS,
   chainShortfalls,
+  ClientDiscovery,
   CLIENT_SLUG_MAX_LENGTH,
   describeShortfall,
   type ClientDto,
+  type UpdateClientResponse,
   slugify,
   VisualStyleTokens,
   type ClientListItem,
@@ -16,11 +18,16 @@ import {
   type UpdateClientRequest,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
-import { conflict, notFound, unprocessable } from "../lib/errors";
+import { badRequest, conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
+import { lockReopenableRounds } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
-import { cancelScheduledWhere } from "../orchestrator/publishing";
+import { lockPost } from "../orchestrator/locks";
+import { jsonOrDbNull } from "../orchestrator/messages";
+import { cancelScheduledWhere, NOT_YET_OUT } from "../orchestrator/publishing";
+import { holdForClientIn } from "../publishing/client-hold";
 import { recordAudit } from "./audit";
+import { clientGateOf } from "./client-gate";
 
 /*
  * Clients (DESIGN §B "Clients", §E routes). Request bodies arrive already validated by the shared
@@ -75,10 +82,21 @@ export function toClientDto(row: Client): ClientDto {
     bannedWords: row.bannedWords,
     approvalChain: parseStored(ApprovalChain, row.approvalChain, `Client ${row.id}.approvalChain`),
     enabledPlatforms: row.enabledPlatforms,
+    discovery: storedDiscovery(row),
+    website: row.website,
+    logoUrl: row.logoUrl,
+    requireClientApproval: row.requireClientApproval,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** The client's discovery answers, or null before any were imported. */
+export function storedDiscovery(row: Pick<Client, "id" | "discovery">): ClientDiscovery | null {
+  return row.discovery === null
+    ? null
+    : parseStored(ClientDiscovery, row.discovery, `Client ${row.id}.discovery`);
 }
 
 // ── Pure helpers ────────────────────────────────────────────────────────────
@@ -145,7 +163,7 @@ export async function createClient(
   actor: Actor,
 ): Promise<ClientDto> {
   await assertChainCompletable(db, input.approvalChain);
-  const { slug: requestedSlug, bannedWords, ...fields } = input;
+  const { slug: requestedSlug, bannedWords, discovery, ...fields } = input;
 
   // A concurrent create can take the slug between the lookup and the insert; look again.
   for (let attempt = 1; ; attempt++) {
@@ -153,7 +171,12 @@ export async function createClient(
     try {
       return await db.$transaction(async (tx) => {
         const row = await tx.client.create({
-          data: { ...fields, slug, bannedWords: normalizeBannedWords(bannedWords) },
+          data: {
+            ...fields,
+            slug,
+            bannedWords: normalizeBannedWords(bannedWords),
+            discovery: jsonOrDbNull(discovery),
+          },
         });
         await auditChange(tx, actor, AUDIT_ACTIONS.clientCreate, clientEntity(row.id), {
           name: row.name,
@@ -169,33 +192,122 @@ export async function createClient(
   }
 }
 
+/**
+ * A logo address this client may keep: a file in its own `assets` folder of our Storage (what the
+ * brand kit's copy makes). Anything else would hotlink a third-party host on the team's screens and
+ * on the client's public pages, or point at another client's or a private file.
+ */
+export function isOwnLogoUrl(
+  storage: Pick<Deps["storage"], "publicUrl">,
+  clientId: string,
+  url: string,
+) {
+  const sample = storage.publicUrl(`clients/${clientId}/assets/x`);
+  const folder = sample.slice(0, sample.length - 1);
+  return url.startsWith(folder) && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(url.slice(folder.length));
+}
+
 /** PATCH semantics: only the fields present change; `visualStyle` replaces the stored tokens. */
+/**
+ * Switching the client's own approval on holds what is already scheduled: every post of the client
+ * with a job still waiting for its slot whose newest client answer doesn't approve what it shows
+ * is taken off the schedule (publishing/client-hold.ts) and waits for the client. Returns how many.
+ *
+ * One small transaction per post, run after the switch itself has committed: a client with a month
+ * of scheduled posts would otherwise hold them all in one transaction long enough to hit Prisma's
+ * timeout, and then the requirement could not be switched on at all. A post that fails is logged
+ * and left as it is; it does not undo the switch or the posts already held, and the claim-time
+ * guard (publish-service `claim`) still stops it when its slot comes.
+ */
+async function holdScheduledPosts(
+  deps: Pick<Deps, "prisma" | "realtime" | "clock" | "logger">,
+  clientId: string,
+): Promise<number> {
+  const posts = await deps.prisma.post.findMany({
+    where: { clientId, variants: { some: { publishJob: NOT_YET_OUT } } },
+    select: { id: true },
+    // A stable order, so two of these can't deadlock.
+    orderBy: { id: "asc" },
+  });
+  let held = 0;
+  for (const { id } of posts) {
+    const events = new EventBatch();
+    try {
+      const wasHeld = await deps.prisma.$transaction(async (tx) => {
+        await lockReopenableRounds(tx, id);
+        await lockPost(tx, id);
+        const waiting = await tx.publishJob.count({
+          where: { variant: { postId: id }, ...NOT_YET_OUT },
+        });
+        if (waiting === 0 || !(await clientGateOf(tx, id)).owed) return false;
+        await holdForClientIn(tx, events, id, deps.clock.now(), "switch");
+        return true;
+      });
+      if (wasHeld) held += 1;
+    } catch (error) {
+      deps.logger.error(
+        { err: error, postId: id, clientId },
+        "could not hold a scheduled post for the client's approval; the publish guard still stops it",
+      );
+      continue;
+    }
+    await events.publish(deps).catch((error: unknown) => {
+      deps.logger.warn({ err: error, postId: id, clientId }, "could not announce a held post");
+    });
+  }
+  return held;
+}
+
+/**
+ * PATCH /clients/:id. Turning requireClientApproval on also holds the posts already scheduled that
+ * the client hasn't approved; `heldPosts` in the response and the audit row says how many. The
+ * change and its audit row commit first, the holds follow one post at a time, and the audit row
+ * is then completed with the count.
+ */
 export async function updateClient(
-  db: DbClient,
+  deps: Pick<Deps, "prisma" | "realtime" | "clock" | "logger" | "storage">,
   id: string,
   patch: UpdateClientRequest,
   actor: Actor,
-): Promise<ClientDto> {
-  const { bannedWords, ...fields } = patch;
+): Promise<UpdateClientResponse> {
+  if (typeof patch.logoUrl === "string" && !isOwnLogoUrl(deps.storage, id, patch.logoUrl)) {
+    throw badRequest(
+      "A logo can't be set from an address. Use the brand kit's logo: it copies the picture into our storage.",
+      { field: "logoUrl" },
+    );
+  }
+  const { bannedWords, discovery, ...fields } = patch;
   const data: Prisma.ClientUpdateInput = {
     ...fields,
     ...(bannedWords && { bannedWords: normalizeBannedWords(bannedWords) }),
+    ...(discovery !== undefined && { discovery: jsonOrDbNull(discovery) }),
   };
+  const changed = Object.entries(patch)
+    .filter(([, value]) => value !== undefined)
+    .map(([field]) => field);
+  let saved: { client: ClientDto; auditId: string };
   try {
-    return await db.$transaction(async (tx) => {
+    saved = await deps.prisma.$transaction(async (tx) => {
       await requireEditableClient(tx, id);
       const row = await updateUnarchived(tx, id, data);
-      await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(id), {
-        fields: Object.entries(patch)
-          .filter(([, value]) => value !== undefined)
-          .map(([field]) => field),
+      const audit = await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(id), {
+        fields: changed,
       });
-      return toClientDto(row);
+      return { client: toClientDto(row), auditId: audit.id };
     });
   } catch (error) {
     if (patch.slug !== undefined && isPrismaError(error, "P2002")) throw slugTaken(patch.slug);
     throw error;
   }
+  if (patch.requireClientApproval !== true) return saved.client;
+
+  const heldPosts = await holdScheduledPosts(deps, id);
+  await deps.prisma.auditLog
+    .update({ where: { id: saved.auditId }, data: { data: { fields: changed, heldPosts } } })
+    .catch((error: unknown) => {
+      deps.logger.error({ err: error, clientId: id }, "could not add the held count to the audit");
+    });
+  return { ...saved.client, heldPosts };
 }
 
 export async function replaceApprovalChain(

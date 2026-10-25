@@ -163,7 +163,7 @@ export function ConnectedAccounts({
           </EditorSection>
         </>
       ) : (
-        <p className="border-t border-line pt-5 font-mono text-[11px] uppercase tracking-[0.16em] text-steel">
+        <p className="border-t border-line pt-5 text-xs text-steel font-medium">
           {readOnlyReason ?? "Only admins connect and disconnect accounts"}
         </p>
       )}
@@ -240,7 +240,7 @@ function ScopeNote({ account }: { account: SocialAccountDto }) {
   if (check.kind === "ok") return null;
   if (check.kind === "unknown") {
     return (
-      <p className="w-full font-mono text-[11px] text-steel">
+      <p className="w-full tabular-nums text-xs text-steel">
         Permissions unknown: none were recorded with this token.
       </p>
     );
@@ -249,7 +249,7 @@ function ScopeNote({ account }: { account: SocialAccountDto }) {
     return (
       <p className="w-full text-xs text-amber-200">
         Publishes, but its posts&apos; metrics can&apos;t be read, so they are never scored: missing{" "}
-        <span className="font-mono text-[11px]">{check.scopes.join(", ")}</span>. Connect it again
+        <span className="tabular-nums text-xs">{check.scopes.join(", ")}</span>. Connect it again
         and grant {check.scopes.length === 1 ? "it" : "them"}.
       </p>
     );
@@ -257,7 +257,7 @@ function ScopeNote({ account }: { account: SocialAccountDto }) {
   return (
     <p className="w-full text-xs text-amber-200">
       Can&apos;t publish yet: missing{" "}
-      <span className="font-mono text-[11px]">{check.scopes.join(", ")}</span>. Connect it again and
+      <span className="tabular-nums text-xs">{check.scopes.join(", ")}</span>. Connect it again and
       grant them.
     </p>
   );
@@ -295,7 +295,7 @@ function AccountRow({
       />
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-sm text-paper">{name}</span>
-        <span className="truncate font-mono text-[11px] text-steel">
+        <span className="truncate tabular-nums text-xs text-steel">
           {names.secondary}
           {source ? ` · ${source}` : ""}
         </span>
@@ -319,7 +319,7 @@ function AccountRow({
           SELF_ONLY
         </Badge>
       ) : null}
-      <dl className="flex flex-col font-mono text-[11px] text-steel sm:ml-auto sm:items-end">
+      <dl className="flex flex-col tabular-nums text-xs text-steel sm:ml-auto sm:items-end">
         {tiktok ? (
           <TikTokTokenLines account={account} />
         ) : (

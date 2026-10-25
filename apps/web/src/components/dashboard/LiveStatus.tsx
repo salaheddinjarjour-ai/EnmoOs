@@ -20,7 +20,7 @@ export function LiveStatus() {
           ? "Live updates dropped; reconnecting. What you see may be a little behind."
           : undefined
       }
-      className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-steel uppercase"
+      className="inline-flex items-center gap-1.5 text-xs text-steel font-medium"
     >
       <span
         aria-hidden

@@ -109,7 +109,7 @@ export function ChipInput({
 
   const counter =
     max !== undefined ? (
-      <span className="font-mono text-[11px] text-steel/70 tabular-nums">
+      <span className="tabular-nums text-xs text-steel ">
         {value.length} / {max}
       </span>
     ) : null;
@@ -183,7 +183,7 @@ export function ChipInput({
           enterKeyHint="enter"
           autoComplete="off"
           className={cx(
-            "h-7 flex-1 bg-transparent px-1.5 text-sm text-paper placeholder:text-steel/50 focus:outline-none disabled:cursor-not-allowed",
+            "h-7 flex-1 bg-transparent px-1.5 text-sm text-paper placeholder:text-steel focus:outline-none disabled:cursor-not-allowed",
             disabled && value.length > 0 ? "sr-only" : "min-w-36",
           )}
         />

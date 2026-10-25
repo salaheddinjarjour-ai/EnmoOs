@@ -29,10 +29,10 @@ import { primaryNav, signIn, toast } from "./helpers";
  *     and swipe; the TikTok video plays live in Remotion's Player with its scenes' overlays.
  *   - The top bar names the visual provider, the video assembler and TikTok's audit, and folds
  *     them into one badge on a narrow screen.
- *   - The Vault's Variants chip shows the frames, grouped under the master each was cut from.
+ *   - ENMO Lab's Platform frames shelf shows the frames, grouped under the master each was cut from.
  *   - Approved, the posts publish themselves (the ENMO_E2E tick hook runs tick.publish at the last
  *     slot), and each platform's tab links its live post: the carousel has three LIVE links, one
- *     per platform, each with its DRY RUN tag.
+ *     per platform, each with its "Dry run" tag.
  *   - Connect TikTok (admin): what the server lacks, the callback's result, and a TikTok account
  *     showing SELF_ONLY and its tokens.
  *
@@ -177,7 +177,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await dialog.getByLabel("Name").fill(CLIENT);
   await dialog.getByLabel("Brand voice").fill("Warm, golden and unhurried, like the first bake.");
   await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
 
@@ -364,7 +364,7 @@ test("the variant tabs preview each platform at its native ratio, and the carous
   }
 });
 
-test("the top bar names the visual provider, the video assembler and TikTok's audit, folded into one badge when narrow", async ({
+test("Developer's Status tab: the System card names the visual provider, the video assembler and TikTok's audit", async ({
   browser,
 }) => {
   const { context, page } = await openAs(browser);
@@ -375,38 +375,34 @@ test("the top bar names the visual provider, the video assembler and TikTok's au
       videoAssembly: "noop",
       tiktok: { audited: false },
     });
-    await page.goto("/command");
-    const simulated = page.getByRole("list", { name: "Simulated modes" });
-    await expect(simulated).toBeVisible();
-    for (const label of ["Mock LLM", "Mock visuals", "Dry-run"]) {
-      await expect(simulated.getByText(label, { exact: true })).toBeVisible();
+    await page.goto("/developer?tab=status");
+    const system = page.getByRole("region", { name: "System" });
+    await expect(system).toBeVisible();
+    for (const label of [
+      "Test agents",
+      "Placeholder images",
+      "Dry run",
+      "First clip only",
+      "TikTok private",
+    ]) {
+      await expect(system.getByText(label, { exact: true })).toBeVisible();
     }
-    const limits = page.getByRole("list", { name: "Capabilities" });
-    await expect(limits.getByText("First clip only", { exact: true })).toBeVisible();
-    await expect(limits.getByText("TikTok SELF_ONLY", { exact: true })).toBeVisible();
+    await expect(system).toContainText("Test mode");
 
-    // Less room: the first three chips stay, the rest fold into "+2".
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await expect(limits.getByText("First clip only", { exact: true })).toBeHidden();
-    await expect(page.getByText("More modes: First clip only, TikTok SELF_ONLY")).toBeAttached();
-    await expect(page.getByText("+2", { exact: true })).toBeVisible();
+    // The top bar no longer carries the modes: it holds the primary navigation.
+    const banner = page.getByRole("banner");
+    await expect(banner.getByText("Dry run", { exact: true })).toHaveCount(0);
+    await expect(banner.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
-    // A phone: one badge, which still names every mode.
+    // A phone still sees every mode on the card.
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(simulated).toBeHidden();
-    await expect(limits).toBeHidden();
-    await expect(page.getByText("Simulated", { exact: true })).toBeVisible();
-    await expect(
-      page.getByText(
-        "Simulated modes: Mock LLM, Mock visuals, Dry-run, First clip only, TikTok SELF_ONLY",
-      ),
-    ).toBeAttached();
+    await expect(system.getByText("TikTok private", { exact: true })).toBeVisible();
   } finally {
     await context.close();
   }
 });
 
-test("the Vault's Variants chip shows the platform frames, grouped under the master each was cut from", async ({
+test("ENMO Lab's Platform frames shelf shows the frames, grouped under the master each was cut from", async ({
   browser,
 }) => {
   const { context, page } = await openAs(browser);
@@ -421,13 +417,15 @@ test("the Vault's Variants chip shows the platform frames, grouped under the mas
       total.map((frame) => frame.assetId).sort(),
     );
 
-    await page.goto(`/vault?campaignId=${encodeURIComponent(shared.campaignId!)}`);
+    await page.goto(`/lab?campaignId=${encodeURIComponent(shared.campaignId!)}`);
     const takes = page.getByRole("list", { name: "Takes" });
     await expect(takes.getByRole("article").first()).toBeVisible();
-    const chip = page.getByRole("button", { name: "Variants" });
-    await expect(chip).toHaveAttribute("aria-pressed", "false");
-    await chip.click();
-    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    const shelf = page.getByRole("tablist", { name: "Shelves" }).getByRole("tab", {
+      name: "Platform frames",
+    });
+    await expect(shelf).toHaveAttribute("aria-selected", "false");
+    await shelf.click();
+    await expect(shelf).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(/[?&]role=VARIANT_FRAME(&|$)/);
     await expect(takes).toBeHidden();
     await expect(page.getByText(`${total.length} frames · current frames`)).toBeVisible();
@@ -518,7 +516,7 @@ test("approved, the posts publish in dry run to all three platforms and each tab
       .toEqual(["LIVE", "LIVE"]);
 
     // The carousel has three live URLs, one per platform, each on that platform's tab with the
-    // DRY RUN tag; the TikTok has its own.
+    // "Dry run" tag; the TikTok has its own.
     const posts = await campaignPosts(page);
     const { carousel } = await postsByType(page);
     const urls = carousel.publishing.map((entry) => entry.liveUrl);
@@ -539,8 +537,8 @@ test("approved, the posts publish in dry run to all three platforms and each tab
         const state = panel.getByRole("region", {
           name: `${PLATFORM_LABEL[entry.platform]} publishing`,
         });
-        await expect(state).toContainText("LIVE");
-        await expect(state).toContainText("DRY RUN");
+        await expect(state).toContainText("Live");
+        await expect(state).toContainText("Dry run");
         const link = state.getByRole("link", { name: "View live post" });
         await expect(link).toHaveAttribute("href", entry.liveUrl!);
         await expect(link).toHaveAttribute("target", "_blank");

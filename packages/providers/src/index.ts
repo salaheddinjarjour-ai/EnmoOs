@@ -25,3 +25,6 @@ export * from "./oauth/index";
 
 export * from "./metrics/types";
 export * from "./metrics/index";
+
+export * from "./transcription/types";
+export * from "./transcription/index";

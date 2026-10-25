@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useUpdateUser, useUsers } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
-import { ROW_CLASS, TableSection, Td, Th } from "./Table";
+import { ROW_CLASS, TABLE_CLASS, TBODY_CLASS, TableSection, Td, Th, THEAD_CLASS } from "./Table";
 
 const ROLE_OPTIONS = Role.options.map((role) => ({ value: role, label: ROLE_LABEL[role] }));
 
@@ -34,9 +34,9 @@ export function UsersTable() {
           </Button>
         </div>
       ) : (
-        <table className="w-full min-w-[46rem] text-sm">
+        <table className={TABLE_CLASS}>
           <caption className="sr-only">Team members</caption>
-          <thead>
+          <thead className={THEAD_CLASS}>
             <tr>
               <Th>Member</Th>
               <Th className="w-44">Role</Th>
@@ -47,7 +47,7 @@ export function UsersTable() {
               </Th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className={TBODY_CLASS}>
             {users.data
               ? users.data.map((user) => (
                   <UserRow key={user.id} user={user} isSelf={user.id === me.id} />
@@ -110,10 +110,10 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
             {user.name}
             {isSelf ? <Badge tone="muted">You</Badge> : null}
           </span>
-          <span className="font-mono text-[11px] text-steel">{user.email}</span>
+          <span className="tabular-nums text-xs text-steel">{user.email}</span>
         </div>
       </Td>
-      <Td>
+      <Td label="Role">
         <Select
           label={`Role for ${user.name}`}
           labelHidden
@@ -125,7 +125,7 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
           title={isSelf ? "You can't change your own role" : undefined}
         />
       </Td>
-      <Td>
+      <Td label="Status">
         {user.isActive ? (
           <Badge tone="neutral" dot>
             Active
@@ -134,10 +134,10 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
           <Badge tone="muted">Deactivated</Badge>
         )}
       </Td>
-      <Td className="font-mono text-[11px] text-steel">
+      <Td label="Last sign-in" className="tabular-nums text-xs text-steel">
         {user.lastLoginAt ? <RelativeTime iso={user.lastLoginAt} /> : "Never"}
       </Td>
-      <Td className="text-right">
+      <Td className="text-right max-sm:justify-end">
         {isSelf ? null : user.isActive ? (
           <Button
             size="sm"

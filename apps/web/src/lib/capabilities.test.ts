@@ -9,7 +9,7 @@ function capabilities(overrides: Partial<CapabilitiesResponse> = {}): Capabiliti
     videoAssembly: "noop",
     publish: { mode: "dry-run" },
     tiktok: { configured: false, audited: false },
-    storage: { driver: "local" },
+    storage: { driver: "local", footagePrivate: true },
     pipelineActions: ["write", "direct", "adapt", "qa"],
     integrations: { anthropic: false, meta: false, tiktok: false, higgsfield: false, r2: false },
     dailyTokenCap: 2_000_000,
@@ -28,11 +28,11 @@ const LIVE = capabilities({
 describe("modeChips", () => {
   it("puts the simulated modes first, then what falls short", () => {
     expect(modeChips(capabilities()).map((chip) => [chip.kind, chip.label])).toEqual([
-      ["simulated", "Mock LLM"],
-      ["simulated", "Mock visuals"],
-      ["simulated", "Dry-run"],
+      ["simulated", "Test agents"],
+      ["simulated", "Placeholder images"],
+      ["simulated", "Dry run"],
       ["limited", "First clip only"],
-      ["limited", "TikTok SELF_ONLY"],
+      ["limited", "TikTok private"],
     ]);
   });
 

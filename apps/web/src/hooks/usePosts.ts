@@ -11,6 +11,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { useToast } from "@/components/ui/Toast";
 import { api, apiPath } from "../lib/api";
 import { queryKeys } from "./query-keys";
 
@@ -67,16 +68,37 @@ export function storePost(queryClient: QueryClient, post: PostDto): void {
   );
 }
 
+/** What the toast says once an edit is saved, given the round the post had before it. */
+export function copySavedNotice(
+  post: Pick<PostDto, "ref" | "currentApproval">,
+  previousRound: number | null,
+): { title: string; detail: string } {
+  const round = post.currentApproval?.round ?? null;
+  const reopened = round !== null && round !== previousRound;
+  return {
+    title: `${post.ref} copy saved`,
+    detail: reopened
+      ? `Approval round ${round} is open for it; the earlier round is closed.`
+      : "The edit is on the post.",
+  };
+}
+
 /**
  * PATCH /posts/:id/copy. A 422 carries BannedWordsErrorDetails; an edit of a post in (or past)
- * approval opens a new round, so approvals refresh too.
+ * approval opens a new round, so approvals refresh too. The "saved" toast is raised here, not by
+ * the editor: an editor opened from an approval tile can be unmounted by the very refresh its
+ * save causes (the round it was keyed by is gone), and a toast tied to it would go with it.
+ * `previousRound` is the round the post had when the editor opened.
  */
-export function useUpdatePostCopy(postId: string) {
+export function useUpdatePostCopy(postId: string, previousRound: number | null = null) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   return useMutation({
     mutationFn: (body: UpdatePostCopyRequest) =>
       api(apiPath("posts", postId, "copy"), { method: "PATCH", body, schema: PostDto }),
     onSuccess: (post) => {
+      const notice = copySavedNotice(post, previousRound);
+      toast.success(notice.title, notice.detail);
       storePost(queryClient, post);
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.posts.lists() }),

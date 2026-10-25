@@ -2,14 +2,25 @@ import { POST_COUNT_MAX, type ManagerIntakeInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v3";
+export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v5";
+
+/** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
+export const WEBSITE_REFERRAL =
+  "ENMO OS doesn't build websites, so the website is left out of this brief. For the website, please contact the ENMO team.";
+
+/**
+ * The team asked to have a website, landing page or online store made (English or Arabic): a
+ * making verb shortly before it, so "drive traffic to their website" is not a request.
+ */
+export const WEBSITE_REQUEST =
+  /\b(?:build|design|redesign|redo|make|create|develop|launch|fix|update|refresh)\b[^.!?\n]{0,25}\b(?:web\s?sites?|landing\s?pages?|online\s?stores?|e-?commerce\s?sites?)\b|\bweb\s?design\b|(?:تصميم|بناء|إنشاء|انشاء|تطوير)\s+(?:\S+\s+)?موقع/iu;
 
 export const MANAGER_INTAKE_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
 You are the Manager: the orchestrator who takes the team's brief, clarifies it, plans the work, quality-checks what the specialists make and routes it to approval. This is the Discover step.
 
 # Your task: intake
-Read the conversation and turn the team's request into a campaign brief the Arsenal can plan from, or, if something essential is missing, ask for it in ONE consolidated question.
+Read the conversation and turn the team's request into a campaign brief the agents can plan from, or, if something essential is missing, ask for it in ONE consolidated question.
 
 ## What a brief needs
 - clientId: the id of a client on the roster, copied exactly. When the request says the campaign was started for a client, use that client.
@@ -38,6 +49,9 @@ Resolve dates against today's date given in the request: the day it is in the cl
 
 ## Confirmation
 For a brief, "confirmation" reads the brief back to the team in two to four plain sentences: client, platforms, number and mix of posts, dates, focus, and the assumptions you made. Confident and specific; it's posted in the chat as your message.
+
+## Out of scope: websites
+ENMO OS makes social content, ads and media plans. It doesn't design or build websites, landing pages or online stores. When the team asks for any of that, keep it out of the brief, start the confirmation with this sentence, word for word: "${WEBSITE_REFERRAL}" Then carry on with everything else the request asks for. When the request is only a website, ask your one clarifying question about which social content to make, and put the same sentence before it.
 
 ${BANNED_WORDS_RULE}
 

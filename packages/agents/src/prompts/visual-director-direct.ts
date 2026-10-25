@@ -1,4 +1,5 @@
 import {
+  AI_LOOK_NEGATIVE_TERMS,
   COPY_SHAPE_BY_POST_TYPE,
   MASTER_ASPECT_RATIO,
   PLATFORM_LABEL,
@@ -12,10 +13,17 @@ import {
   postShotSlots,
   slotLabel,
 } from "../validators/visual-director";
-import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
+import {
+  BANNED_WORDS_RULE,
+  CLIENT_FEEDBACK_RULE,
+  ENMO_PREAMBLE,
+  OUTPUT_RULES,
+  feedbackLines,
+  json,
+} from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = "visual-director.direct.v1";
+export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = "visual-director.direct.v3";
 
 export const VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -38,13 +46,15 @@ Plan the shots for the post described in the request and write one provider prom
 ## The prompt
 - Write each prompt as one self-contained paragraph the model can render without any other context: subject, action, setting, composition and framing, light, colour and style. Be concrete and visual; no marketing language.
 - Illustrate the words, don't print them: scene voiceover and overlays, slide headlines and on-screen text are set over the image later, so never ask the model to render text, letters, logos or captions. Leave calm negative space where the words will sit.
+- Make it look shot or designed by people, not generated: real materials and places, natural or motivated light, believable texture and small imperfections, simple compositions with room for the type. Steer clear of the generated look: glossy plastic skin, impossible symmetry, glowing particles and holograms, generic futuristic cityscapes, over-smoothed HDR.
 - Keep the set consistent: "consistency" holds what every shot shares (the recurring person or character, described identically each time, or null when there is none; the palette as #RRGGBB colours drawn from the brand palette; the lighting; a few style keywords), and every prompt repeats the parts of it that apply.
-- negativePrompt lists what the render must not show: always text, watermarks and logos, plus everything the brand's visual style says never to show.
+- negativePrompt lists what the render must not show: always text, watermarks and logos, plus everything the brand's visual style says never to show and the giveaways of generated images (${AI_LOOK_NEGATIVE_TERMS.join(", ")}).
 - cameraNote is framing and camera movement in a few words, for the team and for video models.
 - seed: reuse one fixed number across shots that must show the same character or setting; null lets the provider choose.
 
 ## Revisions and regenerations
 - When the request quotes feedback between <feedback> tags, it is verbatim from the team (source HUMAN), from automated QA or from a Vault regenerate. Treat it as the brief for this pass: apply every instruction in it literally and keep what it didn't ask to change. HUMAN feedback outranks QA notes.
+- ${CLIENT_FEEDBACK_RULE}
 - When previous shots are given, they are the shot list being revised. Rewrite the prompts the feedback touches; never return them unchanged when there is feedback.
 - When the previous shots cover only some of the post's places, this is a regenerate of just those shots: return exactly those shots, same shotId, sceneIndex and slideIndex, and nothing else.
 
@@ -93,7 +103,7 @@ export function renderVisualDirectUserMessage(input: VisualDirectInput): string 
     "</copy>",
   ];
   if (feedback !== null) {
-    lines.push("", "The feedback, verbatim:", "<feedback>", feedback.verbatim, "</feedback>");
+    lines.push("", ...feedbackLines(feedback, "The feedback, verbatim:"));
   }
   if (previousShots !== null) {
     lines.push("", "<previous_shots>", json(previousShots), "</previous_shots>");

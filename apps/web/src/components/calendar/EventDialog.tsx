@@ -106,8 +106,10 @@ export function EventDialog({
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-baseline gap-3">
-      <dt className="font-mono text-[10px] tracking-[0.14em] text-steel uppercase">{label}</dt>
+    // On a phone the label sits above its value: beside the preview a label column leaves the value
+    // too narrow for a status pill.
+    <div className="grid gap-1 sm:grid-cols-[5.5rem_1fr] sm:items-baseline sm:gap-3">
+      <dt className="text-xs text-steel font-medium">{label}</dt>
       <dd className="min-w-0 text-sm text-paper/90">{children}</dd>
     </div>
   );
@@ -232,7 +234,7 @@ function JobDetails({
           <span className="flex flex-col">
             <span>
               {formatDayTimeIn(item.scheduledFor, item.timezone)}{" "}
-              <span className="font-mono text-[11px] text-steel">{item.timezone}</span>
+              <span className="tabular-nums text-xs text-steel">{item.timezone}</span>
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">

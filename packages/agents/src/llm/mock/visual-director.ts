@@ -44,23 +44,25 @@ const CAMERA_NOTES = [
   "Overhead, static",
   "Slow lateral dolly, medium shot",
 ];
-const DEFAULT_KEYWORDS = ["cinematic", "intimate", "considered"];
+const DEFAULT_KEYWORDS = ["natural", "uncluttered", "considered"];
 const DEFAULT_LIGHTING = "Warm, low directional light with soft falloff";
 
-/** The words a shot illustrates (never printed on the image). */
+/**
+ * What a shot shows. The copy's own words never go into the prompt: quoted lines make image models
+ * letter them into the picture (garbled), and the Adapter sets the words over the image anyway.
+ */
 function slotWords(input: VisualDirectInput, slot: ShotSlot): string {
   const { copy } = input;
   if (slot.sceneIndex !== null) {
     const scene = copy.script?.scenes.find((candidate) => candidate.index === slot.sceneIndex);
-    if (scene) return `${scene.visualNote} It carries the line "${scene.voiceover}".`;
+    if (scene) return scene.visualNote;
   }
   if (slot.slideIndex !== null) {
-    const slide = copy.slides?.find((candidate) => candidate.index === slot.slideIndex);
-    if (slide) return `An image for the carousel slide "${slide.headline}": ${slide.body}`;
+    return slot.slideIndex === 0
+      ? "Carousel slide 1, the cover: one clear subject that stops the scroll."
+      : `Carousel slide ${slot.slideIndex + 1}, continuing the same subject and setting.`;
   }
-  return copy.onScreenText
-    ? `A hero image for the words "${copy.onScreenText}".`
-    : "A hero image of the product in its best moment.";
+  return "A hero image of the product or service in its best moment.";
 }
 
 function consistencyOf(input: VisualDirectInput): VisualConsistency {

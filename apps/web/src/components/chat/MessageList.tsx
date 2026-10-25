@@ -38,10 +38,7 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
         if (message.role === "USER") return <UserMessage key={message.id} message={message} />;
         if (message.role === "SYSTEM") {
           return (
-            <li
-              key={message.id}
-              className="text-center font-mono text-[11px] tracking-[0.14em] text-steel uppercase"
-            >
+            <li key={message.id} className="text-center text-xs text-steel font-medium">
               {message.content}
             </li>
           );
@@ -147,7 +144,7 @@ function UserMessage({ message }: { message: ChatMessageDto }) {
         <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">
           {message.content}
         </p>
-        <p className="text-right font-mono text-[10px] tracking-[0.14em] text-steel uppercase">
+        <p className="text-right text-xs text-steel font-medium">
           {message.author?.name ?? "You"} ·{" "}
           <time
             dateTime={message.createdAt}

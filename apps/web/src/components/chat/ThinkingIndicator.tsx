@@ -40,10 +40,10 @@ export function ThinkingIndicator({
     <>
       <AgentAvatar agent="MANAGER" size="sm" active className="mt-0.5" />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <p className="font-mono text-[11px] tracking-[0.14em] text-steel uppercase">
+        <p className="text-xs text-steel font-medium">
           {label}
           {activity ? (
-            <span className="ml-3 tracking-[0.08em] text-paper/60 normal-case transition-colors duration-200 group-hover:text-paper">
+            <span className="ml-3 text-paper/75 normal-case transition-colors duration-200 group-hover:text-paper">
               See what it&apos;s thinking →
             </span>
           ) : null}

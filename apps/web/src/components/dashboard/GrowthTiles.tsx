@@ -135,7 +135,7 @@ function Tile({
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-panel/60 p-4"
     >
       <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 className="font-mono text-[10px] tracking-[0.16em] text-steel uppercase">{label}</h3>
+        <h3 className="text-xs text-steel font-medium">{label}</h3>
         {badge}
       </div>
       <p className="font-display text-3xl leading-none font-medium tracking-tight text-paper tabular-nums">
@@ -169,10 +169,7 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
     >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h3
-            id={headingId}
-            className="font-mono text-[10px] tracking-[0.16em] text-steel uppercase"
-          >
+          <h3 id={headingId} className="text-xs text-steel font-medium">
             Engagement vs baseline
           </h3>
           <p aria-live="polite" className="text-sm text-steel tabular-nums">
@@ -189,7 +186,7 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
               {formatScore(shown.meanScore)}
             </span>
             {change !== null ? (
-              <span className="font-mono text-xs text-steel">
+              <span className="tabular-nums text-xs text-steel">
                 {change >= 0 ? "+" : "−"}
                 {Math.round(Math.abs(change) * 100)}% since {formatWeek(first!.weekOf)}
               </span>

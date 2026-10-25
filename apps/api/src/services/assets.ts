@@ -98,7 +98,8 @@ export function toAssetDto(row: AssetRow): AssetDto {
  * row of the previous page, `nextCursor` the next one's. `q` (trimmed, "" means absent) matches the
  * prompt, the campaign name and the shot id case-insensitively; `sceneIndex` and `slideIndex` narrow
  * to one scene or slide of the posts' copy. Only current versions unless `allVersions`; only the
- * Visual Director's takes unless `role` names the Adapter's frames.
+ * Visual Director's takes unless `role` names the Adapter's frames. `inFlight` keeps the takes
+ * still queued or rendering, current or not.
  */
 export async function listAssets(deps: Deps, query: AssetListQuery): Promise<AssetListResponse> {
   const q = query.q?.trim();
@@ -113,7 +114,11 @@ export async function listAssets(deps: Deps, query: AssetListQuery): Promise<Ass
     ...(query.slideIndex === undefined
       ? {}
       : { params: { path: ["shot", "slideIndex"], equals: query.slideIndex } }),
-    ...(query.allVersions ? {} : { isCurrent: true }),
+    ...(query.inFlight
+      ? { status: { in: ["QUEUED", "RENDERING"] } }
+      : query.allVersions
+        ? {}
+        : { isCurrent: true }),
     ...(q
       ? {
           OR: [

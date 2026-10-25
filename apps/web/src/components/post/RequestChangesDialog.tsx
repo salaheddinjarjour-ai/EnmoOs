@@ -146,7 +146,7 @@ function RequestChangesForm({ post, onDone }: { post: PostDto; onDone: () => voi
           })}
         </div>
         {visualsEnabled ? null : (
-          <p id={`${groupId}-hint`} className="text-xs leading-relaxed text-steel/80">
+          <p id={`${groupId}-hint`} className="text-xs leading-relaxed text-steel">
             {runtime.data
               ? "This pipeline runs without the Visual Director, so the Copywriter takes the note."
               : "Visual and Both open once the pipeline's agents are known."}

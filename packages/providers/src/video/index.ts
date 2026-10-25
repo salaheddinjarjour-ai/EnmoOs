@@ -11,6 +11,41 @@ import {
 import type { VideoAssembler } from "./types";
 
 export { FfmpegAssembler, type FfmpegAssemblerOptions, type SpawnFunction } from "./ffmpeg";
+export {
+  LOCAL_FILES_ONLY,
+  canWidenInput,
+  demuxersFor,
+  refusedByFormatWhitelist,
+  safeInputArgs,
+  whyNotMedia,
+} from "./ffmpeg-input";
+export {
+  CLIP_CAPTIONS_FILE,
+  FfmpegClipCutter,
+  NO_CLIP_ENGINE_MESSAGE,
+  NoClipCutter,
+  clipFilter,
+  createClipCutter,
+  planClipCut,
+  type ClipCutPlan,
+  type ClipCutRequest,
+  type ClipCutResult,
+  type ClipCutter,
+  type FfmpegClipCutterOptions,
+} from "./clip-cut";
+export {
+  CAPTION_FONT_FACE,
+  CAPTION_PAGE_GAP_MS,
+  CAPTION_PAGE_LETTERS,
+  CAPTION_PAGE_WORDS,
+  buildCaptionTrack,
+  captionHighlight,
+  captionPages,
+  captionsRunRightToLeft,
+  type CaptionPage,
+  type CaptionTrack,
+  type CaptionTrackInput,
+} from "./clip-captions";
 export { NoopAssembler } from "./noop";
 export {
   REMOTION_DEFAULT_CONCURRENCY,

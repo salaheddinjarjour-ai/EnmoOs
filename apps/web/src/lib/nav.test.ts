@@ -4,6 +4,7 @@ import {
   formatNavCount,
   isTypingTarget,
   NAV_ITEMS,
+  navHref,
   navItemForShortcut,
   navSections,
   visibleNavItems,
@@ -18,7 +19,9 @@ describe("navSections", () => {
       "The Brief",
       "Calendar",
       "Approvals",
-      "The Vault",
+      "ENMO Lab",
+      "Brainstorm",
+      "Results",
       "Clients",
     ]);
   });
@@ -27,6 +30,32 @@ describe("navSections", () => {
     const sections = navSections(["users.manage"]);
     expect(sections.at(-1)).toMatchObject({ id: "system", label: "System" });
     expect(sections.at(-1)?.items.map((item) => item.href)).toEqual(["/admin/users"]);
+  });
+
+  it("shows Developer in System to those who hold integrations.read, before Admin", () => {
+    const managers = navSections(["integrations.read"]);
+    expect(managers.at(-1)).toMatchObject({ id: "system", label: "System" });
+    expect(managers.at(-1)?.items.map((item) => item.href)).toEqual(["/developer"]);
+    const admins = navSections(["integrations.read", "users.manage"]);
+    expect(admins.at(-1)?.items.map((item) => item.href)).toEqual(["/developer", "/admin/users"]);
+  });
+
+  it("hides Developer without integrations.read", () => {
+    expect(
+      visibleNavItems(["clients.read", "users.manage"]).map((item) => item.href),
+    ).not.toContain("/developer");
+  });
+
+  it("makes Developer the last pill and keeps Admin in the account menu", () => {
+    const pills = visibleNavItems(["integrations.read", "users.manage"])
+      .filter((item) => item.placement !== "menu")
+      .map((item) => item.label);
+    expect(pills.at(-1)).toBe("Developer");
+    expect(pills).not.toContain("Admin");
+  });
+
+  it("treats the old /integrations address as Developer", () => {
+    expect(activeNavItem("/integrations")?.href).toBe("/developer");
   });
 
   it("keeps gated items hidden while capabilities load", () => {
@@ -39,11 +68,32 @@ describe("activeNavItem", () => {
     expect(activeNavItem("/brief/cm123")?.label).toBe("The Brief");
     expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
     expect(activeNavItem("/clients")?.label).toBe("Clients");
+    expect(activeNavItem("/developer/anything")?.label).toBe("Developer");
+    expect(activeNavItem("/lab")?.label).toBe("ENMO Lab");
+    expect(activeNavItem("/vault")?.label).toBe("ENMO Lab");
   });
 
   it("does not match lookalike prefixes", () => {
     expect(activeNavItem("/briefing")).toBeUndefined();
     expect(activeNavItem("/")).toBeUndefined();
+  });
+});
+
+describe("navHref", () => {
+  const byHref = (href: string) => NAV_ITEMS.find((item) => item.href === href)!;
+
+  it("carries the current client to the screens that work on one client, under one name", () => {
+    for (const href of ["/brief", "/calendar", "/approvals", "/lab", "/brainstorm", "/results"]) {
+      expect(navHref(byHref(href), "cl1")).toBe(`${href}?client=cl1`);
+    }
+  });
+
+  it("leaves screens about everything, and every screen without a client, as they are", () => {
+    for (const href of ["/command", "/clients", "/developer", "/admin/users"]) {
+      expect(navHref(byHref(href), "cl1")).toBe(href);
+    }
+    expect(navHref(byHref("/calendar"), null)).toBe("/calendar");
+    expect(navHref(byHref("/calendar"), undefined)).toBe("/calendar");
   });
 });
 
@@ -61,6 +111,10 @@ describe("shortcuts", () => {
     expect(navItemForShortcut("u", visible)).toBeUndefined();
     expect(navItemForShortcut("u", visibleNavItems(["users.manage"]))?.href).toBe("/admin/users");
     expect(navItemForShortcut("z", visible)).toBeUndefined();
+    expect(navItemForShortcut("d", visible)).toBeUndefined();
+    expect(navItemForShortcut("d", visibleNavItems(["integrations.read"]))?.href).toBe(
+      "/developer",
+    );
   });
 });
 

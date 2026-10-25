@@ -32,7 +32,7 @@ export function LineageTimeline({
         return (
           <li key={take.id} className="flex shrink-0 items-start gap-2">
             {index > 0 ? (
-              <span aria-hidden className="mt-9 font-mono text-xs text-steel/50">
+              <span aria-hidden className="mt-9 tabular-nums text-xs text-steel">
                 →
               </span>
             ) : null}
@@ -56,8 +56,8 @@ export function LineageTimeline({
               />
               <span
                 className={cx(
-                  "font-mono text-[11px] leading-none",
-                  step.dimmed ? "text-steel/70" : "text-paper",
+                  "tabular-nums text-xs leading-none",
+                  step.dimmed ? "text-steel" : "text-paper",
                 )}
               >
                 v{take.version}
@@ -65,8 +65,8 @@ export function LineageTimeline({
               <span
                 aria-hidden
                 className={cx(
-                  "h-4 font-mono text-[9px] leading-4 tracking-[0.14em] uppercase",
-                  step.current ? "rounded-sm bg-paper/90 px-1 text-void" : "text-steel/70",
+                  "h-4 text-xs leading-4 font-medium",
+                  step.current ? "rounded-sm bg-paper/90 px-1 text-void" : "text-steel",
                 )}
               >
                 {step.current

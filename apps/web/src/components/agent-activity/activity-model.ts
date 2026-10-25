@@ -60,6 +60,7 @@ export const ACTION_LABEL: Readonly<Record<string, string>> = {
   "ADAPTER.adapt": "Cutting for each platform",
   "PUBLISHER.schedule": "Picking publish times",
   "ANALYST.weekly": "Reading the week's results",
+  "ANALYST.report": "Writing the report summary",
 };
 
 export function actionLabel(agent: AgentName, action: string): string {

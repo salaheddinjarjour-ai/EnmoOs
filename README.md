@@ -868,7 +868,7 @@ combination stops the process at boot with a list of the problems, for example
 | `LLM_PROVIDER`            | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | `anthropic` or `mock` (deterministic MockLlm).                                                                                                                                                      |
 | `ANTHROPIC_API_KEY`       | none                                                   | Anthropic API key. Required when `LLM_PROVIDER=anthropic`.                                                                                                                                          |
 | `ENMO_ANTHROPIC_BASE_URL` | `https://api.anthropic.com`                            | Anthropic API base URL. It is deliberately not `ANTHROPIC_BASE_URL`, so a developer shell's value is never picked up.                                                                               |
-| `ANTHROPIC_MODEL`         | `claude-sonnet-5`                                      | Model used by every agent.                                                                                                                                                                          |
+| `ANTHROPIC_MODEL`         | `claude-sonnet-5-5`                                    | Model used by every agent.                                                                                                                                                                          |
 | `DAILY_TOKEN_CAP`         | `2000000`                                              | Input + output token budget per UTC day. Once it is reached, tasks wait as `BLOCKED_BUDGET`.                                                                                                        |
 | `AGENT_CONCURRENCY`       | `4`                                                    | Concurrency of the `agents` queue (LLM work).                                                                                                                                                       |
 | `MEDIA_CONCURRENCY`       | `4`                                                    | Concurrency of the `media` queue (renders, adapted frames, video assembly).                                                                                                                         |
@@ -898,6 +898,7 @@ combination stops the process at boot with a list of the problems, for example
 | `HIGGSFIELD_BASE_URL`         | `https://api.higgsfield.ai` | API base URL. Tests override it with a fake server.                                                                                                                                                                          |
 | `HIGGSFIELD_IMAGE_MODEL`      | none                        | Higgsfield model id for stills. `higgsfield` needs it: every post type has stills.                                                                                                                                           |
 | `HIGGSFIELD_VIDEO_MODEL`      | none                        | Higgsfield model id for video. Optional: without it, reel and TikTok shots are stills too.                                                                                                                                   |
+| `HIGGSFIELD_MAX_IN_FLIGHT`    | `2`                         | Renders the Higgsfield account runs at once: its concurrency limit in the Higgsfield Console, which grows with recent top-ups. Takes past it wait QUEUED in our media queue until one settles.                               |
 | `FFMPEG_PATH`                 | none                        | The ffmpeg binary. With it, a video variant's scene clips are joined into one 9:16 MP4 with the overlays burned in. Without it, the NoopAssembler publishes the first clip and the overlays stay metadata the preview draws. |
 | `VIDEO_ASSEMBLER`             | `auto`                      | The video engine (see _Video engines_): `auto` (ffmpeg when `FFMPEG_PATH` is set, else noop), `noop`, `ffmpeg` (needs `FFMPEG_PATH`) or `remotion`.                                                                          |
 | `REMOTION_BROWSER_EXECUTABLE` | none                        | The Chromium or Chrome Headless Shell the Remotion engine drives. Unset, Remotion downloads its own Chrome Headless Shell on the first render.                                                                               |
@@ -910,18 +911,19 @@ combination stops the process at boot with a list of the problems, for example
 
 **Storage**
 
-| Variable                            | Default                                           | Purpose                                                                                                                                                    |
-| ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STORAGE_DRIVER`                    | `local`                                           | `local` (disk, served by the API at `/files/*`) or `r2`. Production needs `r2`: Render's disk is ephemeral, and Meta and TikTok fetch media by public URL. |
-| `STORAGE_LOCAL_DIR`                 | `.data/assets`                                    | Directory for the local driver, relative to the API's working directory.                                                                                   |
-| `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` | `false`                                           | With `NODE_ENV=production` the services refuse `local` unless this is `true`: only for a disk that survives deploys (the smoke test sets it).              |
-| `PUBLIC_ASSET_BASE_URL`             | `$API_PUBLIC_URL/files`                           | Local driver only: the public base URL of `/files/*`. With `r2`, setting it is an error.                                                                   |
-| `R2_ACCOUNT_ID`                     | none                                              | Cloudflare account id. All four `R2_*` credentials are required for `r2`.                                                                                  |
-| `R2_ACCESS_KEY_ID`                  | none                                              | R2 API token access key.                                                                                                                                   |
-| `R2_SECRET_ACCESS_KEY`              | none                                              | R2 API token secret.                                                                                                                                       |
-| `R2_BUCKET`                         | none                                              | Bucket name. Production: `enmo-assets`.                                                                                                                    |
-| `R2_ENDPOINT`                       | `https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com` | Override for tests or another S3-compatible store.                                                                                                         |
-| `R2_PUBLIC_BASE_URL`                | `https://assets.enmo.marketing`                   | The bucket's public domain, which every R2 asset URL starts with.                                                                                          |
+| Variable                            | Default                                           | Purpose                                                                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_DRIVER`                    | `local`                                           | `local` (disk, served by the API at `/files/*`) or `r2`. Production needs `r2`: Render's disk is ephemeral, and Meta and TikTok fetch media by public URL.                         |
+| `STORAGE_LOCAL_DIR`                 | `.data/assets`                                    | Directory for the local driver, relative to the API's working directory.                                                                                                           |
+| `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` | `false`                                           | With `NODE_ENV=production` the services refuse `local` unless this is `true`: only for a disk that survives deploys (the smoke test sets it).                                      |
+| `PUBLIC_ASSET_BASE_URL`             | `$API_PUBLIC_URL/files`                           | Local driver only: the public base URL of `/files/*`. With `r2`, setting it is an error.                                                                                           |
+| `R2_ACCOUNT_ID`                     | none                                              | Cloudflare account id. All four `R2_*` credentials are required for `r2`.                                                                                                          |
+| `R2_ACCESS_KEY_ID`                  | none                                              | R2 API token access key.                                                                                                                                                           |
+| `R2_SECRET_ACCESS_KEY`              | none                                              | R2 API token secret.                                                                                                                                                               |
+| `R2_BUCKET`                         | none                                              | Bucket name. Production: `enmo-assets`.                                                                                                                                            |
+| `R2_PRIVATE_BUCKET`                 | none                                              | Optional second bucket with no public domain, for client recordings, voice notes and rendered clips (read only through the API). Without it they are protected only by their link. |
+| `R2_ENDPOINT`                       | `https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com` | Override for tests or another S3-compatible store.                                                                                                                                 |
+| `R2_PUBLIC_BASE_URL`                | `https://assets.enmo.marketing`                   | The bucket's public domain, which every R2 asset URL starts with.                                                                                                                  |
 
 **Publishing**
 
@@ -990,6 +992,9 @@ Production has three pieces, and all of them serve from subdomains of `enmo.mark
   `enmo-db` Postgres 16.
 - **Redis is on Upstash.**
 - **The web app runs on Cloudflare Workers through OpenNext.** Media lives in Cloudflare R2.
+
+To run everything on a Hostinger plan instead (Node.js web apps, Supabase Postgres, Redis Cloud),
+see [docs/HOSTINGER.md](docs/HOSTINGER.md).
 
 Nothing deploys automatically from this repository until those accounts exist. Once they do,
 Render redeploys each commit after CI passes (`autoDeployTrigger: checksPass`).
@@ -1099,7 +1104,7 @@ header for the free plan's limits (sleeping, a disk wiped on every deploy).
 2. **Apply the Blueprint.** Go to Blueprints → New Blueprint Instance and pick this repository.
    Render reads `render.yaml` and creates:
    - the env group `enmo-shared`, holding non-secret shared settings: `NODE_ENV=production`,
-     `LLM_PROVIDER=anthropic`, `ANTHROPIC_MODEL=claude-sonnet-5`, `DAILY_TOKEN_CAP`,
+     `LLM_PROVIDER=anthropic`, `ANTHROPIC_MODEL=claude-sonnet-5-5`, `DAILY_TOKEN_CAP`,
      `PUBLISH_MODE=dry-run`, `VISUAL_PROVIDER=mock`, `STORAGE_DRIVER=r2` and so on
    - the database `enmo-db` (Postgres 16, `basic-256mb`, private network only). Each service gets
      `DATABASE_URL` from it.

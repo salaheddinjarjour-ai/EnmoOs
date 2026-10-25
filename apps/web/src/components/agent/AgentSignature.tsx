@@ -16,12 +16,7 @@ export interface AgentSignatureProps {
 
 export function AgentSignature({ agent, at, detail, className }: AgentSignatureProps) {
   return (
-    <p
-      className={cx(
-        "flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-steel uppercase",
-        className,
-      )}
-    >
+    <p className={cx("flex items-center gap-2 text-xs text-steel font-medium", className)}>
       <span aria-hidden className="h-px w-4 bg-steel/50" />
       <span className="text-paper/80">{AGENT_LABEL[agent]}</span>
       {detail ? <span>· {detail}</span> : null}

@@ -1,11 +1,15 @@
 import sharp, { type OverlayOptions } from "sharp";
-import type {
-  BrandFont,
-  FrameOverlay,
-  FrameOverlayScrim,
-  FrameOverlayStyle,
-  PixelSize,
-  VisualStyleTokens,
+import {
+  ARABIC_BRAND_FONT,
+  ARABIC_MIN_LINE_HEIGHT,
+  brandFontForText,
+  startsRightToLeft,
+  type BrandFont,
+  type FrameOverlay,
+  type FrameOverlayScrim,
+  type FrameOverlayStyle,
+  type PixelSize,
+  type VisualStyleTokens,
 } from "@enmo/shared";
 import { brandFontDescription, brandFontFile } from "./fonts";
 
@@ -114,6 +118,15 @@ export const OVERLAY_TEXT_STYLES: Readonly<Record<FrameOverlayStyle, TextStyle>>
     lineSpacing: (size) => Math.round(size / 8),
   },
 };
+
+/**
+ * Extra space between lines: the style's, or for Arabic (Tajawal) enough for its marks. Pango's own
+ * line pitch is about 1.2 em, so the rest of ARABIC_MIN_LINE_HEIGHT is added.
+ */
+function lineSpacing(style: TextStyle, font: BrandFont, size: number): number {
+  if (font !== ARABIC_BRAND_FONT) return style.lineSpacing(size);
+  return Math.max(style.lineSpacing(size), Math.round(size * (ARABIC_MIN_LINE_HEIGHT - 1.2)));
+}
 
 /** Sizes are designed on a 1080-wide frame and scaled to others. */
 const DESIGN_WIDTH = 1080;
@@ -303,7 +316,7 @@ async function textLayer(
       rgba: true,
       dpi: 72,
       width: options.width,
-      align: options.align === "center" ? "centre" : options.align,
+      align: pangoAlign(options.align, text),
       spacing: options.spacing,
       // word-char: a word longer than the line still breaks instead of running off the frame.
       wrap: "word-char",
@@ -312,6 +325,16 @@ async function textLayer(
     .png()
     .toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
+}
+
+/**
+ * sharp's `align` for the overlay's. Pango swaps left and right for a paragraph that starts right
+ * to left (Arabic), so they are swapped back: right-aligned Arabic stays on the right.
+ */
+function pangoAlign(align: FrameOverlay["align"], text: string): "left" | "centre" | "right" {
+  if (align === "center") return "centre";
+  if (!startsRightToLeft(text)) return align;
+  return align === "left" ? "right" : "left";
 }
 
 /** The frame the overlay goes on: raw sRGB pixels, as renderVariantFrame holds them. */
@@ -351,6 +374,8 @@ export interface PlacedOverlay {
   block: Rect;
   /** The point size used, after scaling to the frame. */
   size: number;
+  /** The font the words were set in (Tajawal when they have Arabic in them). */
+  font: BrandFont;
   colour: string;
   /** null when the overlay has no scrim. */
   scrim: { colour: string; opacity: number } | null;
@@ -374,7 +399,7 @@ export async function layoutOverlay(
   const px = (value: number) => Math.max(1, Math.round((value * size.width) / DESIGN_WIDTH));
   const safe = overlaySafeArea(size);
   const textStyle = OVERLAY_TEXT_STYLES[overlay.style];
-  const font = style.fonts[textStyle.font];
+  const font = brandFontForText(style.fonts[textStyle.font], text);
   const maxHeight = Math.round(safe.height * BLOCK_MAX_HEIGHT[overlay.position]);
 
   const render = (points: number, colour: string) =>
@@ -384,7 +409,7 @@ export async function layoutOverlay(
       colour,
       width: safe.width,
       align: overlay.align,
-      spacing: px(textStyle.lineSpacing(points)),
+      spacing: px(lineSpacing(textStyle, font, points)),
     });
 
   // Measured in the brand's text colour; set again below if another colour reads better.
@@ -423,7 +448,7 @@ export async function layoutOverlay(
     });
   }
   composites.push(await layerComposite(layer, block, size));
-  return { block, size: points, colour, scrim, composites };
+  return { block, size: points, font, colour, scrim, composites };
 }
 
 /**

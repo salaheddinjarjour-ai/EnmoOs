@@ -21,7 +21,7 @@ export function ClientCard({ client }: { client: ClientListItem }) {
           <h2 className="truncate font-display text-lg font-medium tracking-tight text-paper">
             {client.name}
           </h2>
-          <p className="truncate font-mono text-[11px] text-steel">
+          <p className="truncate tabular-nums text-xs text-steel">
             /{client.slug} · {client.timezone}
           </p>
         </div>
@@ -33,10 +33,8 @@ export function ClientCard({ client }: { client: ClientListItem }) {
       <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-line pt-4">
         {stats.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1">
-            <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-steel/80">
-              {label}
-            </dt>
-            <dd className="font-mono text-sm text-paper tabular-nums">{value}</dd>
+            <dt className="text-xs text-steel font-medium">{label}</dt>
+            <dd className="tabular-nums text-sm text-paper ">{value}</dd>
           </div>
         ))}
       </dl>

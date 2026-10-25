@@ -32,7 +32,7 @@ import {
  * per platform of the post (Instagram, Facebook, TikTok), each with the Adapter's cut at the
  * platform's native ratio (a carousel steps through its slides; a video plays, live as the
  * EnmoReel where the assembler didn't burn its overlays in), the text that goes out there counted
- * against the platform's limits, and that platform's publish state: LIVE with its link, DRY RUN,
+ * against the platform's limits, and that platform's publish state: Live with its link, Dry run,
  * or the last error. On TikTok it says when posts go out SELF_ONLY (an app TikTok hasn't audited yet).
  * VariantStrip is the card's row of small cuts, each opening the drawer on its tab.
  */
@@ -89,9 +89,7 @@ function TabLabel({ tab }: { tab: VariantTab }) {
       <span aria-hidden className={cx("size-1.5 rounded-full", PLATFORM_DOT[tab.platform])} />
       {PLATFORM_LABEL[tab.platform]}
       {tab.format ? (
-        <span className="font-mono text-[10px] tracking-[0.06em] text-steel">
-          {aspectOf(tab.format)}
-        </span>
+        <span className="tabular-nums text-xs text-steel">{aspectOf(tab.format)}</span>
       ) : null}
       {status === "PUBLISHED" ? (
         <span title="Live" className="size-1.5 animate-agent-pulse rounded-full bg-enmo">
@@ -125,7 +123,7 @@ function VariantPanel({
       <VariantPreview tab={tab} post={post} visualStyle={visualStyle} clientName={clientName} />
       {tab.format ? (
         <div className="flex min-w-[15rem] flex-1 flex-col gap-5">
-          <p className="font-mono text-[11px] tracking-[0.08em] text-steel uppercase">
+          <p className="text-xs text-steel font-medium">
             {formatFacts(tab.format, tab.kind, frames.length)}
             {frames.length === 0 ? " · not cut yet" : ""}
           </p>
@@ -149,9 +147,7 @@ function PublishState({ tab, timeZone }: { tab: VariantTab; timeZone: string }) 
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <PublishMark status={line.mark} />
-        {line.when ? (
-          <span className="font-mono text-[11px] text-steel tabular-nums">{line.when}</span>
-        ) : null}
+        {line.when ? <span className="tabular-nums text-xs text-steel ">{line.when}</span> : null}
         {line.dryRun ? <DryRunTag long /> : null}
       </div>
       {line.liveUrl ? (
@@ -184,17 +180,13 @@ function TikTokRules() {
     >
       {audited === false ? (
         <li>
-          <span className="mr-1.5 font-mono text-[10px] tracking-[0.08em] text-amber-200">
-            SELF_ONLY
-          </span>
+          <span className="mr-1.5 tabular-nums text-xs text-amber-200">SELF_ONLY</span>
           TikTok hasn&apos;t audited the app yet, so this goes out visible to the account alone.
         </li>
       ) : null}
       {PLATFORM_LIMITS.TIKTOK.aiGeneratedDisclosure ? (
         <li>
-          <span className="mr-1.5 font-mono text-[10px] tracking-[0.08em] text-paper/80">
-            AI-GENERATED
-          </span>
+          <span className="mr-1.5 tabular-nums text-xs text-paper/80">AI-GENERATED</span>
           Labelled as AI-generated content, as TikTok requires.
         </li>
       ) : null}
@@ -210,10 +202,10 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
   return (
     <section aria-label={`${PLATFORM_LABEL[tab.platform]} caption`} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">Caption</h4>
+        <h4 className="text-xs text-steel font-medium">Caption</h4>
         <p
           title={`What ${PLATFORM_LABEL[tab.platform]} gets: the caption with its hashtags`}
-          className="font-mono text-[11px] text-steel tabular-nums"
+          className="tabular-nums text-xs text-steel "
         >
           <span className={cx(fit.overChars && "text-red-300")}>{fit.chars}</span>
           <span aria-hidden> · </span>
@@ -225,7 +217,7 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
         {tab.text.caption}
       </p>
       {tags ? (
-        <p className="font-mono text-xs leading-relaxed break-words text-steel">{tags}</p>
+        <p className="tabular-nums text-xs leading-relaxed break-words text-steel">{tags}</p>
       ) : null}
       {over ? (
         <p role="note" className="text-xs text-red-300">
@@ -244,9 +236,7 @@ function SceneStrip({ tab }: { tab: VariantTab }) {
   const pixels = pixelsOf(tab.format);
   return (
     <section aria-label="Scene frames" className="flex flex-col gap-2">
-      <h4 className="font-mono text-[11px] tracking-[0.16em] text-steel uppercase">
-        Scenes · {frames.length}
-      </h4>
+      <h4 className="text-xs text-steel font-medium">Scenes · {frames.length}</h4>
       <ol className="flex flex-wrap gap-2">
         {frames.map((frame, index) => (
           <li
@@ -255,7 +245,7 @@ function SceneStrip({ tab }: { tab: VariantTab }) {
             className="flex flex-col items-center gap-1"
           >
             <FrameThumb frame={frame} pixels={pixels} />
-            <span className="font-mono text-[9px] text-steel tabular-nums">{index + 1}</span>
+            <span className="tabular-nums text-xs text-steel ">{index + 1}</span>
           </li>
         ))}
       </ol>
@@ -297,7 +287,7 @@ export function VariantStrip({
               size="thumb"
               className="transition duration-200 group-hover:ring-paper/30"
             />
-            <span className="inline-flex items-center gap-1 font-mono text-[9px] leading-none tracking-[0.06em] text-steel">
+            <span className="inline-flex items-center gap-1 tabular-nums text-xs leading-none text-steel">
               <span aria-hidden className={cx("size-1 rounded-full", PLATFORM_DOT[tab.platform])} />
               {tab.format ? aspectOf(tab.format) : ""}
             </span>

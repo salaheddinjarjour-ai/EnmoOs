@@ -68,14 +68,12 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await dialog.getByLabel("Brand voice").fill("Unhurried and warm. Coffee as a ritual.");
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
-  // The Brief: nothing yet, so the idle Arsenal holds the composer.
+  // The Brief: nothing yet, so the empty state holds the composer.
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
   await expect(page).toHaveURL(/\/brief$/);
-  await expect(
-    page.getByRole("heading", { name: "The Arsenal is idle. Give it a brief." }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No campaigns yet." })).toBeVisible();
   await page.getByLabel("Client").selectOption({ label: CLIENT });
   const composer = page.getByLabel("Brief the Manager");
   await composer.fill(BRIEF);
@@ -175,7 +173,7 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
       .getByRole("article", { name: /^Post p\d+$/ });
     await expect(cards).toHaveCount(12);
     for (const card of await cards.all()) {
-      await expect(card).toContainText("PENDING_APPROVAL");
+      await expect(card).toContainText("Waiting for approval");
       await expect(card.getByRole("button", { name: "Approve" })).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Approve all 12" })).toBeVisible();
@@ -233,7 +231,7 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     const p2 = postCard(page, "p2");
     await p2.getByRole("button", { name: "Approve" }).click();
     await expect(toast(page, "p2 approved")).toBeVisible();
-    await expect(p2).toContainText("SCHEDULED");
+    await expect(p2).toContainText("Scheduled");
     await expect(p2.getByRole("button", { name: "Approve" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Approve all 11" })).toBeVisible();
 
@@ -268,7 +266,9 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     const drawer = page.getByRole("dialog", { name: /p1/ });
     const caption = drawer.getByLabel("Caption", { exact: true });
     await caption.fill("Cheap thrills are over. This is the iced line.");
-    await expect(drawer.getByText("Banned word: “Cheap”")).toBeVisible();
+    // The edit carries into each platform caption that followed the main one, so the word is
+    // flagged there too.
+    await expect(drawer.getByText("Banned word: “Cheap”").first()).toBeVisible();
     await drawer.getByRole("button", { name: "Save copy" }).click();
     await expect(drawer.getByRole("alert")).toContainText("The API refused the copy");
 
@@ -292,6 +292,10 @@ test("the Command Center boards the posts waiting for approval and the one appro
     await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
     const panel = page.getByRole("tabpanel", { name: CLIENT });
+    // The pipeline starts folded to its stage counts.
+    const stages = panel.getByRole("list", { name: "Posts per stage" });
+    await expect(stages.getByRole("listitem", { name: "Approval: 11" })).toBeVisible();
+    await panel.getByRole("button", { name: "Show board" }).click();
     const approval = panel.getByRole("region", { name: "Approval column" });
     const scheduled = panel.getByRole("region", { name: "Scheduled column" });
     await expect(approval.getByRole("article")).toHaveCount(11);
@@ -315,7 +319,7 @@ test("approve-all is one logged click that approves the other eleven", async ({ 
 
     for (let ref = 1; ref <= 12; ref++) {
       const card = postCard(page, `p${ref}`);
-      await expect(card).toContainText("SCHEDULED");
+      await expect(card).toContainText("Scheduled");
       await expect(card.getByRole("button", { name: "Approve" })).toHaveCount(0);
     }
 
@@ -335,17 +339,17 @@ test("the Command Center boards the approved posts, with the budget and live sta
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
-    await expect(page.getByRole("meter", { name: "Daily token budget" })).toBeVisible();
-    await expect(page.getByRole("status", { name: "Live updates: live" })).toBeVisible();
-
     await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
     const group = page.getByRole("region", { name: new RegExp(CLIENT) });
     await expect(group.getByRole("link")).toHaveCount(1);
-    await expect(group.getByRole("link")).toContainText(/PRODUCING|ACTIVE/);
+    await expect(group.getByRole("link")).toContainText(/In production|Active/);
 
     await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+    await expect(page.getByRole("meter", { name: "Daily token budget" })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Live updates: live" })).toBeVisible();
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
     const panel = page.getByRole("tabpanel", { name: CLIENT });
+    await panel.getByRole("button", { name: "Show board" }).click();
     const scheduled = panel.getByRole("region", { name: "Scheduled column" });
     await expect(scheduled.getByRole("article")).toHaveCount(12);
     await expect(

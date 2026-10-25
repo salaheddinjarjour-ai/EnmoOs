@@ -59,14 +59,12 @@ export function ClarifyCard({
         {payload.question}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[10px] tracking-[0.16em] text-steel uppercase">
-          Missing
-        </span>
+        <span className="text-xs text-steel font-medium">Missing</span>
         <ul aria-label="Missing from the brief" className="flex flex-wrap gap-1.5">
           {payload.missing.map((gap) => (
             <li
               key={gap}
-              className="inline-flex h-6 items-center rounded-full border border-amber-300/30 px-2.5 font-mono text-[11px] tracking-[0.06em] text-amber-100"
+              className="inline-flex h-6 items-center rounded-full border border-amber-300/30 px-2.5 tabular-nums text-xs text-amber-100"
             >
               {GAP_LABEL[gap]}
             </li>
@@ -77,9 +75,7 @@ export function ClarifyCard({
         <dl className="grid gap-x-6 gap-y-1.5 border-t border-line pt-3 text-sm sm:grid-cols-[auto_1fr]">
           {known.map(([term, value]) => (
             <div key={term} className="contents">
-              <dt className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
-                {term}
-              </dt>
+              <dt className="text-xs text-steel font-medium">{term}</dt>
               <dd className="text-paper/85">{value}</dd>
             </div>
           ))}
@@ -96,7 +92,7 @@ export function ClarifyCard({
           autoFocus
         />
       ) : answered ? (
-        <p className="font-mono text-[11px] tracking-[0.14em] text-steel uppercase">Answered</p>
+        <p className="text-xs text-steel font-medium">Answered</p>
       ) : null}
     </section>
   );

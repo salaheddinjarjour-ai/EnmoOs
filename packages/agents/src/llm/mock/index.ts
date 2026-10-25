@@ -2,12 +2,16 @@ import type { z } from "zod";
 import {
   AdapterInput,
   AnalystInput,
+  ClipsPickInput,
   CopywriterInput,
   DEFAULT_LLM_MODEL,
   ManagerIntakeInput,
   ManagerPlanInput,
+  ManagerProfileInput,
   ManagerQaInput,
+  MediaPlanInput,
   PublisherInput,
+  ReportInput,
   StrategistInput,
   VisualDirectInput,
   VisualReviewInput,
@@ -25,12 +29,16 @@ import type {
 import { adapterSubject, mockAdapt, mockAdaptWithBannedWord } from "./adapter";
 import { analystSubject, mockAnalysis } from "./analyst";
 import { mockCallOf, type MockCall } from "./call";
+import { clipsSubject, mockClipsPick, narrateClips } from "./clips";
 import { mockCopy, mockCopyWithBannedWord } from "./copywriter";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
 import { mockIntake } from "./intake";
 import { mockPlan } from "./plan";
+import { mockProfile, profileSubject } from "./profile";
 import { mockPublisherSchedule, publisherSubject } from "./publisher";
 import { mockQa, mockWeakQa } from "./qa";
+import { mediaPlanSubject, mockMediaPlan, narrateMediaPlan } from "./media-buyer";
+import { mockReport, narrateReport } from "./report";
 import { hashOf } from "./seed";
 import { mockStrategy, strategistSubject } from "./strategist";
 import {
@@ -40,6 +48,7 @@ import {
   narrateDirect,
   narrateIntake,
   narratePlan,
+  narrateProfile,
   narrateQa,
   narrateReview,
   narrateSchedule,
@@ -144,6 +153,11 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     weak: mockWeakQa,
     narrate: narrateQa,
   }),
+  "MANAGER.profile": fixture(ManagerProfileInput, {
+    subject: profileSubject,
+    build: mockProfile,
+    narrate: narrateProfile,
+  }),
   "COPYWRITER.write": fixture(CopywriterInput, {
     subject: postSubject,
     build: mockCopy,
@@ -182,6 +196,21 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: analystSubject,
     build: mockAnalysis,
     narrate: narrateAnalysis,
+  }),
+  "VISUAL_DIRECTOR.clips": fixture(ClipsPickInput, {
+    subject: clipsSubject,
+    build: mockClipsPick,
+    narrate: narrateClips,
+  }),
+  "ANALYST.report": fixture(ReportInput, {
+    subject: (input) => [input.client.id, input.periodStart, input.periodEnd],
+    build: mockReport,
+    narrate: narrateReport,
+  }),
+  "MEDIA_BUYER.plan": fixture(MediaPlanInput, {
+    subject: mediaPlanSubject,
+    build: mockMediaPlan,
+    narrate: narrateMediaPlan,
   }),
 };
 

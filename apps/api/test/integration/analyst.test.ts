@@ -289,10 +289,15 @@ async function alertEvents(): Promise<{ kind: string; entityType: string; entity
   return rows.map((row) => row.payload as { kind: string; entityType: string; entityId: string });
 }
 
-/** GET /dashboard/alerts for the client, as a manager sees it. */
+/**
+ * GET /dashboard/alerts for the client, as a manager sees it, without the monitor's alerts about
+ * how its posts did (underperforming, outperforming): this suite's synthetic metrics raise those.
+ */
 async function openAlerts(h: Harness, clientId: string) {
   const user = toServiceUser(await createUser({ role: "MANAGER" }), null);
-  return (await listAlerts(h.deps, user, { clientId })).items;
+  return (await listAlerts(h.deps, user, { clientId })).items.filter(
+    (alert) => alert.kind !== "underperforming" && alert.kind !== "outperforming",
+  );
 }
 
 /**
@@ -488,6 +493,18 @@ describe("analyzeWeek", () => {
       `week of ${WEEK_OF}: 6 posts scored (14 platform variants)`,
     );
     expect(notes[0]!.content).toContain(hook!.takeaway.replace(/\.$/, ""));
+
+    // What the scores backed is added to the client's skill file too (Phase 2, unit D).
+    const skill = await db.clientSkill.findMany({ where: { clientId: seeded.client.id } });
+    expect(skill).toHaveLength(1);
+    expect(skill[0]).toMatchObject({
+      version: 1,
+      source: "ANALYST",
+      createdById: null,
+      note: `Learnings from the week of ${WEEK_OF}`,
+    });
+    expect(skill[0]!.content).toContain(`### Week of ${WEEK_OF}`);
+    expect(skill[0]!.content).toContain(hook!.takeaway);
   });
 
   it("re-reads a week: its unapplied learnings are replaced, applied ones kept and not repeated", async () => {

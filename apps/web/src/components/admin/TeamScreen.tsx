@@ -19,7 +19,6 @@ export function TeamScreen() {
   if (!canManageUsers) {
     return (
       <EmptyState
-        eyebrow="Admin"
         title="Admins only."
         description="Roles, deactivation and invites are managed by an admin. Ask one if you need a teammate added."
         action={
@@ -34,9 +33,10 @@ export function TeamScreen() {
   return (
     <>
       <PageHeader
-        eyebrow="Admin"
-        title="The team."
-        description="Admin, Manager and Editor; nothing more until pain proves it. ENMO sends no email: invite links are copied and shared by hand."
+        hidden
+        // Named as the account menu names it, so the menu item and the page agree.
+        title="Admin"
+        description="The team: Admins manage it, Managers set up clients and approve plans, Editors brief campaigns and edit posts. ENMO doesn't send email: copy each invite link and share it yourself."
         actions={
           canInvite ? (
             <Button variant="primary" onClick={() => setInviting(true)}>

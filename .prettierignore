@@ -2,3 +2,5 @@ pnpm-lock.yaml
 **/src/generated
 **/prisma/migrations/**/migration.sql
 docs/*.md
+# A sample client website the brand-kit tests read: kept as a site would serve it.
+apps/api/test/fixtures/site

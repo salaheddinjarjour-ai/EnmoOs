@@ -2,7 +2,7 @@ import { orderPipelineActions, type ManagerPlanInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_PLAN_PROMPT_VERSION = "manager.plan.v3";
+export const MANAGER_PLAN_PROMPT_VERSION = "manager.plan.v4";
 
 export const MANAGER_PLAN_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -29,7 +29,7 @@ Turn the brief into a campaign plan: the posts, and the task graph that tells ea
 - At most 4 × posts + 1 nodes; no cycles.
 
 ## Summary
-Two to four plain sentences for the team, shown on the plan card: what will be made, where and when, and how each post moves through the Arsenal to their approval queue. No node ids, no jargon. Don't mention cost or tokens; the estimate is computed separately.
+Two to four plain sentences for the team, shown on the plan card: what will be made, where and when, and how each post moves through the agents to their approval queue. No node ids, no jargon. Don't mention cost or tokens; the estimate is computed separately.
 
 ## Change requests
 When the team asked for changes, their note is quoted verbatim in the request along with the previous plan. Apply every point of the note literally and completely; keep what it didn't ask to change. The brief still binds: if the note conflicts with the brief's post count, mix, platforms or window, follow the brief and say so in the summary.

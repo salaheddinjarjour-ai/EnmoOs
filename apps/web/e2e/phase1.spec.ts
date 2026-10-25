@@ -1,10 +1,10 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
-import { addChips, openClientTab, primaryNav, signIn, toast } from "./helpers";
+import { addChips, openAccountMenu, openClientTab, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 1 exit (DESIGN "Phase 1 — Foundation"): log in, create a client, see the dashboard.
- * The seeded admin signs in, sees the idle Arsenal, creates "Qahwa Co" with banned words, finds
+ * The seeded admin signs in, sees the empty Command Center, creates "Qahwa Co" with banned words, finds
  * it on the roster and works through its settings tabs; an invited Editor joins through the
  * one-time link and gets no admin controls. The admin then revokes her mid-session (her open tab
  * is sent to sign in), restores and promotes her, and she names herself on Qahwa Co's approval
@@ -46,7 +46,7 @@ async function expectReadOnly(panel: Locator, notice: string): Promise<void> {
 
 const CLIENT = "Qahwa Co";
 const CLIENT_LINK = new RegExp(CLIENT);
-const IDLE = "The Arsenal is idle. Give it a brief.";
+const NO_CAMPAIGNS = "No campaigns yet.";
 const VIEW_ONLY = "View only · Managers and Admins edit client settings";
 const EDITOR = {
   name: "Layla Haddad",
@@ -54,7 +54,7 @@ const EDITOR = {
   password: "cardamom-and-saffron-42",
 };
 
-test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ page }) => {
+test("the admin signs in, is asked for a first client and creates Qahwa Co", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -70,15 +70,24 @@ test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ 
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/command$/);
 
-  // The Command Center shell and its cinematic empty state, with one green CTA.
-  await expect(page.getByRole("heading", { name: IDLE })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Start a brief" })).toHaveAttribute("href", "/brief");
-  await expect(primaryNav(page).getByRole("link", { name: "Admin" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Simulated modes" })).toContainText("Dry-run");
+  // The Command Center shell: with no client yet, its one green action is adding one.
+  await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add a client" })).toHaveAttribute(
+    "href",
+    "/clients",
+  );
+  // Admin lives under "System" in the account menu now.
+  await expect(
+    (await openAccountMenu(page)).getByRole("menuitem", { name: "Admin" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  // The System card moved from the Command Center to Developer, Status.
+  await page.goto("/developer?tab=status");
+  await expect(page.getByRole("region", { name: "System" })).toContainText("Dry run");
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
   await expect(page).toHaveURL(/\/clients$/);
-  await expect(page.getByRole("heading", { name: "No brands on the roster yet." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
 
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
@@ -92,7 +101,7 @@ test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ 
   await dialog.getByRole("button", { name: "Create client" }).click();
 
   await expect(dialog).toBeHidden();
-  await expect(toast(page, `${CLIENT} is on the roster`)).toBeVisible();
+  await expect(toast(page, `${CLIENT} added`)).toBeVisible();
   const card = page.getByRole("link", { name: CLIENT_LINK });
   await expect(card).toBeVisible();
   await expect(card).toContainText("/qahwa-co");
@@ -101,15 +110,21 @@ test("the admin signs in, sees the idle Arsenal and creates Qahwa Co", async ({ 
   await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
   await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
   const clientPanel = page.getByRole("tabpanel", { name: CLIENT });
-  await expect(clientPanel.getByRole("heading", { name: IDLE })).toBeVisible();
+  await expect(
+    clientPanel.getByRole("heading", { name: `No campaigns for ${CLIENT} yet.` }),
+  ).toBeVisible();
   await expect(clientPanel.getByRole("link", { name: "Start a brief" })).toHaveAttribute(
     "href",
-    /\/brief\?clientId=/,
+    /\/brief\?client=/,
   );
-  // A narrow window still says the run is simulated.
+  // A narrow window still says the run is a test.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("list", { name: "Simulated modes" })).toBeHidden();
-  await expect(page.getByText("Simulated", { exact: true })).toBeVisible();
+  await page.goto("/developer?tab=status");
+  const system = page.getByRole("region", { name: "System" });
+  await expect(system).toContainText("Dry run");
+  await expect(system).toContainText(
+    "Test mode: what you see here doesn't reach a real client account.",
+  );
 });
 
 test("Qahwa Co's settings hold its voice, style, banned words, accounts and chain", async ({
@@ -126,11 +141,18 @@ test("Qahwa Co's settings hold its voice, style, banned words, accounts and chai
   await page.getByRole("link", { name: CLIENT_LINK }).click();
   await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Client settings" }).getByRole("tab")).toHaveText([
+    "Discovery",
     "Brand voice",
     "Visual style",
     /^Banned words/,
     "Accounts",
     /^Approval chain/,
+    // Phase 2: the client's skill file and brand kit, the links a client opens, contracts, and
+    // the ids of outside services.
+    "Profile",
+    "Client access",
+    "Contracts",
+    "Connections",
   ]);
 
   // Brand voice
@@ -229,9 +251,9 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
   browser,
 }) => {
   await signIn(page, E2E_ADMIN);
-  await primaryNav(page).getByRole("link", { name: "Admin" }).click();
+  await (await openAccountMenu(page)).getByRole("menuitem", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
-  await expect(page.getByRole("heading", { name: "The team." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Invite teammate" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite a teammate" });
@@ -256,10 +278,13 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await editor.getByRole("button", { name: "Join ENMO OS" }).click();
 
     await expect(editor).toHaveURL(/\/command$/);
-    await expect(editor.getByRole("heading", { name: IDLE })).toBeVisible();
+    await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
     const nav = primaryNav(editor);
     await expect(nav.getByRole("link", { name: "Clients" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await expect(
+      (await openAccountMenu(editor)).getByRole("menuitem", { name: "Admin" }),
+    ).toHaveCount(0);
+    await editor.keyboard.press("Escape");
 
     // Editors read clients but can't create or change them, on any settings tab.
     await nav.getByRole("link", { name: "Clients" }).click();
@@ -352,7 +377,10 @@ test("a teammate revoked mid-session is sent to sign in; restored and promoted, 
     // Archiving clients, connected accounts and the team stay with admins.
     await expect(layla.getByRole("button", { name: "Archive client" })).toHaveCount(0);
     await expect(primaryNav(layla).getByRole("link", { name: "Clients" })).toBeVisible();
-    await expect(primaryNav(layla).getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await expect(
+      (await openAccountMenu(layla)).getByRole("menuitem", { name: "Admin" }),
+    ).toHaveCount(0);
+    await layla.keyboard.press("Escape");
     const laylaAccounts = await openClientTab(layla, "Accounts");
     await expect(laylaAccounts.getByRole("list", { name: "Connected accounts" })).toContainText(
       "@qahwaco",
@@ -375,7 +403,7 @@ test("a teammate revoked mid-session is sent to sign in; restored and promoted, 
     await admin.reload();
     const stalled = admin.getByRole("region", { name: "Approval chains the team can't complete" });
     // The notice mounts with the page header and says when it has checked the fresh chains.
-    await expect(admin.getByRole("heading", { name: "The team." })).toBeVisible();
+    await expect(admin.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
     await expect(admin.getByText("Checking approval chains")).toHaveCount(0);
     await expect(members).toContainText(EDITOR.name);
     await expect(stalled).toHaveCount(0);
@@ -421,7 +449,7 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(EDITOR.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/command$/);
-  await expect(page.getByRole("heading", { name: IDLE })).toBeVisible();
+  await expect(page.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
 
   // Already signed in, /login forwards straight to `next`: hostile values land on the dashboard.
   for (const next of [
@@ -481,4 +509,67 @@ test("an archived client leaves the roster but stays readable; signing out ends 
   } finally {
     await context.close();
   }
+});
+
+test("a client is drafted from its discovery questionnaire, and keeps every answer", async ({
+  page,
+}) => {
+  const questionnaire = [
+    "Category,Question / Information Required,Client Response / Notes",
+    "Brand Overview,What is the official brand name and how should it be written across all communications?,Sahara Labs - مختبرات صحارى",
+    ",What is Sahara Labs's main value proposition?,Lab-grade skincare for desert climates.",
+    'Visual Identity,What fonts/typefaces should be used?,"Tajawal, Poppins"',
+    'Creative Direction,"How would you describe the desired visual style? (e.g. modern, minimal)","Clean, clinical and warm."',
+    ",Are there brands or visual styles that Sahara Labs wants to avoid?,Glossy beauty clichés",
+    'Social Media Design,Which platforms require creative assets?,"Instagram, LinkedIn"',
+    "Delivery,Are there specific file naming or folder organization requirements?,-",
+  ].join("\n");
+
+  await signIn(page, E2E_ADMIN);
+  await page.goto("/clients");
+  await page.getByRole("button", { name: "New client" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New client" });
+  await dialog.getByLabel("Import discovery questionnaire (CSV)").setInputFiles({
+    name: "Sahara Labs discovery.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(questionnaire),
+  });
+  await expect(
+    dialog.getByText(
+      "7 answers from Sahara Labs discovery.csv. Filled in: name, brand voice, visual style, fonts, platforms.",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Name")).toHaveValue("Sahara Labs - مختبرات صحارى");
+  await expect(dialog.getByLabel("Brand voice")).toHaveValue(
+    "Value proposition: Lab-grade skincare for desert climates.",
+  );
+  // LinkedIn isn't a platform ENMO OS posts to: only Instagram is ticked.
+  await expect(dialog.getByRole("checkbox", { name: "Instagram" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "TikTok" })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Create client" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Sahara Labs/ })
+    .click();
+  // A client with a questionnaire opens on it.
+  const discovery = page.getByRole("tabpanel", { name: /Discovery/ });
+  await expect(discovery).toContainText("7 answers from Sahara Labs discovery.csv");
+  await expect(discovery.getByRole("heading", { name: "Creative Direction" })).toBeVisible();
+  await expect(discovery).toContainText("Glossy beauty clichés");
+  await expect(discovery.getByText("No answer")).toBeVisible();
+
+  const style = await openClientTab(page, "Visual style");
+  await expect(style.getByRole("button", { name: "Remove Glossy beauty clichés" })).toBeVisible();
+  await expect(style.getByLabel("Display font")).toHaveValue("POPPINS");
+
+  // Leave the roster as later specs expect it.
+  await page.getByRole("button", { name: "Archive client" }).click();
+  await page
+    .getByRole("dialog", { name: /^Archive Sahara Labs/ })
+    .getByRole("button", { name: "Archive client" })
+    .click();
+  await expect(page).toHaveURL(/\/clients$/);
 });

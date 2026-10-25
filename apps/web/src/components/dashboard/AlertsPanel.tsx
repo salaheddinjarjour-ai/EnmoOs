@@ -13,33 +13,41 @@ import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useLiveAlerts } from "@/lib/realtime";
 import {
+  ALERT_KIND_LABEL,
+  ALERT_KIND_TONE,
   alertActionLabel,
   coveredLiveAlerts,
   liveAlertsToShow,
   openAlertsToShow,
+  type AlertTone,
 } from "./alerts-model";
 import { analysisNotice } from "./learning-model";
 
 /*
  * What needs a human (MASTER_PLAN §03 "failure/stuck alerts"): the daily token budget when work
  * waits on it, the API's open alerts for the client (GET /dashboard/alerts: flagged and failed
- * posts, escalated, failed and stuck tasks, failed publishing, unreadable metrics, failed weekly
- * analyses, expiring tokens), each with the route or action that resolves it (Retry analysis runs
- * a failed week again, for MANAGER+), and alerts that arrived live this session about something
- * the list doesn't carry. A live alert the list has carried is retired, so it can't come back once
- * the list drops it; dismissing one only hides it here.
+ * posts, posts held off the schedule, escalated, failed and stuck tasks, failed publishing,
+ * unreadable metrics, failed weekly analyses, expiring tokens), each with the route or action that
+ * resolves it (Retry analysis runs a failed week again, for MANAGER+), and alerts that arrived live
+ * this session about something the list doesn't carry. A live alert the list has carried is
+ * retired, so it can't come back once the list drops it; dismissing one only hides it here. The
+ * kind words and colours are the bell's (alerts-model.ts), so both say the same thing.
  */
 
-const KIND_LABEL: Readonly<Record<AlertKind, string>> = {
-  stuck: "Stuck",
-  failed: "Failed",
-  escalated: "Escalated",
-  budget: "Budget",
-  token_expiring: "Token",
+const LINK_CLASS =
+  "inline-flex min-h-9 items-center text-xs whitespace-nowrap text-steel underline decoration-steel/40 underline-offset-4 hover:text-paper";
+
+const KIND_CLASS: Readonly<Record<AlertTone, string>> = {
+  red: "text-red-300",
+  amber: "text-amber-200",
+  green: "text-enmo",
 };
 
-const LINK_CLASS =
-  "text-xs whitespace-nowrap text-steel underline decoration-steel/40 underline-offset-4 hover:text-paper";
+const ROW_CLASS: Readonly<Record<AlertTone, string>> = {
+  red: "border-red-400/25 bg-red-500/[0.04]",
+  amber: "border-amber-300/20 bg-amber-300/[0.03]",
+  green: "border-enmo/20 bg-enmo/[0.04]",
+};
 
 export function AlertsPanel({
   clientId,
@@ -76,7 +84,7 @@ export function AlertsPanel({
       <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
         Alerts
         {alerts.isSuccess ? (
-          <span className="font-mono text-[11px] text-steel tabular-nums">{count}</span>
+          <span className="tabular-nums text-xs text-steel ">{count}</span>
         ) : null}
       </h2>
       {alerts.isError ? (
@@ -93,12 +101,12 @@ export function AlertsPanel({
         </p>
       ) : clear ? (
         <p className="rounded-xl border border-line bg-panel/50 px-4 py-3 text-sm text-steel">
-          All clear. Nothing is waiting on a human.
+          All clear. No failures, stuck work, held posts or unusual results to act on.
         </p>
       ) : count > 0 ? (
         <ul className="flex flex-col gap-2">
           {budgetAlert ? (
-            <AlertRow kind="Budget">
+            <AlertRow kind="budget">
               {use?.exhausted
                 ? `Today's token budget is spent (${formatTokens(budgetAlert.used)}/${formatTokens(budgetAlert.cap)}).`
                 : `${formatTokens(budgetAlert.remaining)} tokens left today.`}{" "}
@@ -110,7 +118,7 @@ export function AlertsPanel({
           {open.map((alert) => (
             <AlertRow
               key={alert.id}
-              kind={KIND_LABEL[alert.kind]}
+              kind={alert.kind}
               meta={<RelativeTime iso={alert.createdAt} />}
               action={
                 alert.action && canRun ? (
@@ -128,7 +136,7 @@ export function AlertsPanel({
           {extra.map((alert) => (
             <AlertRow
               key={alert.id}
-              kind={KIND_LABEL[alert.kind]}
+              kind={alert.kind}
               meta={<RelativeTime iso={alert.receivedAt} />}
               action={
                 <>
@@ -184,30 +192,36 @@ function RetryAnalysis({ action }: { action: AlertAction }) {
   );
 }
 
+/**
+ * One alert: its kind word (coloured like the bell's dot), the message, when, and the way out. On a
+ * phone the three stack, so the message keeps the full width instead of a dozen characters.
+ */
 function AlertRow({
   kind,
   meta,
   action,
   children,
 }: {
-  kind: string;
+  kind: AlertKind;
   meta?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const tone = ALERT_KIND_TONE[kind];
   return (
     <li
       className={cx(
-        "flex flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.03] px-4 py-3",
+        "flex flex-col gap-1 rounded-xl border px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3",
+        ROW_CLASS[tone],
       )}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <span className="mt-0.5 font-mono text-[10px] tracking-[0.16em] whitespace-nowrap text-amber-200 uppercase">
-          {kind}
+      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
+        <span className={cx("mt-0.5 text-xs font-medium whitespace-nowrap", KIND_CLASS[tone])}>
+          {ALERT_KIND_LABEL[kind]}
         </span>
         <p className="min-w-0 text-sm leading-relaxed text-paper/85">{children}</p>
       </div>
-      <div className="flex items-center gap-3 font-mono text-[10px] text-steel">
+      <div className="flex items-center gap-3 tabular-nums text-xs text-steel sm:shrink-0 sm:pt-0.5">
         {meta}
         {action}
       </div>

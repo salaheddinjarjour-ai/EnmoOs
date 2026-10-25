@@ -15,9 +15,9 @@ import { runAttempt, type JobProcessor } from "../types";
  * credentials, an unknown model), the take FAILS and its task is handed to people.
  */
 export const renderSubmitProcessor: JobProcessor = async (job, deps) => {
-  const { assetId } = parseJobData(JOB.renderSubmit, job.data);
+  const { assetId, wait } = parseJobData(JOB.renderSubmit, job.data);
   try {
-    await submitRender(deps, assetId);
+    await submitRender(deps, assetId, wait ?? 0);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     if (isPermanentVisualError(error)) {

@@ -26,7 +26,7 @@ export function PlatformChips({
         ) : (
           <li
             key={platform}
-            className="inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.5 text-[11px] text-steel"
+            className="inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.5 text-xs text-steel"
           >
             <span aria-hidden className={cx("size-1.5 rounded-full", PLATFORM_DOT[platform])} />
             {PLATFORM_LABEL[platform]}
@@ -56,7 +56,7 @@ export function PostTypeChip({
   return (
     <span
       className={cx(
-        "inline-flex h-5 shrink-0 items-center rounded border border-line px-1.5 font-mono text-[10px] tracking-[0.12em] text-steel uppercase",
+        "inline-flex h-5 shrink-0 items-center rounded border border-line px-1.5 text-xs text-steel font-medium",
         className,
       )}
     >

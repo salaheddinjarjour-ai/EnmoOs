@@ -81,6 +81,21 @@ export const JOB = {
   tickMetrics: "tick.metrics",
   /** ANALYST_CRON (Mondays 06:00 UTC): an analyst.client job per active client for the past week. */
   tickAnalyst: "tick.analyst",
+  /* Phase 2 (docs/PHASE_2_PLAN.md) */
+  /** Transcribe a READY upload (footage or a voice note) into its Transcript. */
+  uploadTranscribe: "upload.transcribe",
+  /** Rank the stretches of a transcribed upload worth cutting as shorts (ClipCandidate rows). */
+  clipsPick: "clips.pick",
+  /** Cut one chosen ClipCandidate as a 9:16 clip with captions, into Storage. */
+  clipRender: "clip.render",
+  /** Read a client's website and propose its brand kit (BrandKitProposal). */
+  brandKitExtract: "brandkit.extract",
+  /** Build a ClientReport: gather the period's numbers, then the Analyst's written summary. */
+  reportBuild: "report.build",
+  /** The Media Buyer drafts one MediaPlan version. */
+  mediaPlanDraft: "mediaplan.draft",
+  /** Daily: on the first days of a month, a report.build per active client for the month before. */
+  tickReports: "tick.reports",
 } as const;
 export type JobName = (typeof JOB)[keyof typeof JOB];
 
@@ -91,6 +106,7 @@ export const TICK_JOB_NAMES = [
   JOB.tickTokens,
   JOB.tickMetrics,
   JOB.tickAnalyst,
+  JOB.tickReports,
 ] as const;
 export type TickJobName = (typeof TICK_JOB_NAMES)[number];
 
@@ -117,6 +133,13 @@ export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "tick.tokens": "ops",
   "tick.metrics": "ops",
   "tick.analyst": "ops",
+  "upload.transcribe": "media",
+  "clips.pick": "agents",
+  "clip.render": "media",
+  "brandkit.extract": "agents",
+  "report.build": "agents",
+  "mediaplan.draft": "agents",
+  "tick.reports": "ops",
 };
 
 /** A short token that makes a deliberate re-queue a new job, e.g. "stall1" or "budget-2026-09-25". */
@@ -151,7 +174,11 @@ export const TaskRunJob = z.object({
 export type TaskRunJob = z.infer<typeof TaskRunJob>;
 
 /** render.submit: the Asset row carries the shot (prompt, params); the job only names it. */
-export const RenderSubmitJob = z.object({ assetId: Id });
+export const RenderSubmitJob = z.object({
+  assetId: Id,
+  /** How often the take has already waited for a free render slot (VisualProvider.maxInFlight). */
+  wait: z.int().positive().optional(),
+});
 export type RenderSubmitJob = z.infer<typeof RenderSubmitJob>;
 
 export const RenderPollJob = z.object({
@@ -283,6 +310,26 @@ export const AnalystClientJob = z.object({
 });
 export type AnalystClientJob = z.infer<typeof AnalystClientJob>;
 
+/* Phase 2 payloads: each job names one row; the row carries everything else. */
+
+export const UploadTranscribeJob = z.object({ uploadId: Id });
+export type UploadTranscribeJob = z.infer<typeof UploadTranscribeJob>;
+
+export const ClipsPickJob = z.object({ uploadId: Id });
+export type ClipsPickJob = z.infer<typeof ClipsPickJob>;
+
+export const ClipRenderJob = z.object({ clipId: Id });
+export type ClipRenderJob = z.infer<typeof ClipRenderJob>;
+
+export const BrandKitExtractJob = z.object({ proposalId: Id });
+export type BrandKitExtractJob = z.infer<typeof BrandKitExtractJob>;
+
+export const ReportBuildJob = z.object({ reportId: Id });
+export type ReportBuildJob = z.infer<typeof ReportBuildJob>;
+
+export const MediaPlanDraftJob = z.object({ mediaPlanId: Id });
+export type MediaPlanDraftJob = z.infer<typeof MediaPlanDraftJob>;
+
 /** Scheduler ticks carry no data; everything they act on is read from the database. */
 export const TickJob = z.object({});
 export type TickJob = z.infer<typeof TickJob>;
@@ -309,6 +356,13 @@ export const JOB_PAYLOADS = {
   "tick.tokens": TickJob,
   "tick.metrics": TickJob,
   "tick.analyst": TickJob,
+  "upload.transcribe": UploadTranscribeJob,
+  "clips.pick": ClipsPickJob,
+  "clip.render": ClipRenderJob,
+  "brandkit.extract": BrandKitExtractJob,
+  "report.build": ReportBuildJob,
+  "mediaplan.draft": MediaPlanDraftJob,
+  "tick.reports": TickJob,
 } as const satisfies Record<JobName, z.ZodType>;
 export type JobData<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
 
@@ -382,6 +436,19 @@ export const jobIds = {
   /** DESIGN's analyst:<clientId>:<weekOf>; a requeue token lets a teammate ask again. */
   analystClient: ({ clientId, weekOf }: AnalystClientJob, requeue?: RequeueToken | null) =>
     `analyst-${clientId}-${weekOf}${requeueSuffix(requeue)}`,
+  /* Phase 2: one job per row; a requeue token lets a teammate (or a retry) ask again. */
+  uploadTranscribe: ({ uploadId }: UploadTranscribeJob, requeue?: RequeueToken | null) =>
+    `transcribe-${uploadId}${requeueSuffix(requeue)}`,
+  clipsPick: ({ uploadId }: ClipsPickJob, requeue?: RequeueToken | null) =>
+    `clips-${uploadId}${requeueSuffix(requeue)}`,
+  clipRender: ({ clipId }: ClipRenderJob, requeue?: RequeueToken | null) =>
+    `clip-${clipId}${requeueSuffix(requeue)}`,
+  brandKitExtract: ({ proposalId }: BrandKitExtractJob, requeue?: RequeueToken | null) =>
+    `brandkit-${proposalId}${requeueSuffix(requeue)}`,
+  reportBuild: ({ reportId }: ReportBuildJob, requeue?: RequeueToken | null) =>
+    `report-${reportId}${requeueSuffix(requeue)}`,
+  mediaPlanDraft: ({ mediaPlanId }: MediaPlanDraftJob, requeue?: RequeueToken | null) =>
+    `mediaplan-${mediaPlanId}${requeueSuffix(requeue)}`,
 } as const;
 
 function requeueSuffix(requeue: RequeueToken | null | undefined): string {
@@ -453,6 +520,7 @@ export const JOB_OPTIONS: Readonly<Partial<Record<JobName, JobsOptions>>> = {
   "tick.tokens": { attempts: 1 },
   "tick.metrics": { attempts: 1 },
   "tick.analyst": { attempts: 1 },
+  "tick.reports": { attempts: 1 },
 };
 
 /** BullMQ Worker settings shared by every queue (runtime.ts adds concurrency and drainDelay). */

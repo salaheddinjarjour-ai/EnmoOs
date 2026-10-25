@@ -47,7 +47,7 @@ export function CopyField({
           value={value}
           aria-describedby={describedBy}
           onFocus={(event) => event.currentTarget.select()}
-          className={cx(CONTROL_CLASS, "h-10 min-w-0 flex-1 px-3 font-mono text-xs")}
+          className={cx(CONTROL_CLASS, "h-10 min-w-0 flex-1 px-3 tabular-nums text-xs")}
         />
         <Button variant={buttonVariant} onClick={() => void copy()} className="w-28">
           {state === "copied" ? "Copied" : state === "failed" ? "Select it" : "Copy link"}

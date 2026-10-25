@@ -129,7 +129,7 @@ export function ConnectAccountForm({
           label={EXTERNAL_ID_LABEL[platform]}
           value={externalId}
           onChange={(event) => setExternalId(event.target.value)}
-          inputClassName="font-mono text-[13px]"
+          inputClassName="tabular-nums text-[13px]"
           error={errors.externalId}
           required
         />
@@ -147,7 +147,7 @@ export function ConnectAccountForm({
           onChange={(event) => setAccessToken(event.target.value)}
           autoComplete="off"
           spellCheck={false}
-          inputClassName="font-mono text-[13px]"
+          inputClassName="tabular-nums text-[13px]"
           error={errors.accessToken}
           required
         />
@@ -159,7 +159,7 @@ export function ConnectAccountForm({
           autoComplete="off"
           spellCheck={false}
           placeholder="Optional"
-          inputClassName="font-mono text-[13px]"
+          inputClassName="tabular-nums text-[13px]"
           error={errors.refreshToken}
         />
         <Input
@@ -175,7 +175,7 @@ export function ConnectAccountForm({
           value={scopes}
           onChange={(event) => setScopes(event.target.value)}
           placeholder="pages_manage_posts, instagram_content_publish"
-          inputClassName="font-mono text-[13px]"
+          inputClassName="tabular-nums text-[13px]"
           hint="Comma or space separated. Optional."
           error={errors.scopes}
         />

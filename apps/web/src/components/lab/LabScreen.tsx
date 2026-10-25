@@ -1,0 +1,410 @@
+"use client";
+
+import type { AssetDto, NamedRef } from "@enmo/shared";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ClientRail } from "@/components/clients/ClientRail";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { FormAlert } from "@/components/ui/Field";
+import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { Tabs, type TabItem } from "@/components/ui/Tabs";
+import { useToast } from "@/components/ui/Toast";
+import { FootageShelf } from "@/components/uploads/FootageShelf";
+import { AssetDrawer } from "@/components/vault/AssetDrawer";
+import { AssetGrid, GRID_CLASS } from "@/components/vault/AssetGrid";
+import { useDebouncedValue } from "@/components/vault/useDebouncedValue";
+import { VaultFilters } from "@/components/vault/VaultFilters";
+import {
+  EMPTY_FILTERS,
+  filtersFromSearchParams,
+  hasActiveFilters,
+  toAssetListFilters,
+  vaultSearch,
+  type VaultFilters as Filters,
+} from "@/components/vault/vault-model";
+import { useAssetList } from "@/hooks/useAssets";
+import { useCampaigns } from "@/hooks/useCampaigns";
+import { useClients } from "@/hooks/useClients";
+import { useUploads } from "@/hooks/useUploads";
+import { errorMessage } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { withClient as briefFor } from "@/lib/client-param";
+import { downloadClientZip, type ZipProgress } from "./download";
+import {
+  LAB_PAGE_STEP,
+  namesLine,
+  nextShown,
+  shelfOf,
+  tabOf,
+  visibleTabs,
+  withClient,
+  withShelf,
+  withTab,
+  type LabTab,
+} from "./lab-model";
+import { RenderingNow } from "./RenderingNow";
+
+/*
+ * ENMO Lab (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
+ * stays on the left; the main area has pill tabs with counts (Assets, Footage, and Rendering now
+ * while something renders). Assets has a sticky toolbar (shelves, search, filters) over an even
+ * grid of picture-first cards, "Show more" for the next page; a take opens in the drawer, where
+ * its versions read as a revision chat and the next instruction regenerates it in place. "New
+ * brief" and "Download all" sit in the page header. The address carries the client, the filters,
+ * the tab (`?tab=`) and the open take (`?asset=`), so old Vault links land on the same take.
+ */
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+export function LabScreen() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [filters, setFilters] = useState<Filters>(() => filtersFromSearchParams(params));
+  const [tab, setTab] = useState<LabTab>(() => tabOf(params.get("tab")));
+  const q = useDebouncedValue(filters.q, SEARCH_DEBOUNCE_MS);
+  const applied = useMemo<Filters>(() => ({ ...filters, q }), [filters, q]);
+  const openId = params.get("asset");
+
+  const list = useAssetList(toAssetListFilters(applied));
+  const clients = useClients();
+  const campaigns = useCampaigns();
+  const canBrief = useCan("campaigns.create");
+  const canAddClient = useCan("clients.write");
+
+  const search = withTab(vaultSearch(applied, openId), tab);
+  const currentSearch = params.size > 0 ? `?${params.toString()}` : "";
+  useEffect(() => {
+    if (search !== currentSearch) router.replace(`${pathname}${search}`, { scroll: false });
+  }, [search, currentSearch, pathname, router]);
+
+  const openTake = (assetId: string | null) =>
+    router.replace(`${pathname}${withTab(vaultSearch(applied, assetId), tab)}`, {
+      scroll: false,
+    });
+
+  const roster = clients.data ?? [];
+  const client = roster.find((item) => item.id === filters.clientId) ?? null;
+  const pickClient = (clientId: string | null) =>
+    setFilters((current) =>
+      withClient(
+        current,
+        clientId,
+        (campaignId) => campaigns.data?.find((c) => c.id === campaignId)?.client?.id,
+      ),
+    );
+
+  // The same reads as the Rendering now and Footage panels, so the tab counts cost no extra calls.
+  const rendering = useAssetList({
+    inFlight: true,
+    ...(filters.clientId ? { clientId: filters.clientId } : {}),
+  });
+  const renderingCount = rendering.data?.pages.flatMap((page) => page.items).length ?? 0;
+  const uploads = useUploads(
+    { clientId: client?.id ?? undefined, limit: 100 },
+    { enabled: client !== null },
+  );
+
+  const assets: AssetDto[] = list.data?.pages.flatMap((page) => page.items) ?? [];
+  // Only a screenful of cards at first; "Show more" adds another step (and fetches when needed).
+  const filterKey = JSON.stringify(applied);
+  const [step, setStep] = useState({ key: filterKey, shown: LAB_PAGE_STEP });
+  const shown = step.key === filterKey ? step.shown : LAB_PAGE_STEP;
+  const showMore = () => {
+    // The platform frames are grouped under their masters: they show as loaded.
+    if (applied.variants) {
+      void list.fetchNextPage();
+      return;
+    }
+    const next = nextShown(shown, assets.length, list.hasNextPage);
+    setStep({ key: filterKey, shown: next.shown });
+    if (next.fetch) void list.fetchNextPage();
+  };
+  const shelf = shelfOf(filters);
+  const narrowed = hasActiveFilters({ ...applied, clientId: null, kind: null, variants: false });
+  const unit = applied.variants ? ["frame", "frames"] : ["take", "takes"];
+  const settling = filters.q !== q || (list.isPlaceholderData && list.isFetching);
+
+  if (clients.isSuccess && roster.length === 0) {
+    return (
+      <>
+        <PageHeader hidden title="ENMO Lab" />
+        <EmptyState
+          title="No clients yet."
+          description="The Lab keeps every video, image and post the team makes, client by client. Add a client, then start a brief."
+          action={
+            canAddClient ? (
+              <ButtonLink href="/clients" variant="primary" size="lg">
+                Add a client
+              </ButtonLink>
+            ) : null
+          }
+        />
+      </>
+    );
+  }
+
+  const assetsPanel = (
+    <>
+      <div className="sticky top-16 z-20 -mx-2 mb-4 bg-void/90 px-2 py-2 backdrop-blur-md">
+        <VaultFilters
+          filters={filters}
+          onChange={setFilters}
+          campaigns={campaigns.data ?? []}
+          shelf={shelf}
+          onShelf={(next) => setFilters((current) => withShelf(current, next))}
+        />
+      </div>
+
+      {list.isPending ? (
+        <LoadingRegion label="Loading the Lab">
+          <div className={GRID_CLASS}>
+            {Array.from({ length: 8 }, (_, index) => (
+              <Skeleton key={index} className="aspect-[4/5] w-full rounded-2xl" />
+            ))}
+          </div>
+        </LoadingRegion>
+      ) : list.isError ? (
+        <div className="flex flex-col items-start gap-4">
+          <FormAlert>{errorMessage(list.error)}</FormAlert>
+          <Button onClick={() => void list.refetch()}>Try again</Button>
+        </div>
+      ) : assets.length === 0 && !narrowed ? (
+        <EmptyState
+          title={
+            shelf === "frames"
+              ? "No platform frames yet."
+              : client
+                ? `Nothing for ${client.name} yet.`
+                : "Nothing here yet."
+          }
+          description={
+            shelf === "frames"
+              ? "The Adapter cuts a 4:5, 1:1 and 9:16 frame from every approved master take."
+              : "Videos and images appear here as they render, after you approve a campaign plan."
+          }
+          action={
+            canBrief ? (
+              <ButtonLink href={briefFor("/brief", client?.id)} variant="primary" size="lg">
+                Start a brief
+              </ButtonLink>
+            ) : null
+          }
+        />
+      ) : assets.length === 0 ? (
+        <div className="flex flex-col items-center gap-4 py-16 text-center">
+          <p className="text-sm text-steel">
+            {applied.q.trim() ? (
+              <>
+                No {unit[0]} matches <span className="text-paper">“{applied.q.trim()}”</span>.
+              </>
+            ) : (
+              `No ${unit[1]} match these filters.`
+            )}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              setFilters((current) => ({
+                ...EMPTY_FILTERS,
+                clientId: current.clientId,
+                kind: current.kind,
+                variants: current.variants,
+              }))
+            }
+          >
+            Clear filters
+          </Button>
+        </div>
+      ) : (
+        <div
+          aria-busy={settling || undefined}
+          className={cx("transition-opacity duration-200 ease-enmo", settling && "opacity-60")}
+        >
+          <p className="mb-3 text-xs font-medium text-steel">
+            {assets.length}
+            {list.hasNextPage ? "+" : ""} {assets.length === 1 ? unit[0] : unit[1]}
+            {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}
+          </p>
+          <AssetGrid
+            assets={applied.variants ? assets : assets.slice(0, shown)}
+            frames={applied.variants}
+            hideCampaign={Boolean(applied.campaignId)}
+            onOpen={openTake}
+            hasNextPage={(!applied.variants && assets.length > shown) || list.hasNextPage}
+            fetchingNextPage={list.isFetchingNextPage}
+            onLoadMore={showMore}
+          />
+        </div>
+      )}
+    </>
+  );
+
+  const content: Record<
+    LabTab,
+    { count: string | undefined; live?: boolean; node: React.ReactNode }
+  > = {
+    assets: {
+      count: list.isSuccess ? `${assets.length}${list.hasNextPage ? "+" : ""}` : undefined,
+      node: assetsPanel,
+    },
+    footage: {
+      count: uploads.data ? String(uploads.data.length) : undefined,
+      node: <FootageShelf client={client ? { id: client.id, name: client.name } : null} />,
+    },
+    rendering: {
+      count:
+        renderingCount > 0 ? `${renderingCount}${rendering.hasNextPage ? "+" : ""}` : undefined,
+      live: true,
+      node:
+        renderingCount > 0 ? (
+          <RenderingNow clientId={filters.clientId} onOpen={openTake} />
+        ) : (
+          <EmptyState
+            title="Nothing is rendering."
+            description="Videos and images queue here while they render, with the time each probably has left."
+            action={
+              canBrief ? (
+                <ButtonLink href={briefFor("/brief", client?.id)} variant="primary">
+                  Start a brief
+                </ButtonLink>
+              ) : null
+            }
+          />
+        ),
+    },
+  };
+  const items: TabItem[] = visibleTabs(tab, renderingCount).map((item) => ({
+    id: item.id,
+    label: item.label,
+    badge: <CountChip value={content[item.id].count} live={content[item.id].live} />,
+    content: content[item.id].node,
+  }));
+
+  return (
+    <>
+      <PageHeader
+        hidden
+        title="ENMO Lab"
+        description={
+          client
+            ? `${client.name} · ${client.counts.campaigns} ${client.counts.campaigns === 1 ? "campaign" : "campaigns"} · ${client.counts.posts} ${client.counts.posts === 1 ? "post" : "posts"}`
+            : "Pick a client to see only its work and download it in one zip."
+        }
+        actions={
+          client ? (
+            <>
+              {canBrief ? (
+                <ButtonLink href={briefFor("/brief", client.id)} variant="secondary" size="sm">
+                  New brief
+                </ButtonLink>
+              ) : null}
+              <DownloadAll key={client.id} client={{ id: client.id, name: client.name }} />
+            </>
+          ) : null
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8">
+        <ClientRail
+          clients={roster}
+          loading={clients.isPending}
+          picked={filters.clientId}
+          onPick={pickClient}
+        />
+        <div className="min-w-0">
+          <Tabs
+            label="Lab sections"
+            value={tab}
+            onValueChange={(id) => setTab(tabOf(id))}
+            items={items}
+            panelClassName="pt-4"
+          />
+        </div>
+      </div>
+
+      <AssetDrawer assetId={openId} onClose={() => openTake(null)} />
+    </>
+  );
+}
+
+function CountChip({ value, live = false }: { value: string | undefined; live?: boolean }) {
+  if (value === undefined) return null;
+  return (
+    <span
+      className={cx(
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums",
+        live ? "bg-enmo-soft text-enmo" : "bg-paper/[0.08] text-paper/80",
+      )}
+    >
+      {value}
+    </span>
+  );
+}
+
+function DownloadAll({ client }: { client: NamedRef }) {
+  const toast = useToast();
+  const [progress, setProgress] = useState<ZipProgress | null>(null);
+  const abort = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abort.current?.abort(), []);
+
+  async function start() {
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      const result = await downloadClientZip(client, setProgress, controller.signal);
+      const notes = [
+        result.missed.length > 0
+          ? `Couldn't read ${namesLine(result.missed)}: download from the take instead.`
+          : null,
+        result.left.length > 0
+          ? `Too much for one zip, so ${namesLine(result.left)} ${result.left.length === 1 ? "is" : "are"} left for their own download.`
+          : null,
+      ].filter(Boolean);
+      if (result.saved === 0 && notes.length === 0) {
+        toast.show({
+          title: "Nothing to download yet",
+          description: `${client.name} has no finished files.`,
+        });
+      } else if (result.saved === 0) {
+        toast.error("Nothing could be saved", notes.join(" "));
+      } else {
+        toast.success(
+          `Saved ${result.saved} ${result.saved === 1 ? "file" : "files"}`,
+          notes.length > 0
+            ? notes.join(" ")
+            : `Everything finished for ${client.name}, in one zip.`,
+        );
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) toast.error("Download failed", errorMessage(error));
+    } finally {
+      abort.current = null;
+      setProgress(null);
+    }
+  }
+
+  if (progress) {
+    return (
+      <div className="flex items-center gap-3">
+        <span className="text-xs tabular-nums text-steel" aria-live="polite">
+          {progress.phase === "listing"
+            ? "Finding files…"
+            : `Packing ${progress.done} of ${progress.total}`}
+        </span>
+        <Button variant="ghost" size="sm" onClick={() => abort.current?.abort()}>
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <Button variant="primary" size="sm" onClick={() => void start()}>
+      Download all (.zip)
+    </Button>
+  );
+}

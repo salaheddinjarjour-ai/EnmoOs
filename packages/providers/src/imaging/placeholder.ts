@@ -1,5 +1,10 @@
 import sharp, { type OverlayOptions } from "sharp";
-import type { BrandFont, OverlayPosition, VisualStyleTokens } from "@enmo/shared";
+import {
+  brandFontForText,
+  type BrandFont,
+  type OverlayPosition,
+  type VisualStyleTokens,
+} from "@enmo/shared";
 import { brandFontDescription, brandFontFile } from "./fonts";
 
 /*
@@ -180,9 +185,9 @@ async function textLayer(text: string, options: TextLayerOptions): Promise<TextL
   const { data, info } = await sharp({
     text: {
       text: `<span ${attributes.join(" ")}>${escapeMarkup(text)}</span>`,
-      font: brandFontDescription(options.font, options.size),
+      font: brandFontDescription(brandFontForText(options.font, text), options.size),
       // Without fontfile Pango silently substitutes an installed font for an unknown family.
-      fontfile: brandFontFile(options.font),
+      fontfile: brandFontFile(brandFontForText(options.font, text)),
       rgba: true,
       dpi: 72,
       // word-char: a word longer than the line (a URL, a typo'd run of letters) breaks too.

@@ -22,7 +22,7 @@ export function PlatformBadges({
       {platforms.map((platform) => (
         <li
           key={platform}
-          className="inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.5 text-[11px] text-steel"
+          className="inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.5 text-xs text-steel"
         >
           <span aria-hidden className={cx("size-1.5 rounded-full", PLATFORM_DOT[platform])} />
           {PLATFORM_LABEL[platform]}

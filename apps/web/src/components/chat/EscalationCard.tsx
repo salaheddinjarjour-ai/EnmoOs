@@ -76,7 +76,7 @@ export function EscalationCard({
         <h3 className="font-display text-base font-medium tracking-tight text-paper">
           {AGENT_LABEL[payload.agent]} escalated {subject}
         </h3>
-        <span className="font-mono text-[11px] tracking-[0.12em] text-amber-200 uppercase">
+        <span className="text-xs text-amber-200 font-medium">
           {payload.agent.toLowerCase()}.{payload.action} · {payload.reason}
         </span>
       </header>
@@ -85,7 +85,7 @@ export function EscalationCard({
         <ul className="flex flex-col gap-1 rounded-md border border-line bg-void/50 px-3 py-2.5">
           {payload.issues.map((issue, index) => (
             <li key={index} className="text-xs leading-relaxed text-steel">
-              <span className="font-mono text-paper/80">{issue.path || "(root)"}</span> —{" "}
+              <span className="tabular-nums text-paper/80">{issue.path || "(root)"}</span> —{" "}
               {issue.message}
             </li>
           ))}
@@ -126,7 +126,7 @@ export function EscalationCard({
           </p>
         )
       ) : (
-        <p className="font-mono text-[11px] tracking-[0.12em] text-steel uppercase">
+        <p className="text-xs text-steel font-medium">
           Back in the pipeline · {task?.status.toLowerCase()}
         </p>
       )}

@@ -1,0 +1,89 @@
+import type { PublicLinkHeader } from "@enmo/shared";
+import type { ReactNode } from "react";
+import { formatDate } from "@/components/ui/time";
+
+/*
+ * The frame of every page a client opens from a share link (Phase 2, Step A): /review/<token>,
+ * /report/<token> and /contract/<token>. No sidebar, no sign-in, nothing about the team or other
+ * clients: the client's own name and logo at the top, the content, and a line saying whose link
+ * this is and until when it works. Each unit renders its content inside it.
+ */
+
+export function PublicShell({
+  header,
+  title,
+  children,
+}: {
+  /** From the public API's answer; null while it loads. */
+  header: PublicLinkHeader | null;
+  /** The page's one heading: "Posts to review", "March report", "Service agreement". */
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-dvh flex-col bg-void text-paper">
+      <header className="border-b border-line">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            {header?.clientLogoUrl ? (
+              // A client's logo lives on its own host; next/image would need every host allowed.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={header.clientLogoUrl}
+                alt=""
+                className="size-9 flex-none rounded-lg border border-line object-contain"
+              />
+            ) : null}
+            <span className="truncate text-[15px] font-medium text-paper">
+              {header?.clientName ?? ""}
+            </span>
+          </div>
+          <span className="flex-none text-xs text-steel">Prepared by ENMO</span>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
+        <h1 className="mb-6 font-display text-3xl font-medium tracking-tight text-balance text-paper">
+          {title}
+        </h1>
+        {children}
+      </main>
+      {header ? (
+        <footer className="border-t border-line print:hidden">
+          <p className="mx-auto w-full max-w-3xl px-5 py-4 text-xs text-steel">
+            This private link was made for {header.clientName} and works until{" "}
+            {formatDate(header.expiresAt)}. Please don&apos;t forward it.
+          </p>
+        </footer>
+      ) : null}
+    </div>
+  );
+}
+
+/** What a client sees when a link is unknown, expired or revoked: one message for all three. */
+export function PublicLinkInvalid() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-void px-5 text-paper">
+      <div className="flex max-w-md flex-col gap-3 text-center">
+        <h1 className="font-display text-2xl font-medium tracking-tight">
+          This link is no longer valid.
+        </h1>
+        <p className="text-sm leading-relaxed text-steel">
+          It may have expired or been replaced. Ask your contact at ENMO for a new one.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** While the public API answers. */
+export function PublicLinkLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading"
+      className="flex min-h-dvh items-center justify-center bg-void"
+    >
+      <span className="size-6 animate-spin rounded-full border-2 border-line border-t-paper" />
+    </div>
+  );
+}
