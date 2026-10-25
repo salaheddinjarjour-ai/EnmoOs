@@ -84,6 +84,9 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   // The System card moved from the Command Center to Developer, Status.
   await page.goto("/developer?tab=status");
   await expect(page.getByRole("region", { name: "System" })).toContainText("Dry run");
+  // The Integrations tab sits under the page's own header: no second date and title inside it.
+  await page.goto("/developer?tab=integrations");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Developer"]);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
   await expect(page).toHaveURL(/\/clients$/);
