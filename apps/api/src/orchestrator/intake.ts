@@ -20,10 +20,12 @@ import { createAgentMessage, messageCreated } from "./messages";
 
 /**
  * What the Manager says when the provider refused its request (AgentEscalation API_ERROR): our
- * failure, not the brief's, so it never asks the team to restate what they already wrote.
+ * failure, not the brief's, so it never asks the team to restate what they already wrote. It
+ * promises no alert: the escalation reaches only whoever is online, and a refused request (a
+ * 400 or 413) may need a fix before any retry can work, so it points to an admin instead.
  */
 export const INTAKE_REJECTED_REPLY =
-  "Something went wrong on our side, so I couldn't read this brief: the AI provider refused the request. The team has been alerted, and your brief is kept. Send it again once they've fixed it.";
+  "Something went wrong on our side, so I couldn't read this brief: the AI provider refused the request. Your brief is kept. Send it again in a while, and if this message comes back, tell an admin.";
 
 /** What the Manager says when it kept returning output it couldn't use. */
 export const INTAKE_UNREADABLE_REPLY =

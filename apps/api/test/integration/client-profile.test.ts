@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
+  MANAGER_PROFILE_PROMPT_VERSION,
   MockLlm,
   type LlmClient,
   type LlmRequest,
@@ -556,7 +557,7 @@ describe("brandkit.extract", () => {
       action: "profile",
       outcome: "OK",
       clientId: client.id,
-      promptVersion: "manager.profile.v1",
+      promptVersion: MANAGER_PROFILE_PROMPT_VERSION,
     });
 
     // Nothing about the client changed, and no skill file was written.

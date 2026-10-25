@@ -33,10 +33,11 @@ import { createAgentMessage, messageCreated } from "./messages";
 
 /**
  * What the Manager says when the provider refused its request (AgentEscalation API_ERROR): our
- * failure, not the brief's, so it doesn't ask for changes to a brief that was fine.
+ * failure, not the brief's, so it doesn't ask for changes to a brief that was fine. Like
+ * INTAKE_REJECTED_REPLY, it promises no alert and points to an admin if it repeats.
  */
 export const PLAN_REJECTED_REPLY =
-  "Something went wrong on our side, so I couldn't draft the plan: the AI provider refused the request. The team has been alerted, and the brief is kept. Ask for the plan again once they've fixed it.";
+  "Something went wrong on our side, so I couldn't draft the plan: the AI provider refused the request. The brief is kept. Ask for the plan again in a while, and if this message comes back, tell an admin.";
 
 /** What the Manager says when it kept drafting plans it couldn't use. */
 export const PLAN_UNREADABLE_REPLY =

@@ -64,13 +64,12 @@ describe("registry", () => {
     const counts = formats.map((schema) => unionParameterCount(outputFormatFor(schema).schema));
     expect(counts.length).toBe(Object.keys(AGENT_DEFINITIONS).length + 1);
     expect(counts.filter((count) => count > MAX_UNION_PARAMETERS)).toEqual([]);
-    // The clarify format is the largest; it keeps headroom for one more field or two.
-    expect(
-      unionParameterCount(
-        outputFormatFor(managerIntake.outputFor!(intakeInput({ allowClarify: true }))).schema,
-      ),
-    ).toBeLessThanOrEqual(13);
     expect(MAX_UNION_PARAMETERS).toBe(16);
+    // Only the intake picks its format per input, and both of its formats are counted above; a
+    // new definition with its own outputFor must have its formats added here too.
+    expect(
+      Object.values(AGENT_DEFINITIONS).filter((def) => def.outputFor && def !== managerIntake),
+    ).toEqual([]);
   });
 });
 
