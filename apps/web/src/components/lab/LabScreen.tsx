@@ -35,6 +35,7 @@ import { withClient as briefFor } from "@/lib/client-param";
 import { downloadClientZip, type ZipProgress } from "./download";
 import {
   LAB_PAGE_STEP,
+  labCount,
   namesLine,
   nextShown,
   shelfOf,
@@ -314,6 +315,7 @@ export function LabScreen() {
           loading={clients.isPending}
           picked={filters.clientId}
           onPick={pickClient}
+          countOf={(item) => labCount(item.counts)}
         />
         <div className="min-w-0">
           <Tabs

@@ -114,7 +114,6 @@ export function BrainstormScreen() {
           loading={clients.isPending}
           picked={clientId}
           onPick={(id) => show({ clientId: id, kind })}
-          postCounts={false}
         />
 
         <div className="min-w-0">

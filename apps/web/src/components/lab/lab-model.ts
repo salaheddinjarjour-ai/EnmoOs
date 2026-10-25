@@ -1,4 +1,5 @@
-import type { AssetDto, AssetKind } from "@enmo/shared";
+import type { AssetDto, AssetKind, ClientCounts } from "@enmo/shared";
+import type { RailCount } from "@/components/clients/ClientRail";
 import type { VaultFilters } from "@/components/vault/vault-model";
 
 /*
@@ -264,6 +265,13 @@ export function withTab(search: string, tab: LabTab): string {
   const params = new URLSearchParams(search);
   params.set("tab", tab);
   return `?${params.toString()}`;
+}
+
+/** The number beside a client in the Lab's client column: what its Assets and Footage tabs hold. */
+export function labCount(counts: Pick<ClientCounts, "takes" | "uploads">): RailCount {
+  const takes = `${counts.takes} ${counts.takes === 1 ? "take" : "takes"}`;
+  const files = `${counts.uploads} footage ${counts.uploads === 1 ? "file" : "files"}`;
+  return { value: counts.takes + counts.uploads, label: `${takes} and ${files}` };
 }
 
 /** Rendering now is only worth a tab while something renders, or while it is the open one. */
