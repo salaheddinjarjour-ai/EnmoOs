@@ -9,7 +9,8 @@
  *                                proxies /v1/* and /files/* to the API
  *
  * Neither zip carries node_modules: Hostinger runs `npm install` on its own servers, so native
- * modules (sharp, argon2) arrive built for its Linux and each upload stays a few megabytes.
+ * modules (sharp, argon2) and the API's ffmpeg arrive built for its Linux and each upload stays a
+ * few megabytes.
  *
  *   node scripts/hostinger-package.mjs               build, then package
  *   SKIP_BUILD=1 node scripts/hostinger-package.mjs  package the existing builds
@@ -24,6 +25,15 @@ const OUT = path.join(ROOT, "dist-hostinger");
 const DEPLOY = path.join(ROOT, "deploy/hostinger");
 /** The Chrome upload tool and hPanel are both happy well below this. */
 const MAX_ZIP_BYTES = 10 * 1024 * 1024;
+/**
+ * The API's ffmpeg, for the upload only (the workspace and its lockfile don't have it): its install
+ * step downloads John Van Sickle's static Linux build (GPL-3.0) from the package's GitHub release,
+ * and start.mjs points FFMPEG_PATH at it. Pinned to 5.2.0, which ships ffmpeg 6.0: 5.3.0's
+ * ffmpeg 7.0.2 build has no drawtext filter (since ffmpeg 6.1 it needs HarfBuzz, which that build
+ * leaves out), so reels couldn't have their overlays burned in. Optional, so a failed download
+ * leaves the API without ffmpeg instead of failing the whole install.
+ */
+const FFMPEG_STATIC_VERSION = "5.2.0";
 
 const run = (cmd, args, env = {}) =>
   execFileSync(cmd, args, { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...env } });
@@ -47,6 +57,7 @@ await cp(path.join(ROOT, "apps/api/dist"), path.join(api, "dist"), { recursive: 
 await cp(path.join(ROOT, "packages/db/prisma"), path.join(api, "prisma"), { recursive: true });
 await cp(path.join(DEPLOY, "api-prisma.config.mjs"), path.join(api, "prisma.config.mjs"));
 await cp(path.join(DEPLOY, "api-start.mjs"), path.join(api, "start.mjs"));
+await cp(path.join(DEPLOY, "api-ffmpeg.mjs"), path.join(api, "ffmpeg.mjs"));
 // The brand TTFs sharp sets overlay text in. The bundle finds them through @enmo/providers in the
 // monorepo; without the workspace packages it looks in a fonts directory beside dist.
 await cp(path.join(ROOT, "packages/providers/fonts"), path.join(api, "fonts"), { recursive: true });
@@ -65,6 +76,7 @@ await writeJson(path.join(api, "package.json"), {
   engines: { node: ">=22.12.0" },
   scripts: { start: "node start.mjs" },
   dependencies: { ...apiDeps, prisma: dbPkg.devDependencies.prisma },
+  optionalDependencies: { "ffmpeg-static": FFMPEG_STATIC_VERSION },
 });
 
 /* ---------------- web ---------------- */

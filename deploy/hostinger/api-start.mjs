@@ -1,10 +1,12 @@
 // Hostinger's entry file for api.enmo.marketing (docs/HOSTINGER.md). Applies any pending Prisma
-// migrations, then boots the API. A Hostinger web app is a single process with no separate
-// background worker, so the queue consumers and schedulers run inside it (EMBEDDED_WORKER=true).
+// migrations, points FFMPEG_PATH at the bundled ffmpeg, then boots the API. A Hostinger web app is
+// a single process with no separate background worker, so the queue consumers and schedulers run
+// inside it (EMBEDDED_WORKER=true).
 import { spawnSync } from "node:child_process";
 import { chmodSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { useBundledFfmpeg } from "./ffmpeg.mjs";
 
 process.setSourceMapsEnabled(true);
 
@@ -36,5 +38,11 @@ if (migrate.status !== 0) {
   );
   process.exit(1);
 }
+
+// Before the server reads its config: FFMPEG_PATH, unless set, becomes the ffmpeg npm installed
+// from ffmpeg-static. Without a working one the API boots as before, and the log says why.
+const ffmpeg = useBundledFfmpeg({ dir: import.meta.dirname });
+if (ffmpeg.ffmpegPath) console.log(ffmpeg.message);
+else console.warn(ffmpeg.message);
 
 await import("./dist/server.js");

@@ -10,7 +10,7 @@ ENMO OS can run on a Hostinger **Business Web Hosting** plan (or any Hostinger p
 | Redis | **Redis Cloud** free plan, Frankfurt | 30 MB, no monthly command cap (idle BullMQ polling uses about a million commands a month). Eviction policy **noeviction**. |
 | Files | Hostinger disk, `~/domains/api.enmo.marketing/storage` | `STORAGE_DRIVER=local` on a durable disk, served at `https://api.enmo.marketing/files/…`. Outside `hbuilds/`, which every deploy replaces. |
 
-Not available on Hostinger web apps: ffmpeg and Remotion's headless Chromium. `VIDEO_ASSEMBLER=auto` therefore uses the no-op assembler, the same as on Render's native runtime.
+Hostinger web apps have no ffmpeg of their own, so the API upload brings one (see [Video](#video-ffmpeg)) and `VIDEO_ASSEMBLER=auto` uses the ffmpeg engine. Remotion's headless Chromium is not available.
 
 ## Build the uploads
 
@@ -18,7 +18,7 @@ Not available on Hostinger web apps: ffmpeg and Remotion's headless Chromium. `V
 node scripts/hostinger-package.mjs
 ```
 
-It builds the API (`turbo run build --filter=@enmo/api...`) and the web app with `ENMO_WEB_TARGET=node` (standalone output, Next's gzip off so the proxied SSE stream is never held back), then writes `dist-hostinger/enmo-api.zip` and `dist-hostinger/enmo-web.zip`. They hold no `node_modules`: Hostinger runs `npm install` itself, so sharp and argon2 arrive built for its Linux. The API's also carries `fonts/`, the brand TTFs that sharp sets overlay text in (needs the font lookup from `moe/launch-ready`, which looks beside `dist` when the workspace packages aren't there). Each zip is 1–2 MB. `SKIP_BUILD=1` repackages the existing builds.
+It builds the API (`turbo run build --filter=@enmo/api...`) and the web app with `ENMO_WEB_TARGET=node` (standalone output, Next's gzip off so the proxied SSE stream is never held back), then writes `dist-hostinger/enmo-api.zip` and `dist-hostinger/enmo-web.zip`. They hold no `node_modules`: Hostinger runs `npm install` itself, so sharp, argon2 and the API's ffmpeg arrive built for its Linux. The API's also carries `fonts/`, the brand TTFs that sharp sets overlay text in (needs the font lookup from `moe/launch-ready`, which looks beside `dist` when the workspace packages aren't there). Each zip is 1–2 MB. `SKIP_BUILD=1` repackages the existing builds.
 
 ## Hostinger settings
 
@@ -88,12 +88,28 @@ API_ORIGIN=https://api.enmo.marketing
 EDGE_PROXY_SECRET=…
 ```
 
+## Video (ffmpeg)
+
+The API's `package.json` in `enmo-api.zip` has one optional dependency, `ffmpeg-static` 5.2.0. When Hostinger runs `npm install`, that package downloads a static Linux x64 ffmpeg 6.0 (John Van Sickle's build, from the package's GitHub release `b6.0`, about 80 MB) into `node_modules/ffmpeg-static/ffmpeg`. Before the server starts, `start.mjs` restores the binary's execute bit, runs `ffmpeg -version` (5 s limit) and sets `FFMPEG_PATH` to it. The runtime log then has one of these lines:
+
+- `ffmpeg: the bundled ffmpeg 6.0-static (…/node_modules/ffmpeg-static/ffmpeg)`: reels are joined with the overlays burned in, and the Lab can render clips.
+- `ffmpeg: none (…), so videos keep their first clip and clips can't be rendered`: the download or the probe failed, and the reason is in the brackets. The API still starts, as it did before it had ffmpeg. Redeploy to try the download again.
+- `ffmpeg: FFMPEG_PATH (…); the bundled ffmpeg is not used`: an `FFMPEG_PATH` set in hPanel takes precedence.
+
+Once it works, `GET https://api.enmo.marketing/v1/capabilities` (signed in) reports `"videoAssembly": "ffmpeg"`.
+
+Why 5.2.0: the newer `ffmpeg-static` 5.3.0 ships ffmpeg 7.0.2, and that build has no `drawtext` filter (since ffmpeg 6.1, `drawtext` needs HarfBuzz, which the build leaves out). Without `drawtext`, overlays can't be burned into reels. The 6.0 build's `libass`, which the clip captions use, has HarfBuzz and FriBidi built in, so Arabic captions are shaped correctly.
+
+Licence: the binary is GPL-3.0 (it includes x264 and x265). The zip doesn't contain it, because npm downloads it on Hostinger's server, and the API only runs it as a separate program. If you ever put the binary in an upload you hand to someone else, the GPL's source-offer terms apply to that copy.
+
+Limits we can't test from here: Hostinger caps a web app's memory and processes, and ffmpeg starts encoder threads for every CPU it sees. On a 16-CPU machine, one 6-second 1080×1920 encode peaked at 93 threads and about 960 MB. A long recording or several renders at once may hit Hostinger's caps. ffmpeg then can't start its threads or is killed, and that render fails with ffmpeg's error. If renders fail this way, lower `MEDIA_CONCURRENCY` (default 4) to 1 or 2 in the API's environment, so fewer renders run at the same time. The ffmpeg commands don't cap their own thread count yet.
+
 ## DNS (Cloudflare, the enmo.marketing zone)
 
 `app` and `api` point at the Hostinger server, **DNS only** (grey cloud), so Hostinger can issue their certificates. The marketing site's records and Cloudflare Email Routing stay as they are.
 
 ## After the first deploy
 
-1. `curl https://api.enmo.marketing/readyz` → `{"status":"ok","checks":{"database":true,"redis":true}}`.
+1. `curl https://api.enmo.marketing/readyz` → `{"status":"ok","checks":{"database":true,"redis":true}}`. The runtime log should say `ffmpeg: the bundled ffmpeg 6.0-static (…)` (see [Video](#video-ffmpeg)).
 2. Sign in at https://app.enmo.marketing with the seed admin, then remove `SEED_ADMIN_*` from the API's environment.
 3. In the API's log, check that `remoteAddress` on a request through the app is your own IP (the app vouches for it with `X-Enmo-Client-IP`). If every request shows the same server address, `TRUST_PROXY` needs the hop Hostinger's proxy connects from.
