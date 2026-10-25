@@ -636,6 +636,18 @@ Checks on `bd99e4e` (the head before this doc commit):
 - GitHub Actions does not start on this repository (startup_failure since 28 September, an account
   or repository setting the owner must fix), so no check can show on the pull request yet.
 
+The base moved while this branch was pushed: `moe/client-import` gained six commits up to `79b5121`
+(Hostinger packaging and its Node proxy). No file is changed on both sides. Checks on a local merge
+of the two (`c0c4bd5`, not pushed), which is what the pull request would produce:
+
+- CI mirror: all seven steps exit 0. Tests: shared 469, agents 272, motion 20, providers 328
+  (7 skipped), web 645 (the six more are the base's proxy tests), db 48, API 2165 (1 skipped).
+- Browser e2e: 35 of 35 passed.
+- `node scripts/hostinger-package.mjs` builds the API and the Node-target web app and stages both
+  uploads; it stops at its last step because this machine has no `zip` command. Zipped another way,
+  the API upload is about 2.0 MB and the web upload about 2.6 MB (limit 10 MB), with no env file and
+  no `node_modules` in either.
+
 ## What remains unverified
 
 Needs the owners' accounts, or a real failure:
