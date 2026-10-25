@@ -105,8 +105,8 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
           </h3>
           <p className="text-sm text-steel">
             {client
-              ? `Upload a long video or a voice note for ${client.name}. It is saved, then written out as text the team can use to cut short posts.`
-              : "Pick a client to upload its footage and voice notes."}
+              ? `Upload long videos and voice notes for ${client.name}: each is written out as text the team can cut short posts from. PDFs and images (decks, reports, finished posts) are kept here too, for the team to refer to.`
+              : "Pick a client to upload its footage, voice notes, PDFs and images."}
           </p>
           {protection ? <p className="text-xs text-steel">{protection}</p> : null}
         </div>

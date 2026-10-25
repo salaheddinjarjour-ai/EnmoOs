@@ -11,6 +11,7 @@ import {
   COPY_SHAPE_BY_POST_TYPE,
   CampaignDto,
   ChatMessageDto,
+  ClarifyPayload,
   CopywriterInput,
   CopywriterOutput,
   CreateCampaignRequest,
@@ -201,14 +202,14 @@ describe("manager contracts", () => {
         objective: "Push the iced line",
         productFocus: "Iced coffee",
         audience: null,
-        keyMessages: null,
-        platforms: null,
+        keyMessages: [],
+        platforms: [],
         postCount: 12,
-        postMix: null,
+        postMix: [],
         window: { start: null, end: null },
         cadenceNotes: null,
-        constraints: null,
-        assumptions: null,
+        constraints: [],
+        assumptions: [],
       },
     },
   };
@@ -217,6 +218,26 @@ describe("manager contracts", () => {
   it("intake accepts either branch", () => {
     expect(ManagerIntakeOutput.parse(clarify).result.kind).toBe("clarify");
     expect(ManagerIntakeOutput.parse(briefResult).result.kind).toBe("brief");
+  });
+
+  it("the Manager writes [] for an unknown list, and stored questions with nulls still read", () => {
+    const nullLists = {
+      ...clarify.result.draft,
+      keyMessages: null,
+      platforms: null,
+      postMix: null,
+      window: null,
+      constraints: null,
+      assumptions: null,
+    };
+    // The model's format has no nullable lists (fewer union-typed parameters for the API)...
+    expect(
+      ManagerIntakeOutput.safeParse({ result: { ...clarify.result, draft: nullLists } }).success,
+    ).toBe(false);
+    // ...but a CLARIFY stored before that change still parses as a payload.
+    const { kind: _kind, ...payload } = clarify.result;
+    expect(ClarifyPayload.parse({ ...payload, draft: nullLists }).draft.platforms).toBeNull();
+    expect(ClarifyPayload.parse(payload).draft.platforms).toEqual([]);
   });
 
   it("the no-clarify contract only has the brief branch", () => {

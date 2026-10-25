@@ -2,7 +2,6 @@
 
 import type { IntegrationDto } from "@enmo/shared";
 import type { ReactNode } from "react";
-import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -28,6 +27,8 @@ import {
  * Integrations: every outside service in one place, grouped, with what it is for, where it shows
  * up, what the owners must obtain and which of its settings the server has. Keys are never typed
  * here: they live in the server's environment, and this screen only reports whether each is present.
+ * It is the Developer page's Integrations tab (/integrations redirects there), so the page's own
+ * header names it: a second date and "Integrations" title would repeat inside the tab.
  */
 
 export function IntegrationsScreen() {
@@ -36,19 +37,15 @@ export function IntegrationsScreen() {
 
   if (!canRead) {
     return (
-      <>
-        <PageHeader hidden title="Integrations" />
-        <EmptyState
-          title="Integrations are for Managers and Admins."
-          description="Ask one of them which services are connected, or what is still needed."
-        />
-      </>
+      <EmptyState
+        title="Integrations are for Managers and Admins."
+        description="Ask one of them which services are connected, or what is still needed."
+      />
     );
   }
 
   return (
     <>
-      <PageHeader hidden title="Integrations" />
       <div className="mb-10 flex max-w-3xl flex-col gap-3">
         <p className="text-[15px] leading-relaxed text-pretty text-paper">
           Keys and tokens are set in the server&apos;s environment (the host&apos;s dashboard),

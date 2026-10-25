@@ -45,6 +45,28 @@ export function outputFormatFor(schema: z.ZodType): JSONOutputFormat {
   return format;
 }
 
+/**
+ * The most union-typed parameters (a `type` array, as a nullable field becomes, or an `anyOf`) a
+ * structured-output format may hold: past it the Messages API answers 400 "Schemas contains too
+ * many parameters with union types" before the model runs. definitions.test.ts holds every agent
+ * under it.
+ */
+export const MAX_UNION_PARAMETERS = 16;
+
+/** How many union-typed parameters a JSON schema holds, counted as the Messages API counts them. */
+export function unionParameterCount(schema: unknown): number {
+  if (Array.isArray(schema)) {
+    return schema.reduce((sum: number, item: unknown) => sum + unionParameterCount(item), 0);
+  }
+  if (!schema || typeof schema !== "object") return 0;
+  const node = schema as Record<string, unknown>;
+  const own = Array.isArray(node.type) || Array.isArray(node.anyOf) ? 1 : 0;
+  return Object.values(node).reduce(
+    (sum: number, child: unknown) => sum + unionParameterCount(child),
+    own,
+  );
+}
+
 /** LlmRequest → Messages API params (snake_case wire names; no temperature, top_p or prefill). */
 export function toMessageParams(request: LlmRequest): MessageStreamParams {
   const system: TextBlockParam[] = request.system.map((block) =>
