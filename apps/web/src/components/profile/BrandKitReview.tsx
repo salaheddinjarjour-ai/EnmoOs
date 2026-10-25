@@ -25,15 +25,19 @@ import {
   TYPE_SLOTS,
   VOICE_MAX_CHARS,
   chosenCount,
+  currentNote,
   draftErrors,
   draftToRequest,
+  paletteSlotIsSet,
   toReviewDraft,
+  typeSlotIsSet,
   type ReviewDraft,
 } from "./profile-model";
 
 /*
  * A finished scan, for a person to go through. Each part the scan offers has a tick and can be
- * edited first; only the ticked parts are applied, and until then the client is unchanged.
+ * edited first; only the ticked parts are applied, and until then the client is unchanged. A part
+ * the client already has starts unticked ("Keep current"); ticking it replaces the current value.
  */
 
 const SWATCH_BORDER = "border border-paper/20";
@@ -115,7 +119,8 @@ export function BrandKitReview({
           {findings.title ? `“${findings.title}” · ` : ""}
           {findings.colors.length} colours, {findings.fonts.length} fonts and{" "}
           {findings.logos.length} logo candidates found. Tick what to apply and edit it first if you
-          like. Nothing changes until you press Apply.
+          like. What {client.name} already has is kept unless you tick it. Nothing changes until you
+          press Apply.
         </p>
       </div>
 
@@ -125,7 +130,9 @@ export function BrandKitReview({
           checked={draft.website}
           onChange={(event) => setDraft({ ...draft, website: event.target.checked })}
           label={`Set ${client.name}'s website to ${proposal.url}`}
-          description={client.website ? `Now: ${client.website}` : "Now: none"}
+          description={
+            client.website ? `${currentNote(draft.website, true)}: ${client.website}` : "Now: none"
+          }
         />
       </fieldset>
 
@@ -141,7 +148,11 @@ export function BrandKitReview({
                 setDraft({ ...draft, logo: { ...draft.logo, use: event.target.checked } })
               }
               label="Use one of these as the client's logo"
-              description={client.logoUrl ? `Now: ${client.logoUrl}` : "Now: none"}
+              description={
+                client.logoUrl
+                  ? `${currentNote(draft.logo.use, true)}: ${client.logoUrl}`
+                  : "Now: none"
+              }
             />
             {errors.logo ? <p className="text-xs text-red-300">{errors.logo}</p> : null}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -214,7 +225,8 @@ export function BrandKitReview({
                 label={PALETTE_LABEL[slot]}
                 description={
                   <span className="inline-flex items-center gap-1.5">
-                    Now <Swatch hex={style.palette[slot]} />
+                    {currentNote(entry.use, paletteSlotIsSet(style, slot))}{" "}
+                    <Swatch hex={style.palette[slot]} />
                     <span className="font-mono">{style.palette[slot]}</span>
                   </span>
                 }
@@ -272,7 +284,9 @@ export function BrandKitReview({
                   })
                 }
                 label={TYPE_LABEL[slot]}
-                description={`Now: ${FONT_LABEL[style.typography[slot]]}`}
+                description={`${currentNote(entry.use, typeSlotIsSet(style, slot))}: ${
+                  FONT_LABEL[style.typography[slot]]
+                }`}
               />
               <Select<BrandFont>
                 label={`${TYPE_LABEL[slot]} font`}
@@ -303,7 +317,11 @@ export function BrandKitReview({
             setDraft({ ...draft, voice: { ...draft.voice, use: event.target.checked } })
           }
           label="Replace the brand voice with this summary"
-          description={client.brandVoice.trim() ? "Now: a voice guide is on file" : "Now: none"}
+          description={
+            client.brandVoice.trim()
+              ? `${currentNote(draft.voice.use, true)}: the voice guide on file`
+              : "Now: none"
+          }
         />
         <Textarea
           label="Brand voice summary"
@@ -327,9 +345,11 @@ export function BrandKitReview({
           }
           label="Save this as the next version of the skill file"
           description={
-            currentSkill
-              ? "It becomes the newest version. The current one stays in the list of earlier versions."
-              : "The client has no skill file yet."
+            !currentSkill
+              ? "The client has no skill file yet."
+              : draft.skill.use
+                ? "It becomes the newest version. The current one stays in the list of earlier versions."
+                : "Keep current: the skill file stays as it is unless you tick this."
           }
         />
         <Textarea
