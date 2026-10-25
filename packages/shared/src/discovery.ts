@@ -6,8 +6,8 @@ import type { BrandFont } from "./visual-style";
  * A client's discovery questionnaire: the answers the team collects in the first meeting, kept on
  * the client as they were given (Client.discovery). The team fills a sheet and exports it as CSV;
  * parseDiscoveryCsv reads that export, and profileFromDiscovery turns the answers it recognises
- * into a first draft of the client's profile (voice, style, fonts, platforms). The agents see the
- * answers themselves too, in the brand block.
+ * into a first draft of the client's profile (voice, style, fonts, colours, platforms). The agents
+ * see the answers themselves too, in the brand block.
  */
 
 export const DISCOVERY_LIMITS = {
@@ -137,6 +137,20 @@ export function isBlankAnswer(answer: string): boolean {
   return /^(?:-+|n\/?a|none|not specified|nothing specific)?\.?$/i.test(answer.trim());
 }
 
+export type DiscoveryPaletteSlot = "primary" | "secondary" | "accent" | "background" | "text";
+
+/** One colour of the palette a questionnaire suggests. */
+export interface DiscoveryPaletteColor {
+  /** #RRGGBB. */
+  hex: string;
+  /** The colour as the questionnaire named it; null for a text colour picked to read on the background. */
+  name: string | null;
+  /** Guessed from the name, not a code the client gave. */
+  guessed: boolean;
+}
+
+export type DiscoveryPalette = Partial<Record<DiscoveryPaletteSlot, DiscoveryPaletteColor>>;
+
 /** What profileFromDiscovery could fill in; anything it didn't recognise is left out. */
 export interface DiscoveryProfile {
   name?: string;
@@ -146,6 +160,12 @@ export interface DiscoveryProfile {
   avoid?: string[];
   typography?: { display: BrandFont; body: BrandFont };
   platforms?: Platform[];
+  /** Platforms the client asked for that ENMO OS doesn't post to ("LinkedIn", "X"), in its order. */
+  otherPlatforms?: string[];
+  /** The brand colours answer as given, when there is one. */
+  colorsNamed?: string;
+  /** A starting palette from that answer, when it names colours or codes we can read. */
+  palette?: DiscoveryPalette;
 }
 
 /** The first answered question matching `pattern`. */
@@ -183,17 +203,172 @@ const PLATFORM_NAMES: ReadonlyArray<[RegExp, Platform]> = [
   [/tiktok/i, "TIKTOK"],
 ];
 
-/** Voice guide lines, in this order, from the answers that describe how the brand speaks. */
+/** Platforms a questionnaire asks for that ENMO OS doesn't post to: named for the team, not dropped. */
+const OTHER_PLATFORM_NAMES: ReadonlyArray<[RegExp, string]> = [
+  [/linked\s*in/i, "LinkedIn"],
+  [/\bx\b|twitter/i, "X"],
+  [/youtube/i, "YouTube"],
+  [/behance/i, "Behance"],
+  [/snap\s*chat/i, "Snapchat"],
+  [/pinterest/i, "Pinterest"],
+  [/\bthreads\b/i, "Threads"],
+  [/dribbble/i, "Dribbble"],
+  [/whats\s*app/i, "WhatsApp"],
+  [/telegram/i, "Telegram"],
+];
+
+/** The names `table` finds in `text`, in the order the text gives them. */
+function namedIn<T>(text: string, table: ReadonlyArray<[RegExp, T]>): T[] {
+  return table
+    .map(([pattern, value]) => ({ value, at: text.search(pattern) }))
+    .filter((found) => found.at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .map((found) => found.value);
+}
+
+/**
+ * Voice guide lines, in this order, from the answers that say how the brand speaks. What it sells
+ * and how it is positioned stay with the answers (the agents read those too), out of the voice.
+ */
 const VOICE_LINES: ReadonlyArray<[string, RegExp]> = [
-  ["What it offers", /what does .* offer|main products|services\?/i],
-  ["Value proposition", /value proposition/i],
-  ["Should be seen as", /perceived/i],
+  ["Tone", /tone of voice|\btone\b|brand voice|how should .* (?:sound|speak)/i],
   ["Personality", /personality/i],
-  ["Always get across", /values or messages|always be communicated/i],
-  ["What sets it apart", /different from (?:its )?competitors/i],
   ["Never say", /words, phrases,? or claims/i],
   ["Mandatory wording", /mandatory claims|disclaimers/i],
 ];
+
+/* ─── Colours ───────────────────────────────────────────────────────────────────────────────── */
+
+/** A guess for each colour name briefs use; the words in COLOR_SHADES before it shift it. */
+const COLOR_GUESSES: Readonly<Record<string, string>> = {
+  black: "#000000",
+  white: "#FFFFFF",
+  grey: "#808080",
+  gray: "#808080",
+  silver: "#C0C0C0",
+  charcoal: "#36454F",
+  red: "#D32F2F",
+  maroon: "#800000",
+  burgundy: "#800020",
+  orange: "#F57C00",
+  yellow: "#FBC02D",
+  gold: "#C9A227",
+  green: "#2E7D32",
+  olive: "#708238",
+  lime: "#7CB342",
+  mint: "#98D7C2",
+  teal: "#00897B",
+  turquoise: "#1ABC9C",
+  cyan: "#00ACC1",
+  blue: "#1E63D6",
+  navy: "#1F2A5C",
+  purple: "#6A1B9A",
+  violet: "#7E57C2",
+  lavender: "#B39DDB",
+  pink: "#E91E63",
+  magenta: "#C2185B",
+  coral: "#FF7F50",
+  peach: "#FFCBA4",
+  brown: "#795548",
+  beige: "#E8DCC4",
+  cream: "#FFF8E1",
+  ivory: "#FFFFF0",
+  sand: "#D8C3A5",
+};
+
+/** How a word before a colour name shifts the guess: towards white, black or mid grey, and how far. */
+const COLOR_SHADES: Readonly<Record<string, [target: number, amount: number]>> = {
+  light: [255, 0.45],
+  pale: [255, 0.6],
+  dark: [0, 0.4],
+  deep: [0, 0.3],
+  almost: [128, 0.135],
+  near: [128, 0.135],
+  off: [128, 0.135],
+};
+
+const CODE = /#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z])/i;
+
+function channels(hex: string): [number, number, number] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+function toHex(values: readonly number[]): string {
+  const part = (value: number) =>
+    Math.max(0, Math.min(255, Math.round(value)))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${values.map(part).join("")}`.toUpperCase();
+}
+
+/** "Almost Black" → #111111: a guess at a colour from its name; null for a name we don't know. */
+export function guessColor(name: string): string | null {
+  const words = name.toLowerCase().split(/[^a-z]+/);
+  const at = words.findIndex((word) => Object.hasOwn(COLOR_GUESSES, word));
+  if (at < 0) return null;
+  let rgb = channels(COLOR_GUESSES[words[at]!]!);
+  for (const word of words.slice(0, at)) {
+    if (!Object.hasOwn(COLOR_SHADES, word)) continue;
+    const [target, amount] = COLOR_SHADES[word]!;
+    rgb = rgb.map((value) => value + (target - value) * amount) as typeof rgb;
+  }
+  return toHex(rgb);
+}
+
+/** Black, white, greys and creams: the colours a background or text is set in. */
+function isNeutral(hex: string): boolean {
+  const rgb = channels(hex);
+  return Math.max(...rgb) - Math.min(...rgb) < 40;
+}
+
+function isDark(hex: string): boolean {
+  const [r, g, b] = channels(hex);
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+}
+
+/**
+ * A starting palette from the brand colours answer, in the order it names them: colours for
+ * primary, secondary and accent, the first neutral for the background and the second for text (or
+ * one that reads on that background). Codes the client wrote are kept as given; the rest are
+ * guesses from the names, marked as such. Null when it names nothing we can read.
+ */
+export function paletteFromAnswer(answer: string): DiscoveryPalette | null {
+  const colors: DiscoveryPaletteColor[] = [];
+  for (const part of answer.split(/[,;\n/&]|\band\b/i)) {
+    const code = CODE.exec(part)?.[1];
+    const name = part
+      .replace(CODE, "")
+      .replace(/[()[\]:]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (code) {
+      const hex = code.length === 3 ? [...code].map((c) => c + c).join("") : code;
+      colors.push({ hex: `#${hex}`.toUpperCase(), name: name || null, guessed: false });
+    } else if (name && name.length <= 40) {
+      const hex = guessColor(name);
+      if (hex) colors.push({ hex, name, guessed: true });
+    }
+  }
+  if (colors.length === 0) return null;
+
+  const palette: DiscoveryPalette = {};
+  const neutrals = colors.filter((color) => isNeutral(color.hex));
+  const colourful = colors.filter((color) => !isNeutral(color.hex));
+  const [background, text, ...moreNeutrals] = neutrals;
+  const brand = [...colourful, ...moreNeutrals];
+  (["primary", "secondary", "accent"] as const).forEach((slot, index) => {
+    if (brand[index]) palette[slot] = brand[index];
+  });
+  if (background) {
+    palette.background = background;
+    palette.text = text ?? {
+      hex: isDark(background.hex) ? "#FFFFFF" : "#111111",
+      name: null,
+      guessed: true,
+    };
+  }
+  return palette;
+}
 
 /**
  * A first draft of the client's profile from its discovery answers, for the questionnaire the
@@ -225,15 +400,24 @@ export function profileFromDiscovery(answers: readonly DiscoveryAnswer[]): Disco
 
   const fonts = answerTo(answers, /fonts|typefaces/i);
   if (fonts) {
-    const named = FONT_NAMES.filter(([pattern]) => pattern.test(fonts)).map(([, font]) => font);
-    const latin = named.find((font) => font !== "TAJAWAL") ?? named[0];
-    if (latin) profile.typography = { display: latin, body: latin };
+    // Every font we ship that it names, in its order: the first for headlines, the next for body.
+    const [display, body] = namedIn(fonts, FONT_NAMES);
+    if (display) profile.typography = { display, body: body ?? display };
+  }
+
+  const colors = answerTo(answers, /brand colou?rs|official colou?rs|colou?r palette/i);
+  if (colors) {
+    profile.colorsNamed = colors.slice(0, 200);
+    const palette = paletteFromAnswer(colors);
+    if (palette) profile.palette = palette;
   }
 
   const platforms = answerTo(answers, /which platforms/i);
   if (platforms) {
     const named = PLATFORM_NAMES.filter(([pattern]) => pattern.test(platforms));
     if (named.length > 0) profile.platforms = named.map(([, platform]) => platform);
+    const others = namedIn(platforms, OTHER_PLATFORM_NAMES);
+    if (others.length > 0) profile.otherPlatforms = others;
   }
 
   return profile;
