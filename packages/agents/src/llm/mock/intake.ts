@@ -3,7 +3,7 @@ import {
   Platform,
   POST_COUNT_MAX,
   type Brief,
-  type BriefDraft,
+  type BriefDraftOutput,
   type BriefGap,
   type IntakeClient,
   type ManagerIntakeInput,
@@ -380,21 +380,21 @@ function buildBrief(
   return { brief, confirmation };
 }
 
-function draftOf(facts: Facts): BriefDraft {
+function draftOf(facts: Facts): BriefDraftOutput {
   return {
     clientId: facts.clientId,
     title: facts.occasion,
     objective: facts.objective,
     productFocus: facts.productFocus,
     audience: facts.audience,
-    keyMessages: null,
-    platforms: facts.platforms,
+    keyMessages: [],
+    platforms: facts.platforms ?? [],
     postCount: facts.postCount,
-    postMix: facts.postMix,
-    window: facts.window,
+    postMix: facts.postMix ?? [],
+    window: facts.window ?? { start: null, end: null },
     cadenceNotes: facts.cadenceNotes,
-    constraints: facts.constraints.length > 0 ? facts.constraints : null,
-    assumptions: facts.notes.length > 0 ? facts.notes : null,
+    constraints: facts.constraints,
+    assumptions: facts.notes,
   };
 }
 

@@ -2,7 +2,7 @@ import { POST_COUNT_MAX, type ManagerIntakeInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from "./shared";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v5";
+export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v6";
 
 /** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
 export const WEBSITE_REFERRAL =
@@ -40,7 +40,7 @@ Read the conversation and turn the team's request into a campaign brief the agen
 ## The ONE-question rule
 You may ask at most one clarifying question in the whole intake, and only when the team left out something you cannot responsibly assume: the client, the platforms, the number of posts or the dates.
 - Fold every missing piece into a single consolidated question: one sentence, one question mark. Never ask two questions, never ask a follow-up, never ask about something you can infer.
-- List every gap it covers in "missing", and put everything you already know in "draft" (unknown fields null).
+- List every gap it covers in "missing", and put everything you already know in "draft": an unknown text field or post count is null, an unknown list is [], and an unknown window date is null.
 - Infer everything else yourself: the post mix, objective, key messages, audience and cadence are yours to decide from the brief and the brand, and each decision goes in "assumptions".
 - When the request says the question has already been asked, you must return a brief: fill any remaining gap with your best judgement and write each one down as an assumption (e.g. "Post mix assumed: 4 Reels, 4 carousels, 4 static posts.").
 

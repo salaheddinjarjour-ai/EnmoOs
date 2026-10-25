@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AgentName, MessageRole } from "../enums";
-import { Brief } from "../contracts/common";
+import { Brief, BriefDraft } from "../contracts/common";
 import { Issue } from "../contracts/issues";
 import { IntakeClarify } from "../contracts/manager";
 import { ProgressAggregate } from "../progress";
@@ -8,8 +8,13 @@ import { Id, IsoDateTime, NamedRef, listResponse } from "./common";
 
 /* ChatMessage.payload by kind. The worker writes them with these schemas, the web renders them. */
 
-/** The one consolidated question (ClarifyCard). */
-export const ClarifyPayload = IntakeClarify.omit({ kind: true });
+/**
+ * The one consolidated question (ClarifyCard). The draft is read as BriefDraft (nulls allowed),
+ * so questions stored before the Manager wrote [] for unknown lists still parse.
+ */
+export const ClarifyPayload = IntakeClarify.omit({ kind: true, draft: true }).extend({
+  draft: BriefDraft,
+});
 export type ClarifyPayload = z.infer<typeof ClarifyPayload>;
 
 /** The resolved brief, read back to the user. */
