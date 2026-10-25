@@ -600,4 +600,82 @@ providers 328 (7 skipped), web 639, API unit 718, API integration 69 files and 1
 skipped), all passing. The browser e2e suite and the production build were not run after these
 fixes.
 
+### The final head
+
+A third independent read of `d170f89..f9c24c2` found every path that changes what an imported post
+would publish covered, the scheduling/edit race safe either way, agent-made posts scheduling and
+publishing exactly as on `9d24dd5`, and no blocker. Its low points are listed under "Known limits"
+below.
+
+The browser e2e suite, run for the first time in this review on `f9c24c2`, failed two tests:
+
+- **Client settings saved without saying so.** Saving the brand voice, visual style, banned words
+  or approval chain showed no toast. The client hooks waited for the client list to refetch before
+  the form's own success callback; since the navigation reads that list on every page (`b5078e8`),
+  the wait was a real round trip, the saved client re-rendered first, and the form (keyed on the
+  saved values) remounted and dropped its callback. The list now refreshes in the background.
+  `9761024` (phase1 failed on every run before it and passes after).
+- **A banned word flagged in two captions** after the main caption's edit carried into the
+  Instagram caption (`2a366b4`): the spec expected one match. Expectation only. `bd99e4e`.
+
+A full run after those two fixes failed one more test once ("a brief gets one consolidated
+question…"): the client's answer was stored with an earlier time than the brief it answered, so
+the Manager read it as older than its own question. The kernel log shows six "Time jumped
+backwards" events in the two hours before; the same test had passed minutes earlier and passed in
+the next full run. An environment flake of this WSL machine, recorded below.
+
+Checks on `bd99e4e` (the head before this doc commit):
+
+- CI mirror of `.github/workflows/ci.yml` (`~/bin/ci-local.sh`) on `f9c24c2`: lint and typecheck,
+  format, migrate, test, build, Cloudflare build and API smoke all exit 0. Tests: shared 469,
+  agents 272, motion 20, providers 328 (7 skipped), web 639, db 48, API 2165 (1 skipped; unit,
+  integration and the API's own e2e).
+- After the two e2e fixes (one web hook, one spec): lint and typecheck 16/16, web unit 639,
+  `pnpm format:check`, `turbo run build` and the Cloudflare build pass on `bd99e4e`.
+- Browser e2e (`~/bin/e2e-dir.sh`, own ports and database, `TZ=UTC`) on `bd99e4e`: 35 of 35 passed.
+- GitHub Actions does not start on this repository (startup_failure since 28 September, an account
+  or repository setting the owner must fix), so no check can show on the pull request yet.
+
 ## What remains unverified
+
+Needs the owners' accounts, or a real failure:
+
+- Live publishing to Meta and TikTok, OAuth, token-expiry alerts and the "several accounts
+  connected, none chosen" refusal. Every publish here was a dry run.
+- A FAILED publish job and its Retry and Cancel controls on screen: the dry-run publisher cannot
+  fail, and the guards cancel rather than fail. They were read in the code and tested in the API,
+  not seen.
+- "No connected account" as a live deployment shows it (dry run reads the same either way).
+- Email: none is sent by design; invite and review links are copied by hand.
+- The Analyst and Copywriter on a real model (the mock LLM echoes notes; e.g. a reworked caption
+  can show empty quotes where the mock deleted the banned word), and the weekly Analyst on real
+  numbers.
+
+Open owner decision:
+
+- **S3-8, self-approval.** The person who briefs a campaign can approve its plan and sign every
+  chain step of its posts; only a second signature on a two-signature step must come from someone
+  else. Not enforced, by decision (see Stage 3).
+
+Known limits (low, from the third read and the runs):
+
+- Imported posts skip the client's approval chain only as they were delivered; whoever schedules
+  one is recorded as approving it, and that round is left out of the approval pass rate. Imported
+  posts still lower the pass rate slightly, since their first real review is round 2.
+- An imported post with a platform the team never schedules (for example one with no account) stays
+  "Live" for its other platforms; only the calendar's planned slots show the gap.
+- Re-running the client import on an already scheduled post can swap its media take; nothing
+  unapproved goes out (the guard compares the approved content and reopens approval at the slot),
+  but the change surfaces only at the slot. Re-run the import only on posts not yet scheduled.
+- After a client hold is released, the Publisher's re-drive may schedule every platform of an
+  imported post itself (as dry runs where there is no account).
+- The race test between scheduling and an edit gives up waiting after 3 seconds, and the case where
+  the scheduling wins is not tested on its own.
+- Bell dismissals are per browser and per user; account alerts take their time from the last token
+  check, so a dismissed account alert returns after the next check.
+- Several API and e2e tests still order a post's tasks by creation time; on a machine whose clock
+  steps back (this WSL one does) they, and the intake's "newest turn wins" rule, can misread order.
+  Production hosts with a steady clock are not expected to see it; worth a look if one does.
+- Posts scheduled under the earlier commits of this branch (`44b537b`..`d170f89`) with one variant
+  could hit a permanent "try again" for their other platforms. None exists outside this machine's
+  test data, and the branch was never deployed.
