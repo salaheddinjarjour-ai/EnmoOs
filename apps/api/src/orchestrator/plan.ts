@@ -31,6 +31,17 @@ import { createAgentMessage, messageCreated } from "./messages";
  * n+1 with the reviewer's words verbatim, superseding version n.
  */
 
+/**
+ * What the Manager says when the provider refused its request (AgentEscalation API_ERROR): our
+ * failure, not the brief's, so it doesn't ask for changes to a brief that was fine.
+ */
+export const PLAN_REJECTED_REPLY =
+  "Something went wrong on our side, so I couldn't draft the plan: the AI provider refused the request. The team has been alerted, and the brief is kept. Ask for the plan again once they've fixed it.";
+
+/** What the Manager says when it kept drafting plans it couldn't use. */
+export const PLAN_UNREADABLE_REPLY =
+  "I couldn't put together a valid plan for this brief. Reply with what to adjust (fewer posts, other dates, a different mix) and I'll plan it again.";
+
 /** Job states in which a queued draft will still run (or is running). */
 const LIVE_STATES = ["active", "waiting", "delayed", "prioritized", "waiting-children"] as const;
 
@@ -124,8 +135,7 @@ async function draftPlan(deps: Deps, job: ManagerPlanJob): Promise<void> {
         threadId: campaign.thread.id,
         campaign,
         error,
-        content:
-          "I couldn't put together a valid plan for this brief. Reply with what to adjust (fewer posts, other dates, a different mix) and I'll plan it again.",
+        content: error.reason === "API_ERROR" ? PLAN_REJECTED_REPLY : PLAN_UNREADABLE_REPLY,
       });
       return;
     }
