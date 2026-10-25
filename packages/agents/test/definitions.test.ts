@@ -59,7 +59,7 @@ describe("registry", () => {
             managerIntake.outputFor!(intakeInput({ allowClarify: true })),
             managerIntake.outputFor!(intakeInput({ allowClarify: false })),
           ]
-        : [def!.output],
+        : [def.output],
     );
     const counts = formats.map((schema) => unionParameterCount(outputFormatFor(schema).schema));
     expect(counts.length).toBe(Object.keys(AGENT_DEFINITIONS).length + 1);
