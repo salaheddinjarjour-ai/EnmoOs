@@ -20,7 +20,15 @@ const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
 ];
 
+/*
+ * ENMO_WEB_TARGET=node builds for a plain Node host instead (Hostinger, docs/HOSTINGER.md): a
+ * standalone server, where src/app/v1 and src/app/files proxy the API. Next's own gzip is off there
+ * so the proxied SSE stream is never held back; the host's web server compresses responses.
+ */
+const nodeTarget = process.env.ENMO_WEB_TARGET === "node";
+
 const nextConfig: NextConfig = {
+  ...(nodeTarget ? { output: "standalone" as const, compress: false } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   // @enmo/motion: the EnmoReel composition the video preview plays with @remotion/player.
