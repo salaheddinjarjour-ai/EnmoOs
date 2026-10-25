@@ -1,5 +1,6 @@
 import type { PublicLinkHeader } from "@enmo/shared";
 import type { ReactNode } from "react";
+import { Name } from "@/components/ui/Name";
 import { formatDate } from "@/components/ui/time";
 
 /*
@@ -50,7 +51,7 @@ export function PublicShell({
       {header ? (
         <footer className="border-t border-line print:hidden">
           <p className="mx-auto w-full max-w-3xl px-5 py-4 text-xs text-steel">
-            This private link was made for {header.clientName} and works until{" "}
+            This private link was made for <Name>{header.clientName}</Name> and works until{" "}
             {formatDate(header.expiresAt)}. Please don&apos;t forward it.
           </p>
         </footer>

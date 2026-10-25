@@ -11,6 +11,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { RelativeTime } from "@/components/ui/time";
@@ -124,7 +125,8 @@ function PlanItem({ row, open, onToggle }: { row: PlanRow; open: boolean; onTogg
         <span className="flex min-w-0 flex-col gap-1">
           <span className="truncate text-[15px] text-paper">{campaign.name}</span>
           <span className="text-xs text-steel">
-            {campaign.client?.name ?? "Client to be confirmed"} · plan v{graph.version}
+            {campaign.client ? <Name>{campaign.client.name}</Name> : "Client to be confirmed"} ·
+            plan v{graph.version}
             {campaign.brief ? ` · ${campaign.brief.postCount} posts` : ""} · updated{" "}
             <RelativeTime iso={campaign.updatedAt} />
           </span>
@@ -195,7 +197,18 @@ function FollowUp({ campaign }: { campaign: CampaignDto }) {
         rows={3}
         maxLength={ASK_MAX}
         placeholder="Make it a three-month plan, add four more reels, and target Saudi Arabia and the UAE too."
-        hint={`This plan is approved and running, so changes start a follow-up brief${campaign.client ? ` for ${campaign.client.name}` : ""} that names it. The Manager plans the follow-up for your approval.`}
+        hint={
+          <>
+            This plan is approved and running, so changes start a follow-up brief
+            {campaign.client ? (
+              <>
+                {" "}
+                for <Name>{campaign.client.name}</Name>
+              </>
+            ) : null}{" "}
+            that names it. The Manager plans the follow-up for your approval.
+          </>
+        }
         error={error}
       />
       {create.isError ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}

@@ -6,6 +6,7 @@ import { PostActions } from "@/components/post/PostActions";
 import { PostCard } from "@/components/post/PostCard";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
+import { Name } from "@/components/ui/Name";
 import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { RelativeTime } from "@/components/ui/time";
 import { roundLine, waitingOn } from "./approvals-model";
@@ -55,7 +56,7 @@ export function ApprovalTile({
                 className="truncate text-xs text-steel"
                 title={`${client.name} · ${campaign.name}`}
               >
-                <span className="text-paper/85">{client.name}</span> · {campaign.name}
+                <Name className="text-paper/85">{client.name}</Name> · <Name>{campaign.name}</Name>
               </p>
             </div>
             {selectable ? (

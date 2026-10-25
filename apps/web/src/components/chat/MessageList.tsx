@@ -4,6 +4,7 @@ import type { AgentTaskDto, CampaignDto, ChatMessageDto, PostDto } from "@enmo/s
 import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { AgentSignature } from "@/components/agent/AgentSignature";
+import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
 import { BriefCard } from "./BriefCard";
 import { ClarifyCard, type ClarifyReply } from "./ClarifyCard";
@@ -141,11 +142,11 @@ function UserMessage({ message }: { message: ChatMessageDto }) {
   return (
     <li className="flex justify-end" data-kind="USER">
       <div className="flex max-w-[min(38rem,85%)] flex-col gap-2 rounded-2xl rounded-br-md border border-line bg-paper/[0.05] px-4 py-3">
-        <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">
+        <p dir="auto" className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">
           {message.content}
         </p>
         <p className="text-right text-xs text-steel font-medium">
-          {message.author?.name ?? "You"} ·{" "}
+          {message.author ? <Name>{message.author.name}</Name> : "You"} ·{" "}
           <time
             dateTime={message.createdAt}
             title={formatDateTime(message.createdAt)}

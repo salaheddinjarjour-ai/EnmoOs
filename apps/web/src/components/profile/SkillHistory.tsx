@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { RelativeTime } from "@/components/ui/time";
@@ -59,7 +60,11 @@ export function SkillHistory({
                 <Badge tone="muted">{SKILL_SOURCE_LABEL[version.source]}</Badge>
               </div>
               <p className="text-xs text-steel">
-                {version.createdBy ? `${version.createdBy.name} · ` : ""}
+                {version.createdBy ? (
+                  <>
+                    <Name>{version.createdBy.name}</Name> ·{" "}
+                  </>
+                ) : null}
                 <RelativeTime iso={version.createdAt} />
                 {version.note ? ` · ${version.note}` : ""}
               </p>
