@@ -14,6 +14,7 @@ import { useCalendar } from "@/hooks/useCalendar";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useArchivedClientCount, useClients } from "@/hooks/useClients";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
+import { usePosts } from "@/hooks/usePosts";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { ArsenalIdle } from "./ArsenalIdle";
@@ -44,6 +45,8 @@ export function CommandCenter() {
   const rendering = useAssetList({ inFlight: true });
   const alerts = useDashboardAlerts();
   const campaigns = useCampaigns();
+  // Approved posts nobody has put on a day: the status row names them (S5-2).
+  const approvedPosts = usePosts({ status: "APPROVED" });
 
   const [tab, setTab] = useState("all");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -53,6 +56,7 @@ export function CommandCenter() {
   };
 
   const renderingTakes = rendering.data?.pages[0]?.items;
+  const approved = approvedPosts.data;
   const rows = useMemo(
     () =>
       clientStatusRows(clients.data ?? [], {
@@ -61,8 +65,17 @@ export function CommandCenter() {
         rendering: renderingTakes ?? [],
         alerts: alerts.data ?? [],
         campaigns: campaigns.data ?? [],
+        approvedPosts: approved ?? [],
       }),
-    [clients.data, approvals.data, week.data, renderingTakes, alerts.data, campaigns.data],
+    [
+      clients.data,
+      approvals.data,
+      week.data,
+      renderingTakes,
+      alerts.data,
+      campaigns.data,
+      approved,
+    ],
   );
 
   return (

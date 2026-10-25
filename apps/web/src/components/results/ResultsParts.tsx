@@ -1,6 +1,6 @@
 import type { ResultsFigures } from "@enmo/shared";
 import type { ReactNode } from "react";
-import { formatCount, formatRate, formatVsUsual } from "./results-model";
+import { formatMeasured, formatRate, formatVsUsual } from "./results-model";
 
 /* The figures both the team's Results screen and the client's report page draw (Phase 2, unit E). */
 
@@ -61,7 +61,7 @@ export function Breakdown({ title, rows }: { title: string; rows: readonly Break
                   {row.figures.variants}
                 </td>
                 <td className="px-1.5 py-2.5 text-right text-paper/80 sm:px-2">
-                  {formatCount(row.figures.views)}
+                  {formatMeasured(row.figures.views, row.figures)}
                 </td>
                 <td className="px-1.5 py-2.5 text-right text-paper/80 sm:px-2">
                   {formatRate(row.figures.engagementRate)}

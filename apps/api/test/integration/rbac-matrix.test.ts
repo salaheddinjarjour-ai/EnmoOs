@@ -408,7 +408,7 @@ const ROUTES: readonly RouteCase[] = [
     method: "POST",
     route: "/v1/share-links",
     access: "shareLinks.manage",
-    payload: () => ({ kind: "APPROVAL", campaignId: MISSING }),
+    payload: () => ({ kind: "APPROVAL", campaignId: MISSING, label: "Ahmad at Bayt" }),
   },
   { method: "GET", route: "/v1/share-links", access: "shareLinks.manage" },
   {

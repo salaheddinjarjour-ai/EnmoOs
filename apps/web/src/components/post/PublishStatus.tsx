@@ -5,8 +5,8 @@ import { hasPublishing, publishLine, type PublishMarkStatus } from "./publishing
 
 /*
  * Where a post stands on each platform once the Publisher has it (PostDto.publishing): the job's
- * state as a mono mark, when it goes (or went) out in the client's time, the live link, and a DRY
- * RUN tag for simulated publishes. Green only for the live indicator and the Publisher at work.
+ * state as a word, when it goes (or went) out in the client's time, the live link, and a "Dry run"
+ * tag for simulated publishes. Green only for the live indicator and the Publisher at work.
  */
 
 export function PublishMark({
@@ -48,7 +48,7 @@ export function DryRunTag({ long = false, className }: { long?: boolean; classNa
         className,
       )}
     >
-      {long ? "DRY RUN" : "DRY"}
+      {long ? "Dry run" : "Dry"}
     </span>
   );
 }

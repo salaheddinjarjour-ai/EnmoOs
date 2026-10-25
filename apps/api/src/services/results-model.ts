@@ -303,6 +303,16 @@ export function reportTitle(periodStart: string, periodEnd: string): string {
     : `Report for ${short(start)} ${start.year} to ${short(end)} ${end.year}`;
 }
 
+/**
+ * The period in a sentence, in the title's words: "in September 2026" for a whole calendar month,
+ * else "between 19 Sep and 18 Oct 2026" (the client reads it under the title, so not ISO dates).
+ */
+export function periodPhrase(periodStart: string, periodEnd: string): string {
+  const title = reportTitle(periodStart, periodEnd);
+  if (title.endsWith(" report")) return `in ${title.slice(0, -" report".length)}`;
+  return `between ${title.slice("Report for ".length).replace(" to ", " and ")}`;
+}
+
 /** The calendar month before the one `today` (YYYY-MM-DD) falls in. */
 export function previousMonth(today: string): { periodStart: string; periodEnd: string } {
   const { year, month } = parts(today);

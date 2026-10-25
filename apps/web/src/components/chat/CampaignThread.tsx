@@ -131,7 +131,6 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
             waitingApprovals={reviewable?.filter((request) => request.canDecide).length ?? 0}
           />
         ) : null}
-        <ThreadExtras campaign={campaign} />
         {messages.isPending ? (
           <LoadingRegion label="Loading the thread">
             <div className="flex flex-col gap-8">
@@ -155,6 +154,9 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
             clarifyReply={clarifyReply}
           />
         )}
+        {/* What comes after the posts (the client's review link, the contract, the media plan)
+            follows them, so the conversation and the post cards are what a reader meets first. */}
+        <ThreadExtras campaign={campaign} />
 
         <div className="sticky bottom-0 z-10 mt-10 flex flex-col gap-3 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6">
           {reviewable ? <ApproveAllBar requests={reviewable} /> : null}

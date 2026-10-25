@@ -114,9 +114,47 @@ export interface AnalysisNotice {
   description: string;
 }
 
+const ISO_DAY = /\b\d{4}-\d{2}-\d{2}\b/g;
+
+/** A sentence from the API with its ISO dates in the feed's own format: "2027-03-01" → "1 Mar". */
+export function readableDates(text: string): string {
+  return text.replace(ISO_DAY, (day) => formatWeek(day));
+}
+
+/** The week as people say it, Monday to Sunday: "1–7 Mar", or "29 Mar–4 Apr" across months. */
+export function formatWeekSpan(weekOf: string): string {
+  const sunday = new Date(`${weekOf}T00:00:00.000Z`);
+  sunday.setUTCDate(sunday.getUTCDate() + 6);
+  const from = formatWeek(weekOf);
+  const to = formatWeek(sunday.toISOString().slice(0, 10));
+  const month = (day: string) => day.replace(/^\d+\s*/, "");
+  return month(from) === month(to) ? `${from.replace(/\s.*$/, "")}–${to}` : `${from}–${to}`;
+}
+
+/** The API's "too few" reason (learning/analyst.ts tooFew), to say it in one voice. */
+const TOO_FEW =
+  /^Only (\d+) posts? (went live|were scored) in the week of \d{4}-\d{2}-\d{2}; the Analyst needs at least (\d+) scored posts\.$/;
+
+/** Which week the Analyst reads, and why: the toast says it so a date two weeks back is no puzzle. */
+const WHICH_WEEK =
+  "The Analyst reads the last full week, Monday to Sunday, once its posts have had time to be scored.";
+
+function skippedDescription(reason: string | null): string {
+  if (!reason) return `There are not enough scored posts yet. ${WHICH_WEEK}`;
+  const match = TOO_FEW.exec(reason);
+  if (!match) return readableDates(reason);
+  const count = Number(match[1]);
+  const posts = `${count} post${count === 1 ? "" : "s"}`;
+  const happened =
+    match[2] === "went live"
+      ? `${posts} went live that week`
+      : `${posts} ${count === 1 ? "was" : "were"} scored that week`;
+  return `Only ${happened}; the Analyst needs at least ${match[3]} scored posts, and a post is scored a day or more after it goes live. ${WHICH_WEEK}`;
+}
+
 /** What the team is told after "Run analysis now". */
 export function analysisNotice(result: AnalyzeClientResponse): AnalysisNotice {
-  const week = `the week of ${formatWeek(result.weekOf)}`;
+  const week = `the week of ${formatWeekSpan(result.weekOf)}`;
   switch (result.status) {
     case "analyzed": {
       const count = result.learningIds.length;
@@ -133,16 +171,16 @@ export function analysisNotice(result: AnalyzeClientResponse): AnalysisNotice {
       return {
         tone: "info",
         title: `Nothing to analyse for ${week}`,
-        description: result.reason ?? "There are not enough scored posts yet.",
+        description: skippedDescription(result.reason),
       };
     case "queued":
       return {
         tone: "info",
         title: `The Analyst is reading ${week}`,
         // The run may still find too little scored to read, or fail: say so up front.
-        description:
-          result.reason ??
-          "New learnings land in this feed once its report is written. A week without enough scored posts yet waits for a later run; a run that fails shows in Alerts.",
+        description: result.reason
+          ? readableDates(result.reason)
+          : "New learnings land in this feed once its report is written. A week without enough scored posts yet waits for a later run; a run that fails shows in Alerts.",
       };
   }
 }

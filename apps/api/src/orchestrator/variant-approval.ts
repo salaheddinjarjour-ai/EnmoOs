@@ -52,7 +52,9 @@ export async function holdApprovalForReCut(
   events: EventBatch,
 ): Promise<void> {
   const cancelled = await cancelOpenRounds(tx, postId, deps.clock.now());
-  if (cancelled.length > 0) await cancelScheduledForPost(tx, events, postId, reason);
+  // Whatever its rounds: a post going back to approval has nothing on the calendar (one brought in
+  // by the client import may have been scheduled with no round under an earlier version).
+  await cancelScheduledForPost(tx, events, postId, reason);
   // Moved even from PENDING_APPROVAL, so its updatedAt says since when it waits on the re-cut.
   const post = await transitionPost(tx, postId, "PENDING_APPROVAL", { approvedAt: null });
   if (!post) return;

@@ -602,6 +602,15 @@ export async function importClient(
     const campaignId: string | null =
       found.id ?? (clientId ? stableId("campaign", clientId, campaignSpec.name) : null);
     campaignIds.set(campaignSpec.name, campaign?.status === "ARCHIVED" ? null : campaignId);
+    // The first version of the script wrote campaigns without their chat thread, and the API
+    // needs the thread to list a campaign at all: such a campaign gets one on the next run.
+    const threadMissing =
+      campaign !== null &&
+      campaign.status !== "ARCHIVED" &&
+      (await prisma.chatThread.findUnique({
+        where: { campaignId: campaign.id },
+        select: { id: true },
+      })) === null;
     if (!campaign) {
       say("create", `campaign "${campaignSpec.name}" (${campaignSpec.status})`);
       report.campaigns.created += 1;
@@ -614,6 +623,8 @@ export async function importClient(
             status: campaignSpec.status,
             createdById: ctx.actor.id,
             briefLockedAt: ctx.now(),
+            // Every campaign has its chat thread from birth, as the Brief makes it.
+            thread: { create: {} },
           },
         });
         newState.campaigns[campaignId!] = campaignSpec.status;
@@ -625,7 +636,8 @@ export async function importClient(
       );
       continue;
     } else if (campaign.status === campaignSpec.status) {
-      report.campaigns.unchanged += 1;
+      if (threadMissing) report.campaigns.updated += 1;
+      else report.campaigns.unchanged += 1;
       newState.campaigns[campaign.id] = campaign.status;
     } else {
       const mine =
@@ -650,6 +662,17 @@ export async function importClient(
           });
           newState.campaigns[campaign.id] = campaignSpec.status;
         }
+      }
+    }
+    if (campaign && threadMissing) {
+      say("repair", `campaign "${campaignSpec.name}": add the chat thread it was imported without`);
+      // The API gives such a campaign its thread too when someone lists it (services/campaigns.ts):
+      // one it added since the check above is the same repair, not a conflict.
+      if (write) {
+        await prisma.chatThread.createMany({
+          data: [{ campaignId: campaign.id }],
+          skipDuplicates: true,
+        });
       }
     }
 

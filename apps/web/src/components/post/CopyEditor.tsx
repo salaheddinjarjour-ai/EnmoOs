@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  carryCaptionEdit,
   COPY_LIMITS,
   EDITED_COPY_BOUNDS,
   PLATFORM_LABEL,
   type CopywriterOutput,
+  type Platform,
   type PostDto,
   type Scene,
   type Slide,
@@ -15,7 +17,6 @@ import { ChipInput } from "@/components/ui/ChipInput";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
-import { useToast } from "@/components/ui/Toast";
 import { useClient } from "@/hooks/useClients";
 import { useUpdatePostCopy } from "@/hooks/usePosts";
 import { errorMessage } from "@/lib/api";
@@ -36,8 +37,37 @@ import { formatSeconds } from "./format";
  * checked as a whole. Banned words are flagged under the field as you type, with the matcher the
  * API uses; if the API still refuses (the list changed meanwhile), its 422 hits land in the same
  * places, as do the Copywriter rules it holds every edit to (no blank caption, "#" hashtags).
- * Saving a post that is in (or past) approval opens a new approval round.
+ * The platform captions are what go out, so the ones that follow the main caption (the same
+ * words, or the same words plus a line of their own) follow an edit of it as it is typed, until
+ * they are edited by hand (carryCaptionEdit; the API applies the same rule when it stores the
+ * edit). Saving a post that is in (or past) approval opens a new approval round.
  */
+
+/** "Instagram and Facebook" */
+function listNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** What the editor says, before anything is typed, about the round an edit would close. */
+export function roundNotice(post: PostDto): string | null {
+  const approval = post.currentApproval;
+  if (!approval) return null;
+  if (approval.status === "PENDING") {
+    const step =
+      approval.stepCount > 1
+        ? `, at step ${approval.currentStep + 1} of ${approval.stepCount}`
+        : "";
+    return `Round ${approval.round} is open on this post${step}. Saving closes it, approvals already given with it, and opens a new round.`;
+  }
+  if (approval.status === "APPROVED") {
+    const scheduled = post.publishing.some(
+      (entry) => entry.status === "SCHEDULED" || entry.status === "QUEUED",
+    );
+    return `This post is approved${scheduled ? " and scheduled" : ""}. Saving opens a new approval round${scheduled ? " and takes it off the schedule" : ""}.`;
+  }
+  return null;
+}
 
 export function CopyEditor({
   post,
@@ -50,11 +80,12 @@ export function CopyEditor({
   onSaved: (post: PostDto) => void;
   onCancel: () => void;
 }) {
-  const toast = useToast();
   const client = useClient(post.clientId);
-  const update = useUpdatePostCopy(post.id);
+  const update = useUpdatePostCopy(post.id, post.currentApproval?.round ?? null);
   const [draft, setDraft] = useState<CopywriterOutput>(copy);
   const [submitted, setSubmitted] = useState<CopywriterOutput | null>(null);
+  // Platform captions edited by hand: they stop following the main caption.
+  const [touched, setTouched] = useState<ReadonlySet<Platform>>(() => new Set());
 
   const bannedWords = client.data?.bannedWords;
   const matcher = useMemo(() => copyMatcher(bannedWords ?? []), [bannedWords]);
@@ -74,9 +105,39 @@ export function CopyEditor({
   const dirty = draft !== copy;
   const reopensApproval =
     post.currentApproval?.status === "PENDING" || post.currentApproval?.status === "APPROVED";
+  const notice = roundNotice(post);
+  const platformNames = listNames(
+    draft.platformCaptions.map((entry) => PLATFORM_LABEL[entry.platform]),
+  );
 
   function patch(changes: Partial<CopywriterOutput>) {
     setDraft((current) => ({ ...current, ...changes }));
+  }
+
+  /** The main caption, carried into the platform captions still following the saved one. */
+  function patchCaption(caption: string) {
+    setDraft((current) => {
+      const platformCaptions = current.platformCaptions.map((entry) =>
+        touched.has(entry.platform)
+          ? entry
+          : (copy.platformCaptions.find((saved) => saved.platform === entry.platform) ?? entry),
+      );
+      return {
+        ...current,
+        caption,
+        platformCaptions: carryCaptionEdit(copy, { caption, platformCaptions }),
+      };
+    });
+  }
+
+  function patchPlatformCaption(platform: Platform, caption: string) {
+    setTouched((current) => new Set(current).add(platform));
+    setDraft((current) => ({
+      ...current,
+      platformCaptions: current.platformCaptions.map((entry) =>
+        entry.platform === platform ? { ...entry, caption } : entry,
+      ),
+    }));
   }
 
   function patchScene(index: number, changes: Partial<Scene>) {
@@ -111,22 +172,8 @@ export function CopyEditor({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(draft);
-    update.mutate(
-      { copy: draft },
-      {
-        onSuccess: (saved) => {
-          const newRound =
-            saved.currentApproval && saved.currentApproval.round !== post.currentApproval?.round;
-          toast.success(
-            `${post.ref} copy saved`,
-            newRound
-              ? `Approval round ${saved.currentApproval?.round} is open for it.`
-              : "The edit is on the post.",
-          );
-          onSaved(saved);
-        },
-      },
-    );
+    // The "saved" toast comes from the hook, which outlives this editor.
+    update.mutate({ copy: draft }, { onSuccess: onSaved });
   }
 
   const bannedError = serverHits.length > 0;
@@ -137,14 +184,25 @@ export function CopyEditor({
       aria-label={`Edit ${post.ref} copy`}
       className="flex flex-col gap-7"
     >
+      {notice ? (
+        <p className="rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2 text-sm leading-relaxed text-amber-100">
+          {notice}
+        </p>
+      ) : null}
+
       <Section title="Captions">
         <Textarea
           label="Caption"
           value={draft.caption}
-          onChange={(event) => patch({ caption: event.target.value })}
+          onChange={(event) => patchCaption(event.target.value)}
           rows={6}
           maxLength={COPY_LIMITS.captionMaxChars}
           showCount
+          hint={
+            draft.platformCaptions.length > 0
+              ? `The ${platformNames} ${draft.platformCaptions.length === 1 ? "caption" : "captions"} below ${draft.platformCaptions.length === 1 ? "is" : "are"} what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.`
+              : undefined
+          }
           error={warn("caption")}
         />
         {draft.platformCaptions.map((entry, index) => (
@@ -152,13 +210,7 @@ export function CopyEditor({
             key={entry.platform}
             label={`${PLATFORM_LABEL[entry.platform]} caption`}
             value={entry.caption}
-            onChange={(event) =>
-              patch({
-                platformCaptions: draft.platformCaptions.map((item, i) =>
-                  i === index ? { ...item, caption: event.target.value } : item,
-                ),
-              })
-            }
+            onChange={(event) => patchPlatformCaption(entry.platform, event.target.value)}
             rows={3}
             maxLength={COPY_LIMITS.captionMaxChars}
             showCount

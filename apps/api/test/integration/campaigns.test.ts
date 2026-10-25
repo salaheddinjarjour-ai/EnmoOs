@@ -174,6 +174,35 @@ describe("GET /v1/campaigns", () => {
     expect(byStatus.json<CampaignListResponse>().items.map((item) => item.name)).toEqual(["Older"]);
   });
 
+  it("lists a campaign written without its chat thread, and gives it one", async () => {
+    // The first client import wrote campaigns this way; one of them must not blank the whole list.
+    const client = await createClient();
+    const bare = await testDb().campaign.create({
+      data: {
+        clientId: client.id,
+        name: "Imported wave",
+        status: "ACTIVE",
+        createdById: team.manager.id,
+        briefLockedAt: new Date(),
+      },
+    });
+    const made = await seedCampaign({ createdBy: team.manager, name: "Made in the app" });
+
+    const all = await send("GET", "/v1/campaigns", team.cookies.editor);
+    expect(all.statusCode, all.body).toBe(200);
+    const items = all.json<CampaignListResponse>().items;
+    expect(items.map((item) => item.name).sort()).toEqual(["Imported wave", "Made in the app"]);
+    const thread = await testDb().chatThread.findUnique({ where: { campaignId: bare.id } });
+    expect(thread).not.toBeNull();
+    expect(items.find((item) => item.id === bare.id)?.threadId).toBe(thread?.id);
+    expect(items.find((item) => item.id === made.campaign.id)?.threadId).toBe(made.threadId);
+
+    const one = await send("GET", `/v1/campaigns/${bare.id}`, team.cookies.editor);
+    expect(one.statusCode, one.body).toBe(200);
+    expect(one.json<CampaignDto>().threadId).toBe(thread?.id);
+    expect(await testDb().chatThread.count({ where: { campaignId: bare.id } })).toBe(1);
+  });
+
   it("rejects an unknown status filter", async () => {
     const response = await send("GET", "/v1/campaigns?status=DONE", team.cookies.editor);
     expect(response.statusCode).toBe(400);

@@ -11,7 +11,7 @@ import { formatDate } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
 import { useInvites, useRevokeInvite } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
-import { ROW_CLASS, TableSection, Td, Th } from "./Table";
+import { ROW_CLASS, TABLE_CLASS, TBODY_CLASS, TableSection, Td, Th, THEAD_CLASS } from "./Table";
 
 const STATUS: Readonly<Record<InviteStatus, { tone: BadgeTone; label: string }>> = {
   PENDING: { tone: "neutral", label: "Pending" },
@@ -41,9 +41,9 @@ export function InvitesTable() {
       ) : invites.data?.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-steel">No invites yet.</p>
       ) : (
-        <table className="w-full min-w-[46rem] text-sm">
+        <table className={TABLE_CLASS}>
           <caption className="sr-only">Invites</caption>
-          <thead>
+          <thead className={THEAD_CLASS}>
             <tr>
               <Th>Email</Th>
               <Th>Role</Th>
@@ -55,22 +55,29 @@ export function InvitesTable() {
               </Th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className={TBODY_CLASS}>
             {invites.data
               ? invites.data.map((invite) => (
                   <tr key={invite.id} className={ROW_CLASS}>
                     <Td className="tabular-nums text-[12px] text-paper">{invite.email}</Td>
-                    <Td className="text-paper/90">{ROLE_LABEL[invite.role]}</Td>
-                    <Td>
+                    <Td label="Role" className="text-paper/90">
+                      {ROLE_LABEL[invite.role]}
+                    </Td>
+                    <Td label="Status">
                       <Badge tone={STATUS[invite.status].tone}>{STATUS[invite.status].label}</Badge>
                     </Td>
-                    <Td className="text-steel">{invite.invitedBy.name}</Td>
-                    <Td className="tabular-nums text-xs text-steel">
+                    <Td label="Invited by" className="text-steel">
+                      {invite.invitedBy.name}
+                    </Td>
+                    <Td
+                      label={invite.acceptedAt ? "Joined" : "Expires"}
+                      className="tabular-nums text-xs text-steel"
+                    >
                       {invite.acceptedAt
                         ? `joined ${formatDate(invite.acceptedAt)}`
                         : formatDate(invite.expiresAt)}
                     </Td>
-                    <Td className="text-right">
+                    <Td className="text-right max-sm:justify-end">
                       {invite.status === "PENDING" ? (
                         <Button
                           size="sm"

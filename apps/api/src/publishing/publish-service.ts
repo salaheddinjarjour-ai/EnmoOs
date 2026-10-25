@@ -354,6 +354,7 @@ async function claim(deps: Deps, data: PublishRunJob): Promise<Claim> {
       postId: post.id,
       clientId: post.clientId,
       archived: archivedOf(job),
+      postStatus: post.status,
       copy: post.copy,
       bannedWords: post.client.bannedWords,
       variant: {

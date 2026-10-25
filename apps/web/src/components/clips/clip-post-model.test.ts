@@ -244,7 +244,7 @@ describe("how a clip's card words its post", () => {
 
   it("links to Approvals while it waits there, else to its campaign", () => {
     const waiting = { status: "PENDING_APPROVAL", campaignId: "k 1", ref: "p3" } as const;
-    expect(postHref(waiting, "c1")).toBe("/approvals?clientId=c1&campaignId=k+1");
+    expect(postHref(waiting, "c1")).toBe("/approvals?client=c1&campaignId=k+1");
     expect(postLinkLabel(waiting)).toBe("Open p3 in Approvals");
     const done = { status: "SCHEDULED", campaignId: "k1", ref: "p3" } as const;
     expect(postHref(done, "c1")).toBe("/brief/k1");

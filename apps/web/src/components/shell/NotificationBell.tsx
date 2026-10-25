@@ -2,7 +2,12 @@
 
 import type { AlertDto, ApprovalRequestDto } from "@enmo/shared";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  ALERT_KIND_LABEL,
+  ALERT_KIND_TONE,
+  type AlertTone,
+} from "@/components/dashboard/alerts-model";
 import { cx } from "@/components/ui/cx";
 import { RelativeTime } from "@/components/ui/time";
 import { shotLabel } from "@/components/vault/vault-model";
@@ -10,36 +15,32 @@ import { useAssetList } from "@/hooks/useAssets";
 import { useClientReviews } from "@/hooks/useClientReviews";
 import { useContracts } from "@/hooks/useContracts";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
+import { useSession } from "@/lib/auth";
+import { withClient } from "@/lib/client-param";
 import { formatNavCount } from "@/lib/nav";
+import { BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
+import { useDismissedAlerts } from "./useDismissedAlerts";
 
 /*
  * The bell (UI revision R3): what needs a person, in one place. The API's open alerts (failed or
- * stuck work, escalations, budget, expiring tokens; refetched on every `alert` event), the
- * approval rounds waiting on the viewer and the changes clients asked for through their review
+ * stuck work, escalations, held posts, budget, expiring tokens; refetched on every `alert` event),
+ * the approval rounds waiting on the viewer and the changes clients asked for through their review
  * links (refetched on every `entity.updated` for a client answer), each row linking to where it
- * is handled. Below them, the takes still rendering, for information only: they don't count on
- * the badge.
+ * is handled. The badge counts only what asks for something (bell-model.ts): good news and alerts
+ * older than two weeks are listed but not counted, and an alert can be dismissed from this browser.
+ * Below them, the takes still rendering, for information only.
  */
 
 /** Rendering takes listed before "and N more in ENMO Lab". */
 const RENDERING_SHOWN = 4;
 
-const ALERT_LABEL: Readonly<Record<AlertDto["kind"], string>> = {
-  failed: "Failed",
-  stuck: "Stuck",
-  escalated: "Needs your input",
-  budget: "Budget",
-  token_expiring: "Account",
-  underperforming: "Below its usual",
-  outperforming: "Beating its usual",
-};
+type RowTone = AlertTone | "steel";
 
-/** The colour of an alert's row: red for trouble, amber for something to look at, green for good news. */
-function alertTone(kind: AlertDto["kind"]): "red" | "amber" | "green" | "steel" {
-  if (kind === "escalated" || kind === "underperforming") return "amber";
-  if (kind === "outperforming") return "green";
-  return kind === "budget" ? "steel" : "red";
-}
+const BADGE_CLASS: Readonly<Record<AlertTone, string>> = {
+  red: "bg-red-500 text-white",
+  amber: "bg-amber-400 text-void",
+  green: "bg-enmo text-void",
+};
 
 export function NotificationBell({ approvals }: { approvals: readonly ApprovalRequestDto[] }) {
   const alerts = useDashboardAlerts();
@@ -49,11 +50,25 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const items = alerts.data ?? [];
+  const items = alerts.data;
+  const { user } = useSession();
+  const { dismissed, dismiss } = useDismissedAlerts(user.id, items);
+  const { current, older } = useMemo(
+    () => bellAlerts(items ?? [], dismissed, new Date()),
+    [items, dismissed],
+  );
   const clientAsks = useClientReviews({ unhandled: true }).data ?? [];
   // A declined agreement stays here until someone withdraws or voids it: a person has to answer it.
   const declined = useContracts({ status: "DECLINED" }).data ?? [];
-  const count = items.length + approvals.length + clientAsks.length + declined.length;
+  const badge = bellBadge({
+    alerts: current,
+    approvals: approvals.length,
+    approvalPostIds: approvals.map((request) => request.post.id),
+    clientAsks: clientAsks.length,
+    declined: declined.length,
+  });
+  const { count } = badge;
+  const listed = count + current.length + older.length > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -72,6 +87,19 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  const alertRow = (alert: AlertDto, tone: RowTone) => (
+    <Row
+      key={alert.id}
+      href={alert.href ?? "/command"}
+      tone={tone}
+      label={ALERT_KIND_LABEL[alert.kind]}
+      text={alert.message}
+      at={alert.createdAt}
+      onNavigate={() => setOpen(false)}
+      onDismiss={() => dismiss(alert)}
+    />
+  );
 
   return (
     <div ref={root} className="relative">
@@ -96,8 +124,13 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
         >
           <path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1 1.5H3zM6.5 14a1.5 1.5 0 0 0 3 0" />
         </svg>
-        {count > 0 ? (
-          <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-semibold tabular-nums text-white">
+        {count > 0 && badge.tone ? (
+          <span
+            className={cx(
+              "absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums",
+              BADGE_CLASS[badge.tone],
+            )}
+          >
             {formatNavCount(count)}
           </span>
         ) : null}
@@ -112,15 +145,19 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
           <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
             <span className="text-sm font-medium text-paper">Notifications</span>
             <span className="text-xs text-steel">
-              {count === 0 ? "All clear" : `${count} open`}
+              {count > 0
+                ? `${count} need${count === 1 ? "s" : ""} attention`
+                : listed
+                  ? "Nothing needs you"
+                  : "All clear"}
             </span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto py-1">
-            {count === 0 ? (
+            {!listed ? (
               <p className="px-4 py-8 text-center text-sm text-steel">
-                Nothing needs you right now. Failed renders, questions from the agents, posts
-                waiting for your approval, changes a client asked for and agreements a client
-                declined show up here.
+                Nothing needs you right now. Failed renders, questions from the agents, posts held
+                back or waiting for your approval, changes a client asked for and agreements a
+                client declined show up here.
               </p>
             ) : null}
             {/* What a client said comes first: a person on the other side is waiting for an answer. */}
@@ -146,21 +183,11 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 onNavigate={() => setOpen(false)}
               />
             ))}
-            {items.map((alert) => (
-              <Row
-                key={alert.id}
-                href={alert.href ?? "/command"}
-                tone={alertTone(alert.kind)}
-                label={ALERT_LABEL[alert.kind]}
-                text={alert.message}
-                at={alert.createdAt}
-                onNavigate={() => setOpen(false)}
-              />
-            ))}
+            {current.map((alert) => alertRow(alert, ALERT_KIND_TONE[alert.kind]))}
             {approvals.map((request) => (
               <Row
                 key={request.id}
-                href={`/approvals?clientId=${encodeURIComponent(request.client.id)}`}
+                href={withClient("/approvals", request.client.id)}
                 tone="green"
                 label="Waiting for your approval"
                 text={`${request.client.name} · ${request.campaign.name} · ${request.post.ref}`}
@@ -168,6 +195,14 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 onNavigate={() => setOpen(false)}
               />
             ))}
+            {older.length > 0 ? (
+              <div className="mt-1 border-t border-line pt-1">
+                <p className="px-4 pt-2 pb-1 text-xs font-medium text-steel">
+                  Older than {BELL_STALE_DAYS / 7} weeks · not counted
+                </p>
+                {older.map((alert) => alertRow(alert, "steel"))}
+              </div>
+            ) : null}
             {renders.length > 0 ? (
               <div className="mt-1 border-t border-line pt-1">
                 <p className="px-4 pt-2 pb-1 text-xs font-medium text-steel">Rendering now</p>
@@ -207,36 +242,58 @@ function Row({
   text,
   at,
   onNavigate,
+  onDismiss,
 }: {
   href: string;
-  tone: "red" | "amber" | "green" | "steel";
+  tone: RowTone;
   label: string;
   text: string;
   at: string;
   onNavigate: () => void;
+  /** Hides the row in this browser (alerts only; approvals and client asks resolve themselves). */
+  onDismiss?: () => void;
 }) {
   return (
-    <Link
-      href={href}
-      onClick={onNavigate}
-      className="flex gap-3 px-4 py-2.5 transition-colors hover:bg-paper/[0.04]"
-    >
-      <span
-        aria-hidden
-        className={cx(
-          "mt-1.5 size-2 flex-none rounded-full",
-          tone === "red" && "bg-red-500",
-          tone === "amber" && "bg-amber-400",
-          tone === "green" && "bg-enmo",
-          tone === "steel" && "bg-steel/60",
-        )}
-      />
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-xs font-medium text-steel">
-          {label} · <RelativeTime iso={at} />
+    <div className="flex items-start transition-colors hover:bg-paper/[0.04]">
+      <Link href={href} onClick={onNavigate} className="flex min-w-0 flex-1 gap-3 px-4 py-2.5">
+        <span
+          aria-hidden
+          className={cx(
+            "mt-1.5 size-2 flex-none rounded-full",
+            tone === "red" && "bg-red-500",
+            tone === "amber" && "bg-amber-400",
+            tone === "green" && "bg-enmo",
+            tone === "steel" && "bg-steel/60",
+          )}
+        />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs font-medium text-steel">
+            {label} · <RelativeTime iso={at} />
+          </span>
+          <span className="line-clamp-2 text-[13px] leading-snug text-paper">{text}</span>
         </span>
-        <span className="line-clamp-2 text-[13px] leading-snug text-paper">{text}</span>
-      </span>
-    </Link>
+      </Link>
+      {onDismiss ? (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={`Dismiss: ${label}, ${text}`}
+          title="Dismiss from this browser"
+          className="mt-1 mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors hover:bg-paper/[0.06] hover:text-paper"
+        >
+          <svg
+            aria-hidden
+            viewBox="0 0 16 16"
+            className="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+          >
+            <path d="m4 4 8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      ) : null}
+    </div>
   );
 }

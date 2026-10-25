@@ -398,6 +398,38 @@ export function variantTextOf(copy: VariantTextSource, platform: Platform): Vari
   return { caption: own?.caption ?? copy.caption, hashtags: [...copy.hashtags] };
 }
 
+/** The captions an edit starts from and ends with: the main one and the ones per platform. */
+export type CaptionEdit = Pick<VariantTextSource, "caption" | "platformCaptions">;
+
+/**
+ * A human edit of the main caption carried into the platform captions that were following it.
+ * The Copywriter writes each platform's caption as the main one, often with a line of its own
+ * added (a tag prompt for Instagram, say), and the platform caption is what goes out
+ * (variantTextOf). So a platform caption that the edit left alone, and that read as the old main
+ * caption or as the old main caption plus its own suffix (starting with a space or a line break),
+ * now reads as the new main caption plus that suffix. One the edit changed, one that only starts
+ * with the main caption's letters ("Sales open Monday" under "Sale"), or one that never followed
+ * the main caption, is kept as sent.
+ */
+export function carryCaptionEdit(
+  previous: CaptionEdit,
+  next: CaptionEdit,
+): VariantTextSource["platformCaptions"][number][] {
+  const base = previous.caption;
+  if (next.caption === base || base.trim() === "") {
+    return next.platformCaptions.map((entry) => ({ ...entry }));
+  }
+  const follows = (caption: string) =>
+    caption === base || (caption.startsWith(base) && /^\s/.test(caption.slice(base.length)));
+  return next.platformCaptions.map((entry) => {
+    const before = previous.platformCaptions.find((item) => item.platform === entry.platform);
+    if (!before || before.caption !== entry.caption || !follows(before.caption)) {
+      return { ...entry };
+    }
+    return { platform: entry.platform, caption: next.caption + before.caption.slice(base.length) };
+  });
+}
+
 /** How the text a variant goes out with (publishedCaption) measures against its platform. */
 export interface PublishedTextFit {
   length: number;

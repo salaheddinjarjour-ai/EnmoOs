@@ -2,11 +2,13 @@
 
 import type { ClientDto, ShareLinkDto } from "@enmo/shared";
 import Link from "next/link";
+import { useState } from "react";
 import { ClientAnswers } from "@/components/review/ClientAnswers";
 import { canReviewByLink } from "@/components/review/review-model";
 import { linkStatusLine } from "@/components/share/share-model";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
@@ -17,7 +19,7 @@ import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { EditorSection } from "../EditorFrame";
-import { heldPostsNotice } from "./access-model";
+import { switchSavedNotice } from "./access-model";
 
 /*
  * What the client sees and signs off (Phase 2, unit A): whether their approval is required before
@@ -41,8 +43,24 @@ export function ClientAccessTab({
     { enabled: canManageLinks },
   );
   const revoke = useRevokeShareLink();
+  const [revoking, setRevoking] = useState<ShareLinkDto | null>(null);
   const campaigns = useCampaigns({ clientId: client.id });
   const reviewable = (campaigns.data ?? []).filter((campaign) => canReviewByLink(campaign.status));
+
+  // Revoking shuts the client out at once and can't be undone: a confirmation first, a toast after.
+  function confirmRevoke() {
+    if (!revoking) return;
+    const link = revoking;
+    revoke.mutate(link.id, {
+      onSuccess: () => {
+        setRevoking(null);
+        toast.success(
+          `Review link for ${link.label || client.name} revoked`,
+          `It no longer opens the review page. Make a new one in the campaign's thread if ${client.name} still needs a link.`,
+        );
+      },
+    });
+  }
 
   return (
     <div className="flex flex-col gap-12">
@@ -61,8 +79,8 @@ export function ClientAccessTab({
                 { requireClientApproval: event.target.checked },
                 {
                   onSuccess: (saved) => {
-                    const notice = heldPostsNotice(saved.heldPosts);
-                    if (notice) toast.show({ title: notice });
+                    const notice = switchSavedNotice(saved, client.name);
+                    toast.success(notice.title, notice.detail);
                   },
                 },
               )
@@ -89,7 +107,7 @@ export function ClientAccessTab({
                     key={link.id}
                     link={link}
                     revoking={revoke.isPending && revoke.variables === link.id}
-                    onRevoke={() => revoke.mutate(link.id)}
+                    onRevoke={() => setRevoking(link)}
                   />
                 ))}
               </ul>
@@ -98,7 +116,18 @@ export function ClientAccessTab({
             ) : links.isError ? (
               <FormAlert>{errorMessage(links.error)}</FormAlert>
             ) : null}
-            {revoke.isError ? <FormAlert>{errorMessage(revoke.error)}</FormAlert> : null}
+            <ConfirmDialog
+              open={revoking !== null}
+              onClose={() => {
+                if (!revoke.isPending) setRevoking(null);
+              }}
+              title={`Revoke the review link for ${revoking?.label || client.name}?`}
+              description={`Anyone who has it is shut out at once: it stops opening the review page. This can't be undone; make a new link in the campaign's thread if ${client.name} still needs one.`}
+              confirmLabel="Revoke link"
+              pending={revoke.isPending}
+              error={revoke.isError ? errorMessage(revoke.error) : null}
+              onConfirm={confirmRevoke}
+            />
             {campaigns.data ? (
               reviewable.length > 0 ? (
                 <div className="flex flex-col gap-2">

@@ -9,6 +9,8 @@ import { RelativeTime } from "@/components/ui/time";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { useCan } from "@/lib/auth";
+import { clientIdFromParams, withClient } from "@/lib/client-param";
+import { usePageClient } from "@/lib/current-client";
 import { briefProjects, openCampaignId, UNASSIGNED } from "./brief-model";
 import { CAMPAIGN_STATUS_LABEL } from "./CampaignStatusBadge";
 
@@ -41,8 +43,11 @@ export function BriefSidebar({ onNewClient }: { onNewClient: () => void }) {
   const thread = threadId
     ? campaigns.data?.find((campaign) => campaign.id === threadId)
     : undefined;
-  const openProject = thread ? (thread.client?.id ?? UNASSIGNED) : params.get("clientId");
-  const onAll = pathname === "/brief" && !params.get("clientId");
+  const addressed = clientIdFromParams(params);
+  const openProject = thread ? (thread.client?.id ?? UNASSIGNED) : addressed;
+  const onAll = pathname === "/brief" && !addressed;
+  // A thread's address names no client: tell the navigation which one it is on, once known.
+  usePageClient(thread?.client?.id ?? null);
   const projects = briefProjects(clients.data ?? [], campaigns.data ?? []);
 
   return (
@@ -79,9 +84,7 @@ export function BriefSidebar({ onNewClient }: { onNewClient: () => void }) {
               {projects.map((project) => {
                 const open = project.id === openProject;
                 const href =
-                  project.id === UNASSIGNED
-                    ? "/brief"
-                    : `/brief?clientId=${encodeURIComponent(project.id)}`;
+                  project.id === UNASSIGNED ? "/brief" : withClient("/brief", project.id);
                 const shown = project.campaigns.slice(0, THREADS_SHOWN);
                 return (
                   <li key={project.id}>

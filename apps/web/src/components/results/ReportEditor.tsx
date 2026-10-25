@@ -16,6 +16,7 @@ import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import {
   formatCount,
+  formatMeasured,
   formatPeriod,
   formatRate,
   formatVsUsual,
@@ -57,21 +58,26 @@ export function ReportEditor({
   const { totals } = report.data;
 
   function save(extra: { status?: "DRAFT" | "READY" | "SENT" } = {}) {
-    update.mutate(
-      { id: report.id, ...changes, ...extra },
-      {
-        onSuccess: () => {
-          setConfirmSend(false);
+    // The panel re-keys this editor on the report's updatedAt, so it unmounts as the save lands
+    // and callbacks handed to mutate() would be dropped with it: the toast waits on the promise
+    // instead (the toast provider lives in the shell and outlives this form).
+    update.mutateAsync({ id: report.id, ...changes, ...extra }).then(
+      () => {
+        setConfirmSend(false);
+        if (extra.status === "READY") {
+          toast.success("Marked ready", `Make the link for ${clientName} below and send it.`);
+        } else if (extra.status === "SENT") {
+          toast.success("Marked sent");
+        } else if (extra.status === "DRAFT") {
           toast.success(
-            extra.status === "READY"
-              ? "Marked ready"
-              : extra.status === "SENT"
-                ? "Marked sent"
-                : "Saved",
+            "Back to draft",
+            "The link shows the client nothing until it is ready again.",
           );
-        },
-        onError: (error) => toast.error("Couldn't save the report", errorMessage(error)),
+        } else {
+          toast.success("Saved");
+        }
       },
+      (error: unknown) => toast.error("Couldn't save the report", errorMessage(error)),
     );
   }
 
@@ -107,8 +113,8 @@ export function ReportEditor({
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
         {[
           ["Posts", formatCount(totals.posts)],
-          ["Views", formatCount(totals.views)],
-          ["Reach", formatCount(totals.reach)],
+          ["Views", formatMeasured(totals.views, totals)],
+          ["Reach", formatMeasured(totals.reach, totals)],
           ["Engagement rate", formatRate(totals.engagementRate)],
           ["Against usual", formatVsUsual(totals.vsBaseline)],
         ].map(([label, value]) => (

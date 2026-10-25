@@ -17,8 +17,9 @@ import { Dialog, DialogActions } from "@/components/ui/Dialog";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
-import { useCreateClient } from "@/hooks/useClients";
+import { useClients, useCreateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
+import { nameClash } from "./client-name";
 import { DiscoveryFileButton, filledFields } from "./Discovery";
 import { PlatformPicker } from "./platforms";
 import { TimeZoneSelect } from "./TimeZoneSelect";
@@ -105,6 +106,8 @@ function CreateClientForm({
   withStartingMaterial: boolean;
 }) {
   const create = useCreateClient();
+  // Archived ones too: a name that belongs to an archived client is still a second look.
+  const roster = useClients({ includeArchived: true });
   const [name, setName] = useState("");
   const [timezone, setTimezone] = useState("UTC");
   const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(() => [...Platform.options]);
@@ -160,6 +163,7 @@ function CreateClientForm({
   }
 
   const slug = name.trim() ? slugify(name) : null;
+  const clash = nameClash(name, roster.data ?? []);
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
@@ -186,7 +190,11 @@ function CreateClientForm({
           maxLength={120}
           placeholder="Qahwa Co"
           hint={
-            slug ? (
+            clash ? (
+              <span role="status" className="text-amber-200">
+                {clash}
+              </span>
+            ) : slug ? (
               <span className="tabular-nums">/{slug}</span>
             ) : (
               "Shown across the app and in every brief."

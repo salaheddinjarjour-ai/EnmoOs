@@ -80,7 +80,8 @@ export function Dialog({
               onClick={onClose}
               disabled={!dismissible}
               aria-label="Close"
-              className="-mr-2 rounded-lg p-1.5 text-steel transition duration-200 hover:bg-raised hover:text-paper disabled:opacity-40"
+              // 36px square: a tap target on a phone, not a 28px one.
+              className="-mt-1.5 -mr-3 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-raised hover:text-paper disabled:opacity-40"
             >
               <svg
                 aria-hidden

@@ -158,7 +158,7 @@ function jobChipName(job: CalendarJobItem, status: string): string {
 function jobChip(page: Page, job: CalendarJobItem, date = job.date): Locator {
   return dayList(page, date).getByRole("button", {
     name: new RegExp(
-      `^${escape(CLIENT)} · ${PLATFORM_LABEL[job.platform]} · (moving|\\d{2}:\\d{2}) · SCHEDULED · ${escape(job.title)}$`,
+      `^${escape(CLIENT)} · ${PLATFORM_LABEL[job.platform]} · (moving|\\d{2}:\\d{2}) · Scheduled · ${escape(job.title)}$`,
     ),
   });
 }
@@ -308,7 +308,7 @@ test("the Approvals Queue approves one post from its thumbnail, then the rest in
     await page.goto("/approvals");
     await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
     await page.getByLabel("Client").selectOption({ label: CLIENT });
-    await expect(page).toHaveURL(new RegExp(`[?&]clientId=${shared.clientId}`));
+    await expect(page).toHaveURL(new RegExp(`[?&]client=${shared.clientId}`));
 
     const queue = page.getByRole("list", { name: "Waiting for approval" });
     const tiles = queue.getByRole("article", { name: new RegExp(`^p\\d+ · ${CLIENT}$`) });
@@ -386,11 +386,11 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     const grid = monthGrid(month);
     for (const job of jobs.filter((job) => job.date >= grid.from && job.date <= grid.to)) {
       const chip = dayList(page, job.date).getByRole("button", {
-        name: jobChipName(job, "SCHEDULED"),
+        name: jobChipName(job, "Scheduled"),
         exact: true,
       });
       await expect(chip).toBeVisible();
-      await expect(chip).toContainText("DRY");
+      await expect(chip).toContainText("Dry");
       await expect(chip).toHaveAttribute("title", /client time \(Asia\/Riyadh\)/);
     }
 
@@ -439,7 +439,7 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     expect(afterDrag).toMatchObject({ date: target, status: "SCHEDULED", slotSource: "manual" });
     await expect(
       dayList(page, target).getByRole("button", {
-        name: jobChipName(afterDrag, "SCHEDULED"),
+        name: jobChipName(afterDrag, "Scheduled"),
         exact: true,
       }),
     ).toBeVisible();
@@ -452,7 +452,7 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     if (monthOf(keyed.date) !== month) await page.goto(calendarPath(monthOf(keyed.date)));
     const keyedTarget = moveTarget(keyed, current, [target]);
     const keyedChip = dayList(page, keyed.date).getByRole("button", {
-      name: jobChipName(keyed, "SCHEDULED"),
+      name: jobChipName(keyed, "Scheduled"),
       exact: true,
     });
     await keyedChip.focus();
@@ -558,14 +558,14 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
     const published = (await clientJobs(page)).find((job) => job.id === first.id)!;
     expect(published.liveUrl).toMatch(DRY_RUN_URL);
     const liveChip = dayList(page, published.date).getByRole("link", {
-      name: `${jobChipName(published, "LIVE")}, open the live post`,
+      name: `${jobChipName(published, "Live")}, open the live post`,
       exact: true,
     });
     await expect(liveChip).toBeVisible();
     await expect(liveChip).toHaveAttribute("href", published.liveUrl!);
     await expect(liveChip).toHaveAttribute("target", "_blank");
 
-    // The post card says the same, per platform, with the DRY RUN tag.
+    // The post card says the same, per platform, with the "Dry run" tag.
     const post = posts.find((candidate) => candidate.id === published.postId)!;
     await page.goto(`/brief/${shared.campaignId!}`);
     const card = page.getByRole("article", { name: `Post ${post.ref}`, exact: true });
@@ -573,9 +573,9 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
     const publishing = card.getByRole("list", { name: "Publishing" });
     for (const entry of post.publishing) {
       const line = publishing.getByRole("listitem", {
-        name: `${PLATFORM_LABEL[entry.platform]}: LIVE`,
+        name: `${PLATFORM_LABEL[entry.platform]}: Live`,
       });
-      await expect(line).toContainText("DRY RUN");
+      await expect(line).toContainText("Dry run");
       await expect(line.getByRole("link", { name: "View live post" })).toHaveAttribute(
         "href",
         entry.liveUrl!,

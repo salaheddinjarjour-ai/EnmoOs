@@ -3,12 +3,14 @@
 import type { ShareKind, ShareLinkDto, ShareLinkListQuery } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CopyField } from "@/components/ui/CopyField";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { formatDate } from "@/components/ui/time";
+import { useToast } from "@/components/ui/Toast";
 import { useCreateShareLink, useRevokeShareLink, useShareLinks } from "@/hooks/useShareLinks";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
@@ -33,6 +35,17 @@ const WHAT: Readonly<Record<ShareKind, string>> = {
   CONTRACT: "contract link",
 };
 
+/** What a revoked link stops opening. */
+const OPENS: Readonly<Record<ShareKind, string>> = {
+  APPROVAL: "the review page",
+  REPORT: "the report",
+  CONTRACT: "the contract",
+};
+
+const LABEL_REQUIRED = "Say who the link is for, so the team can tell the links apart later.";
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function ShareLinkPanel({
   kind,
   target,
@@ -46,12 +59,15 @@ export function ShareLinkPanel({
   className?: string;
 }) {
   const canManage = useCan("shareLinks.manage");
+  const toast = useToast();
   const links = useShareLinks({ kind, ...target }, { enabled: canManage });
   const create = useCreateShareLink();
   const revoke = useRevokeShareLink();
   const [label, setLabel] = useState("");
+  const [labelError, setLabelError] = useState<string | null>(null);
   const [days, setDays] = useState(String(EXPIRY_CHOICES[1]!.days));
   const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
+  const [revoking, setRevoking] = useState<ShareLinkDto | null>(null);
 
   if (!canManage) {
     return (
@@ -63,8 +79,13 @@ export function ShareLinkPanel({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const name = label.trim();
+    if (!name) {
+      setLabelError(LABEL_REQUIRED);
+      return;
+    }
     create.mutate(
-      { kind, ...target, label, expiresInDays: Number(days) },
+      { kind, ...target, label: name, expiresInDays: Number(days) },
       {
         onSuccess: (created) => {
           setFresh({
@@ -72,9 +93,27 @@ export function ShareLinkPanel({
             url: absoluteShareUrl(window.location.origin, created.path),
           });
           setLabel("");
+          toast.success(
+            `${capitalize(WHAT[kind])} made for ${name}`,
+            "Copy it now: the address is shown this once.",
+          );
         },
       },
     );
+  }
+
+  function confirmRevoke() {
+    if (!revoking) return;
+    const link = revoking;
+    revoke.mutate(link.id, {
+      onSuccess: () => {
+        setRevoking(null);
+        toast.success(
+          `${capitalize(WHAT[kind])} for ${link.label || "the client"} revoked`,
+          `It no longer opens ${OPENS[kind]}. Make a new one if ${clientName} still needs a link.`,
+        );
+      },
+    });
   }
 
   return (
@@ -111,9 +150,13 @@ export function ShareLinkPanel({
         <Input
           label="Who is it for?"
           value={label}
-          onChange={(event) => setLabel(event.target.value)}
+          onChange={(event) => {
+            setLabel(event.target.value);
+            if (labelError && event.target.value.trim()) setLabelError(null);
+          }}
           maxLength={120}
           placeholder="Ahmad, marketing lead"
+          error={labelError}
           className="min-w-48 flex-1"
         />
         <Select
@@ -131,7 +174,6 @@ export function ShareLinkPanel({
         </Button>
       </form>
       {create.isError ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}
-      {revoke.isError ? <FormAlert>{errorMessage(revoke.error)}</FormAlert> : null}
 
       {links.data && links.data.length > 0 ? (
         <ul aria-label="Links made" className="divide-y divide-line rounded-xl border border-line">
@@ -140,7 +182,7 @@ export function ShareLinkPanel({
               key={link.id}
               link={link}
               revoking={revoke.isPending && revoke.variables === link.id}
-              onRevoke={() => revoke.mutate(link.id)}
+              onRevoke={() => setRevoking(link)}
             />
           ))}
         </ul>
@@ -149,6 +191,19 @@ export function ShareLinkPanel({
           No link yet. Make one, then send it to {clientName}: they need no account.
         </p>
       ) : null}
+
+      <ConfirmDialog
+        open={revoking !== null}
+        onClose={() => {
+          if (!revoke.isPending) setRevoking(null);
+        }}
+        title={`Revoke the ${WHAT[kind]} for ${revoking?.label || clientName}?`}
+        description={`Anyone who has it is shut out at once: it stops opening ${OPENS[kind]}. This can't be undone; make a new link if ${clientName} still needs one.`}
+        confirmLabel="Revoke link"
+        pending={revoke.isPending}
+        error={revoke.isError ? errorMessage(revoke.error) : null}
+        onConfirm={confirmRevoke}
+      />
     </section>
   );
 }

@@ -266,7 +266,9 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     const drawer = page.getByRole("dialog", { name: /p1/ });
     const caption = drawer.getByLabel("Caption", { exact: true });
     await caption.fill("Cheap thrills are over. This is the iced line.");
-    await expect(drawer.getByText("Banned word: “Cheap”")).toBeVisible();
+    // The edit carries into each platform caption that followed the main one, so the word is
+    // flagged there too.
+    await expect(drawer.getByText("Banned word: “Cheap”").first()).toBeVisible();
     await drawer.getByRole("button", { name: "Save copy" }).click();
     await expect(drawer.getByRole("alert")).toContainText("The API refused the copy");
 

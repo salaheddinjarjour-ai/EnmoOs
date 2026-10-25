@@ -636,7 +636,9 @@ describe("GET /v1/public/contract/:token", () => {
     const review = await send("POST", "/v1/share-links", team.cookies.manager, {
       kind: "APPROVAL",
       campaignId: campaign.id,
+      label: "Ahmad at Bayt",
     });
+    expect(review.statusCode, review.body).toBe(201);
     await check("wrong kind", review.json<CreateShareLinkResponse>().token);
     await check("malformed", "not a token!");
 
