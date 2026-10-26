@@ -2,6 +2,7 @@
 
 import {
   SKILL_MAX_CHARS,
+  type BrandKitFindings,
   type BrandKitProposalDto,
   type BrandFont,
   type ClientDto,
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
@@ -46,6 +48,26 @@ function Swatch({ hex }: { hex: string }) {
       className={`inline-block size-6 shrink-0 rounded-md ${SWATCH_BORDER}`}
       style={valid ? { backgroundColor: hex.trim() } : undefined}
     />
+  );
+}
+
+/** What the scan found, under the page it read. The page's own title, often Arabic, is a <Name>. */
+export function ScanSummary({
+  findings,
+}: {
+  findings: Pick<BrandKitFindings, "title" | "colors" | "fonts" | "logos">;
+}) {
+  return (
+    <p className="text-sm text-steel">
+      {findings.title ? (
+        <>
+          “<Name>{findings.title}</Name>” ·{" "}
+        </>
+      ) : null}
+      {findings.colors.length} colours, {findings.fonts.length} fonts and {findings.logos.length}{" "}
+      logo candidates found. Tick what to apply and edit it first if you like. Nothing changes until
+      you press Apply.
+    </p>
   );
 }
 
@@ -111,12 +133,7 @@ export function BrandKitReview({
         <h3 className="font-display text-base font-medium text-paper">
           Read from {findings.pageUrl}
         </h3>
-        <p className="text-sm text-steel">
-          {findings.title ? `“${findings.title}” · ` : ""}
-          {findings.colors.length} colours, {findings.fonts.length} fonts and{" "}
-          {findings.logos.length} logo candidates found. Tick what to apply and edit it first if you
-          like. Nothing changes until you press Apply.
-        </p>
+        <ScanSummary findings={findings} />
       </div>
 
       <fieldset className="flex flex-col gap-2" disabled={!canWrite || busy}>

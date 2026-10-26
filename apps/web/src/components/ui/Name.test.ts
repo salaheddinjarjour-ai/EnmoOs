@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MessageList } from "@/components/chat/MessageList";
 import { ArsenalIdle } from "@/components/command/ArsenalIdle";
+import { ScanSummary } from "@/components/profile/BrandKitReview";
 
 /*
  * Names people type sit inside our English copy, and many are Arabic. Each is isolated in a <bdi>,
@@ -46,5 +47,14 @@ describe("a name inside a line of text", () => {
     expect(html).toMatch(/<bdi>منى سمير<\/bdi> · <time /);
     // The brief itself takes its direction from its first letter.
     expect(html).toContain('dir="auto"');
+  });
+
+  it("is isolated from the counts after a scanned website's title", () => {
+    const html = renderToStaticMarkup(
+      createElement(ScanSummary, {
+        findings: { title: "بردى باك", colors: [], fonts: [], logos: [] },
+      }),
+    );
+    expect(html).toContain("“<bdi>بردى باك</bdi>” · 0 colours");
   });
 });
