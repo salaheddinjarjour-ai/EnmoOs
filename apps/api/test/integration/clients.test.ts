@@ -336,6 +336,7 @@ describe("GET /v1/clients", () => {
     }
 
     const response = await send("GET", "/v1/clients", cookies.editor);
+    expect(response.statusCode).toBe(200);
     const { items } = response.json<{ items: ClientListItem[] }>();
     expect(items[0]?.counts).toMatchObject({ posts: 0, takes: 2, uploads: 2 });
   });
