@@ -1,0 +1,69 @@
+# Gmail sender requirements, as hard rules.
+# Source: google.gmail_sender_guidelines (T1), retrieved 2026-10-25.
+# Enforced by Google since 2024-02-01.
+pack: email_sender_gmail
+schema_version: 1
+source_id: google.gmail_sender_guidelines
+retrieved_at: 2026-10-25
+applies_to: [email_crm]
+
+thresholds:
+  bulk_sender_volume_per_day: 5000      # above this, the bulk rules apply
+  spam_rate_block: 0.0030               # 0.30% — the stated requirement
+  spam_rate_target: 0.0010              # 0.10% — Google's guidance
+  dkim_key_bits_min: 1024
+  dkim_key_bits_recommended: 2048
+
+rules:
+  - id: auth.spf_or_dkim
+    applies_when: always
+    requirement: SPF or DKIM is configured for the sending domain
+    enforce: block
+
+  - id: auth.spf_dkim_dmarc
+    applies_when: volume_per_day > 5000
+    requirement: SPF and DKIM and DMARC are all configured
+    note: DMARC enforcement policy may be p=none
+    enforce: block
+
+  - id: auth.dkim_key_length
+    applies_when: recipients_include_personal_gmail
+    requirement: DKIM key is at least 1024 bits
+    enforce: block
+
+  - id: deliverability.spam_rate
+    applies_when: always
+    requirement: Postmaster Tools spam rate stays below 0.30%
+    alert_above: 0.0010
+    note: >
+      Google's guidance is to stay under 0.10% and never reach 0.30%, so the
+      alert threshold and the block threshold are deliberately different.
+    enforce: block
+
+  - id: unsubscribe.one_click
+    applies_when: marketing_or_subscribed_message and volume_per_day > 5000
+    requirement: >
+      Headers include List-Unsubscribe-Post: List-Unsubscribe=One-Click and a
+      List-Unsubscribe header containing an HTTPS URL
+    enforce: block
+
+  - id: unsubscribe.visible_link
+    applies_when: marketing_or_subscribed_message
+    requirement: A clearly visible unsubscribe link is present in the message body
+    enforce: block
+
+  - id: transport.tls
+    applies_when: always
+    requirement: Mail is transmitted over a TLS connection
+    enforce: block
+
+  - id: dns.forward_and_reverse
+    applies_when: always
+    requirement: >
+      Sending IP or domain has valid forward and reverse (PTR) DNS records, and
+      the sending IP matches the IP of the PTR hostname
+    enforce: block
+
+open_items:
+  - Yahoo and Microsoft publish their own sender requirements; this pack covers
+    Gmail only. Add them before any client sends at volume to those domains.

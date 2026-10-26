@@ -6,6 +6,8 @@ import { BRAND_FONT_FACES } from "./fonts";
 import { calculateReelMetadata } from "./metadata";
 import { ReelProps } from "./props";
 import { SAMPLE_REEL_PROPS } from "./sample";
+import { TALKING_HEAD_COMPOSITION_ID, TalkingHeadProps } from "./talking-head/props";
+import { TalkingHeadReel } from "./talking-head/TalkingHeadReel";
 
 /*
  * The Remotion project's root (remotion.ts registers it; scripts/build.ts bundles it). It loads
@@ -25,12 +27,60 @@ for (const face of Object.values(BRAND_FONT_FACES)) {
 
 export function Root() {
   return (
-    <Composition
-      id={REEL_COMPOSITION_ID}
-      component={EnmoReel}
-      schema={ReelProps}
-      defaultProps={SAMPLE_REEL_PROPS}
-      calculateMetadata={calculateReelMetadata}
-    />
+    <>
+      <Composition
+        id={REEL_COMPOSITION_ID}
+        component={EnmoReel}
+        schema={ReelProps}
+        defaultProps={SAMPLE_REEL_PROPS}
+        calculateMetadata={calculateReelMetadata}
+      />
+      <Composition
+        id={TALKING_HEAD_COMPOSITION_ID}
+        component={TalkingHeadReel}
+        schema={TalkingHeadProps}
+        width={1080}
+        height={1920}
+        fps={30}
+        durationInFrames={30}
+        defaultProps={{
+          video: "edit.mp4",
+          subject: null,
+          audio: null,
+          durationInFrames: 30,
+          cuts: [{ from: 0, zoom: 1 }],
+          moves: [],
+          shakes: [],
+          transitions: [],
+          words: [],
+          lines: [],
+          captionStyle: "karaoke",
+          cards: [],
+          captionPlate: 0,
+          emphasis: [],
+          broll: [],
+          cutaways: [],
+          backdrops: [],
+          endCard: {
+            from: 29,
+            cta: "",
+            line: "",
+            url: "",
+            image: null,
+            video: null,
+            theme: "dark",
+            logo: null,
+          },
+          palette: {
+            accent: "#51D07D",
+            text: "#FFFFFF",
+            ink: "#060606",
+            alert: "#FF5A6E",
+            primary: null,
+          },
+        }}
+        calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })}
+      />
+    </>
   );
 }
