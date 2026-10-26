@@ -8,7 +8,13 @@ import {
   skillsForAgent,
   type AgentName,
 } from "@enmo/shared";
-import { AGENT_DEFINITIONS, agentKey, renderSkills, skillsFingerprint, type AgentKey } from "../src";
+import {
+  AGENT_DEFINITIONS,
+  agentKey,
+  renderSkills,
+  skillsFingerprint,
+  type AgentKey,
+} from "../src";
 
 const DEFINITIONS = Object.values(AGENT_DEFINITIONS).filter((def) => def !== undefined);
 const KEYS = Object.keys(AGENT_DEFINITIONS) as AgentKey[];
@@ -66,7 +72,10 @@ describe("the skill catalogue", () => {
   it("writes the body as Markdown bullets, so the Team screen can render it", () => {
     for (const skill of AGENT_SKILLS) {
       const lines = skill.body.trim().split("\n");
-      expect(lines.every((line) => line.startsWith("- ")), skill.id).toBe(true);
+      expect(
+        lines.every((line) => line.startsWith("- ")),
+        skill.id,
+      ).toBe(true);
     }
   });
 });

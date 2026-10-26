@@ -74,7 +74,7 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
   await expect(page).toHaveURL(/\/brief$/);
   await expect(page.getByRole("heading", { name: "No campaigns yet." })).toBeVisible();
-  await page.getByLabel("Client").selectOption({ label: CLIENT });
+  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
   const composer = page.getByLabel("Brief the Manager");
   await composer.fill(BRIEF);
   await composer.press("Enter");
