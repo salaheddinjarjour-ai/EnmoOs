@@ -1,0 +1,64 @@
+# Google Merchant Center product feed requirements, as hard rules.
+# Source: google.merchant_product_spec (T1), retrieved 2026-10-25.
+pack: product_feed_google
+schema_version: 1
+source_id: google.merchant_product_spec
+retrieved_at: 2026-10-25
+applies_to: [catalog_feeds, paid_ads_google]
+
+required_always:
+  - id
+  - link
+  - image_link
+  - availability
+  - price
+
+required_one_of:
+  - [title, structured_title]
+  - [description, structured_description]
+
+required_conditionally:
+  - attribute: availability_date
+    when: availability == "preorder"
+  - attribute: brand
+    when: product is new
+    except: [movies, books, music]
+  - attribute: mpn
+    when: product has no manufacturer-assigned GTIN
+  - attribute: condition
+    when: product is used or refurbished
+  - attribute: adult
+    when: product contains adult content
+  - attribute: warranty
+    when: local law requires it
+    note: e.g. Quebec
+  - attribute: [size, color, age_group, gender, item_group_id]
+    when: apparel, variants, or certain target countries
+
+recommended:
+  - attribute: gtin
+    note: strongly recommended if available (the spec's own wording)
+
+deadlines:
+  - id: image_size_enforcement
+    date: 2027-01-31
+    note: >
+      Image-size enforcement date named in the spec. Any client feed should be
+      checked against it well before then.
+
+rules:
+  - id: feed.required_attributes_present
+    requirement: Every item carries the always-required attributes and one of each required pair
+    enforce: block
+  - id: feed.conditional_attributes_present
+    requirement: Conditional attributes are present when their condition holds
+    enforce: block
+  - id: feed.gtin_present
+    requirement: GTIN is supplied where the product has one
+    enforce: warn
+
+open_items:
+  - The spec is ~136k characters and was read in part; the attribute list here
+    covers the required and conditional sets, not the full optional set.
+  - No machine-readable version of the spec is published, so this pack is a
+    hand transcription and must be re-checked when the source checksum changes.

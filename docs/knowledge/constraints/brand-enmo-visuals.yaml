@@ -1,0 +1,52 @@
+# ENMO's standing visual rule, as a hard constraint.
+# Source: enmo.visual_brand_rule (client tier) — the project owner's standing
+# instruction. It previously existed only in operator memory, which is the
+# reason it is written down here: a guardrail nobody can test is a guardrail
+# that gets missed.
+pack: brand_enmo_visuals
+schema_version: 1
+source_id: enmo.visual_brand_rule
+retrieved_at: 2026-10-25
+applies_to: [all]
+severity_note: >
+  Blocking, at the same severity as a platform policy. A client-tier rule is
+  not a style preference and is not overridden by a performance argument.
+
+scope:
+  - generated imagery and video from any provider (incl. Higgsfield)
+  - stock, licensed and client-supplied footage used in a deliverable
+  - thumbnails, covers and any still frame pulled from a video
+  - creative references attached to a brief or a proposal
+
+rules:
+  - id: visuals.no_uncovered_hair
+    requirement: No women with uncovered hair appear in any delivered image or footage
+    enforce: block
+  - id: visuals.modest_clothing
+    requirement: >
+      No short or otherwise revealing clothing appears in any delivered image or
+      footage
+    enforce: block
+  - id: visuals.human_check_before_delivery
+    requirement: >
+      Any asset that a model generated or selected is checked by a person
+      against this pack before it reaches a client deliverable
+    enforce: block
+    note: >
+      Automated screening of generated frames is a filter, not the decision. It
+      can reduce what a human has to look at; it cannot replace the look.
+
+review:
+  check_at:
+    - creative generation output, before it is attached to a proposal
+    - proposal preflight, with the rest of the constraint packs
+    - final deliverable, before it leaves for the client
+  on_violation: >
+    The asset is rejected and regenerated. The rejection is recorded in the
+    audit log with this pack id, so a pattern of violations from one provider or
+    prompt template becomes visible.
+
+open_items:
+  - Per-client overrides are not supported and should not be added without the
+    owner's explicit decision. This is an agency-level rule, not a client
+    preference.
