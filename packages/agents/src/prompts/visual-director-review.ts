@@ -1,5 +1,6 @@
 import { VISUAL_LIMITS, type VisualReviewInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * VISUAL_DIRECTOR.review prompt. The render itself reaches the model as an image block ahead of
@@ -7,7 +8,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_REVIEW_PROMPT_VERSION = "visual-director.review.v3";
+export const VISUAL_DIRECTOR_REVIEW_PROMPT_VERSION = `visual-director.review.v4${skillsFingerprint("VISUAL_DIRECTOR", "review")}`;
 
 /** The score of a placeholder that gets its frame and palette right: "ready to ship" for a stand-in. */
 const PLACEHOLDER_SCORE = 7;
@@ -38,6 +39,8 @@ Until an image model is connected, takes come from a placeholder renderer, and t
 Its printed words, footer and missing subject are never issues. Accept a placeholder that gets both right, with score ${PLACEHOLDER_SCORE} and no issues; ask for another take only when the frame or the palette is wrong.
 
 ${BANNED_WORDS_RULE} This includes the revised prompt and the issues.
+
+${renderSkillsBlock("VISUAL_DIRECTOR", "review")}
 
 ${OUTPUT_RULES}`;
 

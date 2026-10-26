@@ -33,6 +33,7 @@ import {
   frameOverlaysOf,
   variantVideoOf,
 } from "../orchestrator/variant-frames";
+import { clientGateOf } from "../services/client-gate";
 import { publishingAccountUnchosen } from "../services/social-accounts";
 import { activeAccountOf, copyOf, currentTakesOf, publisherNote } from "./context";
 import {
@@ -54,7 +55,9 @@ import { addDays, candidates, slotIsFree, type CandidateRequest } from "./slot-o
  * the thread.
  *
  * Two short transactions around the LLM call, each re-checking that the post is still APPROVED on
- * the round being scheduled (an edit racing it wins, and this becomes a no-op). The second one
+ * the round being scheduled (an edit racing it wins, and this becomes a no-op) and, for a client
+ * that requires its own approval, that the client's newest answer still approves this version (a
+ * change request that came in meanwhile holds the post). The second one
  * re-checks each slot under the client's slot lock and re-picks when another post took it.
  *
  * Slots stay inside the campaign window (DESIGN §F "Slot optimizer"): a variant with no free slot
@@ -138,7 +141,10 @@ interface Pick {
 }
 
 export type ScheduleResult =
-  { status: "stale" } | { status: "done"; scheduled: number; unscheduled: number };
+  | { status: "stale" }
+  /** The client's approval of this version is missing now: nothing was scheduled. */
+  | { status: "held" }
+  | { status: "done"; scheduled: number; unscheduled: number };
 
 type ScheduleRow = {
   status: string;
@@ -550,6 +556,9 @@ async function commitSchedule(
       },
     });
     if (!scheduleDue(post, data.round)) return null;
+    // An answer that came in during the slot-picking call is honoured: the same rule the job
+    // started with, read again under the post's lock, in the transaction that creates the jobs.
+    if ((await clientGateOf(tx, prepared.postId)).owed) return { status: "held" as const };
 
     const now = deps.clock.now();
     const scheduled: Scheduled[] = [];

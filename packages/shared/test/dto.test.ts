@@ -8,6 +8,7 @@ import {
   ClientListQuery,
   CreateClientRequest,
   CreateInviteResponse,
+  CreateShareLinkRequest,
   CreateSocialAccountRequest,
   DEFAULT_APPROVAL_CHAIN,
   DEFAULT_VISUAL_STYLE,
@@ -52,6 +53,9 @@ const client = {
   approvalChain: DEFAULT_APPROVAL_CHAIN,
   enabledPlatforms: ["INSTAGRAM" as const, "TIKTOK" as const],
   discovery: null,
+  website: "https://qahwa.example",
+  logoUrl: null,
+  requireClientApproval: false,
   archivedAt: null,
   createdAt: now,
   updatedAt: now,
@@ -69,9 +73,19 @@ describe("client request schemas", () => {
       approvalChain: DEFAULT_APPROVAL_CHAIN,
       enabledPlatforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
       discovery: null,
+      website: null,
     });
     expect(Object.isFrozen(parsed.approvalChain)).toBe(false);
     expect(Object.isFrozen(parsed.visualStyle.palette)).toBe(false);
+  });
+
+  it("takes an optional https website, and nothing else", () => {
+    expect(
+      CreateClientRequest.parse({ name: "X", website: "https://qahwa.example/" }).website,
+    ).toBe("https://qahwa.example/");
+    for (const website of ["http://qahwa.example/", "qahwa.example"]) {
+      expect(CreateClientRequest.safeParse({ name: "X", website }).success).toBe(false);
+    }
   });
 
   it("de-duplicates banned words case-insensitively, keeping the first spelling", () => {
@@ -102,6 +116,32 @@ describe("client request schemas", () => {
   it("parses includeArchived from the query string", () => {
     expect(ClientListQuery.parse({})).toEqual({ includeArchived: false });
     expect(ClientListQuery.parse({ includeArchived: "true" })).toEqual({ includeArchived: true });
+  });
+});
+
+describe("share link requests", () => {
+  const review = { kind: "APPROVAL" as const, campaignId: "campaign-1" };
+
+  it("needs to know who the link is for", () => {
+    expect(CreateShareLinkRequest.parse({ ...review, label: "  Nadia, owner " })).toMatchObject({
+      label: "Nadia, owner",
+      expiresInDays: 14,
+    });
+    for (const label of ["", "   ", undefined]) {
+      const result = CreateShareLinkRequest.safeParse({ ...review, label });
+      expect(result.success, JSON.stringify(label)).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain("label");
+    }
+    expect(
+      CreateShareLinkRequest.safeParse({ ...review, label: "Nadia" }).error?.issues ?? [],
+    ).toEqual([]);
+  });
+
+  it("ties each kind to its own target", () => {
+    expect(CreateShareLinkRequest.safeParse({ kind: "APPROVAL", label: "x" }).success).toBe(false);
+    expect(
+      CreateShareLinkRequest.safeParse({ kind: "REPORT", reportId: "r1", label: "x" }).success,
+    ).toBe(true);
   });
 });
 
@@ -252,7 +292,7 @@ describe("response schemas are encodable", () => {
         videoAssembly: "noop",
         publish: { mode: "dry-run" },
         tiktok: { configured: false, audited: false },
-        storage: { driver: "local" },
+        storage: { driver: "local", footagePrivate: true },
         pipelineActions: [],
         integrations: {
           anthropic: false,

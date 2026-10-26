@@ -33,6 +33,7 @@ const AGENT_ORDER: readonly AgentName[] = [
   "MANAGER",
   "PUBLISHER",
   "ANALYST",
+  "MEDIA_BUYER",
 ];
 
 /** What an agent is doing while its tasks are in flight. */
@@ -44,6 +45,7 @@ export const AGENT_PROGRESS_VERB: Readonly<Record<AgentName, string>> = {
   ADAPTER: "adapting",
   ANALYST: "analysing",
   PUBLISHER: "scheduling",
+  MEDIA_BUYER: "planning the budget",
 };
 
 /** An AgentTask as progress counts it; `id` and `dependsOn` let it tell blocked PENDING tasks. */

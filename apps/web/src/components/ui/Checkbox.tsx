@@ -18,7 +18,7 @@ export function Checkbox({ label, description, className, disabled, ...props }: 
       <input
         type="checkbox"
         disabled={disabled}
-        className="mt-0.5 size-4 shrink-0 cursor-[inherit] rounded-sm accent-paper"
+        className="mt-0.5 size-4 shrink-0 cursor-[inherit] rounded-sm accent-enmo"
         {...props}
       />
       <span className="flex flex-col gap-0.5">

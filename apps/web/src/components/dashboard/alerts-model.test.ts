@@ -60,6 +60,29 @@ describe("liveAlertsToShow", () => {
     expect(liveAlertsToShow([sameEntity, sameCampaign], [open({})], options)).toEqual([]);
   });
 
+  it("shows a post held back at publish time once: the list's Held row covers the live alert", () => {
+    // What the API sends when the guard holds a post (publishing/context.ts heldAlert).
+    const hold = live({
+      id: "47",
+      kind: "held",
+      entityType: "Post",
+      entityId: "p7",
+      campaignId: "c7",
+      message: "Held back p7 on Instagram: the post's content changed after it was approved.",
+    });
+    const listed = open({
+      id: "held:p7",
+      kind: "held",
+      entityType: "Post",
+      entityId: "p7",
+      campaignId: "c7",
+      postId: "p7",
+    });
+    expect(liveAlertsToShow([hold], [], options)).toEqual([hold]);
+    expect(liveAlertsToShow([hold], [listed], options)).toEqual([]);
+    expect(coveredLiveAlerts([hold], [listed])).toEqual(["47"]);
+  });
+
   it("keeps to the tab's client, and leaves budget alerts to the budget line", () => {
     const otherClient = live({ id: "44", clientId: "cl2" });
     const budget = live({ id: "45", kind: "budget", entityType: "Budget", entityId: null });
@@ -137,6 +160,9 @@ describe("alertActionLabel", () => {
     expect(alertActionLabel("/brief/c1")).toBe("Open thread");
     expect(alertActionLabel("/calendar?client=cl1")).toBe("Open calendar");
     expect(alertActionLabel("/clients/cl1?tab=accounts")).toBe("Open client");
+    expect(alertActionLabel("/results?client=cl1")).toBe("Open results");
+    expect(alertActionLabel("/lab?asset=a1")).toBe("Open ENMO Lab");
+    expect(alertActionLabel("/vault?asset=a1")).toBe("Open ENMO Lab");
     expect(alertActionLabel("/somewhere")).toBe("Open");
   });
 });

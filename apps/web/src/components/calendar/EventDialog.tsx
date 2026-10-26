@@ -106,7 +106,9 @@ export function EventDialog({
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-baseline gap-3">
+    // On a phone the label sits above its value: beside the preview a label column leaves the value
+    // too narrow for a status pill.
+    <div className="grid gap-1 sm:grid-cols-[5.5rem_1fr] sm:items-baseline sm:gap-3">
       <dt className="text-xs text-steel font-medium">{label}</dt>
       <dd className="min-w-0 text-sm text-paper/90">{children}</dd>
     </div>

@@ -12,6 +12,7 @@ import {
   resolveEffort,
   type AgentKey,
 } from "../src";
+import { MAX_UNION_PARAMETERS, outputFormatFor, unionParameterCount } from "../src/llm/anthropic";
 import { mockCopy } from "../src/llm/mock/copywriter";
 import { TODAY, brand, brief, copyInput, intakeInput } from "./fixtures";
 
@@ -47,6 +48,28 @@ describe("registry", () => {
   it("applies AGENT_EFFORT_<AGENT> overrides per agent", () => {
     expect(resolveEffort(managerPlan, { MANAGER: "low" })).toBe("low");
     expect(resolveEffort(copywriterWrite, { MANAGER: "low" })).toBe("medium");
+  });
+
+  it("keeps every output format within the API's limit on union-typed parameters", () => {
+    // Over the limit, the Messages API refuses the request (400) before the model runs: the
+    // live intake was refused with 19 and no brief could start. Both intake formats count.
+    const formats = Object.values(AGENT_DEFINITIONS).flatMap((def) =>
+      def === managerIntake
+        ? [
+            managerIntake.outputFor!(intakeInput({ allowClarify: true })),
+            managerIntake.outputFor!(intakeInput({ allowClarify: false })),
+          ]
+        : [def.output],
+    );
+    const counts = formats.map((schema) => unionParameterCount(outputFormatFor(schema).schema));
+    expect(counts.length).toBe(Object.keys(AGENT_DEFINITIONS).length + 1);
+    expect(counts.filter((count) => count > MAX_UNION_PARAMETERS)).toEqual([]);
+    expect(MAX_UNION_PARAMETERS).toBe(16);
+    // Only the intake picks its format per input, and both of its formats are counted above; a
+    // new definition with its own outputFor must have its formats added here too.
+    expect(
+      Object.values(AGENT_DEFINITIONS).filter((def) => def.outputFor && def !== managerIntake),
+    ).toEqual([]);
   });
 });
 

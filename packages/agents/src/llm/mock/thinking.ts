@@ -10,6 +10,8 @@ import {
   type ManagerIntakeOutput,
   type ManagerPlanInput,
   type ManagerPlanOutput,
+  type ManagerProfileInput,
+  type ManagerProfileOutput,
   type ManagerQaInput,
   type ManagerQaOutput,
   type Platform,
@@ -110,6 +112,16 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   adapt: "to the Adapter",
   qa: "back to me for a check",
 };
+
+export function narrateProfile(input: ManagerProfileInput, output: object): string {
+  const profile = output as Partial<ManagerProfileOutput>;
+  const { site } = input;
+  return lines(
+    `Reading what the scan of ${site.pageUrl} found for ${input.brand.name}: ${plural(site.colors.length, "colour")}, ${plural(site.fonts.length, "font")}, ${plural(site.headings.length, "heading")}.`,
+    "Picking palette slots only from the colours the site really uses, and fonts only from the ones we ship.",
+    profile.voiceSummary ? `The voice in a line: ${quote(profile.voiceSummary, 100)}` : null,
+  );
+}
 
 export function narrateQa(input: ManagerQaInput, output: object): string {
   const qa = output as Partial<ManagerQaOutput>;

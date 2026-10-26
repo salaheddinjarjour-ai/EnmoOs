@@ -23,7 +23,18 @@ export const KANBAN_COLUMN_LABEL: Readonly<Record<KanbanColumn, string>> = {
   SCORED: "Scored",
 };
 
-export const StatusPill = z.enum(["PLANNING", "PENDING_APPROVAL", "SCHEDULED", "LIVE", "LEARNED"]);
+/**
+ * The word on a post's pill. APPROVED is its own word: an approved post with nothing scheduled
+ * yet (the Publisher still placing it, or a teammate still to pick its day) isn't "Scheduled".
+ */
+export const StatusPill = z.enum([
+  "PLANNING",
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "SCHEDULED",
+  "LIVE",
+  "LEARNED",
+]);
 export type StatusPill = z.infer<typeof StatusPill>;
 
 /** Every status except FAILED, which has no board position of its own. */
@@ -45,7 +56,7 @@ export const POST_STATUS_BOARD: Readonly<Record<ActivePostStatus, BoardPlacement
   ADAPTING: { column: "VISUAL", pill: "PLANNING", approved: false },
   QA: { column: "VISUAL", pill: "PLANNING", approved: false },
   PENDING_APPROVAL: { column: "APPROVAL", pill: "PENDING_APPROVAL", approved: false },
-  APPROVED: { column: "SCHEDULED", pill: "SCHEDULED", approved: true },
+  APPROVED: { column: "SCHEDULED", pill: "APPROVED", approved: true },
   SCHEDULED: { column: "SCHEDULED", pill: "SCHEDULED", approved: true },
   PUBLISHING: { column: "SCHEDULED", pill: "SCHEDULED", approved: true },
   LIVE: { column: "LIVE", pill: "LIVE", approved: true },

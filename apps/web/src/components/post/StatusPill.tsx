@@ -8,13 +8,14 @@ import { cx } from "@/components/ui/cx";
 
 /*
  * Status pills (MASTER_PLAN §04): rounded, one of the board's stages (PLANNING · PENDING_APPROVAL ·
- * SCHEDULED · LIVE · LEARNED), said in plain words. Anything past human approval gets the green
- * border; LIVE carries the pulsing live dot.
+ * APPROVED · SCHEDULED · LIVE · LEARNED), said in plain words. Anything past human approval gets
+ * the green border; LIVE carries the pulsing live dot.
  */
 
 const PILL_LABEL: Readonly<Record<StatusPillValue, string>> = {
   PLANNING: "In progress",
   PENDING_APPROVAL: "Waiting for approval",
+  APPROVED: "Approved",
   SCHEDULED: "Scheduled",
   LIVE: "Live",
   LEARNED: "Results in",

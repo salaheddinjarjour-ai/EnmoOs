@@ -4,8 +4,8 @@ import { api } from "./api";
 
 /*
  * Runtime modes from GET /v1/capabilities (which LLM, visual provider, video engine and publish
- * mode the API runs with, and whether TikTok has audited the app). The Topbar turns them into
- * chips so nobody mistakes a dry run for a live post, a placeholder for a render, or a first clip
+ * mode the API runs with, and whether TikTok has audited the app). Command Center's System card
+ * lists them so nobody mistakes a dry run for a live post, a placeholder for a render, or a first clip
  * for the whole video, and names the engine when Remotion renders the reels. Not to be confused
  * with RBAC capabilities (useCan in lib/auth).
  */

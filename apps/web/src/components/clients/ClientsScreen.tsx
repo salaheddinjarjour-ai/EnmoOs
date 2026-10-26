@@ -43,6 +43,7 @@ export function ClientsScreen() {
       {/* An OAuth sign-in that lost track of its client comes back here with its error. */}
       <OAuthResultNotice />
       <PageHeader
+        hidden
         title="Clients"
         description="Each client's discovery answers, brand voice, visual style, words to avoid, accounts and approvers."
         actions={

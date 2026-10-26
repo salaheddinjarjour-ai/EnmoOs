@@ -372,11 +372,12 @@ describe("the publish guard", () => {
     });
     expect(rounds.map((round) => round.status)).toEqual(["CANCELLED", "PENDING"]);
     expect(rounds[1]!.contentHash).toBe(await currentContentHash(db, postId));
+    // A hold, about the post: the open alerts list's "held" row for it, not a "Failed" one beside it.
     expect(await alertsAfter(h, 1)).toEqual([
       {
-        kind: "failed",
-        entityType: "PublishJob",
-        entityId: job!.id,
+        kind: "held",
+        entityType: "Post",
+        entityId: postId,
         message: `Held back p1 on Instagram: ${message}.`,
         clientId: seeded.client.id,
         campaignId: seeded.campaignId,
@@ -419,7 +420,7 @@ describe("the publish guard", () => {
     expect(rounds.map((round) => round.status)).toEqual(["CANCELLED", "PENDING"]);
     expect(
       (await alertsAfter(h, 1)).map((alert) => [alert.kind, alert.entityType, alert.entityId]),
-    ).toEqual([["failed", "PublishJob", job!.id]]);
+    ).toEqual([["held", "Post", postId]]);
     expect((await publisherNotes(seeded.threadId)).at(-1)).toBe(
       `I held back p1 on Instagram: ${message}. Its approval is open again.`,
     );
@@ -480,7 +481,9 @@ describe("the publish guard", () => {
     });
     const feedback = Feedback.parse(write.feedback);
     expect(feedback).toMatchObject({ source: "QA", decisionId: null });
-    expect(feedback.verbatim).toContain(`Uses the banned term "${word}"`);
+    // The note is written for a reader: the word and where the post uses it, no JSON paths.
+    expect(feedback.verbatim).toContain(`The client has banned "${word}", and the post uses it in`);
+    expect(feedback.verbatim).not.toMatch(/\[\d+\]|→/);
     expect((await publisherNotes(seeded.threadId)).at(-1)).toBe(
       `I held back p1 on Instagram: ${message}. It's back with the Copywriter.`,
     );

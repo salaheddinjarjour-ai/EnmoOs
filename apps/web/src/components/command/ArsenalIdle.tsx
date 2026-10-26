@@ -1,6 +1,7 @@
 import type { ClientDto } from "@enmo/shared";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { withClient } from "@/lib/client-param";
 
 /*
  * The Command Center's empty state: what's missing, in one line, and the one action that fixes it.
@@ -37,7 +38,7 @@ export function ArsenalIdle({
     );
   }
 
-  const briefHref = client ? `/brief?clientId=${encodeURIComponent(client.id)}` : "/brief";
+  const briefHref = withClient("/brief", client?.id);
   return (
     <EmptyState
       title={client ? `No campaigns for ${client.name} yet.` : "No campaigns yet."}

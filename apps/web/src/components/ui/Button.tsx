@@ -11,13 +11,13 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition duration-200 ease-enmo disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40";
+  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition duration-200 ease-enmo disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-enmo text-void hover:bg-enmo-hover",
+  primary: "bg-enmo text-on-enmo hover:bg-enmo-hover",
   secondary:
-    "border border-line bg-paper/[0.04] text-paper hover:border-paper/20 hover:bg-paper/[0.08]",
-  ghost: "text-steel hover:bg-paper/[0.05] hover:text-paper",
+    "border border-line-strong bg-raised text-paper hover:border-paper/25 hover:bg-paper/[0.06]",
+  ghost: "text-steel hover:bg-raised hover:text-paper",
   danger:
     "border border-red-400/25 bg-red-500/10 text-red-300 hover:border-red-400/40 hover:bg-red-500/20",
 };

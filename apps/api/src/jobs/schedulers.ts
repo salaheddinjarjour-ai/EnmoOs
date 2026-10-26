@@ -25,6 +25,8 @@ export function tickSchedules(config: Pick<Config, "ANALYST_CRON">): TickSchedul
     { name: JOB.tickTokens, repeat: { every: HOUR_MS } },
     { name: JOB.tickMetrics, repeat: { every: HOUR_MS } },
     { name: JOB.tickAnalyst, repeat: { pattern: config.ANALYST_CRON, tz: "UTC" } },
+    // Phase 2: daily at 05:00 UTC; the processor decides whether a month just ended.
+    { name: JOB.tickReports, repeat: { pattern: "0 5 * * *", tz: "UTC" } },
   ];
 }
 

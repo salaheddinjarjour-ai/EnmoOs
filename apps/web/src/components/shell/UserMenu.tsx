@@ -8,14 +8,30 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import Link from "next/link";
 import { ChangePasswordDialog } from "@/components/auth/ChangePasswordDialog";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
+import { NavIcon } from "@/components/ui/NavIcon";
 import { useLogout, useSession } from "@/lib/auth";
-import { applyTheme, currentTheme } from "@/lib/theme";
+import { visibleNavItems } from "@/lib/nav";
 
+const LATIN = /\p{Script=Latin}/u;
+
+const MENU_ITEM_CLASS =
+  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-paper/90 transition-colors duration-200 hover:bg-raised hover:text-paper focus-visible:bg-raised focus-visible:outline-none";
+
+/**
+ * "Sara Haddad" → "SH". Words without a letter ("-", "&") are skipped, and only words in the first
+ * word's script count, so "ENMO - إنمو" gives "E" rather than mixing scripts.
+ */
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const lettered = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => /\p{L}/u.test(word));
+  const latin = lettered[0] !== undefined && LATIN.test(lettered[0]);
+  const parts = lettered.filter((word) => LATIN.test(word) === latin);
   const letters = parts.length > 1 ? [parts[0], parts.at(-1)] : [parts[0]];
   return letters
     .map((part) => part?.[0] ?? "")
@@ -26,7 +42,9 @@ export function initials(name: string): string {
 
 /** Account button in the top bar: who is signed in, appearance, change password, sign out. */
 export function UserMenu() {
-  const { user } = useSession();
+  const { user, capabilities } = useSession();
+  // Admin is not a pill in the top bar; it is here, for those who hold users.manage.
+  const systemItems = visibleNavItems(capabilities).filter((item) => item.placement === "menu");
   const logout = useLogout();
   const [open, setOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
@@ -77,17 +95,17 @@ export function UserMenu() {
         aria-label="Account menu"
         onClick={() => setOpen((value) => !value)}
         className={cx(
-          "flex h-9 items-center gap-2.5 rounded-full border border-line py-1 pr-3 pl-1 text-sm transition duration-200 ease-enmo hover:border-paper/20 hover:bg-paper/[0.04]",
-          open && "border-paper/20 bg-paper/[0.04]",
+          "flex h-9 items-center gap-2 rounded-full border border-line-strong bg-raised py-1 pr-2.5 pl-1 text-sm transition duration-200 ease-enmo hover:border-paper/25",
+          open && "border-paper/25",
         )}
       >
         <span
           aria-hidden
-          className="flex size-7 items-center justify-center rounded-full bg-paper/[0.08] tabular-nums text-xs text-paper"
+          className="flex size-7 items-center justify-center rounded-full bg-enmo-soft text-xs font-semibold tabular-nums text-enmo"
         >
           {initials(user.name) || "·"}
         </span>
-        <span className="hidden max-w-40 truncate text-paper/90 sm:inline">{user.name}</span>
+        <span className="hidden max-w-40 truncate text-paper/90 2xl:inline">{user.name}</span>
         <svg
           aria-hidden
           viewBox="0 0 16 16"
@@ -103,7 +121,7 @@ export function UserMenu() {
       </button>
 
       {open ? (
-        <div className="absolute top-11 right-0 z-30 w-64 translate-y-0 overflow-hidden rounded-lg border border-line bg-panel opacity-100 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)] transition-[opacity,translate] duration-200 ease-enmo starting:-translate-y-1 starting:opacity-0">
+        <div className="absolute top-11 right-0 z-40 w-64 translate-y-0 overflow-hidden rounded-2xl border border-line-strong bg-panel opacity-100 shadow-[0_24px_60px_-24px_rgb(7_10_8/0.6)] transition-[opacity,translate] duration-200 ease-enmo starting:-translate-y-1 starting:opacity-0">
           <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5">
             <div className="flex flex-col">
               <span className="truncate text-sm text-paper">{user.name}</span>
@@ -121,15 +139,30 @@ export function UserMenu() {
             onKeyDown={onMenuKeyDown}
             className="flex flex-col p-1.5"
           >
-            {/* The menu only renders after a click, so reading the page's theme here is client-side. */}
-            <MenuItem
-              onSelect={() => {
-                applyTheme(currentTheme() === "dark" ? "light" : "dark");
-                setOpen(false);
-              }}
-            >
-              {currentTheme() === "dark" ? "Use light appearance" : "Use dark appearance"}
-            </MenuItem>
+            {systemItems.length > 0 ? (
+              <>
+                <p
+                  role="presentation"
+                  className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-steel"
+                >
+                  System
+                </p>
+                {systemItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    role="menuitem"
+                    tabIndex={-1}
+                    onClick={() => setOpen(false)}
+                    className={MENU_ITEM_CLASS}
+                  >
+                    <NavIcon name={item.icon} className="size-4 text-steel" />
+                    {item.label}
+                  </Link>
+                ))}
+                <div role="separator" className="my-1 h-px bg-line" />
+              </>
+            ) : null}
             <MenuItem
               onSelect={() => {
                 setOpen(false);
@@ -166,7 +199,7 @@ function MenuItem({
       tabIndex={-1}
       disabled={disabled}
       onClick={onSelect}
-      className="rounded-md px-2.5 py-2 text-left text-sm text-paper/90 transition-colors duration-200 hover:bg-paper/[0.06] hover:text-paper focus-visible:bg-paper/[0.06] focus-visible:outline-none disabled:opacity-50"
+      className={cx(MENU_ITEM_CLASS, "text-left disabled:opacity-50")}
     >
       {children}
     </button>

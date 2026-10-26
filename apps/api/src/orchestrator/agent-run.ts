@@ -11,6 +11,7 @@ import {
 import type { Deps } from "../deps";
 import { openAgentStream } from "../realtime/agent-stream";
 import { budgetHooks } from "../services/budget";
+import { withClientSkill } from "../services/client-skill";
 import { jsonOrDbNull } from "./messages";
 
 /*
@@ -40,7 +41,7 @@ export interface RunAgentForOptions {
 export async function runAgentFor<K extends AgentKey>(
   deps: Deps,
   key: K,
-  input: AgentInput<K>,
+  agentInput: AgentInput<K>,
   context: RunContext,
   options: RunAgentForOptions = {},
 ): Promise<AgentResult<AgentOutput<K>>> {
@@ -48,6 +49,8 @@ export async function runAgentFor<K extends AgentKey>(
     AgentInput<K>,
     AgentOutput<K>
   >;
+  // Every agent that is given the client's brand is given its skill file (when it has one) too.
+  const input = await withClientSkill(deps.prisma, agentInput);
   const stream = await openAgentStream(
     deps,
     { agent: definition.agent, action: definition.action },

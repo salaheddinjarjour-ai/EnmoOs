@@ -7,7 +7,7 @@ import { cx } from "@/components/ui/cx";
  * (`working`); a PRODUCING campaign whose tasks have all settled stays neutral.
  */
 
-const LABEL: Readonly<Record<CampaignStatus, string>> = {
+export const CAMPAIGN_STATUS_LABEL: Readonly<Record<CampaignStatus, string>> = {
   BRIEFING: "Briefing",
   PLANNING: "Planning",
   PRODUCING: "In production",
@@ -38,7 +38,7 @@ export function CampaignStatusBadge({
       {working ? (
         <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
       ) : null}
-      {LABEL[status]}
+      {CAMPAIGN_STATUS_LABEL[status]}
     </span>
   );
 }

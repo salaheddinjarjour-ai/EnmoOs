@@ -3,6 +3,7 @@
 import type { Platform, PostDto } from "@enmo/shared";
 import { useState } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { useClient } from "@/hooks/useClients";
@@ -166,6 +167,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
           publishing={post.publishing}
           timeZone={client.data?.timezone ?? viewerTimeZone()}
         />
+        <ClientAnswerLine review={post.clientReview} />
         {post.copy ? (
           <p className="line-clamp-4 text-sm leading-relaxed whitespace-pre-line text-paper/85">
             {post.copy.caption}

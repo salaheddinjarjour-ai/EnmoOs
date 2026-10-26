@@ -4,6 +4,8 @@ import {
   ManagerIntakeOutput,
   ManagerPlanInput,
   ManagerPlanOutput,
+  ManagerProfileInput,
+  ManagerProfileOutput,
   ManagerQaInput,
   ManagerQaOutput,
 } from "@enmo/shared";
@@ -13,14 +15,17 @@ import {
   MANAGER_INTAKE_SYSTEM_PROMPT,
   MANAGER_PLAN_PROMPT_VERSION,
   MANAGER_PLAN_SYSTEM_PROMPT,
+  MANAGER_PROFILE_PROMPT_VERSION,
+  MANAGER_PROFILE_SYSTEM_PROMPT,
   MANAGER_QA_PROMPT_VERSION,
   MANAGER_QA_SYSTEM_PROMPT,
   renderBrandBlock,
   renderIntakeUserMessage,
   renderPlanUserMessage,
+  renderProfileUserMessage,
   renderQaUserMessage,
 } from "../prompts/index";
-import { validateIntake, validatePlan, validateQa } from "../validators/index";
+import { validateIntake, validatePlan, validateProfile, validateQa } from "../validators/index";
 
 /** Default starting max_tokens (the runner grows it ×1.5 after a truncation, up to 32k). */
 export const DEFAULT_MAX_TOKENS = 16_000;
@@ -69,4 +74,19 @@ export const managerQa: AgentDefinition<ManagerQaInput, ManagerQaOutput> = {
   brandBlock: (input) => renderBrandBlock(input.brand),
   userMessage: renderQaUserMessage,
   validate: validateQa,
+};
+
+/** Turns what a scan of the client's website found into a voice summary, palette and first skill file. */
+export const managerProfile: AgentDefinition<ManagerProfileInput, ManagerProfileOutput> = {
+  agent: "MANAGER",
+  action: "profile",
+  promptVersion: MANAGER_PROFILE_PROMPT_VERSION,
+  effort: defaultEffort("MANAGER", "profile"),
+  maxTokens: DEFAULT_MAX_TOKENS,
+  input: ManagerProfileInput,
+  output: ManagerProfileOutput,
+  systemPrompt: MANAGER_PROFILE_SYSTEM_PROMPT,
+  brandBlock: (input) => renderBrandBlock(input.brand),
+  userMessage: renderProfileUserMessage,
+  validate: validateProfile,
 };

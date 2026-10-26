@@ -18,7 +18,7 @@ describe("registerSchedulers", () => {
     );
 
     expect(queue.mock.calls.map((call) => call as unknown[])).toEqual(
-      Array.from({ length: 6 }, () => ["ops"]),
+      Array.from({ length: 7 }, () => ["ops"]),
     );
     const template = (name: string) => ({ name, data: {}, opts: { attempts: 1 } });
     expect(upsertJobScheduler.mock.calls).toEqual([
@@ -28,6 +28,7 @@ describe("registerSchedulers", () => {
       ["tick.tokens", { every: HOUR_MS }, template("tick.tokens")],
       ["tick.metrics", { every: HOUR_MS }, template("tick.metrics")],
       ["tick.analyst", { pattern: "0 6 * * 1", tz: "UTC" }, template("tick.analyst")],
+      ["tick.reports", { pattern: "0 5 * * *", tz: "UTC" }, template("tick.reports")],
     ]);
   });
 

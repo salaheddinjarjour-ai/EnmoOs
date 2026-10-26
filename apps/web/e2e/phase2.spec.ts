@@ -266,7 +266,9 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     const drawer = page.getByRole("dialog", { name: /p1/ });
     const caption = drawer.getByLabel("Caption", { exact: true });
     await caption.fill("Cheap thrills are over. This is the iced line.");
-    await expect(drawer.getByText("Banned word: “Cheap”")).toBeVisible();
+    // The edit carries into each platform caption that followed the main one, so the word is
+    // flagged there too.
+    await expect(drawer.getByText("Banned word: “Cheap”").first()).toBeVisible();
     await drawer.getByRole("button", { name: "Save copy" }).click();
     await expect(drawer.getByRole("alert")).toContainText("The API refused the copy");
 
@@ -290,6 +292,10 @@ test("the Command Center boards the posts waiting for approval and the one appro
     await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
     const panel = page.getByRole("tabpanel", { name: CLIENT });
+    // The pipeline starts folded to its stage counts.
+    const stages = panel.getByRole("list", { name: "Posts per stage" });
+    await expect(stages.getByRole("listitem", { name: "Approval: 11" })).toBeVisible();
+    await panel.getByRole("button", { name: "Show board" }).click();
     const approval = panel.getByRole("region", { name: "Approval column" });
     const scheduled = panel.getByRole("region", { name: "Scheduled column" });
     await expect(approval.getByRole("article")).toHaveCount(11);
@@ -333,17 +339,17 @@ test("the Command Center boards the approved posts, with the budget and live sta
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
-    await expect(page.getByRole("meter", { name: "Daily token budget" })).toBeVisible();
-    await expect(page.getByRole("status", { name: "Live updates: live" })).toBeVisible();
-
     await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
     const group = page.getByRole("region", { name: new RegExp(CLIENT) });
     await expect(group.getByRole("link")).toHaveCount(1);
     await expect(group.getByRole("link")).toContainText(/In production|Active/);
 
     await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+    await expect(page.getByRole("meter", { name: "Daily token budget" })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Live updates: live" })).toBeVisible();
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
     const panel = page.getByRole("tabpanel", { name: CLIENT });
+    await panel.getByRole("button", { name: "Show board" }).click();
     const scheduled = panel.getByRole("region", { name: "Scheduled column" });
     await expect(scheduled.getByRole("article")).toHaveCount(12);
     await expect(

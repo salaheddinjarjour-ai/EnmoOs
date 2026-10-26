@@ -911,18 +911,19 @@ combination stops the process at boot with a list of the problems, for example
 
 **Storage**
 
-| Variable                            | Default                                           | Purpose                                                                                                                                                    |
-| ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STORAGE_DRIVER`                    | `local`                                           | `local` (disk, served by the API at `/files/*`) or `r2`. Production needs `r2`: Render's disk is ephemeral, and Meta and TikTok fetch media by public URL. |
-| `STORAGE_LOCAL_DIR`                 | `.data/assets`                                    | Directory for the local driver, relative to the API's working directory.                                                                                   |
-| `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` | `false`                                           | With `NODE_ENV=production` the services refuse `local` unless this is `true`: only for a disk that survives deploys (the smoke test sets it).              |
-| `PUBLIC_ASSET_BASE_URL`             | `$API_PUBLIC_URL/files`                           | Local driver only: the public base URL of `/files/*`. With `r2`, setting it is an error.                                                                   |
-| `R2_ACCOUNT_ID`                     | none                                              | Cloudflare account id. All four `R2_*` credentials are required for `r2`.                                                                                  |
-| `R2_ACCESS_KEY_ID`                  | none                                              | R2 API token access key.                                                                                                                                   |
-| `R2_SECRET_ACCESS_KEY`              | none                                              | R2 API token secret.                                                                                                                                       |
-| `R2_BUCKET`                         | none                                              | Bucket name. Production: `enmo-assets`.                                                                                                                    |
-| `R2_ENDPOINT`                       | `https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com` | Override for tests or another S3-compatible store.                                                                                                         |
-| `R2_PUBLIC_BASE_URL`                | `https://assets.enmo.marketing`                   | The bucket's public domain, which every R2 asset URL starts with.                                                                                          |
+| Variable                            | Default                                           | Purpose                                                                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_DRIVER`                    | `local`                                           | `local` (disk, served by the API at `/files/*`) or `r2`. Production needs `r2`: Render's disk is ephemeral, and Meta and TikTok fetch media by public URL.                         |
+| `STORAGE_LOCAL_DIR`                 | `.data/assets`                                    | Directory for the local driver, relative to the API's working directory.                                                                                                           |
+| `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` | `false`                                           | With `NODE_ENV=production` the services refuse `local` unless this is `true`: only for a disk that survives deploys (the smoke test sets it).                                      |
+| `PUBLIC_ASSET_BASE_URL`             | `$API_PUBLIC_URL/files`                           | Local driver only: the public base URL of `/files/*`. With `r2`, setting it is an error.                                                                                           |
+| `R2_ACCOUNT_ID`                     | none                                              | Cloudflare account id. All four `R2_*` credentials are required for `r2`.                                                                                                          |
+| `R2_ACCESS_KEY_ID`                  | none                                              | R2 API token access key.                                                                                                                                                           |
+| `R2_SECRET_ACCESS_KEY`              | none                                              | R2 API token secret.                                                                                                                                                               |
+| `R2_BUCKET`                         | none                                              | Bucket name. Production: `enmo-assets`.                                                                                                                                            |
+| `R2_PRIVATE_BUCKET`                 | none                                              | Optional second bucket with no public domain, for client recordings, voice notes and rendered clips (read only through the API). Without it they are protected only by their link. |
+| `R2_ENDPOINT`                       | `https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com` | Override for tests or another S3-compatible store.                                                                                                                                 |
+| `R2_PUBLIC_BASE_URL`                | `https://assets.enmo.marketing`                   | The bucket's public domain, which every R2 asset URL starts with.                                                                                                                  |
 
 **Publishing**
 
@@ -991,6 +992,9 @@ Production has three pieces, and all of them serve from subdomains of `enmo.mark
   `enmo-db` Postgres 16.
 - **Redis is on Upstash.**
 - **The web app runs on Cloudflare Workers through OpenNext.** Media lives in Cloudflare R2.
+
+To run everything on a Hostinger plan instead (Node.js web apps, Supabase Postgres, Redis Cloud),
+see [docs/HOSTINGER.md](docs/HOSTINGER.md).
 
 Nothing deploys automatically from this repository until those accounts exist. Once they do,
 Render redeploys each commit after CI passes (`autoDeployTrigger: checksPass`).

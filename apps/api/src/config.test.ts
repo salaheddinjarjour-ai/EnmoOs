@@ -354,6 +354,24 @@ describe("loadConfig", () => {
     );
   });
 
+  it("takes an optional private bucket for footage, only with R2, and not the public one", () => {
+    const r2 = { NODE_ENV: "test", STORAGE_DRIVER: "r2", ...R2_CREDENTIALS } as const;
+    expect(loadConfig(r2).R2_PRIVATE_BUCKET).toBeUndefined();
+    expect(loadConfig({ ...r2, R2_PRIVATE_BUCKET: " enmo-private " }).R2_PRIVATE_BUCKET).toBe(
+      "enmo-private",
+    );
+    // Blank counts as unset, like every other setting.
+    expect(loadConfig({ ...r2, R2_PRIVATE_BUCKET: " " }).R2_PRIVATE_BUCKET).toBeUndefined();
+    // The local driver already keeps footage privately: a bucket name there is a mistake.
+    expect(() => loadConfig({ NODE_ENV: "test", R2_PRIVATE_BUCKET: "enmo-private" })).toThrow(
+      /R2_PRIVATE_BUCKET only applies to STORAGE_DRIVER=r2/,
+    );
+    // The same bucket as the public one would put footage behind a public domain.
+    expect(() => loadConfig({ ...r2, R2_PRIVATE_BUCKET: "enmo-assets" })).toThrow(
+      /different bucket from R2_BUCKET/,
+    );
+  });
+
   it("serves local files from this API and R2 files from the bucket's domain", () => {
     expect(
       loadConfig({ NODE_ENV: "test", API_PUBLIC_URL: "https://api.enmo.test/" })
@@ -630,5 +648,68 @@ describe("configuredIntegrations", () => {
       tiktok: true,
       higgsfield: false,
     });
+  });
+});
+
+describe("uploads and transcription settings", () => {
+  it("default to a 5 GB cap and the mock transcriber, which needs no account", () => {
+    const config = loadConfig({ NODE_ENV: "test" });
+    expect(config).toMatchObject({
+      UPLOAD_MAX_BYTES: 5 * 1024 ** 3,
+      TRANSCRIPTION_PROVIDER: "mock",
+      TRANSCRIPTION_MODEL: "whisper-1",
+    });
+    expect(config.UPLOAD_STAGING_DIR).toBeUndefined();
+  });
+
+  it("need a URL and a key before an OpenAI-compatible transcriber can be chosen", () => {
+    expect(() => loadConfig({ NODE_ENV: "test", TRANSCRIPTION_PROVIDER: "openai" })).toThrow(
+      /TRANSCRIPTION_PROVIDER=openai requires TRANSCRIPTION_API_URL and TRANSCRIPTION_API_KEY/,
+    );
+    const config = loadConfig({
+      NODE_ENV: "test",
+      TRANSCRIPTION_PROVIDER: "openai",
+      TRANSCRIPTION_API_URL: "https://stt.example/v1/",
+      TRANSCRIPTION_API_KEY: "not-a-real-key",
+      UPLOAD_MAX_BYTES: "1000000",
+    });
+    expect(config).toMatchObject({
+      TRANSCRIPTION_API_URL: "https://stt.example/v1",
+      UPLOAD_MAX_BYTES: 1_000_000,
+    });
+  });
+
+  it("send the key and a client's audio over https, or to a server on this machine", () => {
+    const load = (url: string) =>
+      loadConfig({
+        NODE_ENV: "test",
+        TRANSCRIPTION_PROVIDER: "openai",
+        TRANSCRIPTION_API_URL: url,
+        TRANSCRIPTION_API_KEY: "not-a-real-key",
+      });
+    // Plain http would send the Authorization header and the audio in the clear.
+    for (const url of [
+      "http://stt.example/v1",
+      "http://203.0.113.9:8000/v1",
+      "http://localhost.evil.example/v1",
+      "http://127.0.0.1.evil.example/v1",
+      "http://10.0.0.5/v1",
+    ]) {
+      expect(() => load(url), url).toThrow(/must be https[^]*at TRANSCRIPTION_API_URL/);
+    }
+    // A local Whisper server is the one reason to allow it.
+    for (const url of [
+      "https://stt.example/v1",
+      "http://localhost:8000/v1",
+      "http://127.0.0.1:9000/v1",
+      "http://127.12.0.1/v1",
+      "http://[::1]:8080/v1",
+    ]) {
+      expect(load(url).TRANSCRIPTION_API_URL, url).toBe(url.replace(/\/+$/, ""));
+    }
+    // Also when nothing needs it yet (the mock transcriber): a typo should not wait for the switch.
+    expect(() =>
+      loadConfig({ NODE_ENV: "test", TRANSCRIPTION_API_URL: "http://stt.example/v1" }),
+    ).toThrow(/must be https[^]*at TRANSCRIPTION_API_URL/);
   });
 });

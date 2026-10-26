@@ -25,6 +25,10 @@ import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DiscoveryPanel } from "./Discovery";
 import { PlatformBadges } from "./platforms";
 import { VisualStyleEditor } from "./VisualStyleEditor";
+import { ClientAccessTab } from "./tabs/ClientAccessTab";
+import { ConnectionsTab } from "./tabs/ConnectionsTab";
+import { ContractsTab } from "./tabs/ContractsTab";
+import { ProfileTab } from "./tabs/ProfileTab";
 
 export function ClientDetailScreen({ clientId }: { clientId: string }) {
   const client = useClient(clientId);
@@ -72,6 +76,8 @@ function ClientDetail({ client }: { client: ClientDto }) {
   // Otherwise the questionnaire when there is one, as the profile was drafted from it.
   const initialTab =
     useSearchParams().get("tab") ?? (client.discovery ? "discovery" : "brand-voice");
+  // Controlled, so the Connections tab can send the reader to Accounts.
+  const [tab, setTab] = useState(initialTab);
   const toast = useToast();
   const canWrite = useCan("clients.write");
   const canArchive = useCan("clients.archive");
@@ -126,7 +132,8 @@ function ClientDetail({ client }: { client: ClientDto }) {
       <Tabs
         label="Client settings"
         keepMounted
-        defaultValue={initialTab}
+        value={tab}
+        onValueChange={setTab}
         items={[
           {
             id: "discovery",
@@ -206,6 +213,34 @@ function ClientDetail({ client }: { client: ClientDto }) {
                 key={sliceKey(client.approvalChain)}
                 client={client}
                 readOnlyReason={readOnlyReason}
+              />
+            ),
+          },
+          // Phase 2 (docs/PHASE_2_PLAN.md): each tab is its unit's own component.
+          {
+            id: "profile",
+            label: "Profile",
+            content: <ProfileTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          {
+            id: "client-access",
+            label: "Client access",
+            content: <ClientAccessTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          {
+            id: "contracts",
+            label: "Contracts",
+            content: <ContractsTab client={client} readOnlyReason={readOnlyReason} />,
+          },
+          // Unit J: the client's ids at services that are only reserved so far.
+          {
+            id: "connections",
+            label: "Connections",
+            content: (
+              <ConnectionsTab
+                client={client}
+                readOnlyReason={archived ? readOnlyReason : null}
+                onShowAccounts={() => setTab("accounts")}
               />
             ),
           },

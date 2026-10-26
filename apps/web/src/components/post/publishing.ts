@@ -2,15 +2,16 @@ import type { PostPlatformPublishDto, PublishStatus } from "@enmo/shared";
 import { formatDayTimeIn } from "@/components/calendar/zoned-time";
 
 /*
- * How a post's publishing reads (PostDto.publishing, one entry per platform): the mono mark for
- * each job state, and the line a card or the drawer shows per platform. A PUBLISHED job reads LIVE
- * (MASTER_PLAN §04 pills). Pure, so it is unit-tested.
+ * How a post's publishing reads (PostDto.publishing, one entry per platform): the word for each
+ * job state, and the line a card or the drawer shows per platform. A PUBLISHED job reads Live
+ * (MASTER_PLAN §04 pills). The words are sentence case like the status pills beside them (final
+ * review X-4: a card read "Scheduled · SCHEDULED · DRY RUN"). Pure, so it is unit-tested.
  */
 
 export type PublishTone = "planned" | "waiting" | "working" | "live" | "failed" | "cancelled";
 
 export interface PublishMarkStatus {
-  /** The machine token, mono. */
+  /** The state as a word, in the pills' sentence case. */
   label: string;
   tone: PublishTone;
 }
@@ -18,17 +19,17 @@ export interface PublishMarkStatus {
 export function publishMark(status: PublishStatus): PublishMarkStatus {
   switch (status) {
     case "SCHEDULED":
-      return { label: "SCHEDULED", tone: "waiting" };
+      return { label: "Scheduled", tone: "waiting" };
     case "QUEUED":
-      return { label: "QUEUED", tone: "working" };
+      return { label: "Queued", tone: "working" };
     case "PUBLISHING":
-      return { label: "PUBLISHING", tone: "working" };
+      return { label: "Publishing", tone: "working" };
     case "PUBLISHED":
-      return { label: "LIVE", tone: "live" };
+      return { label: "Live", tone: "live" };
     case "FAILED":
-      return { label: "FAILED", tone: "failed" };
+      return { label: "Failed", tone: "failed" };
     case "CANCELLED":
-      return { label: "CANCELLED", tone: "cancelled" };
+      return { label: "Cancelled", tone: "cancelled" };
   }
 }
 
@@ -49,7 +50,7 @@ export interface PublishLine {
 export function publishLine(entry: PostPlatformPublishDto, timeZone: string): PublishLine {
   if (entry.status === null) {
     return {
-      mark: { label: "NOT SCHEDULED", tone: "planned" },
+      mark: { label: "Not scheduled", tone: "planned" },
       when: null,
       liveUrl: null,
       dryRun: false,

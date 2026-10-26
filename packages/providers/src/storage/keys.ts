@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 /*
  * Storage keys: relative, slash-separated paths whose segments start with a letter or digit. That
  * rules out absolute paths, empty segments and "." / ".." (so a key can never leave the local
@@ -35,6 +37,19 @@ const EXTENSION_BY_MIME_TYPE: Readonly<Record<string, string>> = {
   "video/mp4": "mp4",
   "video/webm": "webm",
   "video/quicktime": "mov",
+  "video/x-matroska": "mkv",
+  // Uploads (unit B). Where two types share an extension the later one is what a key reads back as.
+  "audio/x-m4a": "m4a",
+  "audio/mp4": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/aac": "aac",
+  "audio/ogg": "ogg",
+  "audio/x-wav": "wav",
+  "audio/wav": "wav",
+  // .webm stays video/webm, so a recorded voice note gets its own extension.
+  "audio/webm": "weba",
+  "audio/flac": "flac",
+  "application/pdf": "pdf",
 };
 
 const MIME_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -70,4 +85,58 @@ export function assetStorageKey(input: {
   return assertStorageKey(
     `clients/${input.clientId}/assets/${name}.${extensionForMimeType(input.mimeType)}`,
   );
+}
+
+/**
+ * Where an upload's file lives: `clients/<clientId>/uploads/<uploadId>-<128 random bits as hex>.<ext>`.
+ * The extension comes from the allow-listed type, never from the file name the uploader sent.
+ *
+ * Uploads are a client's raw footage and voice notes, so they are written to the private space
+ * (putFootageFile) and read only through Storage and the API (GET /v1/uploads/:id/file): they have
+ * no public URL at all. The random segment still matters in one case: an R2 storage with no
+ * R2_PRIVATE_BUCKET keeps them in the public bucket, where this unguessable key (a cuid is not 128
+ * random bits) is the only credential, and they are stored "private, no-store" (cacheControlForKey).
+ * GET /v1/capabilities says so (storage.footagePrivate), and so does the Footage shelf.
+ */
+export function uploadStorageKey(input: {
+  clientId: string;
+  uploadId: string;
+  mimeType: string;
+  /** 32 lowercase hex characters; made from randomBytes(16) unless a test pins it. */
+  random?: string;
+}): string {
+  const random = input.random ?? randomBytes(16).toString("hex");
+  if (!/^[0-9a-f]{32}$/.test(random)) throw new InvalidStorageKeyError(random);
+  return assertStorageKey(
+    `clients/${input.clientId}/uploads/${input.uploadId}-${random}.${extensionForMimeType(input.mimeType)}`,
+  );
+}
+
+/** `clients/<clientId>/uploads/…`: a client's own uploads, as opposed to assets made for publishing. */
+export function isUploadKey(key: string): boolean {
+  const segments = key.split("/");
+  return segments.length >= 4 && segments[0] === "clients" && segments[2] === "uploads";
+}
+
+/**
+ * `clients/<clientId>/uploads/…` or `clients/<clientId>/clips/…`: a client's footage, which is
+ * private (recordings, and the clips cut from them), as opposed to assets made for publishing.
+ */
+export function isFootageKey(key: string): boolean {
+  const segments = key.split("/");
+  return (
+    segments.length >= 4 &&
+    segments[0] === "clients" &&
+    (segments[2] === "uploads" || segments[2] === "clips")
+  );
+}
+
+/** Publishable assets: immutable per key, so the CDN and browsers may keep them for good. */
+export const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
+/** Footage: private files must not be kept by any shared cache or left on a disk. */
+export const PRIVATE_CACHE_CONTROL = "private, no-store";
+
+/** The Cache-Control a stored object is served with: private and uncached for footage. */
+export function cacheControlForKey(key: string): string {
+  return isFootageKey(key) ? PRIVATE_CACHE_CONTROL : PUBLIC_CACHE_CONTROL;
 }

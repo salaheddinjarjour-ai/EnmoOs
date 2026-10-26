@@ -1,13 +1,16 @@
 import { createLlm, type LlmClient, type LlmConfig } from "@enmo/agents";
 import { createPrisma, type DbClient } from "@enmo/db";
 import {
+  createClipCutter,
   createMetaOAuthProvider,
   createMetricsProvider,
   createPublisher,
   createStorage,
   createTikTokOAuthProvider,
+  createTranscriptionProvider,
   createVideoAssembler,
   createVisualProvider,
+  type ClipCutter,
   type MetaConfig,
   type MetaOAuthConfig,
   type MetricsConfig,
@@ -19,6 +22,8 @@ import {
   type Storage,
   type StorageConfig,
   type TikTokConfig,
+  type TranscriptionConfig,
+  type TranscriptionProvider,
   type VideoAssembler,
   type VideoAssemblerConfig,
   type VisualProvider,
@@ -32,6 +37,7 @@ import { createJobQueues, type JobQueues } from "./jobs/queues";
 import { systemClock, type Clock } from "./lib/clock";
 import { createTokenCipher, type TokenCipher } from "./lib/crypto";
 import { createLogger, type Logger } from "./lib/logger";
+import { createSiteFetcher, type SiteFetcher } from "./lib/safe-fetch";
 import { createRealtimePublisher, type RealtimePublisher } from "./realtime/publisher";
 
 /*
@@ -90,10 +96,23 @@ export interface Deps {
    */
   readonly videoAssembler: VideoAssembler;
   /**
+   * Cuts a captioned 9:16 short out of an uploaded recording (Phase 2, unit G): the ffmpeg cutter
+   * when FFMPEG_PATH is set, else one that says this server has no video engine.
+   */
+  readonly clipCutter: ClipCutter;
+  /**
    * Outbound HTTP for providers and render downloads (DESIGN §F: all of it goes through an
    * injected fetch, so tests aim it at fakes). The global fetch unless overridden.
    */
   readonly fetch: typeof globalThis.fetch;
+  /** TRANSCRIPTION_PROVIDER's speech-to-text (the mock unless an OpenAI-compatible API is set). */
+  readonly transcription: TranscriptionProvider;
+  /**
+   * Reads a client's public website for its brand kit (Phase 2, unit D): https only, public
+   * addresses only, size and time limits (lib/safe-fetch.ts). The one place the server fetches a
+   * URL a person typed; tests pass a fake.
+   */
+  readonly siteFetcher: SiteFetcher;
   /** Publishers by platform; construction does no I/O, so dry-run setups never touch a network. */
   readonly publishers: Publishers;
   /** OAuth providers by name (their HTTP goes through `fetch` against the META_* / TIKTOK_* URLs). */
@@ -117,6 +136,9 @@ export interface DepsOverrides extends Partial<
     | "storage"
     | "fetch"
     | "videoAssembler"
+    | "clipCutter"
+    | "transcription"
+    | "siteFetcher"
   >
 > {
   /** Replaces BULLMQ_PREFIX for this container's queues (and the workers started from it). */
@@ -173,8 +195,20 @@ export function storageConfigFrom(config: Config): StorageConfig {
       accessKeyId: config.R2_ACCESS_KEY_ID ?? null,
       secretAccessKey: config.R2_SECRET_ACCESS_KEY ?? null,
       bucket: config.R2_BUCKET ?? null,
+      privateBucket: config.R2_PRIVATE_BUCKET ?? null,
       endpoint: config.R2_ENDPOINT ?? null,
     },
+  };
+}
+
+/** Everything createTranscriptionProvider needs, taken from the config. */
+export function transcriptionConfigFrom(config: Config): TranscriptionConfig {
+  return {
+    provider: config.TRANSCRIPTION_PROVIDER,
+    apiUrl: config.TRANSCRIPTION_API_URL ?? null,
+    apiKey: config.TRANSCRIPTION_API_KEY ?? null,
+    model: config.TRANSCRIPTION_MODEL,
+    ffmpegPath: config.FFMPEG_PATH ?? null,
   };
 }
 
@@ -263,10 +297,20 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
   const visual =
     overrides.visual ?? createVisualProvider(visualProviderConfigFrom(config), { fetch });
   const storage = overrides.storage ?? createStorage(storageConfigFrom(config));
+  const transcription =
+    overrides.transcription ??
+    createTranscriptionProvider(transcriptionConfigFrom(config), { fetch });
+  const siteFetcher = overrides.siteFetcher ?? createSiteFetcher();
   const publishers = createPublishers(config, fetch, overrides.publishers);
   const videoAssembler =
     overrides.videoAssembler ??
     createVideoAssembler(videoAssemblerConfigFrom(config), { storage, fetch });
+  const clipCutter =
+    overrides.clipCutter ??
+    createClipCutter(
+      { ffmpegPath: config.FFMPEG_PATH ?? null },
+      { storage, maxRecordingBytes: config.UPLOAD_MAX_BYTES },
+    );
   const oauth: OAuthProviders = Object.freeze({
     meta: overrides.oauth?.meta ?? createMetaOAuthProvider(metaOAuthConfigFrom(config), { fetch }),
     tiktok:
@@ -318,6 +362,9 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
     visual,
     storage,
     videoAssembler,
+    clipCutter,
+    transcription,
+    siteFetcher,
     fetch,
     publishers,
     oauth,

@@ -681,11 +681,18 @@ describe("copy edits", () => {
     const copy = post.copy as CopywriterOutput;
     const round1 = await db().approvalRequest.findFirstOrThrow({ where: { postId: post.id } });
 
+    // The new caption is carried into the Instagram caption that followed it (carryCaptionEdit),
+    // and that is what would go out: both are flagged.
     await expect(
       editCopy(h.deps, user, post.id, { copy: { ...copy, caption: "Cheap and cold." } }),
     ).rejects.toMatchObject({
       code: "UNPROCESSABLE",
-      details: { bannedWords: [{ path: "caption", term: "cheap", match: "Cheap" }] },
+      details: {
+        bannedWords: [
+          { path: "caption", term: "cheap", match: "Cheap" },
+          { path: "platformCaptions[0].caption", term: "cheap", match: "Cheap" },
+        ],
+      },
     });
 
     const edited = PostDto.parse(

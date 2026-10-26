@@ -6,6 +6,7 @@ import { PostActions } from "@/components/post/PostActions";
 import { PostCard } from "@/components/post/PostCard";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { RelativeTime } from "@/components/ui/time";
 import { roundLine, waitingOn } from "./approvals-model";
 
@@ -17,11 +18,14 @@ import { roundLine, waitingOn } from "./approvals-model";
 
 export function ApprovalTile({
   request,
+  viewerId,
   selectable,
   selected,
   onSelectedChange,
 }: {
   request: ApprovalRequestDto;
+  /** The viewer, so a step they already signed says so. */
+  viewerId: string | null;
   /** Offer the batch checkbox (the viewer may approve-all, and decides this step). */
   selectable: boolean;
   selected: boolean;
@@ -68,9 +72,10 @@ export function ApprovalTile({
             {post.copy?.caption ?? post.angle ?? "No caption yet."}
           </p>
           <p className="text-xs leading-relaxed text-steel font-medium">
-            {roundLine(request)} · {waitingOn(request)} ·{" "}
+            {roundLine(request)} · {waitingOn(request, viewerId)} ·{" "}
             <RelativeTime iso={request.createdAt} className="normal-case" />
           </p>
+          <ClientAnswerLine review={post.clientReview} />
           <PostActions post={post} className="mt-auto pt-1" />
         </div>
       </article>

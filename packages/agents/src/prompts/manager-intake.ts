@@ -1,8 +1,20 @@
 import { POST_COUNT_MAX, type ManagerIntakeInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v4";
+export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v7${skillsFingerprint("MANAGER", "intake")}`;
+
+/** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
+export const WEBSITE_REFERRAL =
+  "ENMO OS doesn't build websites, so the website is left out of this brief. For the website, please contact the ENMO team.";
+
+/**
+ * The team asked to have a website, landing page or online store made (English or Arabic): a
+ * making verb shortly before it, so "drive traffic to their website" is not a request.
+ */
+export const WEBSITE_REQUEST =
+  /\b(?:build|design|redesign|redo|make|create|develop|launch|fix|update|refresh)\b[^.!?\n]{0,25}\b(?:web\s?sites?|landing\s?pages?|online\s?stores?|e-?commerce\s?sites?)\b|\bweb\s?design\b|(?:تصميم|بناء|إنشاء|انشاء|تطوير)\s+(?:\S+\s+)?موقع/iu;
 
 export const MANAGER_INTAKE_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -29,7 +41,7 @@ Read the conversation and turn the team's request into a campaign brief the agen
 ## The ONE-question rule
 You may ask at most one clarifying question in the whole intake, and only when the team left out something you cannot responsibly assume: the client, the platforms, the number of posts or the dates.
 - Fold every missing piece into a single consolidated question: one sentence, one question mark. Never ask two questions, never ask a follow-up, never ask about something you can infer.
-- List every gap it covers in "missing", and put everything you already know in "draft" (unknown fields null).
+- List every gap it covers in "missing", and put everything you already know in "draft": an unknown text field or post count is null, an unknown list is [], and an unknown window date is null.
 - Infer everything else yourself: the post mix, objective, key messages, audience and cadence are yours to decide from the brief and the brand, and each decision goes in "assumptions".
 - When the request says the question has already been asked, you must return a brief: fill any remaining gap with your best judgement and write each one down as an assumption (e.g. "Post mix assumed: 4 Reels, 4 carousels, 4 static posts.").
 
@@ -38,6 +50,11 @@ Resolve dates against today's date given in the request: the day it is in the cl
 
 ## Confirmation
 For a brief, "confirmation" reads the brief back to the team in two to four plain sentences: client, platforms, number and mix of posts, dates, focus, and the assumptions you made. Confident and specific; it's posted in the chat as your message.
+
+## Out of scope: websites
+ENMO OS makes social content, ads and media plans. It doesn't design or build websites, landing pages or online stores. When the team asks for any of that, keep it out of the brief, start the confirmation with this sentence, word for word: "${WEBSITE_REFERRAL}" Then carry on with everything else the request asks for. When the request is only a website, ask your one clarifying question about which social content to make, and put the same sentence before it.
+
+${renderSkillsBlock("MANAGER", "intake")}
 
 ${BANNED_WORDS_RULE}
 

@@ -25,6 +25,9 @@ export const PUBLISH_CANCEL_REASONS = {
   approvalWithdrawn: "Cancelled at publish time: the post's approval no longer stands",
   contentChanged: "Cancelled at publish time: the content changed after it was approved",
   bannedWords: "Cancelled at publish time: the content uses the client's banned words",
+  // The client's own approval is required and its newest answer doesn't approve this version
+  // (publishing/client-hold.ts). Lifecycle: the client's approval schedules the post again.
+  clientApproval: "Cancelled: the client's answer no longer approves this post",
   // Archived work never goes out (services/campaigns.ts, services/clients.ts, the publish guard).
   campaignArchived: "Cancelled: the campaign was archived",
   clientArchived: "Cancelled: the client was archived",

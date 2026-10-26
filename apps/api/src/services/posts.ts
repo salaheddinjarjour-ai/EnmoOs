@@ -1,9 +1,10 @@
 import { COPY_BANNED_SCAN_IGNORE, editedCopyIssues } from "@enmo/agents";
-import type { DbTransaction, Post, Prisma } from "@enmo/db";
+import type { DbTransaction, Prisma } from "@enmo/db";
 import {
   ApprovalChain,
   AssetParams,
   canDecideRequest,
+  carryCaptionEdit,
   compareShotPosition,
   COPY_EDITABLE_STATUSES,
   CopywriterOutput,
@@ -36,12 +37,12 @@ import {
   openApprovalRound,
 } from "../orchestrator/approval-round";
 import { afterCommit } from "../orchestrator/after-commit";
-import { isoDate, postContextOf } from "../orchestrator/context";
+import { isoDate, postContextOf, type PostContextFields } from "../orchestrator/context";
 import { EventBatch } from "../orchestrator/events";
 import { plannedGraphOf, routeLayoutRevision, routeVisualRevision } from "../orchestrator/feedback";
 import { advance } from "../orchestrator/graph";
 import { lockPost, shareLockCampaign } from "../orchestrator/locks";
-import { postUpdated, requireTransition } from "../orchestrator/post-status";
+import { postUpdated, requireTransition, STANDS_APPROVED } from "../orchestrator/post-status";
 import { refNumber } from "../orchestrator/progress";
 import { cancelScheduledForPost } from "../orchestrator/publishing";
 import { shotGaps } from "../orchestrator/takes";
@@ -51,6 +52,8 @@ import { CURRENT_FRAME_WHERE, frameOrder, frameWordsChanged } from "../orchestra
 import { refreshVariantText, videoTimingChanged } from "../orchestrator/variant-plan";
 import { requestReAdapt } from "../orchestrator/variants";
 import type { ServiceUser } from "./actor";
+import { postClientReviewOf, reviewVersion, type ReviewSource } from "./client-review-model";
+import { clipSourceOf } from "./clip-post-refs";
 
 /*
  * Posts (DESIGN §B "Posts and assets", §E). A PostDto's `currentApproval.canDecide` depends on the
@@ -68,6 +71,21 @@ export const POST_INCLUDE = {
     orderBy: { round: "desc" },
     take: 1,
     include: { decisions: { select: { step: true, userId: true, decision: true } } },
+  },
+  // PostDto.clientReview: whether the client's approval is required, and their newest answer.
+  client: { select: { requireClientApproval: true } },
+  clientReviews: {
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 1,
+    select: {
+      id: true,
+      decision: true,
+      comment: true,
+      reviewerName: true,
+      contentHash: true,
+      handledAt: true,
+      createdAt: true,
+    },
   },
   // PostDto.currentAssets: the current take of each shot.
   assets: {
@@ -283,9 +301,28 @@ function toAssetThumb(row: CurrentAssetRow): AssetThumbDto {
   };
 }
 
+/** What a post shows, as the DTO and a client's review link both present it. */
+export function postViewOf(row: PostRow): ReviewSource {
+  return {
+    type: row.type,
+    platforms: row.platforms,
+    copy: row.copy === null ? null : parseStored(CopywriterOutput, row.copy, `Post ${row.id}.copy`),
+    currentAssets: row.assets.map(toAssetThumb).sort(compareShotPosition),
+    variants: variantsOf(row.platforms, row.variants),
+  };
+}
+
 export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
   const placement = postPlacement(row.status, inferFailedStage(row));
   const latest = row.approvalRequests[0];
+  const view = postViewOf(row);
+  const clientReview = postClientReviewOf({
+    required: row.client.requireClientApproval,
+    status: row.status,
+    version: reviewVersion(view),
+    latest: row.clientReviews[0] ?? null,
+  });
+  const source = clipSourceOf(row.assets);
   return {
     id: row.id,
     campaignId: row.campaignId,
@@ -302,8 +339,8 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     pillar: row.pillar,
     angle: row.angle,
     hook: row.hook,
-    copy: row.copy === null ? null : parseStored(CopywriterOutput, row.copy, `Post ${row.id}.copy`),
-    currentAssets: row.assets.map(toAssetThumb).sort(compareShotPosition),
+    copy: view.copy,
+    currentAssets: view.currentAssets,
     humanEditCount: row.humanEditCount,
     editable: whyNotEditable(row) === null,
     revision: row.revision,
@@ -313,8 +350,10 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     approvedAt: row.approvedAt?.toISOString() ?? null,
     liveAt: row.liveAt?.toISOString() ?? null,
     publishing: publishingOf(row.platforms, row.variants),
-    variants: variantsOf(row.platforms, row.variants),
+    variants: view.variants,
     currentApproval: latest ? approvalSummary(latest, user) : null,
+    ...(clientReview ? { clientReview } : {}),
+    ...(source ? { source } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -364,8 +403,8 @@ export const BANNED_HITS_REPORTED_MAX = 50;
  * flag) and the Copywriter contract for this post's type and platforms (DESIGN §C), which every
  * stored copy honours, whoever wrote it.
  */
-function editRejection(
-  post: Post,
+export function editRejection(
+  post: PostContextFields,
   bannedWords: readonly string[],
   copy: CopywriterOutput,
 ): AppError | null {
@@ -393,7 +432,22 @@ function editRejection(
 }
 
 /**
+ * The edit as it is stored: a change of the main caption carried into the platform captions that
+ * were following it (carryCaptionEdit), because the platform caption is what goes out and what the
+ * client's review page shows. An edit of a post whose stored copy doesn't parse is taken as sent.
+ */
+function withCarriedCaptions(
+  stored: Prisma.JsonValue | null,
+  edited: CopywriterOutput,
+): CopywriterOutput {
+  const previous = CopywriterOutput.safeParse(stored);
+  if (!previous.success) return edited;
+  return { ...edited, platformCaptions: carryCaptionEdit(previous.data, edited) };
+}
+
+/**
  * PATCH /posts/:id/copy. Replaces Post.copy with the human's edit and increments humanEditCount.
+ * A change of the main caption is carried into each platform caption that still followed it.
  * UNPROCESSABLE (422) when scanForBannedWords finds the client's banned words (details
  * BannedWordsErrorDetails) or the copy breaks the Copywriter contract for this post (details
  * CopyRuleErrorDetails); both are reported at once when both apply. An edit after approval
@@ -428,7 +482,8 @@ export async function editCopy(
   if (!post) throw notFound("Post");
   const blocked = whyNotEditable(post);
   if (blocked) throw conflict(blocked);
-  const rejection = editRejection(post, post.client.bannedWords, patch.copy);
+  const copy = withCarriedCaptions(post.copy, patch.copy);
+  const rejection = editRejection(post, post.client.bannedWords, copy);
   if (rejection) throw rejection;
 
   const now = deps.clock.now();
@@ -445,9 +500,9 @@ export async function editCopy(
     if (!current) throw notFound("Post");
     const changed = whyNotEditable(current);
     if (changed) throw conflict(changed);
-    const edit = { copy: patch.copy, humanEditCount: { increment: 1 } };
+    const edit = { copy, humanEditCount: { increment: 1 } };
 
-    if ((await shotGaps(tx, post, patch.copy)).length > 0) {
+    if ((await shotGaps(tx, post, copy)).length > 0) {
       const graphId = await plannedGraphOf(tx, postId);
       if (!graphId) {
         throw conflict(
@@ -470,8 +525,8 @@ export async function editCopy(
     }
 
     if (
-      (await frameWordsChanged(tx, { id: postId, copy: current.copy }, patch.copy)) ||
-      (await videoTimingChanged(tx, postId, patch.copy))
+      (await frameWordsChanged(tx, { id: postId, copy: current.copy }, copy)) ||
+      (await videoTimingChanged(tx, postId, copy))
     ) {
       const graphId = await plannedGraphOf(tx, postId);
       if (graphId) {
@@ -490,7 +545,7 @@ export async function editCopy(
       }
       // Outside any plan the frames are cut again by a re-cut job: no round covers the old ones
       // meanwhile, and the re-cut opens the next once the new frames are ready.
-      await refreshVariantText(tx, postId, patch.copy);
+      await refreshVariantText(tx, postId, copy);
       const updated = await tx.post.update({ where: { id: postId }, data: edit });
       await holdApprovalForReCut(tx, deps, postId, "copyEdited", events);
       reCutToken = `edit${updated.humanEditCount}`;
@@ -499,10 +554,12 @@ export async function editCopy(
 
     // No adapt task follows this edit, so the variants take its caption and hashtags now: the
     // round opened below hashes, and the variant tabs show, the text that goes out.
-    await refreshVariantText(tx, postId, patch.copy);
+    await refreshVariantText(tx, postId, copy);
     const cancelled = await cancelOpenRounds(tx, postId, now);
     let updated = await tx.post.update({ where: { id: postId }, data: edit });
-    if (cancelled.length > 0) {
+    // A post standing approved with no round to cancel (brought in by the client import) is
+    // approved as it was imported, not as edited: the edit sends it through the client's chain.
+    if (cancelled.length > 0 || STANDS_APPROVED.has(current.status)) {
       await cancelScheduledForPost(tx, events, postId, "copyEdited");
       updated = await requireTransition(tx, postId, "PENDING_APPROVAL", {
         approvedAt: null,

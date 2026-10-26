@@ -19,6 +19,13 @@ import { variantReAdaptProcessor } from "./processors/variant-readapt";
 import { videoAssembleProcessor } from "./processors/video-assemble";
 import { visualRegenerateProcessor } from "./processors/visual-regenerate";
 import { visualReviewProcessor } from "./processors/visual-review";
+import { uploadTranscribeProcessor } from "./processors/upload-transcribe";
+import { clipsPickProcessor } from "./processors/clips-pick";
+import { clipRenderProcessor } from "./processors/clip-render";
+import { brandKitExtractProcessor } from "./processors/brandkit-extract";
+import { reportBuildProcessor } from "./processors/report-build";
+import { mediaPlanDraftProcessor } from "./processors/mediaplan-draft";
+import { tickReportsProcessor } from "./processors/tick-reports";
 import { JOB, QUEUE_NAMES, type QueueName } from "./queues";
 import type { JobProcessor } from "./types";
 
@@ -45,12 +52,20 @@ export const processors: ProcessorRegistry = {
     [JOB.variantReAdapt]: variantReAdaptProcessor,
     [JOB.publisherSchedule]: publisherScheduleProcessor,
     [JOB.analystClient]: analystClientProcessor,
+    // Phase 2
+    [JOB.clipsPick]: clipsPickProcessor,
+    [JOB.brandKitExtract]: brandKitExtractProcessor,
+    [JOB.reportBuild]: reportBuildProcessor,
+    [JOB.mediaPlanDraft]: mediaPlanDraftProcessor,
   },
   media: {
     [JOB.renderSubmit]: renderSubmitProcessor,
     [JOB.renderPoll]: renderPollProcessor,
     [JOB.adaptRender]: adaptRenderProcessor,
     [JOB.videoAssemble]: videoAssembleProcessor,
+    // Phase 2
+    [JOB.uploadTranscribe]: uploadTranscribeProcessor,
+    [JOB.clipRender]: clipRenderProcessor,
   },
   ops: {
     [JOB.publishRun]: publishRunProcessor,
@@ -62,6 +77,8 @@ export const processors: ProcessorRegistry = {
     [JOB.tickTokens]: tickTokensProcessor,
     [JOB.tickMetrics]: tickMetricsProcessor,
     [JOB.tickAnalyst]: tickAnalystProcessor,
+    // Phase 2
+    [JOB.tickReports]: tickReportsProcessor,
   },
 };
 

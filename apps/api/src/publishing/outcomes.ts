@@ -1,6 +1,6 @@
 import { COPY_BANNED_SCAN_IGNORE } from "@enmo/agents";
 import type { AccountStatus, DbTransaction } from "@enmo/db";
-import { PLATFORM_LABEL, scanForBannedWords, type Platform } from "@enmo/shared";
+import { CopywriterOutput, PLATFORM_LABEL, scanForBannedWords, type Platform } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueuePublishRun } from "../jobs/queues";
 import { afterCommit } from "../orchestrator/after-commit";
@@ -11,7 +11,7 @@ import {
   openApprovalRound,
 } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
-import { bannedWordIssues, plannedGraphOf, routeCopyRevision } from "../orchestrator/feedback";
+import { plannedGraphOf, routeCopyRevision } from "../orchestrator/feedback";
 import { lockPost } from "../orchestrator/locks";
 import { postUpdated, requireTransition } from "../orchestrator/post-status";
 import {
@@ -23,12 +23,15 @@ import {
 } from "../orchestrator/publishing";
 import {
   accountAlert,
+  heldAlert,
   jobAlert,
   loadPublishJob,
   publisherNote,
   variantLabel,
   type PublishJobWithContext,
 } from "./context";
+import { bannedWordsNote } from "./banned-note";
+import { holdForClientIn } from "./client-hold";
 import type { GuardFailure, GuardName } from "./guards";
 
 /*
@@ -271,7 +274,7 @@ export async function retryLater(
 }
 
 const CANCEL_REASON: Readonly<
-  Record<Exclude<GuardName, "token" | "archived">, PublishCancelReason>
+  Record<Exclude<GuardName, "token" | "archived" | "clientApproval">, PublishCancelReason>
 > = {
   approval: "approvalWithdrawn",
   contentHash: "contentChanged",
@@ -317,10 +320,32 @@ async function holdBackArchivedIn(
 }
 
 /**
+ * The client's approval of this version is missing (it asked for changes since the job was
+ * scheduled, or the switch went on afterwards): the job and every other waiting job of the post are
+ * CANCELLED with the reason that lets the client's approval schedule them again, and the post is
+ * held for the client (publishing/client-hold.ts).
+ */
+async function holdBackForClientIn(
+  tx: DbTransaction,
+  deps: Deps,
+  events: EventBatch,
+  ref: AttemptRef,
+): Promise<void> {
+  const [cancelled] = await tx.publishJob.updateManyAndReturn({
+    where: onAttempt(ref),
+    data: { status: "CANCELLED", lastError: PUBLISH_CANCEL_REASONS.clientApproval },
+  });
+  if (!cancelled) return;
+  publishUpdated(events, cancelled, ref.postId);
+  await holdForClientIn(tx, events, ref.postId, deps.clock.now(), "claim");
+}
+
+/**
  * The guard refused the job (inside the publish transaction, rounds and post locked). A token
  * problem fails it like a platform AUTH error: people reconnect and retry. Archived work is simply
- * held back. Anything about the content cancels it with every other waiting job of the post and,
- * while the post is only approved or scheduled, sends it back: banned words to the Copywriter
+ * held back. A missing client approval takes the post off the schedule until the client gives it
+ * (holdBackForClientIn). Anything about the content cancels it with every other waiting job of the
+ * post and, while the post is only approved or scheduled, sends it back: banned words to the Copywriter
  * (the gate before an approval round, as QA's is: reviewers never get copy that can't go out),
  * anything else to its approval, reopened on what the post holds now. A post already partly out,
  * or banned copy outside any plan, stays where it is, flagged. A retry resuming what an earlier
@@ -357,6 +382,10 @@ export async function refuseIn(
     );
     return NOTHING_TO_ADVANCE;
   }
+  if (failure.guard === "clientApproval") {
+    await holdBackForClientIn(tx, deps, events, ref);
+    return NOTHING_TO_ADVANCE;
+  }
   const reason = CANCEL_REASON[failure.guard];
   const [cancelled] = await tx.publishJob.updateManyAndReturn({
     where: onAttempt(ref),
@@ -379,11 +408,19 @@ export async function refuseIn(
       ignoreKeys: COPY_BANNED_SCAN_IGNORE,
       limit: 20,
     });
+    // The note is written for whoever reads it in the thread (and the Copywriter): the words and
+    // where they are used, not JSON paths. The hits came from the stored copy, whose platform
+    // captions are in the post's platform order.
+    const parsed = CopywriterOutput.safeParse(post.copy);
+    const platforms = parsed.success
+      ? parsed.data.platformCaptions.map((entry) => entry.platform)
+      : [];
+    const note = bannedWordsNote(hits, platforms);
     const revision = await routeCopyRevision(tx, {
       postId: ref.postId,
       graphId,
-      issues: bannedWordIssues(hits),
-      summary: `${clause(failure.message)}. Rewrite the copy without them.`,
+      issues: [],
+      summary: note || `${clause(failure.message)}. Rewrite the copy without them.`,
       enabledActions: deps.config.PIPELINE_ACTIONS,
       now: deps.clock.now(),
       events,
@@ -419,7 +456,12 @@ export async function refuseIn(
 
   const label = labelOf(job);
   const why = clause(failure.message);
-  jobAlert(events, "failed", cancelled, post, `Held back ${label}: ${why}.`);
+  // A hold, not a failure: the post's "held" alert, which the open alerts list carries too.
+  heldAlert(
+    events,
+    { postId: post.id, clientId: post.clientId, campaignId: post.campaignId },
+    `Held back ${label}: ${why}.`,
+  );
   await publisherNote(tx, events, post.campaign.thread?.id, `I held back ${label}: ${why}.${next}`);
   return { revisedGraph };
 }

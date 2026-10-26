@@ -52,6 +52,7 @@ const BATCH_DONE: Readonly<Record<AgentName, string>> = {
   MANAGER: "QA complete",
   ANALYST: "analysis complete",
   PUBLISHER: "slots scheduled",
+  MEDIA_BUYER: "media plan drafted",
 };
 
 /** Nothing of the agent's share is left that can run without a human. */

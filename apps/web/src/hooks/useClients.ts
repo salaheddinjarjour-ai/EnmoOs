@@ -4,6 +4,7 @@ import {
   type CreateClientInput,
   type UpdateApprovalChainRequest,
   type UpdateClientInput,
+  UpdateClientResponse,
 } from "@enmo/shared";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, apiPath } from "@/lib/api";
@@ -42,10 +43,15 @@ export function useClient(clientId: string) {
   });
 }
 
-/** Store the fresh client and refresh every list it appears in. */
-function storeClient(queryClient: QueryClient, client: ClientDto): Promise<void> {
+/**
+ * Store the fresh client and refresh every list it appears in, in the background. Not awaited: the
+ * client list is mounted on every page (the navigation reads it, lib/current-client.ts), so waiting
+ * for its refetch let the saved client re-render first, and a settings form keyed on the saved
+ * values remounted before its own "saved" toast could run (e2e phase1, "Brand voice saved").
+ */
+function storeClient(queryClient: QueryClient, client: ClientDto): void {
   queryClient.setQueryData(queryKeys.clients.detail(client.id), client);
-  return queryClient.invalidateQueries({ queryKey: queryKeys.clients.lists() });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.clients.lists() });
 }
 
 export function useCreateClient() {
@@ -61,7 +67,7 @@ export function useUpdateClient(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: UpdateClientInput) =>
-      api(apiPath("clients", clientId), { method: "PATCH", body, schema: ClientDto }),
+      api(apiPath("clients", clientId), { method: "PATCH", body, schema: UpdateClientResponse }),
     onSuccess: (client) => storeClient(queryClient, client),
   });
 }

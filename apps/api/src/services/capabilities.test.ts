@@ -24,3 +24,34 @@ describe("describeCapabilities videoAssembly", () => {
     expect(JSON.stringify(capabilities)).not.toContain("rm-key");
   });
 });
+
+describe("describeCapabilities footagePrivate", () => {
+  const R2 = {
+    STORAGE_DRIVER: "r2",
+    R2_ACCOUNT_ID: "account",
+    R2_ACCESS_KEY_ID: "access",
+    R2_SECRET_ACCESS_KEY: "secret",
+    R2_BUCKET: "enmo-assets",
+  } as const;
+  const storage = (env: EnvSource) =>
+    describeCapabilities(loadConfig({ NODE_ENV: "test", ...env })).storage;
+
+  it("is true with the local driver, which keeps footage in a private directory", () => {
+    expect(storage({})).toEqual({ driver: "local", footagePrivate: true });
+  });
+
+  it("is false on R2 until R2_PRIVATE_BUCKET is set", () => {
+    expect(storage(R2)).toEqual({ driver: "r2", footagePrivate: false });
+    expect(storage({ ...R2, R2_PRIVATE_BUCKET: "enmo-private" })).toEqual({
+      driver: "r2",
+      footagePrivate: true,
+    });
+  });
+
+  it("never reports the bucket's name", () => {
+    const capabilities = describeCapabilities(
+      loadConfig({ NODE_ENV: "test", ...R2, R2_PRIVATE_BUCKET: "enmo-private-4f9a" }),
+    );
+    expect(JSON.stringify(capabilities)).not.toContain("enmo-private-4f9a");
+  });
+});

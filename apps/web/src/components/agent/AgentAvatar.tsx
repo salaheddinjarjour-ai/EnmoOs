@@ -14,6 +14,7 @@ export const AGENT_MONOGRAM: Readonly<Record<AgentName, string>> = {
   ADAPTER: "AD",
   ANALYST: "AN",
   PUBLISHER: "PB",
+  MEDIA_BUYER: "MB",
 };
 
 const SIZES = {

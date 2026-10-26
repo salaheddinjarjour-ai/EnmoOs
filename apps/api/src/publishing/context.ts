@@ -190,6 +190,26 @@ export function jobAlert(
   });
 }
 
+/**
+ * A post taken off the schedule (the publish guard's content refusals, the client's answer): a
+ * "held" alert about the post, the entity the open alerts list carries it under (held:<postId>),
+ * so the live row is the list's row once the list refetches rather than a "Failed" one beside it.
+ */
+export function heldAlert(
+  events: EventBatch,
+  post: { postId: string; clientId: string; campaignId: string },
+  message: string,
+): void {
+  events.alert({
+    kind: "held",
+    entityType: "Post",
+    entityId: post.postId,
+    message,
+    clientId: post.clientId,
+    campaignId: post.campaignId,
+  });
+}
+
 export function accountAlert(
   events: EventBatch,
   account: { id: string; clientId: string },

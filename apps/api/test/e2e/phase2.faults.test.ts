@@ -1,5 +1,6 @@
 import {
   correctionMessage,
+  LlmRequestRejected,
   MockLlm,
   type LlmClient,
   type LlmMessage,
@@ -29,6 +30,8 @@ import {
   INTAKE_UNAVAILABLE_REPLY,
   PLAN_UNAVAILABLE_REPLY,
 } from "../../src/orchestrator/agent-failure";
+import { INTAKE_REJECTED_REPLY } from "../../src/orchestrator/intake";
+import { PLAN_REJECTED_REPLY } from "../../src/orchestrator/plan";
 import { STALL_REQUEUE_NOTE } from "../../src/orchestrator/sweeper";
 import { toServiceUser } from "../../src/services/actor";
 import { resolveTask } from "../../src/services/agent-tasks";
@@ -148,6 +151,18 @@ class DownLlm implements LlmClient {
   complete(): Promise<LlmResponse> {
     this.calls += 1;
     return Promise.reject(new Error("529 overloaded_error: Overloaded"));
+  }
+}
+
+/** The provider refuses the request itself (a 400), as it refused every live intake. */
+const SCHEMA_REFUSAL =
+  '400 {"type":"error","error":{"type":"invalid_request_error","message":"Schemas contains too many parameters with union types (19 parameters with type arrays or anyOf)."}}';
+
+class RejectingLlm implements LlmClient {
+  readonly provider = "mock" as const;
+  readonly model = "mock-rejecting";
+  complete(): Promise<LlmResponse> {
+    return Promise.reject(new LlmRequestRejected({ status: 400, message: SCHEMA_REFUSAL }));
   }
 }
 
@@ -567,6 +582,7 @@ describe("phase2 faults", () => {
         ["tick.metrics", HOUR_MS],
         ["tick.prune", DAY_MS],
         ["tick.publish", MINUTE_MS],
+        ["tick.reports", "0 5 * * *"],
         ["tick.sweeper", 5 * MINUTE_MS],
         ["tick.tokens", HOUR_MS],
       ]);
@@ -716,6 +732,50 @@ describe("manager jobs that fail every attempt", () => {
         where: { campaignId: seeded.campaignId, version: 1, status: "PROPOSED" },
       }),
     ).toBeTruthy();
+  });
+});
+
+describe("manager jobs the provider refuses", () => {
+  it("intake: the Manager owns the failure instead of asking for the brief again", async () => {
+    const h = (harness = await startHarness({ llm: new RejectingLlm(), workers: false }));
+    const admin = await createUser({ role: "ADMIN" });
+    const client = await createClient({ name: "Qahwa Co", enabledPlatforms: ["INSTAGRAM"] });
+    const campaign = await createCampaignFromMessage(h.deps, toServiceUser(admin, null), {
+      clientId: client.id,
+      message: FULL_BRIEF,
+    });
+    const [message] = await listMessages(h.deps, campaign.threadId);
+    const job: ManagerIntakeJob = { campaignId: campaign.id, messageId: message?.id ?? "" };
+
+    // A refused request can't succeed on a retry: the job ends, and the thread says why.
+    await managerIntakeProcessor(attempt(JOB.managerIntake, job, 0), h.deps);
+    expect(
+      (await managerMessages(campaign.threadId)).map((reply) => [reply.kind, reply.content]),
+    ).toEqual([["TEXT", INTAKE_REJECTED_REPLY]]);
+    expect(INTAKE_REJECTED_REPLY).not.toMatch(/Tell me the client/);
+    const [alert] = await alerts("escalated");
+    expect(alert).toMatchObject({ entityType: "Campaign", entityId: campaign.id });
+    expect(alert?.message).toContain("too many parameters with union types");
+  });
+
+  it("plan: the Manager owns the failure instead of asking to change the brief", async () => {
+    const h = (harness = await startHarness({ llm: new RejectingLlm(), workers: false }));
+    const seeded = await seedProposedPlan(h, { postCount: 1 });
+    await testDb().taskGraph.deleteMany({ where: { campaignId: seeded.campaignId } });
+    const job: ManagerPlanJob = {
+      campaignId: seeded.campaignId,
+      version: 1,
+      changeRequest: null,
+      previousGraphId: null,
+    };
+
+    await managerPlanProcessor(attempt(JOB.managerPlan, job, 0), h.deps);
+    expect(
+      (await managerMessages(seeded.threadId)).map((reply) => [reply.kind, reply.content]),
+    ).toEqual([["TEXT", PLAN_REJECTED_REPLY]]);
+    expect(PLAN_REJECTED_REPLY).not.toMatch(/what to adjust/);
+    const [alert] = await alerts("escalated");
+    expect(alert?.message).toContain("too many parameters with union types");
   });
 });
 

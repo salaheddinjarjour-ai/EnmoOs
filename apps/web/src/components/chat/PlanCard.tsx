@@ -16,11 +16,13 @@ import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
 import { useApprovePlan, useRequestPlanChanges, useTaskGraph } from "@/hooks/useTaskGraph";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { deliverables, expectedOutput, PLAN_STATUS_BADGE, postingTimeline } from "./plan-model";
 
 /*
  * The plan, for a human to approve BEFORE any generation spend (DESIGN "Plan approval"): the
- * plain-language summary, every planned post, and the code-computed estimate against what is left
- * of today's token budget. Approving (MANAGER+) creates the posts and starts the Arsenal; anyone
+ * plain-language summary, the checklist (deliverables per platform, the expected output, the
+ * posting timeline and the approval it waits on; UI revision R13), every planned post, and the
+ * code-computed estimate against what is left of today's token budget. Approving (MANAGER+) creates the posts and starts the Arsenal; anyone
  * who can brief may ask for a new version, with their words passed to the Manager verbatim.
  */
 
@@ -67,17 +69,6 @@ export function PlanCard({ graphId, version }: { graphId: string; version: numbe
   return <PlanBody graph={graph.data} />;
 }
 
-const STATUS_BADGE: Record<
-  TaskGraphDto["status"],
-  { label: string; tone: "muted" | "neutral" | "positive" | "warning" }
-> = {
-  PROPOSED: { label: "Awaiting approval", tone: "neutral" },
-  APPROVED: { label: "Approved", tone: "positive" },
-  COMPLETED: { label: "Completed", tone: "positive" },
-  SUPERSEDED: { label: "Superseded", tone: "muted" },
-  REJECTED: { label: "Rejected", tone: "muted" },
-};
-
 function PlanBody({ graph }: { graph: TaskGraphDto }) {
   // Owned here, not by PlanActions: approving unmounts the actions, and the mutation must still
   // hear back (its toast) after they are gone.
@@ -85,7 +76,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
   const requestChanges = useRequestPlanChanges();
   const proposed = graph.status === "PROPOSED";
   const inactive = graph.status === "SUPERSEDED" || graph.status === "REJECTED";
-  const badge = STATUS_BADGE[graph.status];
+  const badge = PLAN_STATUS_BADGE[graph.status];
 
   return (
     <section
@@ -114,6 +105,8 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       <p className="text-[15px] leading-relaxed whitespace-pre-line text-paper/90">
         {graph.summary}
       </p>
+
+      <PlanChecklist graph={graph} />
 
       <div className="flex flex-col gap-2">
         <h4 className="text-xs text-steel font-medium">
@@ -158,6 +151,100 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         </p>
       ) : null}
     </section>
+  );
+}
+
+function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
+  const delivered = deliverables(graph.posts);
+  const timeline = postingTimeline(graph.posts);
+  const proposed = graph.status === "PROPOSED";
+  const approved = graph.status === "APPROVED" || graph.status === "COMPLETED";
+
+  return (
+    <ol
+      aria-label="Plan checklist"
+      className="flex flex-col gap-3.5 rounded-lg border border-line bg-void/40 px-4 py-3.5"
+    >
+      <CheckItem state="done" title="Deliverables">
+        <ul className="flex flex-col gap-0.5">
+          {delivered.map((item) => (
+            <li key={item.platform}>
+              <span className="text-paper/90">{item.label}</span>: {item.items}
+            </li>
+          ))}
+        </ul>
+      </CheckItem>
+      <CheckItem state="done" title="Expected output">
+        {expectedOutput(graph.posts)}
+      </CheckItem>
+      <CheckItem state="done" title="Posting timeline">
+        {timeline.range ? <p className="tabular-nums">{timeline.range}</p> : null}
+        <ul className="mt-1 flex flex-wrap gap-1.5">
+          {timeline.weeks.map((week) => (
+            <li
+              key={week.monday}
+              className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-xs tabular-nums"
+            >
+              {week.label} · {week.count} {week.count === 1 ? "post" : "posts"}
+            </li>
+          ))}
+        </ul>
+      </CheckItem>
+      <CheckItem
+        state={approved ? "done" : proposed ? "waiting" : "inactive"}
+        title={approved ? "Approved" : proposed ? "Waiting for your approval" : "Not approved"}
+      >
+        {approved
+          ? "Production started when this plan was approved."
+          : proposed
+            ? "Nothing is made until a Manager approves. Approve below, or ask for changes."
+            : graph.status === "REJECTED"
+              ? "This plan was set aside without being approved."
+              : "A newer version replaced this one."}
+      </CheckItem>
+    </ol>
+  );
+}
+
+function CheckItem({
+  state,
+  title,
+  children,
+}: {
+  state: "done" | "waiting" | "inactive";
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[1.25rem_1fr] gap-x-3">
+      <span
+        aria-hidden
+        className={cx(
+          "mt-0.5 flex size-5 items-center justify-center rounded-full border",
+          state === "done" && "border-enmo/50 bg-enmo/15 text-enmo",
+          state === "waiting" && "border-amber-400/60 text-amber-400",
+          state === "inactive" && "border-line text-steel",
+        )}
+      >
+        {state === "done" ? (
+          <svg
+            viewBox="0 0 16 16"
+            className="size-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path d="m3.5 8.5 3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : state === "waiting" ? (
+          <span className="size-1.5 rounded-full bg-current" />
+        ) : null}
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="text-[13px] font-medium text-paper">{title}</span>
+        <span className="text-sm leading-relaxed text-steel">{children}</span>
+      </span>
+    </li>
   );
 }
 

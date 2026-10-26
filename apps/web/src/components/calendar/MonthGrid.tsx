@@ -17,6 +17,8 @@ import { PLATFORM_LABEL, type CalendarItemDto, type CalendarJobItem } from "@enm
 import { useState } from "react";
 import { cx } from "@/components/ui/cx";
 import {
+  clientChips,
+  clientTone,
   formatDayLabel,
   formatShortDay,
   isReschedulable,
@@ -33,6 +35,9 @@ import { CalendarEvent, EventChip } from "./CalendarEvent";
  * another day, today or later; the drop asks for that day and the optimizer picks the hour. The
  * table keeps the days navigable for screen readers; moving by keyboard goes through the item's
  * "Move to date".
+ *
+ * "By client" (UI revision R20) folds each day to one chip per client with its count; a chip opens
+ * that client's day, where each post opens as before (and moves with "Move to date").
  */
 
 /** Items a cell shows before "+N more". */
@@ -74,7 +79,12 @@ export interface MonthGridProps {
   canReschedule: boolean;
   onMove: (item: CalendarJobItem, date: string) => void;
   onOpen: (item: CalendarItemDto) => void;
-  onShowDay: (date: string) => void;
+  /** Opens a day's list: every item, or one client's when `clientId` is given. */
+  onShowDay: (date: string, clientId?: string) => void;
+  /** One chip per client per day instead of one per post. */
+  byClient?: boolean;
+  /** Name the client on each chip (off when the month is one client's). */
+  showClient?: boolean;
 }
 
 export function MonthGrid({
@@ -86,6 +96,8 @@ export function MonthGrid({
   onMove,
   onOpen,
   onShowDay,
+  byClient = false,
+  showClient = true,
 }: MonthGridProps) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [dragging, setDragging] = useState<CalendarEntry | null>(null);
@@ -116,7 +128,7 @@ export function MonthGrid({
       }}
     >
       <div className="-mx-2 overflow-x-auto px-2 pb-2">
-        <table className="w-full min-w-[56rem] table-fixed border-separate border-spacing-1.5">
+        <table className="w-full min-w-[44rem] table-fixed border-separate border-spacing-1">
           <caption className="sr-only">
             Publish jobs and planned posts by day, in each client&apos;s own time zone
           </caption>
@@ -148,6 +160,8 @@ export function MonthGrid({
                     dragging={dragging !== null}
                     onOpen={onOpen}
                     onShowDay={onShowDay}
+                    byClient={byClient}
+                    showClient={showClient}
                   />
                 ))}
               </tr>
@@ -172,6 +186,8 @@ function DayCell({
   dragging,
   onOpen,
   onShowDay,
+  byClient,
+  showClient,
 }: {
   day: string;
   inMonth: boolean;
@@ -181,14 +197,18 @@ function DayCell({
   canReschedule: boolean;
   dragging: boolean;
   onOpen: (item: CalendarItemDto) => void;
-  onShowDay: (date: string) => void;
+  onShowDay: (date: string, clientId?: string) => void;
+  byClient: boolean;
+  showClient: boolean;
 }) {
   const isToday = day === today;
   // A slot has to be at least half an hour out, so the past takes no drops.
   const acceptsDrops = canReschedule && day >= today;
   const { setNodeRef, isOver } = useDroppable({ id: day, disabled: !acceptsDrops });
-  const shown = entries.slice(0, VISIBLE_PER_DAY);
-  const hidden = entries.length - shown.length;
+  const chips = byClient ? clientChips(entries) : [];
+  const shown = byClient ? [] : entries.slice(0, VISIBLE_PER_DAY);
+  const shownChips = chips.slice(0, VISIBLE_PER_DAY);
+  const hidden = byClient ? chips.length - shownChips.length : entries.length - shown.length;
   const label = formatDayLabel(day);
 
   return (
@@ -196,20 +216,25 @@ function DayCell({
       ref={setNodeRef}
       aria-current={isToday ? "date" : undefined}
       className={cx(
-        "h-36 rounded-lg border align-top transition-colors duration-200 ease-enmo",
-        inMonth ? "border-line bg-panel/60" : "border-transparent bg-panel/20",
-        isToday && "border-paper/30",
+        // The month fits the window on a desktop: six weeks share what is left under the header.
+        "h-[max(5.75rem,calc((100dvh-19rem)/6))] rounded-xl border align-top transition-colors duration-200 ease-enmo",
+        inMonth ? "border-line bg-panel" : "border-transparent bg-panel/30",
+        isToday && "border-enmo/60",
         isOver && "border-paper/40 bg-paper/[0.05]",
         dragging && !acceptsDrops && "opacity-40",
       )}
     >
-      <div className="flex h-full flex-col gap-1.5 p-1.5">
+      <div className="flex h-full flex-col gap-1 overflow-hidden p-1">
         <div className="flex items-center justify-between gap-1 px-0.5">
           <span
             aria-hidden
             className={cx(
               "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 tabular-nums text-xs ",
-              isToday ? "bg-paper font-medium text-void" : inMonth ? "text-paper/80" : "text-steel",
+              isToday
+                ? "bg-enmo font-semibold text-on-enmo"
+                : inMonth
+                  ? "text-paper/80"
+                  : "text-steel",
             )}
           >
             {Number(day.slice(8))}
@@ -219,12 +244,49 @@ function DayCell({
             {isToday ? ", today" : ""}
           </span>
           {isToday ? (
-            <span aria-hidden className="text-xs text-paper/70 font-medium">
+            <span aria-hidden className="text-xs font-medium text-enmo">
               Today
             </span>
           ) : null}
+          {hidden > 0 ? (
+            <button
+              type="button"
+              onClick={() => onShowDay(day)}
+              aria-label={
+                byClient
+                  ? `Show all ${entries.length} posts on ${formatShortDay(day)}`
+                  : `Show all ${entries.length} on ${formatShortDay(day)}`
+              }
+              className="ml-auto rounded px-1 text-xs tabular-nums text-steel transition-colors duration-200 hover:text-paper"
+            >
+              +{hidden} more{byClient ? (hidden === 1 ? " client" : " clients") : ""}
+            </button>
+          ) : null}
         </div>
-        <ul aria-label={label} className="flex min-h-0 flex-1 flex-col gap-1">
+        <ul aria-label={label} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden">
+          {shownChips.map((chip) => (
+            <li key={chip.clientId} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => onShowDay(day, chip.clientId)}
+                aria-label={`${chip.clientName}: ${chip.count} on ${formatShortDay(day)}${chip.plannedOnly ? ", planned" : ""}`}
+                className={cx(
+                  "flex w-full items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-left text-[11px] transition-colors duration-200 hover:border-paper/30",
+                  chip.plannedOnly
+                    ? "border-dashed border-paper/25 text-steel"
+                    : "border-line bg-void/40 text-paper",
+                  chip.moving && "opacity-60",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cx("size-2 flex-none rounded-full", clientTone(chip.clientId))}
+                />
+                <span className="min-w-0 flex-1 truncate">{chip.clientName}</span>
+                <span className="tabular-nums text-steel">{chip.count}</span>
+              </button>
+            </li>
+          ))}
           {shown.map((entry) => (
             <li key={entry.item.id} className="min-w-0">
               <CalendarEvent
@@ -232,20 +294,11 @@ function DayCell({
                 viewerZone={viewerZone}
                 draggable={canReschedule && isReschedulable(entry.item) && !entry.moving}
                 onOpen={() => onOpen(entry.item)}
+                showClient={showClient}
               />
             </li>
           ))}
         </ul>
-        {hidden > 0 ? (
-          <button
-            type="button"
-            onClick={() => onShowDay(day)}
-            aria-label={`Show all ${entries.length} on ${formatShortDay(day)}`}
-            className="self-start rounded px-1 tabular-nums text-xs text-steel transition-colors duration-200 hover:text-paper"
-          >
-            +{hidden} more
-          </button>
-        ) : null}
       </div>
     </td>
   );

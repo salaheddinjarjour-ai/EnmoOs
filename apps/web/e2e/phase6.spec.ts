@@ -411,6 +411,7 @@ test("week 3: the learning stays applied once, and the score line stays up", asy
     await expect(hours).toContainText("Reel");
 
     // The board: every post of the three weeks is scored.
+    await panel.getByRole("button", { name: "Show board" }).click();
     const scored = panel.getByRole("region", { name: "Scored column" });
     await expect(scored.getByRole("article")).toHaveCount(3 * POSTS_PER_WEEK);
   } finally {

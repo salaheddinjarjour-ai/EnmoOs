@@ -140,6 +140,11 @@ export const AssetListQuery = z.object({
   kind: AssetKind.optional(),
   role: AssetRole.optional(),
   allVersions: z.stringbool().default(false),
+  /**
+   * Only takes still queued or rendering (ENMO Lab's progress, Command Center's "renders in
+   * progress"), from every version: a regenerate renders beside the current take.
+   */
+  inFlight: z.stringbool().default(false),
   cursor: Id.optional(),
   limit: z.coerce.number().int().min(1).max(ASSET_PAGE_MAX).default(ASSET_PAGE_DEFAULT),
 });

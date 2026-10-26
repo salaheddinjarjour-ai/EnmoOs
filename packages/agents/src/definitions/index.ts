@@ -3,16 +3,24 @@ import type {
   AdapterOutput,
   AnalystInput,
   AnalystOutput,
+  ClipsPickInput,
+  ClipsPickOutput,
   CopywriterInput,
   CopywriterOutput,
   ManagerIntakeInput,
   ManagerIntakeOutput,
   ManagerPlanInput,
   ManagerPlanOutput,
+  ManagerProfileInput,
+  ManagerProfileOutput,
   ManagerQaInput,
   ManagerQaOutput,
+  MediaPlanInput,
+  MediaPlanOutput,
   PublisherInput,
   PublisherOutput,
+  ReportInput,
+  ReportOutput,
   StrategistInput,
   StrategistOutput,
   VisualDirectInput,
@@ -23,22 +31,29 @@ import type {
 import type { AgentDefinition } from "../definition";
 import { adapterAdapt } from "./adapter";
 import { analystWeekly } from "./analyst";
+import { visualDirectorClips } from "./clips";
+import { analystReport } from "./analyst-report";
 import { copywriterWrite } from "./copywriter";
-import { managerIntake, managerPlan, managerQa } from "./manager";
+import { mediaBuyerPlan } from "./media-buyer";
+import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
 export { analystWeekly } from "./analyst";
+export { visualDirectorClips } from "./clips";
+export { analystReport } from "./analyst-report";
 export { copywriterWrite } from "./copywriter";
 export {
   DEFAULT_MAX_TOKENS,
   PLAN_MAX_TOKENS,
   managerIntake,
   managerPlan,
+  managerProfile,
   managerQa,
 } from "./manager";
+export { mediaBuyerPlan } from "./media-buyer";
 export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
@@ -48,6 +63,7 @@ export interface AgentDefinitions {
   "MANAGER.intake": AgentDefinition<ManagerIntakeInput, ManagerIntakeOutput>;
   "MANAGER.plan": AgentDefinition<ManagerPlanInput, ManagerPlanOutput>;
   "MANAGER.qa": AgentDefinition<ManagerQaInput, ManagerQaOutput>;
+  "MANAGER.profile": AgentDefinition<ManagerProfileInput, ManagerProfileOutput>;
   "COPYWRITER.write": AgentDefinition<CopywriterInput, CopywriterOutput>;
   "VISUAL_DIRECTOR.direct": AgentDefinition<VisualDirectInput, VisualDirectOutput>;
   "VISUAL_DIRECTOR.review": AgentDefinition<VisualReviewInput, VisualReviewOutput>;
@@ -55,6 +71,9 @@ export interface AgentDefinitions {
   "PUBLISHER.schedule": AgentDefinition<PublisherInput, PublisherOutput>;
   "STRATEGIST.plan": AgentDefinition<StrategistInput, StrategistOutput>;
   "ANALYST.weekly": AgentDefinition<AnalystInput, AnalystOutput>;
+  "VISUAL_DIRECTOR.clips": AgentDefinition<ClipsPickInput, ClipsPickOutput>;
+  "ANALYST.report": AgentDefinition<ReportInput, ReportOutput>;
+  "MEDIA_BUYER.plan": AgentDefinition<MediaPlanInput, MediaPlanOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -65,6 +84,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "MANAGER.intake": managerIntake,
   "MANAGER.plan": managerPlan,
   "MANAGER.qa": managerQa,
+  "MANAGER.profile": managerProfile,
   "COPYWRITER.write": copywriterWrite,
   "VISUAL_DIRECTOR.direct": visualDirectorDirect,
   "VISUAL_DIRECTOR.review": visualDirectorReview,
@@ -72,6 +92,9 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "PUBLISHER.schedule": publisherSchedule,
   "STRATEGIST.plan": strategistPlan,
   "ANALYST.weekly": analystWeekly,
+  "VISUAL_DIRECTOR.clips": visualDirectorClips,
+  "ANALYST.report": analystReport,
+  "MEDIA_BUYER.plan": mediaBuyerPlan,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */

@@ -109,7 +109,7 @@ describe("GET /v1/capabilities", () => {
       videoAssembly: "noop",
       publish: { mode: "dry-run" },
       tiktok: { configured: false, audited: false },
-      storage: { driver: "local" },
+      storage: { driver: "local", footagePrivate: true },
       pipelineActions: ["strategy", "write", "direct", "adapt", "qa"],
       integrations: { anthropic: false, meta: false, tiktok: false, higgsfield: false, r2: false },
       dailyTokenCap: 2_000_000,

@@ -10,7 +10,7 @@ import {
   VariantFormat,
 } from "../enums";
 import { IsoDate } from "../dto/common";
-import { BrandContext, Brief, BriefDraft, NodeId, PostContext, PostRef } from "./common";
+import { BrandContext, Brief, BriefDraftOutput, NodeId, PostContext, PostRef } from "./common";
 import { CopywriterOutput } from "./copywriter";
 
 /** At most one automatic QA revision per post; after that it goes to humans with qaNotes. */
@@ -68,7 +68,7 @@ export const IntakeClarify = z.object({
   /** ONE consolidated question covering every gap. */
   question: z.string().min(1),
   missing: z.array(BriefGap).min(1),
-  draft: BriefDraft,
+  draft: BriefDraftOutput,
 });
 export type IntakeClarify = z.infer<typeof IntakeClarify>;
 

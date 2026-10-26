@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
+import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { frameSizeOf, isVideoTake } from "@/components/vault/media";
@@ -185,6 +186,7 @@ function DrawerBody({
               <PostPreview post={post} palette={client.data?.visualStyle.palette} />
               <div className="flex min-w-0 flex-1 flex-col gap-4">
                 <ApprovalLine post={post} />
+                <ClientAnswerLine review={post.clientReview} />
                 {post.needsAttention && post.attentionReason ? (
                   <p className="rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2 text-sm text-amber-100">
                     {post.attentionReason}
@@ -251,7 +253,7 @@ function shotPlace(take: AssetThumbDto): string {
   return take.shotId ?? "Shot";
 }
 
-/** The current take of each shot, in the order the post reads; each opens in the Vault. */
+/** The current take of each shot, in the order the post reads; each opens in ENMO Lab. */
 function ShotsStrip({ post }: { post: PostDto }) {
   const ratio = aspectRatioFor(post.type);
   const shots = post.currentAssets;
@@ -264,7 +266,7 @@ function ShotsStrip({ post }: { post: PostDto }) {
             <li key={take.id} className="shrink-0">
               <Link
                 href={vaultTakeHref(take.id)}
-                aria-label={`Open ${name} in the Vault`}
+                aria-label={`Open ${name} in ENMO Lab`}
                 className="flex w-24 flex-col gap-1.5 rounded-lg border border-line p-1.5 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/25"
               >
                 <TakeFrame

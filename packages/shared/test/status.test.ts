@@ -37,7 +37,8 @@ describe("post status → board placement", () => {
       ["ADAPTING", "VISUAL", "PLANNING"],
       ["QA", "VISUAL", "PLANNING"],
       ["PENDING_APPROVAL", "APPROVAL", "PENDING_APPROVAL"],
-      ["APPROVED", "SCHEDULED", "SCHEDULED"],
+      // Approved, with nothing scheduled yet: its own word, not "Scheduled".
+      ["APPROVED", "SCHEDULED", "APPROVED"],
       ["SCHEDULED", "SCHEDULED", "SCHEDULED"],
       ["PUBLISHING", "SCHEDULED", "SCHEDULED"],
       ["LIVE", "LIVE", "LIVE"],

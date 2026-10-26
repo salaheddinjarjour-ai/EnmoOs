@@ -23,15 +23,16 @@ import { previewText } from "./format";
 
 export type PreviewSize = "full" | "compact" | "thumb";
 
+// The full frame narrows on a phone, where it shares the card's row with the copy.
 const FRAME: Record<PreviewSize, string> = {
-  full: "w-40 rounded-lg p-3.5",
+  full: "w-32 rounded-lg p-3.5 sm:w-40",
   compact: "w-9 rounded p-1",
   thumb: "w-24 rounded-md p-2",
 };
 
 /** The same frames without the text layout's padding: a visual runs to the edge. */
 const MEDIA_FRAME: Record<PreviewSize, string> = {
-  full: "w-40 rounded-lg",
+  full: "w-32 rounded-lg sm:w-40",
   compact: "w-9 rounded",
   thumb: "w-24 rounded-md",
 };

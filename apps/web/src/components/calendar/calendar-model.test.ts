@@ -9,6 +9,8 @@ import {
   addDays,
   calendarQuery,
   calendarSearch,
+  clientChips,
+  clientTone,
   eventLabel,
   eventStatus,
   eventTime,
@@ -244,18 +246,18 @@ describe("items", () => {
     expect(liveUrlOf(ghost())).toBeNull();
   });
 
-  it("shows a published job as LIVE and a ghost as planned", () => {
-    expect(eventStatus(job({ status: "PUBLISHED" }))).toEqual({ label: "LIVE", tone: "live" });
-    expect(eventStatus(job({ status: "FAILED" }))).toEqual({ label: "FAILED", tone: "failed" });
-    expect(eventStatus(ghost())).toEqual({ label: "PLANNED", tone: "planned" });
+  it("shows a published job as Live and a ghost as Planned, in the pills' sentence case", () => {
+    expect(eventStatus(job({ status: "PUBLISHED" }))).toEqual({ label: "Live", tone: "live" });
+    expect(eventStatus(job({ status: "FAILED" }))).toEqual({ label: "Failed", tone: "failed" });
+    expect(eventStatus(ghost())).toEqual({ label: "Planned", tone: "planned" });
   });
 
   it("names a chip by client, platform, time, state and title", () => {
     expect(eventLabel(job(), "19:00")).toBe(
-      "Qahwa Co · Instagram · 19:00 · SCHEDULED · Iced cardamom, in two seconds",
+      "Qahwa Co · Instagram · 19:00 · Scheduled · Iced cardamom, in two seconds",
     );
     expect(eventLabel(job(), null)).toBe(
-      "Qahwa Co · Instagram · moving · SCHEDULED · Iced cardamom, in two seconds",
+      "Qahwa Co · Instagram · moving · Scheduled · Iced cardamom, in two seconds",
     );
     expect(eventLabel(ghost(), null)).toBe("Qahwa Co · Facebook · planned · p2");
   });
@@ -289,6 +291,31 @@ describe("placing items", () => {
   it("never moves a ghost", () => {
     const byDay = placeItems([ghost()], [{ jobId: "ghost:post-2:FACEBOOK", date: "2026-10-09" }]);
     expect(byDay.get("2026-10-01")).toHaveLength(1);
+  });
+});
+
+describe("by client", () => {
+  it("folds a day into one chip per client, in the order they first appear", () => {
+    const byDay = placeItems(
+      [
+        job(),
+        job({ id: "job-2", clientId: "client-2", clientName: "Atlas Gym" }),
+        ghost(),
+        ghost({ id: "ghost:post-9:INSTAGRAM", clientId: "client-3", clientName: "Cedar" }),
+      ],
+      [{ jobId: "job-2", date: "2026-10-01" }],
+    );
+    expect(clientChips(byDay.get("2026-10-01") ?? [])).toEqual([
+      { clientId: "client-1", clientName: "Qahwa Co", count: 2, plannedOnly: false, moving: false },
+      { clientId: "client-3", clientName: "Cedar", count: 1, plannedOnly: true, moving: false },
+      { clientId: "client-2", clientName: "Atlas Gym", count: 1, plannedOnly: false, moving: true },
+    ]);
+    expect(clientChips([])).toEqual([]);
+  });
+
+  it("gives each client a stable tone", () => {
+    expect(clientTone("client-1")).toBe(clientTone("client-1"));
+    expect(clientTone("client-1")).toMatch(/^bg-/);
   });
 });
 

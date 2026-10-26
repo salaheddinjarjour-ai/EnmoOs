@@ -28,6 +28,27 @@ export const AUDIT_ACTIONS = {
   publishReschedule: "publish.reschedule",
   publishCancel: "publish.cancel",
   publishRetry: "publish.retry",
+  // Phase 2
+  shareLinkCreate: "share_link.create",
+  shareLinkRevoke: "share_link.revoke",
+  clientReview: "client_review.submit",
+  clientReviewHandle: "client_review.handle",
+  reportSend: "report.send",
+  contractSend: "contract.send",
+  contractAccept: "contract.accept",
+  contractDecline: "contract.decline",
+  contractVoid: "contract.void",
+  mediaPlanApprove: "media_plan.approve",
+  /** A finished clip was made a post (entityType ClipCandidate; data names the post). */
+  clipPost: "clip.post",
+  /** A new version of a campaign's media plan was asked for. */
+  mediaPlanRequest: "media_plan.request",
+  /** A manager sent a plan back with feedback; the next version answers it. */
+  mediaPlanRevise: "media_plan.revise",
+  clientSkillWrite: "client_skill.write",
+  brandKitApply: "brand_kit.apply",
+  /** A save of the client's per-service ids (Client.connections). */
+  clientConnections: "client.connections",
 } as const;
 export type KnownAuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

@@ -81,6 +81,11 @@ export const EnabledPlatforms = z
   .refine(hasUniqueItems, "Platforms must be unique");
 
 export const ClientName = z.string().trim().min(1).max(120);
+
+/** A public web address, https only: the client's site, or its logo's file. */
+export const HttpsUrl = z
+  .url({ protocol: /^https$/, error: "Use a full https:// address" })
+  .max(2048);
 export const BrandVoice = z.string().trim().max(10_000);
 
 export const ClientDto = z.object({
@@ -95,6 +100,12 @@ export const ClientDto = z.object({
   enabledPlatforms: z.array(Platform),
   /** The discovery questionnaire's answers, as imported; null until one is. */
   discovery: ClientDiscovery.nullable(),
+  /** Phase 2: the client's own site (the source of its brand kit); null until given. */
+  website: z.string().nullable(),
+  /** Phase 2: the logo shown on what the client sees; null until set. */
+  logoUrl: z.string().nullable(),
+  /** Phase 2: an approved post is scheduled only once the client approved it by link. */
+  requireClientApproval: z.boolean(),
   archivedAt: IsoDateTime.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -133,6 +144,8 @@ export const CreateClientRequest = z.object({
   approvalChain: ApprovalChain.default(defaultApprovalChain),
   enabledPlatforms: EnabledPlatforms.default(() => [...Platform.options]),
   discovery: ClientDiscovery.nullable().default(null),
+  /** The client's own site; when given, a brand-kit scan of it is queued (Phase 2, unit D). */
+  website: HttpsUrl.nullable().default(null),
 });
 export type CreateClientRequest = z.infer<typeof CreateClientRequest>;
 export type CreateClientInput = z.input<typeof CreateClientRequest>;
@@ -151,6 +164,11 @@ export const UpdateClientRequest = z
     bannedWords: BannedWords,
     enabledPlatforms: EnabledPlatforms,
     discovery: ClientDiscovery.nullable(),
+    website: HttpsUrl.nullable(),
+    // Only a picture in our own Storage (the brand kit's logo copy), or null: the API decides, so
+    // a local-development storage address (http) is judged like a production one.
+    logoUrl: z.string().max(2048).nullable(),
+    requireClientApproval: z.boolean(),
   })
   .partial()
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
@@ -158,6 +176,15 @@ export const UpdateClientRequest = z
   });
 export type UpdateClientRequest = z.infer<typeof UpdateClientRequest>;
 export type UpdateClientInput = z.input<typeof UpdateClientRequest>;
+
+/**
+ * The PATCH response: the client, and when the patch turned requireClientApproval on, how many
+ * scheduled posts that took off the schedule until the client approves them.
+ */
+export const UpdateClientResponse = ClientDto.extend({
+  heldPosts: z.number().int().nonnegative().optional(),
+});
+export type UpdateClientResponse = z.infer<typeof UpdateClientResponse>;
 
 /** PUT /v1/clients/:id/approval-chain → ClientDto */
 export const UpdateApprovalChainRequest = ApprovalChain;

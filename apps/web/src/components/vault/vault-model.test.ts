@@ -24,6 +24,7 @@ import {
   pendingTake,
   pendingTakeId,
   PLACE_OPTIONS,
+  revisionTurns,
   placeOf,
   providerLabel,
   selectedTake,
@@ -199,12 +200,15 @@ describe("filters", () => {
     expect(vaultSearch({ ...EMPTY_FILTERS, q: "iced latte", kind: "IMAGE" }, "a2")).toBe(
       "?q=iced+latte&kind=IMAGE&asset=a2",
     );
-    expect(vaultTakeHref("a1")).toBe("/vault?asset=a1");
+    expect(vaultTakeHref("a1")).toBe("/lab?asset=a1");
     expect(vaultSearch({ ...EMPTY_FILTERS, campaignId: "c1", sceneIndex: 0 }, null)).toBe(
       "?campaignId=c1&sceneIndex=0",
     );
+    // The client under the one name every screen uses (lib/client-param.ts).
+    expect(vaultSearch({ ...EMPTY_FILTERS, clientId: "cl1" }, null)).toBe("?client=cl1");
     // The round trip is stable, so syncing the address never loops.
     for (const filters of [
+      { ...EMPTY_FILTERS, clientId: "cl1", campaignId: "c1" },
       { ...EMPTY_FILTERS, campaignId: "c1", allVersions: true },
       { ...EMPTY_FILTERS, sceneIndex: 0, kind: "VIDEO" as const },
       { ...EMPTY_FILTERS, q: "latte", slideIndex: 4 },
@@ -366,5 +370,78 @@ describe("platform frames", () => {
     expect(frameLabel(cut, places.get("v-ig") ?? null)).toBe("p3 · Instagram 4:5 · frame 2 · v2");
     expect(frameLabel(cut, null)).toBe("p3 · 4:5 · frame 2 · v2");
     expect(framePlaceLabel(cut, places.get("v-fb") ?? null)).toBe("p3 · Facebook 1:1 · frame 2");
+  });
+});
+
+describe("revisionTurns", () => {
+  const detail = (versions: AssetDto[], currentAssetId: string | null): AssetDetailDto => ({
+    ...versions[0]!,
+    lineage: { rootAssetId: versions[0]!.id, currentAssetId, versions },
+  });
+  const params = (origin: "direct" | "review" | "vault", instruction: string | null = null) =>
+    AssetParams.parse({ origin, instruction });
+
+  it("has no turns before the first revision", () => {
+    expect(revisionTurns(lineageSteps(detail([asset()], "a1")))).toEqual([]);
+  });
+
+  it("answers each later version's request, the teammate's note verbatim", () => {
+    const v2 = asset({ id: "a2", version: 2, status: "REJECTED", params: params("review") });
+    const v3 = asset({
+      id: "a3",
+      version: 3,
+      params: params("vault", "Warmer light, closer crop"),
+      createdBy: { id: "u1", name: "Lina" },
+    });
+    const v4 = asset({ id: "a4", version: 4, status: "RENDERING", params: params("direct") });
+    const turns = revisionTurns(lineageSteps(detail([asset(), v2, v3, v4], "a3")));
+    expect(
+      turns.map(({ who, request, verbatim, reply, tone }) => ({
+        who,
+        request,
+        verbatim,
+        reply,
+        tone,
+      })),
+    ).toEqual([
+      {
+        who: "Visual Director's review",
+        request: "Asked for another take after reviewing the last one.",
+        verbatim: false,
+        reply: "v2 didn't pass review, so the last good take stays.",
+        tone: "dropped",
+      },
+      {
+        who: "Lina",
+        request: "Warmer light, closer crop",
+        verbatim: true,
+        reply: "v3 is ready and is now the current take.",
+        tone: "done",
+      },
+      {
+        who: "Revision round",
+        request: "The plan changed, so the shot was planned again.",
+        verbatim: false,
+        reply: "Rendering v4…",
+        tone: "working",
+      },
+    ]);
+  });
+
+  it("shows a regenerate the API hasn't answered yet as queued", () => {
+    const source = asset();
+    const base = detail([source], "a1");
+    const pending = pendingTake(source, base, {
+      instruction: "Brighter",
+      createdBy: { id: "u1", name: "Lina" },
+      now: AT,
+    });
+    const [turn] = revisionTurns(lineageSteps(withTake(base, pending)));
+    expect(turn).toMatchObject({
+      who: "Lina",
+      request: "Brighter",
+      reply: "v2 is queued.",
+      tone: "working",
+    });
   });
 });

@@ -336,7 +336,7 @@ describe("asset DTOs", () => {
   });
 
   it("parses list queries from a query string", () => {
-    expect(AssetListQuery.parse({})).toEqual({ allVersions: false, limit: 48 });
+    expect(AssetListQuery.parse({})).toEqual({ allVersions: false, inFlight: false, limit: 48 });
     expect(
       AssetListQuery.parse({
         q: "  iced  ",
@@ -345,7 +345,16 @@ describe("asset DTOs", () => {
         allVersions: "true",
         limit: "10",
       }),
-    ).toEqual({ q: "iced", sceneIndex: 2, kind: "IMAGE", allVersions: true, limit: 10 });
+    ).toEqual({
+      q: "iced",
+      sceneIndex: 2,
+      kind: "IMAGE",
+      allVersions: true,
+      inFlight: false,
+      limit: 10,
+    });
+    expect(AssetListQuery.parse({ inFlight: "true" }).inFlight).toBe(true);
+    expect(AssetListQuery.safeParse({ inFlight: "soon" }).success).toBe(false);
     expect(AssetListQuery.safeParse({ sceneIndex: "-1" }).success).toBe(false);
     expect(AssetListQuery.safeParse({ sceneIndex: "one" }).success).toBe(false);
     expect(AssetListQuery.safeParse({ limit: "101" }).success).toBe(false);

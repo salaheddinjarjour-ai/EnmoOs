@@ -402,6 +402,392 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/clients/${MISSING}/analyze`,
     payload: () => ({}),
   },
+
+  // ── Phase 2 (docs/PHASE_2_PLAN.md): share links, the team's side. Each unit adds its own. ──
+  {
+    method: "POST",
+    route: "/v1/share-links",
+    access: "shareLinks.manage",
+    payload: () => ({ kind: "APPROVAL", campaignId: MISSING, label: "Ahmad at Bayt" }),
+  },
+  { method: "GET", route: "/v1/share-links", access: "shareLinks.manage" },
+  {
+    method: "POST",
+    route: "/v1/share-links/:id/revoke",
+    access: "shareLinks.manage",
+    url: `/v1/share-links/${MISSING}/revoke`,
+  },
+
+  // ── Phase 2, unit I: provider usage ──
+  { method: "GET", route: "/v1/provider-usage", access: "budget.read" },
+
+  // ── Phase 2, unit J: integrations hub ──
+  { method: "GET", route: "/v1/integrations", access: "integrations.read" },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/connections",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/connections`,
+  },
+  {
+    method: "PUT",
+    route: "/v1/clients/:id/connections",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/connections`,
+    payload: () => ({ metaAdAccountId: "act_1234567890" }),
+  },
+
+  // ── Phase 2, unit A: approval by link ──
+  { method: "GET", route: "/v1/client-reviews", access: "clientReviews.handle" },
+  {
+    method: "POST",
+    route: "/v1/client-reviews/:id/handle",
+    access: "clientReviews.handle",
+    url: `/v1/client-reviews/${MISSING}/handle`,
+    payload: () => ({ action: "SET_ASIDE" }),
+  },
+  {
+    method: "GET",
+    route: "/v1/public/review/:token",
+    access: "public",
+    url: "/v1/public/review/matrix-missing-token",
+  },
+  {
+    method: "POST",
+    route: "/v1/public/review/:token/posts/:postId",
+    access: "public",
+    url: `/v1/public/review/matrix-missing-token/posts/${MISSING}`,
+    payload: () => ({ decision: "APPROVED", reviewerName: "Matrix" }),
+  },
+
+  // ── Phase 2, unit B: uploads, voice notes and transcripts ──
+  { method: "POST", route: "/v1/uploads/tus", access: "uploads.write" },
+  {
+    method: "PATCH",
+    route: "/v1/uploads/tus/:id",
+    access: "uploads.write",
+    url: `/v1/uploads/tus/${MISSING}`,
+  },
+  {
+    method: "DELETE",
+    route: "/v1/uploads/tus/:id",
+    access: "uploads.write",
+    url: `/v1/uploads/tus/${MISSING}`,
+  },
+  { method: "GET", route: "/v1/uploads", access: "uploads.read" },
+  {
+    method: "GET",
+    route: "/v1/uploads/:id",
+    access: "uploads.read",
+    url: `/v1/uploads/${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/uploads/:id/transcript",
+    access: "uploads.read",
+    url: `/v1/uploads/${MISSING}/transcript`,
+  },
+  {
+    method: "GET",
+    route: "/v1/uploads/:id/file",
+    access: "uploads.read",
+    url: `/v1/uploads/${MISSING}/file`,
+  },
+  {
+    method: "PATCH",
+    route: "/v1/uploads/:id",
+    access: "uploads.write",
+    url: `/v1/uploads/${MISSING}`,
+    payload: () => ({ note: "the second take is the good one" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/uploads/:id/archive",
+    access: "uploads.write",
+    url: `/v1/uploads/${MISSING}/archive`,
+  },
+  {
+    method: "POST",
+    route: "/v1/uploads/:id/transcribe",
+    access: "uploads.write",
+    url: `/v1/uploads/${MISSING}/transcribe`,
+    payload: () => ({ language: "ar" }),
+  },
+
+  // ── Phase 2, unit G: clips cut from footage ──
+  {
+    method: "GET",
+    route: "/v1/clips",
+    access: "uploads.read",
+    url: `/v1/clips?uploadId=${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clips/:id/file",
+    access: "uploads.read",
+    url: `/v1/clips/${MISSING}/file`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clips/:id/poster",
+    access: "uploads.read",
+    url: `/v1/clips/${MISSING}/poster`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/find",
+    access: "clips.manage",
+    payload: () => ({ uploadId: MISSING }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/render",
+    access: "clips.manage",
+    payload: () => ({ uploadId: MISSING }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/clips/:id",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}`,
+    payload: () => ({ startMs: 1_000, endMs: 20_000 }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/select",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/select`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/dismiss",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/dismiss`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/restore",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/restore`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clips/:id/post",
+    access: "clips.manage",
+    url: `/v1/clips/${MISSING}/post`,
+    payload: () => ({ campaignId: MISSING, platforms: ["INSTAGRAM"], caption: "A caption" }),
+  },
+
+  // ── Phase 2, unit E: results, monitor alerts and client reports ──
+  {
+    method: "GET",
+    route: "/v1/results",
+    access: "reports.read",
+    url: `/v1/results?clientId=${MISSING}`,
+  },
+  { method: "GET", route: "/v1/reports", access: "reports.read" },
+  {
+    method: "GET",
+    route: "/v1/reports/:id",
+    access: "reports.read",
+    url: `/v1/reports/${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/reports",
+    access: "reports.manage",
+    payload: () => ({ clientId: MISSING, periodStart: "2026-09-01", periodEnd: "2026-09-30" }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/reports/:id",
+    access: "reports.manage",
+    url: `/v1/reports/${MISSING}`,
+    payload: () => ({ summary: "A steady month." }),
+  },
+  {
+    method: "GET",
+    route: "/v1/public/report/:token",
+    access: "public",
+    url: "/v1/public/report/matrix-missing-token",
+  },
+
+  // ── Phase 2, unit D: the client's profile ──
+  {
+    method: "GET",
+    route: "/v1/clients/:id/skill",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/skill`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/skill/versions/:version",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/skill/versions/1`,
+  },
+  {
+    method: "PUT",
+    route: "/v1/clients/:id/skill",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/skill`,
+    payload: () => ({ content: "# Notes" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/skill/restore",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/skill/restore`,
+    payload: () => ({ version: 1 }),
+  },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/brand-kit",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/brand-kit`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/brand-kit",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/brand-kit`,
+    payload: () => ({ url: "https://qahwa.example" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/brand-kit/:proposalId/apply",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/brand-kit/${MISSING}/apply`,
+    payload: () => ({ website: true }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/brand-kit/:proposalId/dismiss",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/brand-kit/${MISSING}/dismiss`,
+  },
+
+  // ── Phase 2, unit C: the Brainstorm notebook ──
+  { method: "GET", route: "/v1/brainstorm", access: "brainstorm.read" },
+  {
+    method: "POST",
+    route: "/v1/brainstorm",
+    access: "brainstorm.write",
+    payload: () => ({ clientId: MISSING, kind: "NOTE", text: "A starting idea" }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/brainstorm/:id",
+    access: "brainstorm.write",
+    url: `/v1/brainstorm/${MISSING}`,
+    payload: () => ({ pinned: true }),
+  },
+  {
+    method: "GET",
+    route: "/v1/brainstorm/:id/comments",
+    access: "brainstorm.read",
+    url: `/v1/brainstorm/${MISSING}/comments`,
+  },
+  {
+    method: "POST",
+    route: "/v1/brainstorm/:id/comments",
+    access: "brainstorm.write",
+    url: `/v1/brainstorm/${MISSING}/comments`,
+    payload: () => ({ text: "Love this one" }),
+  },
+
+  // ── Phase 2, unit F: contracts ──
+  { method: "GET", route: "/v1/contracts", access: "contracts.read" },
+  {
+    method: "GET",
+    route: "/v1/contracts/:id",
+    access: "contracts.read",
+    url: `/v1/contracts/${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts",
+    access: "contracts.manage",
+    payload: () => ({ clientId: MISSING }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/contracts/:id",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}`,
+    payload: () => ({ title: "Service agreement" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/refill",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/refill`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/send",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/send`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/withdraw",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/withdraw`,
+  },
+  {
+    method: "POST",
+    route: "/v1/contracts/:id/void",
+    access: "contracts.manage",
+    url: `/v1/contracts/${MISSING}/void`,
+  },
+  {
+    method: "GET",
+    route: "/v1/public/contract/:token",
+    access: "public",
+    url: "/v1/public/contract/matrix-missing-token",
+  },
+  {
+    method: "POST",
+    route: "/v1/public/contract/:token/accept",
+    access: "public",
+    url: "/v1/public/contract/matrix-missing-token/accept",
+    payload: () => ({ name: "Matrix Signer", version: "0".repeat(64), agree: true }),
+  },
+  {
+    method: "POST",
+    route: "/v1/public/contract/:token/decline",
+    access: "public",
+    url: "/v1/public/contract/matrix-missing-token/decline",
+    payload: () => ({ reason: "Matrix" }),
+  },
+
+  // ── Phase 2, unit H: the Media Buyer's advisory plans ──
+  { method: "GET", route: "/v1/media-plans", access: "mediaPlans.read" },
+  {
+    method: "GET",
+    route: "/v1/media-plans/:id",
+    access: "mediaPlans.read",
+    url: `/v1/media-plans/${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/media-plans",
+    access: "mediaPlans.request",
+    payload: () => ({ campaignId: MISSING, totalBudgetMinor: 100_000, currency: "USD" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/media-plans/:id/approve",
+    access: "mediaPlans.approve",
+    url: `/v1/media-plans/${MISSING}/approve`,
+  },
+  {
+    method: "POST",
+    route: "/v1/media-plans/:id/revise",
+    access: "mediaPlans.approve",
+    url: `/v1/media-plans/${MISSING}/revise`,
+    payload: () => ({ feedback: "More on TikTok." }),
+  },
 ];
 
 /*
