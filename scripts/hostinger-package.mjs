@@ -15,6 +15,7 @@
  *   SKIP_BUILD=1 node scripts/hostinger-package.mjs  package the existing builds
  */
 import { execFileSync } from "node:child_process";
+import { accessSync, constants } from "node:fs";
 import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -99,9 +100,35 @@ await writeJson(path.join(web, "package.json"), {
 
 /* ---------------- zip ---------------- */
 
+function hasCommand(name) {
+  return (process.env.PATH ?? "").split(path.delimiter).some((dir) => {
+    try {
+      accessSync(path.join(dir, name), constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+// `zip` where it exists; otherwise Python's zipfile module (WSL and bare containers ship python3
+// but not zip). Both add the directory's contents, not the directory itself, so start.mjs sits at
+// the root of the archive as Hostinger expects.
+function zipDirectory(dir, zip) {
+  if (hasCommand("zip")) {
+    execFileSync("zip", ["-qrX", zip, ".", "-x", "*.DS_Store"], { cwd: dir });
+  } else if (hasCommand("python3")) {
+    execFileSync("python3", ["-m", "zipfile", "-c", zip, "."], { cwd: dir });
+  } else {
+    throw new Error(
+      "neither zip nor python3 is installed; one of them is needed to write the uploads",
+    );
+  }
+}
+
 for (const name of ["api", "web"]) {
   const zip = path.join(OUT, `enmo-${name}.zip`);
-  execFileSync("zip", ["-qrX", zip, ".", "-x", "*.DS_Store"], { cwd: path.join(OUT, name) });
+  zipDirectory(path.join(OUT, name), zip);
   const { size } = await stat(zip);
   console.log(`${path.relative(ROOT, zip)}: ${(size / 1024 / 1024).toFixed(1)} MB`);
   if (size > MAX_ZIP_BYTES) throw new Error(`${zip} is over ${MAX_ZIP_BYTES / 1024 / 1024} MB`);

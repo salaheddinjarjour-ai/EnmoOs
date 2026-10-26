@@ -1,9 +1,14 @@
 // The Visual Director's cutaway stills for the ENMO intro, rendered through EnmoOS's HiggsfieldProvider.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { defaultVisualStyle } from "@enmo/shared";
 import { HiggsfieldProvider } from "../src";
 
-const env = await readFile(process.env.HOME + "/EnmoOs-reel/apps/api/.env", "utf8");
+// Credentials come from the API's env file, as in scripts/talking-head/hf.py: ENMO_API_ENV, or this
+// repository's own apps/api/.env.
+const envPath =
+  process.env.ENMO_API_ENV ?? fileURLToPath(new URL("../../../apps/api/.env", import.meta.url));
+const env = await readFile(envPath, "utf8");
 const get = (k: string) => env.match(new RegExp(`^${k}=(.*)$`, "m"))?.[1]?.trim() ?? "";
 const [keyId, ...rest] = get("HIGGSFIELD_CREDENTIALS").split(":");
 const provider = new HiggsfieldProvider({
