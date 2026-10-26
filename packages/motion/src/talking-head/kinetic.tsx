@@ -1,5 +1,12 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import { continueRender, delayRender, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  cancelRender,
+  continueRender,
+  delayRender,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { AR_BLACK } from "./captions";
 import { LineIcon, ramp } from "./fx";
 import type { TalkingHeadCard, TalkingHeadEmphasis, TalkingHeadProps } from "./props";
@@ -79,6 +86,7 @@ async function captionFace(): Promise<void> {
     if (faces.length > 0 && faceLoaded()) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+  throw new Error("the caption face (ENMO Tajawal Black) did not load within 10 s");
 }
 
 /** Scales an absolute path (M, C, S, L with x,y pairs only) from a 0-1 design square to pixels. */
@@ -104,7 +112,9 @@ function useFontReady(): boolean {
         boxes.clear();
         setReady(true);
         continueRender(handle);
-      });
+      })
+      // Otherwise the render dies after delayRender's timeout with no word of why.
+      .catch((error: unknown) => cancelRender(error));
   }, [ready]);
   return ready;
 }

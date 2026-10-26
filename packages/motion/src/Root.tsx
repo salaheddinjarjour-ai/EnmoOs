@@ -79,7 +79,13 @@ export function Root() {
             primary: null,
           },
         }}
-        calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })}
+        calculateMetadata={({ props }) => {
+          // Remotion reads <Composition schema> only in the Studio: parse here, so a render with
+          // bad props (an index past the words, a range that ends before it starts) fails before
+          // a frame is drawn, as calculateReelMetadata does for EnmoReel.
+          const parsed = TalkingHeadProps.parse(props);
+          return { durationInFrames: parsed.durationInFrames, props: parsed };
+        }}
       />
     </>
   );

@@ -176,8 +176,8 @@ function Likes({
         }}
       >
         <Glass style={{ padding: "52px 64px", display: "flex", flexDirection: "column", gap: 34 }}>
-          {row("اللايكات", "heart", count(frame, 3, length - 18, 24800), "#FF5FA2", 1)}
-          {row("المشاهدات", "eye", count(frame, 6, length - 18, 186000), "#FFFFFF", 4)}
+          {row("اللايكات", "heart", count(frame, 3, Math.max(1, length - 18), 24800), "#FF5FA2", 1)}
+          {row("المشاهدات", "eye", count(frame, 6, Math.max(1, length - 18), 186000), "#FFFFFF", 4)}
           <div style={{ height: 2, background: "rgba(255,255,255,0.18)" }} />
           {row("النتائج", "coin", "0", palette.alert, Math.max(10, mark - 3), {
             transform: `translateX(${Math.sin(pulse * 18) * pulse * 14}px)`,

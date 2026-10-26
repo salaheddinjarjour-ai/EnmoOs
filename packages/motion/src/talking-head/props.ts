@@ -134,75 +134,148 @@ export const TalkingHeadBroll = z.object({
 });
 export type TalkingHeadBroll = z.infer<typeof TalkingHeadBroll>;
 
-export const TalkingHeadProps = z.object({
-  /** staticFile() name of the graded 9:16 edit (its own sound is not used). */
-  video: z.string(),
-  /** staticFile() name of the speaker alone with alpha (VP9 WebM), for backdrops; or null. */
-  subject: z.string().nullable().default(null),
-  /** staticFile() name of the final soundtrack; or null for a silent render. */
-  audio: z.string().nullable().default(null),
-  durationInFrames: z.int().positive(),
-  /** Where each framing starts, and how close it is (1 = as shot). */
-  cuts: z.array(z.object({ from: z.int().nonnegative(), zoom: z.number().min(1).max(1.4) })),
-  /** Camera moves on the speaker: a zoom (and drift) from one framing to the next. */
-  moves: z
-    .array(
-      z.object({
-        from: z.int(),
-        to: z.int(),
-        zoomFrom: z.number(),
-        zoomTo: z.number(),
-        drift: z.number(),
-      }),
-    )
-    .default([]),
-  /** Frames where the frame shakes (a word or a stamp that lands hard). */
-  shakes: z.array(z.int().nonnegative()).default([]),
-  /** Cut points dressed as transitions: a zoom-blur punch, and a light leak over the cut. */
-  transitions: z
-    .array(z.object({ at: z.int().nonnegative(), leak: z.int().min(0).max(3).nullable() }))
-    .default([]),
-  /** Every spoken word, for the captions. */
-  words: z.array(
-    z.object({ text: z.string(), from: z.int().nonnegative(), to: z.int().positive() }),
-  ),
-  /** Caption lines: which words (by index, end exclusive) are on screen together. */
-  lines: z.array(z.object({ start: z.int().nonnegative(), end: z.int().positive() })),
-  /**
-   * karaoke: the whole line shows, the words still to come dimmed and the spoken one lit;
-   * reveal: each word appears as it is spoken, only the key words coloured;
-   * phrase: the whole idea types on at once, its key word coloured and landing when spoken;
-   * cards: the kinetic captions (`cards`), letter-by-letter typing with strokes and icons.
-   */
-  captionStyle: z.enum(["karaoke", "reveal", "phrase", "cards"]).default("karaoke"),
-  cards: z.array(TalkingHeadCard).default([]),
-  /** cards: how dark a soft pool of the ink colour under each card is (0 = none), for light footage. */
-  captionPlate: z.number().min(0).max(1).default(0),
-  emphasis: z.array(TalkingHeadEmphasis).default([]),
-  broll: z.array(TalkingHeadBroll).default([]),
-  cutaways: z.array(TalkingHeadCutaway).default([]),
-  backdrops: z.array(TalkingHeadBackdrop).default([]),
-  endCard: z.object({
-    from: z.int().nonnegative(),
-    cta: z.string(),
-    line: z.string(),
-    url: z.string(),
-    /** staticFile() name of a still behind the end card (dimmed), if any. */
-    image: z.string().nullable().default(null),
-    /** staticFile() name of a clip behind the end card (dimmed), used instead of the still. */
-    video: z.string().nullable().default(null),
-    /** dark: ENMO's card; light: a white card carrying a client's full-colour logo. */
-    theme: z.enum(["dark", "light"]).default("dark"),
-    /** staticFile() name of the client's logo, for the light card. */
-    logo: z.string().nullable().default(null),
-  }),
-  palette: z.object({
-    accent: z.string(),
-    text: z.string(),
-    ink: z.string(),
-    alert: z.string().default("#FF5A6E"),
-    /** A client's primary colour, the ground of its scenes and end card. */
-    primary: z.string().nullable().default(null),
-  }),
-});
+export const TalkingHeadProps = z
+  .object({
+    /** staticFile() name of the graded 9:16 edit (its own sound is not used). */
+    video: z.string(),
+    /** staticFile() name of the speaker alone with alpha (VP9 WebM), for backdrops; or null. */
+    subject: z.string().nullable().default(null),
+    /** staticFile() name of the final soundtrack; or null for a silent render. */
+    audio: z.string().nullable().default(null),
+    durationInFrames: z.int().positive(),
+    /** Where each framing starts, and how close it is (1 = as shot). */
+    cuts: z.array(z.object({ from: z.int().nonnegative(), zoom: z.number().min(1).max(1.4) })),
+    /** Camera moves on the speaker: a zoom (and drift) from one framing to the next. */
+    moves: z
+      .array(
+        z.object({
+          from: z.int(),
+          to: z.int(),
+          zoomFrom: z.number(),
+          zoomTo: z.number(),
+          drift: z.number(),
+        }),
+      )
+      .default([]),
+    /** Frames where the frame shakes (a word or a stamp that lands hard). */
+    shakes: z.array(z.int().nonnegative()).default([]),
+    /** Cut points dressed as transitions: a zoom-blur punch, and a light leak over the cut. */
+    transitions: z
+      .array(z.object({ at: z.int().nonnegative(), leak: z.int().min(0).max(3).nullable() }))
+      .default([]),
+    /** Every spoken word, for the captions. */
+    words: z.array(
+      z.object({ text: z.string(), from: z.int().nonnegative(), to: z.int().positive() }),
+    ),
+    /** Caption lines: which words (by index, end exclusive) are on screen together. */
+    lines: z.array(z.object({ start: z.int().nonnegative(), end: z.int().positive() })),
+    /**
+     * karaoke: the whole line shows, the words still to come dimmed and the spoken one lit;
+     * reveal: each word appears as it is spoken, only the key words coloured;
+     * phrase: the whole idea types on at once, its key word coloured and landing when spoken;
+     * cards: the kinetic captions (`cards`), letter-by-letter typing with strokes and icons.
+     */
+    captionStyle: z.enum(["karaoke", "reveal", "phrase", "cards"]).default("karaoke"),
+    cards: z.array(TalkingHeadCard).default([]),
+    /** cards: how dark a soft pool of the ink colour under each card is (0 = none), for light footage. */
+    captionPlate: z.number().min(0).max(1).default(0),
+    emphasis: z.array(TalkingHeadEmphasis).default([]),
+    broll: z.array(TalkingHeadBroll).default([]),
+    cutaways: z.array(TalkingHeadCutaway).default([]),
+    backdrops: z.array(TalkingHeadBackdrop).default([]),
+    endCard: z.object({
+      from: z.int().nonnegative(),
+      cta: z.string(),
+      line: z.string(),
+      url: z.string(),
+      /** staticFile() name of a still behind the end card (dimmed), if any. */
+      image: z.string().nullable().default(null),
+      /** staticFile() name of a clip behind the end card (dimmed), used instead of the still. */
+      video: z.string().nullable().default(null),
+      /** dark: ENMO's card; light: a white card carrying a client's full-colour logo. */
+      theme: z.enum(["dark", "light"]).default("dark"),
+      /** staticFile() name of the client's logo, for the light card. */
+      logo: z.string().nullable().default(null),
+    }),
+    palette: z.object({
+      accent: z.string(),
+      text: z.string(),
+      ink: z.string(),
+      alert: z.string().default("#FF5A6E"),
+      /** A client's primary colour, the ground of its scenes and end card. */
+      primary: z.string().nullable().default(null),
+    }),
+  })
+  .superRefine((props, ctx) => {
+    // What the field types cannot say: ranges that end before they start (a <Sequence> of no
+    // length throws), indexes past the words (undefined dereferences mid-render), and colours the
+    // ink() helper cannot parse.
+    const issue = (path: PropertyKey[], message: string) =>
+      ctx.addIssue({ code: "custom", path, message });
+    const words = props.words.length;
+    const ranged: [string, readonly { from: number; to: number }[]][] = [
+      ["moves", props.moves],
+      ["cards", props.cards],
+      ["broll", props.broll],
+      ["cutaways", props.cutaways],
+      ["backdrops", props.backdrops],
+    ];
+    for (const [key, items] of ranged) {
+      items.forEach((item, index) => {
+        if (item.to <= item.from) {
+          issue([key, index, "to"], `ends at ${item.to}, before it starts at ${item.from}`);
+        }
+      });
+    }
+    props.lines.forEach((line, index) => {
+      if (line.end <= line.start || line.end > words) {
+        issue(
+          ["lines", index],
+          `words ${line.start}..${line.end} are not inside the ${words} words`,
+        );
+      }
+    });
+    props.cards.forEach((card, index) => {
+      card.lines.forEach((line, lineIndex) => {
+        line.words.forEach((word, wordIndex) => {
+          if (word >= words) {
+            issue(
+              ["cards", index, "lines", lineIndex, "words", wordIndex],
+              `word ${word} is past the ${words} words`,
+            );
+          }
+        });
+      });
+      card.deco.forEach((deco, decoIndex) => {
+        if (deco.line >= card.lines.length) {
+          issue(
+            ["cards", index, "deco", decoIndex, "line"],
+            `line ${deco.line} is past the card's ${card.lines.length} line(s)`,
+          );
+        }
+      });
+    });
+    props.emphasis.forEach((emphasis, index) => {
+      if (emphasis.word >= words) {
+        issue(["emphasis", index, "word"], `word ${emphasis.word} is past the ${words} words`);
+      }
+      if ((emphasis.kind === "stretch" || emphasis.kind === "icon") && emphasis.split <= 0) {
+        issue(["emphasis", index, "split"], `a ${emphasis.kind} needs a split point`);
+      }
+      if (emphasis.kind === "icon" && emphasis.icon === null) {
+        issue(["emphasis", index, "icon"], "an icon emphasis needs an icon");
+      }
+    });
+    if (props.endCard.from > props.durationInFrames) {
+      issue(
+        ["endCard", "from"],
+        `the end card starts at ${props.endCard.from}, after the reel ends at ${props.durationInFrames}`,
+      );
+    }
+    for (const [key, value] of Object.entries(props.palette)) {
+      if (value !== null && !/^#[0-9a-fA-F]{6}$/.test(value)) {
+        issue(["palette", key], `${value} is not a #RRGGBB colour`);
+      }
+    }
+  });
 export type TalkingHeadProps = z.infer<typeof TalkingHeadProps>;
