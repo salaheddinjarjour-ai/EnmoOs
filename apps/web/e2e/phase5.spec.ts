@@ -185,7 +185,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await expect(page).toHaveURL(/\/brief$/);
   const composer = page.getByLabel("Brief the Manager");
   await expect(composer).toBeVisible();
-  await page.getByLabel("Client").selectOption({ label: CLIENT });
+  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

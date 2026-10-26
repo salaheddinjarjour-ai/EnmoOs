@@ -232,7 +232,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await expect(page).toHaveURL(/\/brief$/);
   const composer = page.getByLabel("Brief the Manager");
   await expect(composer).toBeVisible();
-  await page.getByLabel("Client").selectOption({ label: CLIENT });
+  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -307,7 +307,7 @@ test("the Approvals Queue approves one post from its thumbnail, then the rest in
     const posts = await campaignPosts(page);
     await page.goto("/approvals");
     await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
-    await page.getByLabel("Client").selectOption({ label: CLIENT });
+    await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
     await expect(page).toHaveURL(new RegExp(`[?&]client=${shared.clientId}`));
 
     const queue = page.getByRole("list", { name: "Waiting for approval" });
