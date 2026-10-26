@@ -16,10 +16,10 @@ import {
 } from "@/lib/nav";
 
 /*
- * Primary navigation (style refresh): pill tabs in the top bar from 768px up. From 1400px they show
- * icon and label; between 768 and 1399px only the icon (the label stays as the accessible name and
+ * Primary navigation (style refresh): pill tabs in the top bar from 768px up. From 1600px they show
+ * icon and label; between 768 and 1599px only the icon (the label stays as the accessible name and
  * appears as a tooltip), except the current screen, which keeps its label. (At 1280 the nine labelled
- * pills ran under the bell and the account menu.) Below 768px the drawer
+ * pills ran under the bell and the account menu, and at 1440 the ten did.) Below 768px the drawer
  * (ui/Sidebar) takes over. Admin lives in the account menu, not here. "G then a
  * letter" shortcuts (useNavShortcuts, mounted by the top bar) still open every screen.
  *
@@ -76,7 +76,7 @@ function Pills({
             )}
           >
             <NavIcon name={item.icon} className="size-4" />
-            <span className={active ? undefined : "max-[1399px]:sr-only"}>{item.label}</span>
+            <span className={active ? undefined : "max-[1599px]:sr-only"}>{item.label}</span>
             {badge ? (
               <>
                 <span
@@ -93,7 +93,7 @@ function Pills({
               aria-hidden
               className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-paper opacity-0 shadow-[0_12px_32px_-12px_rgb(7_10_8/0.5)] transition-opacity duration-200 group-hover/pill:opacity-100 group-hover/pill:delay-500 group-focus-visible/pill:opacity-100"
             >
-              {active ? null : <span className="min-[1400px]:hidden">{item.label}</span>}
+              {active ? null : <span className="min-[1600px]:hidden">{item.label}</span>}
               <span className="flex items-center gap-0.5">
                 {[NAV_CHORD_LEADER, item.shortcut].map((key, index) => (
                   <kbd

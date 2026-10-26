@@ -6,6 +6,7 @@ import {
   type ResultsFigures,
 } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * ANALYST.report prompt (Phase 2, unit E). The summary at the top of a client's report, read by the
@@ -14,7 +15,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE } fr
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const REPORT_PROMPT_VERSION = "analyst.report.v1";
+export const REPORT_PROMPT_VERSION = `analyst.report.v2${skillsFingerprint("ANALYST", "report")}`;
 
 export const REPORT_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -32,6 +33,8 @@ The period (whole days in the client's time zone), then the numbers of every pos
 - If nothing stood out, say the period was steady. Don't make a story out of small differences.
 - Write about the client's account in the third person or "your account", whichever reads naturally, and keep one choice throughout.
 - Never mention costs, budgets, our tools, agents, prompts or how this report was made.
+
+${renderSkillsBlock("ANALYST", "report")}
 
 ${PLAIN_WRITING_RULE}
 

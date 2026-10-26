@@ -1,5 +1,6 @@
 import { CLIP_LIMITS, type ClipsPickInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, json } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * VISUAL_DIRECTOR.clips prompt. The transcript of one recording arrives as numbered sentences with
@@ -12,7 +13,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, jso
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_CLIPS_PROMPT_VERSION = "visual-director.clips.v2";
+export const VISUAL_DIRECTOR_CLIPS_PROMPT_VERSION = `visual-director.clips.v3${skillsFingerprint("VISUAL_DIRECTOR", "clips")}`;
 
 /** The tags that fence the recording's content in the user turn. */
 export const UNTRUSTED_RECORDING_OPEN = "<untrusted_recording_content>";
@@ -50,6 +51,8 @@ Choose the stretches of the transcript that work as stand-alone short posts (Ree
 - hook: the line the clip opens on, as a viewer would read it (at most ${CLIP_LIMITS.hookMaxChars} characters). Take it from the first sentence, shortened if needed, in the language of the recording.
 - score: 0 to 10, honest. 8 or more means you would post it as it is. Don't give every clip the same score.
 - reason: one or two sentences in English (at most ${CLIP_LIMITS.reasonMaxChars} characters) saying what the viewer gets from it and why it works on its own.
+
+${renderSkillsBlock("VISUAL_DIRECTOR", "clips")}
 
 ${PLAIN_WRITING_RULE}
 

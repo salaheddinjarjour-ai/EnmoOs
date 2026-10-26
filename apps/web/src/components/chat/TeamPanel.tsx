@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { CampaignDto, ChatMessageDto } from "@enmo/shared";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { cx } from "@/components/ui/cx";
@@ -45,7 +46,9 @@ export function TeamPanel({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="team-at-work" className="text-xs font-medium text-steel">
-          Team at work
+          <Link href="/team" className="transition-colors hover:text-paper">
+            Team at work
+          </Link>
         </h2>
         <p aria-live="polite" className="text-sm text-paper">
           {headline}

@@ -21,9 +21,10 @@ import {
   feedbackLines,
   json,
 } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = "visual-director.direct.v3";
+export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = `visual-director.direct.v4${skillsFingerprint("VISUAL_DIRECTOR", "direct")}`;
 
 export const VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -59,6 +60,8 @@ Plan the shots for the post described in the request and write one provider prom
 - When the previous shots cover only some of the post's places, this is a regenerate of just those shots: return exactly those shots, same shotId, sceneIndex and slideIndex, and nothing else.
 
 ${BANNED_WORDS_RULE} This includes every prompt, negative prompt, camera note and consistency field.
+
+${renderSkillsBlock("VISUAL_DIRECTOR", "direct")}
 
 ${OUTPUT_RULES}`;
 
