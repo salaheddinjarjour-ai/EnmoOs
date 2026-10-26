@@ -39,7 +39,10 @@ export function TeamScreen() {
         title="The Team"
         description={`The ${AGENTS.length} agents that run a brief, what each one owns, and the craft notes it works from. Pick one to see its expertise.`}
         actions={
-          <Badge tone="muted" title="Every agent also reads the client's own profile and skill file">
+          <Badge
+            tone="muted"
+            title="Every agent also reads the client's own profile and skill file"
+          >
             {AGENT_SKILLS.length} skills across {AGENTS.length} agents
           </Badge>
         }
@@ -72,9 +75,7 @@ export function TeamScreen() {
                       <span className="truncate font-display text-[15px] font-semibold text-paper">
                         {AGENT_LABEL[agent.agent]}
                       </span>
-                      <span className="truncate text-xs text-steel">
-                        {agent.steps.join(" · ")}
-                      </span>
+                      <span className="truncate text-xs text-steel">{agent.steps.join(" · ")}</span>
                     </span>
                   </span>
                   <span className="line-clamp-3 text-sm leading-relaxed text-steel">
@@ -102,7 +103,10 @@ export function TeamScreen() {
             <ul className="flex flex-col gap-2 text-sm leading-relaxed text-steel">
               {profile.does.map((line) => (
                 <li key={line} className="flex gap-2.5">
-                  <span aria-hidden className="mt-[0.45rem] size-1.5 shrink-0 rounded-full bg-enmo/60" />
+                  <span
+                    aria-hidden
+                    className="mt-[0.45rem] size-1.5 shrink-0 rounded-full bg-enmo/60"
+                  />
                   {line}
                 </li>
               ))}
@@ -168,7 +172,11 @@ export function TeamScreen() {
                 </div>
                 <p className="text-sm leading-relaxed text-steel">{skill.summary}</p>
                 <p className="sr-only">
-                  Carried by {agentsForSkill(skill).map((agent) => AGENT_LABEL[agent]).join(", ")}.
+                  Carried by{" "}
+                  {agentsForSkill(skill)
+                    .map((agent) => AGENT_LABEL[agent])
+                    .join(", ")}
+                  .
                 </p>
               </div>
               <details className="group">

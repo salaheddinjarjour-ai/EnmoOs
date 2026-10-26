@@ -63,10 +63,22 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Drafts a new client's profile from its website and the discovery answers.",
     ],
     actions: [
-      { key: "MANAGER.intake", label: "Intake", what: "A runnable brief, or the one question it needs." },
+      {
+        key: "MANAGER.intake",
+        label: "Intake",
+        what: "A runnable brief, or the one question it needs.",
+      },
       { key: "MANAGER.plan", label: "Plan", what: "The posts, their dates and the task graph." },
-      { key: "MANAGER.qa", label: "QA", what: "A verdict on a finished post, with the issues to fix." },
-      { key: "MANAGER.profile", label: "Profile", what: "A first profile for a new client, for a person to review." },
+      {
+        key: "MANAGER.qa",
+        label: "QA",
+        what: "A verdict on a finished post, with the issues to fix.",
+      },
+      {
+        key: "MANAGER.profile",
+        label: "Profile",
+        what: "A first profile for a new client, for a person to review.",
+      },
     ],
   },
   STRATEGIST: {
@@ -79,7 +91,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Keeps the campaign's pillars balanced across the window.",
     ],
     actions: [
-      { key: "STRATEGIST.plan", label: "Strategy", what: "The angle, message and hook behind every post." },
+      {
+        key: "STRATEGIST.plan",
+        label: "Strategy",
+        what: "The angle, message and hook behind every post.",
+      },
     ],
   },
   COPYWRITER: {
@@ -91,9 +107,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Writes a caption per platform, inside that platform's limits.",
       "Rewrites literally from the team's feedback.",
     ],
-    actions: [
-      { key: "COPYWRITER.write", label: "Write", what: "The complete copy for one post." },
-    ],
+    actions: [{ key: "COPYWRITER.write", label: "Write", what: "The complete copy for one post." }],
   },
   VISUAL_DIRECTOR: {
     agent: "VISUAL_DIRECTOR",
@@ -106,9 +120,17 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Chooses the short posts hiding in a long recording.",
     ],
     actions: [
-      { key: "VISUAL_DIRECTOR.direct", label: "Direct", what: "The shot list and the render prompts." },
+      {
+        key: "VISUAL_DIRECTOR.direct",
+        label: "Direct",
+        what: "The shot list and the render prompts.",
+      },
       { key: "VISUAL_DIRECTOR.review", label: "Review", what: "A verdict on one rendered take." },
-      { key: "VISUAL_DIRECTOR.clips", label: "Clips", what: "The clips worth cutting out of a recording." },
+      {
+        key: "VISUAL_DIRECTOR.clips",
+        label: "Clips",
+        what: "The clips worth cutting out of a recording.",
+      },
     ],
   },
   ADAPTER: {
@@ -120,7 +142,9 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Keeps the subject and the words inside every platform's safe area.",
       "Designs the overlays so they read on a phone, muted, in sunlight.",
     ],
-    actions: [{ key: "ADAPTER.adapt", label: "Adapt", what: "Every platform variant of one post." }],
+    actions: [
+      { key: "ADAPTER.adapt", label: "Adapt", what: "Every platform variant of one post." },
+    ],
   },
   ANALYST: {
     agent: "ANALYST",
@@ -132,8 +156,16 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Writes the summary the client reads at the top of a report.",
     ],
     actions: [
-      { key: "ANALYST.weekly", label: "Weekly", what: "What the week's numbers mean and what to change." },
-      { key: "ANALYST.report", label: "Report", what: "The client-facing summary of a reporting period." },
+      {
+        key: "ANALYST.weekly",
+        label: "Weekly",
+        what: "What the week's numbers mean and what to change.",
+      },
+      {
+        key: "ANALYST.report",
+        label: "Report",
+        what: "The client-facing summary of a reporting period.",
+      },
     ],
   },
   PUBLISHER: {
@@ -145,7 +177,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Picks one slot per platform variant and says why on the calendar.",
     ],
     actions: [
-      { key: "PUBLISHER.schedule", label: "Schedule", what: "The slot each approved variant goes out in." },
+      {
+        key: "PUBLISHER.schedule",
+        label: "Schedule",
+        what: "The slot each approved variant goes out in.",
+      },
     ],
   },
   MEDIA_BUYER: {
@@ -158,7 +194,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Says what to watch after launch and when to stop a losing ad set.",
     ],
     actions: [
-      { key: "MEDIA_BUYER.plan", label: "Media plan", what: "The paid plan for one campaign, for a person to run." },
+      {
+        key: "MEDIA_BUYER.plan",
+        label: "Media plan",
+        what: "The paid plan for one campaign, for a person to run.",
+      },
     ],
   },
 };
@@ -167,7 +207,8 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
   {
     id: "brief-intake",
     title: "Reading a brief",
-    summary: "Telling a runnable brief from a wish, and finding the one answer that unblocks the work.",
+    summary:
+      "Telling a runnable brief from a wish, and finding the one answer that unblocks the work.",
     version: "v1",
     for: ["MANAGER.intake"],
     body: `- A brief is runnable when you can name the client, what the work is for, roughly how much of it and by when. Everything else can be decided later and corrected in review.
@@ -193,7 +234,8 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
   {
     id: "quality-bar",
     title: "The quality bar",
-    summary: "What to send back, what to let through, and how to write a note the maker can act on.",
+    summary:
+      "What to send back, what to let through, and how to write a note the maker can act on.",
     version: "v1",
     for: ["MANAGER.qa"],
     body: `- Check in this order: does it break a rule, does it break a promise, does it work. Rules are banned words, limits and claims; promises are the brief and the angle; working is whether the hook lands and the call to action is clear.
@@ -219,7 +261,8 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
   {
     id: "content-strategy",
     title: "Pillars and angles",
-    summary: "Giving a campaign a small number of things to say, and a different way into each one.",
+    summary:
+      "Giving a campaign a small number of things to say, and a different way into each one.",
     version: "v1",
     for: ["STRATEGIST.plan"],
     body: `- A campaign says two or three things. More than that and the audience remembers none of them. Decide which ones before you give any post an angle.
@@ -246,7 +289,8 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
   {
     id: "platform-playbooks",
     title: "What each platform rewards",
-    summary: "How Instagram, Facebook and TikTok differ in what they surface and how people read them.",
+    summary:
+      "How Instagram, Facebook and TikTok differ in what they surface and how people read them.",
     version: "v1",
     for: ["STRATEGIST.plan", "COPYWRITER.write", "ADAPTER.adapt", "PUBLISHER.schedule"],
     body: `- Instagram: the feed is a shop window. Saves and shares matter more than likes, carousels earn time on screen, and the first line of a caption does most of the work. Reels reach beyond the followers; a static post mostly reaches them.
@@ -408,7 +452,8 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
   {
     id: "paid-media-structure",
     title: "Structuring a paid plan",
-    summary: "Splitting budget across objectives and audiences so the result can be read afterwards.",
+    summary:
+      "Splitting budget across objectives and audiences so the result can be read afterwards.",
     version: "v1",
     for: ["MEDIA_BUYER.plan"],
     body: `- One objective per campaign. A campaign asked to do two jobs optimises for neither and cannot be judged afterwards.
