@@ -12,7 +12,7 @@
   2. **Some sources cannot be fetched at all.** `facebook.com/ads/library/api/` returns HTTP 403 to automated fetches, so Meta's human-facing documentation can never be part of an automated refresh.
   3. **Search is not a substitute.** On five of six queries, web search put trade blogs and scraper vendors above the primary source, and the secondary sources contradicted each other on versions, prices and exam lists. Every usable fact in the survey came from a direct fetch of a known official URL.
   4. **Much of the best evidence is licensed, not open.** Ehrenberg-Bass is sponsor-gated, the IPA Databank is login-gated, Baymard splits free articles from paid guidelines, and the Google Ads Transparency Center API carries its own terms of service.
-- ENMO's whole safety story is that a PM checks the agent's work. A PM cannot check a recommendation whose basis is "the model knows marketing". With two PMs across many clients (ADR-0003), the evidence has to arrive with the proposal.
+- EnmoOS's whole safety story is that a PM checks the agent's work. A PM cannot check a recommendation whose basis is "the model knows marketing". With two PMs across many clients (ADR-0003), the evidence has to arrive with the proposal.
 - Some marketing knowledge is a hard rule (a feed attribute is required or it isn't), some is a prior (reach usually beats narrow targeting), and some is live data (what a competitor is running this week). Treating all three the same way is how a prior ends up enforced as a rule and a rule ends up as a suggestion.
 
 ## Decision
@@ -48,7 +48,7 @@ Every Media Buyer proposal and Monitor alert carries the pack ids it relied on. 
 
 ### 5. Constraints are code, not prose
 
-A constraint file states thresholds and required fields in a form a test can read. The first four are written: Gmail sender requirements, the Google product feed spec, cross-platform KPI comparability, and ENMO's own visual brand rule. The backend validator that reads them is built with the first scaffold; until then the files are the specification for it.
+A constraint file states thresholds and required fields in a form a test can read. The first four are written: Gmail sender requirements, the Google product feed spec, cross-platform KPI comparability, and EnmoOS's own visual brand rule. The backend validator that reads them is built with the first scaffold; until then the files are the specification for it.
 
 ### 6. The measurement spine is part of the schema, not the report
 

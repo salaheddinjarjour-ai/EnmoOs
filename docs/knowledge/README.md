@@ -1,6 +1,6 @@
 # The marketing knowledge layer
 
-This directory is what ENMO's agents are allowed to treat as fact, and the rules for keeping it honest. The decision behind it is `docs/decisions/ADR-0004-marketing-knowledge-layer.md`; the evidence is `docs/research/2026-10-25-marketing-knowledge-sources.md`.
+This directory is what EnmoOS's agents are allowed to treat as fact, and the rules for keeping it honest. The decision behind it is `docs/decisions/ADR-0004-marketing-knowledge-layer.md`; the evidence is `docs/research/2026-10-25-marketing-knowledge-sources.md`.
 
 One rule before anything else: **an agent may not cite a source that is not in `sources.yaml`.** If a decision needs something new, the source goes in the registry first, with a retrieval date and a licence note.
 
