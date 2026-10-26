@@ -1,4 +1,4 @@
-# Source registry for ENMO's marketing knowledge layer.
+# Source registry for EnmoOS's marketing knowledge layer.
 # Conventions, tiers and lanes: see README.md. Decision: ADR-0004.
 # An agent may not cite a source that is not listed here.
 schema_version: 1
@@ -92,13 +92,13 @@ sources:
     status: verified
     notes: >
       Guides revised 2023. Jurisdiction is the US only — see the open owner
-      question on which markets bind us. Key line for ENMO: advertisers are
+      question on which markets bind us. Key line for EnmoOS: advertisers are
       responsible for what their networks and agents say, which includes an
       agent that drafts an influencer brief without a disclosure line.
 
   - id: enmo.visual_brand_rule
     tier: client
-    publisher: ENMO (project owner)
+    publisher: EnmoOS (project owner)
     title: Modest-visuals rule for all delivered imagery and footage
     url: null
     retrieved_at: 2026-10-25
@@ -277,7 +277,7 @@ sources:
     notes: >
       Requires academic or not-for-profit affiliation; since 2025-12-08 all
       applications go through Meta's Research Tools Manager and are reviewed by
-      CASD. ENMO is a commercial agency, so this route is closed. Kept in the
+      CASD. EnmoOS is a commercial agency, so this route is closed. Kept in the
       registry so nobody re-litigates it.
 
   # -------------------------------------------------------------------- organic
@@ -406,7 +406,7 @@ sources:
     status: unverified
     notes: >
       Published "Guidance on Existing Standards for AI Use in Media Measurement"
-      on 2026-07-08, which matters because ENMO is an AI system producing
+      on 2026-07-08, which matters because EnmoOS is an AI system producing
       measurement claims. Whether the standards documents are public could not
       be confirmed; /standards returns 404.
 

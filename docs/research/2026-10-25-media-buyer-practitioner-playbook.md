@@ -1,6 +1,6 @@
 # Research: how a working Meta media buyer actually operates
 
-> **Where this came from.** Written on 2026-10-25 against the ENMO control-plane documents
+> **Where this came from.** Written on 2026-10-25 against the EnmoOS control-plane documents
 > in the private repo `MoeHussein/enmo`. Its references to ADR-0001 and ADR-0003 originally
 > pointed there. **Both ADRs now exist in this repository**, under `docs/decisions/`,
 > rewritten against this repository's own schema — so §2 and §7 read as input to those
@@ -102,7 +102,7 @@ checkout and test.** The arithmetic he leans on: **1% → 2% conversion = 2× re
 sessions 109 → 208, add-to-cart 6.42% → 14.42%, reached checkout 4.58% → 13.46%, completed 1.83% → 4.8%. "Same store.
 Same traffic. Only the website changed."
 
-For ENMO this is a **planned service** in ADR-0003's catalog that we have not named — it sits between "web and landing
+For EnmoOS this is a **planned service** in ADR-0003's catalog that we have not named — it sits between "web and landing
 pages" and "paid ads", and it is the service a Monitor funnel-leak detector would feed. It also means the Monitor's data
 model needs funnel-stage metrics (session → add-to-cart → checkout → purchase) alongside the ad-side ones, or we can only
 ever tell a client that their CPA rose.
@@ -149,7 +149,7 @@ From the same carousel: he runs **video ads against static design creatives** si
 **higher volume**, static designs brought **better CTR and lower cost per lead**, so he runs both rather than betting on
 one. He states a **weekly A/B testing cycle: test → analyse → optimise → repeat.**
 
-ENMO's creative path in ADR-0001 starts at the Higgsfield API, which is video-and-image generation with video as the
+EnmoOS's creative path in ADR-0001 starts at the Higgsfield API, which is video-and-image generation with video as the
 headline. This is a practitioner data point that the creative path should not be video-only, and that whatever we
 generate has to enter a _comparison_, not a queue.
 
@@ -160,11 +160,11 @@ generate has to enter a _comparison_, not a queue.
 | Every dashboard screenshot is in **EGP**. The "15M+ revenue generated" in his bio corresponds to a highlight titled "15 million+egp" — so EGP, roughly USD 300K at current rates, not USD millions. | `currency` on the client record is load-bearing, not cosmetic. Any cross-client portfolio view needs a conversion policy and a stated as-of rate.                                                  |
 | All content is **Egyptian-dialect Arabic with English technical terms mixed in** (ABO, CBO, CVR, CPL, Advantage+). Creative in-image text is Arabic, RTL.                                           | `languages` on the client record is load-bearing. Creative briefs, Higgsfield prompts and any LLM evaluation must handle Arabic and RTL text-in-image, which is a known weak spot of image models. |
 | Verticals served: **e-commerce** (apparel, home goods), **aesthetic clinics**, **real estate**. A "Qatar project" highlight indicates GCC work.                                                     | Confirms ADR-0003's "market expansion" planned service, and that the first vertical slice should not assume e-commerce purchases are the only conversion type.                                     |
-| His stated ICP: brands **stuck at 200–600K EGP/month**, with "struggling at 300K per month" as the hook.                                                                                            | A crisp, externally-validated ICP statement for Enmo's own positioning.                                                                                                                            |
+| His stated ICP: brands **stuck at 200–600K EGP/month**, with "struggling at 300K per month" as the hook.                                                                                            | A crisp, externally-validated ICP statement for EnmoOS's own positioning.                                                                                                                            |
 
 ## 8. How he packages and sells the work
 
-Relevant because Enmo is itself an agency and ADR-0003 models engagements and deliverables.
+Relevant because EnmoOS is itself an agency and ADR-0003 models engagements and deliverables.
 
 - Offer ladder: **free audit → free consultation → paid engagement.** Every carousel ends with "DM SCALE for a free
   audit" or a Google Form in bio (`forms.gle/KFzeBV53QLzh9Xn16`).
@@ -232,7 +232,7 @@ In "Happy clients" and "Qatar project" he scribbles out client names and message
 "Client winz" he posts Shopify order notifications with the store name **vyrox wear** legible, along with order numbers,
 timestamps and amounts. Same operator, same week, opposite standards.
 
-This is the concrete version of the data-boundary question Codex's PR template already asks about. If Enmo's agents
+This is the concrete version of the data-boundary question Codex's PR template already asks about. If EnmoOS's agents
 assemble evidence bundles and PMs forward them, we need the rule in code — what may leave a client workspace, and in
 what form — rather than in an agent's judgement. It also bears on ADR-0003's brand "do-not-use list", which currently
 reads as a creative constraint and may need to cover client identity in outbound material.
