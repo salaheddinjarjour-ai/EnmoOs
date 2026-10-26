@@ -6,6 +6,7 @@ import {
   type MediaPlanInput,
 } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, json } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * MEDIA_BUYER.plan prompt (Phase 2, unit H). The advisory paid-media plan for one campaign: a
@@ -14,7 +15,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, jso
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MEDIA_BUYER_PROMPT_VERSION = "media_buyer.plan.v1";
+export const MEDIA_BUYER_PROMPT_VERSION = `media_buyer.plan.v2${skillsFingerprint("MEDIA_BUYER", "plan")}`;
 
 const KPI_NAMES = Object.entries(MEDIA_KPI)
   .map(([metric, { label }]) => `${metric} (${label})`)
@@ -42,6 +43,8 @@ The brand block (the client, its enabled platforms, banned words and what it tol
 - KPI metrics are one of: ${KPI_NAMES}. A target is in the metric's own unit: a count, a percentage (up to 100), an amount in the plan's currency in major units (12.5 means 12.50), or a multiple. Targets are planning figures, not promises: say in the assumptions what you based them on, and never present a benchmark you were not given as a fact.
 - Ad copy fits the platform: headline under ${MEDIA_PLAN_LIMITS.headlineMax} characters, primary text under ${MEDIA_PLAN_LIMITS.primaryTextMax}, call to action under ${MEDIA_PLAN_LIMITS.callToActionMax}. It says what the post says, in the brand's voice, with no claim the brief doesn't support.
 - This is advice only. Don't write instructions that need an integration, an API or an automatic rule, and don't promise a result.
+
+${renderSkillsBlock("MEDIA_BUYER", "plan")}
 
 ${PLAIN_WRITING_RULE}
 

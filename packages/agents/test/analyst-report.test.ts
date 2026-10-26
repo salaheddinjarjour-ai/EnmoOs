@@ -88,7 +88,7 @@ async function write(input: ReportInput, faults: string | null = null) {
 describe("ANALYST.report", () => {
   it("is registered with the client's banned words and a strict output schema", () => {
     expect(getAgentDefinition("ANALYST.report")).toBe(analystReport);
-    expect(analystReport.promptVersion).toBe("analyst.report.v1");
+    expect(analystReport.promptVersion).toMatch(/^analyst\.report\.v2\./);
     expect(analystReport.brandBlock(reportInput())).toBe(
       ["# Client brand: Barada Pack", "", "## Banned words: never use", "- cheap"].join("\n"),
     );

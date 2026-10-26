@@ -23,6 +23,7 @@ describe("navSections", () => {
       "Brainstorm",
       "Results",
       "Clients",
+      "The Team",
     ]);
   });
 
@@ -68,6 +69,7 @@ describe("activeNavItem", () => {
     expect(activeNavItem("/brief/cm123")?.label).toBe("The Brief");
     expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
     expect(activeNavItem("/clients")?.label).toBe("Clients");
+    expect(activeNavItem("/team")?.label).toBe("The Team");
     expect(activeNavItem("/developer/anything")?.label).toBe("Developer");
     expect(activeNavItem("/lab")?.label).toBe("ENMO Lab");
     expect(activeNavItem("/vault")?.label).toBe("ENMO Lab");
@@ -89,7 +91,7 @@ describe("navHref", () => {
   });
 
   it("leaves screens about everything, and every screen without a client, as they are", () => {
-    for (const href of ["/command", "/clients", "/developer", "/admin/users"]) {
+    for (const href of ["/command", "/clients", "/team", "/developer", "/admin/users"]) {
       expect(navHref(byHref(href), "cl1")).toBe(href);
     }
     expect(navHref(byHref("/calendar"), null)).toBe("/calendar");

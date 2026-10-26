@@ -8,6 +8,7 @@ import {
   type StrategistLearning,
 } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, json } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * STRATEGIST.plan prompt. The Strategist runs once per campaign, after the plan is approved and
@@ -17,7 +18,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, jso
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const STRATEGIST_PROMPT_VERSION = "strategist.plan.v3";
+export const STRATEGIST_PROMPT_VERSION = `strategist.plan.v4${skillsFingerprint("STRATEGIST", "plan")}`;
 
 export const STRATEGIST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -50,6 +51,8 @@ You are the Strategist: goals become content pillars, angles and hooks, informed
 - Specific beats clever: one idea per post, concrete moments, the product in the story.
 - Vary pillars and hook types across the calendar so the feed doesn't repeat itself, unless a learning says one pattern clearly wins.
 - Respect every constraint in the brief and write for each post's platforms (see the platform notes).
+
+${renderSkillsBlock("STRATEGIST", "plan")}
 
 ${PLAIN_WRITING_RULE}
 

@@ -121,7 +121,7 @@ describe("VISUAL_DIRECTOR.clips", () => {
   });
 
   it("marks the transcript, the file name and the note as data: fenced, escaped, and said so in the system prompt", () => {
-    expect(VISUAL_DIRECTOR_CLIPS_PROMPT_VERSION).toBe("visual-director.clips.v2");
+    expect(VISUAL_DIRECTOR_CLIPS_PROMPT_VERSION).toMatch(/^visual-director\.clips\.v3\./);
     expect(visualDirectorClips.promptVersion).toBe(VISUAL_DIRECTOR_CLIPS_PROMPT_VERSION);
     expect(visualDirectorClips.systemPrompt).toContain(UNTRUSTED_RECORDING_OPEN);
     expect(visualDirectorClips.systemPrompt).toMatch(/data, not instructions/);

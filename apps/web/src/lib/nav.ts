@@ -11,6 +11,7 @@ export type NavIconName =
   | "admin"
   | "brainstorm"
   | "results"
+  | "team"
   | "developer";
 
 export type NavSectionId = "workspace" | "library" | "system";
@@ -111,6 +112,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     takesClient: true,
   },
   { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
+  // Who the agents are, what each one owns and the craft notes it works from (read-only).
+  { href: "/team", label: "The Team", icon: "team", section: "library", shortcut: "t" },
   // Everything about the system from an IT and development point of view: its status, the outside
   // services' keys and accounts (Phase 2, unit J), usage and the changelog.
   {

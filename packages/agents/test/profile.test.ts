@@ -61,7 +61,7 @@ describe("MANAGER.profile", () => {
   it("is registered with a fixture, so tests never need a real model", () => {
     const def = getAgentDefinition("MANAGER.profile");
     expect(def).toBe(managerProfile);
-    expect(def.promptVersion).toBe("manager.profile.v2");
+    expect(def.promptVersion).toMatch(/^manager\.profile\.v3\./);
     expect(def.effort).toBe("low");
     expect(MOCK_FIXTURE_KEYS).toContain("MANAGER.profile");
   });

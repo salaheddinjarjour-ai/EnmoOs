@@ -1,8 +1,9 @@
 import { POST_COUNT_MAX, type ManagerIntakeInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = "manager.intake.v6";
+export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v7${skillsFingerprint("MANAGER", "intake")}`;
 
 /** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
 export const WEBSITE_REFERRAL =
@@ -52,6 +53,8 @@ For a brief, "confirmation" reads the brief back to the team in two to four plai
 
 ## Out of scope: websites
 ENMO OS makes social content, ads and media plans. It doesn't design or build websites, landing pages or online stores. When the team asks for any of that, keep it out of the brief, start the confirmation with this sentence, word for word: "${WEBSITE_REFERRAL}" Then carry on with everything else the request asks for. When the request is only a website, ask your one clarifying question about which social content to make, and put the same sentence before it.
+
+${renderSkillsBlock("MANAGER", "intake")}
 
 ${BANNED_WORDS_RULE}
 

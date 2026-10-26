@@ -45,7 +45,7 @@ describe("MEDIA_BUYER.plan", () => {
   it("is registered with a strict output schema and the brand block", () => {
     expect(getAgentDefinition("MEDIA_BUYER.plan")).toBe(mediaBuyerPlan);
     expect(MOCK_FIXTURE_KEYS).toContain("MEDIA_BUYER.plan");
-    expect(mediaBuyerPlan.promptVersion).toBe("media_buyer.plan.v1");
+    expect(mediaBuyerPlan.promptVersion).toMatch(/^media_buyer\.plan\.v2\./);
     expect(mediaBuyerPlan.agent).toBe("MEDIA_BUYER");
     expect(zodOutputFormat(MediaPlanOutput).schema).toMatchObject({
       type: "object",

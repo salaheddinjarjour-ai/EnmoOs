@@ -14,6 +14,7 @@ export * from "./platform-notes";
 export * from "./discovery";
 export * from "./house-style";
 export * from "./clip-post";
+export * from "./agent-skills";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";

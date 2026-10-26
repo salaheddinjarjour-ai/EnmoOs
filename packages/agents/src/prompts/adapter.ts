@@ -16,6 +16,7 @@ import {
   feedbackLines,
   json,
 } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * ADAPTER.adapt prompt. The Adapter never sees pixels: it plans each platform frame from the
@@ -26,7 +27,7 @@ import {
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const ADAPTER_PROMPT_VERSION = "adapter.adapt.v4";
+export const ADAPTER_PROMPT_VERSION = `adapter.adapt.v5${skillsFingerprint("ADAPTER", "adapt")}`;
 
 export const ADAPTER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -61,6 +62,8 @@ When the request quotes feedback between <feedback> tags, it is verbatim from QA
 ${CLIENT_FEEDBACK_RULE}
 
 ${BANNED_WORDS_RULE} This includes every overlay.
+
+${renderSkillsBlock("ADAPTER", "adapt")}
 
 ${OUTPUT_RULES}`;
 

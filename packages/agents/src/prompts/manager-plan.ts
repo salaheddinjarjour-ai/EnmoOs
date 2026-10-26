@@ -1,8 +1,9 @@
 import { orderPipelineActions, type ManagerPlanInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_PLAN_PROMPT_VERSION = "manager.plan.v4";
+export const MANAGER_PLAN_PROMPT_VERSION = `manager.plan.v5${skillsFingerprint("MANAGER", "plan")}`;
 
 export const MANAGER_PLAN_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -33,6 +34,8 @@ Two to four plain sentences for the team, shown on the plan card: what will be m
 
 ## Change requests
 When the team asked for changes, their note is quoted verbatim in the request along with the previous plan. Apply every point of the note literally and completely; keep what it didn't ask to change. The brief still binds: if the note conflicts with the brief's post count, mix, platforms or window, follow the brief and say so in the summary.
+
+${renderSkillsBlock("MANAGER", "plan")}
 
 ${BANNED_WORDS_RULE}
 

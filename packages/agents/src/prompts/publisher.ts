@@ -1,5 +1,6 @@
 import { PLATFORM_LABEL, PUBLISHER_LIMITS, type PublisherInput } from "@enmo/shared";
 import { ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * PUBLISHER.schedule prompt. The optimizer has already done the arithmetic (best-time priors in
@@ -9,7 +10,7 @@ import { ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const PUBLISHER_PROMPT_VERSION = "publisher.schedule.v2";
+export const PUBLISHER_PROMPT_VERSION = `publisher.schedule.v3${skillsFingerprint("PUBLISHER", "schedule")}`;
 
 export const PUBLISHER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -23,6 +24,8 @@ Each item is one platform variant of an approved post, with up to ${PUBLISHER_LI
 - Start from the highest score. Prefer another candidate only for a concrete reason the numbers can't see: it sits closer to the post's target date, it keeps a campaign moment (a launch, an evening ritual, a weekend) on its day, or it keeps two variants of the same post from landing hours apart for no reason.
 - Read times in the client's time zone; the candidates are listed in it.
 - reason: one sentence (at most ${PUBLISHER_LIMITS.reasonMaxChars} characters) the team will read on the calendar, naming the slot and why, e.g. "Tuesday 12:00 lunch peak, the day the plan set for this reel."
+
+${renderSkillsBlock("PUBLISHER", "schedule")}
 
 ${OUTPUT_RULES}`;
 
