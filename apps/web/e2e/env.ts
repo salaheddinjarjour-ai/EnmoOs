@@ -1,8 +1,19 @@
 /* Constants shared by playwright.config.ts and the specs (e.g. `import { E2E_ADMIN } from "./env"`). */
 
+/** A port from the environment, or the default; a value that is not a port is refused. */
+function port(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    throw new Error(`${name} must be a port number, not "${raw}"`);
+  }
+  return value;
+}
+
 /** E2E_API_PORT / E2E_WEB_PORT move the suite off 4100 / 3100, so two worktrees can run it at once. */
-export const API_PORT = Number(process.env.E2E_API_PORT ?? 4100);
-export const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
+export const API_PORT = port("E2E_API_PORT", 4100);
+export const WEB_PORT = port("E2E_WEB_PORT", 3100);
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 
