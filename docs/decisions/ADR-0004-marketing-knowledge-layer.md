@@ -23,24 +23,24 @@
 
 ### 2. Five trust tiers, and they are not interchangeable
 
-| Tier | Source kind | Permitted use |
-|---|---|---|
-| `client` | The client's or agency's own standing rule, confirmed by the owner | Blocking constraint |
-| `T1` | The platform's own policy, spec or API reference | Blocking constraint |
-| `T2` | Standards body (IAB Tech Lab, MRC, W3C, IETF) | Vocabulary, taxonomies, interoperability |
-| `T3` | Regulator (FTC, EDPB, national) | Blocking constraint, per client market |
-| `T4` | Research institute (Ehrenberg-Bass, IPA, Analytic Partners, Baymard) | Prior, always cited |
-| `T5` | Practitioner, trade press, vendor blog | A lead to verify. Never an input to a decision. |
+| Tier     | Source kind                                                          | Permitted use                                   |
+| -------- | -------------------------------------------------------------------- | ----------------------------------------------- |
+| `client` | The client's or agency's own standing rule, confirmed by the owner   | Blocking constraint                             |
+| `T1`     | The platform's own policy, spec or API reference                     | Blocking constraint                             |
+| `T2`     | Standards body (IAB Tech Lab, MRC, W3C, IETF)                        | Vocabulary, taxonomies, interoperability        |
+| `T3`     | Regulator (FTC, EDPB, national)                                      | Blocking constraint, per client market          |
+| `T4`     | Research institute (Ehrenberg-Bass, IPA, Analytic Partners, Baymard) | Prior, always cited                             |
+| `T5`     | Practitioner, trade press, vendor blog                               | A lead to verify. Never an input to a decision. |
 
 A `T5` source may not be cited in a proposal. It may only justify opening a verification item.
 
 ### 3. Three lanes, because knowledge enforces differently
 
-| Lane | Contents | Enforcement |
-|---|---|---|
+| Lane         | Contents                                                                            | Enforcement                                                                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `constraint` | Platform policies, creative and feed specs, sender requirements, client brand rules | Machine-readable YAML under `docs/knowledge/constraints/`, run as a preflight check. `enforce: block` stops the proposal; `enforce: warn` annotates it. |
-| `prior` | Summaries we write from `T4` evidence, and from the practitioner note | Agent context. Must be cited by pack id in the output. |
-| `feed` | Ad transparency repositories and platform reporting | A connector, with its own rate and retention rules. |
+| `prior`      | Summaries we write from `T4` evidence, and from the practitioner note               | Agent context. Must be cited by pack id in the output.                                                                                                  |
+| `feed`       | Ad transparency repositories and platform reporting                                 | A connector, with its own rate and retention rules.                                                                                                     |
 
 ### 4. No recommendation without a citation
 
@@ -71,36 +71,36 @@ ADR-0002 chooses each agent's model by evals and there are none yet. Three sets,
 
 ### Option A: knowledge lives in the agents' system prompts
 
-| Dimension | Assessment |
-|---|---|
-| Complexity | Lowest: edit a prompt |
-| Cost | Cheap now, and the cost arrives as a client incident |
-| Scalability | Poor: no provenance, no freshness, no way to test a rule |
-| Team familiarity | High |
+| Dimension        | Assessment                                               |
+| ---------------- | -------------------------------------------------------- |
+| Complexity       | Lowest: edit a prompt                                    |
+| Cost             | Cheap now, and the cost arrives as a client incident     |
+| Scalability      | Poor: no provenance, no freshness, no way to test a rule |
+| Team familiarity | High                                                     |
 
 **Pros:** nothing to build; immediately available to the model.
 **Cons:** a PM cannot check a claim; a policy change is invisible; a hard rule and a prior read identically; the same fact drifts between two agents' prompts.
 
 ### Option B: a versioned registry with three enforcement lanes (**chosen**)
 
-| Dimension | Assessment |
-|---|---|
-| Complexity | One directory, one YAML schema, one validator |
-| Cost | Low, and most of it is writing things down once |
-| Scalability | New services add rows and packs, not code paths — same shape as ADR-0003's service catalogue |
-| Team familiarity | High: it is review-as-code |
+| Dimension        | Assessment                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| Complexity       | One directory, one YAML schema, one validator                                                |
+| Cost             | Low, and most of it is writing things down once                                              |
+| Scalability      | New services add rows and packs, not code paths — same shape as ADR-0003's service catalogue |
+| Team familiarity | High: it is review-as-code                                                                   |
 
 **Pros:** every recommendation is traceable; hard rules are tested rather than hoped for; drift is detectable; licensing is explicit; it works entirely inside Gates 0–2 with no provider account.
 **Cons:** curation is manual work, and a stale pack is a new failure mode to watch.
 
 ### Option C: retrieval over the live web at decision time
 
-| Dimension | Assessment |
-|---|---|
-| Complexity | Medium: an index and a retrieval step |
-| Cost | Per-query cost, plus the cost of being wrong |
-| Scalability | Looks best, behaves worst |
-| Team familiarity | Medium |
+| Dimension        | Assessment                                   |
+| ---------------- | -------------------------------------------- |
+| Complexity       | Medium: an index and a retrieval step        |
+| Cost             | Per-query cost, plus the cost of being wrong |
+| Scalability      | Looks best, behaves worst                    |
+| Team familiarity | Medium                                       |
 
 **Pros:** never stale in principle; no curation.
 **Cons:** the survey measured this and it failed — search ranked trade blogs and scrapers above primary sources, and the secondary results contradicted each other. Meta's pages return 403, so the most important platform is partly unreachable. Nothing is reproducible: the same question returns different evidence next week, which destroys the audit trail ADR-0001 depends on.
@@ -109,7 +109,7 @@ ADR-0002 chooses each agent's model by evals and there are none yet. Three sets,
 
 The decision rests on what a PM needs in order to approve something. A citation they can open beats a confident paragraph, and that requires the knowledge to be addressable — which Option A cannot offer and Option C cannot offer reproducibly. The curation cost of Option B is real but bounded: the sources that matter are a few dozen pages, and the survey has already read them. The lanes exist because the alternative is treating "ad copy must disclose a material connection" and "reach usually beats narrow targeting" as the same kind of statement.
 
-Option C is not rejected forever. Once the registry exists, retrieval over *our own* curated corpus is a sensible addition; retrieval over the open web at decision time is not.
+Option C is not rejected forever. Once the registry exists, retrieval over _our own_ curated corpus is a sensible addition; retrieval over the open web at decision time is not.
 
 ## Consequences
 
