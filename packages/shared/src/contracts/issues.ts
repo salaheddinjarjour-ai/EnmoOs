@@ -2,8 +2,9 @@ import { z } from "zod";
 
 /**
  * One reason an agent output (or a task graph) was rejected. The runner feeds these back to the
- * model verbatim, AgentEscalation carries them, and AgentRun.validationErrors stores them, so
- * every validator in the system speaks this one shape.
+ * model verbatim, AgentEscalation carries them, and AgentRun.validationErrors stores them (for a
+ * call that failed, the provider's error is its one issue), so every validator in the system
+ * speaks this one shape.
  */
 export const Issue = z.object({
   /** JSON path into the checked value, e.g. `nodes[3].deps[0]`; "" for the value as a whole. */
