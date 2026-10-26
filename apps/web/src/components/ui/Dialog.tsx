@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
@@ -35,7 +35,11 @@ export function Dialog({
   const titleId = useId();
   const descriptionId = useId();
 
-  useEffect(() => {
+  // A layout effect, so the dialog is open before any child's effect runs. A child that focuses
+  // its own field on mount (the command palette's search box) would otherwise call focus() on an
+  // element inside a still-closed <dialog>, which does nothing, and showModal() would then hand
+  // the focus to the Close button.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
