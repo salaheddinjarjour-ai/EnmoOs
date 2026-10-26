@@ -16,7 +16,7 @@ import {
 
 const NOW = "2026-10-25T08:00:00.000Z";
 
-// The answers from ENMO's questionnaire that the notes are about.
+// The answers the notes are about, from the agency's own questionnaire (its first client).
 const DISCOVERY: ClientDiscovery = {
   source: "ENMO discovery.csv",
   importedAt: NOW,
@@ -67,11 +67,11 @@ function client(overrides: Partial<ClientDto> = {}): ClientDto {
 }
 
 describe("the New client dialog's import note", () => {
-  it("names the platforms ENMO OS doesn't post to instead of dropping them", () => {
+  it("names the platforms EnmoOS doesn't post to instead of dropping them", () => {
     const profile = profileFromDiscovery(DISCOVERY.answers);
     expect(filledFields(profile)).toEqual(["name", "fonts", "platforms"]);
     expect(importNote(DISCOVERY, profile)).toBe(
-      "4 answers from ENMO discovery.csv. Filled in: name, fonts, platforms. Also asked for LinkedIn, X, Behance and YouTube, which ENMO OS doesn't post to yet. All answers are kept with the client for the agents.",
+      "4 answers from ENMO discovery.csv. Filled in: name, fonts, platforms. Also asked for LinkedIn, X, Behance and YouTube, which EnmoOS doesn't post to yet. All answers are kept with the client for the agents.",
     );
   });
 
@@ -88,7 +88,7 @@ describe("the New client dialog's import note", () => {
 describe("the Discovery tab's notes", () => {
   it("names the other platforms, and asks for the colours while the palette is the default", () => {
     expect(discoveryNotes(client())).toEqual([
-      "Also asked for LinkedIn, X, Behance and YouTube. ENMO OS doesn't post there yet, so plan those by hand.",
+      "Also asked for LinkedIn, X, Behance and YouTube. EnmoOS doesn't post there yet, so plan those by hand.",
       "Colours named: “Green, Almost Black, White”. The palette is still the default greys: set it on the Visual style tab, or read the website on the Profile tab.",
     ]);
   });

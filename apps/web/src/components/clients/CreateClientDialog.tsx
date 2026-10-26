@@ -295,7 +295,7 @@ function CreateClientForm({
         placeholder="Warm, confident and rooted in Gulf coffee culture. Short sentences. Never salesy."
         hint={
           voiceDrafted
-            ? "Drafted from the questionnaire's answers on personality and words to avoid: check it. Every agent reads it before writing."
+            ? "Drafted from the questionnaire's answers on how the brand speaks: check it. Every agent reads it before writing."
             : "Optional now. Every agent reads it before writing."
         }
         error={errors.brandVoice}

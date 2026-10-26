@@ -10,7 +10,7 @@ import {
   parseDiscoveryCsv,
   profileFromDiscovery,
 } from "../src";
-import { ENMO_DISCOVERY_CSV } from "./fixtures/enmo-discovery";
+import { FIRST_CLIENT_DISCOVERY_CSV } from "./fixtures/first-client-discovery";
 
 // The shape of the team's questionnaire export: a header row, the category only on the first row
 // of each section, quoted answers with commas, quotes and line breaks.
@@ -84,7 +84,7 @@ describe("profileFromDiscovery", () => {
     expect(profile.avoid).toEqual(["Stock-photo smiles", "neon"]);
     // Both fonts, in the order given: the first for headlines, the second for body text.
     expect(profile.typography).toEqual({ display: "TAJAWAL", body: "POPPINS" });
-    // The platforms ENMO OS publishes to are ticked; the others are named, not dropped.
+    // The platforms EnmoOS publishes to are ticked; the others are named, not dropped.
     expect(profile.platforms).toEqual(["INSTAGRAM", "FACEBOOK"]);
     expect(profile.otherPlatforms).toEqual(["LinkedIn", "YouTube"]);
     // "-" says nothing about colours.
@@ -92,8 +92,8 @@ describe("profileFromDiscovery", () => {
     expect(profile.colorsNamed).toBeUndefined();
   });
 
-  it("reads ENMO's own questionnaire the way the team filled it", () => {
-    const profile = profileFromDiscovery(parseDiscoveryCsv(ENMO_DISCOVERY_CSV));
+  it("reads the agency's own questionnaire (its first client) the way the team filled it", () => {
+    const profile = profileFromDiscovery(parseDiscoveryCsv(FIRST_CLIENT_DISCOVERY_CSV));
     expect(profile.name).toBe("ENMO - إنمو");
     // "TAJAWAL, POPPINS": both kept, whatever the case.
     expect(profile.typography).toEqual({ display: "TAJAWAL", body: "POPPINS" });

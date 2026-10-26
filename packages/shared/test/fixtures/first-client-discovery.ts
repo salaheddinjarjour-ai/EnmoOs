@@ -1,9 +1,9 @@
 /*
- * ENMO's own discovery questionnaire, as the team exported it from the sheet (CSV): the header, the
- * sections and the answers the profile is drafted from, word for word. People's names and the
- * brand guidelines' Drive links are left out.
+ * The agency's own discovery questionnaire (its first client), as the team exported it from the
+ * sheet (CSV): the header, the sections and the answers the profile is drafted from, word for
+ * word. People's names and the brand guidelines' Drive links are left out.
  */
-export const ENMO_DISCOVERY_CSV = `Category,Question / Information Required,Client Response / Notes
+export const FIRST_CLIENT_DISCOVERY_CSV = `Category,Question / Information Required,Client Response / Notes
 Brand Overview,What is the official brand name and how should it be written across all communications?,ENMO - إنمو
 ,What does ENMO offer? Please describe the main products/services.,"Enmo provides Brand Strategy, Digital Marketing, Web Design & Development, Motion & Video, and Performance Analytics. More services related to digital marketing and media maybe added according to the client's request."
 ,What is ENMO's main value proposition?,"A growth partner that builds digital experiences designed to move people. Its approach combines strategy, design, execution, measurement, and optimization."

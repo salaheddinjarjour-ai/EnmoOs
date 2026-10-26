@@ -541,7 +541,7 @@ test("a client is drafted from its discovery questionnaire, and keeps every answ
   });
   await expect(
     dialog.getByText(
-      "8 answers from Sahara Labs discovery.csv. Filled in: name, brand voice, visual style, fonts, platforms. Also asked for LinkedIn, which ENMO OS doesn't post to yet.",
+      "8 answers from Sahara Labs discovery.csv. Filled in: name, brand voice, visual style, fonts, platforms. Also asked for LinkedIn, which EnmoOS doesn't post to yet.",
       { exact: false },
     ),
   ).toBeVisible();

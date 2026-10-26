@@ -9,7 +9,7 @@ import { PALETTE_SLOTS, paletteSlotIsSet } from "@/components/profile/profile-mo
 
 /*
  * The words around a discovery questionnaire, kept apart from the screens: what an import filled
- * in, and what the answers asked for that the profile doesn't hold (platforms ENMO OS doesn't post
+ * in, and what the answers asked for that the profile doesn't hold (platforms EnmoOS doesn't post
  * to, colours named without codes), so nothing the client said is dropped without a word.
  */
 
@@ -34,7 +34,7 @@ function inWords(items: readonly string[]): string {
 /** The New client dialog's note on a questionnaire it just read. */
 export function importNote(discovery: ClientDiscovery, profile: DiscoveryProfile): string {
   const others = profile.otherPlatforms
-    ? ` Also asked for ${inWords(profile.otherPlatforms)}, which ENMO OS doesn't post to yet.`
+    ? ` Also asked for ${inWords(profile.otherPlatforms)}, which EnmoOS doesn't post to yet.`
     : "";
   return `${discovery.answers.length} answers from ${discovery.source}. Filled in: ${
     filledFields(profile).join(", ") || "nothing recognised"
@@ -65,7 +65,7 @@ export function discoveryNotes(client: ClientDto): string[] {
   const notes: string[] = [];
   if (profile.otherPlatforms) {
     notes.push(
-      `Also asked for ${inWords(profile.otherPlatforms)}. ENMO OS doesn't post there yet, so plan those by hand.`,
+      `Also asked for ${inWords(profile.otherPlatforms)}. EnmoOS doesn't post there yet, so plan those by hand.`,
     );
   }
   const paletteSet = PALETTE_SLOTS.some((slot) => paletteSlotIsSet(client.visualStyle, slot));

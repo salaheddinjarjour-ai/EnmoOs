@@ -160,7 +160,7 @@ export interface DiscoveryProfile {
   avoid?: string[];
   typography?: { display: BrandFont; body: BrandFont };
   platforms?: Platform[];
-  /** Platforms the client asked for that ENMO OS doesn't post to ("LinkedIn", "X"), in its order. */
+  /** Platforms the client asked for that EnmoOS doesn't post to ("LinkedIn", "X"), in its order. */
   otherPlatforms?: string[];
   /** The brand colours answer as given, when there is one. */
   colorsNamed?: string;
@@ -203,7 +203,7 @@ const PLATFORM_NAMES: ReadonlyArray<[RegExp, Platform]> = [
   [/tiktok/i, "TIKTOK"],
 ];
 
-/** Platforms a questionnaire asks for that ENMO OS doesn't post to: named for the team, not dropped. */
+/** Platforms a questionnaire asks for that EnmoOS doesn't post to: named for the team, not dropped. */
 const OTHER_PLATFORM_NAMES: ReadonlyArray<[RegExp, string]> = [
   [/linked\s*in/i, "LinkedIn"],
   [/\bx\b|twitter/i, "X"],
