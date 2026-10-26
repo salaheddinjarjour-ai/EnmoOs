@@ -14,7 +14,7 @@ profiles:
     models_available: [last_click, data_driven]
     model_default: data_driven
     models_retired: [first_click, linear, time_decay, position_based]
-    window_click_days: null       # not stated on the attribution-models page
+    window_click_days: null # not stated on the attribution-models page
     window_view_days: null
     status: verified
     note: >
@@ -27,8 +27,8 @@ profiles:
     platform: meta
     models_available: [fixed_window]
     model_default: fixed_window
-    window_click_days: 7          # UNCONFIRMED
-    window_view_days: 1           # UNCONFIRMED
+    window_click_days: 7 # UNCONFIRMED
+    window_view_days: 1 # UNCONFIRMED
     status: unverified
     note: >
       Practitioner-sourced only; Meta's own help pages return 403 to automated
@@ -71,9 +71,9 @@ schema_implications:
     - metric_key
     - platform
     - attribution_profile_id
-    - summable_across_platforms   # default false
+    - summable_across_platforms # default false
   measurement_readiness:
-    - consent_mode_signals        # ad_storage, analytics_storage, ad_user_data, ad_personalization
+    - consent_mode_signals # ad_storage, analytics_storage, ad_user_data, ad_personalization
     - conversions_api_dataset_id
     - ga4_property_id
-    - event_transport             # server | browser | both
+    - event_transport # server | browser | both
