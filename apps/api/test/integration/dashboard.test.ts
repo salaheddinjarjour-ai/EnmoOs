@@ -1078,6 +1078,88 @@ describe("GET /v1/dashboard/alerts", () => {
     ]);
     await obliterateQueues(t.deps);
   });
+
+  it("keeps a failed Manager step open until the Manager answers, unnamed briefs included", async () => {
+    const db = testDb();
+    const alpha = await createClient({ name: "Alpha" });
+    const briefing = (clientId: string | null) =>
+      db.campaign.create({
+        data: {
+          clientId,
+          name: "Spring brief",
+          status: "BRIEFING",
+          createdById: admin.id,
+          thread: { create: {} },
+        },
+        include: { thread: true },
+      });
+    const failed = (campaign: Campaign, at: Date, kind: "escalated" | "failed" = "escalated") =>
+      db.auditLog.create({
+        data: {
+          action: "manager.failed",
+          entityType: "Campaign",
+          entityId: campaign.id,
+          data: { step: "intake", kind, reason: "API_ERROR", message: `${campaign.id} failed.` },
+          createdAt: at,
+        },
+      });
+    const asked = (campaign: Awaited<ReturnType<typeof briefing>>, at: Date) =>
+      db.chatMessage.create({
+        data: {
+          threadId: campaign.thread!.id,
+          role: "AGENT",
+          agent: "MANAGER",
+          kind: "CLARIFY",
+          content: "Which dates?",
+          payload: {},
+          createdAt: at,
+        },
+      });
+
+    const waiting = await briefing(alpha.id);
+    await failed(waiting, ago(4 * HOUR_MS));
+    // Its intake failed before the brief named a client: listed over every client.
+    const unnamed = await briefing(null);
+    await failed(unnamed, ago(3 * HOUR_MS));
+    // The Manager asked its question after the failure: nothing left to look at.
+    const answered = await briefing(alpha.id);
+    await failed(answered, ago(5 * HOUR_MS));
+    await asked(answered, ago(4.5 * HOUR_MS));
+    // Answered once, then the next turn's job ran out of retries: the newer failure stands.
+    const again = await briefing(alpha.id);
+    await failed(again, ago(6 * HOUR_MS));
+    await asked(again, ago(5.5 * HOUR_MS));
+    await failed(again, ago(2 * HOUR_MS), "failed");
+    // Archived, or past planning: nothing to raise.
+    await failed(await campaignOf(alpha, { status: "ARCHIVED" }), ago(HOUR_MS));
+    await failed(await campaignOf(alpha, { status: "PRODUCING" }), ago(HOUR_MS));
+
+    const cookie = await cookieFor("EDITOR");
+    const listed = async (query: string) =>
+      (await get<AlertListResponse>(`/v1/dashboard/alerts${query}`, cookie)).items.map((item) => [
+        item.id,
+        item.kind,
+        item.clientId,
+        item.message,
+        item.href,
+      ]);
+    const row = (campaign: Campaign, kind: string) => [
+      `manager:${campaign.id}`,
+      kind,
+      campaign.clientId,
+      `${campaign.id} failed.`,
+      `/brief/${campaign.id}`,
+    ];
+    expect(await listed("")).toEqual([
+      row(again, "failed"),
+      row(unnamed, "escalated"),
+      row(waiting, "escalated"),
+    ]);
+    expect(await listed(`?clientId=${alpha.id}`)).toEqual([
+      row(again, "failed"),
+      row(waiting, "escalated"),
+    ]);
+  });
 });
 
 /* ─── learnings ─────────────────────────────────────────────────────────────────────────────── */
@@ -1775,6 +1857,15 @@ describe("query counts", () => {
         failedAt: ago(HOUR_MS),
       },
     });
+    const brief = await campaignOf(client, { status: "BRIEFING", name: `Brief ${index}` });
+    await db.auditLog.create({
+      data: {
+        action: "manager.failed",
+        entityType: "Campaign",
+        entityId: brief.id,
+        data: { step: "intake", kind: "escalated", reason: "API_ERROR", message: "It failed." },
+      },
+    });
   }
 
   it("reads each endpoint in the same number of queries however much there is", async () => {
@@ -1811,10 +1902,10 @@ describe("query counts", () => {
     for (let index = 2; index <= 5; index++) await seedClientWorld(index);
     expect(await queriesPerRead()).toEqual(one);
     // pipeline: GROUP BY status, FAILED placements, attention count, 7 columns' ids, the cards;
-    // alerts: tasks, jobs, held posts, blocked tasks, today's usage, accounts, posts, unread
-    // metrics, failed weekly analyses, live variants with a 24-hour capture (and, if any, their
-    // baselines); learnings: one page; growth: clients, campaigns, approved posts, scored
-    // variants, newest baselines.
-    expect(one).toEqual([11, 10, 1, 5]);
+    // alerts: tasks, briefing and planning campaigns (and, if any, their Manager failures), jobs,
+    // held posts, blocked tasks, today's usage, accounts, posts, unread metrics, failed weekly
+    // analyses, live variants with a 24-hour capture (and, if any, their baselines); learnings:
+    // one page; growth: clients, campaigns, approved posts, scored variants, newest baselines.
+    expect(one).toEqual([11, 12, 1, 5]);
   });
 });

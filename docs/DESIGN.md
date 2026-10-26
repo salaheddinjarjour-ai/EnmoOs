@@ -336,7 +336,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - `@@unique([graphId, nodeKey])`; indexes on `[status, updatedAt]` and `[postId]`
 - **AgentRun**: a ledger with one row per LLM attempt.
   - `taskId?`, `campaignId?`, `clientId?`, `agent`, `action`, `attempt`, `model`, `promptVersion`, `outcome`, `stopReason?`
-  - `inputSnapshot Json?`, `responseText?` (capped at 64 KB), `validationErrors Json?`
+  - `inputSnapshot Json?`, `responseText?` (capped at 64 KB), `validationErrors Json?` (Issue[]; for an `API_ERROR` attempt, one issue with the provider's error message, capped at 4 KB)
   - `thinkingText?`: the attempt's summarized thinking (MockLlm: its narrative), capped at 32 KB; `streamId?`: the live stream it was shown on (migration `0009_agent_run_thinking`)
   - token counts: input, output, cacheRead, cacheWrite; plus `latencyMs`
 - **TokenUsage**: `day @id @db.Date` (UTC); BigInt counters for input, output, cacheRead and cacheWrite; `calls`; `costUsdMicros`.
@@ -390,7 +390,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
   - index on `[clientId, applied, createdAt]`
 
 **System**
-- **AuditLog**: `actorId?`, `action` (e.g. auth.login, user.invite, plan.approve, approval.approve_all, publish.reschedule), `entityType`, `entityId?`, `data Json?`, `ip?`.
+- **AuditLog**: `actorId?`, `action` (e.g. auth.login, user.invite, plan.approve, approval.approve_all, publish.reschedule), `entityType`, `entityId?`, `data Json?`, `ip?`. `manager.failed` (no actor, a Campaign) records a Manager intake or plan that escalated or ran out of retries, with the alert's words; `GET /dashboard/alerts` lists the newest per campaign until the Manager answers the thread again (a question, a brief or a plan) or the campaign leaves planning.
 - **RealtimeEvent**: `id BigInt @id @default(autoincrement())`, `channel` ("global" | "thread:<id>"), `type`, `payload Json`. Index on `[channel, id]`. Pruned after 7 days.
 
 **Status mapping** (`shared/status.ts`)

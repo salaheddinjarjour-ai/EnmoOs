@@ -1,5 +1,6 @@
 import { InvalidAgentInput, type AgentEscalation, type BudgetExceeded } from "@enmo/agents";
-import type { AlertKind } from "@enmo/shared";
+import { AUDIT_ACTIONS } from "@enmo/shared";
+import { z } from "zod";
 import type { Deps } from "../deps";
 import {
   JOB,
@@ -8,6 +9,7 @@ import {
   type ManagerIntakeJob,
   type ManagerPlanJob,
 } from "../jobs/queues";
+import { AUDIT_ENTITY, recordAudit } from "../services/audit";
 import { getBudget, nextUtcMidnight, utcDay } from "../services/budget";
 import { EventBatch } from "./events";
 import { asSentence, handOffFromEscalation, handOffFromInvalidInput } from "./escalation";
@@ -15,10 +17,12 @@ import { createAgentMessage, messageCreated } from "./messages";
 
 /*
  * Failures of the campaign-level Manager calls (intake, plan), which have no AgentTask to park:
- * the Manager says what happened in the thread, an alert goes out, and a budget stop re-queues
- * the same job for just after UTC midnight. A job that fails its last attempt (the provider or our
- * infrastructure stayed down through every retry) is reported the same way: the thread shows the
- * Manager thinking until an agent message follows the team's turn, and nothing else would come.
+ * the Manager says what happened in the thread, an alert goes out and the failure is kept (a
+ * manager.failed audit row, which GET /dashboard/alerts lists until the Manager answers the thread
+ * again), and a budget stop re-queues the same job for just after UTC midnight. A job that fails
+ * its last attempt (the provider or our infrastructure stayed down through every retry) is
+ * reported the same way: the thread shows the Manager thinking until an agent message follows the
+ * team's turn, and nothing else would come.
  */
 
 interface CampaignRef {
@@ -44,37 +48,76 @@ export async function reportAgentFailure(deps: Deps, report: AgentFailureReport)
     report.error instanceof InvalidAgentInput
       ? handOffFromInvalidInput(report.error)
       : handOffFromEscalation(report.error);
+  const message = `Manager ${report.error.action} ${handOff.message}`;
+  // An escalated job ends normally, so nothing else logs it: the provider's words go in here.
+  deps.logger.error(
+    { campaignId: report.campaign.id, action: report.error.action, reason: handOff.reason },
+    message,
+  );
   await tellThread(deps, {
     threadId: report.threadId,
     campaign: report.campaign,
     content: report.content,
-    alert: { kind: "escalated", message: `Manager ${report.error.action} ${handOff.message}` },
+    failure: { step: report.error.action, kind: "escalated", reason: handOff.reason, message },
   });
 }
+
+/** The manager.failed audit row's data: what the Command Center's alert is built from. */
+export const ManagerFailureData = z.object({
+  /** The Manager action that failed: intake or plan. */
+  step: z.string(),
+  kind: z.enum(["escalated", "failed"]),
+  /** AgentEscalation.reason, INVALID_INPUT, or FAILED for a job that ran out of retries. */
+  reason: z.string(),
+  /** The alert's words, the provider's error included (the team's; the audit is the admins'). */
+  message: z.string(),
+});
+export type ManagerFailureData = z.infer<typeof ManagerFailureData>;
+
+/** The alert's words are kept to the length an AgentTask's error is. */
+const FAILURE_MESSAGE_MAX_CHARS = 2000;
 
 interface ThreadNotice {
   threadId: string;
   campaign: CampaignRef;
   content: string;
-  alert: { kind: Extract<AlertKind, "escalated" | "failed">; message: string };
+  failure: ManagerFailureData;
 }
 
-/** The Manager's TEXT message in the thread plus an alert about the campaign. */
+/**
+ * The Manager's TEXT message in the thread plus an alert about the campaign. The failure is kept
+ * as an audit row in the same transaction, so the alert outlives the page that saw it live: GET
+ * /dashboard/alerts lists it until the Manager answers the thread again (services/dashboard).
+ */
 async function tellThread(deps: Deps, notice: ThreadNotice): Promise<void> {
   const events = new EventBatch();
-  const message = await createAgentMessage(deps.prisma, {
-    threadId: notice.threadId,
-    agent: "MANAGER",
-    kind: "TEXT",
-    content: notice.content,
-    payload: null,
+  const failure: ManagerFailureData = {
+    ...notice.failure,
+    message: notice.failure.message.slice(0, FAILURE_MESSAGE_MAX_CHARS),
+  };
+  const message = await deps.prisma.$transaction(async (tx) => {
+    const created = await createAgentMessage(tx, {
+      threadId: notice.threadId,
+      agent: "MANAGER",
+      kind: "TEXT",
+      content: notice.content,
+      payload: null,
+    });
+    await recordAudit(tx, {
+      actorId: null,
+      action: AUDIT_ACTIONS.managerFailed,
+      entityType: AUDIT_ENTITY.campaign,
+      entityId: notice.campaign.id,
+      data: failure,
+    });
+    return created;
   });
   messageCreated(events, message);
   events.alert({
-    kind: notice.alert.kind,
+    kind: failure.kind,
     entityType: "Campaign",
     entityId: notice.campaign.id,
-    message: notice.alert.message,
+    message: failure.message,
     clientId: notice.campaign.clientId,
     campaignId: notice.campaign.id,
   });
@@ -115,8 +158,10 @@ export async function reportJobFailure(deps: Deps, failure: JobFailure): Promise
       threadId: campaign.thread.id,
       campaign,
       content: failure.content,
-      alert: {
+      failure: {
+        step: failure.action,
         kind: "failed",
+        reason: "FAILED",
         message: asSentence(`Manager ${failure.action} failed after every retry: ${reason}`),
       },
     });

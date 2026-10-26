@@ -18,6 +18,8 @@ export const AUDIT_ENTITY = {
   mediaPlan: "MediaPlan",
   clientSkill: "ClientSkill",
   brandKit: "BrandKitProposal",
+  // A Manager campaign step that couldn't finish (orchestrator/agent-failure.ts).
+  campaign: "Campaign",
 } as const;
 
 export interface AuditEntry {
