@@ -27,22 +27,30 @@ const UNSCHEDULED = entry({
 });
 
 describe("publishMark", () => {
-  it("reads a published job as LIVE, with the live indicator", () => {
-    expect(publishMark("PUBLISHED")).toEqual({ label: "LIVE", tone: "live" });
+  it("reads a published job as Live, with the live indicator", () => {
+    expect(publishMark("PUBLISHED")).toEqual({ label: "Live", tone: "live" });
   });
 
   it("shows the Publisher at work, and failures", () => {
     expect(publishMark("QUEUED").tone).toBe("working");
     expect(publishMark("PUBLISHING").tone).toBe("working");
-    expect(publishMark("FAILED")).toEqual({ label: "FAILED", tone: "failed" });
-    expect(publishMark("SCHEDULED")).toEqual({ label: "SCHEDULED", tone: "waiting" });
+    expect(publishMark("FAILED")).toEqual({ label: "Failed", tone: "failed" });
+    expect(publishMark("SCHEDULED")).toEqual({ label: "Scheduled", tone: "waiting" });
+  });
+
+  it("speaks in the status pills' sentence case, never machine tokens", () => {
+    const words = (
+      ["SCHEDULED", "QUEUED", "PUBLISHING", "PUBLISHED", "FAILED", "CANCELLED"] as const
+    ).map((status) => publishMark(status).label);
+    expect(words).toEqual(["Scheduled", "Queued", "Publishing", "Live", "Failed", "Cancelled"]);
+    expect(publishLine(UNSCHEDULED, "UTC").mark.label).toBe("Not scheduled");
   });
 });
 
 describe("publishLine", () => {
   it("says when a scheduled job goes out, in the client's time", () => {
     expect(publishLine(entry(), "Asia/Riyadh")).toEqual({
-      mark: { label: "SCHEDULED", tone: "waiting" },
+      mark: { label: "Scheduled", tone: "waiting" },
       when: "Thu 1 Oct, 19:00",
       liveUrl: null,
       dryRun: true,
@@ -60,7 +68,7 @@ describe("publishLine", () => {
       "Asia/Riyadh",
     );
     expect(live).toMatchObject({
-      mark: { label: "LIVE" },
+      mark: { label: "Live" },
       when: "Thu 1 Oct, 19:00",
       liveUrl: "https://dryrun.enmo.marketing/instagram/variant-1",
     });
@@ -76,7 +84,7 @@ describe("publishLine", () => {
 
   it("marks a platform with no job yet", () => {
     expect(publishLine(UNSCHEDULED, "UTC")).toMatchObject({
-      mark: { label: "NOT SCHEDULED" },
+      mark: { label: "Not scheduled" },
       when: null,
       dryRun: false,
     });

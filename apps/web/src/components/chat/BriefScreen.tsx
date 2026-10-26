@@ -15,6 +15,7 @@ import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { takeBriefHandoff } from "@/lib/brief-handoff";
 import { useCan } from "@/lib/auth";
+import { withClient } from "@/lib/client-param";
 import { useBriefWorkspace, type BriefDraft } from "./BriefLayout";
 import { groupByClient } from "./brief-model";
 import { CampaignStatusBadge } from "./CampaignStatusBadge";
@@ -23,7 +24,7 @@ import { NewBriefForm } from "./NewBriefForm";
 /*
  * The Brief (MASTER_PLAN §03, UI revision R8–R14): pick the client (or add one), brief the Manager
  * in plain words, then that client's briefs, newest first, or every brief grouped by client. The
- * picked client lives in the address (`?clientId=`), so the sidebar, the composer and the list
+ * picked client lives in the address (`?client=`), so the sidebar, the composer and the list
  * agree, and a link can open the Brief on one client.
  */
 
@@ -67,7 +68,7 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
 
   const pick = (id: string | null) => {
     setPicked(id);
-    router.replace(id ? `/brief?clientId=${encodeURIComponent(id)}` : "/brief", { scroll: false });
+    router.replace(withClient("/brief", id), { scroll: false });
   };
 
   return (

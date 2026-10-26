@@ -17,7 +17,12 @@ import { brandContextOf } from "./context";
 import { handOffFromEscalation, handOffFromInvalidInput } from "./escalation";
 import { EventBatch } from "./events";
 import { lockPost, shareLockCampaign } from "./locks";
-import { FROZEN_POST_STATUSES, postUpdated, requireTransition } from "./post-status";
+import {
+  FROZEN_POST_STATUSES,
+  postUpdated,
+  requireTransition,
+  STANDS_APPROVED,
+} from "./post-status";
 import { reportProgress } from "./progress";
 import { cancelScheduledForPost } from "./publishing";
 import { failTake } from "./render-outcomes";
@@ -346,7 +351,15 @@ async function reopenApproval(
   events: EventBatch,
 ): Promise<void> {
   const cancelled = await cancelOpenRounds(tx, postId, deps.clock.now());
-  if (cancelled.length === 0) return;
+  if (cancelled.length === 0) {
+    // Nothing to reopen, unless the post stands approved with no round (brought in by the client
+    // import): approved as imported, its new take goes through the client's chain.
+    const post = await tx.post.findUniqueOrThrow({
+      where: { id: postId },
+      select: { status: true },
+    });
+    if (!STANDS_APPROVED.has(post.status)) return;
+  }
   await cancelScheduledForPost(tx, events, postId, "takeReplaced");
   const updated = await requireTransition(tx, postId, "PENDING_APPROVAL", { approvedAt: null });
   const request = await openApprovalRound(tx, updated);

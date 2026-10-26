@@ -13,6 +13,14 @@ export function formatCount(value: number | null): string {
   return value === null ? "-" : COUNT.format(value);
 }
 
+/**
+ * A sum over posts (views, reach, engagements): "-" while none of the posts has numbers yet, since
+ * 0 would read as "nobody saw it" on a report that also says the numbers aren't in.
+ */
+export function formatMeasured(value: number, figures: { measured: number }): string {
+  return figures.measured === 0 ? "-" : formatCount(value);
+}
+
 /** 0.0421 → "4.2%"; "-" for no rate. */
 export function formatRate(rate: number | null): string {
   return rate === null ? "-" : `${(rate * 100).toFixed(1)}%`;

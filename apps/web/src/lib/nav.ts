@@ -1,4 +1,5 @@
 import type { Capability } from "@enmo/shared";
+import { withClient } from "./client-param";
 
 export type NavIconName =
   | "command"
@@ -10,6 +11,7 @@ export type NavIconName =
   | "admin"
   | "brainstorm"
   | "results"
+  | "team"
   | "developer";
 
 export type NavSectionId = "workspace" | "library" | "system";
@@ -27,6 +29,11 @@ export interface NavItem {
   matches?: readonly string[];
   /** Where it lives: the top bar's pills by default; "menu" is the account menu only. */
   placement?: "menu";
+  /**
+   * The screen works on one client at a time, so the navigation carries the current client to it
+   * (`?client=`, see lib/client-param.ts) instead of opening it on every client.
+   */
+  takesClient?: true;
 }
 
 export interface NavSection {
@@ -54,14 +61,29 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "workspace",
     shortcut: "h",
   },
-  { href: "/brief", label: "The Brief", icon: "brief", section: "workspace", shortcut: "b" },
-  { href: "/calendar", label: "Calendar", icon: "calendar", section: "workspace", shortcut: "l" },
+  {
+    href: "/brief",
+    label: "The Brief",
+    icon: "brief",
+    section: "workspace",
+    shortcut: "b",
+    takesClient: true,
+  },
+  {
+    href: "/calendar",
+    label: "Calendar",
+    icon: "calendar",
+    section: "workspace",
+    shortcut: "l",
+    takesClient: true,
+  },
   {
     href: "/approvals",
     label: "Approvals",
     icon: "approvals",
     section: "workspace",
     shortcut: "a",
+    takesClient: true,
   },
   {
     href: "/lab",
@@ -70,6 +92,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "workspace",
     shortcut: "v",
     matches: ["/vault"],
+    takesClient: true,
   },
   // Phase 2 (docs/PHASE_2_PLAN.md)
   {
@@ -78,9 +101,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: "brainstorm",
     section: "workspace",
     shortcut: "n",
+    takesClient: true,
   },
-  { href: "/results", label: "Results", icon: "results", section: "workspace", shortcut: "r" },
+  {
+    href: "/results",
+    label: "Results",
+    icon: "results",
+    section: "workspace",
+    shortcut: "r",
+    takesClient: true,
+  },
   { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
+  // Who the agents are, what each one owns and the craft notes it works from (read-only).
+  { href: "/team", label: "The Team", icon: "team", section: "library", shortcut: "t" },
   // Everything about the system from an IT and development point of view: its status, the outside
   // services' keys and accounts (Phase 2, unit J), usage and the changelog.
   {
@@ -103,6 +136,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     placement: "menu",
   },
 ];
+
+/** Where an item opens from the current client: its screen on that client, or the bare screen. */
+export function navHref(
+  item: Pick<NavItem, "href" | "takesClient">,
+  clientId: string | null | undefined,
+): string {
+  return item.takesClient ? withClient(item.href, clientId) : item.href;
+}
 
 export function isNavItemActive(item: NavItem, pathname: string): boolean {
   return [item.href, ...(item.matches ?? [])].some(

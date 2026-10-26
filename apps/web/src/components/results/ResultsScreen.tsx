@@ -3,7 +3,7 @@
 import { PLATFORM_LABEL, type ResultsPostDto, type ResultsResponse } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -17,10 +17,13 @@ import { formatDateTime } from "@/components/ui/time";
 import { useClients } from "@/hooks/useClients";
 import { useResults } from "@/hooks/useResults";
 import { errorMessage } from "@/lib/api";
+import { clientIdFromParams, withoutClient } from "@/lib/client-param";
+import { useStaleClient } from "@/lib/current-client";
 import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
   formatCount,
+  formatMeasured,
   formatPeriod,
   formatRate,
   formatVsUsual,
@@ -51,8 +54,17 @@ export function ResultsScreen() {
   const clients = useClients();
 
   const roster = useMemo(() => clients.data ?? [], [clients.data]);
-  const clientId = params.get("client") ?? roster[0]?.id ?? null;
+  const requested = clientIdFromParams(params);
+  // A client archived or gone since the link was made: the first client's results instead of a
+  // page that never loads, and the address drops it (once a fresh clients list confirms it).
+  const staleClient = useStaleClient(requested);
+  const clientId = (staleClient ? null : requested) ?? roster[0]?.id ?? null;
   const client = roster.find((candidate) => candidate.id === clientId) ?? null;
+  useEffect(() => {
+    if (staleClient) {
+      router.replace(`${pathname}${withoutClient(params.toString())}`, { scroll: false });
+    }
+  }, [staleClient, params, pathname, router]);
   const from = params.get("from");
   const to = params.get("to");
   const range = from && to && DAY_PATTERN.test(from) && DAY_PATTERN.test(to) ? { from, to } : null;
@@ -213,9 +225,9 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Tile label="Posts published" value={formatCount(totals.posts)} />
-          <Tile label="Views" value={formatCount(totals.views)} />
-          <Tile label="Reach" value={formatCount(totals.reach)} />
-          <Tile label="Engagements" value={formatCount(totals.engagements)} />
+          <Tile label="Views" value={formatMeasured(totals.views, totals)} />
+          <Tile label="Reach" value={formatMeasured(totals.reach, totals)} />
+          <Tile label="Engagements" value={formatMeasured(totals.engagements, totals)} />
           <Tile label="Engagement rate" value={formatRate(totals.engagementRate)} />
           <Tile
             label="Against usual"
@@ -274,11 +286,12 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
 function PostName({ post }: { post: ResultsPostDto }) {
   return (
     <span className="flex min-w-0 flex-col">
+      {/* A 36px-tall link: a tap target on a phone, not a line of text. */}
       <Link
         href={`/brief/${encodeURIComponent(post.campaignId)}`}
-        className="truncate text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
+        className="flex min-h-9 max-w-full items-center text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
       >
-        {post.title}
+        <span className="truncate">{post.title}</span>
       </Link>
       <span className="truncate text-xs text-steel">
         {post.campaignName} · {post.ref} · {PLATFORM_LABEL[post.platform]}

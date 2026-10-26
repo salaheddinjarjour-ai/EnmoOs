@@ -67,3 +67,4 @@ export {
   renderMediaBuyerUserMessage,
 } from "./media-buyer";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";
+export { renderSkills, renderSkillsBlock, skillsFingerprint } from "./skills";

@@ -109,9 +109,32 @@ function storedVideoKey(variant: { overlay: unknown }): string | null {
 }
 
 /** Opens round N+1 for the post with a snapshot of the client's current chain. */
-export async function openApprovalRound(
+export function openApprovalRound(
   db: Db,
   post: { id: string; clientId: string },
+): Promise<ApprovalRequest> {
+  return createRound(db, post, null);
+}
+
+/**
+ * Round N+1 opened already APPROVED, at its chain's last step, over what the post holds now. It is
+ * the approval of a post brought in from outside the app standing approved (the client import),
+ * given by the teammate who puts it on the calendar (services/publishing.ts schedule records their
+ * decision and audits it): from then on its content is held to this hash like any approved post's,
+ * so an edit or a new take reopens its approval and takes it off the calendar.
+ */
+export function openApprovedRound(
+  db: Db,
+  post: { id: string; clientId: string },
+  approvedAt: Date,
+): Promise<ApprovalRequest> {
+  return createRound(db, post, approvedAt);
+}
+
+async function createRound(
+  db: Db,
+  post: { id: string; clientId: string },
+  approvedAt: Date | null,
 ): Promise<ApprovalRequest> {
   // Sequential: `db` is usually a transaction, which runs one query at a time.
   const client = await db.client.findUniqueOrThrow({
@@ -133,10 +156,11 @@ export async function openApprovalRound(
     data: {
       postId: post.id,
       round: (latest?.round ?? 0) + 1,
-      status: "PENDING",
       chain,
-      currentStep: 0,
       contentHash: hash,
+      ...(approvedAt
+        ? { status: "APPROVED", currentStep: chain.steps.length - 1, resolvedAt: approvedAt }
+        : { status: "PENDING", currentStep: 0 }),
     },
   });
 }

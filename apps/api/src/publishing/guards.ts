@@ -9,6 +9,7 @@ import {
   type ApprovalStatus,
   type BannedWordHit,
   type Platform,
+  type PostStatus,
 } from "@enmo/shared";
 import { currentContentHash } from "../orchestrator/approval-round";
 import { TokenCryptoError, type TokenCipher } from "../lib/crypto";
@@ -17,8 +18,11 @@ import { publishingAccountUnchosen } from "../services/social-accounts";
 
 /*
  * The publish guard (DESIGN §F "Publishing safety"): when a job's slot comes, nothing goes out
- * unless (0) neither its campaign nor its client is archived, (1) the post's latest approval round
- * is APPROVED, (2) its contentHash still matches what the post holds now, (2b) when the client
+ * unless (0) neither its campaign nor its client is archived, (1) the post itself stands approved
+ * (its status one that follows its publish jobs, not back in approval) and its latest approval
+ * round is APPROVED (a post with no round has nothing approved to go out: one brought in from
+ * outside the app gets its round 1 from whoever schedules it, services/publishing.ts schedule),
+ * (2) its contentHash still matches what the post holds now, (2b) when the client
  * requires its own approval, its newest answer about this version of the post is APPROVED (it may
  * have asked for changes since the job was scheduled), (3) no text going out
  * uses the client's banned words (the list may have grown since approval), and (4) for a live job,
@@ -66,10 +70,24 @@ export type TokenState =
       decrypts: boolean;
     };
 
+/**
+ * Post statuses that follow their publish jobs: the post stands approved, and its jobs move it
+ * (services/publishing.ts schedules and retries only these). Any other means it went back to
+ * approval (or never left it), and nothing of it may go out.
+ */
+export const PUBLISHING_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
+  "APPROVED",
+  "SCHEDULED",
+  "PUBLISHING",
+  "LIVE",
+  "FAILED",
+]);
+
 export interface GuardSnapshot {
   platform: Platform;
   /** What of the post's is archived, if anything. */
   archived: "campaign" | "client" | null;
+  postStatus: PostStatus;
   latestRound: { status: ApprovalStatus; contentHash: string } | null;
   currentHash: string;
   /**
@@ -160,6 +178,15 @@ export function evaluateGuards(snapshot: GuardSnapshot): GuardFailure | null {
       accountStatus: null,
     };
   }
+  // A post back in approval (a hold that missed this job, say) is not approved, whatever its
+  // rounds say.
+  if (!PUBLISHING_POST_STATUSES.has(snapshot.postStatus)) {
+    return {
+      guard: "approval",
+      message: `The post is ${snapshot.postStatus.toLowerCase().replaceAll("_", " ")}, not approved`,
+      accountStatus: null,
+    };
+  }
   const round = snapshot.latestRound;
   if (!round || round.status !== "APPROVED") {
     return {
@@ -203,6 +230,8 @@ export interface GuardInput {
   postId: string;
   clientId: string;
   archived: "campaign" | "client" | null;
+  /** The post's status, as read under its lock. */
+  postStatus: PostStatus;
   /** Post.copy as stored. */
   copy: unknown;
   bannedWords: readonly string[];
@@ -301,6 +330,7 @@ export async function checkPublishGuards(
   const failure = evaluateGuards({
     platform: input.variant.platform,
     archived: input.archived,
+    postStatus: input.postStatus,
     latestRound: round,
     currentHash,
     ...(gate.owed

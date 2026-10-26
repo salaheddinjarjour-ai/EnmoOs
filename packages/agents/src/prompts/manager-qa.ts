@@ -1,8 +1,9 @@
 import { COPY_LIMITS, MAX_QA_REVISIONS, type ManagerQaInput } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, PLAIN_WRITING_RULE, json } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_QA_PROMPT_VERSION = "manager.qa.v3";
+export const MANAGER_QA_PROMPT_VERSION = `manager.qa.v4${skillsFingerprint("MANAGER", "qa")}`;
 
 export const MANAGER_QA_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -31,6 +32,8 @@ Review one post against its brief, its brand and the platform norms, then pass i
 
 ## Summary for the reviewer
 One or two sentences for the human reviewer on the post card: what the post does well and anything they should look at. Plain, specific, no scores.
+
+${renderSkillsBlock("MANAGER", "qa")}
 
 ${PLAIN_WRITING_RULE}
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -16,12 +16,17 @@ import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
+import { withoutClient } from "@/lib/client-param";
+import { useStaleClient } from "@/lib/current-client";
 import { ApprovalFilters } from "./ApprovalFilters";
 import { ApprovalTile } from "./ApprovalTile";
 import { PlansPanel } from "./PlansPanel";
 import { planRows } from "./plans-model";
 import {
+  approvalsScope,
   approvalsSearch,
+  approveAllNotice,
+  batchTitle,
   filtersFromSearchParams,
   hasFilters,
   keepSelectable,
@@ -45,8 +50,11 @@ import {
 
 const GRID_CLASS = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
+/** The page description for a tab, naming the client when the filter picked one. */
+function tabDescription(tab: "posts" | "plans", scope: string): string {
+  return tab === "plans"
+    ? `Campaign plans waiting for approval, ${scope}, and running ones you can ask more of. Nothing is generated until a plan is approved.`
+    : `Posts waiting for sign-off, ${scope}, newest first. Approve them one at a time, or select several and approve them together.`;
 }
 
 export function ApprovalsScreen() {
@@ -55,9 +63,20 @@ export function ApprovalsScreen() {
   const params = useSearchParams();
   const toast = useToast();
   const { user } = useSession();
-  const filters = useMemo(() => filtersFromSearchParams(params), [params]);
-  const approvals = useApprovals(toApprovalListQuery(filters));
   const clients = useClients();
+  const requested = useMemo(() => filtersFromSearchParams(params), [params]);
+  // A client archived or gone since the link was made is no filter: the queue is every client's,
+  // as the page says, and the address drops it (once a fresh clients list confirms it).
+  const staleClient = useStaleClient(requested.clientId);
+  const filters = useMemo(
+    () => (staleClient ? { ...requested, clientId: null } : requested),
+    [requested, staleClient],
+  );
+  useEffect(() => {
+    if (staleClient)
+      router.replace(`${pathname}${withoutClient(params.toString())}`, { scroll: false });
+  }, [staleClient, params, pathname, router]);
+  const approvals = useApprovals(toApprovalListQuery(filters));
   const campaigns = useCampaigns();
   const canBatch = useCan("approvals.approveAll");
   const canBrief = useCan("campaigns.create");
@@ -69,6 +88,7 @@ export function ApprovalsScreen() {
   const mine = useMemo(() => (canBatch ? selectableIds(requests) : []), [canBatch, requests]);
   // Rounds that left the queue (or stopped waiting on the viewer) drop out of the selection.
   const selected = keepSelectable(chosen, requests);
+  const selectedRequests = requests.filter((request) => selected.has(request.id));
   const allMineSelected = mine.length > 0 && mine.every((id) => selected.has(id));
   const waitingOnMe = requests.filter((request) => request.canDecide).length;
   const tab = params.get("tab") === "plans" ? "plans" : "posts";
@@ -103,15 +123,10 @@ export function ApprovalsScreen() {
       onSuccess: (result) => {
         setConfirming(false);
         setChosen(new Set());
-        const moved =
-          result.pendingCount > 0
-            ? ` ${plural(result.pendingCount, "post")} moved on to the next step of the chain.`
-            : "";
-        const skipped =
-          result.skippedCount > 0 ? ` ${plural(result.skippedCount, "post")} skipped.` : "";
+        const notice = approveAllNotice(result);
         toast.success(
-          `${plural(result.approvedCount, "post")} approved`,
-          `Logged to the audit trail as one approve-all by ${user.name}.${moved}${skipped}`,
+          notice.title,
+          `${notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all by ${user.name}.`,
         );
       },
     });
@@ -122,7 +137,14 @@ export function ApprovalsScreen() {
       <PageHeader
         hidden
         title="Approvals"
-        description="Posts waiting for sign-off, across all clients, newest first. Approve them one at a time, or select several and approve them together."
+        description={tabDescription(
+          tab,
+          approvalsScope(
+            (filters.clientId &&
+              clients.data?.find((client) => client.id === filters.clientId)?.name) ||
+              null,
+          ),
+        )}
       />
 
       <Tabs
@@ -194,9 +216,12 @@ export function ApprovalsScreen() {
                     </p>
                     <ul aria-label="Waiting for approval" className={GRID_CLASS}>
                       {requests.map((request) => (
+                        // Keyed by the post: an edit from the tile's drawer closes the round
+                        // and opens the next, and the tile (drawer and all) stays mounted.
                         <ApprovalTile
-                          key={request.id}
+                          key={request.postId}
                           request={request}
+                          viewerId={user.id}
                           selectable={canBatch && mine.includes(request.id)}
                           selected={selected.has(request.id)}
                           onSelectedChange={(on) => toggle(request.id, on)}
@@ -241,12 +266,13 @@ export function ApprovalsScreen() {
         open={confirming}
         onClose={() => setConfirming(false)}
         tone="primary"
-        title={`Approve ${plural(selected.size, "post")}?`}
+        title={batchTitle(selectedRequests)}
         description={
           <>
             Your step of the approval chain is approved on each selected post. It&apos;s logged to
-            the audit trail as one approve-all by {user.name}. Posts with later steps move on to
-            them; the rest go to the Publisher to be scheduled.
+            the audit trail as one approve-all by {user.name}. A post whose chain has later steps,
+            or whose step needs another signature, waits for them; the rest go to the Publisher to
+            be scheduled.
           </>
         }
         confirmLabel={`Approve ${selected.size}`}

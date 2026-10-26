@@ -18,11 +18,14 @@ import { roundLine, waitingOn } from "./approvals-model";
 
 export function ApprovalTile({
   request,
+  viewerId,
   selectable,
   selected,
   onSelectedChange,
 }: {
   request: ApprovalRequestDto;
+  /** The viewer, so a step they already signed says so. */
+  viewerId: string | null;
   /** Offer the batch checkbox (the viewer may approve-all, and decides this step). */
   selectable: boolean;
   selected: boolean;
@@ -69,7 +72,7 @@ export function ApprovalTile({
             {post.copy?.caption ?? post.angle ?? "No caption yet."}
           </p>
           <p className="text-xs leading-relaxed text-steel font-medium">
-            {roundLine(request)} · {waitingOn(request)} ·{" "}
+            {roundLine(request)} · {waitingOn(request, viewerId)} ·{" "}
             <RelativeTime iso={request.createdAt} className="normal-case" />
           </p>
           <ClientAnswerLine review={post.clientReview} />

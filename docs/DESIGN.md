@@ -818,6 +818,7 @@ Steps 1–2 run even for a week with too little to analyse (they are the fallbac
   - platform colours: IG `#C13584`, FB `#5B7FF0`, TikTok `#25F4EE`
 - Fonts: display Space Grotesk, body Inter, mono JetBrains Mono
 - Motion: `--ease-enmo: cubic-bezier(.2,.8,.2,1)`, transitions of 200–300ms, and `agent-pulse` and `shimmer` keyframes. Nothing bounces.
+- Appearance: light is the default; dark is a per-browser choice made with the moon button in the top bar (`lib/theme.ts` keeps it in localStorage and sets `data-theme="dark"` on `<html>`, applied before first paint). The system's `prefers-color-scheme` is not followed on purpose, so a phone in dark mode opens the app light until the person picks dark.
 
 **Data layer:**
 - `lib/api.ts`: fetch with `credentials: "include"` against `NEXT_PUBLIC_API_URL`, typed with the shared DTOs. A 401 redirects to `/login`.

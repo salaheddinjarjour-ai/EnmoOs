@@ -53,7 +53,8 @@ describe("optimisticallyApproved", () => {
     expect(optimisticallyApproved(pending(0, 1))).toMatchObject({
       status: "APPROVED",
       column: "SCHEDULED",
-      pill: "SCHEDULED",
+      // Approved with nothing scheduled yet: its own word until the Publisher places it.
+      pill: "APPROVED",
       approved: true,
       currentApproval: { status: "APPROVED", canDecide: false },
     });

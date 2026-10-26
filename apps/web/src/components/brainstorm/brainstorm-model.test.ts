@@ -195,7 +195,8 @@ describe("the hand-off to the Brief", () => {
         clientId: target.clientId,
         text: briefTextFromItems(target.clientName, chosen),
       });
-      expect(briefHandoffHref(target.clientId)).toBe("/brief?clientId=c1");
+      // The Brief opens on the client under the one address name (lib/client-param.ts).
+      expect(briefHandoffHref(target.clientId)).toBe("/brief?client=c1");
       const taken = takeBriefHandoff();
       expect(taken?.clientId).toBe("c1");
       expect(taken?.text).toContain("Qahwa Co");

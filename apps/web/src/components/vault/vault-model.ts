@@ -13,6 +13,7 @@ import {
   type AssetOrigin,
   type NamedRef,
 } from "@enmo/shared";
+import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 import { isRendering } from "./media";
 
 /*
@@ -82,7 +83,8 @@ export function filtersFromSearchParams(params: {
   const sceneIndex = placeIndex(params.get("sceneIndex"), COPY_LIMITS.scenesMax);
   return {
     q: (params.get("q") ?? "").slice(0, ASSET_SEARCH_MAX_LENGTH),
-    clientId: params.get("clientId") || null,
+    // `?client=` as everywhere else; the Lab's own older `?clientId=` still opens it.
+    clientId: clientIdFromParams(params),
     campaignId: params.get("campaignId") || null,
     sceneIndex,
     // A take fills a scene or a slide, never both: a scene wins.
@@ -152,7 +154,8 @@ export function withPlace(filters: VaultFilters, value: string): VaultFilters {
 export function vaultSearch(filters: VaultFilters, assetId: string | null): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(toAssetListFilters(filters))) {
-    params.set(key, String(value));
+    // The client is `?client=` in every screen's address (lib/client-param.ts), not the API's name.
+    params.set(key === "clientId" ? CLIENT_PARAM : key, String(value));
   }
   if (assetId) params.set("asset", assetId);
   const search = params.toString();

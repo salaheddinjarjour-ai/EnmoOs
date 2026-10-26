@@ -49,20 +49,22 @@ export function ConnectionsTab({
 
   return (
     <div className="flex flex-col gap-12">
-      <EditorSection
-        title="Live accounts"
-        description="The Instagram, Facebook and TikTok accounts the Publisher posts through."
-      >
-        <p className="text-sm leading-relaxed text-paper/90">
-          They are connected on the Accounts tab, where each one is checked and can be made the
-          account its platform publishes through.
-        </p>
+      {/* One line, not a section: the live accounts have a tab of their own. */}
+      <p className="text-sm leading-relaxed text-steel">
+        The Instagram, Facebook and TikTok accounts the Publisher posts through are on the{" "}
         {onShowAccounts ? (
-          <Button variant="secondary" className="w-fit" onClick={onShowAccounts}>
-            Open the Accounts tab
-          </Button>
-        ) : null}
-      </EditorSection>
+          <button
+            type="button"
+            onClick={onShowAccounts}
+            className="font-medium text-paper underline decoration-line underline-offset-4 hover:decoration-paper"
+          >
+            Accounts tab
+          </button>
+        ) : (
+          "Accounts tab"
+        )}
+        . This tab keeps the client&apos;s ids at other services.
+      </p>
 
       {connections.data ? (
         <ConnectionsForm

@@ -16,6 +16,7 @@ import { usePost } from "@/hooks/usePosts";
 import { usePendingMoves, useReschedulePublishJob } from "@/hooks/usePublishJobs";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { clientIdFromParams } from "@/lib/client-param";
 import { definePreference } from "@/lib/preference";
 import { AgendaList } from "./AgendaList";
 import {
@@ -78,7 +79,7 @@ export function CalendarScreen() {
   const viewerZone = useMemo(() => viewerTimeZone(), []);
   const currentMonth = monthOf(today);
   const month = parseMonth(params.get("month")) ?? currentMonth;
-  const clientId = params.get("client") || null;
+  const clientId = clientIdFromParams(params);
 
   const grid = useMemo(() => monthGrid(month), [month]);
   const calendar = useCalendar(calendarQuery(grid, clientId));

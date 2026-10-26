@@ -31,6 +31,7 @@ import { useClients } from "@/hooks/useClients";
 import { useUploads } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { withClient as briefFor } from "@/lib/client-param";
 import { downloadClientZip, type ZipProgress } from "./download";
 import {
   LAB_PAGE_STEP,
@@ -187,11 +188,7 @@ export function LabScreen() {
           }
           action={
             canBrief ? (
-              <ButtonLink
-                href={client ? `/brief?clientId=${encodeURIComponent(client.id)}` : "/brief"}
-                variant="primary"
-                size="lg"
-              >
+              <ButtonLink href={briefFor("/brief", client?.id)} variant="primary" size="lg">
                 Start a brief
               </ButtonLink>
             ) : null
@@ -272,10 +269,7 @@ export function LabScreen() {
             description="Videos and images queue here while they render, with the time each probably has left."
             action={
               canBrief ? (
-                <ButtonLink
-                  href={client ? `/brief?clientId=${encodeURIComponent(client.id)}` : "/brief"}
-                  variant="primary"
-                >
+                <ButtonLink href={briefFor("/brief", client?.id)} variant="primary">
                   Start a brief
                 </ButtonLink>
               ) : null
@@ -305,11 +299,7 @@ export function LabScreen() {
           client ? (
             <>
               {canBrief ? (
-                <ButtonLink
-                  href={`/brief?clientId=${encodeURIComponent(client.id)}`}
-                  variant="secondary"
-                  size="sm"
-                >
+                <ButtonLink href={briefFor("/brief", client.id)} variant="secondary" size="sm">
                   New brief
                 </ButtonLink>
               ) : null}

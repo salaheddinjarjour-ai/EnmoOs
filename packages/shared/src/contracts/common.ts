@@ -95,6 +95,31 @@ export const BriefDraft = z.object({
 export type BriefDraft = z.infer<typeof BriefDraft>;
 
 /**
+ * BriefDraft as the Manager writes it in a clarify (IntakeClarify.draft): an unknown list is [],
+ * and the window is always there with null dates. Every nullable field is a union in the output
+ * format, and the Messages API refuses a format with more than 16 of them: with BriefDraft the
+ * intake format had 19, so every brief was rejected (400) before the model ran. Each value is
+ * also a BriefDraft, so the stored CLARIFY payload keeps BriefDraft's shape.
+ */
+export const BriefDraftOutput = z.object({
+  clientId: z.string().nullable(),
+  title: z.string().nullable(),
+  objective: z.string().nullable(),
+  productFocus: z.string().nullable(),
+  audience: z.string().nullable(),
+  /** [] while unknown, like every list below. */
+  keyMessages: z.array(z.string()),
+  platforms: z.array(Platform),
+  postCount: z.int().min(POST_COUNT_MIN).max(POST_COUNT_MAX).nullable(),
+  postMix: z.array(PostMixItem),
+  window: z.object({ start: IsoDate.nullable(), end: IsoDate.nullable() }),
+  cadenceNotes: z.string().nullable(),
+  constraints: z.array(z.string()),
+  assumptions: z.array(z.string()),
+});
+export type BriefDraftOutput = z.infer<typeof BriefDraftOutput>;
+
+/**
  * Where revision feedback came from: a teammate (HUMAN), automated QA, or a client's comment on a
  * post that the team sent on (CLIENT: outside text from a review link, so the agents' prompts fence
  * it and bound what it can change). Stored inside AgentTask.feedback (JSON), not as a database enum.

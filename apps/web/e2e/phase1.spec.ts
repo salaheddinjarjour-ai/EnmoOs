@@ -84,6 +84,9 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   // The System card moved from the Command Center to Developer, Status.
   await page.goto("/developer?tab=status");
   await expect(page.getByRole("region", { name: "System" })).toContainText("Dry run");
+  // The Integrations tab sits under the page's own header: no second date and title inside it.
+  await page.goto("/developer?tab=integrations");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Developer"]);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
   await expect(page).toHaveURL(/\/clients$/);
@@ -115,7 +118,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   ).toBeVisible();
   await expect(clientPanel.getByRole("link", { name: "Start a brief" })).toHaveAttribute(
     "href",
-    /\/brief\?clientId=/,
+    /\/brief\?client=/,
   );
   // A narrow window still says the run is a test.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -253,7 +256,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
   await signIn(page, E2E_ADMIN);
   await (await openAccountMenu(page)).getByRole("menuitem", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
-  await expect(page.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Invite teammate" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite a teammate" });
@@ -403,7 +406,7 @@ test("a teammate revoked mid-session is sent to sign in; restored and promoted, 
     await admin.reload();
     const stalled = admin.getByRole("region", { name: "Approval chains the team can't complete" });
     // The notice mounts with the page header and says when it has checked the fresh chains.
-    await expect(admin.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
+    await expect(admin.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
     await expect(admin.getByText("Checking approval chains")).toHaveCount(0);
     await expect(members).toContainText(EDITOR.name);
     await expect(stalled).toHaveCount(0);

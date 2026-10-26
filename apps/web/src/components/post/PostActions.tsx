@@ -1,14 +1,15 @@
 "use client";
 
-import { CLIP_POST_CHANGES_NOTE, type PostDto } from "@enmo/shared";
+import { CLIP_POST_CHANGES_NOTE, type ApprovalRequestDto, type PostDto } from "@enmo/shared";
 import { useState } from "react";
+import { stepProgress } from "@/components/approvals/approvals-model";
 import { agentsCanRevise } from "@/components/clips/clip-post-model";
 import { Button, type ButtonSize } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { useToast } from "@/components/ui/Toast";
 import { useDecide } from "@/hooks/useApprovals";
 import { errorMessage } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useSession } from "@/lib/auth";
 import { RequestChangesDialog } from "./RequestChangesDialog";
 
 /*
@@ -29,6 +30,28 @@ export function isDecidable(post: PostDto): boolean {
   return post.currentApproval?.status === "PENDING" && post.currentApproval.canDecide;
 }
 
+/**
+ * The toast after the viewer's Approve, from the round as the API returns it: the post approved
+ * outright; the viewer's signature on a step that needs more ("1 of 2"); or their step done and
+ * the next one holding the round.
+ */
+export function approvedNotice(
+  request: ApprovalRequestDto,
+  postRef: string,
+  viewerId: string,
+): { title: string; detail?: string } {
+  if (request.status === "APPROVED") return { title: `${postRef} approved` };
+  const progress = stepProgress(request, viewerId);
+  if (progress.signed && progress.approvals < progress.required) {
+    const left = progress.required - progress.approvals;
+    return {
+      title: `You signed ${postRef}`,
+      detail: `${progress.approvals} of ${progress.required} approvals on this step; ${left === 1 ? "one more approver is" : `${left} more approvers are`} needed before it moves on.`,
+    };
+  }
+  return { title: `${postRef}: step approved`, detail: "The next step of the chain has it now." };
+}
+
 export function PostActions({
   post,
   onEdit,
@@ -42,6 +65,7 @@ export function PostActions({
   className?: string;
 }) {
   const toast = useToast();
+  const { user } = useSession();
   const decide = useDecide();
   const mayEdit = useCan("posts.editCopy");
   const [requesting, setRequesting] = useState(false);
@@ -53,15 +77,13 @@ export function PostActions({
 
   function approve() {
     if (!approval) return;
-    const lastStep = approval.currentStep >= approval.stepCount - 1;
     decide.mutate(
       { requestId: approval.id, postId: post.id, decision: "APPROVE" },
       {
-        onSuccess: (request) =>
-          toast.success(
-            request.status === "APPROVED" ? `${post.ref} approved` : `${post.ref}: step approved`,
-            lastStep ? undefined : "The next step of the chain has it now.",
-          ),
+        onSuccess: (request) => {
+          const notice = approvedNotice(request, post.ref, user.id);
+          toast.success(notice.title, notice.detail);
+        },
         onError: (error) => toast.error(`Couldn't approve ${post.ref}`, errorMessage(error)),
       },
     );

@@ -1,6 +1,6 @@
 import { COPY_BANNED_SCAN_IGNORE } from "@enmo/agents";
 import type { AccountStatus, DbTransaction } from "@enmo/db";
-import { PLATFORM_LABEL, scanForBannedWords, type Platform } from "@enmo/shared";
+import { CopywriterOutput, PLATFORM_LABEL, scanForBannedWords, type Platform } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueuePublishRun } from "../jobs/queues";
 import { afterCommit } from "../orchestrator/after-commit";
@@ -11,7 +11,7 @@ import {
   openApprovalRound,
 } from "../orchestrator/approval-round";
 import { EventBatch } from "../orchestrator/events";
-import { bannedWordIssues, plannedGraphOf, routeCopyRevision } from "../orchestrator/feedback";
+import { plannedGraphOf, routeCopyRevision } from "../orchestrator/feedback";
 import { lockPost } from "../orchestrator/locks";
 import { postUpdated, requireTransition } from "../orchestrator/post-status";
 import {
@@ -23,12 +23,14 @@ import {
 } from "../orchestrator/publishing";
 import {
   accountAlert,
+  heldAlert,
   jobAlert,
   loadPublishJob,
   publisherNote,
   variantLabel,
   type PublishJobWithContext,
 } from "./context";
+import { bannedWordsNote } from "./banned-note";
 import { holdForClientIn } from "./client-hold";
 import type { GuardFailure, GuardName } from "./guards";
 
@@ -406,11 +408,19 @@ export async function refuseIn(
       ignoreKeys: COPY_BANNED_SCAN_IGNORE,
       limit: 20,
     });
+    // The note is written for whoever reads it in the thread (and the Copywriter): the words and
+    // where they are used, not JSON paths. The hits came from the stored copy, whose platform
+    // captions are in the post's platform order.
+    const parsed = CopywriterOutput.safeParse(post.copy);
+    const platforms = parsed.success
+      ? parsed.data.platformCaptions.map((entry) => entry.platform)
+      : [];
+    const note = bannedWordsNote(hits, platforms);
     const revision = await routeCopyRevision(tx, {
       postId: ref.postId,
       graphId,
-      issues: bannedWordIssues(hits),
-      summary: `${clause(failure.message)}. Rewrite the copy without them.`,
+      issues: [],
+      summary: note || `${clause(failure.message)}. Rewrite the copy without them.`,
       enabledActions: deps.config.PIPELINE_ACTIONS,
       now: deps.clock.now(),
       events,
@@ -446,7 +456,12 @@ export async function refuseIn(
 
   const label = labelOf(job);
   const why = clause(failure.message);
-  jobAlert(events, "failed", cancelled, post, `Held back ${label}: ${why}.`);
+  // A hold, not a failure: the post's "held" alert, which the open alerts list carries too.
+  heldAlert(
+    events,
+    { postId: post.id, clientId: post.clientId, campaignId: post.campaignId },
+    `Held back ${label}: ${why}.`,
+  );
   await publisherNote(tx, events, post.campaign.thread?.id, `I held back ${label}: ${why}.${next}`);
   return { revisedGraph };
 }

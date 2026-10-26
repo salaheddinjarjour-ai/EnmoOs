@@ -10,6 +10,7 @@ import { Breakdown, Tile } from "./ResultsParts";
 import {
   formatCount,
   formatDay,
+  formatMeasured,
   formatPeriod,
   formatRate,
   formatVsUsual,
@@ -105,11 +106,11 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
           <section aria-label="Totals">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Tile label="Posts published" value={formatCount(totals.posts)} />
-              <Tile label="Views" value={formatCount(totals.views)} />
-              <Tile label="Reach" value={formatCount(totals.reach)} />
+              <Tile label="Views" value={formatMeasured(totals.views, totals)} />
+              <Tile label="Reach" value={formatMeasured(totals.reach, totals)} />
               <Tile
                 label="Likes, comments, shares and saves"
-                value={formatCount(totals.engagements)}
+                value={formatMeasured(totals.engagements, totals)}
               />
               <Tile label="Engagement rate" value={formatRate(totals.engagementRate)} />
               <Tile

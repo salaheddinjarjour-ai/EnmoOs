@@ -156,10 +156,9 @@ describe("revision chains through the Adapter", () => {
     });
     const post = await waitForRevision(h, postId, 1);
 
-    const chain = await testDb().agentTask.findMany({
-      where: { postId, revision: 1 },
-      orderBy: { createdAt: "asc" },
-    });
+    const chain = inChainOrder(
+      await testDb().agentTask.findMany({ where: { postId, revision: 1 } }),
+    );
     expect(chain.map((task) => [task.action, task.status])).toEqual([
       ["direct", "SUCCEEDED"],
       ["adapt", "SUCCEEDED"],
@@ -240,10 +239,7 @@ describe("revision chains through the Adapter", () => {
     const { postId } = await runToApproval(h, [{ type: "CAROUSEL" }]);
     const post = await waitForRevision(h, postId, 1);
 
-    const tasks = await testDb().agentTask.findMany({
-      where: { postId },
-      orderBy: { createdAt: "asc" },
-    });
+    const tasks = inChainOrder(await testDb().agentTask.findMany({ where: { postId } }));
     expect(tasks.map((task) => `${task.action}.r${task.revision}`)).toEqual([
       "write.r0",
       "direct.r0",
@@ -286,10 +282,9 @@ describe("revision chains through the Adapter", () => {
       copy: { ...copy, onScreenText: "Cold, finally." },
     });
     const revised = await waitForRevision(h, postId, 1);
-    const chain = await testDb().agentTask.findMany({
-      where: { postId, revision: 1 },
-      orderBy: { createdAt: "asc" },
-    });
+    const chain = inChainOrder(
+      await testDb().agentTask.findMany({ where: { postId, revision: 1 } }),
+    );
     expect(chain.map((task) => [task.action, task.feedback])).toEqual([
       ["adapt", null],
       ["qa", null],
@@ -523,6 +518,31 @@ function waitForFrameVersion(h: Harness, postId: string, version: number) {
     });
     return rows.every((row) => row.status === "READY") ? byPlatform : null;
   }, 45_000);
+}
+
+/**
+ * A post's tasks in the order they run: revision by revision, each task after those it waits on.
+ * Not by createdAt alone: a chain's tasks are written a millisecond or less apart in one
+ * transaction, so their createdAt can tie, or run backwards when the machine's clock steps back.
+ */
+function inChainOrder<
+  T extends { id: string; dependsOn: string[]; revision: number; createdAt: Date },
+>(tasks: readonly T[]): T[] {
+  const ids = new Set(tasks.map((task) => task.id));
+  const queue = [...tasks].sort(
+    (a, b) => a.revision - b.revision || a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+  const placed = new Set<string>();
+  const ordered: T[] = [];
+  for (;;) {
+    const next = queue.find(
+      (task) =>
+        !placed.has(task.id) && task.dependsOn.every((id) => !ids.has(id) || placed.has(id)),
+    );
+    if (!next) return ordered;
+    placed.add(next.id);
+    ordered.push(next);
+  }
 }
 
 /** Every round of the post, oldest first, as [round, status]. */
@@ -1289,7 +1309,7 @@ describe("a reel without video assembly", () => {
     const postId = planned!.id;
     const db = testDb();
 
-    const tasks = await db.agentTask.findMany({ where: { postId }, orderBy: { createdAt: "asc" } });
+    const tasks = inChainOrder(await db.agentTask.findMany({ where: { postId } }));
     const [firstQa] = tasks.filter((task) => task.action === "qa");
     const input = firstQa!.input as { automatedChecks: { name: string; passed: boolean }[] };
     expect(input.automatedChecks).toContainEqual(

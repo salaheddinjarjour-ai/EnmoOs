@@ -18,6 +18,19 @@ import { EventBatch } from "./events";
 import { lockCampaign } from "./locks";
 import { createAgentMessage, messageCreated } from "./messages";
 
+/**
+ * What the Manager says when the provider refused its request (AgentEscalation API_ERROR): our
+ * failure, not the brief's, so it never asks the team to restate what they already wrote. It
+ * promises no alert: the escalation reaches only whoever is online, and a refused request (a
+ * 400 or 413) may need a fix before any retry can work, so it points to an admin instead.
+ */
+export const INTAKE_REJECTED_REPLY =
+  "Something went wrong on our side, so I couldn't read this brief: the AI provider refused the request. Your brief is kept. Send it again in a while, and if this message comes back, tell an admin.";
+
+/** What the Manager says when it kept returning output it couldn't use. */
+export const INTAKE_UNREADABLE_REPLY =
+  "I couldn't turn this into a brief. Tell me the client, the platforms, how many posts and the dates, and I'll take it from there.";
+
 /*
  * manager.intake (DESIGN §C "Manager intake"): the Manager reads the whole thread and either asks
  * its ONE consolidated clarifying question or locks the brief. Campaign.clarifyCount enforces the
@@ -141,8 +154,7 @@ async function readThread(deps: Deps, job: ManagerIntakeJob): Promise<void> {
         threadId: campaign.thread.id,
         campaign,
         error,
-        content:
-          "I couldn't turn this into a brief. Tell me the client, the platforms, how many posts and the dates, and I'll take it from there.",
+        content: error.reason === "API_ERROR" ? INTAKE_REJECTED_REPLY : INTAKE_UNREADABLE_REPLY,
       });
       return;
     }

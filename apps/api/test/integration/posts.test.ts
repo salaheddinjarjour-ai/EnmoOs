@@ -1,10 +1,11 @@
-import type {
-  BannedWordsErrorDetails,
-  CopyRuleErrorDetails,
-  CopywriterOutput,
-  Issue,
-  PostDto,
-  PostListResponse,
+import {
+  variantFormat,
+  type BannedWordsErrorDetails,
+  type CopyRuleErrorDetails,
+  type CopywriterOutput,
+  type Issue,
+  type PostDto,
+  type PostListResponse,
 } from "@enmo/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BANNED_HITS_REPORTED_MAX } from "../../src/services/posts";
@@ -233,6 +234,70 @@ describe("PATCH /v1/posts/:id/copy", () => {
     expect(
       (await db.approvalRequest.findUniqueOrThrow({ where: { id: requests[0]?.id } })).status,
     ).toBe("CANCELLED");
+  });
+
+  it("carries an edit of the main caption into the platform captions that followed it", async () => {
+    const client = await createClient();
+    const { posts } = await seedPipeline({ createdBy: team.manager, client, postCount: 1 });
+    const postId = posts[0]?.id ?? "";
+    const db = testDb();
+    // As the Copywriter writes them: Instagram's caption is the main one plus a line of its own,
+    // TikTok's is the main one as it is.
+    const stored: CopywriterOutput = {
+      ...testCopy("Cold brew, warm evenings."),
+      platformCaptions: [
+        {
+          platform: "INSTAGRAM",
+          caption: "Cold brew, warm evenings.\n\nTag who you're sharing it with.",
+        },
+        { platform: "TIKTOK", caption: "Cold brew, warm evenings." },
+      ],
+    };
+    await db.post.update({ where: { id: postId }, data: { copy: stored } });
+    const variant = await db.postVariant.create({
+      data: {
+        postId,
+        platform: "INSTAGRAM",
+        format: variantFormat("STATIC", "INSTAGRAM")!,
+        caption: "Cold brew, warm evenings.\n\nTag who you're sharing it with.",
+        hashtags: stored.hashtags,
+      },
+    });
+
+    // The person edits only the main caption; the platform captions are sent back unchanged.
+    const response = await send("PATCH", `/v1/posts/${postId}/copy`, team.cookies.editor, {
+      copy: { ...stored, caption: "Fresh every morning from 7am." },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    const post = response.json<PostDto>();
+    expect(post.copy?.platformCaptions).toEqual([
+      {
+        platform: "INSTAGRAM",
+        caption: "Fresh every morning from 7am.\n\nTag who you're sharing it with.",
+      },
+      { platform: "TIKTOK", caption: "Fresh every morning from 7am." },
+    ]);
+    // What goes out follows too.
+    expect(post.variants.find((item) => item.id === variant.id)?.caption).toBe(
+      "Fresh every morning from 7am.\n\nTag who you're sharing it with.",
+    );
+
+    // A platform caption edited by hand in the same save is kept as sent.
+    const second = await send("PATCH", `/v1/posts/${postId}/copy`, team.cookies.editor, {
+      copy: {
+        ...post.copy!,
+        caption: "Sourdough, every morning.",
+        platformCaptions: [
+          { platform: "INSTAGRAM", caption: "Hand-written for Instagram." },
+          { platform: "TIKTOK", caption: "Fresh every morning from 7am." },
+        ],
+      },
+    });
+    expect(second.statusCode, second.body).toBe(200);
+    expect(second.json<PostDto>().copy?.platformCaptions).toEqual([
+      { platform: "INSTAGRAM", caption: "Hand-written for Instagram." },
+      { platform: "TIKTOK", caption: "Sourdough, every morning." },
+    ]);
   });
 
   it("answers 422 with every banned-word hit and keeps the old copy", async () => {

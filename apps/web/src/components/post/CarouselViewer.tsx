@@ -125,7 +125,8 @@ export function CarouselViewer({
                   onClick={() => go(position)}
                   aria-label={`Go to slide ${position + 1}`}
                   aria-current={position === index ? "true" : undefined}
-                  className="group grid size-5 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-paper/60"
+                  // A phone gets a 36px-tall, 28px-wide target (ten slides still fit); the dot stays small.
+                  className="group grid h-9 w-7 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-paper/60 sm:size-5"
                 >
                   <span
                     aria-hidden

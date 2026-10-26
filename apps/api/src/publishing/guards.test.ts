@@ -10,6 +10,7 @@ function snapshot(overrides: Partial<GuardSnapshot> = {}): GuardSnapshot {
   return {
     platform: "INSTAGRAM",
     archived: null,
+    postStatus: "SCHEDULED",
     latestRound: { status: "APPROVED", contentHash: "hash-1" },
     currentHash: "hash-1",
     bannedHits: [],
@@ -38,16 +39,40 @@ describe("evaluateGuards", () => {
   });
 
   it("refuses unless the latest round is APPROVED", () => {
-    expect(evaluateGuards(snapshot({ latestRound: null }))).toMatchObject({
-      guard: "approval",
-      message: "The post has no approval round",
-    });
     expect(
       evaluateGuards(snapshot({ latestRound: { status: "PENDING", contentHash: "hash-1" } })),
     ).toMatchObject({
       guard: "approval",
       message: "The post's latest approval round is pending, not approved",
     });
+    expect(
+      evaluateGuards(snapshot({ latestRound: { status: "CANCELLED", contentHash: "hash-1" } })),
+    ).toMatchObject({
+      guard: "approval",
+      message: "The post's latest approval round is cancelled, not approved",
+    });
+  });
+
+  it("refuses a post with no round at all: nothing approved what would go out", () => {
+    // A post brought in from outside the app standing approved gets its round 1 from whoever
+    // schedules it; a job without one has nothing to hold its content to.
+    expect(evaluateGuards(snapshot({ latestRound: null }))).toMatchObject({
+      guard: "approval",
+      message: "The post has no approval round",
+    });
+  });
+
+  it("refuses a post back in approval, whatever its rounds say", () => {
+    for (const postStatus of ["PENDING_APPROVAL", "CHANGES_REQUESTED", "QA"] as const) {
+      expect(evaluateGuards(snapshot({ postStatus }))).toMatchObject({
+        guard: "approval",
+        message: `The post is ${postStatus.toLowerCase().replaceAll("_", " ")}, not approved`,
+      });
+    }
+    // Every status that follows the post's publish jobs goes on to the later guards.
+    for (const postStatus of ["APPROVED", "SCHEDULED", "PUBLISHING", "LIVE", "FAILED"] as const) {
+      expect(evaluateGuards(snapshot({ postStatus }))).toBeNull();
+    }
   });
 
   it("refuses content that changed after approval", () => {

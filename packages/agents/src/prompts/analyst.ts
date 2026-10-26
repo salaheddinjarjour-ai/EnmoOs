@@ -9,6 +9,7 @@ import {
   type AnalystInput,
 } from "@enmo/shared";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
+import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
  * ANALYST.weekly prompt. Once a week per client the Analyst reads the feature table of the
@@ -19,7 +20,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES } from "./shared";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const ANALYST_PROMPT_VERSION = "analyst.weekly.v5";
+export const ANALYST_PROMPT_VERSION = `analyst.weekly.v6${skillsFingerprint("ANALYST", "weekly")}`;
 
 export const ANALYST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -45,6 +46,8 @@ One row per scored variant (a post on one platform): its type, platform, client-
 - Don't repeat a prior learning (same metric and direction) unless this week's table reverses or clearly strengthens it; say so in the summary instead.
 - Separate what the numbers show from guesses: the takeaway states a measured pattern, the recommendation may propose a test.
 - Hook types are: ${HookType.options.join(", ")}. Metrics are: ${LearningMetric.options.join(", ")}.
+
+${renderSkillsBlock("ANALYST", "weekly")}
 
 ${BANNED_WORDS_RULE}
 

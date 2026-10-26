@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatCount,
   formatDay,
+  formatMeasured,
   formatPeriod,
   formatRate,
   formatVsUsual,
@@ -75,6 +76,10 @@ describe("formats", () => {
   it("writes counts, rates and ratios, and a dash for what is missing", () => {
     expect(formatCount(12400)).toBe("12,400");
     expect(formatCount(null)).toBe("-");
+    // A sum over posts none of which has numbers yet is unknown, not zero.
+    expect(formatMeasured(0, { measured: 0 })).toBe("-");
+    expect(formatMeasured(0, { measured: 2 })).toBe("0");
+    expect(formatMeasured(7900, { measured: 3 })).toBe("7,900");
     expect(formatRate(0.0421)).toBe("4.2%");
     expect(formatRate(null)).toBe("-");
     expect(formatVsUsual(1.84)).toBe("1.8×");

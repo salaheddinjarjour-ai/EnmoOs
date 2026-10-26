@@ -269,9 +269,8 @@ describe("report.build", () => {
     const report = await requested(client.id);
     await build(report.id);
     const built = await reportOf(report.id);
-    expect(built.summary).toBe(
-      "Quiet Co had no posts published between 2026-10-01 and 2026-10-31.",
-    );
+    // In the title's words, not ISO dates: the client reads it under "October 2026 report".
+    expect(built.summary).toBe("Quiet Co had no posts published in October 2026.");
     expect(built.data).toMatchObject({ state: "BUILT", totals: { posts: 0, variants: 0 } });
     expect(await testDb().agentRun.count()).toBe(0);
   });
@@ -735,7 +734,9 @@ describe("GET /v1/public/report/:token", () => {
     const review = await send("POST", "/v1/share-links", team.cookies.manager, {
       kind: "APPROVAL",
       campaignId,
+      label: "Ahmad at Barada",
     });
+    expect(review.statusCode, review.body).toBe(201);
     const wrongKind = await publicGet(review.json<CreateShareLinkResponse>().token);
     expect(wrongKind.statusCode).toBe(404);
     expect(wrongKind.json()).toEqual(unknown);
