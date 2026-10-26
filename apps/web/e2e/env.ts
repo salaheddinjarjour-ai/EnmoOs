@@ -1,7 +1,8 @@
 /* Constants shared by playwright.config.ts and the specs (e.g. `import { E2E_ADMIN } from "./env"`). */
 
-export const API_PORT = 4100;
-export const WEB_PORT = 3100;
+/** E2E_API_PORT / E2E_WEB_PORT move the suite off 4100 / 3100, so two worktrees can run it at once. */
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 4100);
+export const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 
