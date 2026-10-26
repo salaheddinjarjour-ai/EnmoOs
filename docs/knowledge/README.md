@@ -6,24 +6,24 @@ One rule before anything else: **an agent may not cite a source that is not in `
 
 ## Layout
 
-| Path | What it holds |
-|---|---|
-| `sources.yaml` | The registry: one entry per source, with tier, retrieval date, refresh interval and licence note. |
-| `constraints/*.yaml` | Hard rules in machine-readable form. The preflight validator reads these. |
-| `priors/*.md` | Our own summaries of `T4` research. One file per pack, cited by id. *(none yet)* |
+| Path                 | What it holds                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `sources.yaml`       | The registry: one entry per source, with tier, retrieval date, refresh interval and licence note. |
+| `constraints/*.yaml` | Hard rules in machine-readable form. The preflight validator reads these.                         |
+| `priors/*.md`        | Our own summaries of `T4` research. One file per pack, cited by id. _(none yet)_                  |
 
 ## Trust tiers
 
 A source's tier decides what it may be used for. They are not interchangeable, and the most common way to get a client's ad account restricted is to treat a practitioner blog like a platform policy.
 
-| Tier | Source kind | Permitted use |
-|---|---|---|
-| `client` | The client's or the agency's own standing rule, confirmed by the owner | Blocking constraint |
-| `T1` | The platform's own policy, spec or API reference | Blocking constraint |
-| `T2` | Standards body: IAB Tech Lab, MRC, W3C, IETF | Vocabulary, taxonomies, interoperability |
-| `T3` | Regulator: FTC, EDPB, national bodies | Blocking constraint, per client market |
-| `T4` | Research institute: Ehrenberg-Bass, IPA, Analytic Partners, Baymard, NN/g | Prior, always cited |
-| `T5` | Practitioner, trade press, vendor blog | A lead to verify. **Never** the basis of a blocking requirement. A `T5` entry may appear in a constraint pack only as an explicitly unverified placeholder value, carried so the gap is visible rather than forgotten. |
+| Tier     | Source kind                                                               | Permitted use                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client` | The client's or the agency's own standing rule, confirmed by the owner    | Blocking constraint                                                                                                                                                                                                    |
+| `T1`     | The platform's own policy, spec or API reference                          | Blocking constraint                                                                                                                                                                                                    |
+| `T2`     | Standards body: IAB Tech Lab, MRC, W3C, IETF                              | Vocabulary, taxonomies, interoperability                                                                                                                                                                               |
+| `T3`     | Regulator: FTC, EDPB, national bodies                                     | Blocking constraint, per client market                                                                                                                                                                                 |
+| `T4`     | Research institute: Ehrenberg-Bass, IPA, Analytic Partners, Baymard, NN/g | Prior, always cited                                                                                                                                                                                                    |
+| `T5`     | Practitioner, trade press, vendor blog                                    | A lead to verify. **Never** the basis of a blocking requirement. A `T5` entry may appear in a constraint pack only as an explicitly unverified placeholder value, carried so the gap is visible rather than forgotten. |
 
 ## Lanes
 
@@ -36,18 +36,18 @@ Each source feeds exactly one lane, because knowledge enforces differently.
 ## Entry fields
 
 ```yaml
-- id: google_ads.policies          # stable, dot-namespaced, never reused
+- id: google_ads.policies # stable, dot-namespaced, never reused
   tier: T1
   publisher: Google
   title: Google Ads policies
   url: https://support.google.com/adspolicy/answer/6008942
-  retrieved_at: 2026-10-25         # the day a human or an agent actually read it
-  refresh: 30d                     # how often it must be re-read
-  fetchable: true                  # false when automated fetch is blocked
+  retrieved_at: 2026-10-25 # the day a human or an agent actually read it
+  refresh: 30d # how often it must be re-read
+  fetchable: true # false when automated fetch is blocked
   lane: constraint
-  applies_to: [paid_ads_google]    # service keys from ADR-0003's catalogue; [all] is allowed
+  applies_to: [paid_ads_google] # service keys from ADR-0003's catalogue; [all] is allowed
   license_note: cite-and-link; do not mirror
-  status: verified                 # verified | unverified | closed_to_us
+  status: verified # verified | unverified | closed_to_us
   notes: >
     Anything a reader needs that the fields don't carry.
 ```

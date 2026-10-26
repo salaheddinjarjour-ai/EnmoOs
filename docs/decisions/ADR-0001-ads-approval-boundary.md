@@ -14,7 +14,7 @@ Research behind the surrounding constraints is in `docs/research/2026-10-25-medi
 
 External access constraints, which have not changed:
 
-- **Meta.** Automating *client* ad accounts through the Marketing API requires Business Verification and App Review, because Limited Access only covers assets you own or administer. This remains **unverified** against Meta's own documentation; plan for the review and test it early. The hosted Ads MCP server skips App Review but is tied to one user's OAuth login.
+- **Meta.** Automating _client_ ad accounts through the Marketing API requires Business Verification and App Review, because Limited Access only covers assets you own or administer. This remains **unverified** against Meta's own documentation; plan for the review and test it early. The hosted Ads MCP server skips App Review but is tied to one user's OAuth login.
 - **Google Ads.** Explorer access allows 2,880 production operations a day. Standard access review takes about 10 business days. Google's official MCP server is read-only.
 - **TikTok.** The Marketing API needs a developer app, per-advertiser OAuth and app review.
 
@@ -22,19 +22,19 @@ External access constraints, which have not changed:
 
 ### 1. What this repository already does — advisory Media Buyer, human applies
 
-| Concern | Where it lives today |
-|---|---|
-| The agent | `packages/agents/src/definitions/media-buyer.ts` — `mediaBuyerPlan`, agent `MEDIA_BUYER`, action `plan`. Its own docstring states the boundary: code checks the sums and dates, a manager approves, a person applies it by hand, and *"it never writes to an ad platform."* |
-| Output validated in code, not by prompt | `validate: validateMediaPlan` from `@enmo/shared`, run on every output |
-| The proposal record | `MediaPlan` — `version`, `status`, `currency`, `totalBudgetMinor`, `plan Json`, `requestedById`, `approvedById`, `approvedAt`, `@@unique([campaignId, version])` |
-| Proposal lifecycle | `MediaPlanStatus`: `DRAFTING` to `PROPOSED` to `APPROVED`, with `SUPERSEDED` and `FAILED` |
-| Versioning, enforced | `apps/api/src/services/media-plans.ts` — `reviseMediaPlan` accepts only a `PROPOSED` source and marks it `SUPERSEDED`; `approveMediaPlan` accepts only `PROPOSED` and supersedes any other `APPROVED` plan on the same campaign |
-| Draft staleness | `DRAFT_STALE_MS`, 15 minutes, in the same service |
-| Request separated from approval | distinct `requestedById` and `approvedById` columns |
-| Campaign-level propose and approve | `TaskGraph` — `version`, `TaskGraphStatus` (`PROPOSED`, `APPROVED`, `REJECTED`, `SUPERSEDED`, `COMPLETED`), `changeRequest`, `approvedById` |
-| Multi-step approval with drift detection | `ApprovalRequest` — `chain`, `currentStep`, `contentHash`, `@@unique([postId, round])`; decisions in `ApprovalDecision`, each linkable to an `AuditLog` row |
-| Budget refusal as a task outcome | `TaskStatus.BLOCKED_BUDGET`, alongside `ESCALATED` |
-| Audit | `AuditLog` — `actorId`, `action`, `entityType`, `entityId`, `data`, `ip` |
+| Concern                                  | Where it lives today                                                                                                                                                                                                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent                                | `packages/agents/src/definitions/media-buyer.ts` — `mediaBuyerPlan`, agent `MEDIA_BUYER`, action `plan`. Its own docstring states the boundary: code checks the sums and dates, a manager approves, a person applies it by hand, and _"it never writes to an ad platform."_ |
+| Output validated in code, not by prompt  | `validate: validateMediaPlan` from `@enmo/shared`, run on every output                                                                                                                                                                                                      |
+| The proposal record                      | `MediaPlan` — `version`, `status`, `currency`, `totalBudgetMinor`, `plan Json`, `requestedById`, `approvedById`, `approvedAt`, `@@unique([campaignId, version])`                                                                                                            |
+| Proposal lifecycle                       | `MediaPlanStatus`: `DRAFTING` to `PROPOSED` to `APPROVED`, with `SUPERSEDED` and `FAILED`                                                                                                                                                                                   |
+| Versioning, enforced                     | `apps/api/src/services/media-plans.ts` — `reviseMediaPlan` accepts only a `PROPOSED` source and marks it `SUPERSEDED`; `approveMediaPlan` accepts only `PROPOSED` and supersedes any other `APPROVED` plan on the same campaign                                             |
+| Draft staleness                          | `DRAFT_STALE_MS`, 15 minutes, in the same service                                                                                                                                                                                                                           |
+| Request separated from approval          | distinct `requestedById` and `approvedById` columns                                                                                                                                                                                                                         |
+| Campaign-level propose and approve       | `TaskGraph` — `version`, `TaskGraphStatus` (`PROPOSED`, `APPROVED`, `REJECTED`, `SUPERSEDED`, `COMPLETED`), `changeRequest`, `approvedById`                                                                                                                                 |
+| Multi-step approval with drift detection | `ApprovalRequest` — `chain`, `currentStep`, `contentHash`, `@@unique([postId, round])`; decisions in `ApprovalDecision`, each linkable to an `AuditLog` row                                                                                                                 |
+| Budget refusal as a task outcome         | `TaskStatus.BLOCKED_BUDGET`, alongside `ESCALATED`                                                                                                                                                                                                                          |
+| Audit                                    | `AuditLog` — `actorId`, `action`, `entityType`, `entityId`, `data`, `ip`                                                                                                                                                                                                    |
 
 **This ADR therefore accepts the advisory boundary as settled.** The original drafting called it Option B — our own gateway, agents propose, code executes — and chose it over letting a model hold write tools. EnmoOS arrived at the stricter version of the same answer: there is no write path at all yet, which is Option B with the executor deferred.
 
@@ -54,7 +54,7 @@ Each of these is a schema or code change, not a restatement of something built.
 
 **2.6 Append-only audit is not enforced.** `AuditLog` is an ordinary table. The original ADR required the application role to hold no `UPDATE` or `DELETE` grant, plus a trigger rejecting both. Enforcement in Prisma alone is not enforcement.
 
-**2.7 Applied-and-verified is not modelled.** The original ADR separates approval, action and verification into three recorded steps: the PM approves, applies the change by hand, and marks the plan *applied (claimed)*; the next sync either confirms it or raises an alert. There is no applied state in `MediaPlanStatus` and no reconciliation job. The PM saying it is done is a claim, not evidence.
+**2.7 Applied-and-verified is not modelled.** The original ADR separates approval, action and verification into three recorded steps: the PM approves, applies the change by hand, and marks the plan _applied (claimed)_; the next sync either confirms it or raises an alert. There is no applied state in `MediaPlanStatus` and no reconciliation job. The PM saying it is done is a claim, not evidence.
 
 ### 3. Monitor detectors, once 2.1 to 2.3 are met
 
@@ -75,7 +75,7 @@ The PM sets thresholds per client. Detection stays deterministic in code; the mo
 
 Today there is one: `action: "plan"`, a whole advisory media plan. The original ADR scoped finer-grained proposals, which remain unbuilt — pause or resume an ad or ad set, budget change within caps, new ads from approved creatives created paused, and a creative refresh brief — plus two that are not reducible to a budget change:
 
-- **promote winner to campaign-level budget.** Meta's current name is *Advantage campaign budget*; practitioners still say CBO. Named here with Meta's term so a future enum does not carry retired vocabulary. A structural change, the highest-leverage routine action a buyer takes, and the most likely to warrant a second sign-off.
+- **promote winner to campaign-level budget.** Meta's current name is _Advantage campaign budget_; practitioners still say CBO. Named here with Meta's term so a future enum does not carry retired vocabulary. A structural change, the highest-leverage routine action a buyer takes, and the most likely to warrant a second sign-off.
 - **kill ad set inside the test window.** A time-boxed decision evidenced by hook rate, CTR and cost per result over two to three days. The window is what makes it reviewable, and that is what distinguishes it from an open-ended pause.
 
 ### 5. Guardrails
@@ -99,7 +99,7 @@ Observed practice: the buyer sends the client a Meta ads preview link, the clien
 - `Client.requireClientApproval`, `ClientReview` and `ClientDecision` already model the client as an approver distinct from staff.
 - `Contract` captures out-of-band acceptance with `acceptedName`, `acceptedIp` and `acceptedBodyHash` — the precedent for recording an approval that happened elsewhere, with evidence attached.
 
-What is missing is the join. A `MediaPlan` has no `ShareLink`, so there is nothing for a PM to send, and no place to attach an out-of-band client approval to the plan being approved. Without it the audit log is confidently wrong about *why* a plan was approved — the same failure as 2.7, one step earlier in the chain.
+What is missing is the join. A `MediaPlan` has no `ShareLink`, so there is nothing for a PM to send, and no place to attach an out-of-band client approval to the plan being approved. Without it the audit log is confidently wrong about _why_ a plan was approved — the same failure as 2.7, one step earlier in the chain.
 
 ## Options Considered
 

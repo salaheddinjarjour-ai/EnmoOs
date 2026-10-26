@@ -8,9 +8,9 @@ retrieved_at: 2026-10-25
 applies_to: [email_crm]
 
 thresholds:
-  bulk_sender_volume_per_day: 5000      # above this, the bulk rules apply
-  spam_rate_block: 0.0030               # 0.30% — the stated requirement
-  spam_rate_target: 0.0010              # 0.10% — Google's guidance
+  bulk_sender_volume_per_day: 5000 # above this, the bulk rules apply
+  spam_rate_block: 0.0030 # 0.30% — the stated requirement
+  spam_rate_target: 0.0010 # 0.10% — Google's guidance
   dkim_key_bits_min: 1024
   dkim_key_bits_recommended: 2048
 

@@ -16,19 +16,19 @@ Practitioner evidence is in `docs/research/2026-10-25-media-buyer-practitioner-p
 
 ### 1. What this repository already has
 
-| Concern | Where it lives today |
-|---|---|
-| Client identity and brand | `Client` — `name`, `slug`, `timezone`, `brandVoice`, `visualStyle Json`, `bannedWords String[]`, `website`, `logoUrl`, `archivedAt` |
-| Per-client approval chain | `Client.approvalChain Json`, read by `ApprovalRequest.chain` and `currentStep` |
-| Client as an approver, distinct from staff | `Client.requireClientApproval`, `ClientReview`, `ClientDecision` |
-| Login-free shareable artifact | `ShareLink`, with `ShareKind` of `APPROVAL`, `REPORT` or `CONTRACT` |
-| Client-facing report | `ClientReport`, with `ReportStatus` of `DRAFT`, `READY`, `SENT` |
-| Commercial terms per client | `Contract` — `currency`, `amountMinor`, `startsOn`, `endsOn`, plus acceptance capture in `acceptedName`, `acceptedIp`, `acceptedBodyHash` |
-| Per-client agent expertise | `ClientSkill` with `SkillSource` of `ONBOARDING`, `MANUAL`, `ANALYST`, `BRAND_KIT`; `BrandKitProposal` |
-| Onboarding intake | `Client.discovery Json?`, migration `0010_client_discovery` |
-| Provider credentials | `Client.connections Json`, migration `0012_client_connections` |
-| Enabled channels | `Client.enabledPlatforms Platform[]` |
-| Staff roles | `Role` — `ADMIN`, `MANAGER`, `EDITOR` |
+| Concern                                    | Where it lives today                                                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Client identity and brand                  | `Client` — `name`, `slug`, `timezone`, `brandVoice`, `visualStyle Json`, `bannedWords String[]`, `website`, `logoUrl`, `archivedAt`       |
+| Per-client approval chain                  | `Client.approvalChain Json`, read by `ApprovalRequest.chain` and `currentStep`                                                            |
+| Client as an approver, distinct from staff | `Client.requireClientApproval`, `ClientReview`, `ClientDecision`                                                                          |
+| Login-free shareable artifact              | `ShareLink`, with `ShareKind` of `APPROVAL`, `REPORT` or `CONTRACT`                                                                       |
+| Client-facing report                       | `ClientReport`, with `ReportStatus` of `DRAFT`, `READY`, `SENT`                                                                           |
+| Commercial terms per client                | `Contract` — `currency`, `amountMinor`, `startsOn`, `endsOn`, plus acceptance capture in `acceptedName`, `acceptedIp`, `acceptedBodyHash` |
+| Per-client agent expertise                 | `ClientSkill` with `SkillSource` of `ONBOARDING`, `MANUAL`, `ANALYST`, `BRAND_KIT`; `BrandKitProposal`                                    |
+| Onboarding intake                          | `Client.discovery Json?`, migration `0010_client_discovery`                                                                               |
+| Provider credentials                       | `Client.connections Json`, migration `0012_client_connections`                                                                            |
+| Enabled channels                           | `Client.enabledPlatforms Platform[]`                                                                                                      |
+| Staff roles                                | `Role` — `ADMIN`, `MANAGER`, `EDITOR`                                                                                                     |
 
 ### 2. Services are data, not code paths
 

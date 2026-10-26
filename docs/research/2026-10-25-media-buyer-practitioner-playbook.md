@@ -22,7 +22,7 @@ tells the account owner who watched, so the view is attributable to the `reinlro
 most operationally interesting material on the whole profile, and it is in §10.
 
 **What this source is and isn't.** This is one practitioner's public marketing content, not a vendor document and not a
-controlled study. It is useful as *evidence of what an experienced Meta buyer watches, decides and sells* — which is
+controlled study. It is useful as _evidence of what an experienced Meta buyer watches, decides and sells_ — which is
 exactly the behaviour the Media Buyer and Monitor roles in ADR-0001 have to reproduce. Every number he publishes is a
 self-reported marketing claim and is marked **claimed** below. Nothing here should drive a decision on its own; it should
 tell us which decisions we have not yet made.
@@ -32,26 +32,26 @@ tell us which decisions we have not yet made.
 A complete budget-constrained testing and scaling loop, published as a 4-slide carousel
 ([post](https://www.instagram.com/omarsaad_marketing/p/DduE6pygG58/)):
 
-| Step | Rule as stated |
-|---|---|
-| Framing | With a limited budget, don't spread spend across everything. Test fast, then move budget to the winner. "Every pound has to go to a strong signal." |
-| 1. Test | Test with **ABO**, short. 2–3 days so each ad set gets a clear chance. |
-| | Watch **Hook Rate, CTR, CPA / Cost per Result**. |
-| | Any creative that fails early: kill it. Don't let it burn budget. |
-| 2. Promote | Move **winners to CBO**. Take the best creatives, put them in **2 clear ad sets**. |
-| | Run CBO at the highest budget you can sustain *daily*. |
-| | Let Meta push spend to the better ad set. **Watch, and don't interfere quickly.** |
-| 3. Scale | Raise spend **gradually**. |
-| Caveat | "Not every account is a copy of another." |
+| Step       | Rule as stated                                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framing    | With a limited budget, don't spread spend across everything. Test fast, then move budget to the winner. "Every pound has to go to a strong signal." |
+| 1. Test    | Test with **ABO**, short. 2–3 days so each ad set gets a clear chance.                                                                              |
+|            | Watch **Hook Rate, CTR, CPA / Cost per Result**.                                                                                                    |
+|            | Any creative that fails early: kill it. Don't let it burn budget.                                                                                   |
+| 2. Promote | Move **winners to CBO**. Take the best creatives, put them in **2 clear ad sets**.                                                                  |
+|            | Run CBO at the highest budget you can sustain _daily_.                                                                                              |
+|            | Let Meta push spend to the better ad set. **Watch, and don't interfere quickly.**                                                                   |
+| 3. Scale   | Raise spend **gradually**.                                                                                                                          |
+| Caveat     | "Not every account is a copy of another."                                                                                                           |
 
 A second carousel ([post](https://www.instagram.com/omarsaad_marketing/p/Dc851kyAEis/)) answers "why do campaigns work at
 first and then stall?" with three causes and three remedies:
 
-| Cause | Remedy he applies |
-|---|---|
-| **Creative fatigue** — the same video or image in front of the same people until it stops working | Refresh creative **every 5–7 days** at a frequency-driven rate, first in first out |
+| Cause                                                                                                   | Remedy he applies                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Creative fatigue** — the same video or image in front of the same people until it stops working       | Refresh creative **every 5–7 days** at a frequency-driven rate, first in first out                   |
 | **Audience overlap** — several campaigns competing for the same people, so the auction charges you more | Build **3–4 core campaigns only**, with **explicit exclusions**, so there is no internal competition |
-| **No creative-refresh system** — depending on one winning ad instead of a continuous pipeline | Use **Broad + Advantage+** deliberately; he argues it lowers CPL over the long run |
+| **No creative-refresh system** — depending on one winning ad instead of a continuous pipeline           | Use **Broad + Advantage+** deliberately; he argues it lowers CPL over the long run                   |
 
 ## 2. What this changes for ADR-0001
 
@@ -66,13 +66,13 @@ interfere quickly" is his stated reason, and it is the single most common way a 
 
 ### Detectors missing from the Phase 1 list
 
-| Proposed detector | Why it matters | What it needs |
-|---|---|---|
-| **Audience overlap / internal auction competition** | His #2 cause of stalled campaigns. Our list has nothing for it. A client paying more to outbid themselves looks like ordinary CPA drift on our current detectors, so we would diagnose it wrong. | Account structure + Meta's overlap reporting |
-| **Creative pipeline starvation** | "Depending on one winning ad instead of a pipeline." Measurable as days since a new creative entered the account, against frequency. This is the detector that should *trigger* the Higgsfield creative path in ADR-0001, closing the loop between the two. | Data we already sync |
-| **Campaign sprawl** | More than ~3–4 core campaigns without clear exclusions is itself the finding, not a symptom. Cheap, deterministic, no new data. | Data we already sync |
-| **Funnel-stage CVR leak** | See §3. All seven of our detectors are ad-side; he argues the ad account is frequently not the problem. | **New**: a site-analytics connection (Shopify / GA4), not currently scoped |
-| **Revenue without profit** | See §4. ROAS drift does not catch a client whose margin is being eaten. | **New**: per-client COGS, shipping and fee inputs |
+| Proposed detector                                   | Why it matters                                                                                                                                                                                                                                              | What it needs                                                              |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Audience overlap / internal auction competition** | His #2 cause of stalled campaigns. Our list has nothing for it. A client paying more to outbid themselves looks like ordinary CPA drift on our current detectors, so we would diagnose it wrong.                                                            | Account structure + Meta's overlap reporting                               |
+| **Creative pipeline starvation**                    | "Depending on one winning ad instead of a pipeline." Measurable as days since a new creative entered the account, against frequency. This is the detector that should _trigger_ the Higgsfield creative path in ADR-0001, closing the loop between the two. | Data we already sync                                                       |
+| **Campaign sprawl**                                 | More than ~3–4 core campaigns without clear exclusions is itself the finding, not a symptom. Cheap, deterministic, no new data.                                                                                                                             | Data we already sync                                                       |
+| **Funnel-stage CVR leak**                           | See §3. All seven of our detectors are ad-side; he argues the ad account is frequently not the problem.                                                                                                                                                     | **New**: a site-analytics connection (Shopify / GA4), not currently scoped |
+| **Revenue without profit**                          | See §4. ROAS drift does not catch a client whose margin is being eaten.                                                                                                                                                                                     | **New**: per-client COGS, shipping and fee inputs                          |
 
 ### Proposal types missing by name
 
@@ -109,10 +109,10 @@ ever tell a client that their CPA rose.
 
 ## 4. Profit, not revenue, is his reporting unit
 
-Two posts carry the same argument: *"You can profit more from 1M in sales than from 3M with random costs and no plan —
-don't be fooled by the dashboard"*
-([reel](https://www.instagram.com/omarsaad_marketing/reel/DeUd9qEAb36/)), and *"selling at high numbers but not
-profitable enough"* ([pinned reel](https://www.instagram.com/omarsaad_marketing/reel/Dew0H7jgnSH/)). A third is framed as
+Two posts carry the same argument: _"You can profit more from 1M in sales than from 3M with random costs and no plan —
+don't be fooled by the dashboard"_
+([reel](https://www.instagram.com/omarsaad_marketing/reel/DeUd9qEAb36/)), and _"selling at high numbers but not
+profitable enough"_ ([pinned reel](https://www.instagram.com/omarsaad_marketing/reel/Dew0H7jgnSH/)). A third is framed as
 "how to know precisely whether you are profiting or losing, and how to fix it"
 ([reel](https://www.instagram.com/omarsaad_marketing/reel/DcWVSSZto3f/)).
 
@@ -137,7 +137,7 @@ His funnel: **Ad → Message → Qualified Lead.** Stated rules:
   e-commerce — he treats the two services as needing opposite targeting, which is itself the finding.)
 - Qualifying questions **inside the chat** — budget, location, real interest — before the lead is treated as real.
 - **Instant Qualified / Not-Qualified classification**; manual follow-up only on the serious ones.
-- *"Volume without qualification is an empty number."*
+- _"Volume without qualification is an empty number."_
 
 For ADR-0003 this says the service catalog KPI for a lead-gen service must be **qualified leads**, not leads — a KPI
 definition, settled in data, not a dashboard label. It also puts an **inbox/conversation surface** in scope for a service
@@ -151,16 +151,16 @@ one. He states a **weekly A/B testing cycle: test → analyse → optimise → r
 
 ENMO's creative path in ADR-0001 starts at the Higgsfield API, which is video-and-image generation with video as the
 headline. This is a practitioner data point that the creative path should not be video-only, and that whatever we
-generate has to enter a *comparison*, not a queue.
+generate has to enter a _comparison_, not a queue.
 
 ## 7. Market and locale evidence for the client profile
 
-| Observation | Bearing on ADR-0003 |
-|---|---|
-| Every dashboard screenshot is in **EGP**. The "15M+ revenue generated" in his bio corresponds to a highlight titled "15 million+egp" — so EGP, roughly USD 300K at current rates, not USD millions. | `currency` on the client record is load-bearing, not cosmetic. Any cross-client portfolio view needs a conversion policy and a stated as-of rate. |
-| All content is **Egyptian-dialect Arabic with English technical terms mixed in** (ABO, CBO, CVR, CPL, Advantage+). Creative in-image text is Arabic, RTL. | `languages` on the client record is load-bearing. Creative briefs, Higgsfield prompts and any LLM evaluation must handle Arabic and RTL text-in-image, which is a known weak spot of image models. |
-| Verticals served: **e-commerce** (apparel, home goods), **aesthetic clinics**, **real estate**. A "Qatar project" highlight indicates GCC work. | Confirms ADR-0003's "market expansion" planned service, and that the first vertical slice should not assume e-commerce purchases are the only conversion type. |
-| His stated ICP: brands **stuck at 200–600K EGP/month**, with "struggling at 300K per month" as the hook. | A crisp, externally-validated ICP statement for Enmo's own positioning. |
+| Observation                                                                                                                                                                                         | Bearing on ADR-0003                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every dashboard screenshot is in **EGP**. The "15M+ revenue generated" in his bio corresponds to a highlight titled "15 million+egp" — so EGP, roughly USD 300K at current rates, not USD millions. | `currency` on the client record is load-bearing, not cosmetic. Any cross-client portfolio view needs a conversion policy and a stated as-of rate.                                                  |
+| All content is **Egyptian-dialect Arabic with English technical terms mixed in** (ABO, CBO, CVR, CPL, Advantage+). Creative in-image text is Arabic, RTL.                                           | `languages` on the client record is load-bearing. Creative briefs, Higgsfield prompts and any LLM evaluation must handle Arabic and RTL text-in-image, which is a known weak spot of image models. |
+| Verticals served: **e-commerce** (apparel, home goods), **aesthetic clinics**, **real estate**. A "Qatar project" highlight indicates GCC work.                                                     | Confirms ADR-0003's "market expansion" planned service, and that the first vertical slice should not assume e-commerce purchases are the only conversion type.                                     |
+| His stated ICP: brands **stuck at 200–600K EGP/month**, with "struggling at 300K per month" as the hook.                                                                                            | A crisp, externally-validated ICP statement for Enmo's own positioning.                                                                                                                            |
 
 ## 8. How he packages and sells the work
 
@@ -180,14 +180,14 @@ Relevant because Enmo is itself an agency and ADR-0003 models engagements and de
 
 All **claimed**, all self-reported, none verified. Recorded so that nobody later treats a screenshot as a benchmark.
 
-| Claim | Where |
-|---|---|
-| Scaled 50+ e-commerce brands and businesses; 15M+ (EGP) revenue generated | Bio |
-| EGP 799,181 total sales, 1,076 orders, 2.6% conversion | Dashboard screenshot in a reel thumbnail |
-| EGP 517,453 total sales over time | Carousel slide |
-| EGP 16K spend → 230K sales on one ad, +60% profit margin on every sale | Pinned reel |
-| CVR 1.83% → 4.8%, same store and traffic | CRO carousel |
-| 711 leads (aesthetic clinic) and 832 (real estate) in one month | Lead-gen carousel |
+| Claim                                                                     | Where                                    |
+| ------------------------------------------------------------------------- | ---------------------------------------- |
+| Scaled 50+ e-commerce brands and businesses; 15M+ (EGP) revenue generated | Bio                                      |
+| EGP 799,181 total sales, 1,076 orders, 2.6% conversion                    | Dashboard screenshot in a reel thumbnail |
+| EGP 517,453 total sales over time                                         | Carousel slide                           |
+| EGP 16K spend → 230K sales on one ad, +60% profit margin on every sale    | Pinned reel                              |
+| CVR 1.83% → 4.8%, same store and traffic                                  | CRO carousel                             |
+| 711 leads (aesthetic clinic) and 832 (real estate) in one month           | Lead-gen carousel                        |
 
 ## 10. What the story highlights add
 
@@ -241,11 +241,11 @@ reads as a creative constraint and may need to cover client identity in outbound
 
 It is an "ask me anything" sticker with follower questions overlaid. The three readable ones:
 
-- *"I have a brand, I can't get CPP below 230–300 and the brand's break-even is 250 EGP."* This is §4's argument as a
+- _"I have a brand, I can't get CPP below 230–300 and the brand's break-even is 250 EGP."_ This is §4's argument as a
   worked example: a cost per purchase straddling break-even, which no ROAS-based alert would flag as urgent. It is a good
   acceptance-test case for a contribution-margin detector.
-- *"I'm a media buyer, I make content and do outreach, but I have no clients."*
-- *"I can't close a deal — I hook the client and then they stop replying."*
+- _"I'm a media buyer, I make content and do outreach, but I have no clients."_
+- _"I can't close a deal — I hook the client and then they stop replying."_
 
 Separately, a "Consultations" frame shows a client happy about resolving a **Meta pixel** problem. ADR-0001 already has a
 tracking-break detector; this is independent evidence that tracking is a top-three recurring pain, not an edge case.
@@ -255,15 +255,15 @@ tracking-break detector; this is independent evidence that tracking is a top-thr
 Still **claimed** and still self-reported, but these are screenshots of live dashboards rather than designed slides, and
 they give usable benchmarks for an Egyptian apparel e-commerce client.
 
-| Figure | Source highlight |
-|---|---|
-| Gross sales **EGP 15,565,000 (+103.76%)**, purchase ROAS **12.11**, labelled "ANAZEL case study" | 15 million+egp |
-| **vyrox wear**: order values EGP 650–1,400, 1–3 items each; "90+ orders in one day"; five orders inside 49 minutes | RESULTS, Client winz |
-| "Only in 3 days, only 1K EGP spent" against a run of EGP 691–1,400 orders | RESULTS |
-| Clothing brand, total sales **EGP 239,110** | Results#2 |
-| Brand scaling, total sales **EGP 517,453** (the same figure used in the §1 carousel) | Results#2 |
-| Startup, 14–20 Jul 2026: gross sales **EGP 126,400**, **111 orders**, 58 fulfilled, returning-customer rate **7.61%** — "6 days, new drop, no offers" | Results#2 |
-| **ROAS 35×, 11 purchases from a custom audience "in only 30 minutes"** | Results#2 |
+| Figure                                                                                                                                                | Source highlight     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Gross sales **EGP 15,565,000 (+103.76%)**, purchase ROAS **12.11**, labelled "ANAZEL case study"                                                      | 15 million+egp       |
+| **vyrox wear**: order values EGP 650–1,400, 1–3 items each; "90+ orders in one day"; five orders inside 49 minutes                                    | RESULTS, Client winz |
+| "Only in 3 days, only 1K EGP spent" against a run of EGP 691–1,400 orders                                                                             | RESULTS              |
+| Clothing brand, total sales **EGP 239,110**                                                                                                           | Results#2            |
+| Brand scaling, total sales **EGP 517,453** (the same figure used in the §1 carousel)                                                                  | Results#2            |
+| Startup, 14–20 Jul 2026: gross sales **EGP 126,400**, **111 orders**, 58 fulfilled, returning-customer rate **7.61%** — "6 days, new drop, no offers" | Results#2            |
+| **ROAS 35×, 11 purchases from a custom audience "in only 30 minutes"**                                                                                | Results#2            |
 
 The EGP reading in §7 is now confirmed rather than inferred: the "15M+ revenue generated" in his bio is the EGP
 15,565,000 gross-sales screenshot. The returning-customer rate of 7.61% on a new store is the more useful of these
