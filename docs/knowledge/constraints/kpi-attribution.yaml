@@ -1,0 +1,79 @@
+# Cross-platform metric comparability.
+# The rule this pack exists for: a ROAS column that adds Meta and Google
+# together is a defect, not a number.
+# Sources: google_ads.attribution_models (T1), meta.attribution_setting (T5, unverified).
+pack: kpi_attribution
+schema_version: 1
+retrieved_at: 2026-10-25
+applies_to: [monitoring, paid_ads_google, paid_ads_meta, paid_ads_tiktok]
+
+profiles:
+  - id: google_ads.default
+    source_id: google_ads.attribution_models
+    platform: google_ads
+    models_available: [last_click, data_driven]
+    model_default: data_driven
+    models_retired: [first_click, linear, time_decay, position_based]
+    window_click_days: null       # not stated on the attribution-models page
+    window_view_days: null
+    status: verified
+    note: >
+      Conversion actions that used a retired model were migrated to
+      data-driven. Credit is fractional across interactions, so a conversion
+      count from this profile is not an integer count of distinct clicks.
+
+  - id: meta.default
+    source_id: meta.attribution_setting
+    platform: meta
+    models_available: [fixed_window]
+    model_default: fixed_window
+    window_click_days: 7          # UNCONFIRMED
+    window_view_days: 1           # UNCONFIRMED
+    status: unverified
+    note: >
+      Practitioner-sourced only; Meta's own help pages return 403 to automated
+      fetches. Until a T1 source or an Ads Manager screenshot confirms it, any
+      report built on this profile must be labelled as using an unconfirmed
+      attribution window.
+
+rules:
+  - id: kpi.no_cross_profile_sum
+    requirement: >
+      Metrics from two different attribution profiles are never summed,
+      averaged, or compared as a single figure
+    enforce: block
+    rationale: >
+      One profile is a fixed 7-day/1-day lookback window, the other distributes
+      fractional credit by model. The arithmetic is meaningless.
+
+  - id: kpi.window_recorded
+    requirement: Every stored metric carries its attribution profile id
+    enforce: block
+
+  - id: kpi.unverified_profile_labelled
+    requirement: >
+      A report or alert using a profile with status != verified says so on its
+      face
+    enforce: block
+
+  - id: kpi.platform_roas_not_profit
+    requirement: >
+      Platform-reported ROAS is never presented as profit or margin unless
+      per-client COGS, shipping and fees are recorded
+    enforce: warn
+    note: >
+      Carried over from the practitioner playbook note
+      (docs/research/2026-10-25-media-buyer-practitioner-playbook.md), which
+      argues the same point from the operator's side.
+
+schema_implications:
+  kpi_definitions:
+    - metric_key
+    - platform
+    - attribution_profile_id
+    - summable_across_platforms   # default false
+  measurement_readiness:
+    - consent_mode_signals        # ad_storage, analytics_storage, ad_user_data, ad_personalization
+    - conversions_api_dataset_id
+    - ga4_property_id
+    - event_transport             # server | browser | both

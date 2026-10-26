@@ -1,0 +1,480 @@
+# Source registry for ENMO's marketing knowledge layer.
+# Conventions, tiers and lanes: see README.md. Decision: ADR-0004.
+# An agent may not cite a source that is not listed here.
+schema_version: 1
+registry_updated: 2026-10-25
+
+sources:
+  # ---------------------------------------------------------------- constraints
+  - id: google_ads.policies
+    tier: T1
+    publisher: Google
+    title: Google Ads policies
+    url: https://support.google.com/adspolicy/answer/6008942
+    retrieved_at: 2026-10-25
+    refresh: 30d
+    fetchable: true
+    lane: constraint
+    applies_to: [paid_ads_google]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    notes: >
+      Four top-level categories: prohibited content, prohibited practices,
+      restricted content and features (17 subsections), editorial and technical
+      requirements. No last-updated date on the page, no policy identifiers and
+      no machine-readable export, so the categories are transcribed by hand.
+
+  - id: meta.ad_standards
+    tier: T1
+    publisher: Meta
+    title: Meta Advertising Standards
+    url: https://transparency.meta.com/policies/ad-standards/
+    retrieved_at: 2026-10-25
+    refresh: 30d
+    fetchable: true
+    lane: constraint
+    applies_to: [paid_ads_meta]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    notes: >
+      Includes transparency requirements under the EU Digital Services Act. The
+      page states the policies "are subject to change at any time without
+      notice" and carries no effective date — this is the reason drift detection
+      is checksum-based rather than date-based.
+
+  - id: google.merchant_product_spec
+    tier: T1
+    publisher: Google
+    title: Merchant Center product data specification
+    url: https://support.google.com/merchants/answer/7052112
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: constraint
+    applies_to: [catalog_feeds, paid_ads_google]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    pack: constraints/product-feed-google.yaml
+    notes: >
+      ~136k characters; a single fetch truncates, so read it in parts. No
+      machine-readable version of the spec is published. Names an image-size
+      enforcement date of 2027-01-31.
+
+  - id: google.gmail_sender_guidelines
+    tier: T1
+    publisher: Google
+    title: Email sender guidelines
+    url: https://support.google.com/mail/answer/81126
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: constraint
+    applies_to: [email_crm]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    pack: constraints/email-sender-gmail.yaml
+    notes: >
+      The most precisely specified source in the registry: numeric spam-rate
+      thresholds, authentication requirements by volume, exact unsubscribe
+      header names. Enforced since 2024-02-01.
+
+  - id: ftc.endorsement_guides
+    tier: T3
+    publisher: US Federal Trade Commission
+    title: "FTC's Endorsement Guides: What People Are Asking"
+    url: https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking
+    retrieved_at: 2026-10-25
+    refresh: 180d
+    fetchable: true
+    lane: constraint
+    applies_to: [content_seo, creative_production, paid_ads_meta, paid_ads_tiktok]
+    license_note: US government work; cite-and-link
+    status: verified
+    notes: >
+      Guides revised 2023. Jurisdiction is the US only — see the open owner
+      question on which markets bind us. Key line for ENMO: advertisers are
+      responsible for what their networks and agents say, which includes an
+      agent that drafts an influencer brief without a disclosure line.
+
+  - id: enmo.visual_brand_rule
+    tier: client
+    publisher: ENMO (project owner)
+    title: Modest-visuals rule for all delivered imagery and footage
+    url: null
+    retrieved_at: 2026-10-25
+    refresh: manual
+    fetchable: false
+    lane: constraint
+    applies_to: [all]
+    license_note: internal
+    status: verified
+    pack: constraints/brand-enmo-visuals.yaml
+    notes: >
+      Standing rule from the owner, previously held only in operator memory. It
+      is a blocking constraint at the same severity as a platform policy.
+
+  # ---------------------------------------------------------------- measurement
+  - id: google_ads.attribution_models
+    tier: T1
+    publisher: Google
+    title: About attribution models
+    url: https://support.google.com/google-ads/answer/6259715
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: constraint
+    applies_to: [paid_ads_google, monitoring]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    pack: constraints/kpi-attribution.yaml
+    notes: >
+      Only last-click and data-driven remain. First-click, linear, time-decay
+      and position-based are no longer supported; conversion actions using them
+      were migrated to data-driven, which is the default for most conversion
+      actions.
+
+  - id: meta.attribution_setting
+    tier: T5
+    publisher: practitioner (jonloomer.com)
+    title: Meta Ads attribution setting
+    url: https://www.jonloomer.com/meta-ads-attribution-setting-a-complete-guide/
+    retrieved_at: 2026-10-25
+    refresh: 30d
+    fetchable: true
+    lane: constraint
+    applies_to: [paid_ads_meta, monitoring]
+    license_note: cite-and-link; do not mirror
+    status: unverified
+    notes: >
+      Reports a 7-day click / 1-day view default. T5, so nothing may depend on
+      it: Meta's own help pages are unfetchable (403) and no T1 confirmation was
+      found. Confirm in Ads Manager, then replace this entry with the T1 source.
+      Until then the KPI pack marks Meta's window as unconfirmed.
+
+  - id: ga4.data_api_schema
+    tier: T1
+    publisher: Google
+    title: GA4 Data API dimensions and metrics schema
+    url: https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: constraint
+    applies_to: [monitoring, web_landing, content_seo]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    notes: >
+      The canonical naming layer for web-side metrics (`date`, `eventName`,
+      `sessionCampaignName`, ...). A `getMetadata` method on the Data API looks
+      like the machine-readable route to the full list; not confirmed.
+      ~142k characters, so read it in parts.
+
+  - id: google.consent_mode
+    tier: T1
+    publisher: Google
+    title: Consent Mode
+    url: https://developers.google.com/tag-platform/security/guides/consent
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: constraint
+    applies_to: [monitoring, web_landing, paid_ads_google]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    notes: >
+      Four signals: ad_storage, analytics_storage, and (v2, November 2023)
+      ad_user_data and ad_personalization. Consent Mode does not store the
+      choice; the site must persist it. Feeds `measurement_readiness` on the
+      client onboarding checklist.
+
+  - id: meta.conversions_api
+    tier: T1
+    publisher: Meta
+    title: Conversions API
+    url: https://developers.facebook.com/docs/marketing-api/conversions-api
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: constraint
+    applies_to: [paid_ads_meta, monitoring]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    notes: >
+      Server events link to a dataset ID and are processed like Pixel events.
+      Tokens, payload schema, deduplication and event match quality live on
+      sub-pages that still need reading. Note that developers.facebook.com is
+      fetchable while facebook.com is not.
+
+  # ---------------------------------------------------------------------- feeds
+  - id: tiktok.commercial_content_api
+    tier: T1
+    publisher: TikTok
+    title: Commercial Content API
+    url: https://developers.tiktok.com/products/commercial-content-api
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: feed
+    applies_to: [monitoring, creative_production, paid_ads_tiktok]
+    license_note: subject to TikTok's developer terms; retention rules apply
+    status: verified
+    notes: >
+      Needs no client ad account, so it is reachable before Gate 3. Apply with
+      an official email address; TikTok replies within 2 working days of a
+      complete submission and issues a client key. EU data only in this phase,
+      requester may be anywhere. Retention: while the ad runs and until one year
+      after it was last shown. Blocked on the owner's answer about provider
+      applications.
+
+  - id: google.ads_transparency
+    tier: T1
+    publisher: Google
+    title: Ads transparency / Ads Transparency Center
+    url: https://support.google.com/adspolicy/answer/13733850
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: feed
+    applies_to: [monitoring, creative_production, paid_ads_google]
+    license_note: API data is subject to the Ads Transparency Center terms of service
+    status: unverified
+    notes: >
+      The help page states that API access is provided for ads served in the
+      EEA, with extra fields (targeting, recipient totals, subject-matter
+      labels) in certain regions. No application route was found and no
+      retention period is documented — open verification item.
+
+  - id: meta.ad_library_api
+    tier: T1
+    publisher: Meta
+    title: Ad Library API
+    url: https://www.facebook.com/ads/library/api/
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: false
+    lane: feed
+    applies_to: [monitoring, creative_production, paid_ads_meta]
+    license_note: unknown until the page can be read
+    status: unverified
+    notes: >
+      Returned HTTP 403 to an automated fetch. Practitioner sources contradict
+      each other on whether App Review applies and agree only that the API's
+      focus is political and social-issue ads, with EU/UK-delivered ads retained
+      about a year. Someone has to open it in a browser.
+
+  - id: meta.content_library
+    tier: T1
+    publisher: Meta
+    title: Meta Content Library and API
+    url: https://transparency.meta.com/en-gb/researchtools/meta-content-library/
+    retrieved_at: 2026-10-25
+    refresh: 365d
+    fetchable: true
+    lane: feed
+    applies_to: [monitoring]
+    license_note: researcher programme terms
+    status: closed_to_us
+    notes: >
+      Requires academic or not-for-profit affiliation; since 2025-12-08 all
+      applications go through Meta's Research Tools Manager and are reviewed by
+      CASD. ENMO is a commercial agency, so this route is closed. Kept in the
+      registry so nobody re-litigates it.
+
+  # -------------------------------------------------------------------- organic
+  - id: google.seo_starter_guide
+    tier: T1
+    publisher: Google
+    title: SEO Starter Guide (Search Central)
+    url: https://developers.google.com/search/docs/fundamentals/seo-starter-guide
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: prior
+    applies_to: [content_seo, web_landing]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    notes: >
+      Last updated 2025-12-10. Explicitly lists what to deprioritise: meta
+      keywords, keyword stuffing, and E-E-A-T as a ranking factor. Useful as a
+      counterweight to practitioner SEO advice.
+
+  - id: google.ranking_systems
+    tier: T1
+    publisher: Google
+    title: Google Search ranking systems guide
+    url: https://developers.google.com/search/docs/appearance/ranking-systems-guide
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: prior
+    applies_to: [content_seo]
+    license_note: cite-and-link; do not mirror
+    status: verified
+    notes: >
+      Last updated 2025-12-10. Names the live systems and the retired ones
+      (helpful content system, Hummingbird, Panda, Penguin), and states that MUM
+      is not used for general ranking.
+
+  # ------------------------------------------------------------ measurement R&D
+  - id: google.meridian
+    tier: T1
+    publisher: Google
+    title: Meridian (open-source marketing mix model)
+    url: https://developers.google.com/meridian
+    retrieved_at: 2026-10-25
+    refresh: 180d
+    fetchable: true
+    lane: prior
+    applies_to: [monitoring]
+    license_note: repo at github.com/google/meridian; licence not stated on the docs page
+    status: verified
+    notes: >
+      Meridian GeoX runs geo experiments whose results feed the MMM as priors.
+      An MMM Data Platform supplies your own brands' Google Ads and DV360 data,
+      with access details within 3 business days. Not for the MVP — the reason
+      it is here is that it dictates which fields to store now (spend by geo by
+      week, reach/frequency, price and promo flags, holdout labels).
+
+  - id: meta.robyn
+    tier: T1
+    publisher: Meta Marketing Science
+    title: Robyn (open-source marketing mix model)
+    url: https://facebookexperimental.github.io/Robyn/
+    retrieved_at: 2026-10-25
+    refresh: 180d
+    fetchable: true
+    lane: prior
+    applies_to: [monitoring]
+    license_note: open source; cite-and-link
+    status: verified
+    notes: >
+      Self-described as experimental. Nevergrad hyperparameter tuning, ridge
+      regression, Prophet decomposition, budget allocator. Calibrates against
+      geo tests, lift studies and MTA; needs no PII. Same implication as
+      Meridian: store the calibration fields now.
+
+  # ------------------------------------------------------------------ standards
+  - id: iabtechlab.standards
+    tier: T2
+    publisher: IAB Tech Lab
+    title: Standards and frameworks index
+    url: https://iabtechlab.com/standards/
+    retrieved_at: 2026-10-25
+    refresh: 90d
+    fetchable: true
+    lane: prior
+    applies_to: [all]
+    license_note: per-spec licensing; check each spec page
+    status: verified
+    notes: >
+      Taxonomies (Ad Product, Audience, Content, Privacy), Global Privacy
+      Platform, DSA transparency, Open Measurement SDK. Several specs live on
+      GitHub. Relevant to us mainly as vocabulary, not as something to implement.
+
+  - id: iabtechlab.aamp
+    tier: T2
+    publisher: IAB Tech Lab
+    title: Agentic Ad Management Protocols (AAMP), incl. ARTF and the Agent Registry
+    url: https://iabtechlab.com/framing-the-agentic-advertising-management-protocols-aamp-initiative/
+    retrieved_at: 2026-10-25
+    refresh: 60d
+    fetchable: true
+    lane: prior
+    applies_to: [all]
+    license_note: cite-and-link
+    status: unverified
+    notes: >
+      Three pillars: a delivery control plane (ARTF, with an MCP interface), a
+      management layer (Agentic Direct, Agentic Audiences, Agentic Ad Objects,
+      buyer/seller SDKs) and Trust (an Agent Registry for agent identity,
+      verification and disclosure). In ARTF an agent returns an OpenRTB Patch
+      and the host decides whether to apply it — the same shape as ADR-0001.
+      Status is unverified because trade press contradicts itself on versions
+      and dates; use iabtechlab.com only, and do not cite it in an ADR yet.
+
+  - id: mrc.overview
+    tier: T2
+    publisher: Media Rating Council
+    title: MRC — audit and accreditation of media measurement
+    url: https://mediaratingcouncil.org/
+    retrieved_at: 2026-10-25
+    refresh: 180d
+    fetchable: true
+    lane: prior
+    applies_to: [monitoring]
+    license_note: cite-and-link
+    status: unverified
+    notes: >
+      Published "Guidance on Existing Standards for AI Use in Media Measurement"
+      on 2026-07-08, which matters because ENMO is an AI system producing
+      measurement claims. Whether the standards documents are public could not
+      be confirmed; /standards returns 404.
+
+  # ------------------------------------------------------------------- evidence
+  - id: ehrenberg_bass.institute
+    tier: T4
+    publisher: Ehrenberg-Bass Institute for Marketing Science (Adelaide University)
+    title: Ehrenberg-Bass Institute
+    url: https://www.marketingscience.info/
+    retrieved_at: 2026-10-25
+    refresh: 365d
+    fetchable: true
+    lane: prior
+    applies_to: [all]
+    license_note: sponsor-gated; cite-and-link only, never mirror
+    status: verified
+    notes: >
+      Most research is shared only with sponsors; books (How Brands Grow,
+      Building Distinctive Brand Assets, Better Brand Health) are the buyable
+      route in. Note the domain: www.ehrenberg-bass.com does not resolve.
+
+  - id: ipa.ease_databank
+    tier: T4
+    publisher: IPA
+    title: IPA Effectiveness Awards Search Engine (EASE) / Effectiveness Databank
+    url: https://ipa.co.uk/ease-search
+    retrieved_at: 2026-10-25
+    refresh: 365d
+    fetchable: true
+    lane: prior
+    applies_to: [all]
+    license_note: login-gated; cite-and-link only, never mirror
+    status: unverified
+    notes: >
+      Over 1,600 detailed case studies from Effectiveness Awards entries since
+      1980. The page shows Login/Register and does not say whether search is
+      public or member-only — open verification item.
+
+  - id: baymard.research
+    tier: T4
+    publisher: Baymard Institute
+    title: Baymard e-commerce UX research
+    url: https://baymard.com/research
+    retrieved_at: 2026-10-25
+    refresh: 365d
+    fetchable: true
+    lane: prior
+    applies_to: [web_landing, catalog_feeds]
+    license_note: free articles plus paid guideline set; cite-and-link only
+    status: verified
+    notes: >
+      700+ UX guidelines, 450+ free research articles, 18,000+ test users across
+      90+ sites, benchmarks of 250-344 top sites (the page gives both figures).
+      The free articles are the usable part without a subscription.
+
+  - id: analytic_partners.roi_genome
+    tier: T4
+    publisher: Analytic Partners
+    title: ROI Genome
+    url: https://analyticpartners.com/roi-genome/
+    retrieved_at: 2026-10-25
+    refresh: 365d
+    fetchable: true
+    lane: prior
+    applies_to: [all]
+    license_note: vendor research; gating not stated; cite-and-link only
+    status: verified
+    notes: >
+      25+ years, 1,000+ brands, 50+ countries, "hundreds of billions" in spend,
+      ~two dozen published reports. Vendor-published, so treat conclusions as
+      directional and check whether a claim is load-bearing before using it.
