@@ -1,11 +1,13 @@
 # Research: how a working Meta media buyer actually operates
 
 > **Where this came from.** Written on 2026-10-25 against the ENMO control-plane documents
-> in the private repo `MoeHussein/enmo`, which is where its references to ADR-0001 and
-> ADR-0003 point. **Those ADRs do not exist in this repository.** Read §2 and §7 as what the
-> research implies for agent design, not as edits to anything here. Everything else — the
-> operating loop, the detector thresholds, the client-approval loop, the KPI definitions —
-> stands on its own, and is why it is worth having beside EnmoOS's plans.
+> in the private repo `MoeHussein/enmo`. Its references to ADR-0001 and ADR-0003 originally
+> pointed there. **Both ADRs now exist in this repository**, under `docs/decisions/`,
+> rewritten against this repository's own schema — so §2 and §7 read as input to those
+> decisions rather than as commentary on documents kept somewhere else. Where this note and
+> an ADR disagree, the ADR is the decision and this is the evidence behind it. Everything
+> else — the operating loop, the detector thresholds, the client-approval loop, the KPI
+> definitions — stands on its own.
 >
 > The subject is a third party's public Instagram account. Every figure he publishes is
 > self-reported marketing and is marked **claimed** throughout. Nothing here has been checked
