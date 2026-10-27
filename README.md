@@ -817,6 +817,8 @@ host. Render's free preview instance (512 MB) can't do that, so `render.preview.
 default engine; choose `remotion` on an instance with the memory, and a Docker image with Chrome's
 dependencies when the native runtime lacks them.
 
+**On Hostinger.** Its web apps have neither ffmpeg nor Chromium, so there the `media` queue runs on a separate render worker with `VIDEO_ASSEMBLER=remotion`, and the API keeps `WORKER_QUEUES=agents,ops`: [`docs/RENDER_WORKER.md`](docs/RENDER_WORKER.md).
+
 **License.** Remotion is source-available, not MIT: it is free for individuals and for companies
 of up to 3 people, and a company beyond that needs a company license
 ([remotion.dev/license](https://remotion.dev/license)). The web Player is covered by the same
@@ -852,14 +854,15 @@ combination stops the process at boot with a list of the problems, for example
 
 **Data**
 
-| Variable                 | Default                                          | Purpose                                                                                                           |
-| ------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`           | `postgresql://postgres@127.0.0.1:54329/enmo_dev` | Postgres connection string. On Render it comes from `enmo-db`.                                                    |
-| `REDIS_URL`              | `redis://127.0.0.1:63799`                        | Redis for BullMQ, realtime pub/sub and OAuth state. `rediss://` enables TLS (Upstash).                            |
-| `BULLMQ_PREFIX`          | `enmo`                                           | Key prefix for every queue and the realtime pub/sub channel (`<prefix>:rt`). Tests use a unique one.              |
-| `BULLMQ_DRAIN_DELAY_SEC` | `20` in production, else `5`                     | Seconds an idle worker blocks waiting for jobs. The production default keeps Upstash command costs down.          |
-| `EMBEDDED_WORKER`        | `false`                                          | Run the queue consumers inside the API process. `pnpm dev` and the Render free tier set it to `true`.             |
-| `SCHEDULERS_ENABLED`     | `true`                                           | Register the repeatable ticks (publish, metrics, tokens, analyst, sweeper, prune). Tests call the ticks directly. |
+| Variable                 | Default                                          | Purpose                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`           | `postgresql://postgres@127.0.0.1:54329/enmo_dev` | Postgres connection string. On Render it comes from `enmo-db`.                                                                                            |
+| `REDIS_URL`              | `redis://127.0.0.1:63799`                        | Redis for BullMQ, realtime pub/sub and OAuth state. `rediss://` enables TLS (Upstash).                                                                    |
+| `BULLMQ_PREFIX`          | `enmo`                                           | Key prefix for every queue and the realtime pub/sub channel (`<prefix>:rt`). Tests use a unique one.                                                      |
+| `BULLMQ_DRAIN_DELAY_SEC` | `20` in production, else `5`                     | Seconds an idle worker blocks waiting for jobs. The production default keeps Upstash command costs down.                                                  |
+| `EMBEDDED_WORKER`        | `false`                                          | Run the queue consumers inside the API process. `pnpm dev` and the Render free tier set it to `true`.                                                     |
+| `SCHEDULERS_ENABLED`     | `true`                                           | Register the repeatable ticks (publish, metrics, tokens, analyst, sweeper, prune). Tests call the ticks directly.                                         |
+| `WORKER_QUEUES`          | `agents,media,ops`                               | The queues this process consumes when it runs workers. A render worker takes `media`; the API it pairs with keeps `agents,ops` (`docs/RENDER_WORKER.md`). |
 
 **LLM**
 
@@ -916,6 +919,7 @@ combination stops the process at boot with a list of the problems, for example
 | `STORAGE_DRIVER`                    | `local`                                           | `local` (disk, served by the API at `/files/*`) or `r2`. Production needs `r2`: Render's disk is ephemeral, and Meta and TikTok fetch media by public URL.                         |
 | `STORAGE_LOCAL_DIR`                 | `.data/assets`                                    | Directory for the local driver, relative to the API's working directory.                                                                                                           |
 | `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` | `false`                                           | With `NODE_ENV=production` the services refuse `local` unless this is `true`: only for a disk that survives deploys (the smoke test sets it).                                      |
+| `SERVE_LOCAL_FILES`                 | `false`                                           | With `r2`: keep serving `/files/*` from `STORAGE_LOCAL_DIR`, so files stored on this disk before the move to R2 stay at their URLs.                                                |
 | `PUBLIC_ASSET_BASE_URL`             | `$API_PUBLIC_URL/files`                           | Local driver only: the public base URL of `/files/*`. With `r2`, setting it is an error.                                                                                           |
 | `R2_ACCOUNT_ID`                     | none                                              | Cloudflare account id. All four `R2_*` credentials are required for `r2`.                                                                                                          |
 | `R2_ACCESS_KEY_ID`                  | none                                              | R2 API token access key.                                                                                                                                                           |

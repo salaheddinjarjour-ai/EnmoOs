@@ -98,8 +98,9 @@ export async function registerRoutes(app: ApiApp): Promise<void> {
     await healthRoutes(scope);
   });
 
-  // Local asset files, unversioned: their URLs are stored on Asset rows. R2 serves its own.
-  if (app.deps.config.STORAGE_DRIVER === "local") {
+  // Local asset files, unversioned: their URLs are stored on Asset rows. R2 serves its own, except
+  // the files stored on this disk before a move to R2, which SERVE_LOCAL_FILES keeps at their URLs.
+  if (app.deps.config.STORAGE_DRIVER === "local" || app.deps.config.SERVE_LOCAL_FILES) {
     await app.register(
       async (scope) => {
         await filesRoutes(scope);

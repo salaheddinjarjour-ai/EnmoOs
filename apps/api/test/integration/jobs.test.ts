@@ -7,6 +7,7 @@ import {
   createJobQueues,
   enqueueManagerIntake,
   enqueueManagerPlan,
+  enqueueRenderSubmit,
   enqueueTaskRun,
   jobIds,
   parseJobData,
@@ -16,7 +17,7 @@ import type { ProcessorRegistry, QueuedJob } from "../../src/jobs/registry";
 import { startWorkers, type WorkerRuntime } from "../../src/jobs/runtime";
 import { isAppError } from "../../src/lib/errors";
 import { createLogger } from "../../src/lib/logger";
-import { testConfig } from "../helpers/app";
+import { testConfig, type EnvSource } from "../helpers/app";
 
 /*
  * The Phase 2 queue wiring (DESIGN §D) against the real Redis: payload validation and idempotent
@@ -26,8 +27,8 @@ import { testConfig } from "../helpers/app";
 
 const open: { deps: Deps; runtime?: WorkerRuntime }[] = [];
 
-function setup(): Deps {
-  const deps = createDeps(testConfig(), { queuePrefix: `jobs-test-${randomUUID().slice(0, 8)}` });
+function setup(env: EnvSource = {}, queuePrefix = `jobs-test-${randomUUID().slice(0, 8)}`): Deps {
+  const deps = createDeps(testConfig(env), { queuePrefix });
   open.push({ deps });
   return deps;
 }
@@ -186,6 +187,47 @@ describe("worker runtime", () => {
     const failed = await agents.getJob("orphan-1");
     expect(failed?.attemptsMade).toBe(1);
     expect(failed?.failedReason).toMatch(/No processor is registered for no\.such\.job/);
+  });
+
+  it("consumes only the queues WORKER_QUEUES names, so a render worker and its API split the work", async () => {
+    // One Redis prefix, two processes: the render worker (media) and the API (agents, ops).
+    const prefix = `jobs-test-${randomUUID().slice(0, 8)}`;
+    const worker = setup({ WORKER_QUEUES: "media" }, prefix);
+    const api = setup({ WORKER_QUEUES: "agents,ops" }, prefix);
+    const workerRenders = recorder();
+    const workerTasks = recorder();
+    const apiRenders = recorder();
+    const apiTasks = recorder();
+    await start(worker, {
+      agents: { [JOB.taskRun]: workerTasks.processor },
+      media: { [JOB.renderSubmit]: workerRenders.processor },
+      ops: {},
+    });
+
+    // Only the worker runs: a render is taken, a task waits for a process that consumes agents.
+    const rendered = workerRenders.next();
+    await enqueueRenderSubmit(worker.queues, { assetId: "asset_1" });
+    await enqueueTaskRun(worker.queues, TASK);
+    await rendered;
+    expect(workerRenders.jobs.map((job) => job.data)).toEqual([{ assetId: "asset_1" }]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(workerTasks.jobs).toEqual([]);
+    expect(await worker.queues.queue("agents").getJobCounts("waiting")).toEqual({ waiting: 1 });
+
+    // The API comes up: it takes the waiting task and never a render.
+    const taskTaken = apiTasks.next();
+    await start(api, {
+      agents: { [JOB.taskRun]: apiTasks.processor },
+      media: { [JOB.renderSubmit]: apiRenders.processor },
+      ops: {},
+    });
+    await taskTaken;
+    expect(apiTasks.jobs.map((job) => job.data)).toEqual([TASK]);
+    const renderedAgain = workerRenders.next();
+    await enqueueRenderSubmit(api.queues, { assetId: "asset_2" });
+    await renderedAgain;
+    expect(workerRenders.jobs).toHaveLength(2);
+    expect(apiRenders.jobs).toEqual([]);
   });
 
   it("stays idle, and closes cleanly, when no queue has processors", async () => {

@@ -1,0 +1,20 @@
+# What deploy/worker/Dockerfile's `COPY . .` leaves out: installed and built output (the image
+# builds its own), local data, and every env file (secrets reach the container through
+# compose's env_file, never through the image).
+.git
+node_modules
+**/node_modules
+**/dist
+**/.next
+**/.open-next
+**/.turbo
+packages/motion/build
+dist-hostinger
+.data
+**/.data
+**/.env
+**/.env.*
+!**/.env.example
+deploy/worker/worker.env
+**/test-results
+**/playwright-report
