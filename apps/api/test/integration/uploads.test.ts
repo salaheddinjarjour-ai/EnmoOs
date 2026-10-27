@@ -884,7 +884,9 @@ describe("streaming", () => {
     v8.setFlagsFromString("--expose-gc");
     const collect = vm.runInNewContext("gc") as () => void;
     const client = await createClient();
-    const total = 200 * MB;
+    // A GitHub runner streams 200 MB with a collection every 50 ms in well over two minutes; 64 MB
+    // proves the same thing there (held in memory, the peak would be the whole file).
+    const total = (process.env.CI ? 64 : 200) * MB;
     const chunk = Buffer.alloc(MB, 7);
 
     await t.app.listen({ port: 0, host: "127.0.0.1" });
@@ -960,12 +962,12 @@ describe("streaming", () => {
 
       expect(row.status).toBe("READY");
       expect((await stat(path.join(t.storageDir, ".private", row.storageKey!))).size).toBe(total);
-      // Held in memory it would be 200 MB; streamed, a few chunks.
-      expect(peak).toBeLessThan(60 * MB);
+      // Held in memory it would be the whole file; streamed, a few chunks.
+      expect(peak).toBeLessThan(Math.min(60 * MB, total / 2));
     } finally {
       await new Promise<void>((resolve) => t.app.server.close(() => resolve()));
     }
-  }, 120_000);
+  }, 240_000);
 });
 
 /* ── the REST routes ── */
