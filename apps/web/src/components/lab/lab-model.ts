@@ -1,4 +1,4 @@
-import type { AssetDto, AssetKind } from "@enmo/shared";
+import type { AssetDto, AssetKind, PostDto, PostType } from "@enmo/shared";
 import type { VaultFilters } from "@/components/vault/vault-model";
 
 /*
@@ -244,24 +244,55 @@ export function namesLine(takes: readonly Named[], shown = 2): string {
 
 /* ── Tabs ───────────────────────────────────────────────────────────────────────────────────── */
 
-/** The Lab's sections: the takes, the raw footage and voice notes, and what is rendering now. */
-export type LabTab = "assets" | "footage" | "rendering";
+/**
+ * The Lab's sections: the deliverables (one per post, docs/LAB_STUDIO_PLAN.md), the shots (the
+ * takes), the raw footage and voice notes, and what is rendering now.
+ */
+export type LabTab = "deliverables" | "assets" | "footage" | "rendering";
 
 export const LAB_TABS: ReadonlyArray<{ id: LabTab; label: string }> = [
-  { id: "assets", label: "Assets" },
+  { id: "deliverables", label: "Deliverables" },
+  { id: "assets", label: "Shots" },
   { id: "footage", label: "Footage" },
   { id: "rendering", label: "Rendering now" },
 ];
 
-/** The tab the address names (`?tab=`); anything else is Assets. */
-export function tabOf(value: string | null): LabTab {
-  return LAB_TABS.find((tab) => tab.id === value)?.id ?? "assets";
+/** The address parameters that only make sense on Shots: a take's filters, or an open take. */
+const SHOT_PARAMS = [
+  "asset",
+  "q",
+  "campaignId",
+  "sceneIndex",
+  "slideIndex",
+  "kind",
+  "allVersions",
+  "role",
+] as const;
+
+/**
+ * The tab an address lands on when it names none: Shots when it carries a shot filter or an open
+ * take (links made before Deliverables existed, the post drawer's "open in ENMO Lab"), else
+ * Deliverables.
+ */
+export function impliedTab(search: string): LabTab {
+  const params = new URLSearchParams(search);
+  return SHOT_PARAMS.some((name) => params.has(name)) ? "assets" : "deliverables";
 }
 
-/** A search string ("" or "?a=b") with the tab added; Assets, the default, stays out of the address. */
+/** The tab the address names (`?tab=`), else the one its other parameters imply. */
+export function tabOf(value: string | null, search = ""): LabTab {
+  return LAB_TABS.find((tab) => tab.id === value)?.id ?? impliedTab(search);
+}
+
+/**
+ * A search string ("" or "?a=b") with the tab added; the tab the address implies anyway stays out
+ * of it, so a link to a take or a filter keeps its shape.
+ */
 export function withTab(search: string, tab: LabTab): string {
-  if (tab === "assets") return search;
   const params = new URLSearchParams(search);
+  params.delete("tab");
+  const bare = params.toString() ? `?${params.toString()}` : "";
+  if (tab === impliedTab(bare)) return bare;
   params.set("tab", tab);
   return `?${params.toString()}`;
 }
@@ -298,4 +329,117 @@ export function nextShown(
 ): { shown: number; fetch: boolean } {
   const next = shown + LAB_PAGE_STEP;
   return { shown: next, fetch: next > loaded && hasNextPage };
+}
+
+/* ── Deliverables ───────────────────────────────────────────────────────────────────────────── */
+
+/** Where a deliverable opens: the Studio (docs/LAB_STUDIO_PLAN.md). */
+export function studioHref(postId: string): string {
+  return `/lab/studio/${encodeURIComponent(postId)}`;
+}
+
+/** What a deliverable is called on its card, by post type. */
+export const DELIVERABLE_KIND: Readonly<Record<PostType, string>> = {
+  REEL: "Video",
+  TIKTOK: "TikTok video",
+  CAROUSEL: "Carousel",
+  STATIC: "Post",
+  STORY: "Story",
+};
+
+export type DeliverableShelf = "all" | "video" | "carousel" | "static" | "story";
+
+export const DELIVERABLE_SHELVES: ReadonlyArray<{ id: DeliverableShelf; label: string }> = [
+  { id: "all", label: "Everything" },
+  { id: "video", label: "Videos" },
+  { id: "carousel", label: "Carousels" },
+  { id: "static", label: "Posts" },
+  { id: "story", label: "Stories" },
+];
+
+export function deliverableShelfOf(type: PostType): Exclude<DeliverableShelf, "all"> {
+  switch (type) {
+    case "REEL":
+    case "TIKTOK":
+      return "video";
+    case "CAROUSEL":
+      return "carousel";
+    case "STATIC":
+      return "static";
+    case "STORY":
+      return "story";
+  }
+}
+
+export type DeliverableTone = "working" | "ready" | "done" | "warning";
+
+export interface DeliverableStatus {
+  label: string;
+  tone: DeliverableTone;
+}
+
+type StatusPost = Pick<PostDto, "status" | "failed" | "needsAttention" | "currentApproval">;
+
+/** Where a deliverable stands, in plain words, for its card and the Studio's header. */
+export function deliverableStatus(post: StatusPost): DeliverableStatus {
+  if (post.failed || post.needsAttention) return { label: "Needs attention", tone: "warning" };
+  switch (post.status) {
+    case "IDEA":
+    case "DRAFTING":
+      return { label: "Drafting", tone: "working" };
+    case "VISUALIZING":
+      return { label: "Rendering", tone: "working" };
+    case "ADAPTING":
+      return { label: "Cutting for each platform", tone: "working" };
+    case "QA":
+      return { label: "Being checked", tone: "working" };
+    case "CHANGES_REQUESTED":
+      return { label: "Revising", tone: "working" };
+    case "PENDING_APPROVAL": {
+      const round = post.currentApproval;
+      if (round?.status === "PENDING" && !round.canDecide) {
+        return { label: `Waiting for ${round.stepName ?? "approval"}`, tone: "ready" };
+      }
+      return { label: "Ready for your review", tone: "ready" };
+    }
+    case "APPROVED":
+      return { label: "Approved", tone: "done" };
+    case "SCHEDULED":
+      return { label: "Scheduled", tone: "done" };
+    case "PUBLISHING":
+      return { label: "Going out", tone: "working" };
+    case "LIVE":
+      return { label: "Live", tone: "done" };
+    case "SCORED":
+      return { label: "Results in", tone: "done" };
+    case "FAILED":
+      return { label: "Needs attention", tone: "warning" };
+  }
+}
+
+/** Newest first by last change, then by ref, so cards keep a stable order between refreshes. */
+export function sortDeliverables<T extends Pick<PostDto, "updatedAt" | "ref">>(
+  posts: readonly T[],
+): T[] {
+  return [...posts].sort((a, b) =>
+    a.updatedAt === b.updatedAt
+      ? a.ref.localeCompare(b.ref, undefined, { numeric: true })
+      : a.updatedAt < b.updatedAt
+        ? 1
+        : -1,
+  );
+}
+
+/** The deliverables of one shelf, and only those waiting on the viewer when asked. */
+export function filterDeliverables<T extends Pick<PostDto, "type">>(
+  posts: readonly T[],
+  shelf: DeliverableShelf,
+  waitingOnMe: boolean,
+  decidable: (post: T) => boolean,
+): T[] {
+  return posts.filter(
+    (post) =>
+      (shelf === "all" || deliverableShelfOf(post.type) === shelf) &&
+      (!waitingOnMe || decidable(post)),
+  );
 }
