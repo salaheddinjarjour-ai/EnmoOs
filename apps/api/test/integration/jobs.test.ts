@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import type { EnvSource } from "../../src/config";
 import { createDeps, type Deps } from "../../src/deps";
 import {
   JOB,
@@ -17,7 +18,7 @@ import type { ProcessorRegistry, QueuedJob } from "../../src/jobs/registry";
 import { startWorkers, type WorkerRuntime } from "../../src/jobs/runtime";
 import { isAppError } from "../../src/lib/errors";
 import { createLogger } from "../../src/lib/logger";
-import { testConfig, type EnvSource } from "../helpers/app";
+import { testConfig } from "../helpers/app";
 
 /*
  * The Phase 2 queue wiring (DESIGN §D) against the real Redis: payload validation and idempotent
