@@ -199,7 +199,9 @@ describe("MockLlm thinking", () => {
       request(copyInput("STATIC"), { onDelta: () => times.push(performance.now() - started) }),
     );
     expect(times.length).toBeGreaterThan(2);
-    expect(times[0]!).toBeLessThan(90);
+    // Spread, not delivered at the end: the first piece lands well before the last. A slow runner
+    // shifts every time, so the check is relative, not an absolute first-piece time.
+    expect(times.at(-1)! - times[0]!).toBeGreaterThan(30);
     expect(times.at(-1)!).toBeGreaterThanOrEqual(100);
   });
 
