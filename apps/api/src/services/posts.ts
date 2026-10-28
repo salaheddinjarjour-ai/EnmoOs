@@ -249,10 +249,12 @@ function toVariantFrame(row: FrameRow, index: number): VariantFrameDto {
 }
 
 function toVariantDto(row: VariantRow): PostVariantDto {
-  const stored =
+  const overlay =
     row.overlay === null
       ? null
-      : parseStored(PostVariantOverlay, row.overlay, `PostVariant ${row.id}.overlay`).video;
+      : parseStored(PostVariantOverlay, row.overlay, `PostVariant ${row.id}.overlay`);
+  const stored = overlay?.video ?? null;
+  const design = overlay?.design ?? null;
   return {
     id: row.id,
     platform: row.platform,
@@ -264,8 +266,16 @@ function toVariantDto(row: VariantRow): PostVariantDto {
       url: stored.url,
       posterUrl: stored.posterUrl,
       assembler: stored.assembler,
+      composition: stored.composition,
       durationSec: stored.durationSec,
       overlaysBurned: stored.overlaysBurned,
+    },
+    // The Designer's spec (ADR-0005): the Studio shows it, the web Player plays it live.
+    design: design && {
+      spec: design.spec,
+      musicUrl: design.musicUrl,
+      review: design.review,
+      iterations: design.iterations,
     },
     publishStatus: row.publishJob?.status ?? null,
   };

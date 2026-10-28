@@ -314,6 +314,8 @@ describe("writing a plan", () => {
       copy: CopywriterOutput.parse(post.copy),
       masters: await adapterMastersOf(db, postId),
       taskId: adapt.id,
+      // A carousel has no motion design.
+      design: null,
     };
     const before = await framesByPlatform(postId);
 
@@ -385,18 +387,21 @@ describe("writing a plan", () => {
       },
     };
     const masters = await adapterMastersOf(db, postId);
-    const write = (plannedCopy: CopywriterOutput) =>
-      db.$transaction((tx) =>
-        writeVariantPlan(
-          tx,
-          { post, copy: plannedCopy, masters, plan, taskId: adapt.id },
-          new EventBatch(),
-        ),
-      );
     const [variant] = await db.postVariant.findMany({ where: { postId } });
     const overlayOf = async () =>
       PostVariantOverlay.parse(
         (await db.postVariant.findUniqueOrThrow({ where: { id: variant!.id } })).overlay,
+      );
+    // The Designer's spec the reel was planned with (ADR-0005): the plan carries it on.
+    const design = (await overlayOf()).design;
+    expect(design).not.toBeNull();
+    const write = (plannedCopy: CopywriterOutput, planned = design) =>
+      db.$transaction((tx) =>
+        writeVariantPlan(
+          tx,
+          { post, copy: plannedCopy, masters, plan, taskId: adapt.id, design: planned },
+          new EventBatch(),
+        ),
       );
 
     // The noop assembler's video is scene 0's take as rendered: no retiming changes it.
@@ -422,6 +427,36 @@ describe("writing a plan", () => {
     expect(created).toHaveLength(script.scenes.length);
     expect(created.every((frame) => frame.version === 2)).toBe(true);
     expect((await overlayOf()).video).toBeNull();
+
+    // A new design needs a new render: the same frames and timing are cut again when the spec
+    // the plan carries differs from the one the variant's video was rendered with. (The new
+    // frames are rendered and the video assembled from them first, as the loop would.)
+    await db.asset.updateMany({
+      where: { id: { in: created.map((frame) => frame.id) } },
+      data: { status: "READY" },
+    });
+    const retimedVideo: StoredVariantVideo = {
+      ...joined,
+      clipDurationsSec: retimed.script!.scenes.map((scene) => scene.durationSec),
+    };
+    const current = await overlayOf();
+    await db.postVariant.update({
+      where: { id: variant!.id },
+      data: {
+        overlay: JSON.parse(JSON.stringify({ ...current, video: retimedVideo })) as object,
+      },
+    });
+    expect(await write(retimed)).toEqual([]);
+    const redesigned = {
+      ...design!,
+      spec: { ...design!.spec, notes: "Another take on the motion: tighter cards." },
+    };
+    const recut = await write(retimed, redesigned);
+    expect(recut).toHaveLength(script.scenes.length);
+    expect(recut.every((frame) => frame.version === 3)).toBe(true);
+    const after = await overlayOf();
+    expect(after.video).toBeNull();
+    expect(after.design?.spec.notes).toBe("Another take on the motion: tighter cards.");
   });
 });
 
@@ -1343,6 +1378,7 @@ describe("a reel without video assembly", () => {
     const video = PostVariantOverlay.parse(variant!.overlay).video!;
     expect(video).toMatchObject({
       assembler: "noop",
+      composition: null,
       durationSec: first!.durationSec,
       clipDurationsSec: null,
     });
@@ -1515,6 +1551,7 @@ describe("video variants", () => {
         });
         const video: StoredVariantVideo = {
           assembler: "noop",
+          composition: null,
           storageKey: first.storageKey,
           url: first.url,
           posterKey: null,

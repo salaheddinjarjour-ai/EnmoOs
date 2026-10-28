@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { AssetStatus, Platform, PublishStatus, VariantFormat } from "../enums";
 import { FrameCrop, FrameOverlay } from "../contracts/adapter";
+import { CompositionSpec, DesignReviewOutput } from "../contracts/designer";
 import { VideoAssemblerName } from "./capabilities";
-import { Id } from "./common";
+import { Id, IsoDateTime } from "./common";
 
 /*
  * Platform variants (DESIGN §B PostVariant, §F "Adapter formats"). The Adapter plans one variant
@@ -22,9 +23,18 @@ export const VariantFrameParams = z.looseObject({
 });
 export type VariantFrameParams = z.infer<typeof VariantFrameParams>;
 
+/**
+ * Which @enmo/motion composition a video was rendered as: the EnmoReel template, or the Designer's
+ * EnmoDesigned spec (ADR-0005). Null for an engine that renders no composition (ffmpeg, noop).
+ */
+export const VideoCompositionId = z.enum(["EnmoReel", "EnmoDesigned"]);
+export type VideoCompositionId = z.infer<typeof VideoCompositionId>;
+
 /** A video variant's assembled video, as video.assemble stores it. */
 export const StoredVariantVideo = z.object({
   assembler: VideoAssemblerName,
+  /** The composition the Remotion engine rendered; null for the other engines (and older rows). */
+  composition: VideoCompositionId.nullable().default(null),
   /** The video file; for the noop assembler, the first clip's own file. Null when it has none. */
   storageKey: z.string().nullable(),
   /** Its public URL (Storage.publicUrl), kept like Asset.url so reads need no Storage. */
@@ -61,15 +71,50 @@ export const VariantVideoFailure = z.object({
 });
 export type VariantVideoFailure = z.infer<typeof VariantVideoFailure>;
 
+/** The design review's verdict on the spec a variant carries, as the design loop recorded it. */
+export const DesignReviewRecord = DesignReviewOutput.extend({
+  /** Which composition of the design this judged (1 = the first). */
+  attempt: z.int().positive(),
+  /** The contact sheet it looked at, in Storage; null when it could not be kept. */
+  sheetKey: z.string().nullable(),
+  /** The sheet was drawn from the spec, not rendered by the engine (DesignSheet.placeholder). */
+  placeholder: z.boolean(),
+  reviewedAt: IsoDateTime,
+});
+export type DesignReviewRecord = z.infer<typeof DesignReviewRecord>;
+
+/**
+ * A video variant's motion design (ADR-0005): the Designer's spec, what it was designed for, the
+ * music bed's copy in Storage (so the web Player can play it) and the review that accepted it.
+ * Stored on PostVariant.overlay.design, additively: nothing else in the row changes shape.
+ */
+export const StoredVariantDesign = z.object({
+  spec: CompositionSpec,
+  /** adaptBasisOf(masters, copy) at design time: the takes and words the spec was set from. */
+  basis: z.string(),
+  musicKey: z.string().nullable(),
+  musicUrl: z.string().nullable(),
+  /** The review that accepted the spec; null when the loop ran out of iterations and kept it. */
+  review: DesignReviewRecord.nullable(),
+  /** How many compositions it took (1 = accepted first time). */
+  iterations: z.int().positive(),
+  promptVersion: z.string(),
+  designedAt: IsoDateTime,
+});
+export type StoredVariantDesign = z.infer<typeof StoredVariantDesign>;
+
 /**
  * PostVariant.overlay as stored. The frames carry their own overlay plans (VariantFrameParams);
  * this holds what belongs to the variant as a whole: a video variant's assembled video (null
  * until video.assemble has run, and always for photo variants), or why it couldn't be assembled,
- * and what its frames were planned from. Unknown keys pass through.
+ * what its frames were planned from, and a video variant's motion design. Unknown keys pass
+ * through.
  */
 export const PostVariantOverlay = z.looseObject({
   video: StoredVariantVideo.nullable().default(null),
   videoFailure: VariantVideoFailure.nullable().default(null),
+  /** The Designer's composition spec for a video variant; null for photo variants and older rows. */
+  design: StoredVariantDesign.nullable().default(null),
   /**
    * The key of what the Adapter planned the frames from: the post's masters and the words its
    * frames carry. Once the post shows other masters or words, the frames are out of step with it
@@ -99,11 +144,23 @@ export const VariantVideoDto = z.object({
   url: z.string().nullable(),
   posterUrl: z.string().nullable(),
   assembler: VideoAssemblerName,
+  /** The composition the video was rendered as; null for engines that render none. */
+  composition: VideoCompositionId.nullable(),
   durationSec: z.number().nonnegative().nullable(),
   /** false: the preview draws the frames' overlays over the video itself. */
   overlaysBurned: z.boolean(),
 });
 export type VariantVideoDto = z.infer<typeof VariantVideoDto>;
+
+/** A video variant's motion design, for the Studio and the web Player (ADR-0005). */
+export const VariantDesignDto = z.object({
+  spec: CompositionSpec,
+  /** The music bed's public URL, so the Player plays the bed the render carries. */
+  musicUrl: z.string().nullable(),
+  review: DesignReviewRecord.nullable(),
+  iterations: z.int().positive(),
+});
+export type VariantDesignDto = z.infer<typeof VariantDesignDto>;
 
 export const PostVariantDto = z.object({
   id: Id,
@@ -119,6 +176,8 @@ export const PostVariantDto = z.object({
   frames: z.array(VariantFrameDto),
   /** A video variant's assembled video; null for photo variants and until it is assembled. */
   video: VariantVideoDto.nullable(),
+  /** A video variant's motion design (the Designer's spec); null for photo variants and before it. */
+  design: VariantDesignDto.nullable(),
   /** Its publish job's status (PostDto.publishing has the details); null when none exists. */
   publishStatus: PublishStatus.nullable(),
 });

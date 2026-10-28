@@ -533,6 +533,7 @@ describe("FfmpegAssembler", () => {
 
     // Every clip held for its scene, whatever it ran as rendered: the timings are the scenes'.
     expect(result).toEqual({
+      composition: null,
       storageKey: "clients/c1/videos/var1-v1.mp4",
       durationSec: 6,
       posterKey: "clients/c1/videos/var1-v1-poster.jpg",

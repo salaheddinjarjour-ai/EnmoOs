@@ -27,7 +27,7 @@ export const REEL_OVERLAYS_PER_SCENE_MAX = 4;
 export const REEL_END_CARD_NAME_MAX = 80;
 
 /** Media the browser loads: http(s), a same-origin path, or an inline image (samples). */
-const MediaSrc = z
+export const MediaSrc = z
   .string()
   .min(1)
   .regex(/^(https?:\/\/|\/|data:image\/)/, "Expected an http(s) URL, a path or a data:image URL");

@@ -10,3 +10,6 @@ export { EndCard, endCardNameSize } from "./EndCard";
 export { SceneOverlay, scrimGradient, wordStagger } from "./SceneOverlay";
 export { calculateReelMetadata } from "./metadata";
 export { SAMPLE_REEL_PROPS } from "./sample";
+export { DesignedReel } from "./designed/DesignedReel";
+export { calculateDesignedMetadata } from "./designed/metadata";
+export { SAMPLE_DESIGNED_PROPS, SAMPLE_DESIGNED_SPEC } from "./designed/sample";

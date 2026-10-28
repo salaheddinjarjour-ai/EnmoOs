@@ -340,8 +340,9 @@ test("the variant tabs preview each platform at its native ratio, and the carous
     }
     await drawer.getByRole("button", { name: "Close" }).click();
 
-    // The TikTok: 9:16, played live as the EnmoReel (Remotion's Player, every scene with its
-    // overlay) while the noop assembler sends its first clip, which the chip says.
+    // The TikTok: 9:16, played live in Remotion's Player (the Designer's composition once the
+    // variant has one, else the EnmoReel with every scene's overlay) while the noop assembler
+    // sends its first clip, which the chip says.
     const video = variantOf(tiktok, "TIKTOK");
     drawer = await openDrawer(page, tiktok);
     const panel = await openVariantTab(drawer, "TIKTOK");
@@ -349,8 +350,14 @@ test("the variant tabs preview each platform at its native ratio, and the carous
     await expectRatio(player, nativeRatio(video));
     await expect(panel.getByRole("img", { name: "TikTok 9:16 video, first clip" })).toHaveCount(0);
     await expect(panel).toContainText("First clip only");
-    const overlay = video.frames[0]!.overlay;
-    if (overlay) await expect(player.getByText(overlay.text, { exact: true })).toBeVisible();
+    if (video.design) {
+      // A designed reel types its words letter by letter, so the chip is what stands still.
+      await expect(panel).toContainText("Designed");
+      expect(video.design.spec.scenes).toHaveLength(video.frames.length);
+    } else {
+      const overlay = video.frames[0]!.overlay;
+      if (overlay) await expect(player.getByText(overlay.text, { exact: true })).toBeVisible();
+    }
     const rules = panel.getByRole("list", { name: "TikTok rules" });
     await expect(rules).toContainText("SELF_ONLY");
     await expect(rules).toContainText("AI-GENERATED");

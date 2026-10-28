@@ -22,6 +22,7 @@ export class NoopAssembler implements VideoAssembler {
     }
     // What goes out is the clip as rendered, so its length is the clip's own, never the scene's.
     return Promise.resolve({
+      composition: null,
       storageKey: first.storageKey,
       durationSec: first.renderedSec ?? 0,
       posterKey: first.posterKey,
