@@ -204,7 +204,7 @@ describe("effectsOf", () => {
     ]);
   });
 
-  it("refreshes post cards, the Vault and the calendar when a take changes", () => {
+  it("refreshes post cards, the Vault, the calendar and the Lab's counts when a take changes", () => {
     expect(
       invalidated({
         type: "asset.updated",
@@ -222,6 +222,7 @@ describe("effectsOf", () => {
       queryKeyId(queryKeys.posts.all),
       queryKeyId(queryKeys.assets.all),
       queryKeyId(queryKeys.calendar.all),
+      queryKeyId(queryKeys.clients.lists()),
     ]);
   });
 
@@ -341,7 +342,6 @@ describe("entity.updated (Phase 2)", () => {
     }) as unknown as Parameters<typeof effectsOf>[0];
 
   it("refetches every query under the entity's root", () => {
-    expect(effectsOf(event("upload"))).toEqual([{ kind: "invalidate", queryKey: ["uploads"] }]);
     expect(effectsOf(event("report"))).toEqual([{ kind: "invalidate", queryKey: ["reports"] }]);
   });
 
@@ -355,5 +355,12 @@ describe("entity.updated (Phase 2)", () => {
       kind: "invalidate",
       queryKey: ["clients"],
     });
+  });
+
+  it("refreshes the client list with the shelf, since the Lab counts its uploads", () => {
+    expect(effectsOf(event("upload"))).toEqual([
+      { kind: "invalidate", queryKey: ["uploads"] },
+      { kind: "invalidate", queryKey: queryKeys.clients.lists() },
+    ]);
   });
 });

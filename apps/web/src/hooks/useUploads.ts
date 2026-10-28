@@ -5,10 +5,10 @@ import {
   type TranscribeUploadBody,
   type UploadListQuery,
 } from "@enmo/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { isTranscribing } from "@/components/uploads/upload-model";
 import { api, apiPath } from "@/lib/api";
-import { PHASE2_ROOT } from "./query-keys";
+import { PHASE2_ROOT, queryKeys } from "./query-keys";
 
 /*
  * Uploads, voice notes and transcripts (Phase 2, unit B). The files themselves go over tus
@@ -73,12 +73,21 @@ export function useUpdateUploadNote() {
   });
 }
 
+/**
+ * A file joined or left the shelf: its lists, and the client list, whose counts the Lab's client
+ * column shows. The client list refetches in the background, as useClients' storeClient does.
+ */
+export function uploadsChanged(queryClient: QueryClient): Promise<void> {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.clients.lists() });
+  return queryClient.invalidateQueries({ queryKey: keys.all });
+}
+
 export function useArchiveUpload() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
       api(apiPath("uploads", id, "archive"), { method: "POST", schema: UploadDto }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.all }),
+    onSuccess: () => uploadsChanged(queryClient),
   });
 }
 

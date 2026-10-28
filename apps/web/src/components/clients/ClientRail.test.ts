@@ -30,7 +30,7 @@ const rail = (props: Partial<Parameters<typeof ClientRail>[0]>) =>
 describe("ClientRail", () => {
   it("counts what the Lab holds for each client, named on hover", () => {
     const html = rail({ countOf: (client) => labCount(client.counts) });
-    expect(html).toContain('title="0 takes and 20 footage files">20</span>');
+    expect(html).toContain('title="0 takes and 20 files on the Footage shelf">20</span>');
   });
 
   it("shows no number on a screen with nothing to count", () => {

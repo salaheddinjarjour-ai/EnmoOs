@@ -104,11 +104,12 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
-      // items show the post's first current take.
+      // items show the post's first current take; the Lab's client column counts the takes.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.assets.all),
         invalidate(queryKeys.calendar.all),
+        invalidate(queryKeys.clients.lists()),
       ];
     case "publish.updated":
       // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
@@ -151,7 +152,8 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       return [{ kind: "setBudget", budget: event.payload }];
     case "entity.updated": {
       // Phase 2: every query under the entity's root. A client's answer also shows on the posts
-      // it is about, and a changed profile (logo, site, skill) on the client itself.
+      // it is about, and a changed profile (logo, site, skill) on the client itself. The Lab's
+      // client column counts the shelf, so an upload refreshes the client list too.
       const { entity } = event.payload;
       return [
         invalidate(PHASE2_ROOT[entity]),
@@ -159,6 +161,7 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
           ? [invalidate(queryKeys.approvals.all), invalidate(queryKeys.posts.all)]
           : []),
         ...(entity === "clientProfile" ? [invalidate(["clients"])] : []),
+        ...(entity === "upload" ? [invalidate(queryKeys.clients.lists())] : []),
       ];
     }
     case "resync":

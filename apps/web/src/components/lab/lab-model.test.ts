@@ -170,14 +170,15 @@ describe("namesLine", () => {
 });
 
 describe("labCount", () => {
-  it("adds a client's takes and footage files, and names both", () => {
+  // The shelf holds every upload kind (voice notes, brand files, references), not only footage.
+  it("adds a client's takes and Footage shelf files, and names both", () => {
     expect(labCount({ takes: 0, uploads: 20 })).toEqual({
       value: 20,
-      label: "0 takes and 20 footage files",
+      label: "0 takes and 20 files on the Footage shelf",
     });
     expect(labCount({ takes: 1, uploads: 1 })).toEqual({
       value: 2,
-      label: "1 take and 1 footage file",
+      label: "1 take and 1 file on the Footage shelf",
     });
   });
 });
