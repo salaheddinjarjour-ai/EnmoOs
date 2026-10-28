@@ -284,6 +284,13 @@ describe("colours and fonts", () => {
     expect(firstFamily("Poppins, Poppins Fallback")).toBe("Poppins");
   });
 
+  it("keeps a quoted family that starts with a digit (the 29LT Arabic faces)", () => {
+    expect(firstFamily('"29LT Bukra", sans-serif')).toBe("29LT Bukra");
+    expect(firstFamily("'29LT Zarid Sans', Tajawal, sans-serif")).toBe("29LT Zarid Sans");
+    // Unquoted, a leading digit is still a weight or a size, never a family.
+    expect(firstFamily("500, Tajawal")).toBe("Tajawal");
+  });
+
   it("reads only families from a Tailwind theme and a next/font page (enmo.marketing's CSS)", () => {
     // The declarations that made a live scan report "500, 600, 700 (not one we ship)".
     const css = [

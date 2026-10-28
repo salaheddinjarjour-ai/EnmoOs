@@ -713,29 +713,31 @@ export function brandFontOf(family: string): BrandFont | null {
  * variables and next/font's "… Fallback" faces are skipped.
  */
 export function firstFamily(value: string): string | null {
-  const list: string[] = [];
-  let current = "";
+  const list: Array<{ text: string; quoted: boolean }> = [];
+  let current = { text: "", quoted: false };
   let quote: string | null = null;
   for (const char of value.replace(/!important/gi, "")) {
     if (quote) {
       if (char === quote) quote = null;
-      else current += char;
-    } else if (char === '"' || char === "'") quote = char;
-    else if (char === ",") {
+      else current.text += char;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      current.quoted = true;
+    } else if (char === ",") {
       list.push(current);
-      current = "";
-    } else current += char;
+      current = { text: "", quoted: false };
+    } else current.text += char;
   }
   list.push(current);
   for (const entry of list) {
-    const family = cleanText(entry);
+    const family = cleanText(entry.text);
     if (!family || family.length > MAX_FAMILY_CHARS || /[(){}<>;]/.test(family)) continue;
     const key = family.toLowerCase();
     if (GENERIC_FAMILIES.has(key)) return null;
-    // A family name never starts with a digit or "--" ("500", "1.125rem", a variable's name).
-    if (/^(?:[\d.+]|--)/.test(family) || FONT_KEYWORDS.has(key) || / fallback$/.test(key)) {
-      continue;
-    }
+    // An unquoted name never starts with a digit or "--" ("500", "1.125rem", a variable's name);
+    // a quoted one is always a family, such as the Arabic "29LT Bukra".
+    const notAName = !entry.quoted && /^(?:[\d.+]|--)/.test(family);
+    if (notAName || FONT_KEYWORDS.has(key) || / fallback$/.test(key)) continue;
     return family;
   }
   return null;
