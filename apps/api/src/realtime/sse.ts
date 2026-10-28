@@ -100,6 +100,19 @@ export async function resolveChannels(
   return [GLOBAL_CHANNEL, threadChannel(thread.id)];
 }
 
+/**
+ * The newest RealtimeEvent id, "0" while there is none. Sessions carry it (SessionResponse
+ * lastEventId): read before any of the page's queries, it is where the page's first stream replays
+ * from, so the stream needn't make the page read everything again.
+ */
+export async function newestEventId(prisma: Pick<DbClient, "realtimeEvent">): Promise<string> {
+  const newest = await prisma.realtimeEvent.findFirst({
+    orderBy: { id: "desc" },
+    select: { id: true },
+  });
+  return (newest?.id ?? 0n).toString();
+}
+
 type HeaderValue = number | string | string[];
 
 function withVary(existing: HeaderValue | undefined, field: string): string {
