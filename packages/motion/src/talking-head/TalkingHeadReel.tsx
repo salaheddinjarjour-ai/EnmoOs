@@ -132,7 +132,11 @@ export function TalkingHeadReel(props: TalkingHeadProps) {
           </Sequence>
         ))}
       </AbsoluteFill>
-      {props.captionStyle === "cards" ? <KineticCaptions {...props} /> : <Captions {...props} />}
+      {props.captionStyle === "cards" ? (
+        <KineticCaptions {...props} until={props.endCard.from} />
+      ) : (
+        <Captions {...props} />
+      )}
       <EndCard {...props} />
       {props.transitions.map((transition, index) =>
         transition.leak === null ? null : (

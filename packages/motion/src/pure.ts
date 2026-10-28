@@ -8,3 +8,4 @@ export * from "./fonts";
 export * from "./props";
 export * from "./timeline";
 export * from "./layout";
+export * from "./designed/props";

@@ -112,6 +112,8 @@ export const TalkingHeadCard = z.object({
       }),
     )
     .default([]),
+  /** This card's own pool under the words (0-1); null uses the reel's captionPlate. */
+  plate: z.number().min(0).max(1).nullable().default(null),
 });
 export type TalkingHeadCard = z.infer<typeof TalkingHeadCard>;
 

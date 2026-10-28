@@ -5,6 +5,7 @@ import {
   DEFAULT_LLM_MODEL,
   Email,
   LlmProviderName,
+  MAX_DESIGN_ITERATIONS as DEFAULT_MAX_DESIGN_ITERATIONS,
   MAX_QA_REVISIONS as DEFAULT_MAX_QA_REVISIONS,
   MAX_VISUAL_REGENERATIONS as DEFAULT_MAX_VISUAL_REGENERATIONS,
   METRIC_CAPTURE_AGES,
@@ -301,6 +302,14 @@ const EnvSchema = z.object({
    */
   MAX_VISUAL_REGENERATIONS: int(0, DEFAULT_MAX_VISUAL_REGENERATIONS).default(
     DEFAULT_MAX_VISUAL_REGENERATIONS,
+  ),
+  /**
+   * Weak compositions of one reel the Designer may compose again (each time with the design
+   * review's notes) before the adapt task escalates (ADR-0005). The shared constant caps it at 2,
+   * so this may only lower it; the review is told the value.
+   */
+  MAX_DESIGN_ITERATIONS: int(0, DEFAULT_MAX_DESIGN_ITERATIONS).default(
+    DEFAULT_MAX_DESIGN_ITERATIONS,
   ),
   /**
    * Delay before the first render.poll of a job; later polls back off to at most 10 seconds

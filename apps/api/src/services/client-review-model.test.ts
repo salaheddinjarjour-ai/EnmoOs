@@ -101,6 +101,7 @@ describe("reviewPlatforms", () => {
       url: "https://files.example/reel.mp4",
       posterUrl: "https://files.example/reel.jpg",
       assembler: "ffmpeg" as const,
+      composition: null,
       durationSec: 12,
       overlaysBurned: true,
     };

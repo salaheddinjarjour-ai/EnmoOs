@@ -6,6 +6,10 @@ import {
   type AnalystOutput,
   type CopywriterInput,
   type CopywriterOutput,
+  type DesignInput,
+  type DesignOutput,
+  type DesignReviewInput,
+  type DesignReviewOutput,
   type ManagerIntakeInput,
   type ManagerIntakeOutput,
   type ManagerPlanInput,
@@ -201,6 +205,36 @@ export function narrateReview(input: VisualReviewInput, output: object): string 
     review.verdict === "regenerate"
       ? `It scores ${review.score ?? "low"}: ${review.issues?.[0] ?? "it misses the brief"}. Asking for another take.`
       : `It scores ${review.score ?? "well"}: on brief and on brand. Keeping it.`,
+  );
+}
+
+export function narrateDesign(input: DesignInput, output: object): string {
+  const design = output as Partial<DesignOutput>;
+  const scenes = design.scenes ?? [];
+  const cards = scenes.reduce((sum, scene) => sum + (scene.cards?.length ?? 0), 0);
+  const { script } = input.copy;
+  return lines(
+    `Composing the motion for ${input.post.ref}, a ${TYPE_LABEL[input.post.type]} of ${plural(script.scenes.length, "scene")} over ${script.totalDurationSec}s${input.language.arabic ? ", in Arabic" : ""}.`,
+    "Every card is one idea from the copy, the key word in the accent, and nothing changes on the frame of a cut.",
+    cards > 0
+      ? `${plural(cards, "card")} in all${design.music?.bed ? `, on the ${design.music.bed} bed` : ""}.`
+      : null,
+    input.feedback
+      ? `The note says ${quote(input.feedback.verbatim, 120)}, so the design changes that.`
+      : null,
+    input.reviewNotes
+      ? `The review said ${quote(input.reviewNotes, 120)}; composition ${input.attempt} of ${input.maxAttempts} applies it.`
+      : null,
+  );
+}
+
+export function narrateDesignReview(input: DesignReviewInput, output: object): string {
+  const review = output as Partial<DesignReviewOutput>;
+  return lines(
+    `Reading the contact sheet of composition ${input.attempt}: ${plural(input.sheet.tiles.length, "tile")}${input.sheet.placeholder ? ", drawn from the spec (no engine here)" : ""}.`,
+    review.verdict === "revise"
+      ? `It scores ${review.score ?? "low"}: ${review.issues?.[0] ?? "a card lands on a cut"}. Asking for another composition.`
+      : `It scores ${review.score ?? "well"}: the words are the copy's, readable and clear of the cuts. Keeping it.`,
   );
 }
 

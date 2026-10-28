@@ -46,6 +46,14 @@ export {
   type CaptionTrack,
   type CaptionTrackInput,
 } from "./clip-captions";
+export {
+  MUSIC_CONTENT_TYPE,
+  MUSIC_STORAGE_PREFIX,
+  ensureMusicBedStored,
+  musicBedFile,
+  musicBedKey,
+  musicDir,
+} from "./music";
 export { NoopAssembler } from "./noop";
 export {
   REMOTION_DEFAULT_CONCURRENCY,

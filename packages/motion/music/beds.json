@@ -1,0 +1,41 @@
+[
+  {
+    "id": "pulse",
+    "file": "pulse.m4a",
+    "bpm": 100,
+    "bodySec": 19.2,
+    "hitSec": 21.599999999999998,
+    "durationSec": 24.2,
+    "lufs": -14.02,
+    "encodedLufs": -14,
+    "peakDbfs": -1.07,
+    "bytes": 505618,
+    "sha256": "54f65431938d1e956b2d5407bfaae9eb319d95b2e3991bdeb23e43d265e71a72"
+  },
+  {
+    "id": "warm",
+    "file": "warm.m4a",
+    "bpm": 88,
+    "bodySec": 21.818181818181817,
+    "hitSec": 24.545454545454543,
+    "durationSec": 27.145458333333334,
+    "lufs": -14.05,
+    "encodedLufs": -14.1,
+    "peakDbfs": -1.01,
+    "bytes": 580316,
+    "sha256": "ac799029bf19f6d9cdf50853195ecdbf994648d8f6bc34f167f2564b7d5d3eba"
+  },
+  {
+    "id": "drive",
+    "file": "drive.m4a",
+    "bpm": 120,
+    "bodySec": 16,
+    "hitSec": 18,
+    "durationSec": 20.6,
+    "lufs": -14.02,
+    "encodedLufs": -14,
+    "peakDbfs": -1.1,
+    "bytes": 453481,
+    "sha256": "88f67f51aa99e0e53bd03f9972201cce2c1830f5ca01dc00fdb28dabce25b7f2"
+  }
+]

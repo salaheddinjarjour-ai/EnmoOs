@@ -60,6 +60,7 @@ describe("NoopAssembler", () => {
     const result = await new NoopAssembler().assemble(request([clip(0), clip(1), clip(2)]));
     // The clip goes out as rendered: its own length, never its scene's (2.5s), and no timings.
     expect(result).toEqual({
+      composition: null,
       storageKey: "clients/c1/assets/clip0.mp4",
       durationSec: 4,
       posterKey: "clients/c1/assets/clip0-poster.png",

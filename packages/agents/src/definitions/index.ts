@@ -7,6 +7,10 @@ import type {
   ClipsPickOutput,
   CopywriterInput,
   CopywriterOutput,
+  DesignInput,
+  DesignOutput,
+  DesignReviewInput,
+  DesignReviewOutput,
   ManagerIntakeInput,
   ManagerIntakeOutput,
   ManagerPlanInput,
@@ -34,6 +38,7 @@ import { analystWeekly } from "./analyst";
 import { visualDirectorClips } from "./clips";
 import { analystReport } from "./analyst-report";
 import { copywriterWrite } from "./copywriter";
+import { visualDirectorDesign, visualDirectorDesignReview } from "./designer";
 import { mediaBuyerPlan } from "./media-buyer";
 import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager";
 import { publisherSchedule } from "./publisher";
@@ -45,6 +50,7 @@ export { analystWeekly } from "./analyst";
 export { visualDirectorClips } from "./clips";
 export { analystReport } from "./analyst-report";
 export { copywriterWrite } from "./copywriter";
+export { visualDirectorDesign, visualDirectorDesignReview } from "./designer";
 export {
   DEFAULT_MAX_TOKENS,
   PLAN_MAX_TOKENS,
@@ -74,6 +80,9 @@ export interface AgentDefinitions {
   "VISUAL_DIRECTOR.clips": AgentDefinition<ClipsPickInput, ClipsPickOutput>;
   "ANALYST.report": AgentDefinition<ReportInput, ReportOutput>;
   "MEDIA_BUYER.plan": AgentDefinition<MediaPlanInput, MediaPlanOutput>;
+  // Layer 3 (ADR-0005): the Designer, two actions of the Visual Director.
+  "VISUAL_DIRECTOR.design": AgentDefinition<DesignInput, DesignOutput>;
+  "VISUAL_DIRECTOR.designReview": AgentDefinition<DesignReviewInput, DesignReviewOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -95,6 +104,8 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "VISUAL_DIRECTOR.clips": visualDirectorClips,
   "ANALYST.report": analystReport,
   "MEDIA_BUYER.plan": mediaBuyerPlan,
+  "VISUAL_DIRECTOR.design": visualDirectorDesign,
+  "VISUAL_DIRECTOR.designReview": visualDirectorDesignReview,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */
