@@ -65,7 +65,11 @@ type PreviewPost = Pick<PostDto, "ref" | "copy" | "currentAssets">;
 const STAGE_HEIGHT = "24rem";
 const THUMB_HEIGHT = "3.5rem";
 
-function boxStyle(size: PixelSize, preview: VariantPreviewSize): CSSProperties {
+function boxStyle(
+  size: PixelSize,
+  preview: VariantPreviewSize,
+  stageHeight: string = STAGE_HEIGHT,
+): CSSProperties {
   const ratio = `${size.width} / ${size.height}`;
   if (preview === "thumb") {
     return {
@@ -76,7 +80,7 @@ function boxStyle(size: PixelSize, preview: VariantPreviewSize): CSSProperties {
   }
   return {
     aspectRatio: ratio,
-    width: `min(100%, calc(${STAGE_HEIGHT} * ${size.width} / ${size.height}))`,
+    width: `min(100%, calc(${stageHeight} * ${size.width} / ${size.height}))`,
   };
 }
 
@@ -91,6 +95,7 @@ export function VariantPreview({
   visualStyle,
   clientName,
   size = "full",
+  stageHeight,
   className,
 }: {
   tab: VariantTab;
@@ -99,6 +104,8 @@ export function VariantPreview({
   /** The client's name, which closes a reel's live preview. */
   clientName?: string | null;
   size?: VariantPreviewSize;
+  /** The full stage's height, a CSS length; 24rem unless the screen gives it more room (the Studio). */
+  stageHeight?: string;
   className?: string;
 }) {
   const scenes: SceneTiming[] | null = post.copy?.script?.scenes ?? null;
@@ -112,7 +119,7 @@ export function VariantPreview({
     );
   }
   const pixels = pixelsOf(tab.format);
-  const style = boxStyle(pixels, size);
+  const style = boxStyle(pixels, size, stageHeight);
   const box = cx(BOX_CLASS[size], className);
 
   if (stage.mode === "frames" && stage.frames.length > 1 && size === "full") {

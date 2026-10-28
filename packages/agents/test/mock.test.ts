@@ -369,6 +369,30 @@ describe("MockLlm intake: the Ramadan brief", () => {
     expect(validateIntake(output, input)).toEqual([]);
   });
 
+  it("treats one post, or a test, as a one-off: no question about dates, a week from today", async () => {
+    const input = intakeInput({
+      selectedClientId: QAHWA.id,
+      thread: [
+        { role: "USER", kind: "TEXT", agent: null, content: "one insta video test 5 seconds" },
+      ],
+    });
+    const { output } = await runAgent(managerIntake, input, {
+      llm: new MockLlm(),
+      ...recordingHooks(),
+    });
+    if (output.result.kind !== "brief") throw new Error("expected a brief, not a question");
+    const { brief: resolved } = output.result;
+    expect(resolved).toMatchObject({
+      clientId: QAHWA.id,
+      platforms: ["INSTAGRAM"],
+      postCount: 1,
+      postMix: [{ type: "REEL", count: 1 }],
+      window: { start: TODAY, end: "2026-10-01" },
+    });
+    expect(resolved.assumptions.join(" ")).toMatch(/Dates not given for a one-off/);
+    expect(validateIntake(output, input)).toEqual([]);
+  });
+
   it("uses the client the campaign was started for", async () => {
     const input = intakeInput({
       clients: [QAHWA, { id: "client_b", name: "Bloom Florals", enabledPlatforms: ["INSTAGRAM"] }],

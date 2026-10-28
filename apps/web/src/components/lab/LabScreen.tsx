@@ -28,12 +28,15 @@ import {
 import { useAssetList } from "@/hooks/useAssets";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
+import { usePosts } from "@/hooks/usePosts";
 import { useUploads } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { withClient as briefFor } from "@/lib/client-param";
 import { downloadClientZip, type ZipProgress } from "./download";
+import { DeliverablesPanel } from "./DeliverablesPanel";
 import {
+  impliedTab,
   LAB_PAGE_STEP,
   namesLine,
   nextShown,
@@ -64,7 +67,12 @@ export function LabScreen() {
   const pathname = usePathname();
   const params = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => filtersFromSearchParams(params));
-  const [tab, setTab] = useState<LabTab>(() => tabOf(params.get("tab")));
+  // The tab is named in the address once chosen (or named there); otherwise the address implies
+  // it, so a link to a take or a filter keeps its shape and lands on Shots.
+  const [tab, setTab] = useState<{ id: LabTab; chosen: boolean }>(() => ({
+    id: tabOf(params.get("tab"), params.toString()),
+    chosen: params.get("tab") !== null,
+  }));
   const q = useDebouncedValue(filters.q, SEARCH_DEBOUNCE_MS);
   const applied = useMemo<Filters>(() => ({ ...filters, q }), [filters, q]);
   const openId = params.get("asset");
@@ -72,17 +80,19 @@ export function LabScreen() {
   const list = useAssetList(toAssetListFilters(applied));
   const clients = useClients();
   const campaigns = useCampaigns();
+  const deliverables = usePosts(filters.clientId ? { clientId: filters.clientId } : {});
   const canBrief = useCan("campaigns.create");
   const canAddClient = useCan("clients.write");
 
-  const search = withTab(vaultSearch(applied, openId), tab);
+  const searchWithTab = (base: string) => withTab(base, tab.chosen ? tab.id : impliedTab(base));
+  const search = searchWithTab(vaultSearch(applied, openId));
   const currentSearch = params.size > 0 ? `?${params.toString()}` : "";
   useEffect(() => {
     if (search !== currentSearch) router.replace(`${pathname}${search}`, { scroll: false });
   }, [search, currentSearch, pathname, router]);
 
   const openTake = (assetId: string | null) =>
-    router.replace(`${pathname}${withTab(vaultSearch(applied, assetId), tab)}`, {
+    router.replace(`${pathname}${searchWithTab(vaultSearch(applied, assetId))}`, {
       scroll: false,
     });
 
@@ -248,6 +258,17 @@ export function LabScreen() {
     LabTab,
     { count: string | undefined; live?: boolean; node: React.ReactNode }
   > = {
+    deliverables: {
+      count: deliverables.data ? String(deliverables.data.length) : undefined,
+      node: (
+        <DeliverablesPanel
+          posts={deliverables}
+          client={client ? { id: client.id, name: client.name } : null}
+          briefHref={briefFor("/brief", client?.id)}
+          canBrief={canBrief}
+        />
+      ),
+    },
     assets: {
       count: list.isSuccess ? `${assets.length}${list.hasNextPage ? "+" : ""}` : undefined,
       node: assetsPanel,
@@ -278,7 +299,7 @@ export function LabScreen() {
         ),
     },
   };
-  const items: TabItem[] = visibleTabs(tab, renderingCount).map((item) => ({
+  const items: TabItem[] = visibleTabs(tab.id, renderingCount).map((item) => ({
     id: item.id,
     label: item.label,
     badge: <CountChip value={content[item.id].count} live={content[item.id].live} />,
@@ -292,7 +313,7 @@ export function LabScreen() {
         title="ENMO Lab"
         description={
           client
-            ? `${client.name} · ${client.counts.campaigns} ${client.counts.campaigns === 1 ? "campaign" : "campaigns"} · ${client.counts.posts} ${client.counts.posts === 1 ? "post" : "posts"}`
+            ? `${client.name} · ${client.counts.campaigns} ${client.counts.campaigns === 1 ? "campaign" : "campaigns"} · ${client.counts.posts} ${client.counts.posts === 1 ? "deliverable" : "deliverables"}`
             : "Pick a client to see only its work and download it in one zip."
         }
         actions={
@@ -318,8 +339,8 @@ export function LabScreen() {
         <div className="min-w-0">
           <Tabs
             label="Lab sections"
-            value={tab}
-            onValueChange={(id) => setTab(tabOf(id))}
+            value={tab.id}
+            onValueChange={(id) => setTab({ id: tabOf(id), chosen: true })}
             items={items}
             panelClassName="pt-4"
           />

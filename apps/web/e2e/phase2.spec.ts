@@ -160,9 +160,17 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
     // Live over SSE, no reload: the progress line, the Copywriter's sign-off, then the cards.
     const progress = page.getByRole("region", { name: "Live progress" });
     await expect(progress).toBeVisible({ timeout: PIPELINE_TIMEOUT });
-    await expect(page.getByText("Copywriter ✓ 12/12 — copy drafted.")).toBeVisible({
-      timeout: PIPELINE_TIMEOUT,
-    });
+    // The Copywriter's sign-off lands in the thread; with the lines around it, it folds into one
+    // update ("Strategist, Copywriter … are done") that opens on request.
+    const signOff = page.getByText("Copywriter ✓ 12/12 — copy drafted.");
+    await expect(signOff).toBeAttached({ timeout: PIPELINE_TIMEOUT });
+    if (!(await signOff.isVisible())) {
+      await page
+        .getByText(/ (is|are) done$/)
+        .first()
+        .click();
+      await expect(signOff).toBeVisible();
+    }
     await expect(progress).toContainText("Copywriter ✓ 12/12", { timeout: PIPELINE_TIMEOUT });
     await expect(page.getByText("12 posts passed QA and are waiting for approval.")).toBeVisible({
       timeout: PIPELINE_TIMEOUT,

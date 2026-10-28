@@ -1,4 +1,4 @@
-import type { BriefGap, CampaignDto, ChatMessageDto } from "@enmo/shared";
+import { AGENT_LABEL, type BriefGap, type CampaignDto, type ChatMessageDto } from "@enmo/shared";
 
 /*
  * What the thread page derives from the campaign and its messages. Pure, so the rules are tested
@@ -119,4 +119,52 @@ export function agentsAtWork(messages: readonly ChatMessageDto[]): boolean {
 export function hasPosts(campaign: ThreadCampaign): boolean {
   const graph = campaign.latestGraph;
   return graph?.status === "APPROVED" || graph?.status === "COMPLETED";
+}
+
+/* ── Batch lines ────────────────────────────────────────────────────────────────────────────── */
+
+/** "Copywriter ✓ 3/3 — copy drafted.": what an agent posts when its share of the work settles. */
+const BATCH_LINE = /^[^\n]{1,40} ✓ \d+\/\d+ — /u;
+
+export function isBatchLine(message: Pick<ChatMessageDto, "role" | "kind" | "content">): boolean {
+  return message.role === "AGENT" && message.kind === "TEXT" && BATCH_LINE.test(message.content);
+}
+
+export type ThreadItem =
+  | { kind: "message"; message: ChatMessageDto }
+  | { kind: "batch"; id: string; messages: ChatMessageDto[] };
+
+/**
+ * The thread with every run of two or more batch lines folded into one item, so a step's status
+ * lines read as one update that opens to the lines, and the deliverable's card stays in view.
+ */
+export function groupBatchLines(messages: readonly ChatMessageDto[]): ThreadItem[] {
+  const items: ThreadItem[] = [];
+  let run: ChatMessageDto[] = [];
+  const flush = () => {
+    if (run.length >= 2) items.push({ kind: "batch", id: `batch-${run[0]!.id}`, messages: run });
+    else for (const message of run) items.push({ kind: "message", message });
+    run = [];
+  };
+  for (const message of messages) {
+    if (isBatchLine(message)) {
+      run.push(message);
+    } else {
+      flush();
+      items.push({ kind: "message", message });
+    }
+  }
+  flush();
+  return items;
+}
+
+/** "Copywriter, Visual Director and Adapter are done": a batch's agents, in order, once each. */
+export function batchSummary(messages: readonly ChatMessageDto[]): string {
+  const names: string[] = [];
+  for (const message of messages) {
+    const name = message.agent ? AGENT_LABEL[message.agent] : null;
+    if (name && !names.includes(name)) names.push(name);
+  }
+  if (names.length === 1) return `${names[0]} is done`;
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are done`;
 }

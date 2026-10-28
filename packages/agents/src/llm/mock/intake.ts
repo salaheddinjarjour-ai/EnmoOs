@@ -37,6 +37,8 @@ interface Facts {
   notes: string[];
   /** The team asked for a website, which ENMO OS refers to the ENMO team. */
   website: boolean;
+  /** One post, or a test, sample or trial: a one-off that is not worth a question about dates. */
+  oneOff: boolean;
 }
 
 const PLATFORM_PATTERNS: readonly [Platform, RegExp][] = [
@@ -45,6 +47,8 @@ const PLATFORM_PATTERNS: readonly [Platform, RegExp][] = [
   ["TIKTOK", /\btik\s?tok\b/i],
 ];
 const ALL_PLATFORMS = /\b(?:all|every)\s+(?:the\s+)?(?:platforms|channels)\b|\beverywhere\b/i;
+/** The team is trying something out: the brief is a one-off, so missing dates are assumed. */
+const ONE_OFF = /\b(?:test|sample|trial|try-?out|one-?off)\b/i;
 
 const NUMBER_WORDS: Readonly<Record<string, number>> = {
   one: 1,
@@ -67,7 +71,7 @@ const NUMBER_WORDS: Readonly<Record<string, number>> = {
 };
 const COUNT = String.raw`(\d{1,3}|a dozen|dozen|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)`;
 const COUNT_UNIT = new RegExp(
-  String.raw`\b${COUNT}\s+(?:(?:new|social|feed|more|total|pieces\s+of)\s+)?(posts?|pieces(?:\s+of\s+content)?|reels?|tik\s?toks?|carousels?|static(?:\s+posts?|s)?|stories|story\s+posts?|images?)\b`,
+  String.raw`\b${COUNT}\s+(?:(?:new|social|feed|more|total|pieces\s+of|short|quick|instagram|insta|ig|facebook|fb|tik\s?tok)\s+)*(posts?|pieces(?:\s+of\s+content)?|reels?|tik\s?toks?|carousels?|static(?:\s+posts?|s)?|stories|story\s+posts?|images?|videos?|clips?)\b`,
   "gi",
 );
 
@@ -104,7 +108,9 @@ function toCount(raw: string): number {
 
 function unitType(unit: string): PostType | null {
   const lower = unit.toLowerCase();
-  if (lower.startsWith("reel")) return "REEL";
+  if (lower.startsWith("reel") || lower.startsWith("video") || lower.startsWith("clip")) {
+    return "REEL";
+  }
   if (lower.startsWith("tik")) return "TIKTOK";
   if (lower.startsWith("carousel")) return "CAROUSEL";
   if (lower.startsWith("stor")) return "STORY";
@@ -160,6 +166,7 @@ function readFacts(input: ManagerIntakeInput): Facts {
     constraints: [],
     notes: [],
     website: false,
+    oneOff: false,
   };
   const teamMessages = input.thread.filter((message) => message.role === "USER");
 
@@ -187,6 +194,7 @@ function readFacts(input: ManagerIntakeInput): Facts {
     const cadence = CADENCE.exec(content);
     if (cadence) facts.cadenceNotes = `${cadence[1]} posts per ${cadence[2]!.toLowerCase()}`;
     if (WEBSITE_REQUEST.test(content)) facts.website = true;
+    if (ONE_OFF.test(content)) facts.oneOff = true;
     for (const constraint of content.matchAll(CONSTRAINT)) {
       facts.constraints.push(sentence(capitalize(constraint[0].trim())));
     }
@@ -208,6 +216,7 @@ function readFacts(input: ManagerIntakeInput): Facts {
     facts.platforms = enabled.length > 0 ? enabled : null;
   }
   if (facts.postCount !== null) facts.postCount = Math.min(facts.postCount, POST_COUNT_MAX);
+  if (facts.postCount === 1) facts.oneOff = true;
   return facts;
 }
 
@@ -216,7 +225,8 @@ function missingGaps(facts: Facts): BriefGap[] {
   if (!facts.clientId) missing.push("client");
   if (!facts.platforms) missing.push("platforms");
   if (facts.postCount === null) missing.push("postCount");
-  if (!facts.window) missing.push("window");
+  // A one-off gets a week from today (buildBrief) instead of a question about dates.
+  if (!facts.window && !facts.oneOff) missing.push("window");
   return missing;
 }
 
@@ -314,7 +324,12 @@ function buildBrief(
   }
 
   let window = facts.window;
-  if (!window) {
+  if (!window && facts.oneOff) {
+    window = { start: input.today, end: addDays(input.today, 7) };
+    assumptions.push(
+      `Dates not given for a one-off: window assumed ${formatRange(window.start, window.end)}.`,
+    );
+  } else if (!window) {
     const start = addDays(input.today, 1);
     window = { start, end: addDays(start, 27) };
     assumptions.push(

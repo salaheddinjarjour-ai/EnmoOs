@@ -3,8 +3,10 @@
 import type { Platform, PostDto } from "@enmo/shared";
 import { useState } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
+import { studioHref } from "@/components/lab/lab-model";
 import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { useClient } from "@/hooks/useClients";
 import { formatCalendarDay, qaNoteOf } from "./format";
@@ -189,7 +191,12 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
           </p>
         ) : null}
         {round ? <p className="text-xs text-steel font-medium">{round}</p> : null}
-        <PostActions post={post} onEdit={() => open("edit")} className="mt-auto" />
+        <div className="mt-auto flex flex-wrap items-center gap-2">
+          <PostActions post={post} onEdit={() => open("edit")} />
+          <ButtonLink href={studioHref(post.id)} variant="ghost" size="sm">
+            Open in Studio
+          </ButtonLink>
+        </div>
       </div>
       {drawerElement}
     </article>

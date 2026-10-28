@@ -11,8 +11,10 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
+import { studioHref } from "@/components/lab/lab-model";
 import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { frameSizeOf, isVideoTake } from "@/components/vault/media";
 import { TakeStatusPill } from "@/components/vault/TakeBadges";
@@ -152,24 +154,29 @@ function DrawerBody({
             ) : null}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="-mr-2 rounded-md p-1.5 text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper"
-        >
-          <svg
-            aria-hidden
-            viewBox="0 0 16 16"
-            className="size-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.5}
-            strokeLinecap="round"
+        <div className="flex shrink-0 items-center gap-1">
+          <ButtonLink href={studioHref(post.id)} variant="ghost" size="sm">
+            Open in Studio
+          </ButtonLink>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-mr-2 rounded-md p-1.5 text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper"
           >
-            <path d="m4 4 8 8M12 4l-8 8" />
-          </svg>
-        </button>
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeLinecap="round"
+            >
+              <path d="m4 4 8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-6 py-6">

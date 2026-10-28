@@ -2,9 +2,12 @@ import type { CampaignDto, ChatMessageDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   agentsAtWork,
+  batchSummary,
   clarifyState,
   composerMode,
+  groupBatchLines,
   hasPosts,
+  isBatchLine,
   latestCardMessage,
   managerThinking,
   requestsWithCards,
@@ -213,5 +216,43 @@ describe("agentsAtWork", () => {
     // Every post settled (approved, or waiting on a human): PRODUCING, but nobody is working.
     expect(agentsAtWork([plan("m1"), progress("m2", 0), card("m3", ["a"])])).toBe(false);
     expect(agentsAtWork([plan("m1")])).toBe(false);
+  });
+});
+
+describe("batch lines fold into one update", () => {
+  const line = (id: string, agent: ChatMessageDto["agent"], content: string): ChatMessageDto => ({
+    ...base(id, "AGENT"),
+    agent,
+    kind: "TEXT",
+    payload: null,
+    content,
+  });
+
+  it("recognises an agent's settled line and nothing else", () => {
+    expect(isBatchLine(line("a", "COPYWRITER", "Copywriter ✓ 3/3 — copy drafted."))).toBe(true);
+    expect(isBatchLine(line("b", "MANAGER", "1 post passed QA and is waiting for approval."))).toBe(
+      false,
+    );
+    expect(
+      isBatchLine({ ...line("c", "COPYWRITER", "Copywriter ✓ 3/3 — copy drafted."), role: "USER" }),
+    ).toBe(false);
+  });
+
+  it("groups two or more in a row, leaves a single one alone, and names the agents", () => {
+    const messages = [
+      user("u1"),
+      line("a", "COPYWRITER", "Copywriter ✓ 1/1 — copy drafted."),
+      line("b", "VISUAL_DIRECTOR", "Visual Director ✓ 1/1 — visuals rendered."),
+      line("c", "ADAPTER", "Adapter ✓ 1/1 — platform variants ready."),
+      user("u2"),
+      line("d", "COPYWRITER", "Copywriter ✓ 2/2 — copy drafted."),
+    ];
+    const items = groupBatchLines(messages);
+    expect(items.map((item) => item.kind)).toEqual(["message", "batch", "message", "message"]);
+    const batch = items[1];
+    if (batch?.kind !== "batch") throw new Error("expected a batch");
+    expect(batch.messages.map((message) => message.id)).toEqual(["a", "b", "c"]);
+    expect(batchSummary(batch.messages)).toBe("Copywriter, Visual Director and Adapter are done");
+    expect(batchSummary([messages[1]!])).toBe("Copywriter is done");
   });
 });
