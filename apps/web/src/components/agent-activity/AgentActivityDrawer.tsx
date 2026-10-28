@@ -25,11 +25,11 @@ import { JsonView } from "./JsonView";
 
 /*
  * What one agent is doing on a campaign (DESIGN §G "activity drawer"), opened from its progress
- * row or the Manager's thinking line. Left: its work, one entry per call (the post, what it was
- * doing, live / done / sent back), queued work last. Right: the chosen call, attempt by attempt:
- * what the agent thought, what it wrote (live, with a cursor, while it streams) and, once it
- * finished, the result as a readable tree and why an attempt was sent back. Built on the native
- * <dialog> anchored right, like PostDetailDrawer.
+ * row, the Manager's thinking line or its note on a failed step ("See what happened"). Left: its
+ * work, one entry per call (the post, what it was doing, live / done / sent back), queued work
+ * last. Right: the chosen call, attempt by attempt: what the agent thought, what it wrote (live,
+ * with a cursor, while it streams) and, once it finished, the result as a readable tree and why an
+ * attempt was sent back. Built on the native <dialog> anchored right, like PostDetailDrawer.
  */
 
 export function AgentActivityDrawer({

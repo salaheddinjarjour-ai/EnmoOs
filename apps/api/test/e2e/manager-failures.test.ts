@@ -170,6 +170,29 @@ describe("a Manager step the provider refuses", () => {
     const answered = await testDb().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
     expect(answered.status).toBe("PLANNING");
     expect(await alertsOf(h, asEditor)).toEqual([]);
+    // Every open page is told, not only the tabs watching this thread: another PM's bell and
+    // Command Center drop the alert too.
+    const resolved = async () =>
+      (
+        await testDb().realtimeEvent.findMany({
+          where: { channel: "global", type: "alert.resolved" },
+          orderBy: { id: "asc" },
+        })
+      ).map((event) => event.payload);
+    expect(await resolved()).toEqual([
+      { entityType: "Campaign", entityId: campaign.id, clientId: client.id },
+    ]);
+
+    // The Manager's next answer (the plan) has nothing left to resolve.
+    const plan: ManagerPlanJob = {
+      campaignId: campaign.id,
+      version: 1,
+      changeRequest: null,
+      previousGraphId: null,
+    };
+    await managerPlanProcessor(attempt(JOB.managerPlan, plan, 0), h.deps);
+    expect(await testDb().taskGraph.count({ where: { campaignId: campaign.id } })).toBe(1);
+    expect(await resolved()).toHaveLength(1);
   });
 
   it("lists a job that failed every attempt as failed, until the campaign is archived", async () => {

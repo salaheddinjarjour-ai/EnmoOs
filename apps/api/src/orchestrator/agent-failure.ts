@@ -1,4 +1,5 @@
 import { InvalidAgentInput, type AgentEscalation, type BudgetExceeded } from "@enmo/agents";
+import type { Prisma } from "@enmo/db";
 import { AUDIT_ACTIONS } from "@enmo/shared";
 import { z } from "zod";
 import type { Deps } from "../deps";
@@ -11,7 +12,7 @@ import {
 } from "../jobs/queues";
 import { AUDIT_ENTITY, recordAudit } from "../services/audit";
 import { getBudget, nextUtcMidnight, utcDay } from "../services/budget";
-import { EventBatch } from "./events";
+import { EventBatch, publishGlobal } from "./events";
 import { asSentence, handOffFromEscalation, handOffFromInvalidInput } from "./escalation";
 import { createAgentMessage, messageCreated } from "./messages";
 
@@ -122,6 +123,61 @@ async function tellThread(deps: Deps, notice: ThreadNotice): Promise<void> {
     campaignId: notice.campaign.id,
   });
   await events.publish(deps);
+}
+
+/** The Manager's answers that close a failed step's alert: its question, the brief, a plan. */
+export const MANAGER_ANSWERS = {
+  role: "AGENT",
+  agent: "MANAGER",
+  kind: { in: ["CLARIFY", "BRIEF", "PLAN"] },
+} as const satisfies Prisma.ChatMessageWhereInput;
+
+/**
+ * After a Manager job: when its answer closed the campaign's failed-step alert (the newest failure
+ * came after the answer before this one), every open page is told with a global alert.resolved.
+ * The answer's own message.created reaches only the tabs watching the thread, so another PM's bell
+ * and Command Center would keep the alert. One read when the campaign never failed; best-effort,
+ * like the alert it closes.
+ */
+export async function announceManagerAnswered(deps: Deps, campaignId: string): Promise<void> {
+  try {
+    const failure = await deps.prisma.auditLog.findFirst({
+      where: {
+        action: AUDIT_ACTIONS.managerFailed,
+        entityType: AUDIT_ENTITY.campaign,
+        entityId: campaignId,
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { createdAt: true },
+    });
+    if (!failure) return;
+    const campaign = await deps.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: {
+        clientId: true,
+        thread: {
+          select: {
+            messages: {
+              where: MANAGER_ANSWERS,
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              take: 2,
+              select: { createdAt: true },
+            },
+          },
+        },
+      },
+    });
+    const [answer, before] = campaign?.thread?.messages ?? [];
+    if (!campaign || !answer || answer.createdAt <= failure.createdAt) return;
+    if (before && before.createdAt > failure.createdAt) return;
+    await publishGlobal(deps, "alert.resolved", {
+      entityType: "Campaign",
+      entityId: campaignId,
+      clientId: campaign.clientId,
+    });
+  } catch (error) {
+    deps.logger.error({ err: error, campaignId }, "could not announce the Manager's answer");
+  }
 }
 
 /** What the Manager says when an intake job failed every attempt. */

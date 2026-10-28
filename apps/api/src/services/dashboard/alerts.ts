@@ -16,7 +16,7 @@ import {
 import type { Deps } from "../../deps";
 import { metricsAlertMessage } from "../../learning/metrics-failures";
 import { DAY_MS, MINUTE_MS } from "../../lib/clock";
-import { ManagerFailureData } from "../../orchestrator/agent-failure";
+import { MANAGER_ANSWERS, ManagerFailureData } from "../../orchestrator/agent-failure";
 import { asSentence } from "../../orchestrator/escalation";
 import { PUBLISH_CANCEL_REASONS, type PublishCancelReason } from "../../orchestrator/publishing";
 import { STALL_REQUEUE_NOTE, STUCK_AFTER_MS } from "../../orchestrator/sweeper";
@@ -149,7 +149,7 @@ async function managerAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
       thread: {
         select: {
           messages: {
-            where: { role: "AGENT", agent: "MANAGER", kind: { in: ["CLARIFY", "BRIEF", "PLAN"] } },
+            where: MANAGER_ANSWERS,
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             take: 1,
             select: { createdAt: true },
@@ -159,19 +159,17 @@ async function managerAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDt
     },
   });
   if (campaigns.length === 0) return [];
-  const failures = await deps.prisma.auditLog.findMany({
-    where: {
-      action: AUDIT_ACTIONS.managerFailed,
-      entityType: AUDIT_ENTITY.campaign,
-      entityId: { in: campaigns.map((campaign) => campaign.id) },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { entityId: true, data: true, createdAt: true },
-  });
-  const newest = new Map<string, (typeof failures)[number]>();
-  for (const failure of failures) {
-    if (failure.entityId && !newest.has(failure.entityId)) newest.set(failure.entityId, failure);
-  }
+  // Only each campaign's newest failure, picked in Postgres: a brief whose intake fails on every
+  // resend gains a row each time, nothing archives an abandoned brief, and Prisma's `distinct`
+  // would read them all and drop the rest in memory.
+  const ids = campaigns.map((campaign) => campaign.id);
+  const failures = await deps.prisma.$queryRaw<
+    { entityId: string; data: unknown; createdAt: Date }[]
+  >`SELECT DISTINCT ON ("entityId") "entityId", "data", "createdAt" FROM "AuditLog"
+    WHERE "action" = ${AUDIT_ACTIONS.managerFailed} AND "entityType" = ${AUDIT_ENTITY.campaign}
+      AND "entityId" = ANY(${ids})
+    ORDER BY "entityId", "createdAt" DESC, "id" DESC`;
+  const newest = new Map(failures.map((failure) => [failure.entityId, failure]));
   return campaigns.flatMap((campaign): AlertDto[] => {
     const failure = newest.get(campaign.id);
     const answeredAt = campaign.thread?.messages[0]?.createdAt;
