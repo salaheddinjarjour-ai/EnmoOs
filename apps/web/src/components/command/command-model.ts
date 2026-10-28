@@ -150,6 +150,33 @@ export function clientStatusRows(
     );
 }
 
+/** Every source of the rows, each undefined while its read is still loading. */
+export type PendingStatusSources = {
+  [K in keyof Required<StatusSources>]: Required<StatusSources>[K] | undefined;
+};
+
+/**
+ * The rows once the clients and every source have been read (the caller passes a failed read as
+ * empty), else null. Rows drawn before then would gain pills and change places as each read
+ * landed, moving the whole list under the reader.
+ */
+export function settledStatusRows(
+  clients: Parameters<typeof clientStatusRows>[0] | undefined,
+  sources: PendingStatusSources,
+): ClientStatusRow[] | null {
+  const { approvals, calendar, rendering, alerts, campaigns, approvedPosts } = sources;
+  if (!clients || !approvals || !calendar || !rendering || !alerts || !campaigns || !approvedPosts)
+    return null;
+  return clientStatusRows(clients, {
+    approvals,
+    calendar,
+    rendering,
+    alerts,
+    campaigns,
+    approvedPosts,
+  });
+}
+
 /** "Resets at 03:00 UTC" style time for the budget tile. */
 const RESET = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",

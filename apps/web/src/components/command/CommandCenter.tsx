@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, viewerToday } from "@/components/calendar/calendar-model";
 import { LiveStatus } from "@/components/dashboard/LiveStatus";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -13,14 +14,14 @@ import { useAssetList } from "@/hooks/useAssets";
 import { useCalendar } from "@/hooks/useCalendar";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useArchivedClientCount, useClients } from "@/hooks/useClients";
-import { useDashboardAlerts } from "@/hooks/useDashboard";
+import { prefetchAllClientsDashboard, useDashboardAlerts } from "@/hooks/useDashboard";
 import { usePosts } from "@/hooks/usePosts";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { ArsenalIdle } from "./ArsenalIdle";
 import { ClientDashboard } from "./ClientDashboard";
 import { ClientStatusList } from "./ClientStatusList";
-import { clientStatusRows, upcomingCounts } from "./command-model";
+import { settledStatusRows, upcomingCounts } from "./command-model";
 import { OverviewTiles } from "./OverviewTiles";
 import { SystemNotice } from "./SystemNotice";
 
@@ -47,6 +48,9 @@ export function CommandCenter() {
   const campaigns = useCampaigns();
   // Approved posts nobody has put on a day: the status row names them (S5-2).
   const approvedPosts = usePosts({ status: "APPROVED" });
+  // The all-clients tab below waits for the clients; its reads needn't.
+  const queryClient = useQueryClient();
+  useEffect(() => prefetchAllClientsDashboard(queryClient), [queryClient]);
 
   const [tab, setTab] = useState("all");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -57,23 +61,31 @@ export function CommandCenter() {
 
   const renderingTakes = rendering.data?.pages[0]?.items;
   const approved = approvedPosts.data;
+  // The status rows wait for all their reads (a failed one counts as empty), so they are drawn once.
   const rows = useMemo(
     () =>
-      clientStatusRows(clients.data ?? [], {
-        approvals: approvals.data ?? [],
-        calendar: week.data?.items ?? [],
-        rendering: renderingTakes ?? [],
-        alerts: alerts.data ?? [],
-        campaigns: campaigns.data ?? [],
-        approvedPosts: approved ?? [],
+      settledStatusRows(clients.isError ? [] : clients.data, {
+        approvals: approvals.isError ? [] : approvals.data,
+        calendar: week.isError ? [] : week.data?.items,
+        rendering: rendering.isError ? [] : renderingTakes,
+        alerts: alerts.isError ? [] : alerts.data,
+        campaigns: campaigns.isError ? [] : campaigns.data,
+        approvedPosts: approvedPosts.isError ? [] : approved,
       }),
     [
+      clients.isError,
       clients.data,
+      approvals.isError,
       approvals.data,
+      week.isError,
       week.data,
+      rendering.isError,
       renderingTakes,
+      alerts.isError,
       alerts.data,
+      campaigns.isError,
       campaigns.data,
+      approvedPosts.isError,
       approved,
     ],
   );
@@ -100,8 +112,9 @@ export function CommandCenter() {
       <SystemNotice />
       <div className="mb-10">
         <ClientStatusList
-          rows={rows}
-          loading={clients.isPending}
+          rows={rows ?? []}
+          loading={rows === null}
+          loadingRows={clients.data?.length}
           canAddClient={canAddClients}
           onOpen={openClient}
         />

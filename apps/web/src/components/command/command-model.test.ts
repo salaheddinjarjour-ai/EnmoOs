@@ -1,6 +1,6 @@
 import type { CalendarGhostItem, CalendarJobItem, PublishStatus } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { clientStatusRows, resetLabel, upcomingCounts } from "./command-model";
+import { clientStatusRows, resetLabel, settledStatusRows, upcomingCounts } from "./command-model";
 
 const base = {
   postId: "p1",
@@ -191,6 +191,32 @@ describe("clientStatusRows", () => {
       alerts: [],
     });
     expect(row).toMatchObject({ scheduled: 1, rendering: 1, quiet: true });
+  });
+});
+
+describe("settledStatusRows", () => {
+  const read = {
+    approvals: [{ client: { id: "c", name: "Cedar Clinic" }, canDecide: true }],
+    calendar: [],
+    rendering: [],
+    alerts: [],
+    campaigns: [],
+    approvedPosts: [],
+  };
+
+  it("draws no rows until every read has landed, so rows never gain pills or move after", () => {
+    expect(settledStatusRows(undefined, read)).toBeNull();
+    for (const source of Object.keys(read)) {
+      expect(settledStatusRows(clients, { ...read, [source]: undefined })).toBeNull();
+    }
+  });
+
+  it("then draws them once, in their final order", () => {
+    expect(settledStatusRows(clients, read)?.map((row) => [row.id, row.waiting])).toEqual([
+      ["c", 1],
+      ["b", 0],
+      ["a", 0],
+    ]);
   });
 });
 
