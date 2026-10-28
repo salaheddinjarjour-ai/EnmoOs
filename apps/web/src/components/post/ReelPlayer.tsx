@@ -1,29 +1,64 @@
 "use client";
 
-import { EnmoReel, reelMetadata, toReelProps, type ReelRequest } from "@enmo/motion";
+import {
+  DesignedReel,
+  EnmoReel,
+  REEL_FPS,
+  REEL_HEIGHT,
+  REEL_WIDTH,
+  designedMetadata,
+  reelMetadata,
+  toDesignedProps,
+  toReelProps,
+} from "@enmo/motion";
 import { Player, type ErrorFallback } from "@remotion/player";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ComponentType } from "react";
+import type { PlayerComposition } from "./reel";
 
 /*
- * A video variant's reel, live: @enmo/motion's EnmoReel composition in Remotion's Player (9:16,
- * with controls, looping), from the same props the API's RemotionAssembler renders. Loaded with
- * next/dynamic (VariantPreview), so Remotion's code only reaches the pages that show a video, and
- * never the server. It tells its parent once it is up, and when anything fails (props it can't
- * make, media the Player can't play), so the parent can put the CSS preview back.
+ * A video variant's reel, live: @enmo/motion's composition in Remotion's Player (9:16, with
+ * controls, looping), from the same props the API's RemotionAssembler renders: EnmoDesigned once
+ * the Designer has composed the variant (ADR-0005), EnmoReel otherwise. Loaded with next/dynamic
+ * (VariantPreview), so Remotion's code only reaches the pages that show a video, and never the
+ * server. It tells its parent once it is up, and when anything fails (props it can't make, media
+ * the Player can't play), so the parent can put the CSS preview back.
  */
 
 export interface ReelPlayerProps {
-  request: ReelRequest;
+  composition: PlayerComposition;
   /** Names the player for assistive tech: "TikTok 9:16 video, motion preview". */
   label: string;
   onReady: () => void;
   onError: (error: Error) => void;
 }
 
-export default function ReelPlayer({ request, label, onReady, onError }: ReelPlayerProps) {
+/** A composition with its props, built together so the pair always matches. */
+interface Playable {
+  component: ComponentType<Record<string, unknown>>;
+  props: Record<string, unknown>;
+  durationInFrames: number;
+}
+
+function playableOf(composition: PlayerComposition): Playable {
+  if (composition.kind === "designed") {
+    const props = toDesignedProps(composition.request);
+    return {
+      component: DesignedReel as ComponentType<Record<string, unknown>>,
+      props,
+      durationInFrames: designedMetadata(props).durationInFrames,
+    };
+  }
+  const props = toReelProps(composition.request);
+  return {
+    component: EnmoReel as ComponentType<Record<string, unknown>>,
+    props,
+    durationInFrames: reelMetadata(props).durationInFrames,
+  };
+}
+
+export default function ReelPlayer({ composition, label, onReady, onError }: ReelPlayerProps) {
   // A request the composition can't take throws here, into VariantPreview's boundary.
-  const props = useMemo(() => toReelProps(request), [request]);
-  const metadata = reelMetadata(props);
+  const playable = useMemo(() => playableOf(composition), [composition]);
   const errorFallback = useMemo<ErrorFallback>(
     () =>
       function PlayerFailed({ error }) {
@@ -37,15 +72,16 @@ export default function ReelPlayer({ request, label, onReady, onError }: ReelPla
   return (
     <div role="group" aria-label={label} className="absolute inset-0">
       <Player
-        component={EnmoReel}
-        inputProps={props}
-        durationInFrames={metadata.durationInFrames}
-        fps={metadata.fps}
-        compositionWidth={metadata.width}
-        compositionHeight={metadata.height}
+        component={playable.component}
+        inputProps={playable.props}
+        durationInFrames={playable.durationInFrames}
+        fps={REEL_FPS}
+        compositionWidth={REEL_WIDTH}
+        compositionHeight={REEL_HEIGHT}
         controls
         loop
-        showVolumeControls={false}
+        // A designed reel carries its music bed; the template reel is silent.
+        showVolumeControls={composition.kind === "designed"}
         spaceKeyToPlayOrPause={false}
         errorFallback={errorFallback}
         acknowledgeRemotionLicense

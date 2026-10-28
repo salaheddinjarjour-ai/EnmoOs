@@ -225,6 +225,8 @@ test("ENMO Lab narrows to one scene of the reel or one slide of the carousel", a
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
 
     await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
+    // The Lab opens on Deliverables; the takes are on Shots.
+    await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
     await expect(grid.getByRole("article").first()).toBeVisible();
     await page.getByLabel("Campaign").selectOption({ label: campaign.name });
@@ -287,6 +289,8 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
 
     await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
     await expect(page.getByRole("heading", { name: "ENMO Lab", exact: true })).toBeVisible();
+    // The Lab opens on Deliverables; the takes are on Shots.
+    await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
     await expect(grid.getByRole("article").first()).toBeVisible();
 

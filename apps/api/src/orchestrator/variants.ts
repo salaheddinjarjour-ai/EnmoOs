@@ -1,5 +1,5 @@
 import { AgentEscalation, BudgetExceeded, InvalidAgentInput } from "@enmo/agents";
-import type { DbClient, DbTransaction, Post, Prisma } from "@enmo/db";
+import type { Client, DbClient, DbTransaction, Post, Prisma } from "@enmo/db";
 import { AdapterInput, Feedback, type CopywriterOutput } from "@enmo/shared";
 import type { Deps } from "../deps";
 import {
@@ -11,9 +11,17 @@ import {
 import type { RunAttempt } from "../jobs/types";
 import { parseStored } from "../lib/stored";
 import { afterCommit } from "./after-commit";
-import { runAgentFor } from "./agent-run";
+import { runAgentFor, type RunContext } from "./agent-run";
 import { lockReopenableRounds } from "./approval-round";
-import { asSentence, failTask, handOffFromEscalation, handOffFromInvalidInput } from "./escalation";
+import { designForPost, previousDesignOf, type DesignOutcome } from "./design";
+import {
+  asSentence,
+  escalateTask,
+  failTask,
+  handOffFromEscalation,
+  handOffFromInvalidInput,
+  type HandOff,
+} from "./escalation";
 import { EventBatch } from "./events";
 import { plannedGraphOf } from "./feedback";
 import { advance } from "./graph";
@@ -37,6 +45,7 @@ import {
   queueFrameRenders,
   variantsInStep,
   writeVariantPlan,
+  type AdaptPreparation,
 } from "./variant-plan";
 
 export type { ReAdaptReason } from "../jobs/queues";
@@ -66,12 +75,37 @@ export { driveStaleAdapts, driveStaleReCuts } from "./variant-sweep";
  */
 
 /**
+ * The Designer's step for a video post (design.ts), before the Adapter plans: the spec every video
+ * variant will render, null for a photo post, or the hand-off when the design stayed weak.
+ */
+async function designBeforeAdapt(
+  deps: Deps,
+  prepared: Extract<AdaptPreparation, { kind: "input" }>,
+  subject: { post: Post; client: Client; copy: CopywriterOutput; feedback: Feedback | null },
+  context: RunContext,
+): Promise<DesignOutcome> {
+  return designForPost(deps, {
+    post: subject.post,
+    client: subject.client,
+    copy: subject.copy,
+    masters: prepared.masters,
+    feedback: subject.feedback,
+    previousDesign: await previousDesignOf(deps.prisma, subject.post.id),
+    basis: adaptBasisOf(prepared.masters, subject.copy),
+    context,
+  });
+}
+
+/**
  * task.run for an ADAPTER adapt task (RUNNING, its post ADAPTING). Builds AdapterInput from the
  * post's READY current masters, copy (adapterCopyOf) and targets (adapterTargets), with the task's
- * feedback verbatim and, on a revision, the variants being revised; runs ADAPTER.adapt, writes the
- * plan (writeVariantPlan) with the task WAITING in the same transaction, then queues adapt.render
- * for every new frame. A plan whose variants already hold exactly these frames completes at once.
- * AgentEscalation and BudgetExceeded propagate to runTask, which hands them off.
+ * feedback verbatim and, on a revision, the variants being revised; for a video post, runs the
+ * Designer first (designBeforeAdapt: the spec its video renders, composed from the same masters
+ * and copy, with the same feedback verbatim); runs ADAPTER.adapt, writes the plan
+ * (writeVariantPlan, the design with it) with the task WAITING in the same transaction, then queues
+ * adapt.render for every new frame. A plan whose variants already hold exactly these frames
+ * completes at once. AgentEscalation and BudgetExceeded propagate to runTask, which hands them off;
+ * a design still weak after its iterations hands the task to people here, as weak takes do.
  */
 export async function runAdapt(deps: Deps, task: TaskWithContext): Promise<void> {
   const { post } = task;
@@ -88,16 +122,17 @@ export async function runAdapt(deps: Deps, task: TaskWithContext): Promise<void>
     });
     return;
   }
+  const feedback =
+    task.feedback === null
+      ? null
+      : parseStored(Feedback, task.feedback, `AgentTask ${task.id}.feedback`);
   // A re-run (retry, budget roll-over) revises what the first run was given, not its own frames.
   const earlier = AdapterInput.safeParse(task.input);
   const prepared = await prepareAdapt(deps.prisma, {
     post,
     client,
     copy,
-    feedback:
-      task.feedback === null
-        ? null
-        : parseStored(Feedback, task.feedback, `AgentTask ${task.id}.feedback`),
+    feedback,
     previousVariants: earlier.success
       ? earlier.data.previousVariants
       : await previousVariantsOf(deps.prisma, post),
@@ -120,6 +155,18 @@ export async function runAdapt(deps: Deps, task: TaskWithContext): Promise<void>
     data: { input: prepared.input },
   });
 
+  const designed = await designBeforeAdapt(
+    deps,
+    prepared,
+    { post, client, copy, feedback },
+    runContextOf(task),
+  );
+  if (designed.kind === "weak") {
+    await escalateTask(deps, task.id, designed.handOff);
+    return;
+  }
+  const design = designed.kind === "designed" ? designed.design : null;
+
   const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, runContextOf(task));
 
   const events = new EventBatch();
@@ -132,7 +179,7 @@ export async function runAdapt(deps: Deps, task: TaskWithContext): Promise<void>
       if (count === 0) return null;
       return writeVariantPlan(
         tx,
-        { post, copy, masters: prepared.masters, plan: output, taskId: task.id },
+        { post, copy, masters: prepared.masters, plan: output, taskId: task.id, design },
         events,
       );
     },
@@ -282,11 +329,21 @@ async function reCutOnce(deps: Deps, job: VariantReAdaptJob): Promise<"done" | "
     return "done";
   }
   const basis = adaptBasisOf(prepared.masters, copy);
-  const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, {
-    taskId: null,
-    campaignId: post.campaignId,
-    clientId: post.clientId,
-  });
+  const context = { taskId: null, campaignId: post.campaignId, clientId: post.clientId };
+  const designed = await designBeforeAdapt(
+    deps,
+    prepared,
+    { post, client: post.client, copy, feedback: null },
+    context,
+  );
+  if (designed.kind === "weak") {
+    // No task to escalate: an alert, and the post keeps its previous frames and design.
+    await alertWeakDesign(deps, post, job.reason, designed.handOff);
+    await openRound(deps, post.id, { keepFrames: true });
+    return "done";
+  }
+  const design = designed.kind === "designed" ? designed.design : null;
+  const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, context);
 
   const events = new EventBatch();
   const written = await deps.prisma.$transaction(
@@ -303,7 +360,7 @@ async function reCutOnce(deps: Deps, job: VariantReAdaptJob): Promise<"done" | "
       if (await variantsInStep(tx, now.post)) return "done" as const;
       const frames = await writeVariantPlan(
         tx,
-        { post: now.post, copy: now.copy, masters, plan: output, taskId: null },
+        { post: now.post, copy: now.copy, masters, plan: output, taskId: null, design },
         events,
       );
       if (frames.length > 0) {
@@ -351,6 +408,32 @@ async function handleReCutError(
     await alertReCut(deps, post, job.reason, why, { retried: true });
   }
   throw error;
+}
+
+/**
+ * A re-cut whose new design stayed weak through its iterations (design.ts): the Visual Director's
+ * own verdict, so the alert carries it; the post keeps the frames and design it had.
+ */
+async function alertWeakDesign(
+  deps: Deps,
+  post: Pick<Post, "id" | "ref" | "clientId" | "campaignId">,
+  reason: ReAdaptReason,
+  handOff: HandOff,
+): Promise<void> {
+  await afterCommit(deps, "alerting a weak re-cut design", () =>
+    new EventBatch()
+      .alert({
+        kind: "escalated",
+        entityType: "Post",
+        entityId: post.id,
+        message: asSentence(
+          `The Visual Director ${handOff.message} after ${REASON_TEXT[reason]}. The post keeps its previous frames and design`,
+        ),
+        clientId: post.clientId,
+        campaignId: post.campaignId,
+      })
+      .publish(deps),
+  );
 }
 
 async function alertReCut(

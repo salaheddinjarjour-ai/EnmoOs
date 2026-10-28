@@ -117,6 +117,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Plans the shots a post needs and keeps them consistent with each other.",
       "Writes the prompt a generative image or video model renders from.",
       "Reviews each take before anyone on the team sees it.",
+      "Composes a reel's motion once its takes are accepted, and checks the design on a contact sheet.",
       "Chooses the short posts hiding in a long recording.",
     ],
     actions: [
@@ -126,6 +127,16 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         what: "The shot list and the render prompts.",
       },
       { key: "VISUAL_DIRECTOR.review", label: "Review", what: "A verdict on one rendered take." },
+      {
+        key: "VISUAL_DIRECTOR.design",
+        label: "Design",
+        what: "The reel's motion: caption cards, cuts, music and end card.",
+      },
+      {
+        key: "VISUAL_DIRECTOR.designReview",
+        label: "Design review",
+        what: "A verdict on a designed reel, from a contact sheet of its frames.",
+      },
       {
         key: "VISUAL_DIRECTOR.clips",
         label: "Clips",
@@ -380,6 +391,40 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Look at it small. Most of the audience sees it at phone size, where a soft face reads as fine and a busy background reads as noise.
 - When you reject, say which part of the prompt caused it and what to change. "Try again" burns a render and teaches nothing.
 - Two takes with the same flaw means the prompt is wrong, not the model. Rewrite the prompt instead of asking a third time.`,
+  },
+  {
+    id: "motion-design",
+    title: "Composing a reel's motion",
+    summary:
+      "Setting kinetic captions, cuts and music over a reel's takes so it reads like a hand-made edit.",
+    version: "v1",
+    for: ["VISUAL_DIRECTOR.design"],
+    body: `- One idea per card. A card is a few words that land together; when a sentence carries two ideas, it is two cards, and the second waits for the first to be read.
+- The words are the copy's. Set them as written, in their order, and cut a card at the copy's own punctuation. A card that paraphrases the voiceover makes the viewer read two things at once.
+- The key word carries the colour. One word in the accent tells the eye where the idea is; a second coloured word in the same line dilutes the first. The alert red is for a warning or a "no", never for decoration.
+- A kashida is punctuation for the eye: stretch the Arabic word the idea rests on, so the line breathes where the voice would. Never stretch a Latin word or a two-letter one.
+- A cut and a caption change never share a frame. Let the new shot land, then type the words; end the card before the next cut, so the viewer never reads through a transition.
+- Type the line that lands, rise the line that leads. Letter-by-letter typing holds attention for the idea; a short lead line arriving whole sets it up without stealing the moment.
+- Punch in on the words that hit, not on every card. One sharp punch in the hook and a soft one where a word deserves it; more reads as a shaking camera.
+- Captions sit above the thumb zone. The platforms draw their caption and buttons over the bottom of the frame; words there are words nobody reads.
+- Music is back-timed to the hit. Choose the bed for the mood of the words; the engine lands its final hit on the end card and fades its tail to silence, so the reel ends on purpose.
+- The end card is the ask. The copy's call to action, the brand, and a contact only when the copy already has one; an invented handle is a broken promise.`,
+  },
+  {
+    id: "design-review",
+    title: "Judging a designed reel",
+    summary:
+      "Reading a contact sheet of the rendered design and deciding what, if anything, to change.",
+    version: "v1",
+    for: ["VISUAL_DIRECTOR.designReview"],
+    body: `- Read it small. The audience sees the reel on a phone, often outdoors and muted; a word that needs a second look on the sheet is a word that is missed in the feed.
+- Check the words against the copy before anything else. A caption that adds, drops or reorders a word is a fail whatever it looks like.
+- Look for a card on a cut: a tile whose frame is blurred, half-arrived or mid-punch means the words changed while the shot was still moving. Name the scene and the card.
+- Judge pacing, not taste. Three ideas typed where one would land, or a card gone before it can be read twice, is a fault; a different stroke or colour you would have chosen is not.
+- Check the colours are the brand's and the key word is the one the idea rests on. An accent on a filler word sends the eye to the wrong place.
+- The end card has to land: the name in place, the ask readable, nothing cut off by the frame or the platform's chrome.
+- Say what to change, by scene and card, as a setting the Designer can set: a start time, a size, a tone, a cut-in. "Tighten the pacing" teaches nothing; "scene 2, card 1: start at 0.4s and set the lead line medium" does.
+- Two compositions with the same fault mean the brief to the Designer is wrong, not the Designer. Say so in the notes rather than asking a third time for the same thing.`,
   },
   {
     id: "clip-selection",

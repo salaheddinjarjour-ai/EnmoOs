@@ -83,6 +83,8 @@ export class FfmpegAssembler implements VideoAssembler {
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
     }
     return {
+      // ffmpeg joins clips; it renders no composition (a design is the Remotion engine's).
+      composition: null,
       storageKey: outKey,
       durationSec: plan.durationSec,
       posterKey,

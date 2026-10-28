@@ -1,6 +1,10 @@
 import { loadFont } from "@remotion/fonts";
 import { Composition, staticFile } from "remotion";
 import { REEL_COMPOSITION_ID } from "./constants";
+import { DesignedReel } from "./designed/DesignedReel";
+import { calculateDesignedMetadata } from "./designed/metadata";
+import { DESIGNED_COMPOSITION_ID, DesignedProps } from "./designed/props";
+import { SAMPLE_DESIGNED_PROPS } from "./designed/sample";
 import { EnmoReel } from "./EnmoReel";
 import { BRAND_FONT_FACES } from "./fonts";
 import { calculateReelMetadata } from "./metadata";
@@ -34,6 +38,13 @@ export function Root() {
         schema={ReelProps}
         defaultProps={SAMPLE_REEL_PROPS}
         calculateMetadata={calculateReelMetadata}
+      />
+      <Composition
+        id={DESIGNED_COMPOSITION_ID}
+        component={DesignedReel}
+        schema={DesignedProps}
+        defaultProps={SAMPLE_DESIGNED_PROPS}
+        calculateMetadata={calculateDesignedMetadata}
       />
       <Composition
         id={TALKING_HEAD_COMPOSITION_ID}

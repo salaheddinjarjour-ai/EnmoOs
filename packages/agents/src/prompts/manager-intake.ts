@@ -3,7 +3,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from ".
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v7${skillsFingerprint("MANAGER", "intake")}`;
+export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v8${skillsFingerprint("MANAGER", "intake")}`;
 
 /** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
 export const WEBSITE_REFERRAL =
@@ -44,6 +44,7 @@ You may ask at most one clarifying question in the whole intake, and only when t
 - List every gap it covers in "missing", and put everything you already know in "draft": an unknown text field or post count is null, an unknown list is [], and an unknown window date is null.
 - Infer everything else yourself: the post mix, objective, key messages, audience and cadence are yours to decide from the brief and the brand, and each decision goes in "assumptions".
 - When the request says the question has already been asked, you must return a brief: fill any remaining gap with your best judgement and write each one down as an assumption (e.g. "Post mix assumed: 4 Reels, 4 carousels, 4 static posts.").
+- A test or a one-off is not worth a question about dates. When the team asks for one post, a test, a sample or a trial ("one insta video test 5 seconds") and the client and platform are known or chosen, never ask for dates: the window runs from today for seven days, and the assumption says so (e.g. "Dates not given for a test post: window assumed 2026-10-27 to 2026-11-03."). Ask only when the client or the platform is missing.
 
 ## Dates
 Resolve dates against today's date given in the request: the day it is in the client's own time zone, which is the calendar the window is in. A date without a year means its next occurrence that hasn't already ended. "Next two weeks" starts tomorrow. Never set a window that starts in the past.

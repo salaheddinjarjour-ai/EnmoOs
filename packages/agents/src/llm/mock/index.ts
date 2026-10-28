@@ -5,6 +5,8 @@ import {
   ClipsPickInput,
   CopywriterInput,
   DEFAULT_LLM_MODEL,
+  DesignInput,
+  DesignReviewInput,
   ManagerIntakeInput,
   ManagerPlanInput,
   ManagerProfileInput,
@@ -31,6 +33,14 @@ import { analystSubject, mockAnalysis } from "./analyst";
 import { mockCallOf, type MockCall } from "./call";
 import { clipsSubject, mockClipsPick, narrateClips } from "./clips";
 import { mockCopy, mockCopyWithBannedWord } from "./copywriter";
+import {
+  designReviewSubject,
+  designSubject,
+  mockDesign,
+  mockDesignReview,
+  mockDesignWithBannedWord,
+  mockWeakDesignReview,
+} from "./designer";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
 import { mockIntake } from "./intake";
 import { mockPlan } from "./plan";
@@ -45,6 +55,8 @@ import {
   narrateAdapt,
   narrateAnalysis,
   narrateCopy,
+  narrateDesign,
+  narrateDesignReview,
   narrateDirect,
   narrateIntake,
   narratePlan,
@@ -211,6 +223,19 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: mediaPlanSubject,
     build: mockMediaPlan,
     narrate: narrateMediaPlan,
+  }),
+  // Layer 3 (ADR-0005): the Designer.
+  "VISUAL_DIRECTOR.design": fixture(DesignInput, {
+    subject: designSubject,
+    build: mockDesign,
+    banned: mockDesignWithBannedWord,
+    narrate: narrateDesign,
+  }),
+  "VISUAL_DIRECTOR.designReview": fixture(DesignReviewInput, {
+    subject: designReviewSubject,
+    build: mockDesignReview,
+    weak: mockWeakDesignReview,
+    narrate: narrateDesignReview,
   }),
 };
 

@@ -101,6 +101,8 @@ describe("video variants with FFMPEG_PATH", () => {
       const video = PostVariantOverlay.parse(variant.overlay).video!;
       expect(video).toEqual({
         assembler: "ffmpeg",
+        // ffmpeg joins clips; only the Remotion engine renders a composition.
+        composition: null,
         storageKey: key,
         url: h.deps.storage.publicUrl(key),
         posterKey: key.replace(/\.mp4$/, "-poster.jpg"),
@@ -115,6 +117,7 @@ describe("video variants with FFMPEG_PATH", () => {
         url: video.url,
         posterUrl: video.posterUrl,
         assembler: "ffmpeg",
+        composition: null,
         durationSec: video.durationSec,
         overlaysBurned: true,
       });

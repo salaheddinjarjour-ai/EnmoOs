@@ -133,6 +133,7 @@ describe("the approval hash", () => {
     const withoutVideo = await currentContentHash(testDb(), post.id);
     const video: StoredVariantVideo = {
       assembler: "noop",
+      composition: null,
       storageKey: master.storageKey,
       url: master.url,
       posterKey: null,
@@ -306,6 +307,7 @@ describe("reads", () => {
     });
     const video: StoredVariantVideo = {
       assembler: "noop",
+      composition: null,
       storageKey: master.storageKey,
       url: master.url,
       posterKey: null,
@@ -343,6 +345,7 @@ describe("reads", () => {
       url: master.url,
       posterUrl: master.url,
       assembler: "noop",
+      composition: null,
       durationSec: 4,
       overlaysBurned: false,
     });

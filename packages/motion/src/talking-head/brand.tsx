@@ -28,14 +28,20 @@ export function primaryOf(palette: Palette): string {
   return palette.primary ?? "#0A3E9E";
 }
 
-/** The client's ground: its primary colour, deepened at the edges, with faint sheet layers. */
+/**
+ * The client's ground: its primary colour, deepened at the edges, with faint sheet layers. A
+ * still (a staticFile name) or a `backplate` node (a take loaded from a URL) shows through it,
+ * dimmed.
+ */
 function Ground({
   palette,
   image,
+  backplate,
   length,
 }: {
   palette: Palette;
   image: string | null;
+  backplate?: ReactNode;
   length: number;
 }) {
   const frame = useCurrentFrame();
@@ -43,17 +49,21 @@ function Ground({
   const t = frame / Math.max(1, length);
   return (
     <AbsoluteFill style={{ backgroundColor: primary }}>
-      {image ? (
+      {image || backplate ? (
         <AbsoluteFill
           style={{
             transform: `scale(${1.08 + t * 0.08}) translateY(${-t * 30}px)`,
             opacity: 0.55,
           }}
         >
-          <Img
-            src={staticFile(image)}
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
+          {image ? (
+            <Img
+              src={staticFile(image)}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            backplate
+          )}
         </AbsoluteFill>
       ) : null}
       <AbsoluteFill
@@ -128,15 +138,18 @@ function Panel({ children, style }: { children: ReactNode; style?: CSSProperties
 export function BrandScene({
   cutaway,
   palette,
+  backplate,
 }: {
   cutaway: TalkingHeadCutaway;
   palette: Palette;
+  /** The take behind the scene, loaded by the caller (EnmoDesigned's scenes come as URLs). */
+  backplate?: ReactNode;
 }) {
   const length = cutaway.to - cutaway.from;
   const data: SceneData = cutaway.data ?? { title: null, items: [], swatches: [], highlight: null };
   return (
     <AbsoluteFill>
-      <Ground palette={palette} image={cutaway.image} length={length} />
+      <Ground palette={palette} image={cutaway.image} backplate={backplate} length={length} />
       {cutaway.kind === "stats" ? <Stats data={data} palette={palette} /> : null}
       {cutaway.kind === "cards" ? <Cards data={data} palette={palette} /> : null}
       {cutaway.kind === "chips" ? <Chips data={data} palette={palette} /> : null}

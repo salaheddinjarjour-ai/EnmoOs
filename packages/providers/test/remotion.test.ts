@@ -6,7 +6,9 @@ import {
   REEL_SAFE_ZONE,
   REEL_SCRIM_OPACITY,
   REEL_TEXT_STYLES,
+  designedPosterFrame,
   estimateTextWidth,
+  type DesignedProps,
   type ReelProps,
 } from "@enmo/motion/props";
 import * as renderer from "@remotion/renderer";
@@ -36,6 +38,7 @@ import {
   measureWithSharp,
 } from "../src/video/ffmpeg-overlay";
 import { serveScratchDirectory } from "../src/video/scratch-server";
+import { designSpec } from "./contact-sheet.test";
 
 /*
  * RemotionAssembler with @remotion/renderer mocked: which clips it serves to the browser, the exact
@@ -68,6 +71,8 @@ let browser: { close: ReturnType<typeof vi.fn> };
 let cancel: ReturnType<typeof vi.fn>;
 /** What the clips' URLs answered while renderMedia ran. */
 let served: { src: string; status: number; body: string }[];
+/** What a designed reel's music URL answered while renderMedia ran. */
+let servedMusic: string[];
 
 function clip(sceneIndex: number, overrides: Partial<VideoClip> = {}): VideoClip {
   return {
@@ -153,6 +158,7 @@ beforeEach(async () => {
   await mkdir(tmp);
 
   served = [];
+  servedMusic = [];
   browser = { close: vi.fn(() => Promise.resolve()) };
   cancel = vi.fn();
   mocked.makeCancelSignal.mockReturnValue({
@@ -170,9 +176,13 @@ beforeEach(async () => {
     } as unknown as Awaited<ReturnType<typeof renderer.selectComposition>>);
   });
   mocked.renderMedia.mockImplementation(async (options) => {
-    for (const scene of (options.inputProps as ReelProps).scenes) {
+    const props = options.inputProps as ReelProps | DesignedProps;
+    for (const scene of props.scenes) {
       const response = await fetch(scene.src);
       served.push({ src: scene.src, status: response.status, body: await response.text() });
+    }
+    if ("musicSrc" in props && props.musicSrc) {
+      servedMusic.push(await (await fetch(props.musicSrc)).text());
     }
     await writeFile(options.outputLocation!, VIDEO_OUT);
     return { buffer: null, slowestFrames: [], contentType: "video/mp4" };
@@ -193,6 +203,7 @@ describe("RemotionAssembler", () => {
     const result = await assembler({ licenseKey: "rm-company-key" }).assemble(request());
 
     expect(result).toEqual({
+      composition: "EnmoReel",
       storageKey: "clients/c1/videos/var1-v2.mp4",
       durationSec: (60 + 60 + 45) / 30,
       posterKey: "clients/c1/videos/var1-v2-poster.jpg",
@@ -382,6 +393,106 @@ describe("RemotionAssembler", () => {
     ]);
     expect(mocked.renderMedia).toHaveBeenCalledTimes(2);
     expect(most).toBe(1);
+  });
+});
+
+describe("RemotionAssembler with a design (ADR-0005)", () => {
+  let musicDir: string;
+
+  beforeEach(async () => {
+    musicDir = path.join(dir, "music");
+    await mkdir(musicDir);
+  });
+
+  /** The assembler pointed at this test's own beds directory. */
+  const withBeds = (overrides: Partial<RemotionAssemblerOptions> = {}) =>
+    assembler({ musicDir, ...overrides });
+
+  function designed(overrides: Partial<VideoAssembleRequest> = {}): VideoAssembleRequest {
+    return request({
+      composition: { kind: "designed", spec: designSpec(), musicUrl: null },
+      ...overrides,
+    });
+  }
+
+  it("renders EnmoDesigned from the spec, with the bed served beside the clips", async () => {
+    await writeFile(path.join(musicDir, "pulse.m4a"), "aac-bytes");
+    const result = await withBeds().assemble(designed());
+    expect(result).toMatchObject({
+      composition: "EnmoDesigned",
+      storageKey: "clients/c1/videos/var1-v2.mp4",
+      posterKey: "clients/c1/videos/var1-v2-poster.jpg",
+      overlaysBurned: true,
+      clipDurationsSec: [2, 2],
+    });
+    const call = mocked.selectComposition.mock.calls[0]![0];
+    expect(call.id).toBe("EnmoDesigned");
+    const props = call.inputProps as DesignedProps;
+    expect(props.spec).toEqual(designSpec());
+    expect(
+      props.scenes.map((scene) => [scene.sceneIndex, scene.kind, scene.durationInFrames]),
+    ).toEqual([
+      [0, "IMAGE", 60],
+      [1, "VIDEO", 60],
+    ]);
+    expect(props.brandName).toBe("Café Noor");
+    expect(props.musicSrc).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/music\.m4a$/);
+    expect(props.captionFontUrl).toBeNull();
+    expect(served.map(({ status }) => status)).toEqual([200, 200]);
+    expect(servedMusic).toEqual(["aac-bytes"]);
+    // The poster is the first card settled, not frame 15.
+    expect(mocked.renderStill.mock.calls[0]![0]).toMatchObject({
+      frame: designedPosterFrame(props),
+      imageFormat: "jpeg",
+    });
+    expect(designedPosterFrame(props)).not.toBe(15);
+  });
+
+  it("renders a silent designed reel when the bed's file is missing", async () => {
+    await withBeds().assemble(designed());
+    const props = mocked.selectComposition.mock.calls[0]![0].inputProps as DesignedProps;
+    expect(props.musicSrc).toBeNull();
+    expect(mocked.selectComposition.mock.calls[0]![0].id).toBe("EnmoDesigned");
+  });
+
+  it("refuses a design whose scenes are not the reel's", async () => {
+    const spec = designSpec();
+    spec.scenes = [spec.scenes[0]!];
+    const error = await reject(
+      assembler().assemble(request({ composition: { kind: "designed", spec, musicUrl: null } })),
+    );
+    expect(error.retryable).toBe(false);
+    expect(error.message).toMatch(/design is for scenes 0 but the reel has scenes 0, 1/);
+    expect(mocked.openBrowser).not.toHaveBeenCalled();
+  });
+
+  it("renders the requested frames as half-size PNG stills, one browser for all of them", async () => {
+    const stills = await withBeds({ licenseKey: "rm-key" }).renderStills(designed(), [3, 40, 999]);
+    expect(stills.map((still) => Buffer.from(still).toString())).toEqual([
+      POSTER_OUT.toString(),
+      POSTER_OUT.toString(),
+      POSTER_OUT.toString(),
+    ]);
+    expect(mocked.openBrowser).toHaveBeenCalledTimes(1);
+    expect(mocked.selectComposition.mock.calls[0]![0].id).toBe("EnmoDesigned");
+    expect(mocked.renderMedia).not.toHaveBeenCalled();
+    const calls = mocked.renderStill.mock.calls.map(([options]) => options);
+    expect(calls.map((options) => options.frame)).toEqual([3, 40, 119]);
+    for (const options of calls) {
+      expect(options).toMatchObject({
+        imageFormat: "png",
+        scale: 0.5,
+        overwrite: true,
+        licenseKey: "rm-key",
+        output: expect.stringMatching(/enmo-reel-[^/]+\/still-\d\d\.png$/) as unknown,
+      });
+    }
+    expect(browser.close).toHaveBeenCalled();
+    expect(await readdir(tmp)).toEqual([]);
+    // Without a design the stills come from EnmoReel.
+    await assembler().renderStills(request(), [0]);
+    expect(mocked.selectComposition.mock.calls.at(-1)![0].id).toBe("EnmoReel");
+    expect(await assembler().renderStills(request(), [])).toEqual([]);
   });
 });
 

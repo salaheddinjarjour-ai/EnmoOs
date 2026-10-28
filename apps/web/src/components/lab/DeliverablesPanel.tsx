@@ -1,0 +1,152 @@
+"use client";
+
+import type { PostDto } from "@enmo/shared";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
+import { isDecidable } from "@/components/post/PostActions";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { FormAlert } from "@/components/ui/Field";
+import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { errorMessage } from "@/lib/api";
+import { DeliverableCard } from "./DeliverableCard";
+import {
+  DELIVERABLE_SHELVES,
+  filterDeliverables,
+  sortDeliverables,
+  type DeliverableShelf,
+} from "./lab-model";
+
+/*
+ * The Lab's first tab (docs/LAB_STUDIO_PLAN.md): one card per post of the picked client, newest
+ * first, with a shelf per kind and a switch for the ones waiting on the viewer. Each card opens
+ * the Studio.
+ */
+
+export const DELIVERABLES_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
+
+export function DeliverablesPanel({
+  posts,
+  client,
+  briefHref,
+  canBrief,
+}: {
+  posts: UseQueryResult<PostDto[]>;
+  client: { id: string; name: string } | null;
+  briefHref: string;
+  canBrief: boolean;
+}) {
+  const [shelf, setShelf] = useState<DeliverableShelf>("all");
+  const [waitingOnMe, setWaitingOnMe] = useState(false);
+
+  if (posts.isPending) {
+    return (
+      <LoadingRegion label="Loading the deliverables">
+        <div className={DELIVERABLES_GRID}>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-[26rem] w-full rounded-2xl" />
+          ))}
+        </div>
+      </LoadingRegion>
+    );
+  }
+  if (posts.isError) {
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <FormAlert>{errorMessage(posts.error)}</FormAlert>
+        <Button onClick={() => void posts.refetch()}>Try again</Button>
+      </div>
+    );
+  }
+
+  const all = sortDeliverables(posts.data);
+  if (all.length === 0) {
+    return (
+      <EmptyState
+        title={client ? `Nothing for ${client.name} yet.` : "Nothing here yet."}
+        description="Each post a brief produces lands here as one deliverable: open it, play it, change it, approve it."
+        action={
+          canBrief ? (
+            <ButtonLink href={briefHref} variant="primary" size="lg">
+              Start a brief
+            </ButtonLink>
+          ) : null
+        }
+      />
+    );
+  }
+
+  const shown = filterDeliverables(all, shelf, waitingOnMe, isDecidable);
+  const waiting = all.filter(isDecidable).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="sticky top-16 z-20 -mx-2 flex flex-wrap items-center gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
+        <div role="group" aria-label="Kind" className="flex flex-wrap gap-1.5">
+          {DELIVERABLE_SHELVES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={shelf === item.id}
+              onClick={() => setShelf(item.id)}
+              className={cx(
+                "h-8 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo",
+                shelf === item.id
+                  ? "border-line-strong bg-raised text-paper"
+                  : "border-transparent text-steel hover:bg-raised hover:text-paper",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-pressed={waitingOnMe}
+          onClick={() => setWaitingOnMe((value) => !value)}
+          className={cx(
+            "ml-auto inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo",
+            waitingOnMe
+              ? "border-enmo/60 bg-enmo-soft text-enmo"
+              : "border-line text-steel hover:text-paper",
+          )}
+        >
+          Waiting on you
+          <span className="tabular-nums text-xs">{waiting}</span>
+        </button>
+      </div>
+
+      <p className="text-xs font-medium text-steel">
+        {shown.length} {shown.length === 1 ? "deliverable" : "deliverables"}
+        {shown.length !== all.length ? ` of ${all.length}` : ""}
+      </p>
+
+      {shown.length === 0 ? (
+        <div className="flex flex-col items-center gap-4 py-16 text-center">
+          <p className="text-sm text-steel">
+            {waitingOnMe ? "Nothing is waiting on you." : "Nothing of this kind yet."}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setShelf("all");
+              setWaitingOnMe(false);
+            }}
+          >
+            Show everything
+          </Button>
+        </div>
+      ) : (
+        <ul aria-label="Deliverables" className={DELIVERABLES_GRID}>
+          {shown.map((post) => (
+            <li key={post.id} className="min-w-0">
+              <DeliverableCard post={post} showClient={client === null} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

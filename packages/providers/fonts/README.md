@@ -18,7 +18,10 @@ Poppins and Tajawal are ENMO's own brand fonts. Tajawal is the only one with Ara
 text with Arabic in it is set in Tajawal whatever the brand's fonts (`brandFontForText` in
 `@enmo/shared`); reels list it after the brand's face for the same reason. The web app also loads
 `Poppins-Medium.ttf` (500) and `Tajawal-Medium.ttf` (500) from here for its own text, and the
-talking-head reel sets its captions in `Tajawal-Black.ttf` (900).
+talking-head and designed reels set their captions in `Tajawal-Black.ttf` (900). The web app's
+Player registers that face from its own public folder (`apps/web/public/fonts/Tajawal-Black.ttf`,
+a byte-for-byte copy of the file here with its licence), because Remotion's `loadFont` needs a
+URL and Next serves no file from this directory.
 
 All of them are licensed under the SIL Open Font License 1.1; each licence file is the upstream
 project's `OFL.txt` (copyright line plus the full licence text). The fonts are unmodified.
