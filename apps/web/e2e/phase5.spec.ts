@@ -374,6 +374,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
       visual: { provider: "mock" },
       videoAssembly: "noop",
       tiktok: { audited: false },
+      transcription: { provider: "mock" },
     });
     await page.goto("/developer?tab=status");
     const system = page.getByRole("region", { name: "System" });
@@ -382,6 +383,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
       "Test agents",
       "Placeholder images",
       "Dry run",
+      "Sample transcripts",
       "First clip only",
       "TikTok private",
     ]) {

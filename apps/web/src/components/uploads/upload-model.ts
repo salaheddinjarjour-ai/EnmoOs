@@ -2,6 +2,7 @@ import {
   refuseUpload,
   uploadKindLabel,
   type TranscriptSegment,
+  type TranscriptSummaryDto,
   type UploadDto,
   type UploadKind,
 } from "@enmo/shared";
@@ -209,8 +210,39 @@ export function uploadStatus(upload: UploadDto): { label: string; tone: RowTone 
     case "FAILED":
       return { label: "Transcript failed", tone: "negative" };
     case "READY":
-      return { label: "Transcribed", tone: "positive" };
+      return isSampleTranscript(transcript)
+        ? { label: "Sample transcript", tone: "warning" }
+        : { label: "Transcribed", tone: "positive" };
   }
+}
+
+/*
+ * Without a transcription service (TRANSCRIPTION_PROVIDER=mock) the API's stand-in writes sample
+ * sentences without opening the file. Wherever such a transcript shows as ready, it says so, so
+ * nobody cuts posts from words that were never said.
+ */
+
+type TranscriptSource = { status: TranscriptSummaryDto["status"]; provider: string };
+
+/** A finished transcript written by the stand-in, not by a transcription service. */
+export function isSampleTranscript(transcript: TranscriptSource | null | undefined): boolean {
+  return transcript?.status === "READY" && transcript.provider === "mock";
+}
+
+/** The line a sample transcript carries; null for a real one and for one not written yet. */
+export function sampleTranscriptLine(
+  transcript: TranscriptSource | null | undefined,
+): string | null {
+  return isSampleTranscript(transcript)
+    ? "Sample text made without a transcription service, not what was said."
+    : null;
+}
+
+/** The line over clips found in a sample transcript: they are cut from invented words. */
+export function sampleClipsLine(transcript: TranscriptSource | null | undefined): string | null {
+  return isSampleTranscript(transcript)
+    ? "These clips were found in a sample transcript, so their words and times don't match the recording."
+    : null;
 }
 
 /** True while the transcript is still being made, so a screen keeps asking. */

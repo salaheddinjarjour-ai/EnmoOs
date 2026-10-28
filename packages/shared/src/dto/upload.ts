@@ -150,6 +150,8 @@ export const TranscriptSummaryDto = z.object({
   language: z.string().nullable(),
   snippet: z.string(),
   error: z.string().nullable(),
+  /** Who wrote it (TranscriptDto.provider): "mock" text is a sample, and the shelf says so. */
+  provider: z.string(),
 });
 export type TranscriptSummaryDto = z.infer<typeof TranscriptSummaryDto>;
 

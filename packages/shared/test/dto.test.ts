@@ -293,6 +293,7 @@ describe("response schemas are encodable", () => {
         publish: { mode: "dry-run" },
         tiktok: { configured: false, audited: false },
         storage: { driver: "local", footagePrivate: true },
+        transcription: { provider: "mock" },
         pipelineActions: [],
         integrations: {
           anthropic: false,

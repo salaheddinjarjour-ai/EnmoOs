@@ -36,7 +36,7 @@ import { activeClient } from "./results";
 
 const INCLUDE = {
   createdBy: { select: { id: true, name: true } },
-  transcript: { select: { status: true, language: true, text: true, error: true } },
+  transcript: { select: { status: true, language: true, text: true, error: true, provider: true } },
 } satisfies Prisma.UploadInclude;
 
 type UploadRow = Prisma.UploadGetPayload<{ include: typeof INCLUDE }>;
@@ -85,6 +85,7 @@ export function toUploadDto(row: UploadRow): UploadDto {
           language: row.transcript.language,
           snippet: snippetOf(row.transcript.text),
           error: row.transcript.error,
+          provider: row.transcript.provider,
         }
       : null,
   };

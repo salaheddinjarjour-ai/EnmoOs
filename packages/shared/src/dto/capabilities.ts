@@ -16,6 +16,14 @@ export const StorageDriver = z.enum(["local", "r2"]);
 export type StorageDriver = z.infer<typeof StorageDriver>;
 
 /**
+ * Who writes out footage and voice notes (TRANSCRIPTION_PROVIDER): mock never opens the file and
+ * returns sample text, so the web app labels its transcripts as samples; openai is an
+ * OpenAI-compatible /audio/transcriptions service.
+ */
+export const TranscriptionProviderName = z.enum(["mock", "openai"]);
+export type TranscriptionProviderName = z.infer<typeof TranscriptionProviderName>;
+
+/**
  * How a video variant's scene clips become one video (VIDEO_ASSEMBLER): ffmpeg (FFMPEG_PATH set)
  * concatenates them and burns the overlays in; remotion renders them as the animated EnmoReel
  * composition (@enmo/motion) in a headless Chromium; noop keeps the first clip and leaves the
@@ -46,6 +54,7 @@ export const CapabilitiesResponse = z.object({
      */
     footagePrivate: z.boolean(),
   }),
+  transcription: z.object({ provider: TranscriptionProviderName }),
   pipelineActions: z.array(PipelineAction),
   integrations: z.object({
     anthropic: z.boolean(),

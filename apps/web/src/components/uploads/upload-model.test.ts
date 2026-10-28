@@ -12,6 +12,8 @@ import {
   recorderMimeType,
   recordingFileName,
   refusalFor,
+  sampleClipsLine,
+  sampleTranscriptLine,
   taskLine,
   tasksReducer,
   tusMetadata,
@@ -184,7 +186,7 @@ describe("rows of the shelf", () => {
     expect(uploadStatus(row({ status: "FAILED" })).label).toBe("Failed");
     expect(uploadStatus(row()).label).toBe("Ready");
     const withTranscript = (status: "QUEUED" | "RUNNING" | "READY" | "FAILED") =>
-      row({ transcript: { status, language: "ar", snippet: "", error: null } });
+      row({ transcript: { status, language: "ar", snippet: "", error: null, provider: "openai" } });
     expect(uploadStatus(withTranscript("QUEUED")).label).toBe("Waiting to transcribe");
     expect(uploadStatus(withTranscript("RUNNING")).label).toBe("Transcribing");
     expect(uploadStatus(withTranscript("READY"))).toEqual({
@@ -194,16 +196,58 @@ describe("rows of the shelf", () => {
     expect(uploadStatus(withTranscript("FAILED")).tone).toBe("negative");
   });
 
+  it("calls the mock's transcript a sample, on the badge and in a line of its own", () => {
+    const transcript = {
+      status: "READY",
+      language: "en",
+      snippet: "Welcome to the shop, today we are showing the new collection.",
+      error: null,
+      provider: "mock",
+    } as const;
+    expect(uploadStatus(row({ transcript }))).toEqual({
+      label: "Sample transcript",
+      tone: "warning",
+    });
+    expect(sampleTranscriptLine(transcript)).toBe(
+      "Sample text made without a transcription service, not what was said.",
+    );
+    // A real service's transcript, and a sample that isn't written yet, need no such line.
+    expect(sampleTranscriptLine({ ...transcript, provider: "openai" })).toBeNull();
+    expect(sampleTranscriptLine({ ...transcript, status: "QUEUED" })).toBeNull();
+    expect(sampleTranscriptLine(null)).toBeNull();
+    // Clips found in it are cut from invented words, so they say so too.
+    expect(sampleClipsLine(transcript)).toBe(
+      "These clips were found in a sample transcript, so their words and times don't match the recording.",
+    );
+    expect(sampleClipsLine({ ...transcript, provider: "openai" })).toBeNull();
+  });
+
   it("keeps asking while an upload or its transcript is not done", () => {
     expect(isTranscribing(row({ status: "UPLOADING" }))).toBe(true);
     expect(
       isTranscribing(
-        row({ transcript: { status: "RUNNING", language: null, snippet: "", error: null } }),
+        row({
+          transcript: {
+            status: "RUNNING",
+            language: null,
+            snippet: "",
+            error: null,
+            provider: "mock",
+          },
+        }),
       ),
     ).toBe(true);
     expect(
       isTranscribing(
-        row({ transcript: { status: "READY", language: "ar", snippet: "", error: null } }),
+        row({
+          transcript: {
+            status: "READY",
+            language: "ar",
+            snippet: "",
+            error: null,
+            provider: "mock",
+          },
+        }),
       ),
     ).toBe(false);
     expect(isTranscribing(row())).toBe(false);

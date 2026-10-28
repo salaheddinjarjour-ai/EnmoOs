@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { sampleClipsLine } from "@/components/uploads/upload-model";
 import { useClips, useFindClips, useRenderClips } from "@/hooks/useClips";
 import { errorMessage, mediaUrl } from "@/lib/api";
 import { ClipCard } from "./ClipCard";
@@ -31,6 +32,7 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
   const searching = list?.pick?.state === "QUEUED" || list?.pick?.state === "RUNNING";
   const line = pickLine(list?.pick ?? null, items.length);
   const durationMs = upload.durationSec === null ? null : Math.round(upload.durationSec * 1000);
+  const sample = sampleClipsLine(upload.transcript);
   const body = { uploadId: upload.id, clientId: upload.clientId };
 
   return (
@@ -76,6 +78,7 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
         ) : null}
       </div>
 
+      {sample ? <p className="text-xs leading-snug text-amber-200">{sample}</p> : null}
       {list && !list.canRender && list.renderNote ? (
         <p className="text-xs text-steel">{list.renderNote}</p>
       ) : null}

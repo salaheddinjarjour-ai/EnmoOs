@@ -154,6 +154,23 @@ function job(uploadId: string, attemptsMade = 0): QueuedJob {
   return { name: "upload.transcribe", data: { uploadId }, attemptsMade, opts: { attempts: 3 } };
 }
 
+/** The smallest MP4 its length can be read from: ftyp, then moov holding a version 0 mvhd. */
+function mp4Lasting(duration: number, timescale: number): Buffer {
+  const box = (type: string, body: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(8 + body.length);
+    head.write(type, 4, "latin1");
+    return Buffer.concat([head, body]);
+  };
+  const mvhd = Buffer.alloc(100);
+  mvhd.writeUInt32BE(timescale, 12);
+  mvhd.writeUInt32BE(duration, 16);
+  return Buffer.concat([
+    box("ftyp", Buffer.from("isom0000", "latin1")),
+    box("moov", box("mvhd", mvhd)),
+  ]);
+}
+
 /* ── tus ── */
 
 describe("starting an upload", () => {
@@ -1008,11 +1025,13 @@ describe("finishing an upload", () => {
         status: "READY",
         language: "ar",
         snippet: expect.stringContaining("") as string,
+        // The list says who wrote it, so the shelf can call the mock's text a sample.
+        provider: "mock",
       },
     });
-    expect(
-      (await testDb().upload.findUniqueOrThrow({ where: { id } })).durationSec,
-    ).toBeGreaterThan(5);
+    // The mock never opens the file, so it can't say how long the recording runs (and "hello
+    // voice" is no container a length could be read from): no length rather than an invented one.
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id } })).durationSec).toBeNull();
   });
 
   it("transcribes footage too, and leaves brand files alone", async () => {
@@ -1045,6 +1064,89 @@ describe("finishing an upload", () => {
       payload: {},
     });
     expect(again.statusCode).toBe(422);
+  });
+
+  it("takes the recording's length from the file, and corrects one an earlier run guessed", async () => {
+    const client = await createClient();
+    // 27.6 s, a clip the live shelf showed as 0:21: the mock transcript's own length was stored.
+    const content = mp4Lasting(27_600, 1000);
+    const id = await uploadAll(
+      {
+        clientId: client.id,
+        kind: "FOOTAGE",
+        type: "video/mp4",
+        fileName: "shop.mp4",
+        length: content.length,
+      },
+      content,
+    );
+    await untilStored(id);
+
+    await uploadTranscribeProcessor(job(id), t.deps);
+    const listed = await get<UploadListResponse>(`/v1/uploads?clientId=${client.id}`);
+    expect(listed.body.items[0]).toMatchObject({
+      id,
+      durationSec: 27.6,
+      transcript: { status: "READY", provider: "mock" },
+    });
+
+    // What an earlier version left behind; transcribing again puts the file's length back.
+    await testDb().upload.update({ where: { id }, data: { durationSec: 21.6 } });
+    await uploadTranscribeProcessor(job(id), t.deps);
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id } })).durationSec).toBe(27.6);
+  });
+
+  it("keeps the file's length when the transcript fails", async () => {
+    const client = await createClient();
+    const content = mp4Lasting(31_300, 1000);
+    const id = await uploadAll(
+      {
+        clientId: client.id,
+        kind: "FOOTAGE",
+        type: "video/mp4",
+        fileName: "b.mp4",
+        length: content.length,
+      },
+      content,
+    );
+    await untilStored(id);
+    const failing: TranscriptionProvider = {
+      name: "openai",
+      transcribe: () =>
+        Promise.reject(
+          new TranscriptionError("Transcribing video needs ffmpeg to take out its sound", {
+            retryable: false,
+          }),
+        ),
+    };
+    await expect(
+      uploadTranscribeProcessor(job(id), { ...t.deps, transcription: failing }),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id } })).durationSec).toBe(31.3);
+  });
+
+  it("drops a length the mock made up when the file can't say, and takes a service's instead", async () => {
+    const client = await createClient();
+    const id = await uploadAll({ clientId: client.id, length: 11 }, Buffer.from("hello voice"));
+    await untilStored(id);
+    // What an earlier version left: the mock's transcript, and its sample sentences' length.
+    await uploadTranscribeProcessor(job(id), t.deps);
+    await testDb().upload.update({ where: { id }, data: { durationSec: 21.6 } });
+    const lengthOf = async () =>
+      (await testDb().upload.findUniqueOrThrow({ where: { id } })).durationSec;
+
+    await uploadTranscribeProcessor(job(id), t.deps);
+    expect(await lengthOf()).toBeNull();
+
+    const service = (durationSec: number | null): TranscriptionProvider => ({
+      name: "openai",
+      transcribe: () => Promise.resolve({ language: "ar", text: "", segments: [], durationSec }),
+    });
+    await uploadTranscribeProcessor(job(id), { ...t.deps, transcription: service(12.4) });
+    expect(await lengthOf()).toBe(12.4);
+    // A service's length stays when a later run's says nothing.
+    await uploadTranscribeProcessor(job(id), { ...t.deps, transcription: service(null) });
+    expect(await lengthOf()).toBe(12.4);
   });
 });
 
