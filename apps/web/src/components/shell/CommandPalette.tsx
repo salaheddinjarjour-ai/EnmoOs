@@ -30,13 +30,18 @@ export function CommandPalette() {
     if (event.defaultPrevented || event.repeat || event.isComposing) return;
     // Our own dialogs are <dialog open>, so this also stops a second one opening over the first.
     if (document.querySelector("dialog[open]")) return;
-    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+    // event.code as well as event.key: with an Arabic layout the K key reports "ن".
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      (event.key.toLowerCase() === "k" || event.code === "KeyK")
+    ) {
       event.preventDefault();
       setOpen(true);
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === "?" && !isTypingTarget(event.target)) {
+    if ((event.key === "?" || event.key === "؟") && !isTypingTarget(event.target)) {
       event.preventDefault();
       setHelpOpen(true);
     }
@@ -108,6 +113,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     [clients.data, capabilities, pathname, clientId],
   );
   const results = useMemo(() => paletteResults(query, entries), [query, entries]);
+  // The clients can refetch and shrink under an arrowed-down highlight: keep it on a row.
+  const active = Math.min(highlight, Math.max(0, results.length - 1));
 
   // The box takes the caret as it opens; the native dialog would otherwise focus the close button.
   useEffect(() => {
@@ -126,10 +133,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         ref={inputRef}
         type="text"
         role="combobox"
-        aria-expanded
+        aria-expanded={results.length > 0}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={results[highlight] ? `palette-${results[highlight].id}` : undefined}
+        aria-activedescendant={results[active] ? `palette-${results[active].id}` : undefined}
         placeholder="Search clients and screens"
         value={query}
         onChange={(event) => {
@@ -146,7 +153,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           }
           if (event.key === "Enter") {
             event.preventDefault();
-            choose(results[highlight]);
+            choose(results[active]);
           }
         }}
         className="w-full rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-sm text-paper placeholder:text-steel focus:border-enmo focus:outline-none"
@@ -162,7 +169,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
               key={entry.id}
               id={`palette-${entry.id}`}
               role="option"
-              aria-selected={index === highlight}
+              aria-selected={index === active}
             >
               <button
                 type="button"
@@ -170,7 +177,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                 onMouseEnter={() => setHighlight(index)}
                 onClick={() => choose(entry)}
                 className={`flex w-full items-center justify-between gap-4 rounded-lg px-3 py-2 text-left transition-colors ${
-                  index === highlight ? "bg-raised text-paper" : "text-paper/80 hover:bg-raised"
+                  index === active ? "bg-raised text-paper" : "text-paper/80 hover:bg-raised"
                 }`}
               >
                 <span className="min-w-0 truncate text-sm font-medium" dir="auto">

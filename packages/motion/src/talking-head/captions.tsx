@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { LineIcon, ramp } from "./fx";
 import type { TalkingHeadEmphasis, TalkingHeadProps } from "./props";
+import { withKashida } from "./typing";
 
 /*
  * Captions in the brand's heaviest Arabic weight, a few words (one idea) at a time.
@@ -14,13 +15,7 @@ import type { TalkingHeadEmphasis, TalkingHeadProps } from "./props";
  */
 
 export const AR_BLACK = '"ENMO Tajawal Black", "ENMO Tajawal", Tajawal, sans-serif';
-const TATWEEL = String.fromCharCode(0x0640);
 const SIZE = 80;
-
-function stretched(text: string, split: number, count: number): string {
-  if (count <= 0 || split <= 0 || split >= text.length) return text;
-  return text.slice(0, split) + TATWEEL.repeat(count) + text.slice(split);
-}
 
 export function Captions({
   words,
@@ -129,7 +124,7 @@ function Word({
   const stretch = kind === "stretch" || kind === "icon" ? ramp(frame, from + 1, 9) : 0;
   const shown =
     kind === "stretch" || kind === "icon"
-      ? stretched(text, emphasis!.split, Math.round(stretch * (kind === "icon" ? 6 : 4)))
+      ? withKashida(text, emphasis!.split, Math.round(stretch * (kind === "icon" ? 6 : 4)))
       : text;
   const lit =
     mode === "phrase" ? keyed : mode === "reveal" ? spoken && keyed : now || (spoken && keyed);

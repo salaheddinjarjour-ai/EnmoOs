@@ -20,6 +20,17 @@ describe("kinetic caption typing", () => {
     expect(withKashida("وقت", 0, 3)).toBe("وقت");
   });
 
+  it("moves a split that lands on a mark past it, so the kashida never sits under a shadda", () => {
+    const tatweel = String.fromCharCode(0x0640);
+    // In بيكبّر the shadda is at index 4, on the second ب: a split of 4 falls between them.
+    expect(withKashida("بيكبّر", 4, 2)).toBe(`بيكبّ${tatweel.repeat(2)}ر`);
+  });
+
+  it("keeps the Quranic annotation marks and the extended marks on their letter", () => {
+    expect(units("\u0628\u0610\u064A")).toEqual(["\u0628\u0610", "\u064A"]);
+    expect(units("\u0628\u08D3\u064A")).toEqual(["\u0628\u08D3", "\u064A"]);
+  });
+
   it("accepts a two-line card with a stroke", () => {
     const card = TalkingHeadCard.parse({
       from: 2,

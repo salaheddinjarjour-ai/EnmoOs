@@ -27,15 +27,15 @@ export function renderSkills(skills: readonly AgentSkill[]): string {
 }
 
 /**
- * A short fingerprint of the skill bodies one action carries, appended to its prompt version
- * (e.g. "copywriter.write.v9.s1f4c2a7"). Editing a skill changes every affected prompt version,
- * and so every AgentRun record, without anyone having to remember to bump them by hand.
+ * A short fingerprint of the rendered expertise block one action carries (the preamble, every
+ * title and body), appended to its prompt version (e.g. "copywriter.write.v9.s1f4c2a7"). Any
+ * change to the block changes every affected prompt version, and so every AgentRun record,
+ * without anyone having to remember to bump them by hand.
  */
 export function skillsFingerprint(agent: AgentName, action: string): string {
-  const skills = skillsFor(agent, action);
-  if (skills.length === 0) return "";
-  const text = skills.map((skill) => `${skill.id}@${skill.version}\n${skill.body}`).join("\n");
-  return `.s${hash32(text)}`;
+  const block = renderSkillsBlock(agent, action);
+  if (block === "") return "";
+  return `.s${hash32(block)}`;
 }
 
 /** djb2, hex, 8 characters. Not a security hash: it only has to change when the text changes. */

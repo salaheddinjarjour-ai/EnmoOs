@@ -1,9 +1,14 @@
 // The Visual Director's cutaway stills for the ENMO intro, rendered through EnmoOS's HiggsfieldProvider.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { defaultVisualStyle } from "@enmo/shared";
 import { HiggsfieldProvider } from "../src";
 
-const env = await readFile(process.env.HOME + "/EnmoOs-reel/apps/api/.env", "utf8");
+// Credentials come from the API's env file, as in scripts/talking-head/hf.py: ENMO_API_ENV, or this
+// repository's own apps/api/.env.
+const envPath =
+  process.env.ENMO_API_ENV ?? fileURLToPath(new URL("../../../apps/api/.env", import.meta.url));
+const env = await readFile(envPath, "utf8");
 const get = (k: string) => env.match(new RegExp(`^${k}=(.*)$`, "m"))?.[1]?.trim() ?? "";
 const [keyId, ...rest] = get("HIGGSFIELD_CREDENTIALS").split(":");
 const provider = new HiggsfieldProvider({
@@ -36,7 +41,9 @@ const SHOTS: Record<string, string> = {
   likes:
     "A floating 3D smartphone seen at a slight angle, glossy pink hearts and white eye shapes bursting out of its screen into the air, dark purple studio background, soft light, product render",
 };
-await mkdir(process.argv[2]!, { recursive: true });
+const outDir = process.argv[2];
+if (!outDir) throw new Error("usage: tsx scripts/gen-visuals.ts <output directory>");
+await mkdir(outDir, { recursive: true });
 const jobs = await Promise.all(
   Object.entries(SHOTS).map(async ([name, prompt], i) => {
     const { jobId } = await provider.submit({
@@ -58,7 +65,7 @@ for (const job of jobs) {
     const s = await provider.status(job.jobId);
     if (s.state === "succeeded" && s.outputs?.[0]) {
       const r = await fetch(s.outputs[0].url);
-      await writeFile(`${process.argv[2]}/${job.name}.png`, Buffer.from(await r.arrayBuffer()));
+      await writeFile(`${outDir}/${job.name}.png`, Buffer.from(await r.arrayBuffer()));
       console.log(`${job.name}: ok`);
       break;
     }

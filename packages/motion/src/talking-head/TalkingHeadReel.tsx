@@ -29,12 +29,20 @@ import type { TalkingHeadBroll, TalkingHeadProps } from "./props";
  * (voice, music, effects) is one pre-mixed file.
  */
 
-void loadFont({
-  family: "ENMO Tajawal Black",
-  url: staticFile("Tajawal-Black.ttf"),
-  weight: "900",
-  format: "truetype",
-});
+/*
+ * The captions' heaviest weight loads on this composition's first render, not when the bundle
+ * loads: Root.tsx imports this module, so a module-level loadFont would also run inside every
+ * EnmoReel render, and a missing file would cancel renders that never draw the face.
+ */
+let captionFont: Promise<void> | null = null;
+function ensureCaptionFont(): void {
+  captionFont ??= loadFont({
+    family: "ENMO Tajawal Black",
+    url: staticFile("Tajawal-Black.ttf"),
+    weight: "900",
+    format: "truetype",
+  });
+}
 
 /** The speaker's zoom and drift at this frame, from the camera moves (and the cut's framing). */
 function camera(frame: number, props: TalkingHeadProps): { zoom: number; x: number } {
@@ -63,6 +71,7 @@ function shakeAt(frame: number, shakes: number[]): { x: number; y: number } {
 }
 
 export function TalkingHeadReel(props: TalkingHeadProps) {
+  ensureCaptionFont();
   const frame = useCurrentFrame();
   const cam = camera(frame, props);
   const shake = shakeAt(frame, props.shakes);

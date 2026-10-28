@@ -71,7 +71,56 @@ describe("registry", () => {
       Object.values(AGENT_DEFINITIONS).filter((def) => def.outputFor && def !== managerIntake),
     ).toEqual([]);
   });
+
+  it("counts a shared definition once per use, as the API counts parameters", () => {
+    // zod emits a schema instance used twice as one $defs entry and two $refs; the API's limit
+    // is on parameters, so each use counts.
+    const schema = {
+      type: "object",
+      properties: {
+        a: { $ref: "#/$defs/NullableDate" },
+        b: { $ref: "#/$defs/NullableDate" },
+        c: { type: ["string", "null"] },
+      },
+      $defs: { NullableDate: { type: ["string", "null"] } },
+    };
+    expect(unionParameterCount(schema)).toBe(3);
+  });
+
+  it("sends no optional property: the API caps those too, and the output rules make every field required", () => {
+    const formats = Object.values(AGENT_DEFINITIONS).flatMap((def) =>
+      def === managerIntake
+        ? [
+            managerIntake.outputFor!(intakeInput({ allowClarify: true })),
+            managerIntake.outputFor!(intakeInput({ allowClarify: false })),
+          ]
+        : [def.output],
+    );
+    for (const schema of formats) {
+      expect(optionalProperties(outputFormatFor(schema).schema)).toEqual([]);
+    }
+  });
 });
+
+/** Every property of every object in the schema that its `required` list leaves out. */
+function optionalProperties(node: unknown, path = "$"): string[] {
+  if (Array.isArray(node)) {
+    return node.flatMap((item, index) => optionalProperties(item, `${path}[${index}]`));
+  }
+  if (!node || typeof node !== "object") return [];
+  const record = node as Record<string, unknown>;
+  const found: string[] = [];
+  if (record.properties && typeof record.properties === "object") {
+    const required = new Set(Array.isArray(record.required) ? record.required : []);
+    for (const key of Object.keys(record.properties)) {
+      if (!required.has(key)) found.push(`${path}.${key}`);
+    }
+  }
+  for (const [key, child] of Object.entries(record)) {
+    found.push(...optionalProperties(child, `${path}.${key}`));
+  }
+  return found;
+}
 
 describe("prompts", () => {
   it("keep system prompts frozen: no client data, and the rules each agent needs", () => {
