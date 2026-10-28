@@ -569,8 +569,11 @@ describe("import-client", () => {
   });
 
   it("keeps files inside the base folder and the logo an image", async () => {
+    // By ref, not by position: the reel is only in the manifest where ffmpeg is (not on CI).
+    const postByRef = (manifest: ReturnType<typeof rawManifest>, ref: string) =>
+      manifest.campaigns[0]!.posts.find((post) => post.ref === ref)!;
     const escaping = rawManifest();
-    escaping.campaigns[0]!.posts[1]!.media = [
+    postByRef(escaping, "carousel").media = [
       { file: "../enmo-escape.png" },
       { file: slide(2) },
       { file: slide(3) },
@@ -579,7 +582,7 @@ describe("import-client", () => {
       importClient(ctx, parseManifest(JSON.stringify(escaping)), opts({ existing: false })),
     ).rejects.toThrow(/outside/);
     const linked = rawManifest();
-    linked.campaigns[0]!.posts[2]!.media = [{ file: "files/link.png" }];
+    postByRef(linked, "static").media = [{ file: "files/link.png" }];
     await expect(
       importClient(ctx, parseManifest(JSON.stringify(linked)), opts({ existing: false })),
     ).rejects.toThrow(/outside/);

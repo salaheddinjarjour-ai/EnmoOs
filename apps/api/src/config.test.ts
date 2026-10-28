@@ -590,6 +590,37 @@ describe("loadConfig", () => {
     ).toBe("live");
   });
 
+  it("consumes every queue unless WORKER_QUEUES narrows it, in queue order, de-duplicated", () => {
+    expect(loadConfig({ NODE_ENV: "test" }).WORKER_QUEUES).toEqual(["agents", "media", "ops"]);
+    expect(loadConfig({ NODE_ENV: "test", WORKER_QUEUES: "" }).WORKER_QUEUES).toEqual([
+      "agents",
+      "media",
+      "ops",
+    ]);
+    expect(loadConfig({ NODE_ENV: "test", WORKER_QUEUES: "media" }).WORKER_QUEUES).toEqual([
+      "media",
+    ]);
+    expect(
+      loadConfig({ NODE_ENV: "test", WORKER_QUEUES: " ops, agents ,ops" }).WORKER_QUEUES,
+    ).toEqual(["agents", "ops"]);
+    expect(() => loadConfig({ NODE_ENV: "test", WORKER_QUEUES: "video" })).toThrow(/WORKER_QUEUES/);
+  });
+
+  it("keeps serving /files from the disk after a move to R2 only when asked, and only on R2", () => {
+    expect(loadConfig({ NODE_ENV: "test" }).SERVE_LOCAL_FILES).toBe(false);
+    expect(
+      loadConfig({
+        NODE_ENV: "test",
+        STORAGE_DRIVER: "r2",
+        ...R2_CREDENTIALS,
+        SERVE_LOCAL_FILES: "true",
+      }).SERVE_LOCAL_FILES,
+    ).toBe(true);
+    expect(() => loadConfig({ NODE_ENV: "test", SERVE_LOCAL_FILES: "true" })).toThrow(
+      /SERVE_LOCAL_FILES only applies to STORAGE_DRIVER=r2/,
+    );
+  });
+
   it("refuses local storage in production unless the disk is declared durable", () => {
     const production = { NODE_ENV: "production", TOKEN_ENC_KEY: KEY_HEX } as const;
     expect(() => loadConfig(production)).toThrow(/STORAGE_DRIVER=local in production/);

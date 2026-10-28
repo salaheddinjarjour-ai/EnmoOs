@@ -1,0 +1,22 @@
+# The ENMO OS render worker on any Docker host (docs/RENDER_WORKER.md): a Hostinger KVM VPS, a
+# Render Docker service, or a machine of your own.
+#
+#   cp deploy/worker/worker.env.example deploy/worker/worker.env   # then fill it in
+#   docker compose -f deploy/worker/compose.yaml up -d --build
+#   docker compose -f deploy/worker/compose.yaml logs -f
+#
+# worker.env is git-ignored: it holds the same secrets as api.enmo.marketing.
+name: enmo-worker
+
+services:
+  worker:
+    build:
+      context: ../..
+      dockerfile: deploy/worker/Dockerfile
+    env_file: worker.env
+    restart: unless-stopped
+    init: true
+    # Chrome renders into shared memory; the default 64 MB makes it crash on a 1080x1920 frame.
+    shm_size: 1g
+    # One Remotion render (REMOTION_CONCURRENCY=1) takes about 1-2 GB on top of the worker.
+    mem_limit: 3g

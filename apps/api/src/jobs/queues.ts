@@ -2,7 +2,7 @@ import { Id, IsoDate, VerbatimText } from "@enmo/shared";
 import { Queue, UnrecoverableError, type DefaultJobOptions, type JobsOptions } from "bullmq";
 import type { Redis } from "ioredis";
 import { z } from "zod";
-import type { Config } from "../config";
+import { QUEUE_NAMES, type Config, type QueueName } from "../config";
 import { AppError } from "../lib/errors";
 import type { Logger } from "../lib/logger";
 import { closeRedis, createProducerConnection } from "./connection";
@@ -17,8 +17,9 @@ import { closeRedis, createProducerConnection } from "./connection";
  *   ops     publishing, metrics, ticks                           concurrency 2
  */
 
-export const QUEUE_NAMES = ["agents", "media", "ops"] as const;
-export type QueueName = (typeof QUEUE_NAMES)[number];
+// Defined in config.ts, which WORKER_QUEUES validates against; every consumer imports them here.
+export { QUEUE_NAMES };
+export type { QueueName };
 
 export const OPS_CONCURRENCY = 2;
 

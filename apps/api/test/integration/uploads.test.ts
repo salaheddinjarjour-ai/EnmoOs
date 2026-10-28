@@ -135,8 +135,8 @@ async function uploadAll(options: StartOptions, content: Buffer, chunk = content
 }
 
 /** Finishing (moving the file into Storage, queueing the transcript) happens after the last PATCH. */
-async function untilStored(id: string) {
-  for (let i = 0; i < 200; i++) {
+async function untilStored(id: string, patience = 200) {
+  for (let i = 0; i < patience; i++) {
     const row = await testDb().upload.findUniqueOrThrow({ where: { id } });
     if (row.status !== "UPLOADING") return row;
     await new Promise((resolve) => setTimeout(resolve, 25));
@@ -884,7 +884,11 @@ describe("streaming", () => {
     v8.setFlagsFromString("--expose-gc");
     const collect = vm.runInNewContext("gc") as () => void;
     const client = await createClient();
-    const total = 200 * MB;
+    // A GitHub runner streams 200 MB with a collection every 50 ms in well over two minutes; 32 MB
+    // with a collection every 200 ms proves the same thing there (held in memory, the peak would be
+    // the whole file).
+    const ci = Boolean(process.env.CI);
+    const total = (ci ? 32 : 200) * MB;
     const chunk = Buffer.alloc(MB, 7);
 
     await t.app.listen({ port: 0, host: "127.0.0.1" });
@@ -938,10 +942,13 @@ describe("streaming", () => {
       collect();
       const base = process.memoryUsage().arrayBuffers;
       let peak = 0;
-      const timer = setInterval(() => {
-        collect();
-        peak = Math.max(peak, process.memoryUsage().arrayBuffers - base);
-      }, 50);
+      const timer = setInterval(
+        () => {
+          collect();
+          peak = Math.max(peak, process.memoryUsage().arrayBuffers - base);
+        },
+        ci ? 200 : 50,
+      );
       const sent = await call(
         "PATCH",
         `/v1/uploads/tus/${id}`,
@@ -955,17 +962,18 @@ describe("streaming", () => {
         },
       );
       expect(sent.status).toBe(204);
-      const row = await untilStored(id);
+      // The stream is what is measured; finishing (the move into Storage) gets a slow runner's time.
       clearInterval(timer);
+      const row = await untilStored(id, ci ? 2400 : 200);
 
       expect(row.status).toBe("READY");
       expect((await stat(path.join(t.storageDir, ".private", row.storageKey!))).size).toBe(total);
-      // Held in memory it would be 200 MB; streamed, a few chunks.
-      expect(peak).toBeLessThan(60 * MB);
+      // Held in memory it would be the whole file; streamed, a few chunks.
+      expect(peak).toBeLessThan(Math.min(60 * MB, total / 2));
     } finally {
       await new Promise<void>((resolve) => t.app.server.close(() => resolve()));
     }
-  }, 120_000);
+  }, 240_000);
 });
 
 /* ── the REST routes ── */

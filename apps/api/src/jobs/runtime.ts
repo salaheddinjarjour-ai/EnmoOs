@@ -10,7 +10,8 @@ import { registerSchedulers } from "./schedulers";
 
 /*
  * Starts the queue consumers, either in the worker process or inside the API
- * (EMBEDDED_WORKER=true): one BullMQ Worker per queue that has processors in registry.ts, sharing
+ * (EMBEDDED_WORKER=true): one BullMQ Worker per queue that has processors in registry.ts and is
+ * named in WORKER_QUEUES (every queue by default; a render worker takes `media` alone), sharing
  * one worker connection (BullMQ duplicates it for each worker's blocking fetch), on the prefix of
  * deps.queues so producers and consumers always agree. Once the workers are up, the tick
  * schedulers are registered (schedulers.ts; skipped when SCHEDULERS_ENABLED=false, as in tests,
@@ -28,13 +29,24 @@ export interface StartWorkersOptions {
   schedulers?: boolean;
 }
 
+/**
+ * The queues this process consumes: those with a processor (registry.ts), narrowed to the ones
+ * WORKER_QUEUES names, in queue order. A queue consumed nowhere keeps its jobs waiting.
+ */
+export function queuesToConsume(
+  registry: ProcessorRegistry,
+  workerQueues: readonly QueueName[],
+): QueueName[] {
+  return activeQueues(registry).filter((queue) => workerQueues.includes(queue));
+}
+
 export async function startWorkers(
   deps: Deps,
   options: StartWorkersOptions = {},
 ): Promise<WorkerRuntime> {
   const registry = options.registry ?? processors;
-  const queues = activeQueues(registry);
-  if (queues.length === 0) return idleRuntime(deps.logger);
+  const queues = queuesToConsume(registry, deps.config.WORKER_QUEUES);
+  if (queues.length === 0) return idleRuntime(deps.logger, deps.config.WORKER_QUEUES);
 
   const connection = createWorkerConnection(deps.config.REDIS_URL, deps.logger);
   const workers = queues.map((queue) => createWorker(deps, registry, queue, connection));
@@ -117,8 +129,11 @@ async function closeWorkers(workers: Worker[], connection: Redis, logger: Logger
   await closeRedis(connection);
 }
 
-function idleRuntime(logger: Logger): Promise<WorkerRuntime> {
-  logger.info("worker idle: no queue has processors");
+function idleRuntime(logger: Logger, workerQueues: readonly QueueName[]): Promise<WorkerRuntime> {
+  logger.info(
+    { workerQueues },
+    "worker idle: no queue to consume (WORKER_QUEUES names none with processors)",
+  );
   // Nothing else holds the event loop open; a standalone worker process must not exit.
   const keepAlive = setInterval(() => undefined, 2 ** 30);
   return Promise.resolve({
