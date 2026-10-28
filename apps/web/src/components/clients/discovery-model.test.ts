@@ -10,6 +10,7 @@ import {
   discoveryNotes,
   filledFields,
   importNote,
+  paletteColorNote,
   paletteIsGuessed,
   startingPalette,
 } from "./discovery-model";
@@ -82,6 +83,20 @@ describe("the New client dialog's import note", () => {
     expect(Object.keys(palette)).toEqual(["primary", "background", "text"]);
     expect(palette.text).toBe("#FFFFFF");
     expect(startingPalette({})).toEqual({});
+  });
+
+  it("says 'to read on the background' only of the text colour it picked, not of the client's codes", () => {
+    expect(paletteColorNote("text", { hex: "#111111", name: null, guessed: true })).toBe(
+      "to read on the background (a guess)",
+    );
+    expect(paletteColorNote("primary", { hex: "#0A3E9E", name: null, guessed: false })).toBe("");
+    expect(paletteColorNote("text", { hex: "#FFFFFF", name: null, guessed: false })).toBe("");
+    expect(paletteColorNote("primary", { hex: "#2E7D32", name: "Green", guessed: true })).toBe(
+      "Green (a guess)",
+    );
+    expect(paletteColorNote("accent", { hex: "#FF5A00", name: "Orange", guessed: false })).toBe(
+      "Orange",
+    );
   });
 });
 

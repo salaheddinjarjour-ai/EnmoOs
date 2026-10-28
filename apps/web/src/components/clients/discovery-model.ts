@@ -2,6 +2,7 @@ import {
   profileFromDiscovery,
   type ClientDiscovery,
   type ClientDto,
+  type DiscoveryPaletteColor,
   type DiscoveryPaletteSlot,
   type DiscoveryProfile,
 } from "@enmo/shared";
@@ -39,6 +40,16 @@ export function importNote(discovery: ClientDiscovery, profile: DiscoveryProfile
   return `${discovery.answers.length} answers from ${discovery.source}. Filled in: ${
     filledFields(profile).join(", ") || "nothing recognised"
   }.${others} All answers are kept with the client for the agents.`;
+}
+
+/**
+ * The words after a suggested colour in the New client dialog: its name as the questionnaire gave
+ * it, and whether it is a guess. Only the text colour picked to read on the background has neither.
+ */
+export function paletteColorNote(slot: DiscoveryPaletteSlot, color: DiscoveryPaletteColor): string {
+  const picked = slot === "text" && color.guessed && color.name === null;
+  const name = picked ? "to read on the background" : (color.name ?? "");
+  return color.guessed ? `${name} (a guess)`.trim() : name;
 }
 
 /** Whether any colour of the suggested palette is a guess from a name, not a code the client gave. */

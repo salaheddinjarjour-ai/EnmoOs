@@ -23,7 +23,7 @@ import { useClients, useCreateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
 import { nameClash } from "./client-name";
 import { DiscoveryFileButton } from "./Discovery";
-import { importNote, paletteIsGuessed, startingPalette } from "./discovery-model";
+import { importNote, paletteColorNote, paletteIsGuessed, startingPalette } from "./discovery-model";
 import { PlatformPicker } from "./platforms";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 
@@ -204,6 +204,7 @@ function CreateClientForm({
               {PALETTE_SLOTS.map((slot) => {
                 const color = profile.palette?.[slot];
                 if (!color) return null;
+                const note = paletteColorNote(slot, color);
                 return (
                   <li
                     key={slot}
@@ -216,10 +217,7 @@ function CreateClientForm({
                     />
                     <span className="text-paper/90">{PALETTE_LABEL[slot]}</span>
                     <span className="font-mono">{color.hex}</span>
-                    <span>
-                      {color.name ?? "to read on the background"}
-                      {color.guessed ? " (a guess)" : ""}
-                    </span>
+                    {note ? <span>{note}</span> : null}
                   </li>
                 );
               })}

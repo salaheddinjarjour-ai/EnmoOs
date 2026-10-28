@@ -143,7 +143,10 @@ export type DiscoveryPaletteSlot = "primary" | "secondary" | "accent" | "backgro
 export interface DiscoveryPaletteColor {
   /** #RRGGBB. */
   hex: string;
-  /** The colour as the questionnaire named it; null for a text colour picked to read on the background. */
+  /**
+   * The colour as the questionnaire named it; null for a code given without a name, or for a text
+   * colour picked to read on the background.
+   */
   name: string | null;
   /** Guessed from the name, not a code the client gave. */
   guessed: boolean;
@@ -168,10 +171,16 @@ export interface DiscoveryProfile {
   palette?: DiscoveryPalette;
 }
 
-/** The first answered question matching `pattern`. */
-function answerTo(answers: readonly DiscoveryAnswer[], pattern: RegExp): string | undefined {
-  const found = answers.find((item) => pattern.test(item.question) && !isBlankAnswer(item.answer));
-  return found?.answer.replace(/\s+/g, " ").trim();
+/** The first answered question matching `pattern`, leaving out the answers in `skip`. */
+function answerTo(
+  answers: readonly DiscoveryAnswer[],
+  pattern: RegExp,
+  skip: ReadonlySet<string> = new Set(),
+): string | undefined {
+  return answers
+    .filter((item) => pattern.test(item.question) && !isBlankAnswer(item.answer))
+    .map((item) => item.answer.replace(/\s+/g, " ").trim())
+    .find((answer) => !skip.has(answer));
 }
 
 /** "A modern, premium and bold direction." → ["modern", "premium", "bold"]. */
@@ -206,7 +215,8 @@ const PLATFORM_NAMES: ReadonlyArray<[RegExp, Platform]> = [
 /** Platforms a questionnaire asks for that EnmoOS doesn't post to: named for the team, not dropped. */
 const OTHER_PLATFORM_NAMES: ReadonlyArray<[RegExp, string]> = [
   [/linked\s*in/i, "LinkedIn"],
-  [/\bx\b|twitter/i, "X"],
+  // "X" only as an item of the list: not the "x" of "3 x posts" or "1080 x 1080".
+  [/(?:^|[,;/&]|\band\b)\s*x\s*(?:$|[,;/&().]|\band\b)|twitter|x\.com/i, "X"],
   [/youtube/i, "YouTube"],
   [/behance/i, "Behance"],
   [/snap\s*chat/i, "Snapchat"],
@@ -288,6 +298,7 @@ const COLOR_SHADES: Readonly<Record<string, [target: number, amount: number]>> =
 };
 
 const CODE = /#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z])/i;
+const CODES = new RegExp(CODE.source, "gi");
 
 function channels(hex: string): [number, number, number] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
@@ -326,6 +337,17 @@ function isDark(hex: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b < 128;
 }
 
+/** "Blue (#0A3E9E)" → the code, if any, and the words around it as its name. */
+function readColor(part: string): { code: string | null; name: string } {
+  const code = CODE.exec(part)?.[1] ?? null;
+  const name = part
+    .replace(CODE, "")
+    .replace(/[()[\]:/=]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s–—-]+|[\s–—-]+$/g, "");
+  return { code, name };
+}
+
 /**
  * A starting palette from the brand colours answer, in the order it names them: colours for
  * primary, secondary and accent, the first neutral for the background and the second for text (or
@@ -334,19 +356,26 @@ function isDark(hex: string): boolean {
  */
 export function paletteFromAnswer(answer: string): DiscoveryPalette | null {
   const colors: DiscoveryPaletteColor[] = [];
-  for (const part of answer.split(/[,;\n/&]|\band\b/i)) {
-    const code = CODE.exec(part)?.[1];
-    const name = part
-      .replace(CODE, "")
-      .replace(/[()[\]:]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+  const add = ({ code, name }: { code: string | null; name: string }) => {
     if (code) {
       const hex = code.length === 3 ? [...code].map((c) => c + c).join("") : code;
       colors.push({ hex: `#${hex}`.toUpperCase(), name: name || null, guessed: false });
     } else if (name && name.length <= 40) {
       const hex = guessColor(name);
       if (hex) colors.push({ hex, name, guessed: true });
+    }
+  };
+  for (const item of answer.split(/[,;\n&]|\band\b/i)) {
+    // A slash joins a name and its code ("Blue / #0A3E9E") or lists colours ("Navy / Gold"): an
+    // item with one code is one colour; otherwise each name takes the code right after it.
+    const parts = (item.match(CODES)?.length ?? 0) === 1 ? [item] : item.split("/");
+    for (let i = 0; i < parts.length; i += 1) {
+      const color = readColor(parts[i]!);
+      const next = i + 1 < parts.length ? readColor(parts[i + 1]!) : null;
+      if (!color.code && next?.code && !next.name) {
+        add({ code: next.code, name: color.name });
+        i += 1;
+      } else add(color);
     }
   }
   if (colors.length === 0) return null;
@@ -380,9 +409,14 @@ export function profileFromDiscovery(answers: readonly DiscoveryAnswer[]): Disco
   const name = answerTo(answers, /official brand name|brand name/i);
   if (name) profile.name = name.slice(0, 120);
 
+  // One question can match two lines ("the brand personality and tone of voice"): its answer goes
+  // into the voice once.
+  const said = new Set<string>();
   const voice = VOICE_LINES.flatMap(([label, pattern]) => {
-    const answer = answerTo(answers, pattern);
-    return answer ? [`${label}: ${answer}`] : [];
+    const answer = answerTo(answers, pattern, said);
+    if (!answer) return [];
+    said.add(answer);
+    return [`${label}: ${answer}`];
   });
   if (voice.length > 0) profile.brandVoice = voice.join("\n").slice(0, 10_000);
 

@@ -149,6 +149,47 @@ describe("colours from a questionnaire", () => {
     });
     expect(paletteFromAnswer("As in the brand guidelines")).toBeNull();
   });
+
+  it("reads 'Name / #code' as one colour, and a slash between names as a list", () => {
+    expect(paletteFromAnswer("Blue / #0A3E9E, Orange / #FF5A00")).toEqual({
+      primary: { hex: "#0A3E9E", name: "Blue", guessed: false },
+      secondary: { hex: "#FF5A00", name: "Orange", guessed: false },
+    });
+    expect(paletteFromAnswer("Blue / #0A3E9E / Orange / #FF5A00")).toEqual({
+      primary: { hex: "#0A3E9E", name: "Blue", guessed: false },
+      secondary: { hex: "#FF5A00", name: "Orange", guessed: false },
+    });
+    expect(paletteFromAnswer("Navy / Gold")).toEqual({
+      primary: { hex: guessColor("navy"), name: "Navy", guessed: true },
+      secondary: { hex: guessColor("gold"), name: "Gold", guessed: true },
+    });
+  });
+});
+
+describe("questionnaire answers that read two ways", () => {
+  const ask = (question: string, answer: string) => [{ section: "", question, answer }];
+
+  it("takes 'x' for X only when it is listed as a platform", () => {
+    const platforms = "Which platforms require creative assets?";
+    expect(
+      profileFromDiscovery(ask(platforms, "Instagram and Facebook, 3 x posts a week"))
+        .otherPlatforms,
+    ).toBeUndefined();
+    expect(
+      profileFromDiscovery(ask(platforms, "Instagram, 1080 x 1080 and 1080 x 1920")).otherPlatforms,
+    ).toBeUndefined();
+    expect(profileFromDiscovery(ask(platforms, "Instagram & X")).otherPlatforms).toEqual(["X"]);
+    expect(profileFromDiscovery(ask(platforms, "x, TikTok and Twitter")).otherPlatforms).toEqual([
+      "X",
+    ]);
+  });
+
+  it("puts an answer into the voice once when its question asks for two things", () => {
+    const profile = profileFromDiscovery(
+      ask("What is the brand personality and tone of voice?", "Warm, calm"),
+    );
+    expect(profile.brandVoice).toBe("Tone: Warm, calm");
+  });
 });
 
 describe("answeredDiscovery", () => {
