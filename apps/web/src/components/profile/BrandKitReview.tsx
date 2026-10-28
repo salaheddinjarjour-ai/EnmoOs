@@ -28,6 +28,7 @@ import {
   currentNote,
   draftErrors,
   draftToRequest,
+  guessedPaletteSlots,
   paletteSlotIsSet,
   toReviewDraft,
   typeSlotIsSet,
@@ -77,6 +78,7 @@ export function BrandKitReview({
   const count = chosenCount(draft);
   const busy = apply.isPending || dismiss.isPending;
   const style = client.visualStyle;
+  const guessed = guessedPaletteSlots(client);
 
   if (!findings) return null;
 
@@ -228,6 +230,7 @@ export function BrandKitReview({
                     {currentNote(entry.use, paletteSlotIsSet(style, slot))}{" "}
                     <Swatch hex={style.palette[slot]} />
                     <span className="font-mono">{style.palette[slot]}</span>
+                    {guessed.has(slot) ? <span>(guessed from the questionnaire)</span> : null}
                   </span>
                 }
               />

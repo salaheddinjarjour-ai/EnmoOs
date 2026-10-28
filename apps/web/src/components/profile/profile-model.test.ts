@@ -3,6 +3,7 @@ import {
   SKILL_MAX_CHARS,
   defaultApprovalChain,
   defaultVisualStyle,
+  guessColor,
   type BrandKitProposalDto,
   type ClientDto,
 } from "@enmo/shared";
@@ -13,6 +14,7 @@ import {
   currentNote,
   draftErrors,
   draftToRequest,
+  guessedPaletteSlots,
   isScanActive,
   paletteSlotIsSet,
   proposalToReview,
@@ -158,6 +160,50 @@ describe("toReviewDraft", () => {
     // Ticking the site's colour still replaces the current one.
     draft.palette.primary.use = true;
     expect(draftToRequest(draft).palette).toEqual({ primary: "#FF5A00", accent: "#D9822B" });
+  });
+
+  it("treats colours guessed from the questionnaire's names like empty slots", () => {
+    // Created from the questionnaire with no website: its guesses were saved as the palette.
+    const discovery = {
+      source: "discovery.csv",
+      importedAt: NOW,
+      answers: [
+        {
+          section: "Visual Identity",
+          question: "What are the official brand colors?",
+          answer: "Green, Almost Black, #FF5A00",
+        },
+      ],
+    };
+    const style = defaultVisualStyle();
+    style.palette.primary = guessColor("Green")!;
+    style.palette.background = guessColor("Almost Black")!;
+    style.palette.text = "#FFFFFF";
+    // A code the client wrote is theirs: kept like any colour set by hand.
+    style.palette.secondary = "#FF5A00";
+    const offer = proposal();
+    offer.findings!.suggestion!.palette = {
+      primary: "#4ADE80",
+      secondary: "#D9822B",
+      accent: null,
+      background: "#0B0B0C",
+      text: "#F5F5F5",
+    };
+    const draft = toReviewDraft(offer, client({ discovery, visualStyle: style }), null);
+    expect([...guessedPaletteSlots(client({ discovery, visualStyle: style }))]).toEqual([
+      "primary",
+      "background",
+      "text",
+    ]);
+    expect(draft.palette.primary).toEqual({ use: true, hex: "#4ADE80" });
+    expect(draft.palette.background).toEqual({ use: true, hex: "#0B0B0C" });
+    expect(draft.palette.text).toEqual({ use: true, hex: "#F5F5F5" });
+    expect(draft.palette.secondary).toEqual({ use: false, hex: "#D9822B" });
+    // Once someone changes a guessed colour by hand, it is theirs too.
+    style.palette.primary = "#22C55E";
+    expect(
+      toReviewDraft(offer, client({ discovery, visualStyle: style }), null).palette.primary.use,
+    ).toBe(false);
   });
 
   it("says what each row does: keep the current value, replace it, or fill the default", () => {

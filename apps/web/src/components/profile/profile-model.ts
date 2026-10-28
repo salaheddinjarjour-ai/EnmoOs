@@ -2,6 +2,7 @@ import {
   BrandFont,
   DEFAULT_VISUAL_STYLE,
   SKILL_MAX_CHARS,
+  profileFromDiscovery,
   type ApplyBrandKitInput,
   type BrandKitProposalDto,
   type ClientDto,
@@ -123,6 +124,20 @@ export function paletteSlotIsSet(style: VisualStyleTokens, slot: PaletteSlot): b
   return !same(style.palette[slot], DEFAULT_VISUAL_STYLE.palette[slot]);
 }
 
+/**
+ * The slots still on a colour guessed from the questionnaire's colour names (the New client dialog
+ * saves those when there is no website to read): a guess, not the brand's colour.
+ */
+export function guessedPaletteSlots(client: ClientDto): Set<PaletteSlot> {
+  const guesses = client.discovery ? profileFromDiscovery(client.discovery.answers).palette : null;
+  return new Set(
+    PALETTE_SLOTS.filter((slot) => {
+      const guess = guesses?.[slot];
+      return guess?.guessed === true && same(guess.hex, client.visualStyle.palette[slot]);
+    }),
+  );
+}
+
 /** Whether the client chose this font: a slot still on the shared default is empty. */
 export function typeSlotIsSet(style: VisualStyleTokens, slot: TypeSlot): boolean {
   return style.typography[slot] !== DEFAULT_VISUAL_STYLE.typography[slot];
@@ -137,8 +152,9 @@ export function currentNote(use: boolean, isSet: boolean): "Keep current" | "Rep
 /**
  * The first draft of a person's choices: what the proposal offers is ticked only where the client
  * has nothing yet (an empty website, logo, voice or skill file; a colour or font still on the
- * default), with the proposal's own values to edit. What the client already has is kept unless the
- * person ticks the site's value. Nothing is applied until they press the button.
+ * default, or a colour still on the questionnaire's guess), with the proposal's own values to edit.
+ * What the client already has is kept unless the person ticks the site's value. Nothing is applied
+ * until they press the button.
  */
 export function toReviewDraft(
   proposal: BrandKitProposalDto,
@@ -149,12 +165,14 @@ export function toReviewDraft(
   const suggestion = findings?.suggestion ?? null;
   const style = client.visualStyle;
   const firstLogo = findings?.logos[0]?.url ?? null;
+  const guessed = guessedPaletteSlots(client);
 
   const palette = Object.fromEntries(
     PALETTE_SLOTS.map((slot) => {
       const now = style.palette[slot];
       const offered = suggestion?.palette[slot] ?? null;
-      const use = offered !== null && !same(offered, now) && !paletteSlotIsSet(style, slot);
+      const empty = !paletteSlotIsSet(style, slot) || guessed.has(slot);
+      const use = offered !== null && !same(offered, now) && empty;
       return [slot, { use, hex: (offered ?? now).toUpperCase() }];
     }),
   ) as ReviewDraft["palette"];
