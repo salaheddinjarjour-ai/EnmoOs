@@ -6,11 +6,14 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 // Self-hosted variable fonts (latin subset) from @fontsource-variable, served by next/font.
+// Only Inter and Poppins, which every first paint uses, are preloaded: a preload goes ahead of the
+// page's scripts, and the others load when text first needs them (fonts.test.ts).
 const spaceGrotesk = localFont({
   src: "../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2",
   weight: "300 700",
   variable: "--font-space-grotesk",
   display: "swap",
+  preload: false,
 });
 
 const inter = localFont({
@@ -25,6 +28,7 @@ const jetbrainsMono = localFont({
   weight: "100 800",
   variable: "--font-jetbrains-mono",
   display: "swap",
+  preload: false,
 });
 
 // ENMO's brand fonts (Poppins for Latin, Tajawal for Arabic), the same TTFs the renderers use
@@ -45,6 +49,8 @@ const tajawal = localFont({
   ],
   variable: "--font-tajawal-file",
   display: "swap",
+  // A fallback after Inter and Poppins, so only Arabic text downloads it.
+  preload: false,
 });
 
 export const metadata: Metadata = {
