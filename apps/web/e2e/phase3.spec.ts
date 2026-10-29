@@ -100,7 +100,8 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
 
   // A brief with everything in it: the Manager plans without a question.
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
+  // It keeps the client whose page was open.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
   // Until the Brief renders, the client list's "Search clients" field answers to "Client" too.
   const composer = page.getByLabel("Brief the Manager");
   await expect(composer).toBeVisible();

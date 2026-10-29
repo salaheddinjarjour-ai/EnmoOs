@@ -184,7 +184,8 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
 
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
+  // It keeps the client whose page was open.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
   const composer = page.getByLabel("Brief the Manager");
   await expect(composer).toBeVisible();
   await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });

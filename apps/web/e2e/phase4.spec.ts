@@ -230,8 +230,9 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   shared.clientId = client!.id;
 
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  // The client list's own search field ("Search clients") answers to "Client" until it's gone.
-  await expect(page).toHaveURL(/\/brief$/);
+  // It keeps the client whose page was open. The client list's own search field ("Search
+  // clients") answers to "Client" until it's gone.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
   const composer = page.getByLabel("Brief the Manager");
   await expect(composer).toBeVisible();
   await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
