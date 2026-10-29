@@ -17,6 +17,7 @@ import { formatDate } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
 import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
+import { discoveryNotes } from "./discovery-model";
 
 /*
  * The client's discovery questionnaire: the team fills it in the first meeting and exports the
@@ -85,17 +86,6 @@ export function DiscoveryFileButton({
   );
 }
 
-/** The fields profileFromDiscovery filled, in words, for the import note. */
-export function filledFields(profile: DiscoveryProfile): string[] {
-  const fields: string[] = [];
-  if (profile.name) fields.push("name");
-  if (profile.brandVoice) fields.push("brand voice");
-  if (profile.keywords || profile.imagery || profile.avoid) fields.push("visual style");
-  if (profile.typography) fields.push("fonts");
-  if (profile.platforms) fields.push("platforms");
-  return fields;
-}
-
 /** The answers grouped under their sections, in questionnaire order. */
 function bySection(answers: readonly DiscoveryAnswer[]): Array<[string, DiscoveryAnswer[]]> {
   const groups = new Map<string, DiscoveryAnswer[]>();
@@ -118,6 +108,7 @@ export function DiscoveryPanel({
   const update = useUpdateClient(client.id);
   const toast = useToast();
   const discovery = client.discovery;
+  const notes = discoveryNotes(client);
 
   const replace = (next: ClientDiscovery) =>
     update.mutate(
@@ -150,6 +141,19 @@ export function DiscoveryPanel({
         )}
       </div>
       {update.isError ? <FormAlert>{errorMessage(update.error)}</FormAlert> : null}
+      {notes.length > 0 ? (
+        <section
+          aria-label="Not in the profile yet"
+          className="flex flex-col gap-2 rounded-xl border border-line bg-paper/[0.03] px-5 py-4"
+        >
+          <h3 className="text-xs font-medium tracking-wide text-steel">Not in the profile yet</h3>
+          <ul className="flex list-disc flex-col gap-1.5 pl-4 text-sm leading-relaxed text-paper/90">
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {discovery
         ? bySection(discovery.answers).map(([section, answers]) => (
             <section key={section || "general"} className="flex flex-col gap-4">

@@ -222,6 +222,8 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await dialog.getByLabel("Brand voice").fill("Bright, fresh, a little cheeky. Juice as sunshine.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   const client = clients.find((candidate) => candidate.name === CLIENT);
   expect(client?.timezone).toBe(TIMEZONE);

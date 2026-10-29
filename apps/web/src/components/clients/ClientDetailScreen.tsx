@@ -13,6 +13,8 @@ import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
+import { brandKitNotice } from "@/components/profile/profile-model";
+import { useBrandKits } from "@/hooks/useClientProfile";
 import { useArchiveClient, useClient } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -87,8 +89,11 @@ function ClientDetail({ client }: { client: ClientDto }) {
   const [confirmingArchive, setConfirmingArchive] = useState(false);
   const chainNeedsAttention =
     team.data !== undefined && chainTeamIssues(client.approvalChain, team.data).size > 0;
+  // The Profile tab holds the website scan: say so up here while it reads and once it's ready.
+  const kits = useBrandKits(client.id);
 
   const archived = client.archivedAt !== null;
+  const kitNotice = archived ? null : brandKitNotice(kits.data ?? []);
   const readOnlyReason = archived
     ? "Archived · read-only"
     : canWrite
@@ -128,6 +133,20 @@ function ClientDetail({ client }: { client: ClientDto }) {
           ) : null
         }
       />
+
+      {kitNotice && tab !== "profile" ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper/[0.03] px-4 py-3 text-sm text-steel"
+        >
+          <span>{kitNotice.text}</span>
+          {kitNotice.kind === "ready" ? (
+            <Button size="sm" variant="secondary" onClick={() => setTab("profile")}>
+              Review the brand kit
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <Tabs
         label="Client settings"
@@ -220,6 +239,15 @@ function ClientDetail({ client }: { client: ClientDto }) {
           {
             id: "profile",
             label: "Profile",
+            badge:
+              kitNotice?.kind === "ready" ? (
+                <span
+                  title="A brand kit is ready to review"
+                  className="size-1.5 rounded-full bg-paper"
+                >
+                  <span className="sr-only">brand kit to review</span>
+                </span>
+              ) : undefined,
             content: <ProfileTab client={client} readOnlyReason={readOnlyReason} />,
           },
           {

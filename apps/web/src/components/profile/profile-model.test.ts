@@ -3,18 +3,24 @@ import {
   SKILL_MAX_CHARS,
   defaultApprovalChain,
   defaultVisualStyle,
+  guessColor,
   type BrandKitProposalDto,
   type ClientDto,
 } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  brandKitNotice,
   chosenCount,
+  currentNote,
   draftErrors,
   draftToRequest,
+  guessedPaletteSlots,
   isScanActive,
+  paletteSlotIsSet,
   proposalToReview,
   skillIsDirty,
   toReviewDraft,
+  typeSlotIsSet,
   VOICE_MAX_CHARS,
 } from "./profile-model";
 
@@ -132,6 +138,87 @@ describe("toReviewDraft", () => {
     expect(chosenCount(draft)).toBe(1);
   });
 
+  it("keeps what the client already set: a hand-set colour, its fonts, its skill file and site", () => {
+    // Barada's hand-set blue must not give way to the site's orange because Apply was pressed.
+    const style = defaultVisualStyle();
+    style.palette.primary = "#0A3E9E";
+    style.typography.display = "TAJAWAL";
+    const offer = proposal();
+    offer.findings!.suggestion!.palette.primary = "#FF5A00";
+    const draft = toReviewDraft(
+      offer,
+      client({ visualStyle: style, website: "https://www.qahwa.example/" }),
+      "# Qahwa Co\n\nWritten by the team.",
+    );
+    expect(draft.palette.primary).toEqual({ use: false, hex: "#FF5A00" });
+    expect(draft.typography.display).toEqual({ use: false, font: "POPPINS" });
+    expect(draft.skill.use).toBe(false);
+    expect(draft.website).toBe(false);
+    // A slot still on the default greys is empty: the site's colour is ticked there.
+    expect(draft.palette.accent).toEqual({ use: true, hex: "#D9822B" });
+    expect(chosenCount(draft)).toBe(3);
+    // Ticking the site's colour still replaces the current one.
+    draft.palette.primary.use = true;
+    expect(draftToRequest(draft).palette).toEqual({ primary: "#FF5A00", accent: "#D9822B" });
+  });
+
+  it("treats colours guessed from the questionnaire's names like empty slots", () => {
+    // Created from the questionnaire with no website: its guesses were saved as the palette.
+    const discovery = {
+      source: "discovery.csv",
+      importedAt: NOW,
+      answers: [
+        {
+          section: "Visual Identity",
+          question: "What are the official brand colors?",
+          answer: "Green, Almost Black, #FF5A00",
+        },
+      ],
+    };
+    const style = defaultVisualStyle();
+    style.palette.primary = guessColor("Green")!;
+    style.palette.background = guessColor("Almost Black")!;
+    style.palette.text = "#FFFFFF";
+    // A code the client wrote is theirs: kept like any colour set by hand.
+    style.palette.secondary = "#FF5A00";
+    const offer = proposal();
+    offer.findings!.suggestion!.palette = {
+      primary: "#4ADE80",
+      secondary: "#D9822B",
+      accent: null,
+      background: "#0B0B0C",
+      text: "#F5F5F5",
+    };
+    const draft = toReviewDraft(offer, client({ discovery, visualStyle: style }), null);
+    expect([...guessedPaletteSlots(client({ discovery, visualStyle: style }))]).toEqual([
+      "primary",
+      "background",
+      "text",
+    ]);
+    expect(draft.palette.primary).toEqual({ use: true, hex: "#4ADE80" });
+    expect(draft.palette.background).toEqual({ use: true, hex: "#0B0B0C" });
+    expect(draft.palette.text).toEqual({ use: true, hex: "#F5F5F5" });
+    expect(draft.palette.secondary).toEqual({ use: false, hex: "#D9822B" });
+    // Once someone changes a guessed colour by hand, it is theirs too.
+    style.palette.primary = "#22C55E";
+    expect(
+      toReviewDraft(offer, client({ discovery, visualStyle: style }), null).palette.primary.use,
+    ).toBe(false);
+  });
+
+  it("says what each row does: keep the current value, replace it, or fill the default", () => {
+    expect(currentNote(false, true)).toBe("Keep current");
+    expect(currentNote(true, true)).toBe("Replaces");
+    expect(currentNote(true, false)).toBe("Default");
+    const style = defaultVisualStyle();
+    expect(paletteSlotIsSet(style, "primary")).toBe(false);
+    style.palette.primary = "#0a3e9e";
+    expect(paletteSlotIsSet(style, "primary")).toBe(true);
+    expect(typeSlotIsSet(style, "body")).toBe(false);
+    style.typography.body = "POPPINS";
+    expect(typeSlotIsSet(style, "body")).toBe(true);
+  });
+
   it("offers the website's voice but never pre-ticks it over a voice the team already wrote", () => {
     // The voice has no earlier versions to go back to: one click must not replace written words.
     const draft = toReviewDraft(
@@ -224,6 +311,19 @@ describe("scans", () => {
     expect(proposalToReview([proposal({ status: "APPLIED" }), ready, older])?.id).toBe("new");
     expect(proposalToReview([proposal({ status: "FAILED" })])).toBeNull();
     expect(proposalToReview([])).toBeNull();
+  });
+
+  it("announces a scan on the client page while it reads the site, and once it is ready", () => {
+    expect(brandKitNotice([proposal({ status: "RUNNING" })])).toEqual({
+      kind: "reading",
+      text: "Reading qahwa.example for a logo, colours and fonts. The proposal appears on the Profile tab.",
+    });
+    expect(brandKitNotice([proposal()])).toEqual({
+      kind: "ready",
+      text: "A brand kit from qahwa.example is ready to review on the Profile tab. Nothing changes until you apply it.",
+    });
+    expect(brandKitNotice([proposal({ status: "APPLIED" })])).toBeNull();
+    expect(brandKitNotice([])).toBeNull();
   });
 });
 

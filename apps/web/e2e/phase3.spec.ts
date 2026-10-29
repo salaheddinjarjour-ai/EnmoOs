@@ -95,6 +95,8 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   await dialog.getByLabel("Brand voice").fill("Quiet, generous, lamp-lit. Tea as hospitality.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
 
   // A brief with everything in it: the Manager plans without a question.
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
