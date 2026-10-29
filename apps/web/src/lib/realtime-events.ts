@@ -38,12 +38,18 @@ function messageEffects(message: ChatMessageDto): CacheEffect[] {
       // Upserted on every task transition: the payload carries the counts the feed draws.
       return [];
     case "TEXT":
+      return [invalidate(queryKeys.campaigns.all)];
     case "CLARIFY":
     case "BRIEF":
-      return [invalidate(queryKeys.campaigns.all)];
+      // The Manager answered: an open alert about a step of its that failed is closed.
+      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.dashboard.alertLists())];
     case "PLAN":
-      // A new version supersedes the previous one's card.
-      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.taskGraphs.all)];
+      // A new version supersedes the previous one's card, and closes a failed planning's alert.
+      return [
+        invalidate(queryKeys.campaigns.all),
+        invalidate(queryKeys.taskGraphs.all),
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
     case "POST_CARD":
       return [
         invalidate(queryKeys.campaigns.all),

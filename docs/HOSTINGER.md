@@ -97,3 +97,15 @@ EDGE_PROXY_SECRET=…
 1. `curl https://api.enmo.marketing/readyz` → `{"status":"ok","checks":{"database":true,"redis":true}}`.
 2. Sign in at https://app.enmo.marketing with the seed admin, then remove `SEED_ADMIN_*` from the API's environment.
 3. In the API's log, check that `remoteAddress` on a request through the app is your own IP (the app vouches for it with `X-Enmo-Client-IP`). If every request shows the same server address, `TRUST_PROXY` needs the hop Hostinger's proxy connects from.
+
+## After each deploy
+
+Send one brief and check the Manager could read it (it spends one intake call, then archives the campaign):
+
+```sh
+read -rs SMOKE_PASSWORD && export SMOKE_PASSWORD   # typed, so it stays out of the shell history
+SMOKE_API_URL=https://api.enmo.marketing SMOKE_ORIGIN=https://app.enmo.marketing \
+SMOKE_EMAIL=<an admin's email> node scripts/smoke-brief.mjs
+```
+
+`PASS` means the intake's last attempt was accepted. On `FAIL` it prints each attempt, with the provider's error when the call failed.

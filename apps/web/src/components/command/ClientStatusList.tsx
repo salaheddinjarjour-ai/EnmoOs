@@ -161,7 +161,7 @@ function toneClass(tone?: "amber" | "red" | "green"): string {
 }
 
 /** A state word; with `href` or `onClick` it is also the way to where that state is dealt with. */
-function Pill({
+export function Pill({
   tone,
   href,
   onClick,

@@ -32,6 +32,8 @@ export const RESPONSE_TEXT_CAP = 64 * 1024;
 export const THINKING_TEXT_CAP = 32 * 1024;
 /** Issues listed in one correction turn; the rest are summarised (the escalation keeps them all). */
 export const CORRECTION_ISSUE_LIMIT = 40;
+/** A failed call's error message, as its API_ERROR attempt keeps it, is truncated to this. */
+export const CALL_ERROR_CAP = 4 * 1024;
 
 /** One LLM attempt, as the recorder persists it (one AgentRun row). */
 export interface AgentRunRecord {
@@ -51,7 +53,10 @@ export interface AgentRunRecord {
   thinking: string | null;
   /** The observer's streamId when the attempt was streamed live; null otherwise. */
   streamId: string | null;
-  /** Schema and business-rule issues of this attempt; null when it passed. */
+  /**
+   * Schema and business-rule issues of this attempt, or for an API_ERROR why the call failed (the
+   * provider's error message); null when it passed.
+   */
   validationErrors: Issue[] | null;
   usage: LlmUsage;
   latencyMs: number;
@@ -200,6 +205,8 @@ export async function runAgent<I, O>(
       response = await options.llm.complete(request);
     } catch (error) {
       observe((o) => o.attemptEnded(attempt, "API_ERROR"));
+      // The provider's own words are the only account of what went wrong: kept on the attempt.
+      const why = callFailure(error);
       // Recording is best effort here: the caller must see the provider's error, not ours.
       await record({
         attempt,
@@ -208,7 +215,7 @@ export async function runAgent<I, O>(
         stopReason: null,
         responseText: null,
         thinking: null,
-        validationErrors: null,
+        validationErrors: [why],
         usage: { ...ZERO_USAGE },
         latencyMs: Date.now() - started,
       }).catch(() => undefined);
@@ -217,9 +224,7 @@ export async function runAgent<I, O>(
           agent: def.agent,
           action: def.action,
           reason: "API_ERROR",
-          issues: [
-            { path: "", message: `The model provider rejected the request: ${error.message}` },
-          ],
+          issues: [why],
         });
       }
       throw error;
@@ -278,6 +283,14 @@ export async function runAgent<I, O>(
     reason: last.reason,
     issues: last.issues,
   });
+}
+
+/** Why an LLM call threw, as the API_ERROR attempt (and a rejection's escalation) states it. */
+function callFailure(error: unknown): Issue {
+  const detail = (error instanceof Error ? error.message : String(error)).slice(0, CALL_ERROR_CAP);
+  return error instanceof LlmRequestRejected
+    ? { path: "", message: `The model provider rejected the request: ${detail}` }
+    : { path: "", message: `The model call failed: ${detail}` };
 }
 
 /** Images first: the Messages API documents image-then-text as the order models read best. */

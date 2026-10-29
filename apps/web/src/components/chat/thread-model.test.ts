@@ -6,6 +6,7 @@ import {
   composerMode,
   hasPosts,
   latestCardMessage,
+  managerNotes,
   managerThinking,
   requestsWithCards,
 } from "./thread-model";
@@ -118,6 +119,32 @@ describe("managerThinking", () => {
 
   it("is never on once production runs", () => {
     expect(managerThinking(producing, [plan("m3"), user("m4")])).toBe(false);
+  });
+});
+
+describe("managerNotes", () => {
+  it("links a briefing thread's failure reply to the Manager's activity once its thinking line is gone", () => {
+    const thread = [user("m1"), agentText("m2")];
+    expect(managerThinking(briefing, thread)).toBe(false);
+    expect([...managerNotes(thread)]).toEqual(["m2"]);
+  });
+
+  it("keeps each note's link after the Manager answers, and leaves production's lines alone", () => {
+    const progress: ChatMessageDto = {
+      ...base("m6", "AGENT"),
+      kind: "PROGRESS",
+      payload: { graphId: "g1", line: "Copywriter", aggregate: [] },
+    };
+    const thread = [
+      user("m1"),
+      agentText("m2"),
+      user("m3"),
+      clarify("m4"),
+      { ...agentText("m5"), agent: "STRATEGIST" as const },
+      progress,
+      agentText("m7"),
+    ];
+    expect([...managerNotes(thread)]).toEqual(["m2"]);
   });
 });
 

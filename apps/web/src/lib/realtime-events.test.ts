@@ -71,6 +71,31 @@ describe("effectsOf", () => {
     ]);
   });
 
+  it("refreshes the open alerts when the Manager answers, which closes a failed step's alert", () => {
+    const answers: ChatMessageDto[] = [
+      {
+        ...text("m4"),
+        kind: "CLARIFY",
+        payload: { question: "Which dates?", missing: ["window"], draft: {} as never },
+      },
+      {
+        ...text("m5"),
+        kind: "BRIEF",
+        payload: { brief: {} as never, confirmation: "Locked." },
+      },
+      { ...text("m6"), kind: "PLAN", payload: { graphId: "g1", version: 1 } },
+    ];
+    for (const message of answers) {
+      expect(
+        invalidated({ type: "message.created", payload: { threadId: "t1", message } }),
+      ).toContain(queryKeyId(queryKeys.dashboard.alertLists()));
+    }
+    // The Manager's own failure notice arrives with its `alert`, which refetches them already.
+    expect(
+      invalidated({ type: "message.created", payload: { threadId: "t1", message: text("m7") } }),
+    ).not.toContain(queryKeyId(queryKeys.dashboard.alertLists()));
+  });
+
   it("leaves the campaign alone on progress upserts, which fire per task transition", () => {
     const progress: ChatMessageDto = {
       ...text("m2"),
