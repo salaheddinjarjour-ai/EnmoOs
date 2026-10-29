@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { Progress } from "@/components/ui/Progress";
 import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
-import { resetLabel, type Upcoming } from "./command-model";
+import { readFailed, resetLabel, type Upcoming } from "./command-model";
 
 /*
  * The five numbers at the top of Command Center (UI revision R4), each linking to where it is
@@ -81,9 +81,12 @@ export function OverviewTiles({
   );
 }
 
-/** A number still loading: a soft block on the hero. */
+/**
+ * A number still loading: a soft block on the hero. Each stands in the box of what replaces it (a
+ * line of the same text size, the same bar), so nothing on the hero moves when the reads land.
+ */
 function HeroSkeleton({ className }: { className: string }) {
-  return <span aria-hidden className={cx("shimmer block rounded-lg bg-white/10", className)} />;
+  return <span aria-hidden className={cx("shimmer rounded-lg bg-white/10", className)} />;
 }
 
 function LeadStat({
@@ -121,7 +124,8 @@ function LeadStat({
         </span>
       </span>
       {value === undefined ? (
-        <HeroSkeleton className="h-14 w-24" />
+        // text-6xl at leading-none is a 60px line.
+        <HeroSkeleton className="block h-15 w-24" />
       ) : failed ? (
         <span className="hero-ink-muted font-display text-6xl leading-none font-semibold tracking-tight">
           —
@@ -163,7 +167,8 @@ function Stat({
     >
       <span className="hero-ink-muted col-start-1 row-start-1 text-xs font-medium">{label}</span>
       {value === undefined ? (
-        <HeroSkeleton className="col-start-2 row-span-2 row-start-1 h-8 w-10" />
+        // A text-3xl line is 36px.
+        <HeroSkeleton className="col-start-2 row-span-2 row-start-1 block h-9 w-10" />
       ) : failed ? (
         <span className="hero-ink-muted col-start-2 row-span-2 row-start-1 font-display text-3xl font-semibold">
           —
@@ -179,7 +184,7 @@ function Stat({
           {suffix}
         </span>
       )}
-      <span className="hero-ink-muted col-start-1 row-start-2 min-h-4 text-xs leading-snug">
+      <span className="hero-ink-muted col-start-1 row-start-2 min-h-lh text-xs leading-snug">
         {failed ? "Couldn't load. Refresh to try again." : detail}
       </span>
     </Link>
@@ -190,15 +195,28 @@ function Stat({
 function TokensBar() {
   const budget = useBudget();
   const label = <span className="hero-ink-muted text-[13px] font-medium">Tokens today</span>;
-  if (!budget.data) {
+  if (readFailed(budget)) {
     return (
       <div className="flex flex-col gap-2">
         {label}
-        {budget.isError ? (
-          <span className="hero-ink-muted text-sm">Couldn&apos;t load. Refresh to try again.</span>
-        ) : (
-          <HeroSkeleton className="h-6 w-40" />
-        )}
+        <span className="hero-ink-muted text-sm">Couldn&apos;t load. Refresh to try again.</span>
+      </div>
+    );
+  }
+  if (!budget.data) {
+    // The loaded layout with blocks in its lines and an empty bar, so it is the same height.
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          {label}
+          <span className="font-display text-lg font-semibold">
+            <HeroSkeleton className="inline-block h-4 w-24 align-baseline" />
+          </span>
+        </div>
+        <Progress variant="hero" value={0} />
+        <span className="text-xs leading-snug">
+          <HeroSkeleton className="inline-block h-2.5 w-40 align-baseline" />
+        </span>
       </div>
     );
   }

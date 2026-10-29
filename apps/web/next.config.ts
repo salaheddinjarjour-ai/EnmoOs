@@ -27,6 +27,9 @@ const SECURITY_HEADERS = [
  */
 const nodeTarget = process.env.ENMO_WEB_TARGET === "node";
 
+/** The two zod modules that re-export all of its locales (see zod-english-only.cjs). */
+const ZOD_LOCALE_REEXPORTS = /[\\/]zod[\\/]v4[\\/](core[\\/]index|classic[\\/]external)\.js$/;
+
 const nextConfig: NextConfig = {
   ...(nodeTarget ? { output: "standalone" as const, compress: false } : {}),
   reactStrictMode: true,
@@ -35,7 +38,16 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@enmo/shared", "@enmo/motion"],
   images: { unoptimized: true },
   outputFileTracingRoot: monorepoRoot,
-  turbopack: { root: monorepoRoot },
+  turbopack: {
+    root: monorepoRoot,
+    rules: {
+      // Every page carried zod's error messages in some forty languages; the browser keeps English.
+      "*.js": {
+        condition: { all: ["browser", { path: ZOD_LOCALE_REEXPORTS }] },
+        loaders: [path.join(import.meta.dirname, "zod-english-only.cjs")],
+      },
+    },
+  },
   headers: () => Promise.resolve([{ source: "/:path*", headers: SECURITY_HEADERS }]),
   // `next dev` would otherwise write AGENTS.md and CLAUDE.md into apps/web when an agent runs it.
   agentRules: false,

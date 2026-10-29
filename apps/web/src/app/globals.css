@@ -38,7 +38,7 @@
   --default-transition-timing-function: var(--ease-enmo);
 
   --animate-agent-pulse: agent-pulse 2.4s var(--ease-enmo) infinite;
-  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-shimmer: shimmer 0.8s linear infinite;
   --animate-nav-in: nav-in 480ms var(--ease-enmo) both;
   --animate-badge-in: badge-in 320ms var(--ease-enmo) both;
   --animate-fade-in: fade-in 260ms var(--ease-enmo) both;
@@ -103,12 +103,13 @@
     }
   }
 
+  /* One tile of the shimmer's band (see @utility shimmer), on the compositor. */
   @keyframes shimmer {
     from {
-      background-position: 200% 0;
+      transform: translateX(0);
     }
     to {
-      background-position: -200% 0;
+      transform: translateX(50%);
     }
   }
 }
@@ -232,16 +233,39 @@
   box-shadow: var(--card-shadow, none);
 }
 
-/* Skeleton surface for anything still rendering (post previews, lists). */
+/*
+ * Skeleton surface for anything still rendering (post previews, lists): a soft band sweeping right.
+ * The band is a pseudo-element four times the element's width, two tiles of twice its width each,
+ * moved one tile per cycle with transform, which the compositor animates without the main thread
+ * (animating background-position restyles and repaints every frame). The element clips it and
+ * keeps it under its own content, so it is positioned (relative, unless already absolute).
+ */
 @utility shimmer {
-  background-image: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--color-paper) 3%, transparent) 20%,
-    color-mix(in srgb, var(--color-paper) 9%, transparent) 50%,
-    color-mix(in srgb, var(--color-paper) 3%, transparent) 80%
-  );
-  background-size: 200% 100%;
-  animation: var(--animate-shimmer);
+  overflow: hidden;
+  isolation: isolate;
+
+  &:not(.absolute, .fixed) {
+    position: relative;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -200%;
+    width: 400%;
+    z-index: -1;
+    pointer-events: none;
+    background-image: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--color-paper) 3%, transparent) 20%,
+      color-mix(in srgb, var(--color-paper) 9%, transparent) 50%,
+      color-mix(in srgb, var(--color-paper) 3%, transparent) 80%
+    );
+    background-size: 50% 100%;
+    animation: var(--animate-shimmer);
+  }
 }
 
 @layer base {

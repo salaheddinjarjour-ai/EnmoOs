@@ -27,6 +27,16 @@ export type LoginRequest = z.infer<typeof LoginRequest>;
 export const SessionResponse = z.object({
   user: UserDto,
   capabilities: z.array(Capability),
+  /**
+   * The newest realtime event id when the session was read ("0" before the first one). The page's
+   * first stream replays from it (GET /events?lastEventId=), which covers whatever the page's first
+   * reads missed, so it needn't read them again. Optional so a web app deployed before its API
+   * still reads the session; without it the stream refetches the live queries when it opens.
+   */
+  lastEventId: z
+    .string()
+    .regex(/^\d{1,19}$/)
+    .optional(),
 });
 export type SessionResponse = z.infer<typeof SessionResponse>;
 

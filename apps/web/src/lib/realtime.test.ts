@@ -126,6 +126,79 @@ describe("LiveStream", () => {
     );
   });
 
+  it("reads the board once when that refetch makes both the posts and the dashboard stale", async () => {
+    const reads: AbortSignal[] = [];
+    const observer = new QueryObserver(queryClient, {
+      queryKey: queryKeys.dashboard.pipeline({}),
+      queryFn: ({ signal }) => {
+        reads.push(signal);
+        return Promise.resolve({ columns: [], total: 0, needsAttention: 0 });
+      },
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads).toHaveLength(1);
+
+    stream.start();
+    latest().open();
+    await vi.advanceTimersByTimeAsync(200);
+    // dashboard.all and the board's own root (which the posts bring along) cover the same query:
+    // one read, not one that the second invalidation cancels and starts again.
+    expect(reads).toHaveLength(2);
+    expect(reads.every((signal) => !signal.aborted)).toBe(true);
+    unsubscribe();
+  });
+
+  it("starts from the session's cursor, so the API replays what the page's reads missed", () => {
+    const seeded = new LiveStream(
+      queryClient,
+      { onStatus: () => undefined, onAlert: () => undefined, onAlertResolved: () => undefined },
+      "37",
+    );
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    seeded.start();
+    expect(latest().url.searchParams.get("lastEventId")).toBe("37");
+    latest().open();
+    vi.advanceTimersByTime(200);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    // What the reads missed comes as the replay, and makes its queries stale like any event.
+    latest().emit(
+      "approval.created",
+      { requestId: "r1", postId: "p1", campaignId: "c1", clientId: "cl1", round: 1 },
+      "38",
+    );
+    vi.advanceTimersByTime(200);
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(
+      queryKeys.approvals.all,
+    );
+
+    // A stream refused and opened again starts from the newest event it saw.
+    latest().fail(FakeEventSource.CLOSED);
+    vi.advanceTimersByTime(2_000);
+    expect(latest().url.searchParams.get("lastEventId")).toBe("38");
+    seeded.stop();
+  });
+
+  it("refetches instead when live data was cached before the session's cursor was read", () => {
+    // The shell mounted again over earlier reads: the cursor doesn't cover what changed since them.
+    queryClient.setQueryData(queryKeys.posts.list({ status: "APPROVED" }), { items: [] });
+    const seeded = new LiveStream(
+      queryClient,
+      { onStatus: () => undefined, onAlert: () => undefined, onAlertResolved: () => undefined },
+      "37",
+    );
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    seeded.start();
+    expect(latest().url.searchParams.has("lastEventId")).toBe(false);
+    latest().open();
+    vi.advanceTimersByTime(200);
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(
+      queryKeys.posts.all,
+    );
+    seeded.stop();
+  });
+
   it("patches the thread and carries the newest event id into the next thread's stream", () => {
     queryClient.setQueryData(queryKeys.threads.messages("t1"), [
       { ...message, id: "m1", content: "Brief" },
@@ -135,6 +208,8 @@ describe("LiveStream", () => {
     const first = latest();
     expect(first.url.searchParams.get("threadId")).toBe("t1");
     first.open();
+    // The opening refetch (threads.all among it) goes first, so only the switch's keys follow.
+    vi.advanceTimersByTime(200);
     first.emit("message.created", { threadId: "t1", message }, "41");
     expect(
       queryClient
@@ -469,6 +544,8 @@ describe("LiveStream and the Command Center board", () => {
   });
 
   it("refreshes the board whenever the posts go stale (a take finished rendering)", () => {
+    // The opening refetch (dashboard.all among it) goes first, so only the event's keys follow.
+    vi.advanceTimersByTime(200);
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     latest().emit(
       "asset.updated",

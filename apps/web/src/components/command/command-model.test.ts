@@ -10,7 +10,10 @@ import {
   campaignsBeforeBoard,
   campaignsInFlight,
   clientStatusRows,
+  readFailed,
   resetLabel,
+  settledRead,
+  settledStatusRows,
   upcomingCounts,
 } from "./command-model";
 
@@ -306,6 +309,58 @@ describe("campaignsInFlight and campaignsBeforeBoard", () => {
     expect(campaignsBeforeBoard([campaign("x", { status: "PLANNING" })], [])).toEqual([
       expect.objectContaining({ id: "x", name: "Campaign x", client: BAYT, label: "Planning" }),
     ]);
+  });
+});
+
+describe("settledStatusRows", () => {
+  const read = {
+    approvals: [{ client: { id: "c", name: "Cedar Clinic" }, canDecide: true }],
+    calendar: [],
+    rendering: [],
+    alerts: [],
+    campaigns: [],
+    approvedPosts: [],
+  };
+
+  it("draws no rows until every read has landed, so rows never gain pills or move after", () => {
+    expect(settledStatusRows(undefined, read)).toBeNull();
+    for (const source of Object.keys(read)) {
+      expect(settledStatusRows(clients, { ...read, [source]: undefined })).toBeNull();
+    }
+  });
+
+  it("then draws them once, in their final order", () => {
+    expect(settledStatusRows(clients, read)?.map((row) => [row.id, row.waiting])).toEqual([
+      ["c", 1],
+      ["b", 0],
+      ["a", 0],
+    ]);
+  });
+});
+
+describe("settledRead and readFailed", () => {
+  const approval = { client: { id: "c", name: "Cedar Clinic" }, canDecide: true };
+
+  it("waits while a read loads, and counts a read that failed with nothing as empty", () => {
+    expect(settledRead({ data: undefined, isError: false })).toBeUndefined();
+    expect(settledRead({ data: undefined, isError: true })).toEqual([]);
+    expect(readFailed({ data: undefined, isError: true })).toBe(true);
+  });
+
+  // TanStack keeps the last data when a background refetch fails (an API restart, a 5xx).
+  it("keeps the last good data when a refetch fails, so a client's counts aren't wiped", () => {
+    expect(settledRead({ data: [approval], isError: true })).toEqual([approval]);
+    expect(readFailed({ data: { used: 1 }, isError: true })).toBe(false);
+    expect(
+      settledStatusRows(clients, {
+        approvals: settledRead({ data: [approval], isError: true }),
+        calendar: [],
+        rendering: [],
+        alerts: [],
+        campaigns: [],
+        approvedPosts: [],
+      })?.find((row) => row.id === "c"),
+    ).toMatchObject({ waiting: 1, quiet: false });
   });
 });
 

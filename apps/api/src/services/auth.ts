@@ -8,6 +8,7 @@ import {
 import type { Config } from "../config";
 import type { Clock } from "../lib/clock";
 import { AppError, unauthenticated } from "../lib/errors";
+import { newestEventId } from "../realtime/sse";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
 import {
   createSession,
@@ -99,7 +100,7 @@ export async function login(
       data: { sessionId: session.id },
       ip: meta.ip,
     });
-    return { session: toSessionResponse(updated), token: session.token };
+    return { session: toSessionResponse(updated, await newestEventId(tx)), token: session.token };
   });
 }
 
@@ -118,11 +119,11 @@ export async function logout(prisma: DbClient, token: string, meta: RequestMeta)
 }
 
 export async function currentSession(prisma: DbClient, userId: string): Promise<SessionResponse> {
-  const user = await prisma.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: USER_DTO_SELECT,
-  });
-  return toSessionResponse(user);
+  const [user, lastEventId] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: USER_DTO_SELECT }),
+    newestEventId(prisma),
+  ]);
+  return toSessionResponse(user, lastEventId);
 }
 
 /**

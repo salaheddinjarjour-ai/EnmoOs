@@ -251,6 +251,49 @@ export function campaignsBeforeBoard(
     .sort((a, b) => rank(a.tone) - rank(b.tone));
 }
 
+/** Every source of the rows, each undefined while its read is still loading. */
+export type PendingStatusSources = {
+  [K in keyof Required<StatusSources>]: Required<StatusSources>[K] | undefined;
+};
+
+/** A query's state, as far as the Command Center needs it (TanStack's data and isError). */
+type Read<T> = { data?: T | undefined; isError: boolean };
+
+/**
+ * A read that failed with nothing loaded. A failed background refetch keeps its last data, which
+ * stays on screen rather than giving way to an error.
+ */
+export function readFailed(read: Read<unknown>): boolean {
+  return read.isError && read.data === undefined;
+}
+
+/** A source for settledStatusRows: its data, empty once its read has failed with none, else undefined. */
+export function settledRead<T>(read: Read<T[]>): T[] | undefined {
+  return read.data ?? (read.isError ? [] : undefined);
+}
+
+/**
+ * The rows once the clients and every source have been read (the caller passes a failed read as
+ * empty, settledRead), else null. Rows drawn before then would gain pills and change places as each read
+ * landed, moving the whole list under the reader.
+ */
+export function settledStatusRows(
+  clients: Parameters<typeof clientStatusRows>[0] | undefined,
+  sources: PendingStatusSources,
+): ClientStatusRow[] | null {
+  const { approvals, calendar, rendering, alerts, campaigns, approvedPosts } = sources;
+  if (!clients || !approvals || !calendar || !rendering || !alerts || !campaigns || !approvedPosts)
+    return null;
+  return clientStatusRows(clients, {
+    approvals,
+    calendar,
+    rendering,
+    alerts,
+    campaigns,
+    approvedPosts,
+  });
+}
+
 /** "Resets at 03:00 UTC" style time for the budget tile. */
 const RESET = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
