@@ -254,10 +254,9 @@ describe("validateTeach", () => {
     ).toBe(true);
   });
 
-  it("has an output format with no union-typed parameter", () => {
-    const schema = TeachOutput.toJSONSchema ? null : null;
-    expect(schema).toBeNull();
-    // Every absent value is "", never null: the profile of a format the API never refuses.
+  it("takes no null anywhere: every absent value is an empty string", () => {
+    // No nullable field means no union-typed parameter in the output format (the API caps those
+    // at 16; the agents package counts them).
     const parsed = TeachOutput.safeParse({
       summary: "x",
       about: "house",
