@@ -7,7 +7,8 @@ import "./globals.css";
 
 // Self-hosted variable fonts (latin subset) from @fontsource-variable, served by next/font.
 // Only Inter and Poppins, which every first paint uses, are preloaded: a preload goes ahead of the
-// page's scripts, and the others load when text first needs them (fonts.test.ts).
+// page's scripts, and the others load when text first needs them (fonts.test.ts). Measured on /login
+// over a slow connection, first paint came sooner (1.1 s to 0.8 s) but LCP later (1.3 s to 1.7 s).
 const spaceGrotesk = localFont({
   src: "../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2",
   weight: "300 700",
@@ -49,7 +50,8 @@ const tajawal = localFont({
   ],
   variable: "--font-tajawal-file",
   display: "swap",
-  // A fallback after Inter and Poppins, so only Arabic text downloads it.
+  // A fallback after Inter and Poppins, and first only in Tajawal client previews (--font-tajawal),
+  // so only Arabic text and those previews download it.
   preload: false,
 });
 

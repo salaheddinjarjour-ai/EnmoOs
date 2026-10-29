@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
  * `preload: false`, and each preload is a high-priority download that goes ahead of the page's
  * scripts. Only what every screen's first paint is drawn in is preloaded: Inter (body text) and
  * Poppins (headings and the Command Center numbers). The others load when text first uses them:
- * JetBrains Mono (ids, JSON), Space Grotesk (client previews) and Tajawal, which only Arabic text
- * reaches, since it is a fallback after Inter and Poppins in every stack.
+ * JetBrains Mono (ids, JSON), Space Grotesk (client previews) and Tajawal, a fallback after Inter
+ * and Poppins that only Arabic text reaches, except in Tajawal client previews (--font-tajawal).
  */
 
 const LAYOUT = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
