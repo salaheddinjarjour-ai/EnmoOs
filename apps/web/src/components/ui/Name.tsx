@@ -11,3 +11,12 @@ import type { ReactNode } from "react";
 export function Name({ children, className }: { children: ReactNode; className?: string }) {
   return <bdi className={className}>{children}</bdi>;
 }
+
+/*
+ * The same isolation for a plain string the browser draws, such as a title tooltip, which can't
+ * hold a <bdi>: FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE around the name. Labels only a
+ * screen reader hears are read in typed order and don't need it.
+ */
+export function isolate(name: string): string {
+  return `⁨${name}⁩`;
+}
