@@ -216,6 +216,10 @@ model User {
   contracts          Contract[]          @relation("ContractCreator")
   mediaPlansAsked    MediaPlan[]         @relation("MediaPlanRequester")
   mediaPlansApproved MediaPlan[]         @relation("MediaPlanApprover")
+
+  // Roadmap item 6
+  teamUploads TeamUpload[] @relation("TeamUploadCreator")
+  teamSkills  TeamSkill[]  @relation("TeamSkillAuthor")
 }
 
 model Session {
@@ -301,6 +305,9 @@ model Client {
   reports         ClientReport[]
   contracts       Contract[]
   mediaPlans      MediaPlan[]
+
+  // Roadmap item 6: uploads in the Team tab that were about this client.
+  teamUploads TeamUpload[] @relation("TeamUploadClient")
 
   @@index([archivedAt])
 }
@@ -1312,4 +1319,67 @@ model MediaPlan {
 
   @@unique([campaignId, version])
   @@index([clientId, createdAt])
+}
+
+/// Roadmap item 6, "Teach the team": one upload in the Team tab (a document or pasted text), what
+/// the Manager proposed from it, and what was applied. Undoing an upload retires every TeamSkill
+/// version it made, so the notes before it are current again.
+model TeamUpload {
+  id                 String    @id @default(cuid())
+  /// The file's name, or the first line of pasted text.
+  title              String
+  /// pdf | docx | md | txt | text
+  kind               String
+  /// The text the Manager read, after extraction (capped).
+  text               String
+  characters         Int       @default(0)
+  /// auto | manual
+  mode               String
+  /// proposed | applied | undone
+  status             String    @default("proposed")
+  /// The validated MANAGER.teach output, plus what happened to each proposal.
+  proposals          Json
+  /// One paragraph: what changed and for whom.
+  summary            String    @default("")
+  /// When the material was about one client: the client whose skill file it went to.
+  routedClientId     String?
+  routedClient       Client?   @relation("TeamUploadClient", fields: [routedClientId], references: [id], onDelete: SetNull)
+  /// The ClientSkill version the material was written into.
+  routedSkillVersion Int?
+  createdById        String?
+  createdBy          User?     @relation("TeamUploadCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt          DateTime  @default(now())
+  appliedAt          DateTime?
+  undoneAt           DateTime?
+
+  skills TeamSkill[]
+
+  @@index([createdAt])
+}
+
+/// One version of a craft note the team taught (roadmap item 6). `key` is a house note's id when
+/// the version rewrites one, its own kebab-case key otherwise; the current note of a key is its
+/// highest ACTIVE version, and the house note is current again when none is.
+model TeamSkill {
+  id          String      @id @default(cuid())
+  key         String
+  agent       AgentName
+  /// `${agent}.${action}` keys whose prompt carries it.
+  actions     String[]    @default([])
+  title       String
+  summary     String
+  /// Markdown bullets, exactly as the model reads them.
+  body        String
+  version     Int
+  /// ACTIVE | RETIRED (retired when its upload was undone).
+  status      String      @default("ACTIVE")
+  uploadId    String?
+  upload      TeamUpload? @relation(fields: [uploadId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?       @relation("TeamSkillAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now())
+  retiredAt   DateTime?
+
+  @@unique([key, version])
+  @@index([status, key])
 }

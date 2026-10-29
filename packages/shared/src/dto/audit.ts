@@ -43,6 +43,10 @@ export const AUDIT_ACTIONS = {
   clipPost: "clip.post",
   /** A new version of a campaign's media plan was asked for. */
   mediaPlanRequest: "media_plan.request",
+  /** The team taught the agents from an upload in the Team tab (entityType TeamUpload). */
+  teamTeach: "team.teach",
+  /** An upload's changes were taken back as a whole. */
+  teamTeachUndo: "team.teach_undo",
   /** A manager sent a plan back with feedback; the next version answers it. */
   mediaPlanRevise: "media_plan.revise",
   clientSkillWrite: "client_skill.write",

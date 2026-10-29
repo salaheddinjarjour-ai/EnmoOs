@@ -32,6 +32,7 @@ export { validateProfile } from "./profile";
 export { validatePublisher } from "./publisher";
 export { validateQa } from "./qa";
 export { validateStrategistOutput } from "./strategist";
+export { validateTeach } from "./teach";
 export {
   SHOTS_CHECK,
   automatedShotCheck,
