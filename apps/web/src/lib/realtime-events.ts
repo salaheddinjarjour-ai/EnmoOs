@@ -104,12 +104,16 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
-      // items show the post's first current take; the Lab's client column counts the takes.
+      // items show the post's first current take. The Lab's client column counts current takes,
+      // which only a new take (created QUEUED) or one that stopped being current changes; a batch
+      // render's other steps would refetch the client list in every tab for nothing.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.assets.all),
         invalidate(queryKeys.calendar.all),
-        invalidate(queryKeys.clients.lists()),
+        ...(event.payload.status === "QUEUED" || !event.payload.isCurrent
+          ? [invalidate(queryKeys.clients.lists())]
+          : []),
       ];
     case "publish.updated":
       // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
