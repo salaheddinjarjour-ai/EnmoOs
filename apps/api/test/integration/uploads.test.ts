@@ -1148,6 +1148,30 @@ describe("finishing an upload", () => {
     await uploadTranscribeProcessor(job(id), { ...t.deps, transcription: service(null) });
     expect(await lengthOf()).toBe(12.4);
   });
+
+  it("keeps a service's length when the mock transcribes the recording again", async () => {
+    const client = await createClient();
+    const id = await uploadAll({ clientId: client.id, length: 11 }, Buffer.from("hello voice"));
+    await untilStored(id);
+    const service: TranscriptionProvider = {
+      name: "openai",
+      transcribe: () =>
+        Promise.resolve({ language: "ar", text: "", segments: [], durationSec: 12.4 }),
+    };
+    await uploadTranscribeProcessor(job(id), { ...t.deps, transcription: service });
+    await obliterateQueues(t.deps);
+
+    // The deployment fell back to the mock, and someone pressed "Transcribe again".
+    const again = await t.app.inject({
+      method: "POST",
+      url: `/v1/uploads/${id}/transcribe`,
+      headers: browserHeaders(cookie),
+      payload: {},
+    });
+    expect(again.statusCode, again.body).toBe(202);
+    await uploadTranscribeProcessor(job(id), t.deps);
+    expect((await testDb().upload.findUniqueOrThrow({ where: { id } })).durationSec).toBe(12.4);
+  });
 });
 
 describe("the REST routes", () => {

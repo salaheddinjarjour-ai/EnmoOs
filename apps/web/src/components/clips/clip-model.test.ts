@@ -10,6 +10,8 @@ import {
   parseClipTime,
   pickLine,
   previewSrc,
+  sampleClipLine,
+  sampleClipsLine,
   scoreLabel,
   trimProblem,
 } from "./clip-model";
@@ -101,6 +103,25 @@ describe("a clip's state", () => {
       drop: false,
       restore: true,
     });
+  });
+
+  it("marks each clip found in a sample transcript, whatever the recording's transcript is now", () => {
+    // Picked from the mock's invented words; the recording was transcribed again since.
+    const sample = clip({ transcriptProvider: "mock", status: "READY" });
+    expect(sampleClipLine(sample)).toBe(
+      "Found in a sample transcript, so its words and times don't match the recording.",
+    );
+    expect(sampleClipLine(clip({ transcriptProvider: "openai" }))).toBeNull();
+    // An older API says nothing of it: not known is not called a sample.
+    expect(sampleClipLine(clip())).toBeNull();
+    expect(sampleClipsLine([clip({ transcriptProvider: "openai" }), sample])).toBe(
+      "Some of these clips were found in a sample transcript, so their words and times don't match the recording.",
+    );
+    expect(sampleClipsLine([sample, sample])).toBe(
+      "These clips were found in a sample transcript, so their words and times don't match the recording.",
+    );
+    expect(sampleClipsLine([clip({ transcriptProvider: "openai" })])).toBeNull();
+    expect(sampleClipsLine([])).toBeNull();
   });
 
   it("counts the clips Render would cut", () => {

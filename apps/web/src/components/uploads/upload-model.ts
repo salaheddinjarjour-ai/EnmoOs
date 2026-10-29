@@ -222,7 +222,8 @@ export function uploadStatus(upload: UploadDto): { label: string; tone: RowTone 
  * nobody cuts posts from words that were never said.
  */
 
-type TranscriptSource = { status: TranscriptSummaryDto["status"]; provider: string };
+/** An older API doesn't say who wrote a transcript; not known is not called a sample. */
+type TranscriptSource = { status: TranscriptSummaryDto["status"]; provider?: string | undefined };
 
 /** A finished transcript written by the stand-in, not by a transcription service. */
 export function isSampleTranscript(transcript: TranscriptSource | null | undefined): boolean {
@@ -238,11 +239,17 @@ export function sampleTranscriptLine(
     : null;
 }
 
-/** The line over clips found in a sample transcript: they are cut from invented words. */
-export function sampleClipsLine(transcript: TranscriptSource | null | undefined): string | null {
+/**
+ * The button that puts a voice note's transcript in the brief: the first choice for a real one; for
+ * a sample, the second, saying what it is, so invented sentences don't reach the brief in one click.
+ */
+export function voiceNoteUse(transcript: TranscriptSource | null | undefined): {
+  label: string;
+  variant: "primary" | "secondary";
+} {
   return isSampleTranscript(transcript)
-    ? "These clips were found in a sample transcript, so their words and times don't match the recording."
-    : null;
+    ? { label: "Use the sample anyway", variant: "secondary" }
+    : { label: "Use in the brief", variant: "primary" };
 }
 
 /** True while the transcript is still being made, so a screen keeps asking. */

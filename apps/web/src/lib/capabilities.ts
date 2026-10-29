@@ -52,13 +52,16 @@ export function useRuntimeCapabilities() {
 /**
  * What a card reading the runtime shows. A query whose first attempt failed stays "pending" while
  * TanStack Query waits to retry it, and it holds that retry while the tab is hidden, so waiting for
- * isError left the cards as skeletons; a failed attempt shows as a failure (with Try again) at once.
+ * isError left the cards as skeletons; a failed attempt whose retry is held shows as a failure
+ * (with Try again). While the retry is running it is still loading, so one dropped request
+ * doesn't flash an outage.
  */
 export function runtimeView(
-  query: Pick<UseQueryResult<unknown>, "data" | "isError" | "failureCount">,
+  query: Pick<UseQueryResult<unknown>, "data" | "isError" | "failureCount" | "fetchStatus">,
 ): "loading" | "failed" | "ready" {
   if (query.data !== undefined) return "ready";
-  return query.isError || query.failureCount > 0 ? "failed" : "loading";
+  if (query.isError) return "failed";
+  return query.failureCount > 0 && query.fetchStatus !== "fetching" ? "failed" : "loading";
 }
 
 /** Why the runtime couldn't be read, in a sentence. */
@@ -113,7 +116,7 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
       description: "Nothing is posted: publishing is checked and simulated.",
     });
   }
-  if (capabilities.transcription.provider === "mock") {
+  if (capabilities.transcription?.provider === "mock") {
     chips.push({
       id: "transcription",
       kind: "simulated",

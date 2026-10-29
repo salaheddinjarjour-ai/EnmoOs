@@ -67,6 +67,7 @@ export function toClipDto(row: ClipCandidate, post: ClipPostRef | null): ClipCan
     durationSec: row.durationSec,
     bytes: row.bytes,
     error: row.error,
+    transcriptProvider: row.transcriptProvider,
     post,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

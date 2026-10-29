@@ -54,7 +54,8 @@ export const CapabilitiesResponse = z.object({
      */
     footagePrivate: z.boolean(),
   }),
-  transcription: z.object({ provider: TranscriptionProviderName }),
+  /** Optional so a web app deployed before its API still reads an older answer. */
+  transcription: z.object({ provider: TranscriptionProviderName }).optional(),
   pipelineActions: z.array(PipelineAction),
   integrations: z.object({
     anthropic: z.boolean(),

@@ -10,6 +10,7 @@ import {
   formatClock,
   sampleTranscriptLine,
   taskLine,
+  voiceNoteUse,
 } from "./upload-model";
 import { useUploader } from "./useUploader";
 import { useVoiceRecorder } from "./useVoiceRecorder";
@@ -42,6 +43,7 @@ export function VoiceNoteButton({
   const transcriptReady = upload.data?.transcript?.status === "READY";
   const transcript = useTranscript(upload.data?.id ?? null, { enabled: transcriptReady });
   const sample = sampleTranscriptLine(upload.data?.transcript);
+  const use = voiceNoteUse(upload.data?.transcript);
 
   if (!canUpload) return null;
 
@@ -106,7 +108,7 @@ export function VoiceNoteButton({
         {transcriptReady ? (
           <Button
             size="sm"
-            variant="primary"
+            variant={use.variant}
             loading={transcript.isPending}
             disabled={!transcript.data}
             onClick={() => {
@@ -115,7 +117,7 @@ export function VoiceNoteButton({
               reset();
             }}
           >
-            Use in the brief
+            {use.label}
           </Button>
         ) : null}
         {transcript.isError ? (

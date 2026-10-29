@@ -36,7 +36,7 @@ export const clipsPickProcessor: JobProcessor = async (job, deps) => {
       note: true,
       durationSec: true,
       client: { select: { name: true, bannedWords: true } },
-      transcript: { select: { status: true, segments: true, language: true } },
+      transcript: { select: { status: true, segments: true, language: true, provider: true } },
     },
   });
   if (!upload || upload.kind !== "FOOTAGE" || upload.status !== "READY") {
@@ -113,6 +113,9 @@ export const clipsPickProcessor: JobProcessor = async (job, deps) => {
         hook: clip.hook,
         reason: clip.reason,
         score: clip.score,
+        // Kept with the clip, so one picked from the mock's sample text still says so after the
+        // recording is transcribed again.
+        transcriptProvider: upload.transcript?.provider ?? null,
         agentRunId: run?.id ?? null,
       })),
     }),

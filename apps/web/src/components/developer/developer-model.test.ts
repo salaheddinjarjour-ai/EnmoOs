@@ -46,4 +46,10 @@ describe("runtimeRows", () => {
     expect(rows["Publishing"]).toContain("Live");
     expect(rows["Recordings private"]).toContain("No");
   });
+
+  it("says when an older API doesn't report its transcripts", () => {
+    const { transcription: _, ...older } = base;
+    const rows = Object.fromEntries(runtimeRows(older).map((row) => [row.label, row.value]));
+    expect(rows["Transcripts"]).toBe("Not reported (the API runs an older version)");
+  });
 });

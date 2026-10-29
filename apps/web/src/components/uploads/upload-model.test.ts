@@ -1,4 +1,4 @@
-import type { UploadDto } from "@enmo/shared";
+import { TranscriptSummaryDto, type UploadDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   briefTextFromTranscript,
@@ -12,13 +12,13 @@ import {
   recorderMimeType,
   recordingFileName,
   refusalFor,
-  sampleClipsLine,
   sampleTranscriptLine,
   taskLine,
   tasksReducer,
   tusMetadata,
   uploadStatus,
   visibleTasks,
+  voiceNoteUse,
   type UploadTask,
 } from "./upload-model";
 
@@ -215,11 +215,26 @@ describe("rows of the shelf", () => {
     expect(sampleTranscriptLine({ ...transcript, provider: "openai" })).toBeNull();
     expect(sampleTranscriptLine({ ...transcript, status: "QUEUED" })).toBeNull();
     expect(sampleTranscriptLine(null)).toBeNull();
-    // Clips found in it are cut from invented words, so they say so too.
-    expect(sampleClipsLine(transcript)).toBe(
-      "These clips were found in a sample transcript, so their words and times don't match the recording.",
-    );
-    expect(sampleClipsLine({ ...transcript, provider: "openai" })).toBeNull();
+  });
+
+  it("reads an older API's list, which doesn't say who wrote a transcript", () => {
+    const older = { status: "READY", language: "en", snippet: "Hello", error: null };
+    const transcript = TranscriptSummaryDto.parse(older);
+    // Not known is not called a sample: the shelf loads, without the badge.
+    expect(sampleTranscriptLine(transcript)).toBeNull();
+    expect(uploadStatus(row({ transcript })).label).toBe("Transcribed");
+  });
+
+  it("makes using a sample transcript in the brief the second choice, and says what it is", () => {
+    const transcript = { status: "READY", provider: "mock" } as const;
+    expect(voiceNoteUse(transcript)).toEqual({
+      label: "Use the sample anyway",
+      variant: "secondary",
+    });
+    expect(voiceNoteUse({ ...transcript, provider: "openai" })).toEqual({
+      label: "Use in the brief",
+      variant: "primary",
+    });
   });
 
   it("keeps asking while an upload or its transcript is not done", () => {

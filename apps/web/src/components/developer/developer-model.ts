@@ -43,8 +43,9 @@ export function runtimeRows(capabilities: CapabilitiesResponse): RuntimeRow[] {
     },
     {
       label: "Transcripts",
-      value:
-        capabilities.transcription.provider === "mock"
+      value: !capabilities.transcription
+        ? "Not reported (the API runs an older version)"
+        : capabilities.transcription.provider === "mock"
           ? "A stand-in (sample text, not what was said)"
           : "OpenAI-compatible service",
     },

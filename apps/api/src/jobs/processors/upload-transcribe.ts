@@ -60,9 +60,11 @@ export const uploadTranscribeProcessor: JobProcessor = async (job, deps) => {
     });
     // When the header doesn't say, the service's reading of the length is kept. The mock reads
     // none, and earlier versions stored the length of its sample sentences as the recording's, so
-    // a mock run clears the stored length instead of leaving an invented one on the shelf.
+    // a mock run over an earlier mock transcript clears the stored length instead of leaving an
+    // invented one on the shelf; a length a real service read stays.
     if (fileLength === null) {
-      const durationSec = result.durationSec ?? (provider === "mock" ? null : upload.durationSec);
+      const invented = provider === "mock" && upload.transcript?.provider === "mock";
+      const durationSec = result.durationSec ?? (invented ? null : upload.durationSec);
       if (durationSec !== upload.durationSec) {
         await deps.prisma.upload.update({ where: { id: upload.id }, data: { durationSec } });
       }

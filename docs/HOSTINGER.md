@@ -104,8 +104,8 @@ TRANSCRIPTION_MODEL=whisper-1
 
 - The API refuses to start with `TRANSCRIPTION_PROVIDER=openai` and no URL or key. Once it runs, Developer → Status → Runtime → Transcripts says "OpenAI-compatible service". The recordings' sound is sent to that service.
 - Video needs ffmpeg (`FFMPEG_PATH`) to take its sound out, and Hostinger web apps have none: without it a footage transcript fails with "Transcribing video needs ffmpeg…". Voice notes and audio files up to 24 MB go to the service as they are.
-- Transcripts made before the switch stay samples. Open **Transcript, clips and note** on the recording's card and press **Transcribe again**. That also corrects the length the card shows: older versions stored the sample's length as the recording's. The length is now read from the file's header (MP4, MOV, M4A, WebM, MKV), else taken from the service.
-- GET `/v1/capabilities` reports the transcription mode, and the upload list says who wrote each transcript. Deploy the API before the web app: a newer web app can't read an older API's answers until both run the same version (Developer → Status says so).
+- Transcripts made before the switch stay samples. Open **Transcript, clips and note** on the recording's card and press **Transcribe again**. That also corrects the length the card shows: older versions stored the sample's length as the recording's. The length is now read from the file's header (MP4, MOV, M4A, WebM, MKV), else taken from the service. Clips found in a sample transcript keep their "sample transcript" line after that, because their times were invented.
+- GET `/v1/capabilities` reports the transcription mode, and the upload list says who wrote each transcript. Deploy the API before the web app. A web app that runs ahead of its API still loads, and Developer → Status shows Transcripts as "Not reported" until both run the same version.
 
 ## DNS (Cloudflare, the enmo.marketing zone)
 

@@ -106,10 +106,32 @@ describe("runtimeView", () => {
   });
 
   it("is loading before the first answer, and ready once there is one", () => {
-    expect(runtimeView({ data: undefined, isError: false, failureCount: 0 })).toBe("loading");
-    expect(runtimeView({ data: undefined, isError: true, failureCount: 1 })).toBe("failed");
+    const idle = { fetchStatus: "idle" } as const;
+    expect(runtimeView({ data: undefined, isError: false, failureCount: 0, ...idle })).toBe(
+      "loading",
+    );
+    expect(runtimeView({ data: undefined, isError: true, failureCount: 1, ...idle })).toBe(
+      "failed",
+    );
     // A refetch that fails later keeps what was read.
-    expect(runtimeView({ data: capabilities(), isError: true, failureCount: 1 })).toBe("ready");
+    expect(runtimeView({ data: capabilities(), isError: true, failureCount: 1, ...idle })).toBe(
+      "ready",
+    );
+  });
+
+  it("waits out an automatic retry that is running, so one dropped request isn't an outage", () => {
+    // A visible tab retries a second later: no amber line on the Command Center for that second.
+    const retrying = { data: undefined, isError: false, failureCount: 1 } as const;
+    expect(runtimeView({ ...retrying, fetchStatus: "fetching" })).toBe("loading");
+    expect(runtimeView({ ...retrying, fetchStatus: "paused" })).toBe("failed");
+  });
+});
+
+describe("an older API", () => {
+  it("still reads its answer, which says nothing of transcripts", () => {
+    const { transcription: _, ...older } = capabilities();
+    const parsed = CapabilitiesResponse.parse(older);
+    expect(modeChips(parsed).map((chip) => chip.id)).not.toContain("transcription");
   });
 });
 
