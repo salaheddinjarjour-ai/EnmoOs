@@ -21,7 +21,7 @@ import { useCan } from "@/lib/auth";
 import { ArsenalIdle } from "./ArsenalIdle";
 import { ClientDashboard } from "./ClientDashboard";
 import { ClientStatusList } from "./ClientStatusList";
-import { settledStatusRows, upcomingCounts } from "./command-model";
+import { settledRead, settledStatusRows, upcomingCounts } from "./command-model";
 import { OverviewTiles } from "./OverviewTiles";
 import { SystemNotice } from "./SystemNotice";
 
@@ -61,16 +61,17 @@ export function CommandCenter() {
 
   const renderingTakes = rendering.data?.pages[0]?.items;
   const approved = approvedPosts.data;
-  // The status rows wait for all their reads (a failed one counts as empty), so they are drawn once.
+  // The status rows wait for all their reads (one that failed with nothing counts as empty), so
+  // they are drawn once. A failed refetch keeps its last data.
   const rows = useMemo(
     () =>
-      settledStatusRows(clients.isError ? [] : clients.data, {
-        approvals: approvals.isError ? [] : approvals.data,
-        calendar: week.isError ? [] : week.data?.items,
-        rendering: rendering.isError ? [] : renderingTakes,
-        alerts: alerts.isError ? [] : alerts.data,
-        campaigns: campaigns.isError ? [] : campaigns.data,
-        approvedPosts: approvedPosts.isError ? [] : approved,
+      settledStatusRows(settledRead({ data: clients.data, isError: clients.isError }), {
+        approvals: settledRead({ data: approvals.data, isError: approvals.isError }),
+        calendar: settledRead({ data: week.data?.items, isError: week.isError }),
+        rendering: settledRead({ data: renderingTakes, isError: rendering.isError }),
+        alerts: settledRead({ data: alerts.data, isError: alerts.isError }),
+        campaigns: settledRead({ data: campaigns.data, isError: campaigns.isError }),
+        approvedPosts: settledRead({ data: approved, isError: approvedPosts.isError }),
       }),
     [
       clients.isError,

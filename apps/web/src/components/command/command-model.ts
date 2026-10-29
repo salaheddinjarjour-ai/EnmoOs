@@ -155,9 +155,25 @@ export type PendingStatusSources = {
   [K in keyof Required<StatusSources>]: Required<StatusSources>[K] | undefined;
 };
 
+/** A query's state, as far as the Command Center needs it (TanStack's data and isError). */
+type Read<T> = { data?: T | undefined; isError: boolean };
+
+/**
+ * A read that failed with nothing loaded. A failed background refetch keeps its last data, which
+ * stays on screen rather than giving way to an error.
+ */
+export function readFailed(read: Read<unknown>): boolean {
+  return read.isError && read.data === undefined;
+}
+
+/** A source for settledStatusRows: its data, empty once its read has failed with none, else undefined. */
+export function settledRead<T>(read: Read<T[]>): T[] | undefined {
+  return read.data ?? (read.isError ? [] : undefined);
+}
+
 /**
  * The rows once the clients and every source have been read (the caller passes a failed read as
- * empty), else null. Rows drawn before then would gain pills and change places as each read
+ * empty, settledRead), else null. Rows drawn before then would gain pills and change places as each read
  * landed, moving the whole list under the reader.
  */
 export function settledStatusRows(

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { Progress } from "@/components/ui/Progress";
 import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
-import { resetLabel, type Upcoming } from "./command-model";
+import { readFailed, resetLabel, type Upcoming } from "./command-model";
 
 /*
  * The five numbers at the top of Command Center (UI revision R4), each linking to where it is
@@ -195,7 +195,7 @@ function Stat({
 function TokensBar() {
   const budget = useBudget();
   const label = <span className="hero-ink-muted text-[13px] font-medium">Tokens today</span>;
-  if (budget.isError) {
+  if (readFailed(budget)) {
     return (
       <div className="flex flex-col gap-2">
         {label}

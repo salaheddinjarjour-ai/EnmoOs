@@ -1,6 +1,13 @@
 import type { CalendarGhostItem, CalendarJobItem, PublishStatus } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { clientStatusRows, resetLabel, settledStatusRows, upcomingCounts } from "./command-model";
+import {
+  clientStatusRows,
+  readFailed,
+  resetLabel,
+  settledRead,
+  settledStatusRows,
+  upcomingCounts,
+} from "./command-model";
 
 const base = {
   postId: "p1",
@@ -217,6 +224,32 @@ describe("settledStatusRows", () => {
       ["b", 0],
       ["a", 0],
     ]);
+  });
+});
+
+describe("settledRead and readFailed", () => {
+  const approval = { client: { id: "c", name: "Cedar Clinic" }, canDecide: true };
+
+  it("waits while a read loads, and counts a read that failed with nothing as empty", () => {
+    expect(settledRead({ data: undefined, isError: false })).toBeUndefined();
+    expect(settledRead({ data: undefined, isError: true })).toEqual([]);
+    expect(readFailed({ data: undefined, isError: true })).toBe(true);
+  });
+
+  // TanStack keeps the last data when a background refetch fails (an API restart, a 5xx).
+  it("keeps the last good data when a refetch fails, so a client's counts aren't wiped", () => {
+    expect(settledRead({ data: [approval], isError: true })).toEqual([approval]);
+    expect(readFailed({ data: { used: 1 }, isError: true })).toBe(false);
+    expect(
+      settledStatusRows(clients, {
+        approvals: settledRead({ data: [approval], isError: true }),
+        calendar: [],
+        rendering: [],
+        alerts: [],
+        campaigns: [],
+        approvedPosts: [],
+      })?.find((row) => row.id === "c"),
+    ).toMatchObject({ waiting: 1, quiet: false });
   });
 });
 
