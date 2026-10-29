@@ -36,7 +36,7 @@ import { activeClient } from "./results";
 
 const INCLUDE = {
   createdBy: { select: { id: true, name: true } },
-  transcript: { select: { status: true, language: true, text: true, error: true } },
+  transcript: { select: { status: true, language: true, text: true, error: true, provider: true } },
 } satisfies Prisma.UploadInclude;
 
 type UploadRow = Prisma.UploadGetPayload<{ include: typeof INCLUDE }>;
@@ -85,6 +85,7 @@ export function toUploadDto(row: UploadRow): UploadDto {
           language: row.transcript.language,
           snippet: snippetOf(row.transcript.text),
           error: row.transcript.error,
+          provider: row.transcript.provider,
         }
       : null,
   };
@@ -221,7 +222,11 @@ export async function requestTranscription(
   return getUpload(deps, upload.id);
 }
 
-/** Resets the upload's Transcript to QUEUED and enqueues the job; `requeue` lets a re-ask through. */
+/**
+ * Resets the upload's Transcript to QUEUED and enqueues the job; `requeue` lets a re-ask through.
+ * A re-ask keeps the provider of the transcript it replaces until the job writes its own, so the
+ * job can tell whether the stored length came from a sample.
+ */
 async function queueTranscript(
   deps: Deps,
   uploadId: string,
@@ -231,14 +236,7 @@ async function queueTranscript(
   await deps.prisma.transcript.upsert({
     where: { uploadId },
     create: { uploadId, status: "QUEUED", language, provider: deps.transcription.name },
-    update: {
-      status: "QUEUED",
-      language,
-      text: "",
-      segments: [],
-      error: null,
-      provider: deps.transcription.name,
-    },
+    update: { status: "QUEUED", language, text: "", segments: [], error: null },
   });
   const data = { uploadId };
   await deps.queues.add(JOB.uploadTranscribe, data, {

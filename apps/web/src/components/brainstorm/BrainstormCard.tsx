@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
 import { RelativeTime } from "@/components/ui/time";
 import { MediaPlayer } from "@/components/uploads/MediaPlayer";
+import { SampleTranscriptNote } from "@/components/uploads/SampleTranscriptNote";
 import { formatClock, uploadStatus } from "@/components/uploads/upload-model";
 import { useUpdateBrainstormItem } from "@/hooks/useBrainstorm";
 import { useUpload } from "@/hooks/useUploads";
@@ -281,6 +282,7 @@ function VoiceBody({ item }: { item: BrainstormItemDto }) {
           {data.transcript.snippet}
         </p>
       ) : null}
+      <SampleTranscriptNote transcript={data.transcript} />
     </div>
   );
 }

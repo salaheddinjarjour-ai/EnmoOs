@@ -110,6 +110,7 @@ describe("GET /v1/capabilities", () => {
       publish: { mode: "dry-run" },
       tiktok: { configured: false, audited: false },
       storage: { driver: "local", footagePrivate: true },
+      transcription: { provider: "mock" },
       pipelineActions: ["strategy", "write", "direct", "adapt", "qa"],
       integrations: { anthropic: false, meta: false, tiktok: false, higgsfield: false, r2: false },
       dailyTokenCap: 2_000_000,

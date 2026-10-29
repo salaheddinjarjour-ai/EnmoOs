@@ -19,6 +19,7 @@ export {
   type AudioExtractOptions,
   type AudioSpawnFunction,
 } from "./audio";
+export { mediaDurationSec } from "./duration";
 
 export interface TranscriptionConfig {
   /** TRANSCRIPTION_PROVIDER; mock when left out. */

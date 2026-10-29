@@ -21,7 +21,10 @@ export interface RuntimeRow {
   value: string;
 }
 
-/** What GET /v1/capabilities reports, as plain rows: the model, images, publishing, files, privacy. */
+/**
+ * What GET /v1/capabilities reports, as plain rows: the model, images, transcripts, publishing,
+ * files, privacy.
+ */
 export function runtimeRows(capabilities: CapabilitiesResponse): RuntimeRow[] {
   return [
     {
@@ -37,6 +40,14 @@ export function runtimeRows(capabilities: CapabilitiesResponse): RuntimeRow[] {
         capabilities.visual.provider === "mock"
           ? "A stand-in (placeholder images)"
           : capabilities.visual.provider,
+    },
+    {
+      label: "Transcripts",
+      value: !capabilities.transcription
+        ? "Not reported (the API runs an older version)"
+        : capabilities.transcription.provider === "mock"
+          ? "A stand-in (sample text, not what was said)"
+          : "OpenAI-compatible service",
     },
     {
       label: "Publishing",

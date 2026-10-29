@@ -3,7 +3,8 @@
 import { LiveStatus } from "@/components/dashboard/LiveStatus";
 import { cx } from "@/components/ui/cx";
 import { SkeletonText } from "@/components/ui/Skeleton";
-import { modeChips, modeSummary, useRuntimeCapabilities } from "@/lib/capabilities";
+import { modeChips, modeSummary, runtimeView, useRuntimeCapabilities } from "@/lib/capabilities";
+import { RuntimeProblem } from "./RuntimeProblem";
 
 /*
  * How this server runs (UI revision R5): the runtime modes the top bar used to carry as chips, in
@@ -13,6 +14,7 @@ import { modeChips, modeSummary, useRuntimeCapabilities } from "@/lib/capabiliti
 
 export function SystemCard() {
   const runtime = useRuntimeCapabilities();
+  const view = runtimeView(runtime);
   const chips = runtime.data ? modeChips(runtime.data) : [];
   const summary = modeSummary(chips);
 
@@ -30,12 +32,10 @@ export function SystemCard() {
         </h2>
         <LiveStatus />
       </header>
-      {runtime.isPending ? (
+      {view === "loading" ? (
         <SkeletonText lines={3} />
-      ) : runtime.isError ? (
-        <p className="text-sm text-steel">
-          The server didn&apos;t say how it runs. Check that the API is up.
-        </p>
+      ) : view === "failed" ? (
+        <RuntimeProblem runtime={runtime} />
       ) : chips.length === 0 ? (
         <p className="text-sm leading-relaxed text-steel">
           Everything runs for real: Claude writes, the visual provider renders, and posts go live on
