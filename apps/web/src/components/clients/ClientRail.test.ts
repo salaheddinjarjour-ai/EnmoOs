@@ -2,7 +2,7 @@ import type { ClientListItem } from "@enmo/shared";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { labCount } from "@/components/lab/lab-model";
+import { labCount } from "@/components/lab/lab-count";
 import { ClientRail } from "./ClientRail";
 
 /*

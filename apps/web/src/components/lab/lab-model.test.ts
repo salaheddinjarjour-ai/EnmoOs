@@ -5,7 +5,6 @@ import {
   downloadPath,
   extensionOf,
   fileSlug,
-  labCount,
   namesLine,
   planZip,
   renderProgress,
@@ -166,19 +165,5 @@ describe("namesLine", () => {
     expect(namesLine([a])).toBe("p3-s1-v2.png");
     expect(namesLine([a, b])).toBe("p3-s1-v2.png and p3-s2-v2.png");
     expect(namesLine([a, b, c])).toBe("p3-s1-v2.png, p3-s2-v2.png and 1 more");
-  });
-});
-
-describe("labCount", () => {
-  // The shelf holds every upload kind (voice notes, brand files, references), not only footage.
-  it("adds a client's takes and Footage shelf files, and names both", () => {
-    expect(labCount({ takes: 0, uploads: 20 })).toEqual({
-      value: 20,
-      label: "0 takes and 20 files on the Footage shelf",
-    });
-    expect(labCount({ takes: 1, uploads: 1 })).toEqual({
-      value: 2,
-      label: "1 take and 1 file on the Footage shelf",
-    });
   });
 });

@@ -1,5 +1,4 @@
-import type { AssetDto, AssetKind, ClientCounts } from "@enmo/shared";
-import type { RailCount } from "@/components/clients/ClientRail";
+import type { AssetDto, AssetKind } from "@enmo/shared";
 import type { VaultFilters } from "@/components/vault/vault-model";
 
 /*
@@ -265,17 +264,6 @@ export function withTab(search: string, tab: LabTab): string {
   const params = new URLSearchParams(search);
   params.set("tab", tab);
   return `?${params.toString()}`;
-}
-
-/**
- * The number beside a client in the Lab's client column: what its Assets and Footage tabs hold.
- * The shelf keeps every upload kind (voice notes, brand files, references), so its files are
- * named by the shelf, not called footage.
- */
-export function labCount(counts: Pick<ClientCounts, "takes" | "uploads">): RailCount {
-  const takes = `${counts.takes} ${counts.takes === 1 ? "take" : "takes"}`;
-  const files = `${counts.uploads} ${counts.uploads === 1 ? "file" : "files"} on the Footage shelf`;
-  return { value: counts.takes + counts.uploads, label: `${takes} and ${files}` };
 }
 
 /** Rendering now is only worth a tab while something renders, or while it is the open one. */

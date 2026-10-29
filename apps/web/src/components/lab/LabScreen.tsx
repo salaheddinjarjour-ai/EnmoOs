@@ -34,10 +34,8 @@ import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { withClient as briefFor } from "@/lib/client-param";
 import { downloadClientZip, type ZipProgress } from "./download";
-import { LabClientLine } from "./LabClientLine";
 import {
   LAB_PAGE_STEP,
-  labCount,
   namesLine,
   nextShown,
   shelfOf,
@@ -49,6 +47,8 @@ import {
   type LabTab,
 } from "./lab-model";
 import { RenderingNow } from "./RenderingNow";
+import { LabClientLine } from "./LabClientLine";
+import { labCount } from "./lab-count";
 
 /*
  * ENMO Lab (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
