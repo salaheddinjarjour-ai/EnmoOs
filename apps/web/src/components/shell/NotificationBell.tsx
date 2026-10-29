@@ -2,13 +2,14 @@
 
 import type { AlertDto, ApprovalRequestDto } from "@enmo/shared";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ALERT_KIND_LABEL,
   ALERT_KIND_TONE,
   type AlertTone,
 } from "@/components/dashboard/alerts-model";
 import { cx } from "@/components/ui/cx";
+import { Name } from "@/components/ui/Name";
 import { RelativeTime } from "@/components/ui/time";
 import { shotLabel } from "@/components/vault/vault-model";
 import { useAssetList } from "@/hooks/useAssets";
@@ -97,7 +98,10 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
       text={alert.message}
       at={alert.createdAt}
       onNavigate={() => setOpen(false)}
-      onDismiss={() => dismiss(alert)}
+      dismissal={{
+        what: `${ALERT_KIND_LABEL[alert.kind]}, ${alert.message}`,
+        onDismiss: () => dismiss(alert),
+      }}
     />
   );
 
@@ -167,7 +171,16 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 href={`/brief/${encodeURIComponent(review.campaign.id)}`}
                 tone="amber"
                 label={`${review.reviewerName || "The client"} asked for changes`}
-                text={`${review.client.name} · ${review.post.ref}${review.comment ? `: ${review.comment}` : ""}`}
+                text={
+                  <>
+                    <Name>{review.client.name}</Name> · {review.post.ref}
+                    {review.comment ? (
+                      <>
+                        : <Name>{review.comment}</Name>
+                      </>
+                    ) : null}
+                  </>
+                }
                 at={review.createdAt}
                 onNavigate={() => setOpen(false)}
               />
@@ -190,7 +203,12 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 href={withClient("/approvals", request.client.id)}
                 tone="green"
                 label="Waiting for your approval"
-                text={`${request.client.name} · ${request.campaign.name} · ${request.post.ref}`}
+                text={
+                  <>
+                    <Name>{request.client.name}</Name> · <Name>{request.campaign.name}</Name> ·{" "}
+                    {request.post.ref}
+                  </>
+                }
                 at={request.createdAt}
                 onNavigate={() => setOpen(false)}
               />
@@ -212,7 +230,11 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                     href={`/lab?asset=${encodeURIComponent(take.id)}`}
                     tone="steel"
                     label={take.status === "QUEUED" ? "Queued" : "Rendering"}
-                    text={`${take.client.name} · ${shotLabel(take)} v${take.version}`}
+                    text={
+                      <>
+                        <Name>{take.client.name}</Name> · {shotLabel(take)} v{take.version}
+                      </>
+                    }
                     at={take.createdAt}
                     onNavigate={() => setOpen(false)}
                   />
@@ -242,16 +264,19 @@ function Row({
   text,
   at,
   onNavigate,
-  onDismiss,
+  dismissal,
 }: {
   href: string;
   tone: RowTone;
   label: string;
-  text: string;
+  text: ReactNode;
   at: string;
   onNavigate: () => void;
-  /** Hides the row in this browser (alerts only; approvals and client asks resolve themselves). */
-  onDismiss?: () => void;
+  /**
+   * Hides the row in this browser (alerts only; approvals and client asks resolve themselves).
+   * `what` names the row for the button's label.
+   */
+  dismissal?: { what: string; onDismiss: () => void };
 }) {
   return (
     <div className="flex items-start transition-colors hover:bg-paper/[0.04]">
@@ -273,11 +298,11 @@ function Row({
           <span className="line-clamp-2 text-[13px] leading-snug text-paper">{text}</span>
         </span>
       </Link>
-      {onDismiss ? (
+      {dismissal ? (
         <button
           type="button"
-          onClick={onDismiss}
-          aria-label={`Dismiss: ${label}, ${text}`}
+          onClick={dismissal.onDismiss}
+          aria-label={`Dismiss: ${dismissal.what}`}
           title="Dismiss from this browser"
           className="mt-1 mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors hover:bg-paper/[0.06] hover:text-paper"
         >

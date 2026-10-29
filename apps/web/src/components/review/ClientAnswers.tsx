@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { Select } from "@/components/ui/Select";
 import { RelativeTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
@@ -151,7 +152,13 @@ function AnswerRow({
         </div>
       ) : review.handledAt ? (
         <p className="text-xs text-steel">
-          Dealt with{review.handledBy ? ` by ${review.handledBy.name}` : ""}{" "}
+          Dealt with
+          {review.handledBy ? (
+            <>
+              {" "}
+              by <Name>{review.handledBy.name}</Name>
+            </>
+          ) : null}{" "}
           <RelativeTime iso={review.handledAt} />
         </p>
       ) : null}

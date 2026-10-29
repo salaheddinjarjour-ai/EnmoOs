@@ -2,6 +2,7 @@
 
 import type { CalendarItemDto } from "@enmo/shared";
 import { Dialog } from "@/components/ui/Dialog";
+import { Name } from "@/components/ui/Name";
 import { formatDayLabel, type CalendarEntry } from "./calendar-model";
 import { EventChip } from "./CalendarEvent";
 
@@ -27,7 +28,18 @@ export function DayDialog({
 }) {
   const shown = clientId ? entries.filter((entry) => entry.item.clientId === clientId) : entries;
   const clientName = clientId ? shown[0]?.item.clientName : undefined;
-  const title = day ? `${clientName ? `${clientName} · ` : ""}${formatDayLabel(day)}` : "";
+  const title = day ? (
+    <>
+      {clientName ? (
+        <>
+          <Name>{clientName}</Name> ·{" "}
+        </>
+      ) : null}
+      {formatDayLabel(day)}
+    </>
+  ) : (
+    ""
+  );
   return (
     <Dialog
       open={day !== null}

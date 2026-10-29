@@ -1,4 +1,4 @@
-import type { ChatMessageDto, PostDto, RealtimeEvent } from "@enmo/shared";
+import type { AssetStatus, ChatMessageDto, PostDto, RealtimeEvent } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import { queryKeys } from "../hooks/query-keys";
 import { effectsOf, patchPost, queryKeyId, upsertMessage } from "./realtime-events";
@@ -230,7 +230,7 @@ describe("effectsOf", () => {
   });
 
   it("refreshes post cards, the Vault and the calendar when a take changes", () => {
-    expect(
+    const take = (status: AssetStatus, isCurrent: boolean) =>
       invalidated({
         type: "asset.updated",
         payload: {
@@ -238,16 +238,23 @@ describe("effectsOf", () => {
           clientId: "cl1",
           campaignId: "c1",
           postId: "post1",
-          status: "READY",
+          status,
           version: 2,
-          isCurrent: true,
+          isCurrent,
         },
-      }),
-    ).toEqual([
+      });
+    const takeViews = [
       queryKeyId(queryKeys.posts.all),
       queryKeyId(queryKeys.assets.all),
       queryKeyId(queryKeys.calendar.all),
-    ]);
+    ];
+    // A render moving on leaves the Lab's take counts as they were, so the client list stays.
+    expect(take("RENDERING", true)).toEqual(takeViews);
+    expect(take("READY", true)).toEqual(takeViews);
+    // A new take, or one that stopped being current, changes them.
+    const counted = [...takeViews, queryKeyId(queryKeys.clients.lists())];
+    expect(take("QUEUED", true)).toEqual(counted);
+    expect(take("READY", false)).toEqual(counted);
   });
 
   it("refreshes post cards and the calendar when a publish job changes", () => {
@@ -366,7 +373,6 @@ describe("entity.updated (Phase 2)", () => {
     }) as unknown as Parameters<typeof effectsOf>[0];
 
   it("refetches every query under the entity's root", () => {
-    expect(effectsOf(event("upload"))).toEqual([{ kind: "invalidate", queryKey: ["uploads"] }]);
     expect(effectsOf(event("report"))).toEqual([{ kind: "invalidate", queryKey: ["reports"] }]);
   });
 
@@ -380,5 +386,12 @@ describe("entity.updated (Phase 2)", () => {
       kind: "invalidate",
       queryKey: ["clients"],
     });
+  });
+
+  it("refreshes the client list with the shelf, since the Lab counts its uploads", () => {
+    expect(effectsOf(event("upload"))).toEqual([
+      { kind: "invalidate", queryKey: ["uploads"] },
+      { kind: "invalidate", queryKey: queryKeys.clients.lists() },
+    ]);
   });
 });

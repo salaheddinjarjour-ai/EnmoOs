@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
@@ -46,6 +47,8 @@ import {
   type LabTab,
 } from "./lab-model";
 import { RenderingNow } from "./RenderingNow";
+import { LabClientLine } from "./LabClientLine";
+import { labCount } from "./lab-count";
 
 /*
  * ENMO Lab (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
@@ -175,11 +178,15 @@ export function LabScreen() {
       ) : assets.length === 0 && !narrowed ? (
         <EmptyState
           title={
-            shelf === "frames"
-              ? "No platform frames yet."
-              : client
-                ? `Nothing for ${client.name} yet.`
-                : "Nothing here yet."
+            shelf === "frames" ? (
+              "No platform frames yet."
+            ) : client ? (
+              <>
+                Nothing for <Name>{client.name}</Name> yet.
+              </>
+            ) : (
+              "Nothing here yet."
+            )
           }
           description={
             shelf === "frames"
@@ -291,9 +298,11 @@ export function LabScreen() {
         hidden
         title="ENMO Lab"
         description={
-          client
-            ? `${client.name} · ${client.counts.campaigns} ${client.counts.campaigns === 1 ? "campaign" : "campaigns"} · ${client.counts.posts} ${client.counts.posts === 1 ? "post" : "posts"}`
-            : "Pick a client to see only its work and download it in one zip."
+          client ? (
+            <LabClientLine client={client} />
+          ) : (
+            "Pick a client to see only its work and download it in one zip."
+          )
         }
         actions={
           client ? (
@@ -314,6 +323,7 @@ export function LabScreen() {
           loading={clients.isPending}
           picked={filters.clientId}
           onPick={pickClient}
+          countOf={(item) => labCount(item.counts)}
         />
         <div className="min-w-0">
           <Tabs
@@ -368,16 +378,24 @@ function DownloadAll({ client }: { client: NamedRef }) {
       if (result.saved === 0 && notes.length === 0) {
         toast.show({
           title: "Nothing to download yet",
-          description: `${client.name} has no finished files.`,
+          description: (
+            <>
+              <Name>{client.name}</Name> has no finished files.
+            </>
+          ),
         });
       } else if (result.saved === 0) {
         toast.error("Nothing could be saved", notes.join(" "));
       } else {
         toast.success(
           `Saved ${result.saved} ${result.saved === 1 ? "file" : "files"}`,
-          notes.length > 0
-            ? notes.join(" ")
-            : `Everything finished for ${client.name}, in one zip.`,
+          notes.length > 0 ? (
+            notes.join(" ")
+          ) : (
+            <>
+              Everything finished for <Name>{client.name}</Name>, in one zip.
+            </>
+          ),
         );
       }
     } catch (error) {

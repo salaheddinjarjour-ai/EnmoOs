@@ -57,10 +57,13 @@ function ghost(clientId: string): CalendarGhostItem {
   };
 }
 
+/** What the Lab counts doesn't reach the Command Center's rows. */
+const LAB = { takes: 0, uploads: 0 };
+
 const clients = [
-  { id: "a", name: "Bayt Coffee", counts: { posts: 12, campaigns: 2, socialAccounts: 2 } },
-  { id: "b", name: "Atlas Gym", counts: { posts: 4, campaigns: 1, socialAccounts: 1 } },
-  { id: "c", name: "Cedar Clinic", counts: { posts: 0, campaigns: 0, socialAccounts: 0 } },
+  { id: "a", name: "Bayt Coffee", counts: { posts: 12, campaigns: 2, socialAccounts: 2, ...LAB } },
+  { id: "b", name: "Atlas Gym", counts: { posts: 4, campaigns: 1, socialAccounts: 1, ...LAB } },
+  { id: "c", name: "Cedar Clinic", counts: { posts: 0, campaigns: 0, socialAccounts: 0, ...LAB } },
 ];
 
 const nothingElse = { held: 0, unscheduled: 0 };

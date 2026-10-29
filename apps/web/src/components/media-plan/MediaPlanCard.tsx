@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatDateTime } from "@/components/ui/time";
 import { useApproveMediaPlan, useReviseMediaPlan } from "@/hooks/useMediaPlans";
@@ -131,8 +132,12 @@ export function MediaPlanCard({
         </Badge>
         <span className="text-sm text-steel">
           {formatMinor(plan.totalBudgetMinor, plan.currency)}
-          {plan.requestedBy ? `, asked for by ${plan.requestedBy.name}` : ""},{" "}
-          {formatDateTime(plan.createdAt)}
+          {plan.requestedBy ? (
+            <>
+              , asked for by <Name>{plan.requestedBy.name}</Name>
+            </>
+          ) : null}
+          , {formatDateTime(plan.createdAt)}
         </span>
         {written ? (
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => downloadCsv(plan)}>

@@ -1,6 +1,7 @@
 import type { ClientDto } from "@enmo/shared";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Name } from "@/components/ui/Name";
 import { withClient } from "@/lib/client-param";
 
 /*
@@ -41,7 +42,15 @@ export function ArsenalIdle({
   const briefHref = withClient("/brief", client?.id);
   return (
     <EmptyState
-      title={client ? `No campaigns for ${client.name} yet.` : "No campaigns yet."}
+      title={
+        client ? (
+          <>
+            No campaigns for <Name>{client.name}</Name> yet.
+          </>
+        ) : (
+          "No campaigns yet."
+        )
+      }
       description="Write a brief. The Manager plans the campaign, and nothing is made until you approve the plan."
       action={
         <ButtonLink href={briefHref} variant="primary" size="lg">

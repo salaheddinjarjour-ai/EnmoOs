@@ -26,6 +26,12 @@ import { refNumber } from "../orchestrator/progress";
  * calendar days: a job on the client-local day of its scheduledFor, a ghost (a planned post's
  * platform with no job yet) on the post's targetDate. A CANCELLED job doesn't hold its day: the
  * platform shows as a ghost again, since nothing will go out unless it is scheduled anew.
+ *
+ * Prisma reads each level of an include with its own query, one after another, and the live
+ * database is a round trip of tens of milliseconds away. So the four reads (the clients, the jobs,
+ * the planned posts, the takes) don't wait on each other, and none goes deeper than three levels:
+ * the clients' names and zones are read once, not under every post, and the takes are found by the
+ * same filters as the posts instead of by the ids the other reads return.
  */
 
 /** Jobs that are (or were) really going out; a cancelled one leaves its platform unscheduled. */
@@ -37,7 +43,7 @@ const CALENDAR_JOB_STATUSES: readonly PublishStatus[] = [
   "FAILED",
 ];
 
-/** The post fields every calendar item is labelled from. */
+/** The post fields every calendar item is labelled from (its client's from clientsOf). */
 const POST_LABEL_SELECT = {
   id: true,
   ref: true,
@@ -46,40 +52,93 @@ const POST_LABEL_SELECT = {
   angle: true,
   campaignId: true,
   clientId: true,
-  client: { select: { name: true, timezone: true } },
 } as const satisfies Prisma.PostSelect;
 
 type LabelledPost = Prisma.PostGetPayload<{ select: typeof POST_LABEL_SELECT }>;
+
+interface CalendarClient {
+  name: string;
+  timezone: string;
+}
 
 function titleOf(post: Pick<LabelledPost, "hook" | "angle" | "ref">): string {
   return post.hook?.trim() || post.angle?.trim() || post.ref;
 }
 
-function baseOf(post: LabelledPost, platform: Platform, date: string, thumbUrl: string | null) {
+function baseOf(
+  post: LabelledPost,
+  client: CalendarClient,
+  platform: Platform,
+  date: string,
+  thumbUrl: string | null,
+) {
   return {
     postId: post.id,
     campaignId: post.campaignId,
     clientId: post.clientId,
-    clientName: post.client.name,
+    clientName: client.name,
     platform,
     postType: post.type,
     date,
-    timezone: post.client.timezone,
+    timezone: client.timezone,
     title: titleOf(post),
     thumbUrl,
   };
 }
 
-/** Each post's first ready current take, as the URL a cell shows (the poster for a video). */
-async function thumbsOf(db: DbClient, postIds: readonly string[]): Promise<Map<string, string>> {
-  if (postIds.length === 0) return new Map();
+/** The name and zone of every client the range can show (archived ones keep their jobs), by id. */
+async function clientsOf(db: DbClient, query: CalendarQuery): Promise<Map<string, CalendarClient>> {
+  const clients = await db.client.findMany({
+    where: query.clientId ? { id: query.clientId } : {},
+    select: { id: true, name: true, timezone: true },
+  });
+  return new Map(clients.map(({ id, ...client }) => [id, client]));
+}
+
+/**
+ * Jobs that may fall on one of the range's days: the range widened by a day each side, since every
+ * UTC offset fits in that. Each is placed on its client-local day once the clients are read.
+ */
+function jobWhere(query: CalendarQuery): Prisma.PublishJobWhereInput {
+  return {
+    status: { in: [...CALENDAR_JOB_STATUSES] },
+    scheduledFor: {
+      gte: new Date(dateFromIsoDate(query.from).getTime() - DAY_MS),
+      lt: new Date(dateFromIsoDate(query.to).getTime() + 2 * DAY_MS),
+    },
+  };
+}
+
+/** Posts planned inside the range, whose campaign and client aren't archived. */
+function plannedWhere(query: CalendarQuery): Prisma.PostWhereInput {
+  return {
+    targetDate: { gte: dateFromIsoDate(query.from), lte: dateFromIsoDate(query.to) },
+    campaign: { status: { not: "ARCHIVED" } },
+    client: { archivedAt: null },
+    ...(query.clientId ? { clientId: query.clientId } : {}),
+  };
+}
+
+/**
+ * The first ready current take (the poster for a video) of every post the range can show, by post:
+ * one planned in it, or one with a job near it.
+ */
+async function thumbsOf(db: DbClient, query: CalendarQuery): Promise<Map<string, string>> {
   const takes = await db.asset.findMany({
     where: {
-      postId: { in: [...new Set(postIds)] },
       role: "SHOT",
       isCurrent: true,
       status: "READY",
       url: { not: null },
+      post: {
+        OR: [
+          plannedWhere(query),
+          {
+            ...(query.clientId ? { clientId: query.clientId } : {}),
+            variants: { some: { publishJob: { is: jobWhere(query) } } },
+          },
+        ],
+      },
     },
     select: {
       id: true,
@@ -110,38 +169,19 @@ async function thumbsOf(db: DbClient, postIds: readonly string[]): Promise<Map<s
   return thumbs;
 }
 
-/**
- * Jobs whose scheduledFor falls on one of the range's days in their client's time zone. The query
- * widens the range by a day each side (every UTC offset fits in that), then each job is placed on
- * its client-local day.
- */
-async function jobsInRange(db: DbClient, query: CalendarQuery) {
-  const jobs = await db.publishJob.findMany({
+function jobsNearRange(db: DbClient, query: CalendarQuery) {
+  return db.publishJob.findMany({
     where: {
-      status: { in: [...CALENDAR_JOB_STATUSES] },
-      scheduledFor: {
-        gte: new Date(dateFromIsoDate(query.from).getTime() - DAY_MS),
-        lt: new Date(dateFromIsoDate(query.to).getTime() + 2 * DAY_MS),
-      },
+      ...jobWhere(query),
       ...(query.clientId ? { variant: { post: { clientId: query.clientId } } } : {}),
     },
     include: { variant: { select: { post: { select: POST_LABEL_SELECT } } } },
   });
-  return jobs.flatMap((job) => {
-    const date = calendarDay(job.scheduledFor, job.variant.post.client.timezone);
-    return date < query.from || date > query.to ? [] : [{ job, date }];
-  });
 }
 
-/** Posts planned inside the range, whose campaign and client aren't archived. */
 function postsPlannedInRange(db: DbClient, query: CalendarQuery) {
   return db.post.findMany({
-    where: {
-      targetDate: { gte: dateFromIsoDate(query.from), lte: dateFromIsoDate(query.to) },
-      campaign: { status: { not: "ARCHIVED" } },
-      client: { archivedAt: null },
-      ...(query.clientId ? { clientId: query.clientId } : {}),
-    },
+    where: plannedWhere(query),
     select: {
       ...POST_LABEL_SELECT,
       status: true,
@@ -155,7 +195,11 @@ function postsPlannedInRange(db: DbClient, query: CalendarQuery) {
 type PlannedPost = Awaited<ReturnType<typeof postsPlannedInRange>>[number];
 
 /** The post's platforms that take its type but have no job that counts, as ghost slots. */
-function ghostsOf(post: PlannedPost, thumbUrl: string | null): CalendarGhostItem[] {
+function ghostsOf(
+  post: PlannedPost,
+  client: CalendarClient,
+  thumbUrl: string | null,
+): CalendarGhostItem[] {
   if (!post.targetDate) return [];
   const date = isoDate(post.targetDate);
   return post.platforms.flatMap((platform) => {
@@ -164,7 +208,7 @@ function ghostsOf(post: PlannedPost, thumbUrl: string | null): CalendarGhostItem
     if (job && job.status !== "CANCELLED") return [];
     return [
       {
-        ...baseOf(post, platform, date, thumbUrl),
+        ...baseOf(post, client, platform, date, thumbUrl),
         kind: "ghost" as const,
         id: calendarGhostId(post.id, platform),
         postStatus: post.status,
@@ -203,26 +247,26 @@ export async function listCalendar(
   query: CalendarQuery,
 ): Promise<CalendarResponse> {
   const db = deps.prisma;
-  if (query.clientId) {
-    const client = await db.client.findUnique({
-      where: { id: query.clientId },
-      select: { id: true },
-    });
-    if (!client) throw notFound("Client");
-  }
-  const jobs = await jobsInRange(db, query);
-  const posts = await postsPlannedInRange(db, query);
-  const thumbs = await thumbsOf(db, [
-    ...jobs.map(({ job }) => job.variant.post.id),
-    ...posts.map((post) => post.id),
+  const [clients, jobs, posts, thumbs] = await Promise.all([
+    clientsOf(db, query),
+    jobsNearRange(db, query),
+    postsPlannedInRange(db, query),
+    thumbsOf(db, query),
   ]);
+  if (query.clientId && !clients.has(query.clientId)) throw notFound("Client");
   const thumbOf = (postId: string) => thumbs.get(postId) ?? null;
 
+  // Every post's client is among `clients`, but for one added after that read began: the next read
+  // shows its items.
   const placed: Placed[] = [
-    ...jobs.map(({ job, date }): Placed => {
+    ...jobs.flatMap((job): Placed[] => {
       const { post } = job.variant;
+      const client = clients.get(post.clientId);
+      if (!client) return [];
+      const date = calendarDay(job.scheduledFor, client.timezone);
+      if (date < query.from || date > query.to) return [];
       const item: CalendarJobItem = {
-        ...baseOf(post, job.platform, date, thumbOf(post.id)),
+        ...baseOf(post, client, job.platform, date, thumbOf(post.id)),
         kind: "job",
         id: job.id,
         variantId: job.variantId,
@@ -235,11 +279,16 @@ export async function listCalendar(
         slotReason: job.slotReason,
         lastError: job.lastError,
       };
-      return { item, ref: post.ref };
+      return [{ item, ref: post.ref }];
     }),
-    ...posts.flatMap((post) =>
-      ghostsOf(post, thumbOf(post.id)).map((item): Placed => ({ item, ref: post.ref })),
-    ),
+    ...posts.flatMap((post) => {
+      const client = clients.get(post.clientId);
+      if (!client) return [];
+      return ghostsOf(post, client, thumbOf(post.id)).map((item): Placed => ({
+        item,
+        ref: post.ref,
+      }));
+    }),
   ];
   return {
     from: query.from,
