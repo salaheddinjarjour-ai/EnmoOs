@@ -14,6 +14,7 @@ import {
   FfmpegAssembler,
   LocalStorage,
   VideoAssemblyError,
+  brandFontDescription,
   brandFontFile,
   videoPosterKey,
   type SpawnFunction,
@@ -23,9 +24,11 @@ import {
 } from "../src";
 import { OUTPUT_POSTER, OUTPUT_VIDEO, planAssembly } from "../src/video/ffmpeg-args";
 import {
+  LINE_SHADOW,
   VIDEO_SIZE,
   layoutVideoOverlay,
   measureWithSharp,
+  renderOverlayLine,
   videoSafeArea,
   type TextMeasure,
 } from "../src/video/ffmpeg-overlay";
@@ -102,23 +105,6 @@ function request(overrides: Partial<VideoAssembleRequest> = {}): VideoAssembleRe
   };
 }
 
-/** A filter chain's filters: split on the commas outside '…' quotes. */
-function filtersOf(chain: string): string[] {
-  const filters: string[] = [];
-  let quoted = false;
-  let current = "";
-  for (const char of chain) {
-    if (char === "'") quoted = !quoted;
-    if (char === "," && !quoted) {
-      filters.push(current);
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-  return [...filters, current];
-}
-
 /** The VideoAssemblyError `promise` rejects with. */
 async function failure(promise: Promise<unknown>): Promise<VideoAssemblyError> {
   const error = await promise.then(
@@ -152,11 +138,16 @@ describe("planAssembly: the ffmpeg argument builder", () => {
       "-loglevel",
       "error",
       "-y",
-      // Footage is read no further than its scene; a still is looped at 30 fps for its scene.
+      // Footage is read no further than its scene; a still is looped at 30 fps for its scene. Each
+      // input's decoder gets two threads.
+      "-threads",
+      "2",
       "-t",
       "2.500",
       "-i",
       "clip-00.mp4",
+      "-threads",
+      "2",
       "-loop",
       "1",
       "-framerate",
@@ -172,6 +163,21 @@ describe("planAssembly: the ffmpeg argument builder", () => {
       "6.000",
       "-i",
       "anullsrc=channel_layout=stereo:sample_rate=48000",
+      // The overlay lines, each set beforehand as a PNG and decoded once, without extra threads.
+      "-threads",
+      "1",
+      "-i",
+      "text-00-0.png",
+      "-threads",
+      "1",
+      "-i",
+      "text-00-1.png",
+      "-threads",
+      "1",
+      "-i",
+      "text-01-0.png",
+      "-filter_complex_threads",
+      "1",
       "-filter_complex",
       "<graph>",
       "-map",
@@ -204,13 +210,18 @@ describe("planAssembly: the ffmpeg argument builder", () => {
       "+faststart",
       "-map_metadata",
       "-1",
+      // Two encoder threads and one filter thread, whatever the host's CPU count.
+      "-threads",
+      "2",
+      "-filter_threads",
+      "1",
       "-t",
       "6.000",
       OUTPUT_VIDEO,
     ]);
 
-    const [first, second, concat, overlays, ...rest] = graph.split(";");
-    expect(rest).toEqual([]);
+    const [first, second, concat, ...overlays] = graph.split(";");
+    expect(overlays).toHaveLength(4);
     const scene = (index: number, duration: string) =>
       [
         `[${index}:v]setpts=PTS-STARTPTS`,
@@ -226,19 +237,25 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     expect(first).toBe(scene(0, "2.500"));
     expect(second).toBe(scene(1, "3.500"));
     expect(concat).toBe("[v0][v1]concat=n=2:v=1:a=0[vcat]");
-    expect(overlays!.startsWith("[vcat]")).toBe(true);
-    expect(overlays!.endsWith("[vout]")).toBe(true);
+    expect(overlays[0]!.startsWith("[vcat]")).toBe(true);
+    expect(overlays.at(-1)!.endsWith("[vout]")).toBe(true);
 
-    // The poster: the assembled video's first frame.
+    // The poster: the assembled video's first frame, on the same few threads.
     expect(plan.posterArgs).toEqual([
       "-hide_banner",
       "-nostdin",
       "-loglevel",
       "error",
       "-y",
+      "-threads",
+      "2",
       "-i",
       OUTPUT_VIDEO,
       "-frames:v",
+      "1",
+      "-threads",
+      "2",
+      "-filter_threads",
       "1",
       "-update",
       "1",
@@ -246,73 +263,55 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     ]);
   });
 
-  it("burns each scene's overlay in with the brand fonts, in the safe zone, while its scene plays", async () => {
+  it("lays each scene's overlay on as lines set beforehand, in the safe zone, while its scene plays", async () => {
     const plan = await planAssembly(request(), halfEm);
     const graph = after(plan.args, "-filter_complex")!;
-    const filters = filtersOf(
-      graph
-        .split(";")[3]!
-        .replace(/^\[vcat\]/, "")
-        .replace(/\[vout\]$/, ""),
-    );
+    const steps = graph.split(";").slice(3);
 
     // Scene 0 (0–2.5s): the headline in the display font, wrapped to two lines at 104px (half-em
     // glyphs: 16 characters fit the 885px safe width), sitting on the bottom of the safe zone
-    // (1920 × 0.8 = 1536) over a soft band of the brand's ground colour.
+    // (1920 × 0.8 = 1536) over a soft band of the brand's ground colour. Inputs 0–1 are the clips
+    // and 2 the silent track, so the lines' PNGs are inputs 3, 4 and 5.
     const enable0 = "enable='between(t,0.000,2.483)'";
-    expect(filters.slice(0, 3)).toEqual([
-      `drawbox=x=0:y=1246:w=1080:h=352:color=0x1A120B@0.55:t=fill:${enable0}`,
-      [
-        "drawtext=fontfile=SPACE_GROTESK.ttf",
-        "textfile=text-00-0.txt",
-        "expansion=none",
-        "fontsize=104",
-        "fontcolor=0xFDF6EC",
-        "x=65+(885-text_w)/2",
-        "y=1313",
-        enable0,
-      ].join(":"),
-      [
-        "drawtext=fontfile=SPACE_GROTESK.ttf",
-        "textfile=text-00-1.txt",
-        "expansion=none",
-        "fontsize=104",
-        "fontcolor=0xFDF6EC",
-        "x=65+(885-text_w)/2",
-        "y=1427",
-        enable0,
-      ].join(":"),
+    expect(steps.slice(0, 3)).toEqual([
+      `[vcat]drawbox=x=0:y=1246:w=1080:h=352:color=0x1A120B@0.55:t=fill:${enable0}[o1]`,
+      `[o1][3:v]overlay=x=65+(885-overlay_w)/2:y=1313:${enable0}[o2]`,
+      `[o2][4:v]overlay=x=65+(885-overlay_w)/2:y=1427:${enable0}[o3]`,
     ]);
     // Scene 1 (2.5–6s): the caption in the body font, left-aligned at the top of the safe zone
-    // (1920 × 0.12 = 230), with no scrim but a shadow.
+    // (1920 × 0.12 = 230), with no scrim, so its PNG carries a shadow.
     const enable1 = "enable='between(t,2.500,5.983)'";
-    expect(filters.slice(3)).toEqual([
-      [
-        "drawtext=fontfile=INTER.ttf",
-        "textfile=text-01-0.txt",
-        "expansion=none",
-        "fontsize=40",
-        "fontcolor=0xFDF6EC",
-        "x=65",
-        "y=236",
-        "shadowcolor=0x000000@0.6",
-        "shadowx=2",
-        "shadowy=2",
-        enable1,
-      ].join(":"),
-    ]);
+    expect(steps.slice(3)).toEqual([`[o3][5:v]overlay=x=65:y=236:${enable1}[vout]`]);
 
-    // The words travel in text files, never through the filtergraph.
-    expect(plan.texts).toEqual([
-      { name: "text-00-0.txt", text: "Iced, after" },
-      { name: "text-00-1.txt", text: "iftar." },
-      { name: "text-01-0.txt", text: "Cold brew, done properly" },
-    ]);
-    expect(plan.fonts).toEqual([
-      { font: "SPACE_GROTESK", name: "SPACE_GROTESK.ttf" },
-      { font: "INTER", name: "INTER.ttf" },
+    // The words are set by sharp (Pango, which shapes Arabic), never by ffmpeg.
+    expect(plan.lines).toEqual([
+      {
+        name: "text-00-0.png",
+        text: "Iced, after",
+        font: "SPACE_GROTESK",
+        fontSize: 104,
+        colour: "#FDF6EC",
+        shadow: false,
+      },
+      {
+        name: "text-00-1.png",
+        text: "iftar.",
+        font: "SPACE_GROTESK",
+        fontSize: 104,
+        colour: "#FDF6EC",
+        shadow: false,
+      },
+      {
+        name: "text-01-0.png",
+        text: "Cold brew, done properly",
+        font: "INTER",
+        fontSize: 40,
+        colour: "#FDF6EC",
+        shadow: true,
+      },
     ]);
     expect(graph).not.toContain("Iced");
+    expect(graph).not.toContain("drawtext");
   });
 
   it("aligns right against the safe zone's right edge and centres a block in the middle", async () => {
@@ -328,10 +327,24 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     const graph = after(plan.args, "-filter_complex")!;
     const safe = videoSafeArea();
     // One 64px line (18 half-em characters, 83px pitch) centred in the safe area: 230 + 612 + 10.
-    expect(graph).toContain(`x=${safe.left + safe.width}-text_w`);
-    expect(graph).toContain(":y=852:");
+    expect(graph).toContain(`[2:v]overlay=x=${safe.left + safe.width}-overlay_w:y=852:`);
     expect(graph).toContain("color=0x1A120B@0.82:t=fill");
-    expect(graph).toContain("fontfile=INTER.ttf");
+    expect(plan.lines).toEqual([expect.objectContaining({ font: "INTER", shadow: false })]);
+
+    // A shadow widens the PNG by its offset: the words themselves still line up.
+    const shadowed = await planAssembly(
+      request({
+        clips: [clip(0)],
+        overlays: [
+          overlay(0, { text: "Iced", align: "right", style: "caption", scrim: "none" }),
+          overlay(0, { text: "Iced", align: "center", style: "caption", scrim: "none" }),
+        ],
+      }),
+      halfEm,
+    );
+    const shadowedGraph = after(shadowed.args, "-filter_complex")!;
+    expect(shadowedGraph).toContain(`x=${safe.left + safe.width}-(overlay_w-2):`);
+    expect(shadowedGraph).toContain(`x=${safe.left}+(${safe.width}-(overlay_w-2))/2:`);
   });
 
   it("shrinks and wraps long words within the safe width, and truncates only what can't fit", async () => {
@@ -387,8 +400,8 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     );
     const graph = after(plan.args, "-filter_complex")!;
     expect(graph.split(";").at(-1)).toBe("[v0]concat=n=1:v=1:a=0[vout]");
-    expect(plan.texts).toEqual([]);
-    expect(plan.fonts).toEqual([]);
+    expect(plan.lines).toEqual([]);
+    expect(plan.args.filter((arg) => arg.endsWith(".png"))).toEqual([]);
     expect(after(plan.args, "-map")).toBe("[vout]");
   });
 
@@ -546,17 +559,27 @@ describe("FfmpegAssembler", () => {
     const [assembly, poster] = calls;
     expect(assembly!.args).toEqual((await planAssembly(request(), halfEm)).args);
     expect(poster!.args.at(-1)).toBe(OUTPUT_POSTER);
-    // ffmpeg ran inside a scratch directory holding the clips, the brand TTFs and the words.
+    // ffmpeg ran inside a scratch directory holding the clips and each overlay line as a PNG,
+    // set in the brand TTF beforehand.
     expect(path.dirname(assembly!.cwd)).toBe(scratch);
     expect(assembly!.files.get("clip-00.mp4")).toEqual(CLIP0);
     expect(assembly!.files.get("clip-01.png")).toEqual(STILL);
-    expect(assembly!.files.get("SPACE_GROTESK.ttf")).toEqual(
-      readFileSync(brandFontFile("SPACE_GROTESK")),
+    expect([...assembly!.files.keys()].sort()).toEqual([
+      "clip-00.mp4",
+      "clip-01.png",
+      "text-00-0.png",
+      "text-00-1.png",
+      "text-01-0.png",
+    ]);
+    expect(assembly!.files.get("text-00-0.png")).toEqual(
+      await renderOverlayLine({
+        text: "Iced, after",
+        font: "SPACE_GROTESK",
+        fontSize: 104,
+        colour: "#FDF6EC",
+        shadow: false,
+      }),
     );
-    expect(assembly!.files.get("INTER.ttf")?.length).toBe(
-      readFileSync(brandFontFile("INTER")).length,
-    );
-    expect(assembly!.files.get("text-00-0.txt")?.toString("utf8")).toBe("Iced, after");
 
     expect(await storage.get(result.storageKey!)).toEqual({
       body: FAKE_VIDEO,
@@ -716,6 +739,79 @@ describe("measureWithSharp", () => {
   });
 });
 
+describe("renderOverlayLine", () => {
+  const line = {
+    text: "Iced, after",
+    font: "SPACE_GROTESK",
+    fontSize: 104,
+    colour: "#FDF6EC",
+    shadow: false,
+  } as const;
+
+  it("sets a line in the brand TTF as a PNG cut to its ink, in the text colour", async () => {
+    const png = await renderOverlayLine(line);
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+    expect((await sharp(png).metadata()).format).toBe("png");
+    expect(info.channels).toBe(4);
+    // As wide as the layout measured it, so the graph aligns it by its own width.
+    expect(info.width).toBe(await measureWithSharp(line.text, line.font, line.fontSize));
+    expect(info.height).toBeGreaterThan(line.fontSize * 0.6);
+    expect(info.height).toBeLessThan(line.fontSize * 1.2);
+    // Its top-left corner is where the ink starts (where drawtext put the top of the words).
+    const alpha = (x: number, y: number) => data[(y * info.width + x) * 4 + 3]!;
+    expect(Math.max(...Array.from({ length: info.width }, (_, x) => alpha(x, 0)))).toBeGreaterThan(
+      0,
+    );
+    expect(Math.max(...Array.from({ length: info.height }, (_, y) => alpha(0, y)))).toBeGreaterThan(
+      0,
+    );
+    // Solid pixels are the text colour.
+    let solid = -1;
+    for (let i = 0; i < info.width * info.height; i++) if (data[i * 4 + 3] === 255) solid = i;
+    expect([...data.subarray(solid * 4, solid * 4 + 3)]).toEqual([0xfd, 0xf6, 0xec]);
+  });
+
+  it("adds a soft shadow down and to the right for words with no scrim behind them", async () => {
+    const plain = await sharp(await renderOverlayLine(line)).metadata();
+    const shadowed = await renderOverlayLine({ ...line, shadow: true });
+    const { data, info } = await sharp(shadowed).raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([
+      plain.width + LINE_SHADOW.offset,
+      plain.height + LINE_SHADOW.offset,
+    ]);
+    // The bottom-right corner holds only shadow: black at the shadow's opacity.
+    const corner = (info.width * info.height - 1) * 4;
+    let shadow = -1;
+    for (let i = corner; i >= 0; i -= 4) {
+      if (data[i + 3]! > 0) {
+        shadow = i;
+        break;
+      }
+    }
+    expect([...data.subarray(shadow, shadow + 3)]).toEqual([0, 0, 0]);
+    let darkest = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 0) {
+        darkest = Math.max(darkest, data[i + 3]!);
+      }
+    }
+    expect(darkest / 255).toBeCloseTo(LINE_SHADOW.opacity, 1);
+  });
+
+  it("sets Pango's markup characters as text and Arabic in Tajawal", async () => {
+    const marked = await sharp(
+      await renderOverlayLine({ ...line, text: "Fish & chips <today>" }),
+    ).metadata();
+    expect(marked.width).toBe(
+      await measureWithSharp("Fish & chips <today>", line.font, line.fontSize),
+    );
+    const arabic = await sharp(
+      await renderOverlayLine({ ...line, text: "قهوة مثلجة", font: "TAJAWAL" }),
+    ).metadata();
+    expect(arabic.width).toBe(await measureWithSharp("قهوة مثلجة", "TAJAWAL", line.fontSize));
+  });
+});
+
 /* ─── a real ffmpeg, when there is one ────────────────────────────────────────────────────────── */
 
 const FFMPEG_PATH = process.env.FFMPEG_PATH?.trim() || null;
@@ -792,4 +888,162 @@ describe("FfmpegAssembler with a real ffmpeg", () => {
     },
     120_000,
   );
+
+  it.skipIf(!FFMPEG_PATH)(
+    FFMPEG_PATH
+      ? `burns Arabic words in shaped as Pango sets them, every letter drawn, with ${FFMPEG_PATH}`
+      : "burns Arabic words in shaped (skipped: FFMPEG_PATH is not set, so no ffmpeg binary to run)",
+    async () => {
+      const ffmpeg = FFMPEG_PATH!;
+      const run = promisify(execFile);
+      const dir = await mkdtemp(path.join(tmpdir(), "enmo-ffmpeg-arabic-"));
+      try {
+        const storage = new LocalStorage({
+          dir: path.join(dir, "files"),
+          publicBaseUrl: "http://x/files",
+        });
+        const still = await sharp({
+          create: { ...VIDEO_SIZE, channels: 3, background: { r: 51, g: 85, b: 119 } },
+        })
+          .png()
+          .toBuffer();
+        await storage.put("clients/c1/assets/still0.png", still, "image/png");
+        // Final and isolated forms (ة ر) are where a renderer without Arabic shaping draws boxes.
+        const arabic = overlay(0, {
+          text: "قهوة مثلجة بعد الإفطار، كما يجب",
+          position: "center",
+          style: "headline",
+          scrim: "strong",
+        });
+        const assembler = new FfmpegAssembler({
+          ffmpegPath: ffmpeg,
+          storage,
+          spawn: nodeSpawn,
+          fetch: globalThis.fetch,
+          tmpDir: dir,
+        });
+        const result = await assembler.assemble(
+          request({
+            clips: [
+              clip(0, {
+                kind: "IMAGE",
+                storageKey: "clients/c1/assets/still0.png",
+                mimeType: "image/png",
+                durationSec: 1,
+                renderedSec: null,
+                posterKey: null,
+              }),
+            ],
+            overlays: [arabic],
+          }),
+        );
+        const out = path.join(dir, "out.mp4");
+        writeFileSync(out, (await storage.get(result.storageKey!))!.body);
+        const framePng = path.join(dir, "frame.png");
+        await run(
+          ffmpeg,
+          ["-hide_banner", "-loglevel", "error", "-y", "-ss", "0.5", "-i", out].concat([
+            "-frames:v",
+            "1",
+            framePng,
+          ]),
+        );
+        const frame = await lumaOf(sharp(framePng));
+
+        // Where the assembler lays the words out, and each line as Pango shapes it on its own.
+        const layout = (await layoutVideoOverlay(arabic, request().fonts, measureWithSharp))!;
+        expect(layout.font).toBe("TAJAWAL");
+        expect(layout.lines.length).toBeGreaterThan(1);
+        for (const line of layout.lines) {
+          const shaped = await alphaOf(
+            sharp({
+              text: {
+                text: line.text,
+                font: brandFontDescription(layout.font, layout.fontSize),
+                fontfile: brandFontFile(layout.font),
+                rgba: true,
+                dpi: 72,
+              },
+            }),
+          );
+          const { left, width } = layout.safe;
+          const at = { x: Math.round(left + (width - shaped.width) / 2), y: line.y };
+          // The words' coverage in the frame against the shaped line's: every 24-px tile matches.
+          const mismatch = worstTileMismatch(frame, shaped, at);
+          expect(mismatch, `line "${line.text}"`).toBeLessThan(0.12);
+        }
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
 });
+
+/* ─── comparing burned-in words with Pango's ──────────────────────────────────────────────────── */
+
+interface Plane {
+  data: Buffer;
+  width: number;
+  height: number;
+}
+
+type Image = ReturnType<typeof sharp>;
+
+async function lumaOf(image: Image): Promise<Plane> {
+  const { data, info } = await image.greyscale().raw().toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
+}
+
+async function alphaOf(image: Image): Promise<Plane> {
+  const { data, info } = await image
+    .ensureAlpha()
+    .extractChannel(3)
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
+}
+
+/**
+ * How far the words burned into `frame` stray from `line` (the line's own coverage, 0–255) placed
+ * at `at`: the frame's luma is turned back into coverage between the band behind the words and the
+ * words' own colour, and compared tile by tile. The worst tile's mean difference (0 = the same
+ * shapes, 1 = opposite), at the best placement within a few pixels (the scale filter and the
+ * overlay filter round positions differently).
+ */
+function worstTileMismatch(frame: Plane, line: Plane, at: { x: number; y: number }): number {
+  const TILE = 24;
+  const SLACK = 3;
+  const lumaAt = (x: number, y: number) => frame.data[y * frame.width + x]!;
+  // The band, just above the line; the words' colour, the brightest of the frame where they are.
+  const band = lumaAt(at.x, Math.max(0, at.y - 12));
+  let ink = band;
+  for (let y = at.y; y < at.y + line.height; y++) {
+    for (let x = at.x; x < at.x + line.width; x++) ink = Math.max(ink, lumaAt(x, y));
+  }
+  const coverage = (x: number, y: number) =>
+    Math.min(1, Math.max(0, (lumaAt(x, y) - band) / Math.max(1, ink - band)));
+
+  let best = Infinity;
+  for (let dy = -SLACK; dy <= SLACK; dy++) {
+    for (let dx = -SLACK; dx <= SLACK; dx++) {
+      let worst = 0;
+      for (let ty = 0; ty < line.height; ty += TILE) {
+        for (let tx = 0; tx < line.width; tx += TILE) {
+          let sum = 0;
+          let count = 0;
+          for (let y = ty; y < Math.min(line.height, ty + TILE); y++) {
+            for (let x = tx; x < Math.min(line.width, tx + TILE); x++) {
+              const expected = line.data[y * line.width + x]! / 255;
+              sum += Math.abs(coverage(at.x + dx + x, at.y + dy + y) - expected);
+              count++;
+            }
+          }
+          worst = Math.max(worst, sum / count);
+        }
+      }
+      best = Math.min(best, worst);
+    }
+  }
+  return best;
+}

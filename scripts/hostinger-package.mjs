@@ -28,10 +28,10 @@ const MAX_ZIP_BYTES = 10 * 1024 * 1024;
 /**
  * The API's ffmpeg, for the upload only (the workspace and its lockfile don't have it): its install
  * step downloads John Van Sickle's static Linux build (GPL-3.0) from the package's GitHub release,
- * and start.mjs points FFMPEG_PATH at it. Pinned to 5.2.0, which ships ffmpeg 6.0: 5.3.0's
- * ffmpeg 7.0.2 build has no drawtext filter (since ffmpeg 6.1 it needs HarfBuzz, which that build
- * leaves out), so reels couldn't have their overlays burned in. Optional, so a failed download
- * leaves the API without ffmpeg instead of failing the whole install.
+ * and start.mjs points FFMPEG_PATH at it. Pinned to 5.2.0 (ffmpeg 6.0), the build checked end to
+ * end with reels, Arabic overlays and captions, and an emulated Hostinger install (docs/HOSTINGER.md
+ * "Video"). Optional, so a failed download leaves the API without ffmpeg instead of failing the
+ * whole install.
  */
 const FFMPEG_STATIC_VERSION = "5.2.0";
 

@@ -366,11 +366,12 @@ native format, and TikTok publishes through its Content Posting API.
   not the script's, and Manager QA sends a reel whose first scene runs shorter than a platform
   takes a video (3s) back to the Copywriter before it reaches approval. With `FFMPEG_PATH` set,
   the `FfmpegAssembler` joins every scene's clip at 30 fps, 1080×1920, H.264 High yuv420p with a
-  silent AAC track and `+faststart`, burns the overlays in with `drawtext` in the brand's font
-  files over a scrim, and writes a JPEG poster from the first frame. An assembly that fails for
-  good is recorded on the variant, so the sweeper doesn't queue it again until the frames are
-  re-cut. `VIDEO_ASSEMBLER=remotion` swaps in the animated Remotion engine instead (see _Video
-  engines_).
+  silent AAC track and `+faststart`, burns the overlays in over a scrim (each line set by sharp
+  in the brand's font files, so Arabic is shaped, and laid on as a PNG), and writes a JPEG poster
+  from the first frame. Every ffmpeg run is held to two threads per codec and one per filtergraph.
+  An assembly that fails for good is recorded on the variant, so the sweeper doesn't queue it
+  again until the frames are re-cut. `VIDEO_ASSEMBLER=remotion` swaps in the animated Remotion
+  engine instead (see _Video engines_).
 - **Revisions and approval.** A visual change request re-runs direct → adapt → qa, a copy edit
   re-cuts the frames, and Manager QA can send the layout back to the Adapter alone. Only
   variants whose plan changed are re-cut, as their next version. The approval content hash
@@ -785,7 +786,7 @@ names the one in use.
 | Engine     | Picked when                                                           | What goes out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `noop`     | `auto` without `FFMPEG_PATH` (the default), or `VIDEO_ASSEMBLER=noop` | The first scene's clip as the provider rendered it; the overlays stay metadata the preview draws. Top bar: FIRST CLIP ONLY.                                                                                                                                                                                                                                                                                                                                                                                 |
-| `ffmpeg`   | `auto` with `FFMPEG_PATH` set, or `VIDEO_ASSEMBLER=ffmpeg`            | Every scene's clip joined at 30 fps and 1080×1920 (H.264 High, yuv420p, silent AAC), the overlays burned in with `drawtext` in the brand TTFs over a scrim, and a JPEG poster.                                                                                                                                                                                                                                                                                                                              |
+| `ffmpeg`   | `auto` with `FFMPEG_PATH` set, or `VIDEO_ASSEMBLER=ffmpeg`            | Every scene's clip joined at 30 fps and 1080×1920 (H.264 High, yuv420p, silent AAC), the overlays burned in over a scrim (each line set by sharp in the brand TTFs, so Arabic is shaped), and a JPEG poster.                                                                                                                                                                                                                                                                                                |
 | `remotion` | `VIDEO_ASSEMBLER=remotion` only                                       | `@enmo/motion`'s `EnmoReel` composition rendered in a headless Chromium: every clip in scene order (stills with a slow Ken Burns push), crossfades on ENMO's ease, each overlay animated by its style (a headline slides up, body text fades in, a caption arrives word by word) inside the 9:16 safe zone, and the client's name on an end card when the reel stays within 90 s. H.264 CRF 20, yuv420p BT.709, 30 fps, 1080×1920, silent AAC, and a JPEG poster from frame 15. Top bar: MOTION · REMOTION. |
 
 **How the Remotion engine runs.**

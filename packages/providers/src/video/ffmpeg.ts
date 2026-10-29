@@ -1,9 +1,8 @@
 import type { ChildProcess, spawn } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { brandFontFile } from "../imaging/fonts";
 import type { Storage } from "../storage/types";
 import {
   OUTPUT_POSTER,
@@ -12,7 +11,7 @@ import {
   type AssemblyPlan,
   type ScratchClip,
 } from "./ffmpeg-args";
-import { measureWithSharp, type TextMeasure } from "./ffmpeg-overlay";
+import { measureWithSharp, renderOverlayLine, type TextMeasure } from "./ffmpeg-overlay";
 import { messageOf, readClipBytes, storageKeyOrRefuse } from "./sources";
 import {
   VideoAssemblyError,
@@ -26,10 +25,11 @@ import {
  * FfmpegAssembler (DESIGN §F), used when FFMPEG_PATH is set: fetches each scene's clip from
  * Storage (or its URL) into a scratch directory, joins them in scene order trimmed to their
  * scenes, scales to 1080×1920 at 30 fps (H.264 High, yuv420p, +faststart, a silent AAC track),
- * burns each scene's overlay in with drawtext and the brand TTFs inside the 9:16 safe zone, writes
- * a JPEG poster of the first frame, and uploads both. ffmpeg runs through an injected spawn so
- * tests can check the argument list without the binary (ffmpeg-args.ts builds it). The scratch
- * directory is removed whatever happens.
+ * burns each scene's overlay in inside the 9:16 safe zone (each line set by sharp in the brand TTF
+ * as a PNG, so Arabic is shaped, and laid on by ffmpeg), writes a JPEG poster of the first frame,
+ * and uploads both. ffmpeg runs through an injected spawn so tests can check the argument list
+ * without the binary (ffmpeg-args.ts builds it). The scratch directory is removed whatever
+ * happens.
  */
 
 export type SpawnFunction = typeof spawn;
@@ -102,16 +102,13 @@ export class FfmpegAssembler implements VideoAssembler {
     }
   }
 
-  /** The clips, the brand fonts and one text file per overlay line, under their plan names. */
+  /** The clips and one PNG per overlay line, under their plan names. */
   async #prepare(scratch: string, plan: AssemblyPlan): Promise<void> {
     for (const clip of plan.clips) {
       await writeFile(path.join(scratch, clip.name), await this.#clipBytes(clip));
     }
-    for (const { font, name } of plan.fonts) {
-      await copyFile(brandFontFile(font), path.join(scratch, name));
-    }
-    for (const { name, text } of plan.texts) {
-      await writeFile(path.join(scratch, name), text, "utf8");
+    for (const line of plan.lines) {
+      await writeFile(path.join(scratch, line.name), await renderOverlayLine(line));
     }
   }
 

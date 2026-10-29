@@ -47,6 +47,7 @@ COOKIE_DOMAIN=.enmo.marketing
 COOKIE_SECURE=true
 TRUST_PROXY=loopback,uniquelocal
 EMBEDDED_WORKER=true
+MEDIA_CONCURRENCY=1
 BULLMQ_PREFIX=enmo
 BULLMQ_DRAIN_DELAY_SEC=20
 ANTHROPIC_MODEL=claude-sonnet-5
@@ -98,11 +99,15 @@ The API's `package.json` in `enmo-api.zip` has one optional dependency, `ffmpeg-
 
 Once it works, `GET https://api.enmo.marketing/v1/capabilities` (signed in) reports `"videoAssembly": "ffmpeg"`.
 
-Why 5.2.0: the newer `ffmpeg-static` 5.3.0 ships ffmpeg 7.0.2, and that build has no `drawtext` filter (since ffmpeg 6.1, `drawtext` needs HarfBuzz, which the build leaves out). Without `drawtext`, overlays can't be burned into reels. The 6.0 build's `libass`, which the clip captions use, has HarfBuzz and FriBidi built in, so Arabic captions are shaped correctly.
+Overlay words don't go through ffmpeg's `drawtext`, which draws some Arabic letters in Tajawal as boxes (ة and ر at the end of a word). sharp sets each line as a PNG with Pango and HarfBuzz, the same way it sets the words on still frames, and ffmpeg lays the PNGs over the video. The Lab's clip captions go through ffmpeg's `libass`, which in this build has HarfBuzz and FriBidi built in, so Arabic captions are shaped correctly too.
+
+Why 5.2.0: it's the build we checked end to end for EnmoOS (Arabic and Latin reel overlays, Arabic clip captions, and the Hostinger install and boot, emulated). The newer 5.3.0 ships ffmpeg 7.0.2 without `drawtext`. EnmoOS no longer needs `drawtext`, and 5.3.0 passes the same real-ffmpeg tests, so moving to it is possible as a separate change with the same checks.
 
 Licence: the binary is GPL-3.0 (it includes x264 and x265). The zip doesn't contain it, because npm downloads it on Hostinger's server, and the API only runs it as a separate program. If you ever put the binary in an upload you hand to someone else, the GPL's source-offer terms apply to that copy.
 
-Limits we can't test from here: Hostinger caps a web app's memory and processes, and ffmpeg starts encoder threads for every CPU it sees. On a 16-CPU machine, one 6-second 1080×1920 encode peaked at 93 threads and about 960 MB. A long recording or several renders at once may hit Hostinger's caps. ffmpeg then can't start its threads or is killed, and that render fails with ffmpeg's error. If renders fail this way, lower `MEDIA_CONCURRENCY` (default 4) to 1 or 2 in the API's environment, so fewer renders run at the same time. The ffmpeg commands don't cap their own thread count yet.
+Memory and processes: Hostinger caps a web app's memory and its processes (threads count too). Left alone, ffmpeg starts threads for every CPU it sees, so every ffmpeg run is held to two threads per decoder and encoder and one per filtergraph. On a 16-CPU machine, a 6-second reel of three 1080×1920 scenes made with the bundled ffmpeg peaked at 173 threads and 1.1 GB before the cap, and at 30 threads and 520 MB after it. `MEDIA_CONCURRENCY=1` (in the environment above, default 4) lets only one render run at a time, so renders don't add up. Still frames for posts then render one at a time too.
+
+What we can't test from here: Hostinger's actual limits. A long recording or a long reel may still hit them. ffmpeg then can't start or is stopped, and that render fails with ffmpeg's error.
 
 ## DNS (Cloudflare, the enmo.marketing zone)
 

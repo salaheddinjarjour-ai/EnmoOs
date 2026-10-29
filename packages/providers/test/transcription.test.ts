@@ -323,6 +323,9 @@ describe("OpenAiTranscription", () => {
     expect(args[args.indexOf("-format_whitelist") + 1]).toBe("mov,mp4,m4a,3gp,3g2,mj2");
     expect(audioExtractArgs("a", "b", { mimeType: "video/webm" })).toContain("matroska,webm");
     expect(audioExtractArgs("a", "b", { mimeType: "audio/mpeg" })).toContain("mp3");
+    // Two threads for the decoder and the encoder and one for the filters, whatever the CPU count.
+    expect(args.join(" ")).toContain(`-threads 2 -i ${path.join(dir, "clip.mp4")} `);
+    expect(args.join(" ")).toContain(" -b:a 32k -threads 2 -filter_threads 1 -t ");
   });
 
   it("refuses a playlist or a text file declared as video before ffmpeg is started", async () => {

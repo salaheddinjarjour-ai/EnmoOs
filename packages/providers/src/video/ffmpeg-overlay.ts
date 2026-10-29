@@ -12,11 +12,14 @@ import {
 import { brandFontDescription, brandFontFile } from "../imaging/fonts";
 
 /*
- * Where a scene's overlay goes in an assembled 9:16 video (DESIGN §F "Adapter formats"). ffmpeg's
- * drawtext neither wraps nor aligns lines, so the words are broken into lines here, sized to the
- * largest step of their style that fits the safe zone, and each line is drawn on its own. Widths
- * come from the brand TTFs as sharp (Pango) sets them; drawtext centres each line itself from its
- * own measurement, so the two renderers only have to agree on where a line breaks.
+ * Where a scene's overlay goes in an assembled 9:16 video (DESIGN §F "Adapter formats"), and how
+ * its words are set. The words are broken into lines here, sized to the largest step of their
+ * style that fits the safe zone, and each line is set on its own by sharp (Pango, which shapes
+ * Arabic with HarfBuzz) in the brand TTF as a transparent PNG that ffmpeg lays over the scene.
+ * ffmpeg's own drawtext is not used: without HarfBuzz it draws Arabic letters unjoined, and with
+ * FriBidi's shaping it draws boxes for the letter forms Tajawal doesn't map (ة and ر at the end of
+ * a word). Measuring and setting go through the same renderer, so a line is exactly as wide as
+ * the layout measured it.
  */
 
 /** Every assembled video is the 9:16 master size. */
@@ -76,40 +79,98 @@ export const VIDEO_SCRIM_OPACITY: Readonly<Record<FrameOverlayScrim, number>> = 
   strong: 0.82,
 };
 
-/**
- * Lines may run this close to the safe width: Pango (which measures) and FreeType (which draws)
- * can differ by a few pixels on a long line.
- */
+/** Lines may run this close to the safe width: words measured apart can kern a little wider. */
 const WIDTH_SLACK = 0.96;
 
 /** Words are measured once at this size; widths scale linearly with the size. */
 const MEASURE_SIZE = 100;
 
-/** The advance width, in pixels, of `text` set in `font` at `size` pixels. */
+/** The width, in pixels, of `text` set in `font` at `size` pixels. */
 export type TextMeasure = (text: string, font: BrandFont, size: number) => Promise<number>;
 
 function escapeMarkup(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** TextMeasure with the committed brand TTFs, as sharp renders them. */
-export const measureWithSharp: TextMeasure = async (text, font, size) => {
-  const { info } = await sharp({
+/** `text` set by sharp in a brand TTF, `size` pixels to the em; the image is cut to the ink. */
+function setText(
+  text: string,
+  font: BrandFont,
+  size: number,
+  rgba?: { colour: string; alpha: number },
+) {
+  return sharp({
     text: {
-      text: escapeMarkup(text),
+      text: rgba
+        ? `<span foreground="${rgba.colour}" fgalpha="${Math.round(rgba.alpha * 100)}%">${escapeMarkup(text)}</span>`
+        : escapeMarkup(text),
       font: brandFontDescription(font, size),
+      // Without fontfile Pango silently substitutes an installed font for an unknown family.
       fontfile: brandFontFile(font),
+      rgba: rgba !== undefined,
       dpi: 72,
     },
   })
     .png()
     .toBuffer({ resolveWithObject: true });
+}
+
+/** TextMeasure with the committed brand TTFs, as sharp renders them: the width of the ink. */
+export const measureWithSharp: TextMeasure = async (text, font, size) => {
+  const { info } = await setText(text, font, size);
   return info.width;
 };
 
+/** One overlay line to set: what the assembly plan asks the scratch directory to hold as a PNG. */
+export interface OverlayLineImage {
+  text: string;
+  font: BrandFont;
+  /** Pixels to the em, as the layout chose. */
+  fontSize: number;
+  /** #RRGGBB. */
+  colour: string;
+  /** Words with no scrim behind them get a soft shadow to keep them off the footage. */
+  shadow: boolean;
+}
+
+/** The shadow under words without a scrim: 2 px down and to the right, black at 60%. */
+export const LINE_SHADOW = { offset: 2, opacity: 0.6 } as const;
+
+/**
+ * One overlay line as a transparent PNG, set in the brand TTF in its colour and cut to its ink, so
+ * its top-left corner is where the words start and the layout's `y` is the top of the words. With
+ * a shadow it is LINE_SHADOW.offset wider and taller, the shadow showing below and to the right.
+ */
+export async function renderOverlayLine(line: OverlayLineImage): Promise<Buffer> {
+  const words = await setText(line.text, line.font, line.fontSize, {
+    colour: line.colour,
+    alpha: 1,
+  });
+  if (!line.shadow) return words.data;
+  const shadow = await setText(line.text, line.font, line.fontSize, {
+    colour: "#000000",
+    alpha: LINE_SHADOW.opacity,
+  });
+  const { offset } = LINE_SHADOW;
+  return sharp({
+    create: {
+      width: words.info.width + offset,
+      height: words.info.height + offset,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite([
+      { input: shadow.data, left: offset, top: offset },
+      { input: words.data, left: 0, top: 0 },
+    ])
+    .png()
+    .toBuffer();
+}
+
 export interface OverlayLine {
   text: string;
-  /** Top of the line's text box. */
+  /** Top of the line's words (of its tallest letter). */
   y: number;
 }
 

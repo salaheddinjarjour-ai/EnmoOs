@@ -6,7 +6,6 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { useBundledFfmpeg } from "./ffmpeg.mjs";
 
 process.setSourceMapsEnabled(true);
 
@@ -40,8 +39,19 @@ if (migrate.status !== 0) {
 }
 
 // Before the server reads its config: FFMPEG_PATH, unless set, becomes the ffmpeg npm installed
-// from ffmpeg-static. Without a working one the API boots as before, and the log says why.
-const ffmpeg = useBundledFfmpeg({ dir: import.meta.dirname });
+// from ffmpeg-static (ffmpeg.mjs). Without a working one the API boots as before, and the log says
+// why. ffmpeg.mjs is imported here rather than at the top, so an upload that lacks it, or has a
+// broken copy, still boots.
+let ffmpeg;
+try {
+  const { useBundledFfmpeg } = await import("./ffmpeg.mjs");
+  ffmpeg = useBundledFfmpeg({ dir: import.meta.dirname });
+} catch (error) {
+  ffmpeg = {
+    ffmpegPath: null,
+    message: `ffmpeg: none (ffmpeg.mjs could not be loaded: ${error.message}), so videos keep their first clip and clips can't be rendered`,
+  };
+}
 if (ffmpeg.ffmpegPath) console.log(ffmpeg.message);
 else console.warn(ffmpeg.message);
 

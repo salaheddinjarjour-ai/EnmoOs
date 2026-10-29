@@ -1,7 +1,7 @@
 import { spawn as nodeSpawn } from "node:child_process";
 import path from "node:path";
 import { resolveCommand, runFfmpeg, type SpawnFunction } from "../video/ffmpeg";
-import { COMMON_ARGS } from "../video/ffmpeg-args";
+import { COMMON_ARGS, INPUT_THREAD_ARGS, OUTPUT_THREAD_ARGS } from "../video/ffmpeg-args";
 import {
   canWidenInput,
   refusedByFormatWhitelist,
@@ -65,6 +65,7 @@ export function audioExtractArgs(
   return [
     ...COMMON_ARGS,
     ...safeInputArgs(options.mimeType, { anyMedia: options.anyMedia === true }),
+    ...INPUT_THREAD_ARGS,
     "-i",
     input,
     "-vn",
@@ -74,6 +75,7 @@ export function audioExtractArgs(
     "16000",
     "-b:a",
     "32k",
+    ...OUTPUT_THREAD_ARGS,
     "-t",
     String(options.maxSeconds ?? AUDIO_EXTRACT_MAX_SECONDS),
     "-fs",

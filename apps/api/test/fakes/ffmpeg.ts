@@ -6,7 +6,7 @@ import sharp from "sharp";
 /*
  * A stand-in ffmpeg for the pipeline tests of FFMPEG_PATH (no ffmpeg binary exists here): a shell
  * script that the real FfmpegAssembler runs through the real child_process.spawn. Each run leaves
- * its arguments, working directory listing and the scratch files' bytes (clips, overlay text) in
+ * its arguments, working directory listing and the scratch files' bytes (clips, overlay lines) in
  * `runs()`, then writes the file its last argument names, as ffmpeg would: a 1080×1920 PNG for the
  * poster run, placeholder bytes for the video. `failWith` makes every run print to stderr and exit
  * 1; `killEveryRun` makes it die of SIGKILL.

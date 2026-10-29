@@ -99,6 +99,12 @@ describe("planClipCut", () => {
     expect(args[args.indexOf("-t") + 1]).toBe("12.333");
     expect(args.at(-1)).toBe(OUTPUT_VIDEO);
     expect(args).toEqual(expect.arrayContaining(["-map", "0:v:0", "-map", "0:a:0?"]));
+    // Two decoder and two encoder threads and one filter thread, whatever the host's CPU count;
+    // the poster too.
+    expect(args.join(" ")).toContain("-threads 2 -i /data/u1.mp4 ");
+    expect(args.join(" ")).toContain(" -threads 2 -filter_threads 1 ");
+    expect(plan.posterArgs.join(" ")).toContain(`-threads 2 -i ${OUTPUT_VIDEO} `);
+    expect(plan.posterArgs.join(" ")).toContain(" -threads 2 -filter_threads 1 ");
   });
 
   it("reframes to 9:16 by covering and cropping the middle, then burns the captions in", () => {

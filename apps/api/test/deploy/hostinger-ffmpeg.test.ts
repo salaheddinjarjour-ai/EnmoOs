@@ -207,4 +207,22 @@ describe("start.mjs", () => {
     expect(run.stderr).toContain("ffmpeg: none (the bundled ffmpeg at ");
     expect(run.stdout).toContain("server FFMPEG_PATH=unset\n");
   });
+
+  it.each([
+    { case: "is missing from the upload", file: null },
+    { case: "can't be loaded", file: "export const broken = ;\n" },
+  ])("still starts the server when ffmpeg.mjs $case", ({ file }) => {
+    layOutUpload();
+    installFfmpegStatic(dir, WORKS);
+    if (file === null) rmSync(path.join(dir, "ffmpeg.mjs"));
+    else writeFileSync(path.join(dir, "ffmpeg.mjs"), file);
+
+    const run = start();
+
+    expect(run.status).toBe(0);
+    expect(run.stderr).toMatch(
+      /ffmpeg: none \(ffmpeg\.mjs could not be loaded: .+\), so videos keep their first clip and clips can't be rendered\n/,
+    );
+    expect(run.stdout).toContain("server FFMPEG_PATH=unset\n");
+  });
 });

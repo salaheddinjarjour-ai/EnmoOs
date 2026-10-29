@@ -1,10 +1,12 @@
-import type { BrandFont, FrameOverlayAlign } from "@enmo/shared";
+import type { FrameOverlayAlign } from "@enmo/shared";
 import { extensionForMimeType, mimeTypeForKey } from "../storage/keys";
 import {
+  LINE_SHADOW,
   VIDEO_FPS,
   VIDEO_SIZE,
   layoutVideoOverlay,
   type OverlayLayout,
+  type OverlayLineImage,
   type TextMeasure,
 } from "./ffmpeg-overlay";
 import { VideoAssemblyError, type VideoAssembleRequest, type VideoClip } from "./types";
@@ -13,11 +15,12 @@ import { VideoAssemblyError, type VideoAssembleRequest, type VideoClip } from ".
  * The ffmpeg invocation behind FfmpegAssembler (DESIGN §F "Adapter formats"), as pure data so it
  * can be checked without the binary. ffmpeg runs with the scratch directory as its working
  * directory and every file in it has a plain generated name, so no path ever needs filtergraph
- * escaping, and overlay words reach drawtext through text files (expansion=none), never through
- * the filtergraph. The graph, per clip in scene order: fps 30, scaled to fit 1080×1920 and padded
- * with the brand's ground colour, held on its last frame and trimmed so it lasts exactly its
- * scene; then concat, a scrim band and one drawtext per overlay line while its scene plays. Out
- * comes H.264 High yuv420p at 30 fps with a silent AAC track and the moov atom up front.
+ * escaping, and overlay words never reach ffmpeg at all: each line is set beforehand as a PNG
+ * (renderOverlayLine) and the graph only lays the PNGs on. The graph, per clip in scene order:
+ * fps 30, scaled to fit 1080×1920 and padded with the brand's ground colour, held on its last
+ * frame and trimmed so it lasts exactly its scene; then concat, a scrim band and one overlay per
+ * line while its scene plays. Out comes H.264 High yuv420p at 30 fps with a silent AAC track and
+ * the moov atom up front.
  */
 
 /** The assembled video and its poster, in the scratch directory. */
@@ -26,6 +29,19 @@ export const OUTPUT_POSTER = "poster.png";
 
 /** ffmpeg's own chatter is kept to errors, which end up in a failed assembly's message. */
 export const COMMON_ARGS = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"] as const;
+
+/*
+ * Threads. Left alone, ffmpeg starts decoder, filter and encoder threads for every CPU it sees: a
+ * 6-second three-scene reel ran 173 threads and peaked at 1.1 GB on a 16-CPU host. A host that
+ * caps a web app's processes and memory (Hostinger) can refuse the threads or kill the run, so
+ * every decoder and encoder gets two threads and every filtergraph one, whatever the CPU count
+ * (the same reel: 30 threads, 520 MB).
+ */
+
+/** Before each `-i`: the input's decoder. */
+export const INPUT_THREAD_ARGS = ["-threads", "2"] as const;
+/** With each output: its encoders and its filtergraphs (-filter_threads is global). */
+export const OUTPUT_THREAD_ARGS = ["-threads", "2", "-filter_threads", "1"] as const;
 
 export const ENCODE_ARGS = [
   "-c:v",
@@ -54,6 +70,7 @@ export const ENCODE_ARGS = [
   "+faststart",
   "-map_metadata",
   "-1",
+  ...OUTPUT_THREAD_ARGS,
 ] as const;
 
 export interface ScratchClip {
@@ -64,14 +81,9 @@ export interface ScratchClip {
   still: boolean;
 }
 
-export interface ScratchText {
+/** An overlay line, set as a PNG under `name` before ffmpeg runs. */
+export interface ScratchLine extends OverlayLineImage {
   name: string;
-  text: string;
-}
-
-export interface ScratchFont {
-  name: string;
-  font: BrandFont;
 }
 
 export interface AssemblyPlan {
@@ -81,8 +93,7 @@ export interface AssemblyPlan {
   posterArgs: string[];
   /** What the scratch directory must hold before ffmpeg runs. */
   clips: readonly ScratchClip[];
-  fonts: readonly ScratchFont[];
-  texts: readonly ScratchText[];
+  lines: readonly ScratchLine[];
   /** The video's length: the scenes' durations summed. */
   durationSec: number;
 }
@@ -92,12 +103,17 @@ export function seconds(value: number): string {
   return (Math.round(value * 1000) / 1000).toFixed(3);
 }
 
-/** "#1A2B3C" → "0x1A2B3C", ffmpeg's colour syntax; anything else is refused. */
-export function ffmpegColour(hex: string, opacity?: number): string {
+/** A palette colour, refused unless it is #RRGGBB (it reaches the graph and Pango markup). */
+function checkedColour(hex: string): string {
   if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) {
     throw new VideoAssemblyError(`Not a #RRGGBB colour: ${hex}`, { retryable: false });
   }
-  const colour = `0x${hex.slice(1).toUpperCase()}`;
+  return hex;
+}
+
+/** "#1A2B3C" → "0x1A2B3C", ffmpeg's colour syntax; anything else is refused. */
+export function ffmpegColour(hex: string, opacity?: number): string {
+  const colour = `0x${checkedColour(hex).slice(1).toUpperCase()}`;
   return opacity === undefined ? colour : `${colour}@${opacity}`;
 }
 
@@ -138,6 +154,7 @@ function scratchClips(clips: readonly VideoClip[]): ScratchClip[] {
 /** One input per clip: a still is looped at 30 fps; footage is read no further than its scene. */
 function inputArgs(clips: readonly ScratchClip[]): string[] {
   return clips.flatMap(({ name, clip, still }) => [
+    ...INPUT_THREAD_ARGS,
     ...(still ? ["-loop", "1", "-framerate", String(VIDEO_FPS)] : []),
     "-t",
     seconds(clip.durationSec),
@@ -170,8 +187,10 @@ function clipChain(index: number, durationSec: number, background: string): stri
 export interface TimedOverlay {
   layout: OverlayLayout;
   align: FrameOverlayAlign;
-  /** Text file of each layout line, in order. */
-  lineFiles: readonly string[];
+  /** The ffmpeg input of each layout line's PNG, in order. */
+  lineInputs: readonly number[];
+  /** Whether the lines' PNGs carry LINE_SHADOW (an overlay without a scrim). */
+  shadow: boolean;
   startSec: number;
   endSec: number;
 }
@@ -185,58 +204,53 @@ function enableWhile(overlay: TimedOverlay): string {
   return `enable='between(t,${seconds(overlay.startSec)},${seconds(end)})'`;
 }
 
-/** drawtext's x for a line: aligned in the safe area by its own measured width (text_w). */
+/**
+ * overlay's x for a line: aligned in the safe area by the width of its words, which is its PNG's
+ * own width (overlay_w), less the shadow's offset when the PNG carries one.
+ */
 function lineX(overlay: TimedOverlay): string {
   const { left, width } = overlay.layout.safe;
+  const words = overlay.shadow ? `(overlay_w-${LINE_SHADOW.offset})` : "overlay_w";
   switch (overlay.align) {
     case "left":
       return String(left);
     case "right":
-      return `${left + width}-text_w`;
+      return `${left + width}-${words}`;
     case "center":
-      return `${left}+(${width}-text_w)/2`;
+      return `${left}+(${width}-${words})/2`;
   }
 }
 
-function overlayFilters(
-  overlay: TimedOverlay,
-  fontFile: string,
-  colours: { text: string; scrim: string },
-): string[] {
+/** A filter applied to the video so far; an overlay also reads a line's PNG (`input`). */
+interface OverlayStep {
+  filter: string;
+  input?: number;
+}
+
+/** An overlay's steps while its scene plays: the scrim band, then each line's PNG laid on. */
+function overlaySteps(overlay: TimedOverlay, scrimColour: string): OverlayStep[] {
   const { layout } = overlay;
   const enable = enableWhile(overlay);
-  const filters: string[] = [];
+  const steps: OverlayStep[] = [];
   if (layout.scrim) {
     const { top, height, opacity } = layout.scrim;
-    filters.push(
-      `drawbox=x=0:y=${top}:w=${VIDEO_SIZE.width}:h=${height}:color=${ffmpegColour(colours.scrim, opacity)}:t=fill:${enable}`,
-    );
+    steps.push({
+      filter: `drawbox=x=0:y=${top}:w=${VIDEO_SIZE.width}:h=${height}:color=${ffmpegColour(scrimColour, opacity)}:t=fill:${enable}`,
+    });
   }
-  // Without a scrim, a soft shadow keeps the words off the footage.
-  const shadow = layout.scrim ? [] : ["shadowcolor=0x000000@0.6", "shadowx=2", "shadowy=2"];
-  overlay.lineFiles.forEach((file, i) => {
-    filters.push(
-      [
-        `drawtext=fontfile=${fontFile}`,
-        `textfile=${file}`,
-        "expansion=none",
-        `fontsize=${layout.fontSize}`,
-        `fontcolor=${ffmpegColour(colours.text)}`,
-        `x=${lineX(overlay)}`,
-        `y=${layout.lines[i]!.y}`,
-        ...shadow,
-        enable,
-      ].join(":"),
-    );
+  overlay.lineInputs.forEach((input, i) => {
+    steps.push({
+      input,
+      filter: `overlay=x=${lineX(overlay)}:y=${layout.lines[i]!.y}:${enable}`,
+    });
   });
-  return filters;
+  return steps;
 }
 
 export interface GraphInput {
   clips: readonly ScratchClip[];
   overlays: readonly TimedOverlay[];
-  fontFiles: ReadonlyMap<BrandFont, string>;
-  palette: { background: string; text: string };
+  palette: { background: string };
 }
 
 /** The filtergraph: every clip as its scene, joined, then the overlays; its output is [vout]. */
@@ -246,21 +260,26 @@ export function filterGraph(input: GraphInput): string {
     clipChain(index, clip.clip.durationSec, background),
   );
   const joined = input.clips.map((_, index) => `[v${index}]`).join("");
-  const overlays = input.overlays.flatMap((overlay) =>
-    overlayFilters(overlay, input.fontFiles.get(overlay.layout.font)!, {
-      text: input.palette.text,
-      scrim: input.palette.background,
-    }),
+  const steps = input.overlays.flatMap((overlay) =>
+    overlaySteps(overlay, input.palette.background),
   );
   const concat = `${joined}concat=n=${input.clips.length}:v=1:a=0`;
-  if (overlays.length === 0) return [...chains, `${concat}[vout]`].join(";");
-  return [...chains, `${concat}[vcat]`, `[vcat]${overlays.join(",")}[vout]`].join(";");
+  if (steps.length === 0) return [...chains, `${concat}[vout]`].join(";");
+  // Each step reads the video so far ([vcat], then [o1], [o2]…); the last one writes [vout].
+  const labelled = steps.map((step, i) => {
+    const from = i === 0 ? "[vcat]" : `[o${i}]`;
+    const to = i === steps.length - 1 ? "[vout]" : `[o${i + 1}]`;
+    const line = step.input === undefined ? "" : `[${step.input}:v]`;
+    return `${from}${line}${step.filter}${to}`;
+  });
+  return [...chains, `${concat}[vcat]`, ...labelled].join(";");
 }
 
 /**
- * Plans the assembly of `request`: the scratch files, the overlays laid out (measured with
- * `measure`) on the scenes' timeline, and both ffmpeg invocations. Throws a VideoAssemblyError
- * that isn't retryable for a request no retry can assemble.
+ * Plans the assembly of `request`: the scratch files (the clips and a PNG per overlay line), the
+ * overlays laid out (measured with `measure`) on the scenes' timeline, and both ffmpeg
+ * invocations. Throws a VideoAssemblyError that isn't retryable for a request no retry can
+ * assemble.
  */
 export async function planAssembly(
   request: VideoAssembleRequest,
@@ -280,32 +299,41 @@ export async function planAssembly(
     durationSec += clip.durationSec;
   }
 
-  const fontFiles = new Map<BrandFont, string>();
-  const texts: ScratchText[] = [];
+  // Inputs: the clips, the silent track, then the lines' PNGs.
+  const audioInput = clips.length;
+  const lines: ScratchLine[] = [];
   const overlays: TimedOverlay[] = [];
   for (const [index, overlay] of request.overlays.entries()) {
     const scene = starts.get(overlay.sceneIndex);
     if (!scene) continue;
     const layout = await layoutVideoOverlay(overlay, request.fonts, measure);
     if (!layout) continue;
-    if (!fontFiles.has(layout.font)) fontFiles.set(layout.font, `${layout.font}.ttf`);
-    const lineFiles = layout.lines.map((line, i) => {
-      const name = `text-${String(index).padStart(2, "0")}-${i}.txt`;
-      texts.push({ name, text: line.text });
-      return name;
+    const colour = checkedColour(request.palette.text);
+    // Without a scrim, a soft shadow keeps the words off the footage.
+    const shadow = layout.scrim === null;
+    const lineInputs = layout.lines.map((line, i) => {
+      lines.push({
+        name: `text-${String(index).padStart(2, "0")}-${i}.png`,
+        text: line.text,
+        font: layout.font,
+        fontSize: layout.fontSize,
+        colour,
+        shadow,
+      });
+      return audioInput + lines.length;
     });
     overlays.push({
       layout,
       align: overlay.align,
-      lineFiles,
+      lineInputs,
+      shadow,
       startSec: scene.start,
       endSec: scene.end,
     });
   }
 
-  const graph = filterGraph({ clips, overlays, fontFiles, palette: request.palette });
+  const graph = filterGraph({ clips, overlays, palette: request.palette });
   const total = seconds(durationSec);
-  const audioInput = clips.length;
   const args = [
     ...COMMON_ARGS,
     ...inputArgs(clips),
@@ -315,6 +343,11 @@ export async function planAssembly(
     total,
     "-i",
     "anullsrc=channel_layout=stereo:sample_rate=48000",
+    // A line is one small still, decoded once: its decoder needs no threads of its own.
+    ...lines.flatMap(({ name }) => ["-threads", "1", "-i", name]),
+    // -filter_threads (OUTPUT_THREAD_ARGS) is only for simple graphs; this is the complex one's.
+    "-filter_complex_threads",
+    "1",
     "-filter_complex",
     graph,
     "-map",
@@ -328,20 +361,15 @@ export async function planAssembly(
   ];
   const posterArgs = [
     ...COMMON_ARGS,
+    ...INPUT_THREAD_ARGS,
     "-i",
     OUTPUT_VIDEO,
     "-frames:v",
     "1",
+    ...OUTPUT_THREAD_ARGS,
     "-update",
     "1",
     OUTPUT_POSTER,
   ];
-  return {
-    args,
-    posterArgs,
-    clips,
-    fonts: [...fontFiles].map(([font, name]) => ({ font, name })),
-    texts,
-    durationSec: Number(total),
-  };
+  return { args, posterArgs, clips, lines, durationSec: Number(total) };
 }

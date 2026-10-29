@@ -130,7 +130,7 @@ describe("video variants with FFMPEG_PATH", () => {
     }
 
     // Every assembly read the scenes' masters from Storage in scene order, each for its scene's
-    // length, and set the frames' overlay words with the brand's body font.
+    // length, and laid each frame's overlay on as lines set beforehand as PNGs.
     const [variant] = variants;
     const masters = await testDb().asset.findMany({
       where: { id: { in: variant!.frames.map((frame) => frame.parentAssetId!) } },
@@ -142,9 +142,11 @@ describe("video variants with FFMPEG_PATH", () => {
     expect(overlays.length).toBeGreaterThan(0);
     for (const run of runs.filter(isAssembly)) {
       const inputs = run.args.flatMap((arg, i) => (run.args[i - 1] === "-i" ? [arg] : []));
+      const lines = inputs.slice(variant!.frames.length + 1);
       expect(inputs).toEqual([
         ...variant!.frames.map((_, i) => `clip-${String(i).padStart(2, "0")}.png`),
         "anullsrc=channel_layout=stereo:sample_rate=48000",
+        ...lines,
       ]);
       for (const [i, frame] of variant!.frames.entries()) {
         const master = masters.find((take) => take.id === frame.parentAssetId)!;
@@ -159,14 +161,17 @@ describe("video variants with FFMPEG_PATH", () => {
           : [],
       );
       expect(lengths).toEqual(scenes.map((scene) => Math.round(scene.durationSec * 1000) / 1000));
-      const words = [...run.files]
-        .filter(([name]) => name.startsWith("text-"))
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([, bytes]) => bytes.toString("utf8"));
-      expect(words.join(" ")).toBe(overlays.join(" ").replace(/\s+/g, " "));
-      expect(run.files.has("INTER.ttf")).toBe(true);
+      // One or more line PNGs per overlay (text-<overlay>-<line>.png), each laid on by the graph.
+      expect(new Set(lines.map((name) => /^text-(\d\d)-\d+\.png$/.exec(name)?.[1]))).toEqual(
+        new Set(overlays.map((_, i) => String(i).padStart(2, "0"))),
+      );
+      for (const name of lines) {
+        const meta = await sharp(run.files.get(name)).metadata();
+        expect([meta.format, meta.hasAlpha]).toEqual(["png", true]);
+      }
       const graph = run.args[run.args.indexOf("-filter_complex") + 1]!;
-      expect(graph.match(/drawtext=fontfile=INTER\.ttf/g)).toHaveLength(words.length);
+      expect(graph.match(/\]overlay=/g)).toHaveLength(lines.length);
+      expect(graph).not.toContain("drawtext");
       expect(graph).toContain(`concat=n=${scenes.length}:v=1:a=0`);
       expect(run.args).toEqual(expect.arrayContaining(["libx264", "high", "+faststart", "aac"]));
     }

@@ -16,7 +16,15 @@ import { mimeTypeForKey } from "../storage/keys";
 import { StorageCopyError, withLocalCopy } from "../storage/local-copy";
 import type { Storage } from "../storage/types";
 import { buildCaptionTrack } from "./clip-captions";
-import { COMMON_ARGS, ENCODE_ARGS, OUTPUT_POSTER, OUTPUT_VIDEO, seconds } from "./ffmpeg-args";
+import {
+  COMMON_ARGS,
+  ENCODE_ARGS,
+  INPUT_THREAD_ARGS,
+  OUTPUT_POSTER,
+  OUTPUT_THREAD_ARGS,
+  OUTPUT_VIDEO,
+  seconds,
+} from "./ffmpeg-args";
 import {
   FFMPEG_DEFAULT_TIMEOUT_MS,
   readOutput,
@@ -168,6 +176,7 @@ export function planClipCut(
     "-ss",
     seconds(request.startMs / 1000),
     ...safeInputArgs(mimeTypeForKey(request.sourceKey), { anyMedia: options.anyMedia === true }),
+    ...INPUT_THREAD_ARGS,
     "-i",
     input,
     "-map",
@@ -189,10 +198,12 @@ export function planClipCut(
     seconds(Math.min(1, durationSec / 2)),
     // The clip ffmpeg just wrote, an MP4.
     ...safeInputArgs("video/mp4"),
+    ...INPUT_THREAD_ARGS,
     "-i",
     OUTPUT_VIDEO,
     "-frames:v",
     "1",
+    ...OUTPUT_THREAD_ARGS,
     "-update",
     "1",
     OUTPUT_POSTER,
