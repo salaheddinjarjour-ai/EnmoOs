@@ -10,7 +10,7 @@ ENMO OS can run on a Hostinger **Business Web Hosting** plan (or any Hostinger p
 | Redis | **Redis Cloud** free plan, Frankfurt | 30 MB, no monthly command cap (idle BullMQ polling uses about a million commands a month). Eviction policy **noeviction**. |
 | Files | Hostinger disk, `~/domains/api.enmo.marketing/storage` | `STORAGE_DRIVER=local` on a durable disk, served at `https://api.enmo.marketing/files/…`. Outside `hbuilds/`, which every deploy replaces. |
 
-Not available on Hostinger web apps: ffmpeg and Remotion's headless Chromium. `VIDEO_ASSEMBLER=auto` therefore uses the no-op assembler, the same as on Render's native runtime.
+Not available on Hostinger web apps: ffmpeg and Remotion's headless Chromium. On its own, the API therefore falls back to the no-op assembler (a reel goes out as its first clip). For real renders the `media` queue runs on a separate **render worker** with Remotion and Higgsfield, and the API keeps `agents,ops`: see [`RENDER_WORKER.md`](RENDER_WORKER.md), which lists every setting to change here.
 
 ## Build the uploads
 
@@ -49,7 +49,7 @@ TRUST_PROXY=loopback,uniquelocal
 EMBEDDED_WORKER=true
 BULLMQ_PREFIX=enmo
 BULLMQ_DRAIN_DELAY_SEC=20
-ANTHROPIC_MODEL=claude-sonnet-5
+ANTHROPIC_MODEL=claude-sonnet-5-5
 DAILY_TOKEN_CAP=2000000
 VISUAL_PROVIDER=mock
 PUBLISH_MODE=dry-run
@@ -116,6 +116,29 @@ TRANSCRIPTION_MODEL=whisper-1
 1. `curl https://api.enmo.marketing/readyz` → `{"status":"ok","checks":{"database":true,"redis":true}}`.
 2. Sign in at https://app.enmo.marketing with the seed admin, then remove `SEED_ADMIN_*` from the API's environment.
 3. In the API's log, check that `remoteAddress` on a request through the app is your own IP (the app vouches for it with `X-Enmo-Client-IP`). If every request shows the same server address, `TRUST_PROXY` needs the hop Hostinger's proxy connects from.
+
+## Real renders: the render worker
+
+api.enmo.marketing cannot render video (no ffmpeg, no Chromium) and, with `VISUAL_PROVIDER=mock`, draws placeholders instead of images. [`RENDER_WORKER.md`](RENDER_WORKER.md) moves the `media` queue to a worker on a machine that can, puts the files in Cloudflare R2 so both machines see them, and turns Higgsfield on. The API's own environment then changes to:
+
+```sh
+WORKER_QUEUES=agents,ops
+VISUAL_PROVIDER=higgsfield
+HIGGSFIELD_CREDENTIALS=<key id>:<key secret>
+HIGGSFIELD_IMAGE_MODEL=higgsfield-ai/soul/v2/standard
+HIGGSFIELD_MAX_IN_FLIGHT=2
+VIDEO_ASSEMBLER=remotion
+STORAGE_DRIVER=r2
+R2_ACCOUNT_ID=…
+R2_ACCESS_KEY_ID=…
+R2_SECRET_ACCESS_KEY=…
+R2_BUCKET=enmo-assets
+R2_PRIVATE_BUCKET=enmo-private
+R2_PUBLIC_BASE_URL=https://assets.enmo.marketing
+SERVE_LOCAL_FILES=true
+```
+
+`STORAGE_LOCAL_DIR` stays as it is (the files already on this disk are still served from it); `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` can go. The order of the switch, the worker's own environment and the rollback are in the worker doc.
 
 ## After each deploy
 

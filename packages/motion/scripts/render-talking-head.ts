@@ -12,7 +12,10 @@ import { bundle } from "@remotion/bundler";
  * with FRAMES="0-60" it renders only that range of the video.
  */
 
-const [propsFile, assetsDir, out] = process.argv.slice(2) as [string, string, string];
+const [propsFile, assetsDir, out] = process.argv.slice(2);
+if (!propsFile || !assetsDir || !out) {
+  throw new Error("usage: tsx scripts/render-talking-head.ts <props.json> <assets dir> <out.mp4>");
+}
 const here = path.dirname(fileURLToPath(import.meta.url));
 const packageDir = path.resolve(here, "..");
 const fontsDir = path.resolve(packageDir, "../providers/fonts");
@@ -58,8 +61,11 @@ if (stills.length > 0) {
 } else {
   let shown = -1;
   const range = process.env.FRAMES?.split("-").map(Number);
+  if (range && (range.length !== 2 || range.some((n) => !Number.isInteger(n) || n < 0))) {
+    throw new Error(`FRAMES must be "<first>-<last>", not "${process.env.FRAMES}"`);
+  }
   await renderMedia({
-    frameRange: range?.length === 2 ? range : null,
+    frameRange: range ?? null,
     composition,
     serveUrl,
     codec: "h264",

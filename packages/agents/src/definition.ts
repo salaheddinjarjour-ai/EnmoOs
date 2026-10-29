@@ -40,8 +40,8 @@ export function agentKey(def: Pick<AgentDefinition<unknown, unknown>, "agent" | 
 
 /**
  * DESIGN §C effort defaults: high for manager.plan, strategist and analyst; medium for
- * manager.intake, copywriter and visual direct; low for everything else. AGENT_EFFORT_<AGENT>
- * overrides reach the runner through RunAgentOptions.effort.
+ * manager.intake, copywriter and the Visual Director's direct and design (ADR-0005); low for
+ * everything else. AGENT_EFFORT_<AGENT> overrides reach the runner through RunAgentOptions.effort.
  */
 export function defaultEffort(agent: AgentName, action: string): Effort {
   if ((agent === "MANAGER" && action === "plan") || agent === "STRATEGIST" || agent === "ANALYST") {
@@ -50,7 +50,7 @@ export function defaultEffort(agent: AgentName, action: string): Effort {
   if (
     (agent === "MANAGER" && action === "intake") ||
     agent === "COPYWRITER" ||
-    (agent === "VISUAL_DIRECTOR" && action === "direct")
+    (agent === "VISUAL_DIRECTOR" && (action === "direct" || action === "design"))
   ) {
     return "medium";
   }

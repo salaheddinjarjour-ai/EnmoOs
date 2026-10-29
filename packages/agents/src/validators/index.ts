@@ -2,6 +2,17 @@ export { validateAdapterOutput } from "./adapter";
 export { validateAnalystOutput } from "./analyst";
 export { validateClipsPick } from "./clips";
 export {
+  DESIGN_BANNED_SCAN_IGNORE,
+  designBannedWords,
+  designCopySources,
+  designTimingIssues,
+  isFromCopy,
+  normalizeForCopy,
+  typingUnits,
+  validateDesign,
+  validateDesignReview,
+} from "./designer";
+export {
   COPY_BANNED_SCAN_IGNORE,
   COPY_RULES,
   automatedCopyChecks,

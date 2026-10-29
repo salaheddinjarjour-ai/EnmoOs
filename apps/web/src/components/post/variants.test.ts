@@ -59,6 +59,7 @@ function variant(overrides: Partial<PostVariantDto> = {}): PostVariantDto {
     hashtags: ["#saffron", "croissant"],
     frames: [frame(0), frame(1), frame(2)],
     video: null,
+    design: null,
     publishStatus: null,
     ...overrides,
   };
@@ -249,6 +250,7 @@ describe("variantStage", () => {
         url: "https://files.test/master-0.png",
         posterUrl: null,
         assembler: "noop",
+        composition: null,
         durationSec: 3,
         overlaysBurned: false,
       },
@@ -279,6 +281,7 @@ describe("variantStage", () => {
         url: "https://files.test/out.mp4",
         posterUrl: "https://files.test/out.jpg",
         assembler: "ffmpeg",
+        composition: null,
         durationSec: 12,
         overlaysBurned: true,
       },

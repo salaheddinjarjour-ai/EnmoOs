@@ -1,4 +1,11 @@
-import type { AssetKind, FrameOverlay, VideoAssemblerName, VisualStyleTokens } from "@enmo/shared";
+import type {
+  AssetKind,
+  CompositionSpec,
+  FrameOverlay,
+  VideoAssemblerName,
+  VideoCompositionId,
+  VisualStyleTokens,
+} from "@enmo/shared";
 
 /*
  * Video assembly (DESIGN §F "Adapter formats"): a video variant's scene clips become one 9:16
@@ -47,9 +54,25 @@ export interface VideoAssembleRequest {
   palette: VisualStyleTokens["palette"];
   /** The client's name, for an assembler that closes the video on it (RemotionAssembler). */
   brandName?: string | null;
+  /**
+   * The Designer's composition for the video (ADR-0005): the Remotion engine renders EnmoDesigned
+   * from it instead of the EnmoReel template; the other engines can't and ignore it. Absent or null
+   * for a reel without a design.
+   */
+  composition?: VideoComposition | null;
+}
+
+/** A designed reel: the spec and where the music bed it names can be fetched (the file itself is read from @enmo/motion). */
+export interface VideoComposition {
+  kind: "designed";
+  spec: CompositionSpec;
+  /** The bed's public URL (Storage), for a renderer without the motion package's files. */
+  musicUrl: string | null;
 }
 
 export interface VideoAssembleResult {
+  /** Which composition the video was rendered as; null for an engine that renders none. */
+  composition: VideoCompositionId | null;
   /**
    * The video: `outKey` once assembled; NoopAssembler's is the first clip's own key (null when
    * that clip only has a URL).
@@ -71,6 +94,12 @@ export interface VideoAssembler {
   /** Reported by GET /v1/capabilities as videoAssembly. */
   readonly name: VideoAssemblerName;
   assemble(request: VideoAssembleRequest): Promise<VideoAssembleResult>;
+  /**
+   * Renders single frames of the video the request describes (the design review's contact sheet),
+   * as PNGs, in `frames` order. Only an engine that renders a composition has it (RemotionAssembler);
+   * callers draw a placeholder sheet when it is missing.
+   */
+  renderStills?(request: VideoAssembleRequest, frames: readonly number[]): Promise<Uint8Array[]>;
 }
 
 /** An assembly that failed; `retryable` says whether the same request may succeed later. */

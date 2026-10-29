@@ -53,18 +53,34 @@ export function outputFormatFor(schema: z.ZodType): JSONOutputFormat {
  */
 export const MAX_UNION_PARAMETERS = 16;
 
-/** How many union-typed parameters a JSON schema holds, counted as the Messages API counts them. */
+/**
+ * How many union-typed parameters a JSON schema holds, counted as the Messages API counts them:
+ * per parameter, so a `$defs` entry (zod emits a schema instance used twice as one definition and
+ * two `$ref`s) counts once for every `$ref` that points at it, and not at all when nothing does.
+ */
 export function unionParameterCount(schema: unknown): number {
-  if (Array.isArray(schema)) {
-    return schema.reduce((sum: number, item: unknown) => sum + unionParameterCount(item), 0);
-  }
-  if (!schema || typeof schema !== "object") return 0;
-  const node = schema as Record<string, unknown>;
-  const own = Array.isArray(node.type) || Array.isArray(node.anyOf) ? 1 : 0;
-  return Object.values(node).reduce(
-    (sum: number, child: unknown) => sum + unionParameterCount(child),
-    own,
-  );
+  const root = schema && typeof schema === "object" && !Array.isArray(schema) ? schema : null;
+  const defs = ((root as Record<string, unknown> | null)?.$defs ?? {}) as Record<string, unknown>;
+  const count = (node: unknown, seen: readonly string[]): number => {
+    if (Array.isArray(node)) {
+      return node.reduce((sum: number, item: unknown) => sum + count(item, seen), 0);
+    }
+    if (!node || typeof node !== "object") return 0;
+    const record = node as Record<string, unknown>;
+    const own = Array.isArray(record.type) || Array.isArray(record.anyOf) ? 1 : 0;
+    const children = Object.entries(record)
+      .filter(([key]) => key !== "$defs")
+      .reduce((sum: number, [, child]) => sum + count(child, seen), 0);
+    const ref = typeof record.$ref === "string" ? record.$ref : "";
+    const name = ref.startsWith("#/$defs/") ? ref.slice("#/$defs/".length) : null;
+    // A definition that refers to itself is counted once.
+    const target =
+      name !== null && name in defs && !seen.includes(name)
+        ? count(defs[name], [...seen, name])
+        : 0;
+    return own + children + target;
+  };
+  return count(schema, []);
 }
 
 /** LlmRequest → Messages API params (snake_case wire names; no temperature, top_p or prefill). */

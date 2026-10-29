@@ -15,6 +15,7 @@ export * from "./discovery";
 export * from "./house-style";
 export * from "./clip-post";
 export * from "./agent-skills";
+export * from "./music-beds";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";
@@ -23,6 +24,7 @@ export * from "./contracts/copywriter";
 export * from "./contracts/visual-director";
 export * from "./contracts/publisher";
 export * from "./contracts/adapter";
+export * from "./contracts/designer";
 export * from "./contracts/learning";
 export * from "./contracts/strategist";
 export * from "./contracts/analyst";

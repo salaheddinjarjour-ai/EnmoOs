@@ -71,7 +71,8 @@ export default defineConfig({
         COOKIE_DOMAIN: "",
         DATABASE_URL: e2eDatabaseUrl(),
         REDIS_URL: process.env.REDIS_URL ?? "redis://127.0.0.1:63799",
-        BULLMQ_PREFIX: "enmo-e2e",
+        // Per port, so two worktrees on one Redis do not consume each other's jobs or events.
+        BULLMQ_PREFIX: `enmo-e2e-${API_PORT}`,
         EMBEDDED_WORKER: "true",
         LLM_PROVIDER: "mock",
         ANTHROPIC_API_KEY: "",
@@ -88,7 +89,7 @@ export default defineConfig({
         // post's slot instead of waiting the half hour a slot is at least away.
         ENMO_E2E: "1",
         STORAGE_DRIVER: "local",
-        STORAGE_LOCAL_DIR: ".data/e2e-storage",
+        STORAGE_LOCAL_DIR: `.data/e2e-storage-${API_PORT}`,
         TOKEN_ENC_KEY: E2E_TOKEN_ENC_KEY,
         SEED_ADMIN_EMAIL: E2E_ADMIN.email,
         SEED_ADMIN_PASSWORD: E2E_ADMIN.password,

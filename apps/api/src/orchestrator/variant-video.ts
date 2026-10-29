@@ -5,7 +5,6 @@ import {
   videoPosterKey,
   type VideoAssembleRequest,
   type VideoAssembleResult,
-  type VideoClip,
   type VideoOverlay,
 } from "@enmo/providers";
 import {
@@ -19,10 +18,10 @@ import type { Deps } from "../deps";
 import type { VideoAssembleJob } from "../jobs/queues";
 import type { RunAttempt } from "../jobs/types";
 import { parseStored, StoredDataError } from "../lib/stored";
-import { takeParams } from "./takes";
+import { sceneClipsOf, unassemblable } from "./scene-clips";
 import { onVariantAssembled } from "./variant-completion";
 import { currentFramesOf, frameParams, isVideoPostType } from "./variant-frames";
-import { assembledFromFrames, sceneClipSeconds, videoMatchesFrames } from "./variant-plan";
+import { assembledFromFrames, videoMatchesFrames } from "./variant-plan";
 
 /*
  * video.assemble (DESIGN §F "Adapter formats"): a video variant's (REEL, TIKTOK) scene clips joined
@@ -103,20 +102,11 @@ async function loadSubject(deps: Deps, job: VideoAssembleJob): Promise<Subject |
   return isJobVersion(frames, job.version) ? { variant, frames } : null;
 }
 
-/** Refuses what no retry can fix: the frames' masters or the copy's scenes are gone or broken. */
-function unassemblable(message: string): VideoAssemblyError {
-  return new VideoAssemblyError(message, { retryable: false });
-}
-
-/** The still a still-image master shows as its own poster; a clip's poster from its take. */
-function posterKeyOf(master: Asset): string | null {
-  return (
-    takeParams(master).posterStorageKey ??
-    (master.mimeType?.startsWith("image/") ? master.storageKey : null)
-  );
-}
-
-/** The assembly request: one clip per frame from its master, timed by the copy's scenes. */
+/**
+ * The assembly request: one clip per frame from its master, timed by the copy's scenes
+ * (sceneClipsOf), the frames' overlays, and the variant's design when it has one (ADR-0005): the
+ * Remotion engine then renders EnmoDesigned instead of the EnmoReel template.
+ */
 async function assemblyRequest(
   deps: Deps,
   { variant, frames }: Subject,
@@ -130,7 +120,6 @@ async function assemblyRequest(
   );
   const copy =
     post.copy === null ? null : parseStored(CopywriterOutput, post.copy, `Post ${post.id}.copy`);
-  const scenes = copy?.script?.scenes ?? [];
   const masterIds = frames.flatMap((frame) => (frame.parentAssetId ? [frame.parentAssetId] : []));
   const masters = new Map(
     (await deps.prisma.asset.findMany({ where: { id: { in: masterIds } } })).map((master) => [
@@ -138,35 +127,27 @@ async function assemblyRequest(
       master,
     ]),
   );
-
-  const clips: VideoClip[] = [];
-  const overlays: VideoOverlay[] = [];
-  for (const frame of frames) {
-    const position = frame.position ?? clips.length;
+  const positions = frames.map((frame, index) => frame.position ?? index);
+  const ordered = frames.map((frame, index) => {
     const master = frame.parentAssetId ? masters.get(frame.parentAssetId) : undefined;
-    if (!master || master.status !== "READY" || (!master.storageKey && !master.url)) {
-      throw unassemblable(`the master take of frame ${position + 1} is no longer rendered`);
+    if (!master) {
+      throw unassemblable(
+        `the master take of frame ${positions[index]! + 1} is no longer rendered`,
+      );
     }
-    const scene = scenes[position];
-    const durationSec = sceneClipSeconds(copy, position, master);
-    if (durationSec === null) {
-      throw unassemblable(`scene ${position + 1} of the script has no length`);
-    }
-    const sceneIndex = scene?.index ?? master.sceneIndex ?? position;
-    clips.push({
-      sceneIndex,
-      kind: master.kind,
-      storageKey: master.storageKey,
-      url: master.url,
-      mimeType: master.mimeType,
-      durationSec,
-      // The take's own length: what goes out when the clip is sent as it is (NoopAssembler).
-      renderedSec: master.kind === "VIDEO" ? master.durationSec : null,
-      posterKey: posterKeyOf(master),
-    });
+    return master;
+  });
+  const clips = sceneClipsOf(copy, ordered, positions);
+  const overlays: VideoOverlay[] = [];
+  frames.forEach((frame, index) => {
     const { overlay } = frameParams(frame);
-    if (overlay) overlays.push({ ...overlay, sceneIndex });
-  }
+    if (overlay) overlays.push({ ...overlay, sceneIndex: clips[index]!.sceneIndex });
+  });
+  const design =
+    variant.overlay === null
+      ? null
+      : parseStored(PostVariantOverlay, variant.overlay, `PostVariant ${variant.id}.overlay`)
+          .design;
 
   return {
     clips,
@@ -175,6 +156,7 @@ async function assemblyRequest(
     fonts: style.typography,
     palette: style.palette,
     brandName: post.client.name,
+    composition: design ? { kind: "designed", spec: design.spec, musicUrl: design.musicUrl } : null,
   };
 }
 
@@ -186,6 +168,7 @@ function storedVideo(
 ): StoredVariantVideo {
   return {
     assembler: deps.videoAssembler.name,
+    composition: result.composition,
     storageKey: result.storageKey,
     // The Noop assembler keeps a clip that only has a URL where it is.
     url: result.storageKey ? deps.storage.publicUrl(result.storageKey) : request.clips[0]!.url,

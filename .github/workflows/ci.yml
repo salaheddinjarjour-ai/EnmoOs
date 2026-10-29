@@ -1,17 +1,22 @@
 # CI (DESIGN §H "Verification"): the per-phase checks, against real Postgres 16 and Redis 7.
 # Everything runs offline: mock LLM, mock visuals, dry-run publishing, no credentials.
-# Render deploys a commit only after these checks pass (render.yaml: autoDeployTrigger: checksPass).
+#
+# One run per change: pull requests run on the PR event only, and the deploy branch runs on push, so a
+# branch with an open PR is not checked twice. The work is split into jobs that run side by side; the
+# slowest (Playwright, about 8 minutes) sets the wall time instead of their sum (about 27 minutes).
+
 name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [claude/new-session-cwfhi7]
   pull_request:
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # The deploy branch is the repository's default branch (not main): never cancel its runs.
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 permissions:
   contents: read
@@ -32,10 +37,34 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
-  verify:
-    name: Lint, typecheck, test, build, smoke
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  checks:
+    name: Lint, typecheck, formatting
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version from package.json "packageManager"; must run before setup-node's pnpm cache.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and typecheck
+        run: pnpm turbo run lint typecheck
+
+      - name: Formatting
+        run: pnpm format:check
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -62,7 +91,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Version from package.json "packageManager"; must run before setup-node's pnpm cache.
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
@@ -73,19 +101,115 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Lint and typecheck
-        run: pnpm turbo run lint typecheck
+      # packages/db's tests read the migrated schema.
+      - name: Migrate the test database
+        run: pnpm --filter @enmo/db db:deploy
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
-      - name: Formatting
-        run: pnpm format:check
+      - name: Unit tests of every package but the API
+        run: pnpm turbo run test --filter='!@enmo/api'
+
+      - name: Unit tests of the API
+        run: pnpm --filter @enmo/api test:unit
+
+  api-integration:
+    name: API integration (${{ matrix.shard }} of 2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: enmo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d enmo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
 
       - name: Migrate the test database
         run: pnpm --filter @enmo/db db:deploy
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
-      - name: Test
-        run: pnpm turbo run test
+      # Each shard gets its own runner, database and Redis, so the two halves never share state.
+      - name: Integration and end-to-end tests of the API
+        run: pnpm --filter @enmo/api exec vitest run --project integration --shard=${{ matrix.shard }}/2
+
+  build:
+    name: Build and smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: enmo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d enmo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate the test database
+        run: pnpm --filter @enmo/db db:deploy
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
       - name: Build
         run: pnpm turbo run build
@@ -93,14 +217,13 @@ jobs:
       - name: Build the Cloudflare worker (OpenNext)
         run: pnpm --filter @enmo/web build:cf
 
-      # Boots apps/api/dist/server.js as Render does: catches runtime deps missing from package.json.
+      # Boots apps/api/dist/server.js as a host does: catches runtime deps missing from package.json.
       - name: Smoke-test the API bundle
         run: node scripts/smoke-api.mjs
 
   web-e2e:
     name: Playwright (Chromium)
-    needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
       postgres:
@@ -148,7 +271,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       # playwright.config.ts starts the API (embedded worker, mock LLM) on a fresh enmo_e2e database
-      # derived from TEST_DATABASE_URL, and the web app with `next build && next start`.
+      # derived from TEST_DATABASE_URL, and the web app with `next build && next start`. The specs are
+      # serial stories over one database (workers: 1), so this job is not sharded.
       - name: Playwright
         run: pnpm --filter @enmo/web test:e2e
 

@@ -13,7 +13,13 @@ import { EscalationCard } from "./EscalationCard";
 import { PlanCard } from "./PlanCard";
 import { PostCardsMessage } from "./PostCardsMessage";
 import { isBusy, ProgressFeed } from "./ProgressFeed";
-import { clarifyState, latestCardMessage, managerNotes } from "./thread-model";
+import {
+  batchSummary,
+  clarifyState,
+  groupBatchLines,
+  latestCardMessage,
+  managerNotes,
+} from "./thread-model";
 
 /*
  * The thread, Claude-style: the team's turns as bubbles on the right, the Arsenal's messages on
@@ -39,7 +45,11 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
   const activity = useAgentActivity();
   return (
     <ol aria-label="Conversation" className="flex flex-col gap-8">
-      {messages.map((message) => {
+      {groupBatchLines(messages).map((item) => {
+        if (item.kind === "batch") {
+          return <BatchMessage key={item.id} messages={item.messages} />;
+        }
+        const { message } = item;
         if (message.role === "USER") return <UserMessage key={message.id} message={message} />;
         if (message.role === "SYSTEM") {
           return (
@@ -152,6 +162,43 @@ function AgentMessage({
         <AgentSignature agent={agent} at={message.createdAt} />
         {children}
       </div>
+    </li>
+  );
+}
+
+/**
+ * A run of settled lines ("Copywriter ✓ 3/3 — copy drafted.") as one update: who is done, and
+ * the lines on request, so the thread ends on the deliverable's card rather than on status.
+ */
+function BatchMessage({ messages }: { messages: readonly ChatMessageDto[] }) {
+  const last = messages.at(-1)!;
+  return (
+    <li className="flex gap-3.5" data-kind="BATCH">
+      <AgentAvatar agent={last.agent ?? "MANAGER"} size="sm" className="mt-0.5" />
+      <details className="group min-w-0 flex-1">
+        <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 text-sm text-paper/85">
+          <span>{batchSummary(messages)}</span>
+          <span className="text-xs font-medium text-steel">
+            · {messages.length} updates · {TIME.format(new Date(last.createdAt))}
+          </span>
+          <span className="text-xs text-steel underline decoration-steel/40 underline-offset-4 group-open:hidden">
+            Show
+          </span>
+          <span className="hidden text-xs text-steel underline decoration-steel/40 underline-offset-4 group-open:inline">
+            Hide
+          </span>
+        </summary>
+        <ol className="mt-3 flex flex-col gap-2 border-l border-line pl-4">
+          {messages.map((message) => (
+            <li key={message.id} className="text-sm leading-relaxed text-paper/80">
+              <span className="mr-2 tabular-nums text-xs text-steel">
+                {TIME.format(new Date(message.createdAt))}
+              </span>
+              {message.content}
+            </li>
+          ))}
+        </ol>
+      </details>
     </li>
   );
 }

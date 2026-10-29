@@ -25,7 +25,7 @@ import { isRendering, stillUrlOf } from "@/components/vault/media";
 import { VideoBadge } from "@/components/vault/TakeBadges";
 import { TakeImage } from "@/components/vault/TakeFrame";
 import { CarouselViewer } from "./CarouselViewer";
-import { reelRequestOf } from "./reel";
+import { playerCompositionOf } from "./reel";
 import {
   frameName,
   hexAlpha,
@@ -65,7 +65,11 @@ type PreviewPost = Pick<PostDto, "ref" | "copy" | "currentAssets">;
 const STAGE_HEIGHT = "24rem";
 const THUMB_HEIGHT = "3.5rem";
 
-function boxStyle(size: PixelSize, preview: VariantPreviewSize): CSSProperties {
+function boxStyle(
+  size: PixelSize,
+  preview: VariantPreviewSize,
+  stageHeight: string = STAGE_HEIGHT,
+): CSSProperties {
   const ratio = `${size.width} / ${size.height}`;
   if (preview === "thumb") {
     return {
@@ -76,7 +80,7 @@ function boxStyle(size: PixelSize, preview: VariantPreviewSize): CSSProperties {
   }
   return {
     aspectRatio: ratio,
-    width: `min(100%, calc(${STAGE_HEIGHT} * ${size.width} / ${size.height}))`,
+    width: `min(100%, calc(${stageHeight} * ${size.width} / ${size.height}))`,
   };
 }
 
@@ -91,6 +95,7 @@ export function VariantPreview({
   visualStyle,
   clientName,
   size = "full",
+  stageHeight,
   className,
 }: {
   tab: VariantTab;
@@ -99,6 +104,8 @@ export function VariantPreview({
   /** The client's name, which closes a reel's live preview. */
   clientName?: string | null;
   size?: VariantPreviewSize;
+  /** The full stage's height, a CSS length; 24rem unless the screen gives it more room (the Studio). */
+  stageHeight?: string;
   className?: string;
 }) {
   const scenes: SceneTiming[] | null = post.copy?.script?.scenes ?? null;
@@ -112,7 +119,7 @@ export function VariantPreview({
     );
   }
   const pixels = pixelsOf(tab.format);
-  const style = boxStyle(pixels, size);
+  const style = boxStyle(pixels, size, stageHeight);
   const box = cx(BOX_CLASS[size], className);
 
   if (stage.mode === "frames" && stage.frames.length > 1 && size === "full") {
@@ -327,15 +334,19 @@ function VideoView({
   // A video with the overlays burned in is what goes out: it plays as it is.
   const burned = variant?.video?.overlaysBurned === true;
   const { masters, scenes, clientName } = reel;
-  const request = useMemo(
+  // The designed composition once the Visual Director has composed the variant, else the reel.
+  const composition = useMemo(
     () =>
-      variant && !burned ? reelRequestOf(variant, masters, scenes, visualStyle, clientName) : null,
+      variant && !burned
+        ? playerCompositionOf(variant, masters, scenes, visualStyle, clientName)
+        : null,
     [variant, burned, masters, scenes, visualStyle, clientName],
   );
   const [player, setPlayer] = useState<PlayerState>("loading");
   const onReady = useCallback(() => setPlayer("ready"), []);
   const onError = useCallback(() => setPlayer("failed"), []);
-  const live = request !== null && player !== "failed";
+  const live = composition !== null && player !== "failed";
+  const designed = variant?.design !== null && variant?.design !== undefined;
 
   return (
     <>
@@ -345,7 +356,7 @@ function VideoView({
       {live ? (
         <ReelBoundary onError={onError}>
           <ReelPlayer
-            request={request}
+            composition={composition}
             label={`${name}, motion preview`}
             onReady={onReady}
             onError={onError}
@@ -353,23 +364,28 @@ function VideoView({
         </ReelBoundary>
       ) : null}
       <span className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1.5">
-        {video.assembler === "noop" ? (
-          <StageChip
-            title={
-              live
-                ? "Without a video engine on the API the video goes out as its first scene's clip; this preview plays every scene as the Remotion engine renders them"
-                : "Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in"
-            }
-          >
-            First clip only
-          </StageChip>
-        ) : video.assembler === null ? (
-          <StageChip title="The scenes are joined into one video once every frame is cut">
-            Assembling
-          </StageChip>
-        ) : (
-          <span />
-        )}
+        <span className="flex flex-wrap items-start gap-1.5">
+          {designed ? (
+            <StageChip title="The Visual Director composed this reel's motion: its caption cards, cuts, music and end card. The preview plays that design; the Remotion engine renders the same.">
+              Designed
+            </StageChip>
+          ) : null}
+          {video.assembler === "noop" ? (
+            <StageChip
+              title={
+                live
+                  ? "Without a video engine on the API the video goes out as its first scene's clip; this preview plays every scene as the Remotion engine renders them"
+                  : "Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in"
+              }
+            >
+              First clip only
+            </StageChip>
+          ) : video.assembler === null ? (
+            <StageChip title="The scenes are joined into one video once every frame is cut">
+              Assembling
+            </StageChip>
+          ) : null}
+        </span>
         {video.durationSec ? <VideoBadge durationSec={video.durationSec} onMedia /> : null}
       </span>
     </>

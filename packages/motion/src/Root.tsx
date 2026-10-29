@@ -1,6 +1,10 @@
 import { loadFont } from "@remotion/fonts";
 import { Composition, staticFile } from "remotion";
 import { REEL_COMPOSITION_ID } from "./constants";
+import { DesignedReel } from "./designed/DesignedReel";
+import { calculateDesignedMetadata } from "./designed/metadata";
+import { DESIGNED_COMPOSITION_ID, DesignedProps } from "./designed/props";
+import { SAMPLE_DESIGNED_PROPS } from "./designed/sample";
 import { EnmoReel } from "./EnmoReel";
 import { BRAND_FONT_FACES } from "./fonts";
 import { calculateReelMetadata } from "./metadata";
@@ -34,6 +38,13 @@ export function Root() {
         schema={ReelProps}
         defaultProps={SAMPLE_REEL_PROPS}
         calculateMetadata={calculateReelMetadata}
+      />
+      <Composition
+        id={DESIGNED_COMPOSITION_ID}
+        component={DesignedReel}
+        schema={DesignedProps}
+        defaultProps={SAMPLE_DESIGNED_PROPS}
+        calculateMetadata={calculateDesignedMetadata}
       />
       <Composition
         id={TALKING_HEAD_COMPOSITION_ID}
@@ -79,7 +90,13 @@ export function Root() {
             primary: null,
           },
         }}
-        calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })}
+        calculateMetadata={({ props }) => {
+          // Remotion reads <Composition schema> only in the Studio: parse here, so a render with
+          // bad props (an index past the words, a range that ends before it starts) fails before
+          // a frame is drawn, as calculateReelMetadata does for EnmoReel.
+          const parsed = TalkingHeadProps.parse(props);
+          return { durationInFrames: parsed.durationInFrames, props: parsed };
+        }}
       />
     </>
   );

@@ -232,7 +232,9 @@ describe("hostile and broken pages", () => {
         "url(".repeat(200_000),
         `${"a{color:#fff;".repeat(50_000)}`,
       ]);
-    expect(Date.now() - started).toBeLessThan(4000);
+    // The guard is against super-linear scanning, not a fast machine: a GitHub runner takes
+    // 4 to 5 s on the same bombs that take about a second here.
+    expect(Date.now() - started).toBeLessThan(process.env.CI ? 15_000 : 4_000);
   });
 });
 

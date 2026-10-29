@@ -89,6 +89,7 @@ describe("RemotionAssembler with a real browser", () => {
         console.info(`Remotion rendered the 2 s reel in ${seconds.toFixed(1)} s`);
 
         expect(result).toEqual({
+          composition: "EnmoReel",
           storageKey: request.outKey,
           durationSec: 2,
           posterKey: videoPosterKey(request.outKey),

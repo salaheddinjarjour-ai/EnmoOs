@@ -5,6 +5,7 @@ import {
   DEFAULT_LLM_MODEL,
   Email,
   LlmProviderName,
+  MAX_DESIGN_ITERATIONS as DEFAULT_MAX_DESIGN_ITERATIONS,
   MAX_QA_REVISIONS as DEFAULT_MAX_QA_REVISIONS,
   MAX_VISUAL_REGENERATIONS as DEFAULT_MAX_VISUAL_REGENERATIONS,
   METRIC_CAPTURE_AGES,
@@ -75,6 +76,13 @@ export const DEFAULT_ADAPT_JPEG_QUALITY = 90;
 
 /** Public base of the R2 bucket's custom domain (DESIGN §F). */
 export const DEFAULT_R2_PUBLIC_BASE_URL = "https://assets.enmo.marketing";
+
+/**
+ * The BullMQ queues, in the order a process starts them (jobs/queues.ts re-exports them): LLM
+ * work, media (renders, frames, video, clips), and publishing with the ticks.
+ */
+export const QUEUE_NAMES = ["agents", "media", "ops"] as const;
+export type QueueName = (typeof QUEUE_NAMES)[number];
 
 const bool = (fallback: boolean) => z.stringbool().default(fallback);
 const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
@@ -202,6 +210,13 @@ const EnvSchema = z.object({
   /** Run the queue consumers inside the API process (dev, Render free tier). */
   EMBEDDED_WORKER: bool(false),
   SCHEDULERS_ENABLED: bool(true),
+  /**
+   * The queues this process consumes when it runs workers (EMBEDDED_WORKER=true, or the worker
+   * entrypoint): any of agents, media and ops; all three unless told otherwise. A render worker
+   * on another machine takes `media` alone and the API it pairs with keeps `agents,ops`, so a
+   * render never runs where there is no video engine (docs/RENDER_WORKER.md).
+   */
+  WORKER_QUEUES: commaList(z.enum(QUEUE_NAMES)).optional(),
 
   // ── LLM ──
   /** Defaults to "anthropic" when ANTHROPIC_API_KEY is set, else "mock". */
@@ -304,6 +319,14 @@ const EnvSchema = z.object({
     DEFAULT_MAX_VISUAL_REGENERATIONS,
   ),
   /**
+   * Weak compositions of one reel the Designer may compose again (each time with the design
+   * review's notes) before the adapt task escalates (ADR-0005). The shared constant caps it at 2,
+   * so this may only lower it; the review is told the value.
+   */
+  MAX_DESIGN_ITERATIONS: int(0, DEFAULT_MAX_DESIGN_ITERATIONS).default(
+    DEFAULT_MAX_DESIGN_ITERATIONS,
+  ),
+  /**
    * Delay before the first render.poll of a job; later polls back off to at most 10 seconds
    * (DESIGN §D: 3-10s). Tests shorten it so MockProvider's two polls take milliseconds.
    */
@@ -318,6 +341,11 @@ const EnvSchema = z.object({
    * public URL, so production refuses the local driver unless this says the disk is durable.
    */
   ALLOW_LOCAL_STORAGE_IN_PRODUCTION: bool(false),
+  /**
+   * With STORAGE_DRIVER=r2: keep serving GET /files/* from STORAGE_LOCAL_DIR, so the files stored
+   * on this disk before the move to R2 stay at the URLs their rows carry. New files go to R2.
+   */
+  SERVE_LOCAL_FILES: bool(false),
   /** The local driver's public base; defaults to API_PUBLIC_URL + /files (served by this API). */
   PUBLIC_ASSET_BASE_URL: HttpUrl.optional(),
   R2_ACCOUNT_ID: secret.optional(),
@@ -583,6 +611,11 @@ function resolveConfig(env: Env) {
       "STORAGE_DRIVER=r2 requires R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET",
     );
   }
+  if (env.SERVE_LOCAL_FILES && env.STORAGE_DRIVER !== "r2") {
+    problems.push(
+      "SERVE_LOCAL_FILES only applies to STORAGE_DRIVER=r2; the local driver always serves /files",
+    );
+  }
   if (env.R2_PRIVATE_BUCKET && env.STORAGE_DRIVER !== "r2") {
     problems.push(
       "R2_PRIVATE_BUCKET only applies to STORAGE_DRIVER=r2; the local driver keeps footage in a private directory",
@@ -635,11 +668,14 @@ function resolveConfig(env: Env) {
   // the API's public address: OAuth callbacks and /files URLs go through the proxy.
   const apiPublicUrl =
     env.API_PUBLIC_URL ?? (env.EDGE_PROXY_SECRET ? appPublicUrl : `http://localhost:${env.PORT}`);
+  const workerQueues: readonly QueueName[] = env.WORKER_QUEUES ?? QUEUE_NAMES;
   return Object.freeze({
     ...env,
     LOG_LEVEL: env.LOG_LEVEL ?? (isTest ? "silent" : "info"),
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production",
     BULLMQ_DRAIN_DELAY_SEC: env.BULLMQ_DRAIN_DELAY_SEC ?? (env.NODE_ENV === "production" ? 20 : 5),
+    /** In queue order, de-duplicated: every queue unless WORKER_QUEUES narrows it. */
+    WORKER_QUEUES: QUEUE_NAMES.filter((queue) => workerQueues.includes(queue)),
     LLM_PROVIDER: llmProvider,
     /** In pipeline order, de-duplicated. */
     PIPELINE_ACTIONS: pipeline.actions,

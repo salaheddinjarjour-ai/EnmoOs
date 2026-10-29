@@ -10,6 +10,7 @@ export * from "./imaging/placeholder";
 export * from "./imaging/publish-frame";
 export * from "./imaging/review-image";
 export * from "./imaging/adapt";
+export * from "./imaging/contact-sheet";
 
 export * from "./video/types";
 export * from "./video/index";

@@ -1,5 +1,13 @@
+import { hasArabic } from "@enmo/shared";
 import { type CSSProperties, useEffect, useState } from "react";
-import { continueRender, delayRender, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  cancelRender,
+  continueRender,
+  delayRender,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { AR_BLACK } from "./captions";
 import { LineIcon, ramp } from "./fx";
 import type { TalkingHeadCard, TalkingHeadEmphasis, TalkingHeadProps } from "./props";
@@ -79,6 +87,7 @@ async function captionFace(): Promise<void> {
     if (faces.length > 0 && faceLoaded()) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+  throw new Error("the caption face (ENMO Tajawal Black) did not load within 10 s");
 }
 
 /** Scales an absolute path (M, C, S, L with x,y pairs only) from a 0-1 design square to pixels. */
@@ -104,15 +113,30 @@ function useFontReady(): boolean {
         boxes.clear();
         setReady(true);
         continueRender(handle);
-      });
+      })
+      // Otherwise the render dies after delayRender's timeout with no word of why.
+      .catch((error: unknown) => cancelRender(error));
   }, [ready]);
   return ready;
 }
 
-export function KineticCaptions(props: TalkingHeadProps) {
+/**
+ * What the kinetic captions need: the words, the cards, the emphasis and the palette, and the
+ * frame from which no card shows (the end card's first frame). TalkingHeadReel passes its own
+ * props; EnmoDesigned maps the Designer's spec onto the same shape.
+ */
+export type KineticCaptionsProps = Pick<
+  TalkingHeadProps,
+  "words" | "cards" | "emphasis" | "palette" | "captionPlate"
+> & {
+  /** Cards hide from this frame on. */
+  until: number;
+};
+
+export function KineticCaptions(props: KineticCaptionsProps) {
   const frame = useCurrentFrame();
   const ready = useFontReady();
-  if (!ready || frame >= props.endCard.from) return null;
+  if (!ready || frame >= props.until) return null;
   return (
     <>
       {props.cards.map((card, index) =>
@@ -142,6 +166,8 @@ function Card({
   "words" | "emphasis" | "palette" | "captionPlate"
 >) {
   const frame = useCurrentFrame();
+  // A card's own plate when it has one, else the reel's.
+  const plate = card.plate ?? captionPlate;
   // Out fast (4 frames, ending as the next card starts) so two cards never overlap long.
   const leave = ramp(frame, card.to - 4, 4);
   // When each word starts typing: as it is spoken, but never before the word before it is done.
@@ -175,13 +201,13 @@ function Card({
         filter: leave > 0.01 ? `blur(${leave * 6}px)` : undefined,
       }}
     >
-      {captionPlate > 0 ? (
+      {plate > 0 ? (
         // A soft dark pool under the words, for light or busy footage (a shirt, a white product).
         <div
           style={{
             position: "absolute",
             inset: "-70px -80px",
-            background: `radial-gradient(closest-side, ${ink(palette, captionPlate)}, ${ink(palette, captionPlate * 0.55)} 55%, rgba(0,0,0,0) 100%)`,
+            background: `radial-gradient(closest-side, ${ink(palette, plate)}, ${ink(palette, plate * 0.55)} 55%, rgba(0,0,0,0) 100%)`,
             opacity: ramp(frame, plan[0]!.at - 2, 6),
           }}
         />
@@ -196,9 +222,12 @@ function Card({
         // Trim the row to its words' ink, so the space between lines is the card's gap whatever
         // their sizes.
         const ink = inkBox(line.words.map((w) => words[w]!.text).join(" "), line.size);
+        // A line with no Arabic in it reads left to right: its words sit in that order.
+        const rtl = line.words.some((w) => hasArabic(words[w]!.text));
         return (
           <div
             key={li}
+            dir={rtl ? "rtl" : "ltr"}
             style={{
               position: "relative",
               display: "flex",

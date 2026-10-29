@@ -18,6 +18,7 @@ import {
   type Feedback,
   type Platform,
   type ShotPosition,
+  type StoredVariantDesign,
   type StoredVariantVideo,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
@@ -254,6 +255,12 @@ export interface PlanWrite {
   plan: AdapterOutput;
   /** The adapt task that waits on the frames; null for a re-adapt outside any plan. */
   taskId: string | null;
+  /**
+   * The Designer's composition for a video post (ADR-0005, design.ts), written on every variant
+   * the plan has and rendered by video.assemble; null for photo posts (and a design step that was
+   * skipped).
+   */
+  design: StoredVariantDesign | null;
 }
 
 type VariantWithFrames = Prisma.PostVariantGetPayload<{
@@ -278,9 +285,10 @@ export function videoMatchesFrames(
 /**
  * Whether the variant's current frames already are `planned`, rendered: nothing to cut again. A
  * video variant also needs its video assembled from those frames' masters, timed as the script's
- * scenes are now.
+ * scenes are now, and designed as the plan designs it now (a new spec needs a new render, so the
+ * variant is cut again and its video assembled from the new design).
  */
-function keepsFrames(
+export function keepsFrames(
   write: PlanWrite,
   variant: VariantWithFrames,
   planned: AdapterVariant,
@@ -308,27 +316,38 @@ function keepsFrames(
   const wanted = planned.frames.map((frame) =>
     sceneClipSeconds(write.copy, frame.position, masters.get(frame.sourceAssetId)),
   );
-  return timedLike(video, wanted);
+  if (!timedLike(video, wanted)) return false;
+  const design = overlay.success ? overlay.data.design : null;
+  return sameJson(design?.spec ?? null, write.design?.spec ?? null);
 }
 
 function overlayJson(overlay: object): Prisma.InputJsonObject {
   return JSON.parse(JSON.stringify(overlay)) as Prisma.InputJsonObject;
 }
 
-/** PostVariant.overlay as it is (a malformed one dropped), planned from `cutFrom`. */
-function withCutFrom(overlay: Prisma.JsonValue | null, cutFrom: string): Prisma.InputJsonObject {
+/** PostVariant.overlay as it is (a malformed one dropped), planned from `cutFrom` and `design`. */
+function withCutFrom(
+  overlay: Prisma.JsonValue | null,
+  cutFrom: string,
+  design: StoredVariantDesign | null,
+): Prisma.InputJsonObject {
   const parsed = overlay === null ? null : PostVariantOverlay.safeParse(overlay);
-  return overlayJson({ ...(parsed?.success ? parsed.data : {}), cutFrom });
+  return overlayJson({ ...(parsed?.success ? parsed.data : {}), cutFrom, design });
 }
 
 /**
- * PostVariant.overlay without its video, planned from `cutFrom`: frames cut again need theirs
- * assembled again (and an assembly that gave up on the old frames may well work on the new ones).
+ * PostVariant.overlay without its video, planned from `cutFrom` and `design`: frames cut again
+ * need theirs assembled again (and an assembly that gave up on the old frames may well work on the
+ * new ones).
  */
-function withoutVideo(overlay: Prisma.JsonValue | null, cutFrom: string): Prisma.InputJsonObject {
+function withoutVideo(
+  overlay: Prisma.JsonValue | null,
+  cutFrom: string,
+  design: StoredVariantDesign | null,
+): Prisma.InputJsonObject {
   const parsed = overlay === null ? null : PostVariantOverlay.safeParse(overlay);
   const kept = parsed?.success ? parsed.data : {};
-  return overlayJson({ ...kept, video: null, videoFailure: null, cutFrom });
+  return overlayJson({ ...kept, video: null, videoFailure: null, cutFrom, design });
 }
 
 function framePrompt(
@@ -420,7 +439,8 @@ async function recutVariant(
  * and hashtags from variantTextOf, exactly as publisher.schedule derives them, so the approval hash
  * doesn't move there), and each variant whose frames aren't the plan already cut again
  * (recutVariant; a video variant's stored video is dropped with its old frames). Each records what
- * it was planned from (cutFrom). The post's variant rows are locked before they are read, so a
+ * it was planned from (cutFrom) and, for a video post, the design its video renders (design,
+ * ADR-0005). The post's variant rows are locked before they are read, so a
  * video stored meanwhile (variant-video.ts storeVideo locks its row too) is either seen here or
  * sees the new frames. Returns the new QUEUED frames, which queueFrameRenders hands to adapt.render
  * once committed.
@@ -446,7 +466,7 @@ export async function writeVariantPlan(
     if (current && keepsFrames(write, current, planned)) {
       await tx.postVariant.update({
         where: { id: current.id },
-        data: { ...text, overlay: withCutFrom(current.overlay, cutFrom) },
+        data: { ...text, overlay: withCutFrom(current.overlay, cutFrom, write.design) },
       });
       continue;
     }
@@ -456,7 +476,7 @@ export async function writeVariantPlan(
           data: {
             format: planned.format,
             ...text,
-            overlay: withoutVideo(current.overlay, cutFrom),
+            overlay: withoutVideo(current.overlay, cutFrom, write.design),
           },
           include: { frames: { where: CURRENT_FRAME_WHERE, orderBy: frameOrder() } },
         })
@@ -466,7 +486,7 @@ export async function writeVariantPlan(
             platform: planned.platform,
             format: planned.format,
             ...text,
-            overlay: withoutVideo(null, cutFrom),
+            overlay: withoutVideo(null, cutFrom, write.design),
           },
           include: { frames: { where: CURRENT_FRAME_WHERE, orderBy: frameOrder() } },
         });

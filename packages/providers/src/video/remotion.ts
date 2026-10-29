@@ -1,20 +1,35 @@
-import { access, constants, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  access,
+  constants,
+  copyFile,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  DESIGNED_COMPOSITION_ID,
   REEL_BUNDLE_DIR,
   REEL_COMPOSITION_ID,
   REEL_POSTER_FRAME,
   ReelPropsError,
+  designedPosterFrame,
+  toDesignedProps,
   toReelProps,
+  type DesignedProps,
   type ReelProps,
 } from "@enmo/motion/props";
 import type * as RemotionRenderer from "@remotion/renderer";
 import type { HeadlessBrowser } from "@remotion/renderer";
+import type { VideoCompositionId } from "@enmo/shared";
 import { extensionForMimeType } from "../storage/keys";
 import type { Storage } from "../storage/types";
 import { clipMimeType } from "./ffmpeg-args";
+import { musicBedFile } from "./music";
 import { serveScratchDirectory, type ScratchServer } from "./scratch-server";
 import { messageOf, readClipBytes, storageKeyOrRefuse } from "./sources";
 import {
@@ -27,11 +42,16 @@ import {
 } from "./types";
 
 /*
- * RemotionAssembler (VIDEO_ASSEMBLER=remotion): a video variant's scenes rendered as @enmo/motion's
- * EnmoReel composition in a headless Chromium: every clip in scene order (stills with a slow push),
- * crossfades on ENMO's ease, each scene's overlay animated in the brand fonts inside the 9:16 safe
- * zone, and an end card with the client's name. H.264 High, yuv420p (BT.709), CRF 20, 30 fps,
- * 1080×1920, with a silent AAC track, and a JPEG poster from frame 15; both go to Storage.
+ * RemotionAssembler (VIDEO_ASSEMBLER=remotion): a video variant's scenes rendered as one of
+ * @enmo/motion's compositions in a headless Chromium. Without a design, EnmoReel: every clip in
+ * scene order (stills with a slow push), crossfades on ENMO's ease, each scene's overlay animated in
+ * the brand fonts inside the 9:16 safe zone, and an end card with the client's name. With the
+ * Designer's composition spec on the request (ADR-0005), EnmoDesigned: the same clips with the
+ * spec's cut-ins, treatments, kinetic caption cards, cutaways and end card, and the music bed the
+ * spec names, copied from @enmo/motion's music directory and served beside the clips. H.264 High,
+ * yuv420p (BT.709), CRF 20, 30 fps, 1080×1920, with an AAC track (silent for EnmoReel), and a JPEG
+ * poster (frame 15, or a designed reel's first settled card); both go to Storage. renderStills
+ * draws single frames of the same composition as PNGs, for the design review's contact sheet.
  *
  * It renders from the Remotion bundle `pnpm --filter @enmo/motion build` writes once
  * (packages/motion/build), so no webpack runs per render. The clips are copied into a scratch
@@ -61,6 +81,8 @@ export interface RemotionAssemblerOptions {
   serveUrl?: string;
   /** Scratch directory for clips and outputs; the OS temp directory by default. */
   tmpDir?: string;
+  /** Where the music beds are (video/music.ts); packages/motion/music by default. */
+  musicDir?: string | null;
 }
 
 export const REMOTION_DEFAULT_CONCURRENCY = 1;
@@ -72,13 +94,17 @@ const JPEG_QUALITY = 90;
 const CRF = 20;
 const OUTPUT_VIDEO = "reel.mp4";
 const OUTPUT_POSTER = "poster.jpg";
+/** The music bed's name in the scratch directory, served beside the clips. */
+const SCRATCH_MUSIC = "music.m4a";
+/** Contact-sheet stills are drawn at half size: each ends up a third of the reel on the sheet. */
+const STILL_SCALE = 0.5;
 
 /**
  * Failures of the input rather than of the machine: the props, the bundle, or media the browser
  * can't decode. The same request fails the same way again.
  */
 const PERMANENT_FAILURE =
-  /invalid reel props|could not find composition|error loading image|no video stream|invalid data found|could not decode|unsupported codec|moov atom not found|could not extract frame/i;
+  /invalid reel props|invalid designed reel props|could not find composition|error loading image|no video stream|invalid data found|could not decode|unsupported codec|moov atom not found|could not extract frame/i;
 
 let resolvedBundleDir: string | undefined;
 
@@ -98,6 +124,11 @@ export function reelBundleDir(): string {
 export function clipFileName(clip: VideoClip, position: number): string {
   const number = String(position).padStart(2, "0");
   return `clip-${number}.${extensionForMimeType(clipMimeType(clip))}`;
+}
+
+/** The scratch file name of a contact-sheet still. */
+function stillFileName(position: number): string {
+  return `still-${String(position).padStart(2, "0")}.png`;
 }
 
 class RenderTimeout extends Error {
@@ -139,6 +170,18 @@ class Deadline {
   }
 }
 
+/** The composition a request renders as, with its props. */
+type Scene =
+  | { id: typeof REEL_COMPOSITION_ID; composition: "EnmoReel"; props: ReelProps }
+  | { id: typeof DESIGNED_COMPOSITION_ID; composition: "EnmoDesigned"; props: DesignedProps };
+
+/** A render's working set: the scratch directory with the clips, and the server that serves them. */
+interface Staged {
+  scratch: string;
+  server: ScratchServer;
+  scene: Scene;
+}
+
 export class RemotionAssembler implements VideoAssembler {
   readonly name = "remotion" as const;
   readonly options: RemotionAssemblerOptions;
@@ -153,9 +196,18 @@ export class RemotionAssembler implements VideoAssembler {
   }
 
   assemble(request: VideoAssembleRequest): Promise<VideoAssembleResult> {
-    const render = this.#queue.then(() => this.#assemble(request));
-    this.#queue = render.catch(() => undefined);
-    return render;
+    return this.#queued(() => this.#assemble(request));
+  }
+
+  /** The frames of the request's composition as PNGs (the design review's contact sheet). */
+  renderStills(request: VideoAssembleRequest, frames: readonly number[]): Promise<Uint8Array[]> {
+    return this.#queued(() => this.#renderStills(request, frames));
+  }
+
+  #queued<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(work);
+    this.#queue = run.catch(() => undefined);
+    return run;
   }
 
   async #assemble(request: VideoAssembleRequest): Promise<VideoAssembleResult> {
@@ -169,21 +221,18 @@ export class RemotionAssembler implements VideoAssembler {
     let server: ScratchServer | undefined;
     let deadline: Deadline | undefined;
     let durationSec: number;
+    let composition: VideoCompositionId;
     try {
-      const names = request.clips.map(clipFileName);
-      for (const [position, clip] of request.clips.entries()) {
-        const bytes = await readClipBytes(clip, this.options);
-        await writeFile(path.join(scratch, names[position]!), bytes);
-      }
-      server = await serveScratchDirectory(scratch);
-      const props = reelProps(request, names.map(server.urlOf));
+      const staged = await this.#stage(scratch, request);
+      server = staged.server;
+      composition = staged.scene.composition;
       const renderer = await loadRenderer();
 
       deadline = new Deadline(this.options.timeoutMs);
       durationSec = await this.#render(renderer, deadline, {
         serveUrl,
         browserExecutable,
-        props,
+        scene: staged.scene,
         video: path.join(scratch, OUTPUT_VIDEO),
         poster: path.join(scratch, OUTPUT_POSTER),
       });
@@ -197,12 +246,90 @@ export class RemotionAssembler implements VideoAssembler {
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
     }
     return {
+      composition,
       storageKey: outKey,
       durationSec,
       posterKey,
       overlaysBurned: true,
       clipDurationsSec: request.clips.map((clip) => clip.durationSec),
     };
+  }
+
+  async #renderStills(
+    request: VideoAssembleRequest,
+    frames: readonly number[],
+  ): Promise<Uint8Array[]> {
+    if (frames.length === 0) return [];
+    refuseUnplayableClips(request.clips);
+    const serveUrl = await this.#serveUrl();
+    const browserExecutable = await this.#browserExecutable();
+
+    const scratch = await scratchDirectory(this.options.tmpDir);
+    let server: ScratchServer | undefined;
+    let deadline: Deadline | undefined;
+    try {
+      const staged = await this.#stage(scratch, request);
+      server = staged.server;
+      const renderer = await loadRenderer();
+      deadline = new Deadline(this.options.timeoutMs);
+      const outputs = frames.map((_, position) => path.join(scratch, stillFileName(position)));
+      await this.#stills(renderer, deadline, {
+        serveUrl,
+        browserExecutable,
+        scene: staged.scene,
+        frames,
+        outputs,
+      });
+      const stills: Uint8Array[] = [];
+      for (const output of outputs) {
+        stills.push(new Uint8Array(await readOutput(scratch, path.basename(output))));
+      }
+      return stills;
+    } catch (error) {
+      throw renderFailure(error, deadline);
+    } finally {
+      deadline?.stop();
+      await server?.close();
+      await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Copies the clips (and, for a designed reel, the music bed) into the scratch directory, serves
+   * it, and builds the composition's props from the served URLs.
+   */
+  async #stage(scratch: string, request: VideoAssembleRequest): Promise<Staged> {
+    const names = request.clips.map(clipFileName);
+    for (const [position, clip] of request.clips.entries()) {
+      const bytes = await readClipBytes(clip, this.options);
+      await writeFile(path.join(scratch, names[position]!), bytes);
+    }
+    const design = request.composition?.kind === "designed" ? request.composition : null;
+    // A bed that isn't on this machine renders a silent reel rather than no reel.
+    const music =
+      design !== null &&
+      (await copyFile(
+        musicBedFile(design.spec.music.bed, this.options.musicDir),
+        path.join(scratch, SCRATCH_MUSIC),
+      ).then(
+        () => true,
+        () => false,
+      ));
+    const server = await serveScratchDirectory(scratch);
+    const urls = names.map(server.urlOf);
+    const scene: Scene = design
+      ? {
+          id: DESIGNED_COMPOSITION_ID,
+          composition: "EnmoDesigned",
+          props: designedProps(
+            request,
+            design.spec,
+            urls,
+            music ? server.urlOf(SCRATCH_MUSIC) : null,
+          ),
+        }
+      : { id: REEL_COMPOSITION_ID, composition: "EnmoReel", props: reelProps(request, urls) };
+    return { scratch, server, scene };
   }
 
   /** Opens one browser for the whole render and returns the reel's length in seconds. */
@@ -212,47 +339,32 @@ export class RemotionAssembler implements VideoAssembler {
     job: {
       serveUrl: string;
       browserExecutable: string | null;
-      props: ReelProps;
+      scene: Scene;
       video: string;
       poster: string;
     },
   ): Promise<number> {
-    const { serveUrl, browserExecutable, props } = job;
+    const { serveUrl, browserExecutable, scene } = job;
     const { cancelSignal, cancel } = renderer.makeCancelSignal();
     deadline.onExpire(cancel);
     const common = {
       serveUrl,
-      inputProps: props,
+      inputProps: scene.props,
       browserExecutable,
       chromiumOptions: {},
       timeoutInMilliseconds: DELAY_RENDER_TIMEOUT_MS,
       logLevel: "error",
     } as const;
     const licenseKey = this.options.licenseKey ?? null;
+    const posterFrame =
+      scene.composition === "EnmoDesigned" ? designedPosterFrame(scene.props) : REEL_POSTER_FRAME;
 
-    // Only with Remotion's own browser: it is downloaded once, then found where it was put.
-    if (browserExecutable === null) {
-      await deadline.race(renderer.ensureBrowser({ logLevel: "error" }));
-    }
-    const opening = renderer.openBrowser("chrome", {
-      browserExecutable,
-      chromiumOptions: common.chromiumOptions,
-      logLevel: common.logLevel,
-    });
-    let browser: HeadlessBrowser;
-    try {
-      browser = await deadline.race(opening);
-    } catch (error) {
-      // A browser that only opens after the deadline is closed as soon as it does.
-      opening.then((late) => late.close({ silent: true })).catch(() => undefined);
-      throw error;
-    }
-    deadline.onExpire(() => void browser.close({ silent: true }).catch(() => undefined));
+    const browser = await this.#browser(renderer, deadline, browserExecutable, common);
     try {
       const composition = await deadline.race(
         renderer.selectComposition({
           ...common,
-          id: REEL_COMPOSITION_ID,
+          id: scene.id,
           puppeteerInstance: browser,
         }),
       );
@@ -264,7 +376,7 @@ export class RemotionAssembler implements VideoAssembler {
           cancelSignal,
           codec: "h264",
           audioCodec: "aac",
-          // Reels carry a (silent) audio track, as FfmpegAssembler's do.
+          // Reels carry an audio track (silent without music), as FfmpegAssembler's do.
           enforceAudioTrack: true,
           pixelFormat: "yuv420p",
           colorSpace: "bt709",
@@ -284,7 +396,7 @@ export class RemotionAssembler implements VideoAssembler {
           composition,
           puppeteerInstance: browser,
           cancelSignal,
-          frame: Math.min(REEL_POSTER_FRAME, composition.durationInFrames - 1),
+          frame: Math.min(posterFrame, composition.durationInFrames - 1),
           imageFormat: "jpeg",
           jpegQuality: JPEG_QUALITY,
           output: job.poster,
@@ -296,6 +408,89 @@ export class RemotionAssembler implements VideoAssembler {
     } finally {
       await browser.close({ silent: true }).catch(() => undefined);
     }
+  }
+
+  /** One browser, the composition selected once, then a PNG per requested frame. */
+  async #stills(
+    renderer: Renderer,
+    deadline: Deadline,
+    job: {
+      serveUrl: string;
+      browserExecutable: string | null;
+      scene: Scene;
+      frames: readonly number[];
+      outputs: readonly string[];
+    },
+  ): Promise<void> {
+    const { serveUrl, browserExecutable, scene } = job;
+    const { cancelSignal, cancel } = renderer.makeCancelSignal();
+    deadline.onExpire(cancel);
+    const common = {
+      serveUrl,
+      inputProps: scene.props,
+      browserExecutable,
+      chromiumOptions: {},
+      timeoutInMilliseconds: DELAY_RENDER_TIMEOUT_MS,
+      logLevel: "error",
+    } as const;
+    const licenseKey = this.options.licenseKey ?? null;
+
+    const browser = await this.#browser(renderer, deadline, browserExecutable, common);
+    try {
+      const composition = await deadline.race(
+        renderer.selectComposition({
+          ...common,
+          id: scene.id,
+          puppeteerInstance: browser,
+        }),
+      );
+      for (const [position, frame] of job.frames.entries()) {
+        await deadline.race(
+          renderer.renderStill({
+            ...common,
+            composition,
+            puppeteerInstance: browser,
+            cancelSignal,
+            frame: Math.max(0, Math.min(Math.round(frame), composition.durationInFrames - 1)),
+            imageFormat: "png",
+            scale: STILL_SCALE,
+            output: job.outputs[position]!,
+            overwrite: true,
+            licenseKey,
+          }),
+        );
+      }
+    } finally {
+      await browser.close({ silent: true }).catch(() => undefined);
+    }
+  }
+
+  /** The browser for a render, closed by the deadline if it runs out. */
+  async #browser(
+    renderer: Renderer,
+    deadline: Deadline,
+    browserExecutable: string | null,
+    common: { chromiumOptions: Record<string, never>; logLevel: "error" },
+  ): Promise<HeadlessBrowser> {
+    // Only with Remotion's own browser: it is downloaded once, then found where it was put.
+    if (browserExecutable === null) {
+      await deadline.race(renderer.ensureBrowser({ logLevel: "error" }));
+    }
+    const opening = renderer.openBrowser("chrome", {
+      browserExecutable,
+      chromiumOptions: common.chromiumOptions,
+      logLevel: common.logLevel,
+    });
+    let browser: HeadlessBrowser;
+    try {
+      browser = await deadline.race(opening);
+    } catch (error) {
+      // A browser that only opens after the deadline is closed as soon as it does.
+      opening.then((late) => late.close({ silent: true })).catch(() => undefined);
+      throw error;
+    }
+    deadline.onExpire(() => void browser.close({ silent: true }).catch(() => undefined));
+    return browser;
   }
 
   /** The pre-built bundle, or a permanent failure: rendering without it can't work. */
@@ -371,21 +566,44 @@ function refuseUnplayableClips(clips: readonly VideoClip[]): void {
   }
 }
 
-/** The EnmoReel props for the request, each clip loaded from `urls` (the scratch server). */
+/** The clips as @enmo/motion's props read them, each loaded from `urls` (the scratch server). */
+function clipInputs(request: VideoAssembleRequest, urls: readonly string[]) {
+  return request.clips.map((clip, position) => ({
+    sceneIndex: clip.sceneIndex,
+    kind: clip.kind,
+    mimeType: clipMimeType(clip),
+    src: urls[position]!,
+    durationSec: clip.durationSec,
+    renderedSec: clip.renderedSec,
+  }));
+}
+
+/** The EnmoReel props for the request. */
 function reelProps(request: VideoAssembleRequest, urls: readonly string[]): ReelProps {
   return toReelProps({
-    clips: request.clips.map((clip, position) => ({
-      sceneIndex: clip.sceneIndex,
-      kind: clip.kind,
-      mimeType: clipMimeType(clip),
-      src: urls[position]!,
-      durationSec: clip.durationSec,
-      renderedSec: clip.renderedSec,
-    })),
+    clips: clipInputs(request, urls),
     overlays: request.overlays,
     fonts: request.fonts,
     palette: request.palette,
     brandName: request.brandName ?? null,
+  });
+}
+
+/** The EnmoDesigned props for the request: the clips, the spec and the served bed. */
+function designedProps(
+  request: VideoAssembleRequest,
+  spec: DesignedProps["spec"],
+  urls: readonly string[],
+  musicSrc: string | null,
+): DesignedProps {
+  return toDesignedProps({
+    clips: clipInputs(request, urls),
+    spec,
+    fonts: request.fonts,
+    palette: request.palette,
+    brandName: request.brandName?.trim() || "ENMO",
+    musicSrc,
+    captionFontUrl: null,
   });
 }
 

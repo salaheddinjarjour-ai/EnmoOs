@@ -336,6 +336,7 @@ describe("preparePayload with the Adapter's frames", () => {
     );
     const noop: StoredVariantVideo = {
       assembler: "noop",
+      composition: null,
       storageKey: first.storageKey,
       url: first.url,
       posterKey: "clients/c1/poster.jpg",

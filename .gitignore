@@ -33,3 +33,6 @@ coverage
 
 # Hostinger packages (scripts/hostinger-package.mjs)
 /dist-hostinger
+
+# The render worker's environment (docs/RENDER_WORKER.md): the same secrets as the API.
+deploy/worker/worker.env

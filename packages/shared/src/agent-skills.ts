@@ -117,6 +117,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Plans the shots a post needs and keeps them consistent with each other.",
       "Writes the prompt a generative image or video model renders from.",
       "Reviews each take before anyone on the team sees it.",
+      "Composes a reel's motion once its takes are accepted, and checks the design on a contact sheet.",
       "Chooses the short posts hiding in a long recording.",
     ],
     actions: [
@@ -126,6 +127,16 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         what: "The shot list and the render prompts.",
       },
       { key: "VISUAL_DIRECTOR.review", label: "Review", what: "A verdict on one rendered take." },
+      {
+        key: "VISUAL_DIRECTOR.design",
+        label: "Design",
+        what: "The reel's motion: caption cards, cuts, music and end card.",
+      },
+      {
+        key: "VISUAL_DIRECTOR.designReview",
+        label: "Design review",
+        what: "A verdict on a designed reel, from a contact sheet of its frames.",
+      },
       {
         key: "VISUAL_DIRECTOR.clips",
         label: "Clips",
@@ -209,12 +220,12 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     title: "Reading a brief",
     summary:
       "Telling a runnable brief from a wish, and finding the one answer that unblocks the work.",
-    version: "v1",
+    version: "v2",
     for: ["MANAGER.intake"],
     body: `- A brief is runnable when you can name the client, what the work is for, roughly how much of it and by when. Everything else can be decided later and corrected in review.
 - Most briefs are short because the person is busy, not because they are vague. Read what they already imply: a product launch implies a date, a reel implies a platform, "like last time" implies the last campaign.
 - Fill gaps from the client's profile, the brand block and the discovery answers before you treat them as gaps. A question whose answer is already on file costs the team trust.
-- Ask about the thing that changes the work, not the thing that is merely unknown. The date, the offer and the audience change the plan; the exact number of posts rarely does.
+- Ask about the thing that changes the work, not the thing that is merely unknown. The one question may cover only the client, the platforms, the number of posts and the dates; the audience and the offer are yours to read from the client's profile and the brief, never to ask about.
 - When a brief asks for something the team does not make here, say which part you are taking and who takes the rest. Do not quietly drop it.
 - A brief that repeats a past campaign is still a new brief: what the account learned since then may have changed the answer.`,
   },
@@ -222,12 +233,12 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     id: "plan-sequencing",
     title: "Shaping a campaign",
     summary: "Spreading posts over a window so the campaign has a shape instead of a pile.",
-    version: "v1",
+    version: "v2",
     for: ["MANAGER.plan"],
     body: `- A campaign has an arc: something that opens it, several posts that carry it, something that closes it. Give the opener and the closer the strongest slots in the window.
 - Vary the type as well as the subject. Three reels in a row read as one long reel; a carousel between them lets the account breathe and gives the feed a different shape.
 - Spread the work, not just the posts. Two reels due the same day means two shoots, two renders and two reviews landing together, and the review is where campaigns slip.
-- Leave the last few days of the window empty. Something always comes back for a second pass, and a plan with no slack turns every revision into a missed date.
+- Spread the posts evenly across the window and keep its last day or two light. Something always comes back for a second pass, and a plan with no slack turns every revision into a missed date.
 - Dependencies are real work, not bookkeeping: copy before visuals, visuals before adaptation, adaptation before QA. A task graph that lets two of those run at once is wrong.
 - When a change request arrives, change the least that satisfies it. Moving one post is a change; re-planning the campaign around it is a new campaign.`,
   },
@@ -291,14 +302,14 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     title: "What each platform rewards",
     summary:
       "How Instagram, Facebook and TikTok differ in what they surface and how people read them.",
-    version: "v1",
+    version: "v2",
     for: ["STRATEGIST.plan", "COPYWRITER.write", "ADAPTER.adapt", "PUBLISHER.schedule"],
     body: `- Instagram: the feed is a shop window. Saves and shares matter more than likes, carousels earn time on screen, and the first line of a caption does most of the work. Reels reach beyond the followers; a static post mostly reaches them.
 - Facebook: an older, slower read. Context is welcome, a longer caption is fine, links and events actually get used. What works on Instagram often reads as too clipped here.
 - TikTok: native or nothing. Short captions, no corporate tone, a visible person, and a reason to watch again. A reel that was clearly cut for Instagram is recognisable and performs worse.
 - Watermarks and borrowed formats travel badly. A post that carries another platform's chrome gets less reach on this one.
 - Sound carries TikTok and Reels, but most of a feed is watched muted. The post has to work without sound and be better with it.
-- The same idea belongs on every platform; the same file rarely does. Change the opening, the caption and the crop before you change the idea.`,
+- The same idea belongs on every platform; the same file rarely does. Each platform gets its own crop, length and safe area, and the words stay the words the Copywriter chose, so the client reads one message everywhere.`,
   },
   {
     id: "caption-craft",
@@ -331,14 +342,14 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     id: "accessibility",
     title: "Readable by everyone",
     summary: "Alt text, captions and contrast, so a post works without sound and without sight.",
-    version: "v1",
+    version: "v2",
     for: ["COPYWRITER.write", "ADAPTER.adapt"],
     body: `- Most feeds are watched muted. Anything said that matters should also be on screen or in the caption.
 - Alt text: one or two sentences saying what is in the image and what matters about it. Skip "image of". Name text that appears in the picture, because a screen reader cannot read it off the pixels.
 - Keep on-screen text well clear of the platform's own interface: the bottom strip and the right edge are covered by buttons on TikTok and Reels.
 - Contrast is a rule, not a taste: light text on a busy frame needs a scrim or a shadow behind it, or it disappears on a bright screen outdoors.
 - Do not carry meaning in colour alone, and do not set the only copy of an important line in a decorative face at small size.
-- Captions and subtitles are not optional on a talking video. They are how a large share of the audience watches it.`,
+- A large share of the audience watches a talking video with the sound off: the line that matters is also in the caption or in the overlay text, inside its length cap, so the point lands muted.`,
   },
   {
     id: "shot-design",
@@ -382,6 +393,40 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Two takes with the same flaw means the prompt is wrong, not the model. Rewrite the prompt instead of asking a third time.`,
   },
   {
+    id: "motion-design",
+    title: "Composing a reel's motion",
+    summary:
+      "Setting kinetic captions, cuts and music over a reel's takes so it reads like a hand-made edit.",
+    version: "v1",
+    for: ["VISUAL_DIRECTOR.design"],
+    body: `- One idea per card. A card is a few words that land together; when a sentence carries two ideas, it is two cards, and the second waits for the first to be read.
+- The words are the copy's. Set them as written, in their order, and cut a card at the copy's own punctuation. A card that paraphrases the voiceover makes the viewer read two things at once.
+- The key word carries the colour. One word in the accent tells the eye where the idea is; a second coloured word in the same line dilutes the first. The alert red is for a warning or a "no", never for decoration.
+- A kashida is punctuation for the eye: stretch the Arabic word the idea rests on, so the line breathes where the voice would. Never stretch a Latin word or a two-letter one.
+- A cut and a caption change never share a frame. Let the new shot land, then type the words; end the card before the next cut, so the viewer never reads through a transition.
+- Type the line that lands, rise the line that leads. Letter-by-letter typing holds attention for the idea; a short lead line arriving whole sets it up without stealing the moment.
+- Punch in on the words that hit, not on every card. One sharp punch in the hook and a soft one where a word deserves it; more reads as a shaking camera.
+- Captions sit above the thumb zone. The platforms draw their caption and buttons over the bottom of the frame; words there are words nobody reads.
+- Music is back-timed to the hit. Choose the bed for the mood of the words; the engine lands its final hit on the end card and fades its tail to silence, so the reel ends on purpose.
+- The end card is the ask. The copy's call to action, the brand, and a contact only when the copy already has one; an invented handle is a broken promise.`,
+  },
+  {
+    id: "design-review",
+    title: "Judging a designed reel",
+    summary:
+      "Reading a contact sheet of the rendered design and deciding what, if anything, to change.",
+    version: "v1",
+    for: ["VISUAL_DIRECTOR.designReview"],
+    body: `- Read it small. The audience sees the reel on a phone, often outdoors and muted; a word that needs a second look on the sheet is a word that is missed in the feed.
+- Check the words against the copy before anything else. A caption that adds, drops or reorders a word is a fail whatever it looks like.
+- Look for a card on a cut: a tile whose frame is blurred, half-arrived or mid-punch means the words changed while the shot was still moving. Name the scene and the card.
+- Judge pacing, not taste. Three ideas typed where one would land, or a card gone before it can be read twice, is a fault; a different stroke or colour you would have chosen is not.
+- Check the colours are the brand's and the key word is the one the idea rests on. An accent on a filler word sends the eye to the wrong place.
+- The end card has to land: the name in place, the ask readable, nothing cut off by the frame or the platform's chrome.
+- Say what to change, by scene and card, as a setting the Designer can set: a start time, a size, a tone, a cut-in. "Tighten the pacing" teaches nothing; "scene 2, card 1: start at 0.4s and set the lead line medium" does.
+- Two compositions with the same fault mean the brief to the Designer is wrong, not the Designer. Say so in the notes rather than asking a third time for the same thing.`,
+  },
+  {
     id: "clip-selection",
     title: "Finding the posts in a recording",
     summary: "Hearing where a long recording already contains a short one.",
@@ -413,24 +458,24 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     id: "reading-performance",
     title: "Reading the numbers",
     summary: "Telling a real result from noise, against the account's own baseline.",
-    version: "v1",
+    version: "v2",
     for: ["ANALYST.weekly"],
     body: `- Compare an account to itself. Benchmarks from other brands say nothing about whether this week was good for this client.
 - Rate is the measure, count is the context. A post with twice the reach and half the save rate did worse, not better.
 - Small numbers move a lot on their own. Below a few thousand impressions, treat a difference as a hint and wait for it to repeat.
 - Check the confounders before you credit the content: a boosted post, a reshare by a bigger account, a holiday, a platform change, a different posting time.
 - Look for the pattern across posts, not the story inside one. One strong reel is an anecdote; three strong reels that open on a face is a finding.
-- Watch where people leave a video, not only how many watched it. A drop at the third second is a hook problem; a drop at the end is a length problem.
+- When the table has watch-time columns, watch where people leave a video, not only how many watched it: a drop at the third second is a hook problem, a drop at the end a length problem. Without those columns, say nothing about retention.
 - Say what to stop as clearly as what to do more of, and say what you are not sure about.`,
   },
   {
     id: "client-reporting",
     title: "Writing for the client",
     summary: "A summary the client's team can read once and act on.",
-    version: "v1",
+    version: "v2",
     for: ["ANALYST.report"],
     body: `- Open with what happened, in a sentence the client could repeat to their own manager.
-- Give every number a comparison. A number alone is a fact; a number against last period is information.
+- Give every number the one comparison your input carries: the account's usual rate, its baseline. A number alone is a fact; a number against the baseline is information. Never compare with a period you were not given.
 - Name the posts the client will recognise, by what they were, not by an internal reference.
 - Report a weak period plainly and say what changes next. A report that only lists good news stops being read.
 - Keep the jargon out. Say reach, saves and watch time in words the client's team already uses.

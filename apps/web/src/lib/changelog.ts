@@ -19,6 +19,52 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-10-26",
+    title: "Briefs start again, the Team screen, Ctrl+K",
+    items: [
+      {
+        kind: "fixed",
+        text: "A brief can start again: the Manager's first request was being refused by the model provider for carrying too many optional fields, so every brief stopped at the intake.",
+      },
+      {
+        kind: "fixed",
+        text: "When an agent fails on our side, the thread says so instead of blaming the brief, and the failure reaches the thread's activity.",
+      },
+      {
+        kind: "new",
+        text: "The Team shows every agent, the steps it works on and the craft notes it works from; those notes now go into each agent's prompt.",
+      },
+      {
+        kind: "new",
+        text: "Ctrl+K jumps to a client or a screen, and ? lists every keyboard shortcut.",
+      },
+      {
+        kind: "new",
+        text: "A client's already delivered posts and files can be imported with the import script, so real clients and their work show up in EnmoOS.",
+      },
+      {
+        kind: "fixed",
+        text: 'The Brief and the Command Center no longer show "Something went wrong" for a campaign that has no chat thread yet.',
+      },
+      {
+        kind: "improved",
+        text: "An imported, already approved post can be scheduled; scheduling records who approved it, and any later edit or new image reopens approval before it goes out.",
+      },
+      {
+        kind: "improved",
+        text: "Editing the main caption carries into the platform captions, a client's change request holds a scheduled post, and a banned word found at publish time holds the post with a note and a Held alert.",
+      },
+      {
+        kind: "improved",
+        text: 'The bell counts only what needs action, dismissals are per person, and the Command Center no longer says "All quiet" for a client with held or unscheduled posts.',
+      },
+      {
+        kind: "improved",
+        text: "The current client travels with the navigation under one link, phone layouts for the thread, the calendar and the Admin tables, and page titles carry the campaign or client name.",
+      },
+    ],
+  },
+  {
     date: "2026-10-12",
     title: "A new look, private recordings, clips become posts",
     items: [
