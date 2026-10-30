@@ -47,6 +47,8 @@ export const AUDIT_ACTIONS = {
   mediaPlanRevise: "media_plan.revise",
   clientSkillWrite: "client_skill.write",
   brandKitApply: "brand_kit.apply",
+  /** A person accepted (parts of) an onboarding proposal; the client and its skill file changed. */
+  onboardingAccept: "onboarding.accept",
   /** A save of the client's per-service ids (Client.connections). */
   clientConnections: "client.connections",
 } as const;

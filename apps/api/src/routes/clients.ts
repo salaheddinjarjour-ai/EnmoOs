@@ -13,6 +13,7 @@ import { afterCommit } from "../orchestrator/after-commit";
 import { currentUser } from "../plugins/auth";
 import { requireCap } from "../plugins/rbac";
 import { requestBrandKit } from "../services/brand-kit";
+import { queueOnboardingRun } from "../services/onboarding";
 import { releaseHeldPosts } from "../services/client-reviews";
 import {
   archiveClient,
@@ -65,6 +66,11 @@ export const clientsRoutes: RouteModule = (app) => {
     },
     async (request, reply) => {
       const client = await createClient(prisma, request.body, actorOf(request));
+      // The onboarding agent reads the website and whatever files land on the shelf next
+      // (roadmap item 2); the client stands even if the run can't be queued.
+      await afterCommit(app.deps, "queueing the new client's onboarding", () =>
+        queueOnboardingRun(app.deps, client.id, "create", { actor: actorOf(request) }),
+      );
       if (client.website) {
         // A client created with its website gets a brand-kit proposal started; the client stands
         // even if the scan can't be queued (the Profile tab can ask again).

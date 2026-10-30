@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { IsoDateTime } from "@enmo/shared";
 import { z } from "zod";
 import type { Config } from "../config";
@@ -6,6 +7,7 @@ import { processorFor, processors } from "../jobs/registry";
 import { DAY_MS, OffsetClock, type Clock } from "../lib/clock";
 import { conflict } from "../lib/errors";
 import { requireCap } from "../plugins/rbac";
+import type { SiteFetcher, SiteFetchResult } from "../lib/safe-fetch";
 import { publishTick } from "../publishing/publish-service";
 import type { RouteModule } from "../types";
 
@@ -46,6 +48,41 @@ export function e2eClock(
   config: Pick<Config, "NODE_ENV">,
 ): OffsetClock | undefined {
   return e2eHooksEnabled(env, config) ? new OffsetClock() : undefined;
+}
+
+/** The website a browser test gives a client: answered from the API's own fixture, no network. */
+export const E2E_SITE_URL = "https://qahwa.example/";
+
+/**
+ * The site fetcher of a browser-test API: E2E_SITE_URL (and its style sheet) come from
+ * test/fixtures/site, every other address goes through `real`, the guarded fetcher. Undefined
+ * wherever the hooks are off (production above all), which keeps the real fetcher alone.
+ */
+export function e2eSiteFetcher(
+  env: Readonly<Record<string, string | undefined>>,
+  config: Pick<Config, "NODE_ENV">,
+  real: SiteFetcher,
+): SiteFetcher | undefined {
+  if (!e2eHooksEnabled(env, config)) return undefined;
+  const fixture = (name: string) =>
+    readFileSync(new URL(`../../test/fixtures/site/${name}`, import.meta.url));
+  const answer = (url: string, name: string, contentType: string): SiteFetchResult => ({
+    url,
+    contentType,
+    charset: "utf-8",
+    kind: contentType === "text/css" ? "css" : "html",
+    body: fixture(name),
+    redirects: 0,
+  });
+  return {
+    fetch: (url, options) => {
+      if (url === E2E_SITE_URL) return Promise.resolve(answer(url, "qahwa.html", "text/html"));
+      if (url.startsWith(E2E_SITE_URL) && url.endsWith(".css")) {
+        return Promise.resolve(answer(url, "qahwa.css", "text/css"));
+      }
+      return real.fetch(url, options);
+    },
+  };
 }
 
 const TickPublishBody = z.object({ at: IsoDateTime.optional() });

@@ -2,8 +2,9 @@ import { buildApp } from "./app";
 import { loadConfig } from "./config";
 import { createDeps } from "./deps";
 import { startWorkers, type WorkerRuntime } from "./jobs/runtime";
+import { createSiteFetcher } from "./lib/safe-fetch";
 import { onShutdown } from "./lib/shutdown";
-import { e2eClock } from "./routes/e2e-hooks";
+import { e2eClock, e2eSiteFetcher } from "./routes/e2e-hooks";
 import { bootstrapSeedAdmin } from "./services/bootstrap";
 
 /* HTTP entrypoint: `node dist/server.js` (Render web service) or `pnpm dev` (tsx watch). */
@@ -11,7 +12,12 @@ import { bootstrapSeedAdmin } from "./services/bootstrap";
 const config = loadConfig();
 // A browser-test API (ENMO_E2E=1, never production) runs on a clock its test hooks can move.
 const clock = e2eClock(process.env, config);
-const deps = createDeps(config, clock ? { clock } : {});
+// ...and reads one fixture website, so a browser test can onboard a client with a URL offline.
+const siteFetcher = e2eSiteFetcher(process.env, config, createSiteFetcher());
+const deps = createDeps(config, {
+  ...(clock ? { clock } : {}),
+  ...(siteFetcher ? { siteFetcher } : {}),
+});
 let worker: WorkerRuntime | undefined;
 
 try {

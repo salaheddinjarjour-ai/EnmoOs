@@ -97,6 +97,8 @@ export const JOB = {
   mediaPlanDraft: "mediaplan.draft",
   /** Daily: on the first days of a month, a report.build per active client for the month before. */
   tickReports: "tick.reports",
+  /** Read a client's website and shelf files and propose its profile (OnboardingProposal). */
+  onboardingRun: "onboarding.run",
 } as const;
 export type JobName = (typeof JOB)[keyof typeof JOB];
 
@@ -141,6 +143,7 @@ export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "report.build": "agents",
   "mediaplan.draft": "agents",
   "tick.reports": "ops",
+  "onboarding.run": "agents",
 };
 
 /** A short token that makes a deliberate re-queue a new job, e.g. "stall1" or "budget-2026-09-25". */
@@ -331,6 +334,9 @@ export type ReportBuildJob = z.infer<typeof ReportBuildJob>;
 export const MediaPlanDraftJob = z.object({ mediaPlanId: Id });
 export type MediaPlanDraftJob = z.infer<typeof MediaPlanDraftJob>;
 
+export const OnboardingRunJob = z.object({ proposalId: Id });
+export type OnboardingRunJob = z.infer<typeof OnboardingRunJob>;
+
 /** Scheduler ticks carry no data; everything they act on is read from the database. */
 export const TickJob = z.object({});
 export type TickJob = z.infer<typeof TickJob>;
@@ -364,6 +370,7 @@ export const JOB_PAYLOADS = {
   "report.build": ReportBuildJob,
   "mediaplan.draft": MediaPlanDraftJob,
   "tick.reports": TickJob,
+  "onboarding.run": OnboardingRunJob,
 } as const satisfies Record<JobName, z.ZodType>;
 export type JobData<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
 
@@ -450,6 +457,8 @@ export const jobIds = {
     `report-${reportId}${requeueSuffix(requeue)}`,
   mediaPlanDraft: ({ mediaPlanId }: MediaPlanDraftJob, requeue?: RequeueToken | null) =>
     `mediaplan-${mediaPlanId}${requeueSuffix(requeue)}`,
+  onboardingRun: ({ proposalId }: OnboardingRunJob, requeue?: RequeueToken | null) =>
+    `onboard-${proposalId}${requeueSuffix(requeue)}`,
 } as const;
 
 function requeueSuffix(requeue: RequeueToken | null | undefined): string {

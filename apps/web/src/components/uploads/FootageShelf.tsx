@@ -70,7 +70,10 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
     for (const file of Array.from(files ?? [])) {
       const kind = kindForFile(file);
       if (kind === null) {
-        toast.error("Can't upload that", `${file.name} isn't a video, audio, image or PDF file.`);
+        toast.error(
+          "Can't upload that",
+          `${file.name} isn't a video, audio, image or document file.`,
+        );
         continue;
       }
       void uploader.add(file, kind);
@@ -105,7 +108,7 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
           </h3>
           <p className="text-sm text-steel">
             {client
-              ? `Upload long videos and voice notes for ${client.name}: each is written out as text the team can cut short posts from. PDFs and images (decks, reports, finished posts) are kept here too, for the team to refer to.`
+              ? `Upload long videos and voice notes for ${client.name}: each is written out as text the team can cut short posts from. Documents and images (decks, guidelines, sheets, reports) are kept here too and read for the client's profile.`
               : "Pick a client to upload its footage, voice notes, PDFs and images."}
           </p>
           {protection ? <p className="text-xs text-steel">{protection}</p> : null}
@@ -116,7 +119,7 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
               ref={input}
               type="file"
               multiple
-              accept="video/*,audio/*,image/*,application/pdf"
+              accept="video/*,audio/*,image/*,application/pdf,.pdf,.docx,.pptx,.xlsx,.csv,.txt,.md"
               className="sr-only"
               aria-label="Choose files to upload"
               tabIndex={-1}

@@ -28,14 +28,27 @@ const AUDIO_TYPES = [
   "audio/flac",
 ] as const;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+/**
+ * Documents the onboarding readers turn into text (roadmap item 2): Word, PowerPoint and Excel
+ * files, spreadsheets exported as CSV, and plain text. Legacy .doc/.xls/.ppt are not read.
+ */
+export const DOCUMENT_TYPES = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/csv",
+  "text/plain",
+  "text/markdown",
+] as const;
 
 /** What each kind of upload may be, and how large (before the global UPLOAD_MAX_BYTES cap). */
 export const UPLOAD_LIMITS = {
   FOOTAGE: { types: VIDEO_TYPES, maxBytes: UPLOAD_DEFAULT_MAX_BYTES },
   VOICE_NOTE: { types: AUDIO_TYPES, maxBytes: 200 * MB },
-  BRAND_FILE: { types: [...IMAGE_TYPES, "application/pdf"], maxBytes: 100 * MB },
+  BRAND_FILE: { types: [...IMAGE_TYPES, ...DOCUMENT_TYPES], maxBytes: 100 * MB },
   REFERENCE: {
-    types: [...IMAGE_TYPES, "application/pdf", ...VIDEO_TYPES, ...AUDIO_TYPES],
+    types: [...IMAGE_TYPES, ...DOCUMENT_TYPES, ...VIDEO_TYPES, ...AUDIO_TYPES],
     maxBytes: UPLOAD_DEFAULT_MAX_BYTES,
   },
 } as const satisfies Record<UploadKind, { types: readonly string[]; maxBytes: number }>;

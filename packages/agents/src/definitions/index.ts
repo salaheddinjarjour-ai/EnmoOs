@@ -13,6 +13,8 @@ import type {
   DesignReviewOutput,
   ManagerIntakeInput,
   ManagerIntakeOutput,
+  ManagerOnboardInput,
+  ManagerOnboardOutput,
   ManagerPlanInput,
   ManagerPlanOutput,
   ManagerProfileInput,
@@ -41,6 +43,7 @@ import { copywriterWrite } from "./copywriter";
 import { visualDirectorDesign, visualDirectorDesignReview } from "./designer";
 import { mediaBuyerPlan } from "./media-buyer";
 import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager";
+import { managerOnboard } from "./onboarding";
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
@@ -60,6 +63,7 @@ export {
   managerQa,
 } from "./manager";
 export { mediaBuyerPlan } from "./media-buyer";
+export { managerOnboard } from "./onboarding";
 export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
@@ -83,6 +87,8 @@ export interface AgentDefinitions {
   // Layer 3 (ADR-0005): the Designer, two actions of the Visual Director.
   "VISUAL_DIRECTOR.design": AgentDefinition<DesignInput, DesignOutput>;
   "VISUAL_DIRECTOR.designReview": AgentDefinition<DesignReviewInput, DesignReviewOutput>;
+  // Roadmap item 2: the client onboarding agent.
+  "MANAGER.onboard": AgentDefinition<ManagerOnboardInput, ManagerOnboardOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -106,6 +112,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "MEDIA_BUYER.plan": mediaBuyerPlan,
   "VISUAL_DIRECTOR.design": visualDirectorDesign,
   "VISUAL_DIRECTOR.designReview": visualDirectorDesignReview,
+  "MANAGER.onboard": managerOnboard,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */

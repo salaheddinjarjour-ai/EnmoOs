@@ -13,6 +13,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
+import { useOnboarding } from "@/hooks/useClientOnboarding";
 import { useArchiveClient, useClient } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -23,6 +24,7 @@ import { BrandVoiceForm } from "./BrandVoiceForm";
 import { chainTeamIssues } from "./chain-health";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DiscoveryPanel } from "./Discovery";
+import { proposalToReview } from "./onboarding-model";
 import { PlatformBadges } from "./platforms";
 import { VisualStyleEditor } from "./VisualStyleEditor";
 import { ClientAccessTab } from "./tabs/ClientAccessTab";
@@ -84,6 +86,9 @@ function ClientDetail({ client }: { client: ClientDto }) {
   const canManageAccounts = useCan("socialAccounts.manage");
   const archive = useArchiveClient(client.id);
   const team = useTeamDirectory();
+  // A proposed profile waits on the Profile tab (roadmap item 2): a dot says so.
+  const onboarding = useOnboarding(client.id);
+  const profileToReview = proposalToReview(onboarding.data ?? []) !== null;
   const [confirmingArchive, setConfirmingArchive] = useState(false);
   const chainNeedsAttention =
     team.data !== undefined && chainTeamIssues(client.approvalChain, team.data).size > 0;
@@ -220,6 +225,14 @@ function ClientDetail({ client }: { client: ClientDto }) {
           {
             id: "profile",
             label: "Profile",
+            badge: profileToReview ? (
+              <span
+                title="A proposed profile waits for review"
+                className="size-1.5 rounded-full bg-enmo"
+              >
+                <span className="sr-only">proposal to review</span>
+              </span>
+            ) : undefined,
             content: <ProfileTab client={client} readOnlyReason={readOnlyReason} />,
           },
           {

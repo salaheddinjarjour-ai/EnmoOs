@@ -23,6 +23,13 @@ export {
   UNTRUSTED_OPEN,
 } from "./manager-profile";
 export {
+  MANAGER_ONBOARD_PROMPT_VERSION,
+  MANAGER_ONBOARD_SYSTEM_PROMPT,
+  MATERIAL_CLOSE,
+  MATERIAL_OPEN,
+  renderOnboardUserMessage,
+} from "./manager-onboard";
+export {
   MANAGER_QA_PROMPT_VERSION,
   MANAGER_QA_SYSTEM_PROMPT,
   renderQaUserMessage,

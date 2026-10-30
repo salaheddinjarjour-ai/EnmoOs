@@ -665,6 +665,39 @@ const ROUTES: readonly RouteCase[] = [
     access: "clientProfile.write",
     url: `/v1/clients/${MISSING}/brand-kit/${MISSING}/dismiss`,
   },
+  // Roadmap item 2: client onboarding
+  {
+    method: "GET",
+    route: "/v1/clients/:id/onboarding",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/onboarding`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/onboarding`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding/:proposalId/answers",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/onboarding/${MISSING}/answers`,
+    payload: () => ({ answers: [{ id: "q1", answer: "Parents in Dubai" }] }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding/:proposalId/accept",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/onboarding/${MISSING}/accept`,
+    payload: () => ({ brandVoice: "Warm and short." }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding/:proposalId/dismiss",
+    access: "clientProfile.write",
+    url: `/v1/clients/${MISSING}/onboarding/${MISSING}/dismiss`,
+  },
 
   // ── Phase 2, unit C: the Brainstorm notebook ──
   { method: "GET", route: "/v1/brainstorm", access: "brainstorm.read" },

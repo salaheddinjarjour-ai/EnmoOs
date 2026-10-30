@@ -10,15 +10,17 @@ import {
   type CreateClientInput,
   type DiscoveryProfile,
 } from "@enmo/shared";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { ChipInput } from "@/components/ui/ChipInput";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
+import { useToast } from "@/components/ui/Toast";
 import { useClients, useCreateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
+import { CLIENT_FILE_ACCEPT, uploadClientFiles, uploadFailuresLine } from "./client-files";
 import { nameClash } from "./client-name";
 import { DiscoveryFileButton, filledFields } from "./Discovery";
 import { PlatformPicker } from "./platforms";
@@ -26,8 +28,10 @@ import { TimeZoneSelect } from "./TimeZoneSelect";
 
 /*
  * "New client": the essentials to start briefing, typed in or drafted from the client's discovery
- * questionnaire (its CSV export). Visual style and the approval chain otherwise start from the
- * shared defaults (CreateClientRequest) and are refined on the client page.
+ * questionnaire (its CSV export), plus the files the client handed over (decks, guidelines,
+ * sheets, pictures, videos). The files go to the client's shelf once it exists, and the onboarding
+ * agent reads them with the website and proposes the profile (roadmap item 2). Visual style and
+ * the approval chain otherwise start from the shared defaults and are refined on the client page.
  */
 
 /** What a new client starts with besides its profile: it goes into the first brief (R10). */
@@ -54,7 +58,7 @@ export function CreateClientDialog({
       open={open}
       onClose={onClose}
       title="New client"
-      description="Import the discovery questionnaire to draft the profile, or type the essentials. Everything can be refined on the client's page."
+      description="Add the client's files and website: the profile is proposed from them for you to review."
       size="lg"
     >
       <CreateClientForm
@@ -105,9 +109,11 @@ function CreateClientForm({
   onCreated: (client: ClientDto, material: StartingMaterial) => void;
   withStartingMaterial: boolean;
 }) {
+  const toast = useToast();
   const create = useCreateClient();
   // Archived ones too: a name that belongs to an archived client is still a second look.
   const roster = useClients({ includeArchived: true });
+  const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [timezone, setTimezone] = useState("UTC");
   const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(() => [...Platform.options]);
@@ -116,6 +122,8 @@ function CreateClientForm({
   const [bannedWords, setBannedWords] = useState<string[]>([]);
   const [discovery, setDiscovery] = useState<ClientDiscovery | null>(null);
   const [profile, setProfile] = useState<DiscoveryProfile | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [folderUrl, setFolderUrl] = useState("");
   const [notes, setNotes] = useState("");
@@ -127,6 +135,28 @@ function CreateClientForm({
     if (drafted.name && !name.trim()) setName(drafted.name);
     if (drafted.brandVoice && !brandVoice.trim()) setBrandVoice(drafted.brandVoice);
     if (drafted.platforms) setEnabledPlatforms(drafted.platforms);
+  }
+
+  function addFiles(list: FileList | null) {
+    const picked = Array.from(list ?? []);
+    if (fileInput.current) fileInput.current.value = "";
+    if (picked.length === 0) return;
+    setFiles((current) => {
+      const names = new Set(current.map((file) => file.name));
+      return [...current, ...picked.filter((file) => !names.has(file.name))];
+    });
+  }
+
+  /** The files go to the shelf once the client exists; what fails to arrive is said, not hidden. */
+  async function sendFiles(client: ClientDto) {
+    if (files.length === 0) return;
+    setSending({ done: 0, total: files.length });
+    const results = await uploadClientFiles(client.id, files, (done, total) =>
+      setSending({ done, total }),
+    );
+    setSending(null);
+    const failures = uploadFailuresLine(results);
+    if (failures) toast.error("Some files did not arrive", failures);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -156,14 +186,18 @@ function CreateClientForm({
     setErrors({});
     // The API applies the defaults (style, chain); send what the user chose.
     create.mutate(input, {
-      onSuccess: (client) =>
-        onCreated(client, { folderUrl: folderUrl.trim() || null, notes: notes.trim() }),
+      onSuccess: (client) => {
+        void sendFiles(client).finally(() =>
+          onCreated(client, { folderUrl: folderUrl.trim() || null, notes: notes.trim() }),
+        );
+      },
       onError: (error) => setErrors(fieldErrors(error)),
     });
   }
 
   const slug = name.trim() ? slugify(name) : null;
   const clash = nameClash(name, roster.data ?? []);
+  const busy = create.isPending || sending !== null;
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
@@ -173,7 +207,7 @@ function CreateClientForm({
             discovery ? "Use a different questionnaire" : "Import discovery questionnaire (CSV)"
           }
           onImport={importDiscovery}
-          disabled={create.isPending}
+          disabled={busy}
         />
         <p className="text-xs leading-relaxed text-steel">
           {discovery && profile
@@ -212,11 +246,60 @@ function CreateClientForm({
         value={website}
         onChange={(event) => setWebsite(event.target.value)}
         placeholder="https://www.qahwa.example"
-        hint="Optional. The site is read for a logo, colours, fonts and a first skill file, which you review before anything is applied."
+        hint="Optional. Read with the files for the profile, which you review before anything is applied."
         error={errors.website}
         autoComplete="off"
         spellCheck={false}
       />
+      <div className="flex flex-col gap-2 rounded-lg border border-line p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-paper">
+            Client files
+            <span className="block text-xs text-steel">
+              Decks, guidelines, sheets, pictures, videos. Read once the client exists.
+            </span>
+          </p>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            accept={CLIENT_FILE_ACCEPT}
+            className="sr-only"
+            aria-label="Client files"
+            tabIndex={-1}
+            onChange={(event) => addFiles(event.target.files)}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => fileInput.current?.click()}
+          >
+            Add files
+          </Button>
+        </div>
+        {files.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-line" aria-label="Files to upload">
+            {files.map((file) => (
+              <li key={file.name} className="flex items-center justify-between gap-3 py-1.5">
+                <span className="truncate text-sm text-paper" dir="auto">
+                  {file.name}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setFiles(files.filter((other) => other !== file))}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <PlatformPicker
         value={enabledPlatforms}
         onChange={setEnabledPlatforms}
@@ -265,9 +348,9 @@ function CreateClientForm({
             hint="Optional. Starts the brief; you can edit it before sending."
           />
           <p className="rounded-md border border-dashed border-line px-3 py-2.5 text-sm leading-relaxed text-steel">
-            Have a recording of the client call? Once the client is created, record or upload it in
-            Brainstorm or when you start the brief. It is transcribed there, and the transcript can
-            go into the brief.
+            Have a recording of the client call? Add it as a file above, or record it in Brainstorm
+            or when you start the brief. It is transcribed there, and the transcript can go into the
+            brief.
           </p>
         </fieldset>
       ) : null}
@@ -275,11 +358,11 @@ function CreateClientForm({
         <FormAlert>{errorMessage(create.error)}</FormAlert>
       ) : null}
       <DialogActions>
-        <Button variant="ghost" onClick={onCancel} disabled={create.isPending}>
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" loading={create.isPending}>
-          Create client
+        <Button type="submit" variant="primary" loading={busy}>
+          {sending ? `Sending ${sending.done} of ${sending.total}…` : "Create client"}
         </Button>
       </DialogActions>
     </form>

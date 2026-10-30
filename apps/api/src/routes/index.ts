@@ -27,6 +27,7 @@ import { uploadsRoutes } from "./uploads";
 import { clipsRoutes } from "./clips";
 import { brainstormRoutes } from "./brainstorm";
 import { clientProfileRoutes } from "./client-profile";
+import { clientOnboardingRoutes } from "./client-onboarding";
 import { clientReviewsRoutes } from "./client-reviews";
 import { publicReviewRoutes } from "./public-review";
 import { resultsRoutes } from "./results";
@@ -77,6 +78,7 @@ export const V1_ROUTES: readonly RouteModule[] = [
   clipsRoutes,
   brainstormRoutes,
   clientProfileRoutes,
+  clientOnboardingRoutes,
   clientReviewsRoutes,
   publicReviewRoutes,
   resultsRoutes,

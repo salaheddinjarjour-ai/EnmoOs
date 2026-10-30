@@ -210,6 +210,8 @@ model User {
   brainstormComments BrainstormComment[] @relation("BrainstormCommenter")
   skillVersions      ClientSkill[]       @relation("SkillAuthor")
   brandKits          BrandKitProposal[]  @relation("BrandKitRequester")
+  onboardingsAsked   OnboardingProposal[] @relation("OnboardingRequester")
+  onboardingsAccepted OnboardingProposal[] @relation("OnboardingAcceptor")
   shareLinks         ShareLink[]         @relation("ShareLinkCreator")
   reviewsHandled     ClientReview[]      @relation("ClientReviewHandler")
   reports            ClientReport[]      @relation("ReportCreator")
@@ -297,6 +299,7 @@ model Client {
   brainstormItems BrainstormItem[]
   skillVersions   ClientSkill[]
   brandKits       BrandKitProposal[]
+  onboardings     OnboardingProposal[]
   shareLinks      ShareLink[]
   reports         ClientReport[]
   contracts       Contract[]
@@ -505,6 +508,7 @@ model AgentRun {
   // Phase 2
   clipCandidates ClipCandidate[]
   brandKits      BrandKitProposal[]
+  onboardings    OnboardingProposal[]
   reports        ClientReport[]
   mediaPlans     MediaPlan[]
 
@@ -951,6 +955,15 @@ enum BrandKitStatus {
   DISMISSED
 }
 
+enum OnboardingStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  ACCEPTED
+  DISMISSED
+}
+
 enum ShareKind {
   APPROVAL
   REPORT
@@ -1152,6 +1165,42 @@ model BrandKitProposal {
   appliedAt    DateTime?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+
+  @@index([clientId, createdAt])
+}
+
+/// What the Manager proposed for a client's profile from its website and shelf files (roadmap
+/// item 2): one entry per field with its source, the questions left, and what a person accepted.
+/// A proposal changes nothing until it is accepted; a field a person set by hand is never written over.
+model OnboardingProposal {
+  id           String           @id @default(cuid())
+  clientId     String
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  status       OnboardingStatus @default(QUEUED)
+  /// OnboardingTrigger (@enmo/shared): create | upload | transcript | manual | answers.
+  trigger      String
+  /// OnboardingSourceEntry[] (@enmo/shared): everything the run tried to read, and how it went.
+  sources      Json             @default("[]")
+  /// The website address and upload ids the run read, sorted and joined: a run over the same set is skipped.
+  sourceKey    String           @default("")
+  /// OnboardingFields (@enmo/shared): the proposal per field, with its source and state.
+  fields       Json?
+  /// The skill file draft (Markdown) composed from the knowledge fields.
+  skillFile    String?
+  /// OnboardingQuestionDto[] (@enmo/shared), with the answers once given.
+  questions    Json             @default("[]")
+  /// OnboardingApplied (@enmo/shared): per accepted field, the value written and whether the person edited it.
+  applied      Json?
+  error        String?
+  agentRunId   String?
+  agentRun     AgentRun?        @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdBy    User?            @relation("OnboardingRequester", fields: [createdById], references: [id], onDelete: SetNull)
+  acceptedById String?
+  acceptedBy   User?            @relation("OnboardingAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
+  acceptedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   @@index([clientId, createdAt])
 }

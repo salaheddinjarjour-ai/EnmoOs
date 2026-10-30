@@ -6,6 +6,7 @@ import { Upload } from "tus-js-client";
 import { apiUrl } from "@/lib/api";
 import {
   TUS_CHUNK_BYTES,
+  fileTypeOf,
   refusalFor,
   tasksReducer,
   tusMetadata,
@@ -97,7 +98,7 @@ export function useUploader({
           clientId,
           kind,
           fileName: file.name,
-          fileType: file.type,
+          fileType: fileTypeOf(file),
           campaignId,
         }),
         // The session cookie rides along (the API is another origin in development).

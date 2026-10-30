@@ -61,6 +61,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Turns the approved brief into a post plan and a task graph.",
       "Reads every finished post before it reaches the approval queue.",
       "Drafts a new client's profile from its website and the discovery answers.",
+      "Reads a new client's files and website and proposes its profile, with a source per field and at most five questions.",
     ],
     actions: [
       {
@@ -78,6 +79,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         key: "MANAGER.profile",
         label: "Profile",
         what: "A first profile for a new client, for a person to review.",
+      },
+      {
+        key: "MANAGER.onboard",
+        label: "Onboard",
+        what: "The profile proposed from the client's files and website, each field with its source, and the questions left.",
       },
     ],
   },
@@ -268,6 +274,20 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Banned words come from evidence: a word the client struck out, a competitor's slogan, a claim they are not allowed to make. Do not pad the list with guesses.
 - Say plainly what you could not find. A profile with three honest gaps is more use than one with three invented answers.
 - Write it for the next person: short sections, specific sentences, nothing that needs the website open beside it.`,
+  },
+  {
+    id: "client-onboarding",
+    title: "Onboarding a client from its material",
+    summary:
+      "Reading decks, sheets, guidelines and a website into a profile that says where every line came from.",
+    version: "v1",
+    for: ["MANAGER.onboard"],
+    body: `- Every value you write points at the page it came from. A profile the team cannot check is a profile they cannot trust, and a wrong line in it reaches every post.
+- The client's own documents outrank its website: a brand guideline settles the palette and the voice; the site only shows what a web designer did with them.
+- A spreadsheet is usually the product list or the price list. Read its headings before its rows, and keep prices out of the profile unless the team asks.
+- A deck says what the client wants to be; a transcript says how the founder actually talks. Take the voice from the transcript when you have one.
+- Ask only what the material cannot answer and what changes the work: the audience, the goal, the one thing never to say. Five questions is the most anyone answers in one go.
+- Leave a field empty rather than fill it from a guess. A gap the team can see is cheaper than a wrong fact they cannot.`,
   },
   {
     id: "content-strategy",

@@ -167,6 +167,16 @@ export const BrandKitStatus = z.enum([
 ]);
 export type BrandKitStatus = z.infer<typeof BrandKitStatus>;
 
+export const OnboardingStatus = z.enum([
+  "QUEUED",
+  "RUNNING",
+  "READY",
+  "FAILED",
+  "ACCEPTED",
+  "DISMISSED",
+]);
+export type OnboardingStatus = z.infer<typeof OnboardingStatus>;
+
 export const ShareKind = z.enum(["APPROVAL", "REPORT", "CONTRACT"]);
 export type ShareKind = z.infer<typeof ShareKind>;
 
@@ -217,6 +227,7 @@ export const PRISMA_ENUMS = {
   ReportStatus,
   ContractStatus,
   MediaPlanStatus,
+  OnboardingStatus,
 } as const;
 
 /* App-level enums with no Prisma counterpart (stored as plain strings or only used in config). */
