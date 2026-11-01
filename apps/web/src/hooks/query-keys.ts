@@ -1,5 +1,6 @@
 import type {
   ApprovalListQuery,
+  TeamActivityQuery,
   AssetListQuery,
   CalendarQuery,
   CampaignListQuery,
@@ -26,6 +27,16 @@ export const queryKeys = {
   oauthSelection: (selectionId: string) => ["oauth-selection", selectionId] as const,
   users: ["users"] as const,
   teamDirectory: ["users", "directory"] as const,
+  /**
+   * The Team tab (roadmap items 5 and 6): the notes the agents carry and the uploads that taught
+   * them (GET /team/skills), and the live activity the map draws (GET /team/activity, polled).
+   */
+  team: {
+    all: ["team"] as const,
+    skills: ["team", "skills"] as const,
+    activities: () => ["team", "activity"] as const,
+    activity: (query: TeamActivityQuery = {}) => ["team", "activity", query] as const,
+  },
   invites: ["invites"] as const,
   invitePreview: (token: string) => ["invite-preview", token] as const,
 
