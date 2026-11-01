@@ -11,8 +11,8 @@ import {
   toDesignedProps,
   toReelProps,
 } from "@enmo/motion";
-import { Player, type ErrorFallback } from "@remotion/player";
-import { useEffect, useMemo, type ComponentType } from "react";
+import { Player, type ErrorFallback, type PlayerRef } from "@remotion/player";
+import { useEffect, useMemo, useRef, type ComponentType } from "react";
 import type { PlayerComposition } from "./reel";
 
 /*
@@ -21,7 +21,8 @@ import type { PlayerComposition } from "./reel";
  * the Designer has composed the variant (ADR-0005), EnmoReel otherwise. Loaded with next/dynamic
  * (VariantPreview), so Remotion's code only reaches the pages that show a video, and never the
  * server. It tells its parent once it is up, and when anything fails (props it can't make, media
- * the Player can't play), so the parent can put the CSS preview back.
+ * the Player can't play), so the parent can put the CSS preview back. The Studio's timeline
+ * follows the frame it plays (onFrame) and seeks it (onPlayer hands over the Player's handle).
  */
 
 export interface ReelPlayerProps {
@@ -30,6 +31,10 @@ export interface ReelPlayerProps {
   label: string;
   onReady: () => void;
   onError: (error: Error) => void;
+  /** The Player's handle once it is mounted (null again when it unmounts), for seeking. */
+  onPlayer?: (player: PlayerRef | null) => void;
+  /** Every frame the Player moves to, playing or seeking. */
+  onFrame?: (frame: number) => void;
 }
 
 /** A composition with its props, built together so the pair always matches. */
@@ -56,7 +61,14 @@ function playableOf(composition: PlayerComposition): Playable {
   };
 }
 
-export default function ReelPlayer({ composition, label, onReady, onError }: ReelPlayerProps) {
+export default function ReelPlayer({
+  composition,
+  label,
+  onReady,
+  onError,
+  onPlayer,
+  onFrame,
+}: ReelPlayerProps) {
   // A request the composition can't take throws here, into VariantPreview's boundary.
   const playable = useMemo(() => playableOf(composition), [composition]);
   const errorFallback = useMemo<ErrorFallback>(
@@ -66,12 +78,26 @@ export default function ReelPlayer({ composition, label, onReady, onError }: Ree
       },
     [onError],
   );
+  const ref = useRef<PlayerRef>(null);
 
   useEffect(() => onReady(), [onReady]);
+
+  useEffect(() => {
+    const player = ref.current;
+    if (!player) return;
+    onPlayer?.(player);
+    const moved = (event: { detail: { frame: number } }) => onFrame?.(event.detail.frame);
+    player.addEventListener("frameupdate", moved);
+    return () => {
+      player.removeEventListener("frameupdate", moved);
+      onPlayer?.(null);
+    };
+  }, [onPlayer, onFrame]);
 
   return (
     <div role="group" aria-label={label} className="absolute inset-0">
       <Player
+        ref={ref}
         component={playable.component}
         inputProps={playable.props}
         durationInFrames={playable.durationInFrames}

@@ -54,6 +54,7 @@ import { requestReAdapt } from "../orchestrator/variants";
 import type { ServiceUser } from "./actor";
 import { postClientReviewOf, reviewVersion, type ReviewSource } from "./client-review-model";
 import { clipSourceOf } from "./clip-post-refs";
+import { cutVersionDtos, framesPlanOf } from "./cut-versions";
 
 /*
  * Posts (DESIGN §B "Posts and assets", §E). A PostDto's `currentApproval.canDecide` depends on the
@@ -61,7 +62,7 @@ import { clipSourceOf } from "./clip-post-refs";
  */
 
 /** What decides whether a post's copy may be edited now (PostDto.editable, whyNotEditable). */
-const EDIT_STATE_INCLUDE = {
+export const EDIT_STATE_INCLUDE = {
   campaign: { select: { status: true } },
   _count: { select: { tasks: { where: { status: { in: [...UNFINISHED_STATUSES] } } } } },
 } as const satisfies Prisma.PostInclude;
@@ -168,7 +169,7 @@ interface EditState {
  * copy that waits on a human, or is approved and not yet published, with no agent work still owed
  * on the post. A pending, budget-blocked or running task would store its own copy over the edit.
  */
-function whyNotEditable(post: EditState): string | null {
+export function whyNotEditable(post: EditState): string | null {
   if (post.campaign.status === "ARCHIVED") return "The campaign is archived";
   if (PUBLISHED_STATUSES.has(post.status)) return "A published post can't be edited";
   if (post.status === "FAILED") {
@@ -183,7 +184,7 @@ function whyNotEditable(post: EditState): string | null {
   return null;
 }
 
-async function loadEditState(db: DbTransaction, postId: string): Promise<EditState | null> {
+export async function loadEditState(db: DbTransaction, postId: string): Promise<EditState | null> {
   return db.post.findUnique({
     where: { id: postId },
     select: { status: true, copy: true, ...EDIT_STATE_INCLUDE },
@@ -245,6 +246,7 @@ function toVariantFrame(row: FrameRow, index: number): VariantFrameDto {
     height: row.height,
     mimeType: row.mimeType,
     overlay: plan.overlay,
+    crop: plan.crop,
   };
 }
 
@@ -277,6 +279,12 @@ function toVariantDto(row: VariantRow): PostVariantDto {
       review: design.review,
       iterations: design.iterations,
     },
+    // The cut's recorded versions (the Studio's editor): newest first, the newest `current`
+    // while the variant still shows it.
+    history: cutVersionDtos(row.overlay, {
+      spec: design?.spec ?? null,
+      frames: framesPlanOf(row.frames),
+    }),
     publishStatus: row.publishJob?.status ?? null,
   };
 }
@@ -446,7 +454,7 @@ export function editRejection(
  * were following it (carryCaptionEdit), because the platform caption is what goes out and what the
  * client's review page shows. An edit of a post whose stored copy doesn't parse is taken as sent.
  */
-function withCarriedCaptions(
+export function withCarriedCaptions(
   stored: Prisma.JsonValue | null,
   edited: CopywriterOutput,
 ): CopywriterOutput {

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { AssetStatus, Platform, PublishStatus, VariantFormat } from "../enums";
-import { FrameCrop, FrameOverlay } from "../contracts/adapter";
+import { AdapterFrame, FrameCrop, FrameOverlay } from "../contracts/adapter";
+import { Script, Slide } from "../contracts/copywriter";
 import { CompositionSpec, DesignReviewOutput } from "../contracts/designer";
 import { VideoAssemblerName } from "./capabilities";
-import { Id, IsoDateTime } from "./common";
+import { Id, IsoDateTime, NamedRef } from "./common";
 
 /*
  * Platform variants (DESIGN §B PostVariant, §F "Adapter formats"). The Adapter plans one variant
@@ -103,6 +104,45 @@ export const StoredVariantDesign = z.object({
 });
 export type StoredVariantDesign = z.infer<typeof StoredVariantDesign>;
 
+/** How a cut came to be: the agents' plan, a person's edit in the Studio, a restore of an earlier one. */
+export const CutVersionSource = z.enum(["agent", "human", "restore"]);
+export type CutVersionSource = z.infer<typeof CutVersionSource>;
+
+/** The words a cut carried, enough to put them back: the script (scenes and timing), slides, text. */
+export const CutVersionText = z.object({
+  script: Script.nullable(),
+  slides: z.array(Slide).nullable(),
+  onScreenText: z.string().nullable(),
+});
+export type CutVersionText = z.infer<typeof CutVersionText>;
+
+/**
+ * One version of a variant's cut, as the Studio's editor records it (docs/ROADMAP_2026-10.md item
+ * 1): the design, the frame plan and the words at that moment, so an earlier version can be put
+ * back. Kept on PostVariant.overlay.history, newest last; the agents' own plan is recorded the
+ * first time a person saves over it.
+ */
+export const StoredCutVersion = z.object({
+  id: Id,
+  /** 1 for the first recorded version; each save adds one. */
+  version: z.int().positive(),
+  at: IsoDateTime,
+  /** Who saved it; null for the agents' plan. */
+  by: NamedRef.nullable(),
+  /** "Scene 2 shorter", "Restored version 1", or what the person wrote. */
+  label: z.string(),
+  source: CutVersionSource,
+  text: CutVersionText,
+  /** The composition of a video variant; null for photo variants. */
+  spec: CompositionSpec.nullable(),
+  /** This variant's frames as planned then. */
+  frames: z.array(AdapterFrame),
+});
+export type StoredCutVersion = z.infer<typeof StoredCutVersion>;
+
+/** How many versions a variant keeps; the oldest beyond that are dropped. */
+export const CUT_HISTORY_MAX = 12;
+
 /**
  * PostVariant.overlay as stored. The frames carry their own overlay plans (VariantFrameParams);
  * this holds what belongs to the variant as a whole: a video variant's assembled video (null
@@ -121,6 +161,8 @@ export const PostVariantOverlay = z.looseObject({
    * and are cut again. Null when unknown (frames cut before it was kept): out of step too.
    */
   cutFrom: z.string().nullable().default(null),
+  /** The cut's versions, oldest first (the Studio's Versions panel); [] before anyone saved one. */
+  history: z.array(StoredCutVersion).default([]),
 });
 export type PostVariantOverlay = z.infer<typeof PostVariantOverlay>;
 
@@ -137,6 +179,8 @@ export const VariantFrameDto = z.object({
   height: z.int().positive().nullable(),
   mimeType: z.string().nullable(),
   overlay: FrameOverlay.nullable(),
+  /** Where it is cut from its master (the Studio edits it); absent on older readers' rows. */
+  crop: FrameCrop.optional(),
 });
 export type VariantFrameDto = z.infer<typeof VariantFrameDto>;
 
@@ -162,6 +206,19 @@ export const VariantDesignDto = z.object({
 });
 export type VariantDesignDto = z.infer<typeof VariantDesignDto>;
 
+/** A cut version as the Studio lists it: the state stays on the API, the Restore button names it. */
+export const CutVersionDto = z.object({
+  id: Id,
+  version: z.int().positive(),
+  at: IsoDateTime,
+  by: NamedRef.nullable(),
+  label: z.string(),
+  source: CutVersionSource,
+  /** Whether the variant shows this version now (the last one saved, unless the agents re-cut since). */
+  current: z.boolean(),
+});
+export type CutVersionDto = z.infer<typeof CutVersionDto>;
+
 export const PostVariantDto = z.object({
   id: Id,
   platform: Platform,
@@ -178,6 +235,8 @@ export const PostVariantDto = z.object({
   video: VariantVideoDto.nullable(),
   /** A video variant's motion design (the Designer's spec); null for photo variants and before it. */
   design: VariantDesignDto.nullable(),
+  /** The cut's recorded versions, newest first; [] before anyone saved one in the Studio. */
+  history: z.array(CutVersionDto),
   /** Its publish job's status (PostDto.publishing has the details); null when none exists. */
   publishStatus: PublishStatus.nullable(),
 });

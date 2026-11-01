@@ -12,6 +12,7 @@ import {
 import { afterCommit } from "./after-commit";
 import { EventBatch } from "./events";
 import { FROZEN_POST_STATUSES } from "./post-status";
+import { UNFINISHED_STATUSES } from "./tasks";
 import { openReCutApproval } from "./variant-approval";
 import { completeAdaptIfReady, frameTaskId, handOffFailedFrame } from "./variant-completion";
 import { CURRENT_FRAME_WHERE, frameOrder, isVideoPostType } from "./variant-frames";
@@ -196,7 +197,7 @@ async function liveReCuts(deps: Deps): Promise<Set<string>> {
 }
 
 /**
- * A post outside any plan that waits on approval without a round is owed a re-cut
+ * A post with no agent work owed that waits on approval without a round is owed a re-cut
  * (variant-approval.ts): the change that made its frames stale held its approval and queued the
  * re-cut after it committed, which a crash or a lost enqueue can drop, as it can the round the last
  * frame or video opens. Once such a post has been quiet for ADAPT_STALE_AFTER_MS, with no re-cut
@@ -214,7 +215,8 @@ export async function driveStaleReCuts(deps: Deps): Promise<number> {
       status: "PENDING_APPROVAL",
       updatedAt: { lt: cutoff },
       campaign: { status: { not: "ARCHIVED" } },
-      tasks: { none: {} },
+      // No agent still owed work on it: outside any plan, or its plan done with it.
+      tasks: { none: { status: { in: [...UNFINISHED_STATUSES] } } },
       assets: { some: CURRENT_FRAME_WHERE },
       approvalRequests: { none: { status: { in: ["PENDING", "APPROVED"] } } },
     },
