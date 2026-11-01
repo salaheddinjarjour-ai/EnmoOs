@@ -113,8 +113,8 @@ only from its own take (the Adapter's rule), so "another take" there is a regene
 never cut can't be laid out from the Studio; the editor was checked on a laptop width, not a phone.
 
 Walking a local site through in the desktop app's browser needs a sign-in without typing the seed admin's
-password into a chat: a generated `apps/web/public/dev-login*.html` posts it from the web origin and is
-gitignored, so it is never committed.
+password into a chat: a generated `apps/web/public/dev-login*.html` posts it from the web origin. It must
+never be committed: `moe/secret-scan` adds the `.gitignore` rule and a scan that refuses it even when forced.
 
 ## Out of scope here (layer 3)
 
