@@ -112,6 +112,10 @@ Limits: a replacement visual is still a Vault regenerate (Shot panel), not an up
 only from its own take (the Adapter's rule), so "another take" there is a regenerate; a platform the Adapter
 never cut can't be laid out from the Studio; the editor was checked on a laptop width, not a phone.
 
+Walking a local site through in the desktop app's browser needs a sign-in without typing the seed admin's
+password into a chat: a generated `apps/web/public/dev-login*.html` posts it from the web origin and is
+gitignored, so it is never committed.
+
 ## Out of scope here (layer 3)
 
 The agents composing the reel's motion design (kinetic type, transitions, music) instead of filling the EnmoReel
