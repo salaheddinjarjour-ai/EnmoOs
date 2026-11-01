@@ -36,3 +36,7 @@ coverage
 
 # The render worker's environment (docs/RENDER_WORKER.md): the same secrets as the API.
 deploy/worker/worker.env
+
+# A generated sign-in page for walking a local site through in a browser carries the seed
+# admin password: never committed (see docs/LAB_STUDIO_PLAN.md, the editor section).
+apps/web/public/dev-login*.html
