@@ -285,6 +285,22 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/posts/${MISSING}/copy`,
     payload: () => ({ copy: testCopy() }),
   },
+  {
+    method: "PUT",
+    route: "/v1/posts/:id/cut",
+    access: "posts.editCopy",
+    url: `/v1/posts/${MISSING}/cut`,
+    payload: () => ({ copy: testCopy(), design: null, frames: null, order: null, note: "" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/posts/:id/cut/restore",
+    access: "posts.editCopy",
+    url: `/v1/posts/${MISSING}/cut/restore`,
+    payload: () => ({ versionId: MISSING }),
+  },
+  // The Studio's preview of a music bed (ENMO's own files, no client data).
+  { method: "GET", route: "/v1/music-beds/:bed", access: "public", url: "/v1/music-beds/pulse" },
   { method: "GET", route: "/v1/approvals", access: "posts.read" },
   {
     method: "POST",

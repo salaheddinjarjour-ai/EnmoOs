@@ -105,9 +105,7 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   await expect(unsaved).toContainText("Save re-renders the cut in place.");
   await unsaved.getByRole("button", { name: "Save" }).click();
   await expect(toast(page, `${before.ref} saved`)).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("Rendering the new cut", {
-    timeout: 15_000,
-  });
+  await expect(page.getByText(/Rendering the new cut/)).toBeVisible({ timeout: 15_000 });
 
   await expect
     .poll(
