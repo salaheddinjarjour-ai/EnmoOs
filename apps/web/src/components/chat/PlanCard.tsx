@@ -106,7 +106,15 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         {graph.summary}
       </p>
 
-      <PlanChecklist graph={graph} />
+      <details className="text-sm">
+        <summary className="cursor-pointer text-xs font-medium text-steel hover:text-paper">
+          Timeline and estimate
+        </summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <PlanChecklist graph={graph} />
+          <EstimatePanel graph={graph} live={proposed} />
+        </div>
+      </details>
 
       <div className="flex flex-col gap-2">
         <h4 className="text-xs text-steel font-medium">
@@ -139,10 +147,11 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         </ol>
       </div>
 
-      <EstimatePanel graph={graph} live={proposed} />
-
       {proposed ? (
         <PlanActions graph={graph} approve={approve} requestChanges={requestChanges} />
+      ) : null}
+      {graph.status === "APPROVED" && !graph.approvedBy ? (
+        <p className="text-xs text-steel font-medium">Started right away: it's a small request.</p>
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">

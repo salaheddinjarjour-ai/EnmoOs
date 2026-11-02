@@ -13,10 +13,15 @@ import { ReviewLinkAction } from "@/components/review/ReviewLinkAction";
  */
 export function ThreadExtras({ campaign }: { campaign: CampaignDto }) {
   return (
-    <div className="mt-10 flex flex-col gap-4 empty:hidden">
-      <ReviewLinkAction campaign={campaign} />
-      <ContractAction campaign={campaign} />
-      <MediaPlanSection campaign={campaign} />
-    </div>
+    <details className="mt-10">
+      <summary className="cursor-pointer text-sm font-medium text-steel hover:text-paper">
+        Client review link, contract and media plan
+      </summary>
+      <div className="mt-4 flex flex-col gap-4">
+        <ReviewLinkAction campaign={campaign} />
+        <ContractAction campaign={campaign} />
+        <MediaPlanSection campaign={campaign} />
+      </div>
+    </details>
   );
 }

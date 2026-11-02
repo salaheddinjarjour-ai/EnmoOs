@@ -46,10 +46,15 @@ export function topologicalOrder(nodes: readonly TaskNode[]): TaskNode[] {
  * this commits, when advance() queues the ready tasks. The approval stands once committed, so
  * what follows it never fails the request.
  */
-export async function approveGraph(deps: Deps, user: ServiceUser, graphId: string): Promise<void> {
+export async function approveGraph(
+  deps: Deps,
+  user: ServiceUser,
+  graphId: string,
+  options: { automatic?: boolean } = {},
+): Promise<void> {
   const events = new EventBatch();
   await deps.prisma.$transaction(
-    (tx) => createGraphRows(deps, tx, user, graphId, events),
+    (tx) => createGraphRows(deps, tx, user, graphId, events, options),
     TRANSACTION_OPTIONS,
   );
   await afterCommit(deps, "publishing the plan approval", () => events.publish(deps));
@@ -62,6 +67,8 @@ async function createGraphRows(
   user: ServiceUser,
   graphId: string,
   events: EventBatch,
+  /** Started by itself (AUTO_START_MAX_POSTS): nobody approved it, so nobody is named as having. */
+  { automatic = false }: { automatic?: boolean } = {},
 ): Promise<void> {
   const now = deps.clock.now();
   const graph = await tx.taskGraph.findUnique({
@@ -75,7 +82,7 @@ async function createGraphRows(
 
   const { count } = await tx.taskGraph.updateMany({
     where: { id: graphId, status: "PROPOSED" },
-    data: { status: "APPROVED", approvedById: user.id, approvedAt: now },
+    data: { status: "APPROVED", approvedById: automatic ? null : user.id, approvedAt: now },
   });
   if (count === 0) {
     throw conflict(`Only a proposed plan can be approved; this one is ${graph.status}`);
@@ -142,6 +149,7 @@ async function createGraphRows(
       posts: posts.length,
       tasks: taskIdByNode.size,
       estimate: graph.estimate as object,
+      automatic,
     },
   });
 }

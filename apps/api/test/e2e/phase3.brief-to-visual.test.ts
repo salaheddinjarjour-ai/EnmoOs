@@ -761,6 +761,28 @@ describe("phase3.brief-to-visual", () => {
     expect(round.contentHash).toBe(await currentContentHash(db, postId));
   }, 60_000);
 
+  it("(c) with ACCEPT_WEAK_TAKES, keeps the best take and moves on instead of stopping", async () => {
+    const faults = "VISUAL_DIRECTOR.review:weak*3";
+    const { h, postId } = await startOnePostPlan(
+      { env: { MOCK_LLM_FAULTS: faults, ACCEPT_WEAK_TAKES: "true" } },
+      "STATIC",
+    );
+    const db = testDb();
+    await waitForPostStatus(h, postId, "PENDING_APPROVAL");
+
+    const current = await db.asset.findMany({
+      where: { postId, role: "SHOT", isCurrent: true },
+    });
+    expect(current).toHaveLength(1);
+    expect(current[0]).toMatchObject({ status: "READY" });
+    expect(AssetReview.parse(current[0]!.review).verdict).toBe("accept");
+    // The reviewer's complaints stay on record for whoever signs the post off.
+    expect(AssetReview.parse(current[0]!.review).issues.length).toBeGreaterThan(0);
+    expect(await db.chatMessage.count({ where: { kind: "ESCALATION" } })).toBe(0);
+    const post = await db.post.findUniqueOrThrow({ where: { id: postId } });
+    expect(post.needsAttention).toBe(false);
+  });
+
   it("(c) MAX_VISUAL_REGENERATIONS=1 regenerates a weak take once, then escalates; the review knows", async () => {
     const faults = "VISUAL_DIRECTOR.review:weak*2";
     const llm = new ReviewRecorder(new MockLlm({ faults }));

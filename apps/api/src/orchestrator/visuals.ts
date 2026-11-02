@@ -216,11 +216,36 @@ export async function onReviewDone(
     if (task) await completeIfSettled(deps, task);
   } else if (takeAttempt(params) < lastTakeAttempt(deps.config)) {
     await regenerateTake(deps, take, params, review);
+  } else if (task && deps.config.ACCEPT_WEAK_TAKES) {
+    await keepBestTake(deps, take);
+    await completeIfSettled(deps, task);
   } else if (task) {
     await escalateTask(deps, task.id, weakTakesHandOff(take, params, review));
   } else {
     await setAsideWeakTake(deps, take, weakTakesHandOff(take, params, review));
   }
+}
+
+/**
+ * The regenerations are spent: the shot's best take stands, accepted so the post moves on to the
+ * person who reviews it, with the review's issues still on record. The other shots keep their loops.
+ */
+async function keepBestTake(deps: Deps, take: Asset): Promise<void> {
+  const root = lineageRootId(take);
+  const lineage = await deps.prisma.asset.findMany({ where: lineageWhere(root) });
+  const best = bestTake(lineage) ?? take;
+  const review = takeReview(best);
+  if (!review) return;
+  await deps.prisma.$transaction([
+    deps.prisma.asset.updateMany({
+      where: { AND: [lineageWhere(root), { id: { not: best.id } }] },
+      data: { isCurrent: false },
+    }),
+    deps.prisma.asset.update({
+      where: { id: best.id },
+      data: { isCurrent: true, status: "READY", review: { ...review, verdict: "accept" } },
+    }),
+  ]);
 }
 
 function weakTakesHandOff(take: Asset, params: TakeParams, review: VisualReviewOutput): HandOff {
