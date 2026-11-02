@@ -16,6 +16,7 @@ export * from "./house-style";
 export * from "./clip-post";
 export * from "./agent-skills";
 export * from "./music-beds";
+export * from "./team-map";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";
@@ -28,6 +29,7 @@ export * from "./contracts/designer";
 export * from "./contracts/learning";
 export * from "./contracts/strategist";
 export * from "./contracts/analyst";
+export * from "./contracts/teach";
 
 export * from "./dto/common";
 export * from "./dto/user";
@@ -70,3 +72,4 @@ export * from "./dto/provider-usage";
 export * from "./integrations";
 export * from "./dto/client-connections";
 export * from "./dto/integrations";
+export * from "./dto/team";

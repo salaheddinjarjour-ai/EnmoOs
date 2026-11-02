@@ -1,0 +1,219 @@
+"use client";
+
+import {
+  AGENT_LABEL,
+  AGENT_PROFILES,
+  AGENT_SKILLS,
+  agentsForSkill,
+  type AgentName,
+  type TeamSkillDto,
+} from "@enmo/shared";
+import { AgentAvatar } from "@/components/agent/AgentAvatar";
+import { Badge } from "@/components/ui/Badge";
+import { cx } from "@/components/ui/cx";
+import { SkillBody } from "./SkillBody";
+
+/*
+ * The roster: who the agents are, what each one owns, and the craft notes it carries into every
+ * brief. The notes are the ones the agents read in their prompts, house notes and the versions the
+ * team taught in the Teach tab alike (GET /team/skills), so what the team sees here is what the
+ * model was told, never a summary of it. Until the API answers, the house catalogue shows.
+ *
+ * Picking an agent opens what it does and narrows the notes below to its own. Nothing here is
+ * per-client: a client's voice, banned words and skill file live on the client, not on an agent.
+ */
+
+const AGENTS = Object.values(AGENT_PROFILES);
+
+/** The house catalogue in the API's shape, for the moment before the API answers. */
+export const HOUSE_SKILLS: TeamSkillDto[] = AGENT_SKILLS.map((skill) => ({
+  id: skill.id,
+  title: skill.title,
+  summary: skill.summary,
+  version: skill.version,
+  for: [...skill.for],
+  agents: agentsForSkill(skill),
+  body: skill.body,
+  source: "house",
+  uploadId: null,
+  updatedAt: null,
+  addedBy: null,
+}));
+
+export function skillsOfAgent(skills: readonly TeamSkillDto[], agent: AgentName): TeamSkillDto[] {
+  return skills.filter((skill) => skill.agents.includes(agent));
+}
+
+export function Roster({
+  skills,
+  selected,
+  onSelect,
+}: {
+  skills: readonly TeamSkillDto[];
+  selected: AgentName | null;
+  onSelect: (agent: AgentName | null) => void;
+}) {
+  const profile = selected ? AGENT_PROFILES[selected] : null;
+  const notes = selected ? skillsOfAgent(skills, selected) : skills;
+  const taught = skills.filter((skill) => skill.source === "team").length;
+
+  return (
+    <>
+      <section aria-labelledby="roster" className="mb-10">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="roster" className="text-xs font-medium text-steel">
+            Who does what
+          </h2>
+          <p className="text-xs text-steel">
+            {skills.length} notes across {AGENTS.length} agents
+            {taught > 0 ? ` · ${taught} taught by the team` : ""}
+          </p>
+        </div>
+        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          {AGENTS.map((agent) => {
+            const on = selected === agent.agent;
+            const own = skillsOfAgent(skills, agent.agent);
+            const fresh = own.some((skill) => skill.source === "team");
+            return (
+              <li key={agent.agent} className="min-w-0">
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onSelect(on ? null : agent.agent)}
+                  className={cx(
+                    "flex size-full min-w-0 flex-col gap-3 rounded-2xl border px-4 py-4 text-left transition-colors duration-300 ease-enmo",
+                    on
+                      ? "border-enmo/40 bg-enmo/[0.04]"
+                      : "border-line bg-panel hover:border-line-strong",
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <AgentAvatar agent={agent.agent} size="lg" active={on} />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate font-display text-[15px] font-semibold text-paper">
+                        {AGENT_LABEL[agent.agent]}
+                      </span>
+                      <span className="truncate text-xs text-steel">{agent.steps.join(" · ")}</span>
+                    </span>
+                  </span>
+                  <span className="line-clamp-3 text-sm leading-relaxed text-steel">
+                    {agent.role}
+                  </span>
+                  <span className="mt-auto flex items-center gap-2 text-xs text-steel/80">
+                    {own.length} {own.length === 1 ? "skill" : "skills"}
+                    {fresh ? (
+                      <Badge tone="positive" dot>
+                        Taught
+                      </Badge>
+                    ) : null}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {profile ? (
+        <section
+          aria-labelledby="agent-detail"
+          className="mb-10 grid gap-x-10 gap-y-6 rounded-2xl border border-line bg-panel px-5 py-5 sm:grid-cols-2"
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            <h2 id="agent-detail" className="font-display text-lg font-semibold text-paper">
+              {AGENT_LABEL[profile.agent]} in a brief
+            </h2>
+            <ul className="flex flex-col gap-2 text-sm leading-relaxed text-steel">
+              {profile.does.map((line) => (
+                <li key={line} className="flex gap-2.5">
+                  <span
+                    aria-hidden
+                    className="mt-[0.45rem] size-1.5 shrink-0 rounded-full bg-enmo/60"
+                  />
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <h3 className="text-xs font-medium text-steel">What it is asked for</h3>
+            <ul className="flex flex-col gap-2">
+              {profile.actions.map((action) => (
+                <li
+                  key={action.key}
+                  className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 rounded-xl border border-line px-3 py-2"
+                >
+                  <span className="text-sm font-medium text-paper">{action.label}</span>
+                  <code className="font-mono text-[11px] text-steel/80">{action.key}</code>
+                  <span className="min-w-0 basis-full text-xs leading-snug text-steel">
+                    {action.what}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="craft">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="craft" className="text-xs font-medium text-steel">
+            {profile ? `Craft notes the ${AGENT_LABEL[profile.agent]} carries` : "Craft notes"}
+          </h2>
+          <p className="text-xs text-steel">
+            {profile ? (
+              <button
+                type="button"
+                onClick={() => onSelect(null)}
+                className="text-enmo transition-colors hover:text-enmo-hover"
+              >
+                Show all {skills.length}
+              </button>
+            ) : (
+              "The same text the agents read, word for word"
+            )}
+          </p>
+        </div>
+        {/* items-start: an open note grows on its own instead of stretching the card beside it. */}
+        <ul className="grid items-start gap-2.5 lg:grid-cols-2">
+          {notes.map((skill) => (
+            <li
+              key={skill.id}
+              id={`skill-${skill.id}`}
+              className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-panel px-5 py-4"
+            >
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <h3 className="flex min-w-0 flex-wrap items-center gap-2 font-display text-[15px] font-semibold text-paper">
+                    {skill.title}
+                    {skill.source === "team" ? (
+                      <Badge tone="positive" title="Taught in the Team tab">
+                        {skill.version}
+                      </Badge>
+                    ) : null}
+                  </h3>
+                  <span aria-hidden className="flex items-center -space-x-1.5">
+                    {skill.agents.map((agent) => (
+                      <AgentAvatar key={agent} agent={agent} size="sm" />
+                    ))}
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-steel">{skill.summary}</p>
+                <p className="sr-only">
+                  Carried by {skill.agents.map((agent) => AGENT_LABEL[agent]).join(", ")}.
+                </p>
+              </div>
+              <details className="group">
+                <summary className="w-fit cursor-pointer list-none text-xs font-medium text-steel transition-colors hover:text-paper">
+                  <span className="group-open:hidden">Read the notes</span>
+                  <span className="hidden group-open:inline">Hide the notes</span>
+                </summary>
+                <SkillBody body={skill.body} className="mt-3" />
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}

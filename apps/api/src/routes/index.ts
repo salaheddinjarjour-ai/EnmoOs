@@ -40,6 +40,7 @@ import { integrationsRoutes } from "./integrations";
 import { clientConnectionsRoutes } from "./client-connections";
 import { shareLinksRoutes } from "./share-links";
 import { usersRoutes } from "./users";
+import { teamRoutes } from "./team";
 
 /** Every /v1 module. Each gets its own encapsulated scope, so hooks never leak between them. */
 export const V1_ROUTES: readonly RouteModule[] = [
@@ -88,6 +89,8 @@ export const V1_ROUTES: readonly RouteModule[] = [
   providerUsageRoutes,
   integrationsRoutes,
   clientConnectionsRoutes,
+  // The Team tab: the agent map and teaching the team (docs/ROADMAP_2026-10.md, items 5 and 6)
+  teamRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

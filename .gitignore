@@ -36,3 +36,7 @@ coverage
 
 # The render worker's environment (docs/RENDER_WORKER.md): the same secrets as the API.
 deploy/worker/worker.env
+
+# generated helpers that carry credentials; scripts/scan-secrets.mjs also refuses them
+dev-login*.html
+*admin-pass

@@ -20,6 +20,8 @@ export const AUDIT_ENTITY = {
   brandKit: "BrandKitProposal",
   // A Manager campaign step that couldn't finish (orchestrator/agent-failure.ts).
   campaign: "Campaign",
+  // The Team tab (roadmap item 6)
+  teamUpload: "TeamUpload",
 } as const;
 
 export interface AuditEntry {

@@ -19,7 +19,9 @@
     "db:generate": "pnpm --filter @enmo/db db:generate",
     "db:seed": "pnpm --filter @enmo/db db:seed",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "secrets:scan": "node scripts/scan-secrets.mjs",
+    "secrets:scan:test": "node scripts/scan-secrets.mjs --self-test"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
