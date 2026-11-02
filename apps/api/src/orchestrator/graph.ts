@@ -138,7 +138,7 @@ async function createGraphRows(
   }
 
   await recordAudit(tx, {
-    actorId: user.id,
+    actorId: automatic ? null : user.id,
     ip: user.ip,
     action: AUDIT_ACTIONS.planApprove,
     entityType: "TaskGraph",

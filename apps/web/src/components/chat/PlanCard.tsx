@@ -108,13 +108,15 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
 
       <details className="text-sm">
         <summary className="cursor-pointer text-xs font-medium text-steel hover:text-paper">
-          Timeline and estimate
+          Timeline
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <PlanChecklist graph={graph} />
-          <EstimatePanel graph={graph} live={proposed} />
+          {proposed ? null : <EstimatePanel graph={graph} live={false} />}
         </div>
       </details>
+
+      {proposed ? <EstimatePanel graph={graph} live /> : null}
 
       <div className="flex flex-col gap-2">
         <h4 className="text-xs text-steel font-medium">

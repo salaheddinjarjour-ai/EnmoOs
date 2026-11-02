@@ -783,6 +783,50 @@ describe("phase3.brief-to-visual", () => {
     expect(post.needsAttention).toBe(false);
   });
 
+  it("(c) with ACCEPT_WEAK_TAKES, a revision that stays weak keeps its own take and never hangs", async () => {
+    // The first take is accepted; only the takes of the revision come back weak.
+    let target: LlmClient = new MockLlm();
+    const llm: LlmClient = {
+      provider: "mock",
+      get model() {
+        return target.model;
+      },
+      complete: (request) => target.complete(request),
+    };
+    const { h, api, postId } = await startOnePostPlan(
+      { env: { ACCEPT_WEAK_TAKES: "true" }, llm },
+      "STATIC",
+    );
+    const db = testDb();
+    await waitForPostStatus(h, postId, "PENDING_APPROVAL");
+    const first = await db.asset.findFirstOrThrow({
+      where: { postId, role: "SHOT", isCurrent: true },
+    });
+    const round = await db.approvalRequest.findFirstOrThrow({
+      where: { postId, status: "PENDING" },
+    });
+
+    target = new MockLlm({ faults: "VISUAL_DIRECTOR.review:weak*3" });
+    await api("POST", `/v1/approvals/${round.id}/decision`, {
+      decision: "REQUEST_CHANGES",
+      feedback: "A different angle, please.",
+      target: "VISUAL",
+    });
+    await h.waitFor(async () =>
+      (await db.approvalRequest.count({
+        where: { postId, status: "PENDING", round: { gt: round.round } },
+      })) > 0
+        ? true
+        : null,
+    );
+
+    const current = await db.asset.findMany({ where: { postId, role: "SHOT", isCurrent: true } });
+    expect(current).toHaveLength(1);
+    expect(current[0]!.id).not.toBe(first.id);
+    expect(current[0]!.version).toBeGreaterThan(first.version);
+    expect(takeParamsOnTrial(current[0]!.params)).toBeFalsy();
+  });
+
   it("(c) MAX_VISUAL_REGENERATIONS=1 regenerates a weak take once, then escalates; the review knows", async () => {
     const faults = "VISUAL_DIRECTOR.review:weak*2";
     const llm = new ReviewRecorder(new MockLlm({ faults }));
@@ -858,3 +902,7 @@ describe("phase3.brief-to-visual", () => {
     expect((await db.post.findUniqueOrThrow({ where: { id: postId } })).needsAttention).toBe(false);
   }, 60_000);
 });
+
+function takeParamsOnTrial(params: unknown): unknown {
+  return (params as { onTrial?: unknown }).onTrial;
+}
