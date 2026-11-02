@@ -539,16 +539,16 @@ test("approved, the posts publish in dry run to all three platforms and each tab
         expect(entry).toMatchObject({ status: "PUBLISHED", dryRun: true });
         expect(entry.liveUrl).toMatch(DRY_RUN_URL);
         expect(entry.liveUrl).toContain(`/${entry.platform.toLowerCase()}/`);
-        await expect(variantTab(drawer, entry.platform)).toHaveAccessibleName(/, live$/);
+        await expect(variantTab(drawer, entry.platform)).toHaveAccessibleName(
+          /, not posted \(test\)$/,
+        );
         const panel = await openVariantTab(drawer, entry.platform);
         const state = panel.getByRole("region", {
           name: `${PLATFORM_LABEL[entry.platform]} publishing`,
         });
-        await expect(state).toContainText("Live");
+        await expect(state).toContainText("Not posted (test)");
         await expect(state).toContainText("Dry run");
-        const link = state.getByRole("link", { name: "View live post" });
-        await expect(link).toHaveAttribute("href", entry.liveUrl!);
-        await expect(link).toHaveAttribute("target", "_blank");
+        await expect(state.getByRole("link", { name: "View live post" })).toHaveCount(0);
       }
       await drawer.getByRole("button", { name: "Close" }).click();
     }
