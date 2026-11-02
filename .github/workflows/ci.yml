@@ -52,6 +52,13 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
+      # Needs only git and node, so it runs before Install and fails fast.
+      - name: Secret scan self-test
+        run: node scripts/scan-secrets.mjs --self-test
+
+      - name: Secret scan
+        run: node scripts/scan-secrets.mjs
+
       - name: Install
         run: pnpm install --frozen-lockfile
 
@@ -161,6 +168,11 @@ jobs:
         run: pnpm --filter @enmo/db db:deploy
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      # `turbo run test` builds a package's dependencies first (test dependsOn ^build); calling vitest
+      # directly skips that, so build them here: the generated Prisma client, shared, agents, providers.
+      - name: Build the API's dependencies
+        run: pnpm turbo run build --filter='@enmo/api^...'
 
       # Each shard gets its own runner, database and Redis, so the two halves never share state.
       - name: Integration and end-to-end tests of the API

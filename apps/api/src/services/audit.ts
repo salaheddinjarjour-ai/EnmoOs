@@ -19,6 +19,8 @@ export const AUDIT_ENTITY = {
   clientSkill: "ClientSkill",
   brandKit: "BrandKitProposal",
   onboarding: "OnboardingProposal",
+  // The Team tab (roadmap item 6)
+  teamUpload: "TeamUpload",
 } as const;
 
 export interface AuditEntry {

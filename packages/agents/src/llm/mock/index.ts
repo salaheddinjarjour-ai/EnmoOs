@@ -16,6 +16,7 @@ import {
   PublisherInput,
   ReportInput,
   StrategistInput,
+  TeachInput,
   VisualDirectInput,
   VisualReviewInput,
   type Brief,
@@ -53,6 +54,7 @@ import { mediaPlanSubject, mockMediaPlan, narrateMediaPlan } from "./media-buyer
 import { mockReport, narrateReport } from "./report";
 import { hashOf } from "./seed";
 import { mockStrategy, strategistSubject } from "./strategist";
+import { mockTeach, narrateTeach, teachSubject } from "./teach";
 import {
   narrateAdapt,
   narrateAnalysis,
@@ -245,6 +247,12 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: onboardSubject,
     build: mockOnboard,
     narrate: narrateOnboard,
+  }),
+  // Roadmap item 6: teach the team.
+  "MANAGER.teach": fixture(TeachInput, {
+    subject: teachSubject,
+    build: mockTeach,
+    narrate: narrateTeach,
   }),
 };
 

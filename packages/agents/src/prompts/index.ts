@@ -84,4 +84,17 @@ export {
   renderMediaBuyerUserMessage,
 } from "./media-buyer";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";
-export { renderSkills, renderSkillsBlock, skillsFingerprint } from "./skills";
+export {
+  MANAGER_TEACH_PROMPT_VERSION,
+  MANAGER_TEACH_SYSTEM_PROMPT,
+  renderTeachUserMessage,
+  UNTRUSTED_MATERIAL_CLOSE,
+  UNTRUSTED_MATERIAL_OPEN,
+} from "./manager-teach";
+export {
+  fingerprintOfBlock,
+  renderSkills,
+  renderSkillsBlock,
+  skillsFingerprint,
+  withSkills,
+} from "./skills";

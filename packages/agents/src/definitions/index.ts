@@ -29,6 +29,8 @@ import type {
   ReportOutput,
   StrategistInput,
   StrategistOutput,
+  TeachInput,
+  TeachOutput,
   VisualDirectInput,
   VisualDirectOutput,
   VisualReviewInput,
@@ -46,6 +48,7 @@ import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager
 import { managerOnboard } from "./onboarding";
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
+import { managerTeach } from "./teach";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
@@ -66,6 +69,7 @@ export { mediaBuyerPlan } from "./media-buyer";
 export { managerOnboard } from "./onboarding";
 export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
+export { managerTeach } from "./teach";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 /** Every agent action the orchestrator runs, by `${agent}.${action}`. Later phases add theirs. */
@@ -89,6 +93,8 @@ export interface AgentDefinitions {
   "VISUAL_DIRECTOR.designReview": AgentDefinition<DesignReviewInput, DesignReviewOutput>;
   // Roadmap item 2: the client onboarding agent.
   "MANAGER.onboard": AgentDefinition<ManagerOnboardInput, ManagerOnboardOutput>;
+  // Roadmap item 6: teach the team from an upload in the Team tab.
+  "MANAGER.teach": AgentDefinition<TeachInput, TeachOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -113,6 +119,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "VISUAL_DIRECTOR.design": visualDirectorDesign,
   "VISUAL_DIRECTOR.designReview": visualDirectorDesignReview,
   "MANAGER.onboard": managerOnboard,
+  "MANAGER.teach": managerTeach,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */
