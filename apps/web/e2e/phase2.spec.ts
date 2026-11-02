@@ -114,6 +114,7 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await expect(
     plan.getByRole("list", { name: "Planned posts" }).locator(":scope > li"),
   ).toHaveCount(12);
+  await plan.getByText("Timeline and estimate").click();
   await expect(plan).toContainText("Estimate");
   await expect(
     plan.getByRole("meter", { name: "Today's token budget with this plan" }),
