@@ -153,7 +153,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         <PlanActions graph={graph} approve={approve} requestChanges={requestChanges} />
       ) : null}
       {graph.status === "APPROVED" && !graph.approvedBy ? (
-        <p className="text-xs text-steel font-medium">Started right away: it's a small request.</p>
+        <p className="text-xs text-steel font-medium">Started right away: it&apos;s a small request.</p>
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">
