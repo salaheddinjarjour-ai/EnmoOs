@@ -12,6 +12,8 @@ import {
   sender,
   type Team,
 } from "../helpers/route-fixtures";
+import { rescoreClient } from "../../src/learning/scoring";
+import { reportsTick } from "../../src/services/report-build";
 
 /*
  * What the live server may claim. On a production server nothing a dry run "earned" reaches a
@@ -84,6 +86,28 @@ describe("results on a production server", () => {
     );
     expect(results.statusCode, results.body).toBe(200);
     expect(results.json<ResultsResponse>().posts.map((post) => post.ref)).toEqual(["p2"]);
+  });
+});
+
+describe("what a dry run must not feed on a production server", () => {
+  it("drafts no monthly report, scores nothing and sets no baseline from it", async () => {
+    const client = await createClient({ name: "Dry Co", timezone: "UTC" });
+    await seedBaseline(client, "INSTAGRAM", 0.04);
+    const dry = await seedPublished({
+      createdBy: team.manager,
+      client,
+      ref: "p1",
+      publishedAt: new Date("2026-10-10T10:00:00Z"),
+      captures: [{ ageHours: 24, rate: 0.2 }],
+    });
+
+    await reportsTick(t.deps);
+    expect(await testDb().clientReport.count({ where: { clientId: client.id } })).toBe(0);
+
+    expect(await rescoreClient(t.deps, client.id)).toBe(0);
+    const variant = await testDb().postVariant.findUniqueOrThrow({ where: { id: dry.variant.id } });
+    expect(variant.score).toBeNull();
+    expect(await testDb().slotScore.count({ where: { clientId: client.id } })).toBe(0);
   });
 });
 

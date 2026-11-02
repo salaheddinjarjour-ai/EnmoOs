@@ -17,6 +17,7 @@ import { PostPreview } from "./PostPreview";
 import { PublishStatusList } from "./PublishStatus";
 import { StatusPill } from "./StatusPill";
 import { VariantStrip } from "./VariantTabs";
+import { onlyDryRun } from "./publishing";
 
 /*
  * The atomic unit (MASTER_PLAN §04): 9:16 preview, caption excerpt, platform chips, status pill,
@@ -145,7 +146,12 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
         <header className="flex flex-wrap items-center gap-2">
           <span className="tabular-nums text-sm text-paper">{post.ref}</span>
           <PostTypeChip type={post.type} />
-          <StatusPill pill={post.pill} approved={post.approved} failed={post.failed} />
+          <StatusPill
+            notPosted={onlyDryRun(post.publishing)}
+            pill={post.pill}
+            approved={post.approved}
+            failed={post.failed}
+          />
           {post.needsAttention ? (
             <Badge tone="warning" title={post.attentionReason ?? undefined}>
               Needs attention
