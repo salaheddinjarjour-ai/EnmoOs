@@ -196,6 +196,7 @@ const EnvSchema = z.object({
    * review instead of stopping the campaign to ask. A production server defaults to true.
    */
   ACCEPT_WEAK_TAKES: z.stringbool().optional(),
+  /**
    * Whether dry-run posts count in Results, alerts, the growth chart and the Analyst's learnings.
    * Their numbers are invented (SyntheticMetrics), so a production server leaves them out unless
    * this is set; development and tests keep them, to exercise the learning loop without accounts.
