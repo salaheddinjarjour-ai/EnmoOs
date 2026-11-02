@@ -70,7 +70,8 @@ export function publishLine(entry: PostPlatformPublishDto, timeZone: string): Pu
         ? { label: "Not posted (test)", tone: "waiting" }
         : publishMark(entry.status),
     when: at && entry.status !== "CANCELLED" ? formatDayTimeIn(at, timeZone) : null,
-    liveUrl: entry.status === "PUBLISHED" ? entry.liveUrl : null,
+    // A dry run's link goes nowhere: nothing was posted.
+    liveUrl: entry.status === "PUBLISHED" && entry.dryRun !== true ? entry.liveUrl : null,
     dryRun: entry.dryRun === true,
     error: entry.status === "FAILED" ? entry.lastError : null,
   };

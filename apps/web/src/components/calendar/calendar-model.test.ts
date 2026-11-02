@@ -241,13 +241,21 @@ describe("items", () => {
 
   it("links only published jobs to their live post", () => {
     const url = "https://dryrun.enmo.marketing/instagram/variant-1";
-    expect(liveUrlOf(job({ status: "PUBLISHED", liveUrl: url }))).toBe(url);
+    expect(liveUrlOf(job({ status: "PUBLISHED", dryRun: false, liveUrl: url }))).toBe(url);
+    expect(liveUrlOf(job({ status: "PUBLISHED", dryRun: true, liveUrl: url }))).toBeNull();
     expect(liveUrlOf(job({ liveUrl: url }))).toBeNull();
     expect(liveUrlOf(ghost())).toBeNull();
   });
 
   it("shows a published job as Live and a ghost as Planned, in the pills' sentence case", () => {
-    expect(eventStatus(job({ status: "PUBLISHED" }))).toEqual({ label: "Live", tone: "live" });
+    expect(eventStatus(job({ status: "PUBLISHED", dryRun: false }))).toEqual({
+      label: "Live",
+      tone: "live",
+    });
+    expect(eventStatus(job({ status: "PUBLISHED", dryRun: true }))).toEqual({
+      label: "Not posted (test)",
+      tone: "waiting",
+    });
     expect(eventStatus(job({ status: "FAILED" }))).toEqual({ label: "Failed", tone: "failed" });
     expect(eventStatus(ghost())).toEqual({ label: "Planned", tone: "planned" });
   });
