@@ -78,6 +78,8 @@ export const PostDto = z.object({
    * slide order, else shot id. Empty until the Visual Director has planned its shots.
    */
   currentAssets: z.array(AssetThumbDto),
+  /** A current shot is the mock provider's stand-in: its prompt on a coloured card, not a render. */
+  placeholderVisuals: z.boolean(),
   humanEditCount: z.int().nonnegative(),
   /**
    * Whether PATCH /posts/:id/copy would take an edit now: the post has copy in a

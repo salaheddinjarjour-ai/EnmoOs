@@ -156,6 +156,7 @@ describe("what the post can take right now", () => {
     });
     expect(studioMode(modePost({ status: "LIVE", currentApproval: null }), [])).toEqual({
       kind: "out",
+      notPosted: false,
     });
     expect(
       studioMode(modePost({ needsAttention: true, attentionReason: "Render failed" }), []),
@@ -169,7 +170,7 @@ describe("what the post can take right now", () => {
     expect(modeNotice({ kind: "working", line: "Copywriter is writing…" }, true)).toMatch(
       /^Copywriter is writing… /,
     );
-    expect(modeNotice({ kind: "out" }, true)).toMatch(/gone out/);
+    expect(modeNotice({ kind: "out", notPosted: false }, true)).toMatch(/gone out/);
   });
 });
 

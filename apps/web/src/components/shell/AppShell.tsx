@@ -9,6 +9,7 @@ import { useApprovals } from "@/hooks/useApprovals";
 import { AuthGate, useSession } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
 import { CommandPalette } from "./CommandPalette";
+import { DryRunBanner } from "./DryRunBanner";
 import { NotificationBell } from "./NotificationBell";
 import { SessionLoading, SessionUnavailable } from "./SessionScreens";
 
@@ -64,6 +65,7 @@ function SignedInLayout({ children }: { children: ReactNode }) {
         <CommandPalette />
         <NotificationBell approvals={waitingOnViewer} />
       </Topbar>
+      <DryRunBanner />
       <main className="flex-1 px-4 py-6 sm:px-6 lg:py-8 xl:px-8">
         <div className="mx-auto w-full max-w-7xl">{children}</div>
       </main>

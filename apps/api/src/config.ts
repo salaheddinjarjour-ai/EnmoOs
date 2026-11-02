@@ -196,6 +196,11 @@ const EnvSchema = z.object({
    * review instead of stopping the campaign to ask. A production server defaults to true.
    */
   ACCEPT_WEAK_TAKES: z.stringbool().optional(),
+   * Whether dry-run posts count in Results, alerts, the growth chart and the Analyst's learnings.
+   * Their numbers are invented (SyntheticMetrics), so a production server leaves them out unless
+   * this is set; development and tests keep them, to exercise the learning loop without accounts.
+   */
+  SHOW_SIMULATED_RESULTS: z.stringbool().optional(),
   SESSION_TTL_DAYS: int(1, 365).default(30),
 
   // ── Data ──
@@ -684,6 +689,7 @@ function resolveConfig(env: Env) {
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production",
     AUTO_START_MAX_POSTS: env.AUTO_START_MAX_POSTS ?? (env.NODE_ENV === "production" ? 3 : 0),
     ACCEPT_WEAK_TAKES: env.ACCEPT_WEAK_TAKES ?? env.NODE_ENV === "production",
+    SHOW_SIMULATED_RESULTS: env.SHOW_SIMULATED_RESULTS ?? env.NODE_ENV !== "production",
     BULLMQ_DRAIN_DELAY_SEC: env.BULLMQ_DRAIN_DELAY_SEC ?? (env.NODE_ENV === "production" ? 20 : 5),
     /** In queue order, de-duplicated: every queue unless WORKER_QUEUES narrows it. */
     WORKER_QUEUES: QUEUE_NAMES.filter((queue) => workerQueues.includes(queue)),
