@@ -152,19 +152,27 @@ export function OnboardingReview({
   const busy = accept.isPending || dismiss.isPending;
   const disabled = !canWrite || busy;
 
+  // The form leaves the screen as soon as the proposal is accepted or set aside, and a callback
+  // given to mutate() does not fire for an unmounted form; the promise's does.
   function submit() {
-    accept.mutate(
-      { proposalId: proposal.id, body: draftToRequest(draft, fields) },
-      {
-        onSuccess: (result) =>
-          toast.success(
-            "Profile accepted",
-            `${count === 1 ? "One part is" : `${count} parts are`} saved to ${client.name}.${
-              result.notice ? ` ${result.notice}` : ""
-            }`,
-          ),
-      },
-    );
+    void accept
+      .mutateAsync({ proposalId: proposal.id, body: draftToRequest(draft, fields) })
+      .then((result) =>
+        toast.success(
+          "Profile accepted",
+          `${count === 1 ? "One part is" : `${count} parts are`} saved to ${client.name}.${
+            result.notice ? ` ${result.notice}` : ""
+          }`,
+        ),
+      )
+      .catch(() => undefined);
+  }
+
+  function setAside() {
+    void dismiss
+      .mutateAsync(proposal.id)
+      .then(() => toast.success("Proposal set aside", `${client.name} is unchanged.`))
+      .catch(() => undefined);
   }
 
   const setText = (key: TextKey, change: Partial<ReviewDraft["texts"][TextKey]>) =>
@@ -435,17 +443,7 @@ export function OnboardingReview({
               : `${count} ${count === 1 ? "part" : "parts"} will be accepted.`}
           </p>
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              onClick={() =>
-                dismiss.mutate(proposal.id, {
-                  onSuccess: () =>
-                    toast.success("Proposal set aside", `${client.name} is unchanged.`),
-                })
-              }
-              disabled={busy}
-              loading={dismiss.isPending}
-            >
+            <Button variant="ghost" onClick={setAside} disabled={busy} loading={dismiss.isPending}>
               Set aside
             </Button>
             <Button

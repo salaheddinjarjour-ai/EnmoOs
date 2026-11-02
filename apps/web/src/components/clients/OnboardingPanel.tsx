@@ -169,9 +169,11 @@ function Questions({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const filled = open.filter((question) => (answers[question.id] ?? "").trim() !== "");
 
+  // The card leaves the screen once every question is answered, and a callback given to mutate()
+  // does not fire for an unmounted card; the promise's does.
   function send() {
-    answer.mutate(
-      {
+    void answer
+      .mutateAsync({
         proposalId: proposal.id,
         body: {
           answers: filled.map((question) => ({
@@ -179,14 +181,12 @@ function Questions({
             answer: answers[question.id]!.trim(),
           })),
         },
-      },
-      {
-        onSuccess: () => {
-          setAnswers({});
-          toast.success("Answers filled in", "Check the fields below, then accept.");
-        },
-      },
-    );
+      })
+      .then(() => {
+        setAnswers({});
+        toast.success("Answers filled in", "Check the fields below, then accept.");
+      })
+      .catch(() => undefined);
   }
 
   return (
