@@ -227,7 +227,7 @@ const ACTION_DONE: Readonly<Record<PipelineAction, string>> = {
   qa: "checked it",
 };
 
-type LogPost = Pick<PostDto, "id" | "approvedAt" | "liveAt">;
+type LogPost = Pick<PostDto, "id" | "approvedAt" | "liveAt"> & Partial<Pick<PostDto, "publishing">>;
 
 /**
  * What happened to the deliverable, newest first, from the rows that already exist: each agent
@@ -284,7 +284,13 @@ export function versionLog(post: LogPost, tasks: readonly AgentTaskDto[]): Versi
     });
   }
   if (post.liveAt) {
-    entries.push({ id: "live", at: post.liveAt, kind: "live", title: "Live", detail: null });
+    entries.push({
+      id: "live",
+      at: post.liveAt,
+      kind: "live",
+      title: onlyDryRun(post.publishing ?? []) ? "Test run finished, not posted" : "Live",
+      detail: null,
+    });
   }
   return entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }

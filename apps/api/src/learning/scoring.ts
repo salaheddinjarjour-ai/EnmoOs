@@ -6,6 +6,7 @@ import { EventBatch } from "../orchestrator/events";
 import { lockPost } from "../orchestrator/locks";
 import { postUpdated, transitionPost } from "../orchestrator/post-status";
 import { currentBaseline } from "./baseline";
+import { measuredJobs } from "./measured";
 
 /*
  * Scoring (DESIGN §F "Scoring"). A variant is scored from its 72h capture and re-scored from its
@@ -239,6 +240,14 @@ async function scoreVariantQuietly(
     });
     const value = score(capture?.engagementRate ?? null, baseline.engagementRate);
     if (value === null || !capture) return null;
+    // A dry run's invented rate must not rank real publishing slots (SlotScore).
+    if (!deps.config.SHOW_SIMULATED_RESULTS) {
+      const job = await tx.publishJob.findUnique({
+        where: { variantId },
+        select: { dryRun: true },
+      });
+      if (job?.dryRun) return null;
+    }
     const before = await tx.postVariant.findUniqueOrThrow({
       where: { id: variantId },
       select: { score: true, slotDayOfWeek: true, slotHourBucket: true },
@@ -288,7 +297,9 @@ export async function rescoreClient(deps: Deps, clientId: string): Promise<numbe
   const variants = await deps.prisma.postVariant.findMany({
     where: {
       post: { clientId },
-      publishJob: { is: { status: "PUBLISHED", publishedAt: { gte: since } } },
+      publishJob: {
+        is: { status: "PUBLISHED", ...measuredJobs(deps), publishedAt: { gte: since } },
+      },
       metrics: { some: { engagementRate: { not: null } } },
     },
     select: {
