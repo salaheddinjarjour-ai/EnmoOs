@@ -11,7 +11,13 @@ import { hasCutFrames, variantTabs } from "@/components/post/variants";
 import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { useClient } from "@/hooks/useClients";
-import { DELIVERABLE_KIND, deliverableStatus, studioHref, type DeliverableTone } from "./lab-model";
+import {
+  DELIVERABLE_KIND,
+  deliverableStatus,
+  deliverableTitle,
+  studioHref,
+  type DeliverableTone,
+} from "./lab-model";
 
 /*
  * One deliverable on the Lab's Deliverables tab (docs/LAB_STUDIO_PLAN.md): the post as the client
@@ -83,7 +89,7 @@ export function DeliverableCard({
             href={href}
             className="min-w-0 truncate font-display text-base font-medium tracking-tight text-paper underline-offset-4 hover:underline"
           >
-            <span className="tabular-nums text-steel">{post.ref}</span> · {kind}
+            {deliverableTitle(post, kind)}
           </Link>
           <span
             className={cx(
@@ -101,6 +107,11 @@ export function DeliverableCard({
           ) : null}
           {showClient && client.data ? <span className="truncate">{client.data.name}</span> : null}
         </div>
+        {post.placeholderVisuals ? (
+          <p className="text-xs font-medium text-amber-300">
+            Placeholder visuals, not a finished piece
+          </p>
+        ) : null}
         <p className="line-clamp-2 text-sm leading-snug whitespace-pre-line text-paper/80">
           {post.copy?.caption ?? post.angle ?? "The Copywriter is on it."}
         </p>

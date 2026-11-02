@@ -378,7 +378,7 @@ function VideoView({
                   : "Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in"
               }
             >
-              First clip only
+              {firstClipLabel(video.durationSec)}
             </StageChip>
           ) : video.assembler === null ? (
             <StageChip title="The scenes are joined into one video once every frame is cut">
@@ -386,10 +386,22 @@ function VideoView({
             </StageChip>
           ) : null}
         </span>
-        {video.durationSec ? <VideoBadge durationSec={video.durationSec} onMedia /> : null}
+        {video.durationSec && video.assembler !== "noop" ? (
+          <VideoBadge durationSec={video.durationSec} onMedia />
+        ) : null}
       </span>
     </>
   );
+}
+
+/**
+ * What a video without an engine really is: the player previews every scene, but the file that goes
+ * out is the first clip alone, so its length is said here and no second length competes with it.
+ */
+export function firstClipLabel(durationSec: number | null | undefined): string {
+  return durationSec
+    ? `Preview. The file is only the first ${Math.round(durationSec)} s`
+    : "Preview. The file is only the first clip";
 }
 
 /** Puts the CSS preview back when the Player's chunk or the composition fails to load. */
