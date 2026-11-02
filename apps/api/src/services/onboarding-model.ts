@@ -4,7 +4,6 @@ import {
   ONBOARDING_LIST_KEYS,
   ONBOARDING_TEXT_KEYS,
   PALETTE_SLOTS,
-  Platform,
   type BrandFont,
   type DiscoveryAnswer,
   type ManagerOnboardOutput,
@@ -18,6 +17,7 @@ import {
   type OnboardingSource,
   type OnboardingTextField,
   type OnboardingTextKey,
+  type Platform,
   type VisualStyleTokens,
 } from "@enmo/shared";
 

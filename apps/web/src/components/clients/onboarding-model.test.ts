@@ -211,7 +211,7 @@ function proposal(overrides: Partial<OnboardingProposalDto> = {}): OnboardingPro
 describe("the status line", () => {
   it("says what was read, what could not be, and how many questions are open", () => {
     expect(statusLine([proposal()])).toBe(
-      "Proposed 7 fields from 1 file and the website · 1 file unreadable · 1 transcript still coming · 1 question.",
+      "Proposed 8 fields from 1 file and the website · 1 file unreadable · 1 transcript still coming · 1 question.",
     );
     expect(nextAction([proposal()])).toBe("Answer the questions, then accept or edit each field.");
     expect(statusLine([proposal({ status: "RUNNING" })])).toBe(
@@ -239,7 +239,7 @@ describe("the status line", () => {
       waiting: 1,
       website: "read",
     });
-    expect(filledCount(fields())).toBe(7);
+    expect(filledCount(fields())).toBe(8);
   });
 });
 

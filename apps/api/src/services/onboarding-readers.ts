@@ -83,9 +83,31 @@ export function readDocument(kind: OnboardingDocumentKind, bytes: Buffer): ReadD
 
 /* ─── Text ──────────────────────────────────────────────────────────────────────────────────── */
 
-const INVISIBLE =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁩﻿]/g;
+/** A character class of code-point ranges, built without escapes so no editor can mangle it. */
+function charClass(ranges: readonly (readonly [number, number])[]): RegExp {
+  const body = ranges
+    .map(([from, to]) =>
+      from === to
+        ? String.fromCharCode(from)
+        : `${String.fromCharCode(from)}-${String.fromCharCode(to)}`,
+    )
+    .join("");
+  return new RegExp(`[${body}]`, "g");
+}
+
+/** Control characters, the soft hyphen, zero-width and direction marks, the byte-order mark. */
+const INVISIBLE = charClass([
+  [0x0000, 0x0008],
+  [0x000b, 0x000c],
+  [0x000e, 0x001f],
+  [0x007f, 0x009f],
+  [0x00ad, 0x00ad],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2060, 0x2069],
+  [0xfeff, 0xfeff],
+]);
+const BOM = new RegExp(`^${String.fromCharCode(0xfeff)}`);
 
 /**
  * One readable line: control characters and direction marks out, runs of spaces collapsed. Tabs
@@ -105,7 +127,7 @@ function pageText(lines: readonly string[]): string {
 }
 
 function readText(text: string): OnboardingPage[] {
-  const body = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  const body = text.replace(BOM, "").replace(/\r\n?/g, "\n");
   const chunks = body.includes("\f") ? body.split("\f") : [body];
   const pages: OnboardingPage[] = [];
   for (const chunk of chunks) {
@@ -136,7 +158,7 @@ function readCsv(text: string): OnboardingPage[] {
       "The file is not UTF-8; save the sheet as CSV UTF-8 and upload it again.",
     );
   }
-  const rows = parseCsv(text.replace(/^﻿/, ""))
+  const rows = parseCsv(text.replace(BOM, ""))
     .slice(0, READ_LIMITS.rowsPerSheet)
     .map((cells) =>
       cells
@@ -611,7 +633,7 @@ function pageFonts(objects: Map<number, PdfObject>, page: PdfObject): Map<string
   }
   const fontDict = resources ? dictOf(objects, resources, "Font") : null;
   if (!fontDict) return fonts;
-  for (const entry of fontDict.matchAll(/\/([^\s/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g)) {
+  for (const entry of fontDict.matchAll(/\/([^\s/<>[\]()]+)\s+(\d+)\s+\d+\s+R/g)) {
     const font = objects.get(Number(entry[2]));
     if (!font) continue;
     const toUnicode = refOf(font.dict, "ToUnicode");
@@ -803,7 +825,7 @@ export function contentText(content: string, fonts: Map<string, PdfFont>): strin
     }
     if (char === "/") {
       let j = i + 1;
-      while (j < n && !/[\s/<>\[\]()%]/.test(content[j]!)) j += 1;
+      while (j < n && !/[\s/<>[\]()%]/.test(content[j]!)) j += 1;
       push(`/${content.slice(i + 1, j)}`);
       i = j;
       continue;
@@ -817,7 +839,7 @@ export function contentText(content: string, fonts: Map<string, PdfFont>): strin
     }
     // An operator.
     let j = i;
-    while (j < n && !/[\s/<>\[\]()%]/.test(content[j]!)) j += 1;
+    while (j < n && !/[\s/<>[\]()%]/.test(content[j]!)) j += 1;
     const operator = content.slice(i, j);
     i = j;
     switch (operator) {

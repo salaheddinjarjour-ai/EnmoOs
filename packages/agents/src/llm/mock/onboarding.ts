@@ -2,7 +2,6 @@ import {
   NO_SOURCE,
   ONBOARDING_FIELD_KEYS,
   ONBOARDING_LIMITS,
-  Platform,
   compileBannedWords,
   onboardingFieldFilled,
   type BrandFont,
@@ -17,6 +16,7 @@ import {
   type OnboardingSource,
   type OnboardingText,
   type OnboardingTextKey,
+  type Platform,
 } from "@enmo/shared";
 import type { MockCall } from "./call";
 import { clip, scrubBannedWords } from "./text";

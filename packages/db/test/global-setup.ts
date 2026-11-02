@@ -8,8 +8,10 @@ import { withDatabase } from "../src/testing";
  * DB-backed suites get their own database (not enmo_test) so they can truncate freely while the
  * API's integration tests run in parallel under turbo. Like the API suites, they use the local
  * services.sh Postgres when TEST_DATABASE_URL is unset: never skipped, so a missing database fails.
+ * The name follows TEST_DATABASE_URL's (`<name>_dbpkg`), so two worktrees on one server, each with
+ * its own migrations, never migrate the same database and read each other's drift.
  */
-const DATABASE = "enmo_test_dbpkg";
+const DATABASE_SUFFIX = "_dbpkg";
 const LOCAL_TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:54329/enmo_test";
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -21,6 +23,7 @@ declare module "vitest" {
 
 export default async function setup(project: TestProject): Promise<void> {
   const baseUrl = process.env.TEST_DATABASE_URL?.trim() || LOCAL_TEST_DATABASE_URL;
+  const DATABASE = `${decodeURIComponent(new URL(baseUrl).pathname.replace(/^\//, ""))}${DATABASE_SUFFIX}`;
 
   const admin = new pg.Client({ connectionString: withDatabase(baseUrl, "postgres") });
   await admin.connect();
