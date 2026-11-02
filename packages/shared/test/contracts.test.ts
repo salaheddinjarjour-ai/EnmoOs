@@ -527,6 +527,7 @@ const post = {
         overlaysBurned: false,
       },
       design: null,
+      history: [],
       publishStatus: null,
     },
   ],

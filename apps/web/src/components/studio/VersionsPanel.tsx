@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatDateTime } from "@/components/ui/time";
@@ -5,8 +6,9 @@ import type { VersionEntry } from "./studio-model";
 
 /*
  * Versions: what happened to the deliverable, newest first: each agent's step, each request the
- * team or the client made, approval, going live. Read from the rows that already exist (the
- * campaign's tasks and the post), so there is nothing new to store.
+ * team or the client made, each cut saved from the Studio (with Restore, which saves that version
+ * again as the newest), approval, going live. Read from the rows that already exist (the
+ * campaign's tasks, the post and its variants' recorded cuts), so there is nothing new to store.
  */
 
 const DOT: Readonly<Record<VersionEntry["kind"], string>> = {
@@ -15,14 +17,22 @@ const DOT: Readonly<Record<VersionEntry["kind"], string>> = {
   stuck: "bg-red-400",
   approved: "bg-enmo",
   live: "bg-enmo",
+  cut: "bg-paper",
 };
 
 export function VersionsPanel({
   entries,
   loading,
+  canRestore = false,
+  restoring = false,
+  onRestore,
 }: {
   entries: readonly VersionEntry[];
   loading: boolean;
+  /** Whether a recorded cut may be restored now (the post is editable and nothing is unsaved). */
+  canRestore?: boolean;
+  restoring?: boolean;
+  onRestore?: (versionId: string) => void;
 }) {
   if (loading && entries.length === 0) {
     return (
@@ -51,8 +61,34 @@ export function VersionsPanel({
             aria-hidden
             className={cx("mt-1.5 size-[7px] shrink-0 rounded-full", DOT[entry.kind])}
           />
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm text-paper/90">{entry.title}</p>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-sm text-paper/90">
+                {entry.cut ? (
+                  <span className="mr-1.5 rounded bg-paper/[0.08] px-1.5 py-0.5 text-xs font-semibold tabular-nums">
+                    v{entry.cut.version}
+                  </span>
+                ) : null}
+                {entry.title}
+              </p>
+              {entry.cut ? (
+                entry.cut.current ? (
+                  <span className="shrink-0 rounded-full bg-enmo-soft px-2 py-0.5 text-xs font-medium text-enmo">
+                    Current
+                  </span>
+                ) : onRestore ? (
+                  <Button
+                    size="sm"
+                    disabled={!canRestore}
+                    loading={restoring}
+                    onClick={() => onRestore(entry.cut!.id)}
+                    aria-label={`Restore version ${entry.cut.version}`}
+                  >
+                    Restore
+                  </Button>
+                ) : null
+              ) : null}
+            </div>
             <p className="tabular-nums text-xs text-steel">{formatDateTime(entry.at)}</p>
             {entry.detail ? (
               <blockquote className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/80">

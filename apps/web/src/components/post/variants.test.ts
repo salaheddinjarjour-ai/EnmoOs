@@ -60,6 +60,7 @@ function variant(overrides: Partial<PostVariantDto> = {}): PostVariantDto {
     frames: [frame(0), frame(1), frame(2)],
     video: null,
     design: null,
+    history: [],
     publishStatus: null,
     ...overrides,
   };

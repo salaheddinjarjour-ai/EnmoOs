@@ -2,6 +2,8 @@ import {
   PostDto,
   PostListResponse,
   type PostListQuery,
+  type RestoreCutRequest,
+  type SaveCutRequest,
   type UpdatePostCopyRequest,
 } from "@enmo/shared";
 import {
@@ -90,6 +92,40 @@ export function copySavedNotice(
  * save causes (the round it was keyed by is gone), and a toast tied to it would go with it.
  * `previousRound` is the round the post had when the editor opened.
  */
+/** What the Studio's save changed, so the lists, approvals and takes read the new cut. */
+function afterCutSaved(queryClient: QueryClient, post: PostDto): Promise<unknown> {
+  storePost(queryClient, post);
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.posts.lists() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.approvals.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.assets.all }),
+  ]);
+}
+
+/**
+ * PUT /posts/:id/cut: the Studio's editor saving the words, a reel's design and a photo post's
+ * frames at once, with no agent call. A 422 carries CopyRuleErrorDetails (`issues` by path), which
+ * the editor shows on the fields; the post comes back waiting on its re-render.
+ */
+export function useSaveCut(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SaveCutRequest) =>
+      api(apiPath("posts", postId, "cut"), { method: "PUT", body, schema: PostDto }),
+    onSuccess: (post) => afterCutSaved(queryClient, post),
+  });
+}
+
+/** POST /posts/:id/cut/restore: an earlier version saved again. */
+export function useRestoreCut(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: RestoreCutRequest) =>
+      api(apiPath("posts", postId, "cut", "restore"), { method: "POST", body, schema: PostDto }),
+    onSuccess: (post) => afterCutSaved(queryClient, post),
+  });
+}
+
 export function useUpdatePostCopy(postId: string, previousRound: number | null = null) {
   const queryClient = useQueryClient();
   const toast = useToast();

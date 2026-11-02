@@ -18,6 +18,7 @@ import { healthRoutes } from "./health";
 import { invitesRoutes } from "./invites";
 import { oauthMetaRoutes } from "./oauth-meta";
 import { oauthTikTokRoutes } from "./oauth-tiktok";
+import { musicBedsRoutes } from "./music-beds";
 import { postsRoutes } from "./posts";
 import { publishJobsRoutes } from "./publish-jobs";
 import { socialAccountsRoutes } from "./social-accounts";
@@ -57,6 +58,7 @@ export const V1_ROUTES: readonly RouteModule[] = [
   taskGraphsRoutes,
   agentTasksRoutes,
   postsRoutes,
+  musicBedsRoutes,
   approvalsRoutes,
   budgetRoutes,
   eventsRoutes,

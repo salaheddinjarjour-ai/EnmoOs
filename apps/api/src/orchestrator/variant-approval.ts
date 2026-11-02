@@ -10,10 +10,10 @@ import {
   openApprovalRound,
 } from "./approval-round";
 import type { EventBatch } from "./events";
-import { plannedGraphOf } from "./feedback";
 import { lockPost, shareLockCampaign } from "./locks";
 import { postUpdated, requireTransition, transitionPost } from "./post-status";
 import { cancelScheduledForPost, type PublishCancelReason } from "./publishing";
+import { UNFINISHED_STATUSES } from "./tasks";
 import { variantsInStep, variantsReady } from "./variant-plan";
 
 /*
@@ -73,10 +73,12 @@ export interface OpenReCutOptions {
 }
 
 /**
- * Opens the approval of a re-cut post outside any plan once its variants are in step with it and
- * can all publish (or `keepFrames`): rounds that no longer cover what it shows are cancelled with
- * any scheduled publishing, and round N+1 opens on it. Takes the campaign, round and post locks
- * itself, in that order. Returns whether a round opened.
+ * Opens the approval of a re-cut post once its variants are in step with it and can all publish
+ * (or `keepFrames`): rounds that no longer cover what it shows are cancelled with any scheduled
+ * publishing, and round N+1 opens on it. Only while no agent is still owed work on the post (a
+ * task in flight would store its own frames over the round): a post outside any plan, or one
+ * whose plan finished with it and that the Studio's editor cut again. Takes the campaign, round
+ * and post locks itself, in that order. Returns whether a round opened.
  */
 export async function openReCutApproval(
   tx: DbTransaction,
@@ -97,7 +99,10 @@ export async function openReCutApproval(
   });
   if (current.campaign.status === "ARCHIVED" || !REVIEWABLE_STATUSES.has(current.status))
     return false;
-  if ((await plannedGraphOf(tx, postId)) !== null) return false;
+  const owed = await tx.agentTask.count({
+    where: { postId, status: { in: [...UNFINISHED_STATUSES] } },
+  });
+  if (owed > 0) return false;
   if (!(await variantsReady(tx, postId))) return false;
   if (!options.keepFrames && !(await variantsInStep(tx, current))) return false;
 

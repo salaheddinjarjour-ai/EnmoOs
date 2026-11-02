@@ -4,6 +4,7 @@ import {
   COPY_SHAPE_BY_POST_TYPE,
   PLATFORM_LABEL,
   type AgentTaskDto,
+  type CutVersionDto,
   type FeedbackTarget,
   type PipelineAction,
   type PostDto,
@@ -126,6 +127,8 @@ export type StudioMode =
   | { kind: "waiting"; on: string }
   /** The agents are at work on it. */
   | { kind: "working"; line: string }
+  /** A saved cut is being rendered again (frames cut, a video assembled); the round follows. */
+  | { kind: "rendering" }
   /** Approved or scheduled: an edit or another take reopens the approval. */
   | { kind: "approved" }
   /** Publishing, live or scored: read-only. */
@@ -136,7 +139,8 @@ export type StudioMode =
 type ModePost = Pick<
   PostDto,
   "id" | "status" | "currentApproval" | "failed" | "needsAttention" | "attentionReason"
->;
+> &
+  Partial<Pick<PostDto, "type" | "variants">>;
 
 const IN_FLIGHT: ReadonlySet<AgentTaskDto["status"]> = new Set(["QUEUED", "RUNNING", "WAITING"]);
 
@@ -148,6 +152,19 @@ export function workingLine(postId: string, tasks: readonly AgentTaskDto[]): str
   return task
     ? `${AGENT_LABEL[task.agent]} is ${AGENT_PROGRESS_VERB[task.agent]}…`
     : "The team is on it…";
+}
+
+/**
+ * Whether the post's cut is still rendering: a frame queued or rendering, or a video variant
+ * whose frames are cut but whose video isn't assembled from them yet.
+ */
+export function cutRendering(post: Partial<Pick<PostDto, "type" | "variants">>): boolean {
+  const video = post.type !== undefined && COPY_SHAPE_BY_POST_TYPE[post.type] === "script";
+  return (post.variants ?? []).some(
+    (variant) =>
+      variant.frames.some((frame) => frame.status === "QUEUED" || frame.status === "RENDERING") ||
+      (video && variant.frames.length > 0 && variant.video === null),
+  );
 }
 
 export function studioMode(post: ModePost, tasks: readonly AgentTaskDto[]): StudioMode {
@@ -162,6 +179,7 @@ export function studioMode(post: ModePost, tasks: readonly AgentTaskDto[]): Stud
           ? { kind: "review" }
           : { kind: "waiting", on: round.stepName ?? "the next approver" };
       }
+      if (cutRendering(post)) return { kind: "rendering" };
       return { kind: "working", line: workingLine(post.id, tasks) };
     }
     case "APPROVED":
@@ -194,6 +212,8 @@ export function modeNotice(mode: StudioMode, agentsCanRevise: boolean): string |
       return `Waiting on ${mode.on}. You can still edit the words or ask for another take, which reopens the approval.`;
     case "working":
       return `${mode.line} Notes can go once it is back for review.`;
+    case "rendering":
+      return "Rendering the new cut. Notes can go once it is back for review.";
     case "approved":
       return "Approved. An edit, or another take of a shot, reopens the approval with your change.";
     case "out":
@@ -209,10 +229,12 @@ export interface VersionEntry {
   id: string;
   /** ISO time, for the order and the stamp. */
   at: string;
-  kind: "asked" | "done" | "stuck" | "approved" | "live";
+  kind: "asked" | "done" | "stuck" | "approved" | "live" | "cut";
   title: string;
   /** The request's words, or the error, when there is one. */
   detail: string | null;
+  /** A recorded cut version (the Studio's editor): what Restore puts back. */
+  cut?: CutVersionDto;
 }
 
 const ACTION_DONE: Readonly<Record<PipelineAction, string>> = {
@@ -223,7 +245,17 @@ const ACTION_DONE: Readonly<Record<PipelineAction, string>> = {
   qa: "checked it",
 };
 
-type LogPost = Pick<PostDto, "id" | "approvedAt" | "liveAt">;
+type LogPost = Pick<PostDto, "id" | "approvedAt" | "liveAt"> & Partial<Pick<PostDto, "variants">>;
+
+/** The cut's recorded versions (every variant records the same ones), newest first. */
+export function cutVersionsOf(post: Partial<Pick<PostDto, "variants">>): CutVersionDto[] {
+  return (post.variants ?? []).find((variant) => variant.history.length > 0)?.history ?? [];
+}
+
+function cutTitle(version: CutVersionDto): string {
+  const who = version.by?.name ?? "The team";
+  return version.source === "agent" ? "The team's cut" : `${who}: ${version.label}`;
+}
 
 /**
  * What happened to the deliverable, newest first, from the rows that already exist: each agent
@@ -281,6 +313,16 @@ export function versionLog(post: LogPost, tasks: readonly AgentTaskDto[]): Versi
   }
   if (post.liveAt) {
     entries.push({ id: "live", at: post.liveAt, kind: "live", title: "Live", detail: null });
+  }
+  for (const version of cutVersionsOf(post)) {
+    entries.push({
+      id: `cut-${version.id}`,
+      at: version.at,
+      kind: "cut",
+      title: cutTitle(version),
+      detail: null,
+      cut: version,
+    });
   }
   return entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }

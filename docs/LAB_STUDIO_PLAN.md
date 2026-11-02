@@ -78,6 +78,44 @@ post, not a product screen. Brand colours and fonts stay on the client's brand k
 - The Studio shows the video the server made. On a server with no video engine it shows what the Lab shows:
   stills played as a reel in the browser (see `docs/RENDER_WORKER.md` for real renders).
 
+## The editor (roadmap item 1, built 2026-10-29)
+
+The Studio now changes the deliverable itself, not only the words (`docs/ROADMAP_2026-10.md` item 1):
+
+- **Design panel** (a reel): every field of the `CompositionSpec` as a picker: the picked scene's length,
+  camera treatment and cut-in, its on-screen text and voiceover, its caption cards (timing, lines, type size,
+  the emphasis on a word, how a card comes in and where it sits, stroke, punch, plate), the data cutaway, the
+  music bed, the end card and the notes. The rules are `@enmo/shared` design-rules, the Designer's own
+  validator moved out of the agents package, so the message a field shows is the one the API would refuse
+  with. A caption line typed on the canvas is carried into the scene's on-screen text, so the "runs of the
+  copy" rule holds for a person's words too.
+- **Timeline** under the canvas: one block per scene, its cards inside, the end card, a playhead that follows
+  the Player; a click seeks, the cut point after a scene drags, the picked scene's length nudges by 0.1 s.
+  The Player plays the unsaved design live (`VariantPreview live`), so the preview comes before any render.
+- **Layout panel** (an image post or a carousel): a template for every frame (headline at the bottom, a
+  statement in the centre, a line at the top, a clean image), the picked frame's words and where they sit,
+  the crop's focus and zoom, the take it is cut from where more than one may serve, the slide's order and
+  text; the canvas shows the frame laid out before the Adapter renders it.
+- **Save** (`PUT /posts/:id/cut`, `services/cut.ts`): the copy, the spec and the frames in one write, no
+  agent call. The copy is held to what a copy edit is held to, the spec to the composition rules, the frames
+  to the Adapter contract with ENMO's modest-visuals terms over every word; nothing is stored when a rule
+  breaks (422, the rule at its field's path). What changed is cut again through the Adapter's own plan
+  writer: frames as the next version outside any task, the video assembled from the new design, the approval
+  held while that renders and the next round opened once the cut is ready. For that, a re-cut's round now
+  opens for any post no agent is still owed work on, not only one outside every plan.
+- **Versions**: each save is recorded on `PostVariant.overlay.history` (the team's own cut first, so it can
+  be restored too; at most 12 kept, no migration), listed in the Versions panel with the current one marked;
+  **Restore** saves an earlier version again as the newest (`POST /posts/:id/cut/restore`).
+- **Download** lists each platform's new video, poster and frames once the re-render lands.
+
+Limits: a replacement visual is still a Vault regenerate (Shot panel), not an upload; a carousel slide is cut
+only from its own take (the Adapter's rule), so "another take" there is a regenerate; a platform the Adapter
+never cut can't be laid out from the Studio; the editor was checked on a laptop width, not a phone.
+
+Walking a local site through in the desktop app's browser needs a sign-in without typing the seed admin's
+password into a chat: a generated `apps/web/public/dev-login*.html` posts it from the web origin. It must
+never be committed: `moe/secret-scan` adds the `.gitignore` rule and a scan that refuses it even when forced.
+
 ## Out of scope here (layer 3)
 
 The agents composing the reel's motion design (kinetic type, transitions, music) instead of filling the EnmoReel
