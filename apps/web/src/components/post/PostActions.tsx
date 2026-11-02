@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useDecide } from "@/hooks/useApprovals";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
+import { useRuntimeCapabilities } from "@/lib/capabilities";
 import { RequestChangesDialog } from "./RequestChangesDialog";
 
 /*
@@ -52,6 +53,9 @@ export function approvedNotice(
   return { title: `${postRef}: step approved`, detail: "The next step of the chain has it now." };
 }
 
+const PLACEHOLDER_BLOCK_NOTE =
+  "Placeholder visuals: ask for another take of each shot before approving.";
+
 export function PostActions({
   post,
   onEdit,
@@ -64,6 +68,9 @@ export function PostActions({
   size?: ButtonSize;
   className?: string;
 }) {
+  const runtime = useRuntimeCapabilities();
+  const blockedByPlaceholder =
+    post.placeholderVisuals && (runtime.data?.visual.provider ?? "mock") !== "mock";
   const toast = useToast();
   const { user } = useSession();
   const decide = useDecide();
@@ -97,13 +104,23 @@ export function PostActions({
     <div className={cx("flex flex-wrap items-center gap-2 empty:hidden", className)}>
       {decidable ? (
         <>
-          <Button variant="primary" size={size} onClick={approve} loading={decide.isPending}>
+          <Button
+            variant="primary"
+            size={size}
+            onClick={approve}
+            loading={decide.isPending}
+            disabled={blockedByPlaceholder}
+            title={blockedByPlaceholder ? PLACEHOLDER_BLOCK_NOTE : undefined}
+          >
             Approve
           </Button>
           {askable ? (
             <Button size={size} onClick={() => setRequesting(true)} disabled={decide.isPending}>
               Request changes
             </Button>
+          ) : null}
+          {blockedByPlaceholder ? (
+            <span className="text-xs text-steel">{PLACEHOLDER_BLOCK_NOTE}</span>
           ) : null}
         </>
       ) : null}

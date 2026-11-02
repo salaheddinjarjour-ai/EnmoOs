@@ -63,6 +63,7 @@ describe("publishLine", () => {
       entry({
         status: "PUBLISHED",
         publishedAt: "2026-10-01T16:00:05.000Z",
+        dryRun: false,
         liveUrl: "https://dryrun.enmo.marketing/instagram/variant-1",
       }),
       "Asia/Riyadh",

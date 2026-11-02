@@ -24,6 +24,7 @@ function pending(currentStep: number, stepCount: number): PostDto {
     hook: null,
     copy: null,
     currentAssets: [],
+    placeholderVisuals: false,
     humanEditCount: 0,
     editable: false,
     revision: 0,

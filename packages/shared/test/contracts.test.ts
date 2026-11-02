@@ -471,6 +471,7 @@ const post = {
       durationSec: null,
     },
   ],
+  placeholderVisuals: false,
   humanEditCount: 0,
   editable: true,
   revision: 0,

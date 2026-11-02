@@ -92,6 +92,7 @@ export const POST_INCLUDE = {
     where: { role: "SHOT", isCurrent: true },
     select: {
       id: true,
+      provider: true,
       kind: true,
       status: true,
       version: true,
@@ -351,6 +352,7 @@ export function toPostDto(row: PostRow, user: ServiceUser): PostDto {
     hook: row.hook,
     copy: view.copy,
     currentAssets: view.currentAssets,
+    placeholderVisuals: row.assets.some((asset) => asset.provider === "mock"),
     humanEditCount: row.humanEditCount,
     editable: whyNotEditable(row) === null,
     revision: row.revision,

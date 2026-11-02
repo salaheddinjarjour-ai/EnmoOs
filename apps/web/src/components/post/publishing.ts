@@ -33,6 +33,12 @@ export function publishMark(status: PublishStatus): PublishMarkStatus {
   }
 }
 
+/** Every publish job of the post is a dry run: it was checked and simulated, and posted nowhere. */
+export function onlyDryRun(entries: readonly PostPlatformPublishDto[]): boolean {
+  const jobs = entries.filter((entry) => entry.status !== null);
+  return jobs.length > 0 && jobs.every((entry) => entry.dryRun === true);
+}
+
 /** Whether any platform of the post has a publish job yet. */
 export function hasPublishing(entries: readonly PostPlatformPublishDto[]): boolean {
   return entries.some((entry) => entry.status !== null);
@@ -59,7 +65,10 @@ export function publishLine(entry: PostPlatformPublishDto, timeZone: string): Pu
   }
   const at = entry.status === "PUBLISHED" ? entry.publishedAt : entry.scheduledFor;
   return {
-    mark: publishMark(entry.status),
+    mark:
+      entry.status === "PUBLISHED" && entry.dryRun === true
+        ? { label: "Not posted (test)", tone: "waiting" }
+        : publishMark(entry.status),
     when: at && entry.status !== "CANCELLED" ? formatDayTimeIn(at, timeZone) : null,
     liveUrl: entry.status === "PUBLISHED" ? entry.liveUrl : null,
     dryRun: entry.dryRun === true,
