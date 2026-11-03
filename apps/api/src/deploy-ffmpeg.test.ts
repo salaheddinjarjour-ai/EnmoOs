@@ -1,12 +1,14 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
- * deploy/hostinger/api-ffmpeg.mjs, against a stand-in binary: the bundled ffmpeg is used only when
- * it runs and has what the assembly needs, and nothing about it can stop the API from starting.
+ * deploy/hostinger/api-ffmpeg.mjs, against stand-in binaries and, where there is one, a real ffmpeg:
+ * the bundled ffmpeg is used only when it runs, has what the assembly needs and can do a tiny real
+ * assembly, and nothing about it can stop the API from starting.
  */
 
 type UseBundledFfmpeg = (
@@ -20,8 +22,13 @@ const moduleUrl = pathToFileURL(
 ).href;
 const { useBundledFfmpeg } = (await import(moduleUrl)) as { useBundledFfmpeg: UseBundledFfmpeg };
 
-const CAPABLE =
+const LISTS =
   "echo ' T.. zoompan V->V'; echo ' T.. overlay VV->V'; echo ' V.. libx264 x'; echo ' A.. aac x'";
+/** The script's last argument, which for the self-test is the file it must write. */
+const LAST = 'for last in "$@"; do :; done';
+/** Passes -version and the lists, and writes what the self-test asks for. */
+const CAPABLE = `${LISTS}\n${LAST}\ncase "$last" in *.mp4|*.png) echo x > "$last" ;; esac`;
+const REAL_FFMPEG = process.env.FFMPEG_PATH?.trim() || "/usr/bin/ffmpeg";
 
 describe("useBundledFfmpeg", () => {
   let appDir: string;
@@ -62,6 +69,51 @@ describe("useBundledFfmpeg", () => {
     expect(log.warn).toHaveBeenCalledTimes(3);
     expect(log.warn.mock.lastCall?.[0]).toContain("zoompan");
   });
+
+  it("stays on the noop engine when the binary lists what's needed but refuses the render", async () => {
+    await installBinary(
+      `${CAPABLE}\ncase "$last" in *.mp4) echo "Unrecognized option 'filter_complex_threads'" >&2; exit 8 ;; esac`,
+    );
+    const env: Record<string, string | undefined> = {};
+    expect(useBundledFfmpeg(appDir, env, log)).toBeNull();
+    expect(env.FFMPEG_PATH).toBeUndefined();
+    expect(log.warn.mock.lastCall?.[0]).toContain("ended with 8");
+    expect(log.warn.mock.lastCall?.[0]).toContain("Unrecognized option");
+  });
+
+  it("stays on the noop engine when the render writes nothing, and leaves no files behind", async () => {
+    await installBinary(LISTS);
+    const scratch = path.join(appDir, "tmp");
+    await mkdir(scratch);
+    vi.stubEnv("TMPDIR", scratch);
+    const env: Record<string, string | undefined> = {};
+    expect(useBundledFfmpeg(appDir, env, log)).toBeNull();
+    vi.unstubAllEnvs();
+    expect(env.FFMPEG_PATH).toBeUndefined();
+    expect(log.warn.mock.lastCall?.[0]).toContain("wrote no video.mp4");
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("gives up on a render that hangs within its budget", async () => {
+    await installBinary(`${CAPABLE}\ncase "$last" in *.mp4) exec sleep 30 ;; esac`);
+    const env: Record<string, string | undefined> = { PATH: process.env.PATH };
+    const started = Date.now();
+    expect(useBundledFfmpeg(appDir, env, log)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(8_000);
+    expect(env.FFMPEG_PATH).toBeUndefined();
+    expect(log.warn.mock.lastCall?.[0]).toContain("ended with SIGKILL");
+  }, 15_000);
+
+  it.skipIf(!existsSync(REAL_FFMPEG))(
+    "passes with a real ffmpeg",
+    async () => {
+      const binary = await installBinary(`exec "${REAL_FFMPEG}" "$@"`);
+      const env: Record<string, string | undefined> = { PATH: process.env.PATH };
+      expect(useBundledFfmpeg(appDir, env, log)).toBe(binary);
+      expect(log.warn).not.toHaveBeenCalled();
+    },
+    15_000,
+  );
 
   it("gives up on a hung binary within its budget", async () => {
     await installBinary("exec sleep 30");
