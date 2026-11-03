@@ -5,7 +5,7 @@ import type { Deps } from "../deps";
 import { DAY_MS } from "../lib/clock";
 import { activeAccountOf, publishesLive } from "../publishing/context";
 import { metricsAccount, metricsProviderFor } from "./accounts";
-import { measuredJobs } from "./measured";
+import { firstRealPublishes, measuredJobs } from "./measured";
 
 /*
  * Account baselines (DESIGN §F "Scoring"): the engagement rate an ordinary post of the client's
@@ -144,6 +144,18 @@ export async function refreshBaseline(
   });
 }
 
+/** A real post must not be scored against the simulated account's baseline, however fresh. */
+async function predatesFirstRealPost(
+  deps: Deps,
+  clientId: string,
+  platform: Platform,
+  computedAt: Date,
+): Promise<boolean> {
+  if (deps.config.SHOW_SIMULATED_RESULTS) return false;
+  const first = (await firstRealPublishes(deps, [clientId])).get(`${clientId}:${platform}`);
+  return first !== undefined && computedAt < first;
+}
+
 /**
  * The baseline a score is measured against now: the newest stored row for the client and
  * platform, refreshed first when there is none or it is older than BASELINE_MAX_AGE_MS.
@@ -158,7 +170,13 @@ export async function currentBaseline(
     orderBy: [{ computedAt: "desc" }, { id: "desc" }],
   });
   const now = deps.clock.now().getTime();
-  if (newest && now - newest.computedAt.getTime() <= BASELINE_MAX_AGE_MS) return newest;
+  if (
+    newest &&
+    now - newest.computedAt.getTime() <= BASELINE_MAX_AGE_MS &&
+    !(await predatesFirstRealPost(deps, clientId, platform, newest.computedAt))
+  ) {
+    return newest;
+  }
   return refreshBaseline(deps, clientId, platform);
 }
 

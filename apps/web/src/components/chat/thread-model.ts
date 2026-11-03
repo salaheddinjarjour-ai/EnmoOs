@@ -1,9 +1,9 @@
 import {
-  AGENT_LABEL,
   type BriefGap,
   type CampaignDto,
   type ChatMessageDto,
   type PostDto,
+  type ProgressEntry,
 } from "@enmo/shared";
 
 /*
@@ -12,23 +12,43 @@ import {
  *   - the Manager is "thinking" while a job it owes an answer to is running (intake after a team
  *     message, the plan after the brief locks or after a change request);
  *   - the composer's target follows the campaign: brief turns while briefing, change requests
- *     while a plan waits for approval, nothing once the brief is locked and production runs.
+ *     while a plan waits for approval, a chat with the Manager once production runs.
  */
 
 type ThreadCampaign = Pick<CampaignDto, "status" | "latestGraph">;
 
 /** Statuses in which the Manager is still answering chat turns. */
 const CONVERSING = new Set<CampaignDto["status"]>(["BRIEFING", "PLANNING"]);
+/** Statuses in which a message is the team talking to the Manager about work under way. */
+const IN_PRODUCTION = new Set<CampaignDto["status"]>(["PRODUCING", "ACTIVE", "COMPLETED"]);
+/** A production reply this late is not coming, so the composer doesn't wait on it for good. */
+const PRODUCTION_REPLY_WINDOW_MS = 3 * 60_000;
 
 export function managerThinking(
   campaign: ThreadCampaign,
   messages: readonly ChatMessageDto[],
+  now: number = Date.now(),
 ): boolean {
-  if (!CONVERSING.has(campaign.status)) return false;
   const last = messages.at(-1);
   if (!last) return false;
+  if (IN_PRODUCTION.has(campaign.status)) {
+    return (
+      last.role === "USER" && now - new Date(last.createdAt).getTime() < PRODUCTION_REPLY_WINDOW_MS
+    );
+  }
+  if (!CONVERSING.has(campaign.status)) return false;
   // A team turn waits for intake or a re-plan; a locked brief waits for its first plan.
   return last.role === "USER" || last.kind === "BRIEF";
+}
+
+/** When the Manager stops counting as thinking during production; null when it isn't now. */
+export function productionReplyDeadline(
+  campaign: ThreadCampaign,
+  messages: readonly ChatMessageDto[],
+): number | null {
+  const last = messages.at(-1);
+  if (!IN_PRODUCTION.has(campaign.status) || last?.role !== "USER") return null;
+  return new Date(last.createdAt).getTime() + PRODUCTION_REPLY_WINDOW_MS;
 }
 
 export type ComposerMode =
@@ -39,11 +59,12 @@ export type ComposerMode =
 export function composerMode(
   campaign: ThreadCampaign,
   messages: readonly ChatMessageDto[],
+  now: number = Date.now(),
 ): ComposerMode {
   if (campaign.status === "ARCHIVED") {
     return { kind: "closed", reason: "This campaign is archived." };
   }
-  if (managerThinking(campaign, messages)) {
+  if (managerThinking(campaign, messages, now)) {
     return { kind: "closed", reason: "The Manager is thinking…" };
   }
   if (campaign.status === "BRIEFING") {
@@ -61,10 +82,7 @@ export function composerMode(
     // The last planning attempt failed: the Manager asked what to adjust.
     return { kind: "message", placeholder: "Tell the Manager what to adjust…" };
   }
-  return {
-    kind: "closed",
-    reason: "The brief is locked. Steer individual posts with Request changes.",
-  };
+  return { kind: "message", placeholder: "Ask the Manager, or tell it what to change…" };
 }
 
 /** The newest CLARIFY message, and whether the team has answered it yet. */
@@ -129,31 +147,54 @@ export function hasPosts(campaign: ThreadCampaign): boolean {
 
 /* ── Batch lines ────────────────────────────────────────────────────────────────────────────── */
 
-/** "Copywriter ✓ 3/3 — copy drafted.": what an agent posts when its share of the work settles. */
+/** "Copywriter ✓ 3/3 — copy drafted.": what an agent records when its share of the work settles. */
 const BATCH_LINE = /^[^\n]{1,40} ✓ \d+\/\d+ — /u;
 
 export function isBatchLine(message: Pick<ChatMessageDto, "role" | "kind" | "content">): boolean {
   return message.role === "AGENT" && message.kind === "TEXT" && BATCH_LINE.test(message.content);
 }
 
+type ProgressMessage = Extract<ChatMessageDto, { kind: "PROGRESS" }>;
+
+/** A sign-off, or a note a specialist wrote: the team's work, not the Manager talking. */
+export function isTeamNote(
+  message: Pick<ChatMessageDto, "role" | "kind" | "content" | "agent">,
+): boolean {
+  if (message.role !== "AGENT" || message.kind !== "TEXT") return false;
+  // The weekly Analyst note is news for the person, whoever wrote it.
+  if (message.agent === "ANALYST") return isBatchLine(message);
+  return isBatchLine(message) || (message.agent !== null && message.agent !== "MANAGER");
+}
+
 export type ThreadItem =
   | { kind: "message"; message: ChatMessageDto }
-  | { kind: "batch"; id: string; messages: ChatMessageDto[] };
+  | { kind: "team"; id: string; progress: ProgressMessage | null; lines: ChatMessageDto[] };
 
 /**
- * The thread with every run of two or more batch lines folded into one item, so a step's status
- * lines read as one update that opens to the lines, and the deliverable's card stays in view.
+ * The thread as the person reads it: the Manager's messages, with the team's work folded into one
+ * row that opens to the detail. The live progress sits on the newest such row, and at the very end
+ * while agents are at work, so it follows the reader down the thread.
  */
-export function groupBatchLines(messages: readonly ChatMessageDto[]): ThreadItem[] {
+export function groupThread(messages: readonly ChatMessageDto[]): ThreadItem[] {
   const items: ThreadItem[] = [];
+  const progress = messages.findLast(
+    (message): message is ProgressMessage => message.kind === "PROGRESS",
+  );
+  let anchor = 0;
   let run: ChatMessageDto[] = [];
   const flush = () => {
-    if (run.length >= 2) items.push({ kind: "batch", id: `batch-${run[0]!.id}`, messages: run });
-    else for (const message of run) items.push({ kind: "message", message });
+    if (run.length > 0) {
+      items.push({ kind: "team", id: `team-${run[0]!.id}`, progress: null, lines: run });
+    }
     run = [];
   };
   for (const message of messages) {
-    if (isBatchLine(message)) {
+    if (message.kind === "PROGRESS") {
+      if (message === progress) {
+        flush();
+        anchor = items.length;
+      }
+    } else if (isTeamNote(message)) {
       run.push(message);
     } else {
       flush();
@@ -161,18 +202,39 @@ export function groupBatchLines(messages: readonly ChatMessageDto[]): ThreadItem
     }
   }
   flush();
+  if (!progress) return items;
+
+  const live = { kind: "team" as const, id: "team-live", progress };
+  const last = items.at(-1);
+  if (agentsAtWork(messages)) {
+    if (last?.kind === "team") items[items.length - 1] = { ...last, ...live };
+    else items.push({ ...live, lines: [] });
+    return items;
+  }
+  // On the newest row, so it doesn't jump back up the thread when a revision settles.
+  const newest = items.findLastIndex((item) => item.kind === "team");
+  const row = items[newest];
+  if (row?.kind === "team") items[newest] = { ...row, ...live };
+  else items.splice(anchor, 0, { ...live, lines: [] });
   return items;
 }
 
-/** "Copywriter, Visual Director and Adapter are done": a batch's agents, in order, once each. */
-export function batchSummary(messages: readonly ChatMessageDto[]): string {
-  const names: string[] = [];
-  for (const message of messages) {
-    const name = message.agent ? AGENT_LABEL[message.agent] : null;
-    if (name && !names.includes(name)) names.push(name);
+/** The one line the team's work reads as. */
+export function teamSummary(item: Extract<ThreadItem, { kind: "team" }>): string {
+  const entries = item.progress?.payload.aggregate;
+  if (!entries) return "The team made another pass";
+  const sum = (read: (entry: ProgressEntry) => number) =>
+    entries.reduce((total, entry) => total + read(entry), 0);
+  const total = sum((entry) => entry.total);
+  const done = sum((entry) => entry.done);
+  if (sum((entry) => entry.running + entry.waiting) > 0) {
+    return `The team is working on it · ${done} of ${total} steps done`;
   }
-  if (names.length === 1) return `${names[0]} is done`;
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are done`;
+  if (total > 0 && done >= total) return `The team is done · ${total} steps`;
+  if (sum((entry) => entry.escalated + entry.blocked) > 0) {
+    return `The team stopped on a problem · ${done} of ${total} steps done`;
+  }
+  return "The team is about to start";
 }
 
 const MAKING = new Set<PostDto["status"]>(["DRAFTING", "VISUALIZING", "ADAPTING", "QA"]);

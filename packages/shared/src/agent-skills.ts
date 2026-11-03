@@ -13,6 +13,8 @@ import type { AgentName } from "./enums";
  * - House voice (docs/DESIGN.md): plain words, no em dashes, no stock marketing phrases.
  * - Bump a skill's `version` when its `body` changes. The agents' prompt versions carry a
  *   fingerprint of the bodies they include, so edits here reach every AgentRun record.
+ * - Some notes distil coreyhaines31/marketingskills (MIT, see THIRD_PARTY_NOTICES.md). They are
+ *   rewritten for what these agents do, and Enmo's rules win over anything in the source.
  */
 
 /** `${agent}.${action}`, the key an agent action is registered and recorded under. */
@@ -62,6 +64,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Reads every finished post before it reaches the approval queue.",
       "Drafts a new client's profile from its website and the discovery answers.",
       "Reads what the team uploads in the Team tab and decides which agents learn from it.",
+      "Answers the team during production and sends their changes to the right post.",
     ],
     actions: [
       {
@@ -84,6 +87,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         key: "MANAGER.teach",
         label: "Teach",
         what: "Which agents learn what from an upload, as proposals.",
+      },
+      {
+        key: "MANAGER.steer",
+        label: "Chat",
+        what: "A short answer during production, and the posts a message changes.",
       },
     ],
   },
@@ -276,6 +284,17 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Write it for the next person: short sections, specific sentences, nothing that needs the website open beside it.`,
   },
   {
+    id: "talking-during-production",
+    title: "Talking during production",
+    summary: "Answering in a sentence and acting on what was asked, without a meeting about it.",
+    version: "v1",
+    for: ["MANAGER.steer"],
+    body: `- Answer what was asked and stop. No recap of the plan, no list of next steps, no offer of more help.
+- A change is a change: pass it on in the person's own words, without improving it.
+- Work out the post yourself when you can. Ask which one only when two readings would change different posts.
+- A remark isn't a request. "Looks good so far" changes nothing.`,
+  },
+  {
     id: "teaching-the-team",
     title: "Teaching the team",
     summary: "Turning a document into the one or two notes an agent will act on, and nothing more.",
@@ -304,10 +323,24 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Build on what worked for this account, and say what you are building on. Repeating a strong angle with a new specific is usually better than a new angle with none.`,
   },
   {
+    id: "why-people-act",
+    title: "Why people act",
+    summary: "Building angles on what moves a buyer, using only what is true of this client.",
+    version: "v1",
+    for: ["STRATEGIST.plan", "MEDIA_BUYER.plan"],
+    body: `- People buy the job a product does for them, not its specification. Nobody buys a cold brew for its extraction time; they buy the afternoon it rescues. Angle on the job.
+- Ask what stops them: the price, the effort of switching, doubt that it works for someone like them. A post that answers one real objection does more than three that repeat the benefit.
+- Match the reader's stage. Someone who has not named the problem needs to recognise the moment; someone who knows it needs a way out; someone who knows the brand needs the doubt removed. Say which stage a post is for.
+- Familiarity builds preference. The same message in a new specific beats a new message every week, because the audience needs to see a thing more than once before it sticks.
+- The same fact can be framed as what you gain or what you avoid. Pick the frame that suits the moment, and never bend the fact to get there.
+- Scarcity, proof from other buyers and authority move people because they are usually true. They count only when the client gave them to you. A made-up deadline or customer count is a lie, not a tactic.
+- Look one step past the result. A discount lifts this week and teaches buyers to wait for the next one, so an offer only appears when the brief carries it.`,
+  },
+  {
     id: "hooks-and-retention",
     title: "Hooks and holding attention",
     summary: "What makes someone stop, and what makes them stay past the third second.",
-    version: "v1",
+    version: "v2",
     for: ["STRATEGIST.plan", "COPYWRITER.write", "VISUAL_DIRECTOR.clips"],
     body: `- A hook makes a promise the rest of the post keeps. A hook that oversells is why people leave at second four, and the account pays for it twice.
 - The strongest openings are concrete: a specific moment, a number, a face mid-action, a claim the viewer wants to argue with, a question they already have.
@@ -315,6 +348,7 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - In video, the first frame is part of the hook. If the first frame could belong to any brand, it is not doing its share.
 - Keep something moving: a change of shot, a change of claim, a change of pace every few seconds. A static talking shot with no change loses people even when the words are good.
 - A caption hook has one line before the cut-off, so it earns the tap on its own. Do not spend it on a greeting.
+- A hook type is a starting shape: a result, a moment, a how-to, a disagreement. Fill it with a fact from this client, because an empty formula is exactly what people scroll past.
 - Avoid the hooks the platform is tired of: "you won't believe", "here's why", a countdown with nothing behind it. They used to work, which is why they no longer do.`,
   },
   {
@@ -346,6 +380,48 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Alt text describes the picture for someone who cannot see it. Write what is there, plainly, not the caption again.`,
   },
   {
+    id: "copy-that-sounds-written",
+    title: "Copy that sounds written, not generated",
+    summary: "The sentence habits that give machine copy away, and what to write instead.",
+    version: "v1",
+    for: ["COPYWRITER.write", "MEDIA_BUYER.plan", "MANAGER.qa"],
+    body: `- A contrast reveal takes the long way round. "It isn't X, it's Y" only delays Y: say Y, with its reason.
+- A list of what something is not tells the reader nothing. Say what does happen, and state a real absence once at most.
+- End the sentence at the claim. A claim followed by a comma and more clauses that restate it is the habit readers spot first.
+- Do not answer your own question or hold a reveal behind a colon: "The result? Softer rolls." Say the rolls are softer. A question the reader really has is fine.
+- Do not end on bait such as "Agree?" or "Thoughts?". End on the point, or on a question you want answered.
+- Most lines should be plain. A post gets one line that lands; when every line is trying to, none does.
+- Swap test: if a competitor could post the sentence unchanged, rewrite it from a fact only this client has.
+- Arabic shows the same habits when the copy is thought in English first. Write from the client's own register and dialect instead of carrying English sentence shapes across.
+- When you are the reviewer, send back the line these habits leave hollow and name it. One stray habit in a good caption is a small fix, not a failed post.`,
+  },
+  {
+    id: "claims-you-can-back",
+    title: "Claims you can back",
+    summary: "Keeping every promise inside what the client gave you, and saying what is missing.",
+    version: "v1",
+    for: ["COPYWRITER.write", "MEDIA_BUYER.plan", "MANAGER.qa"],
+    body: `- Every claim traces to the brief, the brand block or the discovery answers. If you cannot point to where it came from, it does not go in.
+- Run each line through three questions: can the reader picture it, could it be checked, could only this client say it. A line that fails all three is decoration.
+- Urgency, scarcity, testimonials, discounts, guarantees and customer counts appear only when the client gave them, in the client's terms. Never write them to make a post work harder.
+- A real number keeps its qualifier. "In our March pilot" is part of the fact, and rounding it up changes the claim.
+- A customer's complaint proves the pain exists. It does not prove your result. Keep the two apart.
+- A short dialogue in a post is a scene, so it never carries a name or reads as something a real customer said.
+- When a claim you were asked for has no support, write the nearest true line and say what would back the original: a written guarantee, a review export, a certificate.`,
+  },
+  {
+    id: "revising-copy",
+    title: "Revising without rewriting",
+    summary: "Changing what was asked and leaving the rest of a good draft alone.",
+    version: "v1",
+    for: ["COPYWRITER.write"],
+    body: `- Before you touch anything, decide what this is. A note about one line is a point edit: change that line and only what must change to fit it. A weak draft with no point of view is a rebuild from the facts.
+- A draft with a real voice is evidence. Keep its words and its angle, and do not swap a plain word for a grander one.
+- Where the draft spent its words is a choice. What it left out is a choice too. Do not add a section nobody asked for.
+- Check every change before you hand it back: is it better, or only different? Put back the ones you cannot give a reason for.
+- Rebuilding, go through one question at a time: is it clear, does it sound like the client, does each claim answer "so what", is it backed, is it specific. One pass that tries all five misses most of them.`,
+  },
+  {
     id: "short-form-scripts",
     title: "Writing a short script",
     summary: "The beats a short video needs, and how to write words that a camera can show.",
@@ -357,6 +433,20 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - On-screen text repeats the one phrase worth remembering, not the voiceover. Three to six words, big enough to read on a phone at arm's length.
 - The visual note is direction for the Visual Director, never a line for the audience. Say what is in the frame and what changes in it.
 - Leave the last beat room to land. A video that ends on the final syllable of the ask feels cut off.`,
+  },
+  {
+    id: "carousel-structure",
+    title: "Building a carousel",
+    summary: "Giving a carousel a reason to keep swiping, slide by slide.",
+    version: "v1",
+    for: ["COPYWRITER.write", "VISUAL_DIRECTOR.direct"],
+    body: `- A carousel is not an article cut into squares. Each slide does two jobs: it delivers one idea and it makes the next swipe worth it.
+- The cover is the thumbnail. It sits alone in the feed before anyone knows more follows, so it has to stop the scroll by itself.
+- Choose the shape from the material. A set of tips: name the exact count and pay it down. A real result: open on it and close on the proof. A process: one step per slide. A common objection: name it, answer it, show it.
+- An exact count is a promise the reader can check. Cut the filler instead of padding to a bigger number: a tight five beats a thin ten.
+- The middle slides name real things: the actual step, the actual material, the actual reason. Vague middles make the cover read as a trick.
+- One visual template across the inner slides. The content changes while the frame stays still; a new layout on every slide reads as clutter.
+- Break lines where the phrase breaks, in Arabic as in English, so no word is left hanging on a slide.`,
   },
   {
     id: "accessibility",
@@ -389,7 +479,7 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     id: "generative-prompting",
     title: "Prompting a render",
     summary: "Writing a prompt that gives a usable frame instead of one that looks generated.",
-    version: "v1",
+    version: "v2",
     for: ["VISUAL_DIRECTOR.direct", "VISUAL_DIRECTOR.review"],
     body: `- Order matters: subject, what it is doing, where, then light, lens and mood. The first words carry the most weight.
 - Be specific about the physical world and quiet about the feeling. "Steam off a cup on a scratched steel counter, morning light from the left" renders; "premium and inviting" does not.
@@ -397,15 +487,18 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Keep the negatives for the things models get wrong: hands, lettering, extra limbs, plastic skin, the over-polished look. Repeating the positives as negatives confuses the result.
 - Never ask a model to render words or a logo. Lettering comes out broken and is the clearest sign a picture was generated; the words are set over it later.
 - Hold the set still between shots of one post: repeat the same setting, light and materials in every prompt, and change only what the shot changes.
+- For a moving shot, add what moves and how the camera moves: a slow push, a pan, a locked-off frame. A video prompt with no camera instruction gets a drifting one.
+- When a woman is in the frame, say so plainly: her hair covered and her clothing loose and full-length. This is ENMO's standing rule for every client, so it goes in the prompt rather than being left to the model.
 - One idea per render. A prompt that asks for two actions usually returns neither.`,
   },
   {
     id: "take-review",
     title: "Judging a take",
     summary: "Deciding whether a rendered frame is usable, and what to change when it is not.",
-    version: "v1",
+    version: "v2",
     for: ["VISUAL_DIRECTOR.review"],
     body: `- Judge it against the shot you asked for, not against how nice it looks. A beautiful frame of the wrong thing is a fail.
+- Check every person in the frame against ENMO's modest-visuals rule before anything else: a woman with her hair showing or in short or revealing clothing is a fail however good the frame is.
 - Check the places renders break first: hands and fingers, teeth and eyes, any lettering, repeated patterns, where two objects meet, and whether the light has one direction.
 - Check it against the brand before you check it against your taste: the palette, the surfaces, the kind of people and places this client shows.
 - Look at it small. Most of the audience sees it at phone size, where a soft face reads as fine and a busy background reads as noise.
@@ -478,7 +571,7 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     id: "reading-performance",
     title: "Reading the numbers",
     summary: "Telling a real result from noise, against the account's own baseline.",
-    version: "v2",
+    version: "v3",
     for: ["ANALYST.weekly"],
     body: `- Compare an account to itself. Benchmarks from other brands say nothing about whether this week was good for this client.
 - Rate is the measure, count is the context. A post with twice the reach and half the save rate did worse, not better.
@@ -486,19 +579,22 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Check the confounders before you credit the content: a boosted post, a reshare by a bigger account, a holiday, a platform change, a different posting time.
 - Look for the pattern across posts, not the story inside one. One strong reel is an anecdote; three strong reels that open on a face is a finding.
 - When the table has watch-time columns, watch where people leave a video, not only how many watched it: a drop at the third second is a hook problem, a drop at the end a length problem. Without those columns, say nothing about retention.
+- Work every total and rate from the rows in front of you and check the headline figure a second way. One dropped row changes every number after it.
+- A rate divides two numbers from the same window. A post still collecting results is pending, not weak, and a claim about one post uses that post's numbers, never its group's.
 - Say what to stop as clearly as what to do more of, and say what you are not sure about.`,
   },
   {
     id: "client-reporting",
     title: "Writing for the client",
     summary: "A summary the client's team can read once and act on.",
-    version: "v2",
+    version: "v3",
     for: ["ANALYST.report"],
     body: `- Open with what happened, in a sentence the client could repeat to their own manager.
 - Give every number the one comparison your input carries: the account's usual rate, its baseline. A number alone is a fact; a number against the baseline is information. Never compare with a period you were not given.
 - Name the posts the client will recognise, by what they were, not by an internal reference.
 - Report a weak period plainly and say what changes next. A report that only lists good news stops being read.
 - Keep the jargon out. Say reach, saves and watch time in words the client's team already uses.
+- Argue the next step from the goal the brief stated, and say what it trades away. The easiest thing to do next is not always the thing the campaign was for.
 - End on what the team will do next, specific enough to be checked when the next report arrives.`,
   },
   {
@@ -533,14 +629,30 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
     id: "creative-testing",
     title: "Testing creative",
     summary: "Comparing ads so the result says which idea won, not which ad set got lucky.",
-    version: "v1",
+    version: "v2",
     for: ["MEDIA_BUYER.plan"],
     body: `- Change one thing at a time. Two ads that differ in hook and visual tell you nothing about either.
 - Test the hook first. It moves results more than the caption, the call to action or the colour.
 - Give a test enough results to mean something, and set that number before it starts.
 - Keep a control running. Without the current best ad beside it, a new one has nothing to beat.
 - A tired ad is not a failed ad: when frequency climbs and results fall, the creative needs replacing, not the targeting.
-- Write down what each test is asking, so the next plan starts from the answer instead of repeating the test.`,
+- Write down what each test is asking, so the next plan starts from the answer instead of repeating the test.
+- Protect the test budget: a common split is most of the spend on proven ads and about a fifth on new ones, in separate campaigns, because inside one campaign the proven ads take the money and the tests never get a read.
+- Try a new idea as a still before paying for video, unless the idea only works in motion. The still answers whether the idea holds.`,
+  },
+  {
+    id: "paid-creative",
+    title: "The audience belongs in the ad",
+    summary:
+      "Writing what you know about the buyer into the creative, and growing spend without losing it.",
+    version: "v1",
+    for: ["MEDIA_BUYER.plan"],
+    body: `- On Meta and TikTok the creative now finds the audience. Keep the targeting broad and put what you know into the ad: the situation, the words buyers use, who it is for. Stacking interests mostly shrinks the pool.
+- The buyer's own words go in the first line. Meta shows about the first 125 characters of primary text before cutting it off, so the point goes up front.
+- Retargeting is a second conversation. Someone who saw the ad and did not act needs the objection answered, not the same ad again.
+- Count how many ads the budget can feed. An ad needs enough spend over its first two weeks to be judged; more ads than that and all of them starve, so fewer ads is the fix.
+- Raise a winning budget by about a fifth at a time and wait a few days between steps. Bigger jumps tend to reset the platform's learning.
+- Figures in these notes are starting points from practitioners, not facts about this account. Say so when you use one, and replace it once the account has its own numbers.`,
   },
 ];
 

@@ -9,7 +9,7 @@ import {
   type CreateCampaignRequest,
 } from "@enmo/shared";
 import type { Deps } from "../deps";
-import { enqueueManagerIntake, type ManagerPlanJob } from "../jobs/queues";
+import { enqueueManagerIntake, enqueueManagerSteer, type ManagerPlanJob } from "../jobs/queues";
 import { AppError, conflict, notFound } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { approvalResolved } from "../orchestrator/approval-round";
@@ -130,12 +130,16 @@ export async function createCampaignFromMessage(
   return getCampaign(deps, campaign.id);
 }
 
+/** Where a chat message is the team talking to the Manager about work under way. */
+const IN_PRODUCTION: ReadonlySet<string> = new Set(["PRODUCING", "ACTIVE", "COMPLETED"]);
+
 /**
  * POST /threads/:id/messages. Stores the USER TEXT message (trimmed) and, while the brief is not
  * locked yet, enqueues manager.intake for it (the answer to the clarifying question). After a
  * failed planning attempt (the brief is locked but no plan was proposed) the message is the
  * adjustment the Manager asked for: it is stored and passed on byte-for-byte as the change request
- * the plan is drafted again with, so it must be VerbatimText (VALIDATION_FAILED when longer).
+ * the plan is drafted again with, so it must be VerbatimText (VALIDATION_FAILED when longer). During
+ * production the message goes to manager.steer, which answers and routes changes to their posts.
  * Returns the stored message. NOT_FOUND for an unknown thread; CONFLICT when the campaign is
  * archived.
  */
@@ -182,6 +186,15 @@ export async function postUserMessage(
       await enqueueManagerIntake(deps.queues, { campaignId: campaign.id, messageId: message.id });
     } else if (replan) {
       await enqueueReplan(deps, campaign.id, campaign.taskGraphs, message);
+    } else if (
+      IN_PRODUCTION.has(campaign.status) ||
+      campaign.taskGraphs.some((graph) => graph.status === "APPROVED")
+    ) {
+      await enqueueManagerSteer(deps.queues, {
+        campaignId: campaign.id,
+        messageId: message.id,
+        userId: user.id,
+      });
     }
   } catch (error) {
     await deps.prisma.chatMessage.delete({ where: { id: message.id } });

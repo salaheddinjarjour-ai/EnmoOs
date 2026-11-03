@@ -13,6 +13,7 @@ import {
 import type { Deps } from "../deps";
 import { parseStored } from "../lib/stored";
 import { EventBatch } from "./events";
+import { managerReport } from "./manager-report";
 import {
   CHAT_MESSAGE_SELECT,
   createAgentMessage,
@@ -26,8 +27,8 @@ import {
  * tasks and upserts the graph's single PROGRESS message (formatProgress line), then emits one
  * agent.status per changed task carrying that line. When an agent's share of the graph settles
  * (every task done, escalated, or blocked behind an escalated one) the agent signs a message saying
- * so; for the Manager's QA batch that message is the POST_CARD listing the posts that just landed
- * in approval. Blocked tasks count as settled so one escalated post doesn't keep every other
+ * so; for the Manager's QA batch that message is its report (manager-report.ts), on the POST_CARD
+ * listing the posts that just landed in approval. Blocked tasks count as settled so one escalated post doesn't keep every other
  * post's card out of the thread until a human resolves it.
  *
  * The recount runs under a row lock on the TaskGraph, so concurrent transitions serialise: the
@@ -99,7 +100,7 @@ export async function reportProgress(
 ): Promise<void> {
   const events = new EventBatch();
   const outcome = await deps.prisma.$transaction(
-    (tx) => recount(tx, graphId, events),
+    (tx) => recount(deps, tx, graphId, events),
     TRANSACTION_OPTIONS,
   );
   if (!outcome) return;
@@ -116,7 +117,7 @@ export async function reportProgress(
   await events.publish(deps);
 }
 
-async function recount(tx: DbTransaction, graphId: string, events: EventBatch) {
+async function recount(deps: Deps, tx: DbTransaction, graphId: string, events: EventBatch) {
   await tx.$queryRaw`SELECT id FROM "TaskGraph" WHERE id = ${graphId} FOR NO KEY UPDATE`;
   const graph = await tx.taskGraph.findUnique({
     where: { id: graphId },
@@ -168,7 +169,11 @@ async function recount(tx: DbTransaction, graphId: string, events: EventBatch) {
   }
 
   for (const entry of newlySettled(previous, aggregate)) {
-    const message = await announceBatch(tx, { threadId, campaignId: graph.campaignId, entry });
+    const message = await announceBatch(deps, tx, {
+      threadId,
+      campaignId: graph.campaignId,
+      entry,
+    });
     if (message) messageCreated(events, message);
   }
 
@@ -182,6 +187,7 @@ interface BatchContext {
 }
 
 async function announceBatch(
+  deps: Deps,
   tx: DbTransaction,
   { threadId, campaignId, entry }: BatchContext,
 ): Promise<ChatMessageDto | null> {
@@ -196,12 +202,13 @@ async function announceBatch(
   }
 
   const postIds = await postsNewInApproval(tx, threadId, campaignId);
+  const report = await reportFor(deps, tx, campaignId, postIds, entry);
   if (postIds.length === 0) {
     return createAgentMessage(tx, {
       threadId,
       agent: "MANAGER",
       kind: "TEXT",
-      content: batchLine(entry),
+      content: report ?? stoppedNote(entry) ?? batchLine(entry),
       payload: null,
     });
   }
@@ -209,9 +216,61 @@ async function announceBatch(
     threadId,
     agent: "MANAGER",
     kind: "POST_CARD",
-    content: `${plural(postIds.length, "post")} passed QA and ${postIds.length === 1 ? "is" : "are"} waiting for approval.${attentionNote(entry)}`,
+    content: report ?? batchLine(entry),
     payload: { postIds },
   });
+}
+
+/** Work stopped with no post flagged: said in the open, since a batch line folds away. */
+function stoppedNote(entry: ProgressEntry): string | null {
+  const stopped = entry.escalated + entry.blocked;
+  if (stopped === 0) return null;
+  return `${plural(stopped, "step")} stopped and need${stopped === 1 ? "s" : ""} a person. The card in this thread says what happened.`;
+}
+
+async function reportFor(
+  deps: Deps,
+  tx: DbTransaction,
+  campaignId: string,
+  newPostIds: readonly string[],
+  entry: ProgressEntry,
+): Promise<string | null> {
+  const rows = await tx.post.findMany({
+    where: { campaignId },
+    select: { id: true, ref: true, status: true, needsAttention: true, attentionReason: true },
+  });
+  const posts = rows.sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
+  const rounds = await tx.approvalRequest.findMany({
+    where: { status: "PENDING", post: { campaignId } },
+    select: { postId: true },
+  });
+  const pendingIds = new Set(rounds.map((round) => round.postId));
+  const placeholderIds = await postsWithPlaceholders(deps, tx, [...pendingIds]);
+  const refs = (ids: ReadonlySet<string> | readonly string[]) => {
+    const wanted = new Set(ids);
+    return posts.filter((post) => wanted.has(post.id)).map((post) => post.ref);
+  };
+  return managerReport({
+    posts,
+    newlyReady: refs(newPostIds),
+    pending: refs(pendingIds),
+    placeholders: refs(placeholderIds),
+    onHold: entry.blocked,
+  });
+}
+
+/** Posts whose current shots are stand-ins, on a server that renders for real. */
+export async function postsWithPlaceholders(
+  deps: Pick<Deps, "config">,
+  tx: DbTransaction,
+  postIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (deps.config.VISUAL_PROVIDER === "mock" || postIds.length === 0) return new Set();
+  const rows = await tx.asset.findMany({
+    where: { postId: { in: [...postIds] }, role: "SHOT", isCurrent: true, provider: "mock" },
+    select: { postId: true },
+  });
+  return new Set(rows.flatMap((row) => (row.postId ? [row.postId] : [])));
 }
 
 /**

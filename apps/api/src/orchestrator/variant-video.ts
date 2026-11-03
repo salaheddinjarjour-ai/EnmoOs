@@ -1,6 +1,7 @@
 import type { Asset, Prisma } from "@enmo/db";
 import {
   assertStorageKey,
+  NoopAssembler,
   VideoAssemblyError,
   videoPosterKey,
   type VideoAssembleRequest,
@@ -20,6 +21,7 @@ import type { RunAttempt } from "../jobs/types";
 import { parseStored, StoredDataError } from "../lib/stored";
 import { sceneClipsOf, unassemblable } from "./scene-clips";
 import { onVariantAssembled } from "./variant-completion";
+import { EventBatch } from "./events";
 import { currentFramesOf, frameParams, isVideoPostType } from "./variant-frames";
 import { assembledFromFrames, videoMatchesFrames } from "./variant-plan";
 
@@ -39,7 +41,10 @@ import { assembledFromFrames, videoMatchesFrames } from "./variant-plan";
  * settles the adapt task and tells the web. A job whose `version` is no longer the variant's
  * current frames does nothing; an assembly that no retry can fix, or BullMQ's last attempt, is
  * recorded as PostVariantOverlay.videoFailure (so the sweeper doesn't queue it again) and ends in
- * onVariantAssembled({ok: false}).
+ * onVariantAssembled({ok: false}). Except with ffmpeg, when the engine failed rather than the
+ * request (a web host killed it, it hung, it wrote nothing) and the first scene really is video:
+ * the post isn't held up for it. The variant keeps the Noop assembler's first clip, which the web
+ * labels as just that, and an alert says what happened. A still can't stand in for a video.
  */
 
 /** How much of an assembly's error a variant keeps (the alert and hand-off carry it too). */
@@ -165,9 +170,10 @@ function storedVideo(
   request: VideoAssembleRequest,
   result: VideoAssembleResult,
   frames: readonly Asset[],
+  assembler: StoredVariantVideo["assembler"] = deps.videoAssembler.name,
 ): StoredVariantVideo {
   return {
-    assembler: deps.videoAssembler.name,
+    assembler,
     composition: result.composition,
     storageKey: result.storageKey,
     // The Noop assembler keeps a clip that only has a URL where it is.
@@ -263,6 +269,47 @@ async function discard(
   }
 }
 
+/** Whether the engine failed, not the request: retrying the same request might have worked. */
+function isEngineFailure(error: unknown): boolean {
+  if (error instanceof VideoAssemblyError) return error.retryable || error.infrastructure;
+  return !(error instanceof StoredDataError);
+}
+
+/**
+ * ffmpeg gave up for good: the variant keeps its first clip as the Noop assembler would send it.
+ * False when that clip isn't video, or when its frames were cut again meanwhile.
+ */
+async function keepFirstClip(
+  deps: Deps,
+  job: VideoAssembleJob,
+  { variant, frames }: Subject,
+  request: VideoAssembleRequest,
+  reason: string,
+): Promise<boolean> {
+  const first = request.clips[0];
+  if (first?.kind !== "VIDEO" || first.mimeType?.startsWith("image/")) return false;
+  const noop = new NoopAssembler();
+  const result = await noop.assemble(request).catch(() => null);
+  if (!result) return false;
+  const video = storedVideo(deps, request, result, frames, noop.name);
+  if (!(await storeVideo(deps, job, video))) return false;
+  deps.logger.warn(
+    { variantId: variant.id, reason },
+    "ffmpeg gave up on a video: keeping its first clip",
+  );
+  const events = new EventBatch();
+  events.alert({
+    kind: "failed",
+    entityType: "PostVariant",
+    entityId: variant.id,
+    message: `A video was left as its first clip because it couldn't be put together: ${reason.slice(0, FAILURE_REASON_MAX)}`,
+    clientId: variant.post.clientId,
+    campaignId: null,
+  });
+  await events.publish(deps);
+  return true;
+}
+
 export async function assembleVariantVideo(
   deps: Deps,
   job: VideoAssembleJob,
@@ -279,8 +326,9 @@ export async function assembleVariantVideo(
     return;
   }
 
+  let request: VideoAssembleRequest | null = null;
   try {
-    const request = await assemblyRequest(deps, subject, job.version);
+    request = await assemblyRequest(deps, subject, job.version);
     const result = await deps.videoAssembler.assemble(request);
     const video = storedVideo(deps, request, result, frames);
     if (!(await storeVideo(deps, job, video))) {
@@ -292,7 +340,18 @@ export async function assembleVariantVideo(
     const permanent =
       (error instanceof VideoAssemblyError && !error.retryable) || error instanceof StoredDataError;
     const reason = permanent ? message : `gave up after every retry: ${message}`;
-    if ((permanent || attempt.isLast) && (await recordFailure(deps, job, reason))) {
+    const givenUp = permanent || attempt.isLast;
+    if (
+      givenUp &&
+      request &&
+      deps.videoAssembler.name === "ffmpeg" &&
+      isEngineFailure(error) &&
+      (await keepFirstClip(deps, job, subject, request, reason))
+    ) {
+      await onVariantAssembled(deps, job.variantId, { ok: true });
+      return;
+    }
+    if (givenUp && (await recordFailure(deps, job, reason))) {
       await onVariantAssembled(deps, job.variantId, { ok: false, reason });
     }
     if (permanent) return;

@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { MessageField } from "./MessageField";
 import { composerMode } from "./thread-model";
+import { useReplyDeadline } from "./use-reply-deadline";
 
 /*
  * The thread's composer. It is disabled while the Manager is thinking (or once the brief is
@@ -25,6 +26,7 @@ export function Composer({
   const canRequestChanges = useCan("plan.requestChanges");
   const postMessage = usePostMessage(campaign.threadId);
   const requestChanges = useRequestPlanChanges();
+  useReplyDeadline(campaign, messages);
   const mode = composerMode(campaign, messages);
 
   const allowed = mode.kind === "plan-changes" ? canRequestChanges : canPost;

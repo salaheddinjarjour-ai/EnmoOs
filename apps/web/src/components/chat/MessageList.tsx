@@ -11,7 +11,13 @@ import { EscalationCard } from "./EscalationCard";
 import { PlanCard } from "./PlanCard";
 import { PostCardsMessage } from "./PostCardsMessage";
 import { isBusy, ProgressFeed } from "./ProgressFeed";
-import { batchSummary, clarifyState, groupBatchLines, latestCardMessage } from "./thread-model";
+import {
+  clarifyState,
+  groupThread,
+  teamSummary,
+  type ThreadItem,
+  latestCardMessage,
+} from "./thread-model";
 
 /*
  * The thread, Claude-style: the team's turns as bubbles on the right, the Arsenal's messages on
@@ -34,10 +40,8 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
   const owners = latestCardMessage(messages);
   return (
     <ol aria-label="Conversation" className="flex flex-col gap-8">
-      {groupBatchLines(messages).map((item) => {
-        if (item.kind === "batch") {
-          return <BatchMessage key={item.id} messages={item.messages} />;
-        }
+      {groupThread(messages).map((item) => {
+        if (item.kind === "team") return <TeamMessage key={item.id} item={item} />;
         const { message } = item;
         if (message.role === "USER") return <UserMessage key={message.id} message={message} />;
         if (message.role === "SYSTEM") {
@@ -48,11 +52,7 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
           );
         }
         return (
-          <AgentMessage
-            key={message.id}
-            message={message}
-            active={message.kind === "PROGRESS" && message.payload.aggregate.some(isBusy)}
-          >
+          <AgentMessage key={message.id} message={message}>
             {renderBody(message)}
           </AgentMessage>
         );
@@ -86,7 +86,8 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
         // The message text is the plan summary, which the card shows with the plan.
         return <PlanCard graphId={message.payload.graphId} version={message.payload.version} />;
       case "PROGRESS":
-        return <ProgressFeed payload={message.payload} />;
+        // groupThread folds it into the team's row.
+        return null;
       case "POST_CARD":
         return (
           <>
@@ -120,42 +121,28 @@ function Text({ children }: { children: ReactNode }) {
   );
 }
 
-function AgentMessage({
-  message,
-  active,
-  children,
-}: {
-  message: ChatMessageDto;
-  active: boolean;
-  children: ReactNode;
-}) {
-  const agent = message.agent ?? "MANAGER";
+/** Every agent message reads as the Manager's: the team reports to it, not to the person. */
+function AgentMessage({ message, children }: { message: ChatMessageDto; children: ReactNode }) {
   return (
     <li className="flex gap-3.5" data-kind={message.kind}>
-      <AgentAvatar agent={agent} size="sm" active={active} className="mt-0.5" />
+      <AgentAvatar agent="MANAGER" size="sm" className="mt-0.5" />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <AgentSignature agent={agent} at={message.createdAt} />
+        <AgentSignature agent="MANAGER" at={message.createdAt} />
         {children}
       </div>
     </li>
   );
 }
 
-/**
- * A run of settled lines ("Copywriter ✓ 3/3 — copy drafted.") as one update: who is done, and
- * the lines on request, so the thread ends on the deliverable's card rather than on status.
- */
-function BatchMessage({ messages }: { messages: readonly ChatMessageDto[] }) {
-  const last = messages.at(-1)!;
+/** The team's work as one line, with who did what on request. */
+function TeamMessage({ item }: { item: Extract<ThreadItem, { kind: "team" }> }) {
+  const active = item.progress?.payload.aggregate.some(isBusy) ?? false;
   return (
-    <li className="flex gap-3.5" data-kind="BATCH">
-      <AgentAvatar agent={last.agent ?? "MANAGER"} size="sm" className="mt-0.5" />
+    <li className="flex gap-3.5" data-kind="TEAM">
+      <AgentAvatar agent="MANAGER" size="sm" active={active} className="mt-0.5" />
       <details className="group min-w-0 flex-1">
-        <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 text-sm text-paper/85">
-          <span>{batchSummary(messages)}</span>
-          <span className="text-xs font-medium text-steel">
-            · {messages.length} updates · {TIME.format(new Date(last.createdAt))}
-          </span>
+        <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 text-sm text-paper/90">
+          <span aria-live="polite">{teamSummary(item)}</span>
           <span className="text-xs text-steel underline decoration-steel/40 underline-offset-4 group-open:hidden">
             Show
           </span>
@@ -163,16 +150,21 @@ function BatchMessage({ messages }: { messages: readonly ChatMessageDto[] }) {
             Hide
           </span>
         </summary>
-        <ol className="mt-3 flex flex-col gap-2 border-l border-line pl-4">
-          {messages.map((message) => (
-            <li key={message.id} className="text-sm leading-relaxed text-paper/80">
-              <span className="mr-2 tabular-nums text-xs text-steel">
-                {TIME.format(new Date(message.createdAt))}
-              </span>
-              {message.content}
-            </li>
-          ))}
-        </ol>
+        <div className="mt-3 flex flex-col gap-3">
+          {item.progress ? <ProgressFeed payload={item.progress.payload} /> : null}
+          {item.lines.length > 0 ? (
+            <ol className="flex flex-col gap-2 border-l border-line pl-4">
+              {item.lines.map((message) => (
+                <li key={message.id} className="text-sm leading-relaxed text-paper/80">
+                  <span className="mr-2 tabular-nums text-xs text-steel">
+                    {TIME.format(new Date(message.createdAt))}
+                  </span>
+                  {message.content}
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </div>
       </details>
     </li>
   );

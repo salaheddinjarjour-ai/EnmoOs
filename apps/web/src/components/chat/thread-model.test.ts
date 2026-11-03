@@ -2,10 +2,10 @@ import type { CampaignDto, ChatMessageDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   agentsAtWork,
-  batchSummary,
   clarifyState,
   composerMode,
-  groupBatchLines,
+  groupThread,
+  teamSummary,
   hasPosts,
   isBatchLine,
   latestCardMessage,
@@ -119,15 +119,25 @@ describe("managerThinking", () => {
     expect(managerThinking(planning, [brief("m2"), agentText("m3")])).toBe(false);
   });
 
-  it("is never on once production runs", () => {
-    expect(managerThinking(producing, [plan("m3"), user("m4")])).toBe(false);
+  it("waits on a reply during production, but not for good", () => {
+    const at = new Date(user("m4").createdAt).getTime();
+    expect(managerThinking(producing, [plan("m3"), user("m4")], at + 1_000)).toBe(true);
+    expect(managerThinking(producing, [plan("m3"), user("m4")], at + 3 * 60_000)).toBe(false);
+    expect(managerThinking(producing, [user("m3"), agentText("m4")], at)).toBe(false);
+    expect(managerThinking(producing, [plan("m3")], at)).toBe(false);
   });
 });
 
 describe("composerMode", () => {
-  it("closes while the Manager thinks and once the brief is locked", () => {
+  it("stays open during production, so the team can talk to the Manager", () => {
+    expect(composerMode(producing, [plan("m1")]).kind).toBe("message");
+    expect(
+      composerMode(producing, [user("m1")], Date.parse(user("m1").createdAt) + 1_000).kind,
+    ).toBe("closed");
+  });
+
+  it("closes while the Manager thinks and for an archived campaign", () => {
     expect(composerMode(briefing, [user("m1")]).kind).toBe("closed");
-    expect(composerMode(producing, [plan("m1")]).kind).toBe("closed");
     expect(composerMode({ ...briefing, status: "ARCHIVED" }, [clarify("m1")])).toEqual({
       kind: "closed",
       reason: "This campaign is archived.",
@@ -238,21 +248,91 @@ describe("batch lines fold into one update", () => {
     ).toBe(false);
   });
 
-  it("groups two or more in a row, leaves a single one alone, and names the agents", () => {
-    const messages = [
+  const progressMessage = (
+    id: string,
+    entry: { running?: number; done?: number; total?: number; escalated?: number },
+  ) =>
+    ({
+      ...base(id, "AGENT"),
+      kind: "PROGRESS",
+      payload: {
+        graphId: "g",
+        line: "",
+        aggregate: [
+          {
+            agent: "COPYWRITER",
+            total: entry.total ?? 2,
+            done: entry.done ?? 0,
+            running: entry.running ?? 0,
+            waiting: 0,
+            queued: 0,
+            escalated: entry.escalated ?? 0,
+            blocked: 0,
+          },
+        ],
+      },
+    }) as unknown as ChatMessageDto;
+
+  it("folds every run of the team's lines, even one line, into one row", () => {
+    const items = groupThread([
       user("u1"),
       line("a", "COPYWRITER", "Copywriter ✓ 1/1 — copy drafted."),
       line("b", "VISUAL_DIRECTOR", "Visual Director ✓ 1/1 — visuals rendered."),
-      line("c", "ADAPTER", "Adapter ✓ 1/1 — platform variants ready."),
       user("u2"),
-      line("d", "COPYWRITER", "Copywriter ✓ 2/2 — copy drafted."),
+      line("c", "COPYWRITER", "Copywriter ✓ 2/2 — copy drafted."),
+    ]);
+    expect(items.map((item) => item.kind)).toEqual(["message", "team", "message", "team"]);
+    const team = items[1];
+    if (team?.kind !== "team") throw new Error("expected the team");
+    expect(team.lines.map((message) => message.id)).toEqual(["a", "b"]);
+    expect(teamSummary(team)).toBe("The team made another pass");
+  });
+
+  it("follows the reader down while agents work, and rests on the newest row after", () => {
+    const after = [
+      user("u1"),
+      line("a", "COPYWRITER", "Copywriter ✓ 1/1 — copy drafted."),
+      user("u2"),
     ];
-    const items = groupBatchLines(messages);
-    expect(items.map((item) => item.kind)).toEqual(["message", "batch", "message", "message"]);
-    const batch = items[1];
-    if (batch?.kind !== "batch") throw new Error("expected a batch");
-    expect(batch.messages.map((message) => message.id)).toEqual(["a", "b", "c"]);
-    expect(batchSummary(batch.messages)).toBe("Copywriter, Visual Director and Adapter are done");
-    expect(batchSummary([messages[1]!])).toBe("Copywriter is done");
+    const working = groupThread([progressMessage("p", { running: 1, done: 1 }), ...after]);
+    const end = working.at(-1);
+    if (end?.kind !== "team") throw new Error("expected the team last");
+    expect(end.progress?.id).toBe("p");
+    expect(teamSummary(end)).toBe("The team is working on it · 1 of 2 steps done");
+
+    const idle = groupThread([progressMessage("p", { done: 2 }), ...after]);
+    expect(idle.map((item) => item.kind)).toEqual(["message", "team", "message"]);
+    const row = idle[1];
+    if (row?.kind !== "team") throw new Error("expected the team");
+    expect(row.progress?.id).toBe("p");
+    expect(row.lines).toHaveLength(1);
+    expect(teamSummary(row)).toBe("The team is done · 2 steps");
+  });
+
+  it("folds a specialist's note, and keeps the Manager's words out", () => {
+    const items = groupThread([
+      line("a", "STRATEGIST", "Strategy set for 3 posts."),
+      line("b", "MANAGER", "Today's token budget is spent."),
+      line("c", "ANALYST", "Last week: reels beat the baseline."),
+    ]);
+    expect(items.map((item) => item.kind)).toEqual(["team", "message", "message"]);
+  });
+
+  it("stays on the newest row when a revision settles", () => {
+    const items = groupThread([
+      progressMessage("p", { done: 2 }),
+      line("a", "COPYWRITER", "Copywriter ✓ 1/1 — copy drafted."),
+      user("u1"),
+      line("b", "COPYWRITER", "Copywriter ✓ 2/2 — copy drafted."),
+    ]);
+    const row = items.at(-1);
+    if (row?.kind !== "team") throw new Error("expected the team last");
+    expect(row.progress?.id).toBe("p");
+  });
+
+  it("says when the team stopped on a problem", () => {
+    const [row] = groupThread([progressMessage("p", { done: 1, escalated: 1 })]);
+    if (row?.kind !== "team") throw new Error("expected the team");
+    expect(teamSummary(row)).toBe("The team stopped on a problem · 1 of 2 steps done");
   });
 });

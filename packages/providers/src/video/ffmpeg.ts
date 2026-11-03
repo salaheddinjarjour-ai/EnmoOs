@@ -1,18 +1,18 @@
 import type { ChildProcess, spawn } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { brandFontFile } from "../imaging/fonts";
 import type { Storage } from "../storage/types";
 import {
   OUTPUT_POSTER,
   OUTPUT_VIDEO,
+  STILL_SIZE,
   planAssembly,
   type AssemblyPlan,
   type ScratchClip,
 } from "./ffmpeg-args";
-import { measureWithSharp, type TextMeasure } from "./ffmpeg-overlay";
+import { measureWithSharp, renderOverlayImage, type TextMeasure } from "./ffmpeg-overlay";
 import { messageOf, readClipBytes, storageKeyOrRefuse } from "./sources";
 import {
   VideoAssemblyError,
@@ -25,9 +25,9 @@ import {
 /*
  * FfmpegAssembler (DESIGN §F), used when FFMPEG_PATH is set: fetches each scene's clip from
  * Storage (or its URL) into a scratch directory, joins them in scene order trimmed to their
- * scenes, scales to 1080×1920 at 30 fps (H.264 High, yuv420p, +faststart, a silent AAC track),
- * burns each scene's overlay in with drawtext and the brand TTFs inside the 9:16 safe zone, writes
- * a JPEG poster of the first frame, and uploads both. ffmpeg runs through an injected spawn so
+ * scenes, stills pushing slowly, scales to 1080×1920 at 30 fps (H.264 High, yuv420p, +faststart, a
+ * silent AAC track), burns each scene's overlay in as an image sharp set in the brand TTFs inside
+ * the 9:16 safe zone, writes a JPEG poster of the first frame, and uploads both. ffmpeg runs through an injected spawn so
  * tests can check the argument list without the binary (ffmpeg-args.ts builds it). The scratch
  * directory is removed whatever happens.
  */
@@ -104,16 +104,20 @@ export class FfmpegAssembler implements VideoAssembler {
     }
   }
 
-  /** The clips, the brand fonts and one text file per overlay line, under their plan names. */
+  /** The clips and each overlay's image, under their plan names. */
   async #prepare(scratch: string, plan: AssemblyPlan): Promise<void> {
     for (const clip of plan.clips) {
-      await writeFile(path.join(scratch, clip.name), await this.#clipBytes(clip));
+      const bytes = await this.#clipBytes(clip);
+      await writeFile(
+        path.join(scratch, clip.name),
+        clip.still ? await stillAsPng(clip, bytes) : bytes,
+      );
     }
-    for (const { font, name } of plan.fonts) {
-      await copyFile(brandFontFile(font), path.join(scratch, name));
-    }
-    for (const { name, text } of plan.texts) {
-      await writeFile(path.join(scratch, name), text, "utf8");
+    for (const { name, layout, align } of plan.overlays) {
+      await writeFile(
+        path.join(scratch, name),
+        await renderOverlayImage(layout, align, plan.colours),
+      );
     }
   }
 
@@ -144,6 +148,24 @@ export class FfmpegAssembler implements VideoAssembler {
   }
 }
 
+/**
+ * A still as a PNG at the size it is pushed at: stills arrive as WebP or JPEG, and an old static
+ * ffmpeg may not read every WebP, while the sharp that wrote them can.
+ */
+async function stillAsPng({ clip }: ScratchClip, bytes: Uint8Array): Promise<Buffer> {
+  try {
+    return await sharp(bytes)
+      .resize({ ...STILL_SIZE, fit: "inside" })
+      .png({ compressionLevel: 1 })
+      .toBuffer();
+  } catch (error) {
+    throw new VideoAssemblyError(
+      `The still of scene ${clip.sceneIndex} can't be read: ${messageOf(error)}`,
+      { retryable: false, cause: error },
+    );
+  }
+}
+
 /** A relative FFMPEG_PATH is resolved before ffmpeg runs in the scratch directory. */
 export function resolveCommand(ffmpegPath: string): string {
   return ffmpegPath.includes(path.sep) && !path.isAbsolute(ffmpegPath)
@@ -160,6 +182,7 @@ export async function readOutput(scratch: string, name: string): Promise<Buffer>
   if (size === 0) {
     throw new VideoAssemblyError(`ffmpeg exited cleanly but wrote no ${name}`, {
       retryable: false,
+      infrastructure: true,
     });
   }
   return readFile(file);
@@ -291,12 +314,14 @@ function spawnFailure(run: FfmpegRun, error: unknown): VideoAssemblyError {
   if (code === "ENOENT") {
     return new VideoAssemblyError(`FFMPEG_PATH ${run.command} was not found`, {
       retryable: false,
+      infrastructure: true,
       cause: error,
     });
   }
   if (code === "EACCES") {
     return new VideoAssemblyError(`FFMPEG_PATH ${run.command} is not executable`, {
       retryable: false,
+      infrastructure: true,
       cause: error,
     });
   }

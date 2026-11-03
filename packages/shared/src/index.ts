@@ -32,6 +32,7 @@ export * from "./contracts/learning";
 export * from "./contracts/strategist";
 export * from "./contracts/analyst";
 export * from "./contracts/teach";
+export * from "./contracts/steer";
 
 export * from "./dto/common";
 export * from "./dto/user";

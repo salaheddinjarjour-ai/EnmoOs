@@ -1,6 +1,7 @@
 import { adaptRenderProcessor } from "./processors/adapt-render";
 import { analystClientProcessor } from "./processors/analyst-client";
 import { managerIntakeProcessor } from "./processors/manager-intake";
+import { managerSteerApplyProcessor, managerSteerProcessor } from "./processors/manager-steer";
 import { managerPlanProcessor } from "./processors/manager-plan";
 import { metricsPullProcessor } from "./processors/metrics-pull";
 import { publishPollProcessor } from "./processors/publish-poll";
@@ -45,6 +46,8 @@ export type ProcessorRegistry = {
 export const processors: ProcessorRegistry = {
   agents: {
     [JOB.managerIntake]: managerIntakeProcessor,
+    [JOB.managerSteer]: managerSteerProcessor,
+    [JOB.managerSteerApply]: managerSteerApplyProcessor,
     [JOB.managerPlan]: managerPlanProcessor,
     [JOB.taskRun]: taskRunProcessor,
     [JOB.visualReview]: visualReviewProcessor,
