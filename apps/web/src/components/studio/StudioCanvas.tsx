@@ -1,43 +1,103 @@
 "use client";
 
+import { REEL_FPS } from "@enmo/motion/props";
 import { PLATFORM_LABEL, type ClientDto, type Platform, type PostDto } from "@enmo/shared";
-import { useState } from "react";
+import type { PlayerRef } from "@remotion/player";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { PostPreview } from "@/components/post/PostPreview";
 import { VariantPreview } from "@/components/post/VariantPreview";
-import { aspectOf, variantTabs } from "@/components/post/variants";
+import { aspectOf, pixelsOf, variantTabs } from "@/components/post/variants";
 import { cx } from "@/components/ui/cx";
 import { stillUrlOf } from "@/components/vault/media";
 import { TakeImage } from "@/components/vault/TakeFrame";
+import { CaptionOverlay } from "./CaptionOverlay";
+import { draftPostOf, type CutAction, type CutDraft } from "./cut-draft";
+import { LayoutPreview } from "./LayoutPreview";
 import { placeKey, placeLabel, takeAt, type StudioPlace } from "./studio-model";
+import { Timeline, type TimelineSelection } from "./Timeline";
 
 /*
  * The Studio's canvas: the deliverable as one platform gets it, at that platform's native ratio
- * and as large as the window allows (VariantPreview: the assembled video, or the reel played live,
- * or the frames). Platform pills switch the cut. Under it, the places: one card per scene, slide
- * or image, with its current take and its words, plus the caption; the picked one is what notes
- * pin to and what the Shot panel shows.
+ * and as large as the window allows. With a draft (the editor), a reel plays the draft's
+ * composition live in the Player, the picked card's words are edited over it, and the timeline
+ * under it shows every scene and card and follows the playhead; a photo post shows the draft's
+ * frame laid out before any render. Platform pills switch the cut. Under it, the places: one card
+ * per scene, slide or image, with its current take and its words, plus the caption; the picked
+ * one is what notes pin to and what the Shot, Design and Layout panels show.
  */
 
 /** As tall as the window allows, minus the header, and never taller than a laptop screen. */
-const STAGE_HEIGHT = "min(70vh, 46rem)";
+const STAGE_HEIGHT = "min(62vh, 42rem)";
 
 export function StudioCanvas({
   post,
+  draft,
   client,
   places,
   selected,
+  card,
+  editable,
+  issues,
+  seek,
+  dispatch,
   onSelect,
+  onCard,
 }: {
   post: PostDto;
+  draft: CutDraft | null;
   client: ClientDto | undefined;
   places: readonly StudioPlace[];
   selected: StudioPlace;
+  /** The picked caption card of the picked scene, when one is. */
+  card: number | null;
+  editable: boolean;
+  issues: ReadonlyMap<string, string>;
+  /** A request to move the playhead (the panel picked a card): seconds, with a key that changes. */
+  seek: { sec: number; key: number } | null;
+  dispatch: (action: CutAction) => void;
   onSelect: (place: StudioPlace) => void;
+  onCard: (cardIndex: number | null) => void;
 }) {
-  const tabs = variantTabs(post);
+  const shown = draft ? draftPostOf(post, draft) : post;
+  const tabs = variantTabs(shown);
   const [platform, setPlatform] = useState<Platform | null>(tabs[0]?.platform ?? null);
   const tab = tabs.find((candidate) => candidate.platform === platform) ?? tabs[0];
+  const player = useRef<PlayerRef | null>(null);
+  const [frame, setFrame] = useState(0);
+  const onPlayer = useCallback((handle: PlayerRef | null) => {
+    player.current = handle;
+  }, []);
+  const onFrame = useCallback((at: number) => setFrame(at), []);
+  const seekTo = useCallback((sec: number) => {
+    player.current?.seekTo(Math.max(0, Math.round(sec * REEL_FPS)));
+  }, []);
+  useEffect(() => {
+    if (seek) seekTo(seek.sec);
+  }, [seek, seekTo]);
+
+  const script = shown.copy?.script ?? null;
+  const spec = draft?.spec ?? null;
+  const reel = script !== null && spec !== null;
+  const scene = selected.kind === "scene" ? selected.index : null;
+  const selection: TimelineSelection = { scene, card: scene === null ? null : card };
+  const pickedCard =
+    scene !== null && card !== null ? (spec?.scenes[scene]?.cards[card] ?? null) : null;
+  const pixels = tab?.format ? pixelsOf(tab.format) : null;
+  const stage: CSSProperties | undefined = pixels
+    ? {
+        aspectRatio: `${pixels.width} / ${pixels.height}`,
+        width: `min(100%, calc(${STAGE_HEIGHT} * ${pixels.width} / ${pixels.height}))`,
+      }
+    : undefined;
+  const layoutFrame =
+    draft?.frames && tab
+      ? (draft.frames[tab.platform]?.find(
+          (candidate) =>
+            candidate.position ===
+            (selected.kind === "slide" ? selected.index : selected.kind === "image" ? 0 : -1),
+        ) ?? null)
+      : null;
 
   return (
     <section aria-label="Canvas" className="flex min-w-0 flex-col gap-4">
@@ -75,21 +135,63 @@ export function StudioCanvas({
         </div>
       ) : null}
 
-      <div className="flex min-h-[28rem] items-center justify-center rounded-2xl border border-line bg-void/60 p-4">
-        {tab ? (
-          <VariantPreview
-            tab={tab}
-            post={post}
+      <div className="flex min-h-[24rem] items-center justify-center rounded-2xl border border-line bg-void/60 p-4">
+        {tab && layoutFrame && tab.format ? (
+          <LayoutPreview
+            frame={layoutFrame}
+            format={tab.format}
+            masters={post.currentAssets}
             visualStyle={client?.visualStyle}
-            clientName={client?.name}
             stageHeight={STAGE_HEIGHT}
+            label={`${PLATFORM_LABEL[tab.platform]} ${placeLabel(selected).toLowerCase()}, as laid out`}
           />
+        ) : tab ? (
+          <div className="relative shrink-0" style={stage}>
+            <VariantPreview
+              tab={tab}
+              post={shown}
+              visualStyle={client?.visualStyle}
+              clientName={client?.name}
+              stageHeight={STAGE_HEIGHT}
+              live={reel}
+              player={reel ? { onPlayer, onFrame } : undefined}
+            />
+            {editable && pickedCard && scene !== null && card !== null ? (
+              <CaptionOverlay
+                position={scene}
+                cardIndex={card}
+                card={pickedCard}
+                issues={issues}
+                dispatch={dispatch}
+                onClose={() => onCard(null)}
+              />
+            ) : null}
+          </div>
         ) : (
-          <PostPreview post={post} palette={client?.visualStyle.palette} />
+          <PostPreview post={shown} palette={client?.visualStyle.palette} />
         )}
       </div>
 
-      <PlacesRail post={post} places={places} selected={selected} onSelect={onSelect} />
+      {reel ? (
+        <Timeline
+          script={script}
+          spec={spec}
+          currentSec={frame / REEL_FPS}
+          selection={selection}
+          editable={editable}
+          issues={issues}
+          onSelect={(next) => {
+            if (next.scene !== null) onSelect({ kind: "scene", index: next.scene });
+            onCard(next.card);
+          }}
+          onSeek={seekTo}
+          onSceneLength={(position, durationSec) =>
+            dispatch({ type: "sceneLength", position, durationSec })
+          }
+        />
+      ) : null}
+
+      <PlacesRail post={shown} places={places} selected={selected} onSelect={onSelect} />
     </section>
   );
 }

@@ -16,6 +16,8 @@ export * from "./house-style";
 export * from "./clip-post";
 export * from "./agent-skills";
 export * from "./music-beds";
+export * from "./design-rules";
+export * from "./design-edit";
 export * from "./team-map";
 
 export * from "./contracts/issues";

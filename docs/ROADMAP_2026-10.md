@@ -51,13 +51,20 @@ changes.
 
 **Acceptance.**
 
-- [ ] Every field of the `CompositionSpec` is editable in the Studio; an invalid spec is refused with the
-      validator's message and nothing is saved.
-- [ ] Scene timing and caption text are edited from the canvas and timeline, with a live preview before the
-      render.
-- [ ] Save re-renders the platform cut in place, shows in Versions, and a previous version restores.
-- [ ] Works for a reel, an image post and a carousel; export per platform from Download.
-- [ ] One Playwright test edits a caption and a scene length on a mock-rendered reel and sees the new cut.
+- [x] Every field of the `CompositionSpec` is editable in the Studio; an invalid spec is refused with the
+      validator's message and nothing is saved. (Design panel; `phase7.studio-cut` "refuses a spec",
+      422 with the rule at its field's path, humanEditCount and the spec unchanged.)
+- [x] Scene timing and caption text are edited from the canvas and timeline, with a live preview before the
+      render. (The Player plays the unsaved spec; the timeline's cut points and length control;
+      caption lines over the canvas.)
+- [x] Save re-renders the platform cut in place, shows in Versions, and a previous version restores.
+      (`PUT /posts/:id/cut`, `POST /posts/:id/cut/restore`; frames cut again with no task, the video
+      assembled from the new design, round N+1 opened; versions on `PostVariant.overlay.history`.)
+- [x] Works for a reel, an image post and a carousel; export per platform from Download. (Layout
+      panel: template, words, crop, source take, slide order; `phase7.studio-cut` "lays a carousel's
+      frames out again"; Download lists each platform's new video, poster and frames.)
+- [x] One Playwright test edits a caption and a scene length on a mock-rendered reel and sees the new cut.
+      (`apps/web/e2e/phase7.studio-editor.spec.ts`, which also restores the team's version.)
 
 ## 2. An agent for client onboarding and importing
 

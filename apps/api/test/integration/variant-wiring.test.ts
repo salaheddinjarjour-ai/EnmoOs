@@ -1,12 +1,13 @@
 import type { Asset, Post, PostVariant } from "@enmo/db";
 import { NoopAssembler, TikTokOAuthProvider } from "@enmo/providers";
 import {
-  variantFormat,
-  variantTextOf,
   type CopywriterOutput,
   type Platform,
   type PostDto,
   type StoredVariantVideo,
+  variantFormat,
+  VariantFrameParams,
+  variantTextOf,
 } from "@enmo/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { contentHash, currentContentHash } from "../../src/orchestrator/approval-round";
@@ -339,6 +340,7 @@ describe("reads", () => {
         height: 1350,
         mimeType: "image/jpeg",
         overlay: OVERLAY,
+        crop: VariantFrameParams.parse(frames.INSTAGRAM!.params).crop,
       },
     ]);
     expect(dto.variants[1]?.video).toEqual({

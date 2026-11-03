@@ -9,6 +9,8 @@ import {
   Script,
   Slide,
 } from "../contracts/copywriter";
+import { ADAPTER_LIMITS, AdapterFrame } from "../contracts/adapter";
+import { CompositionSpec } from "../contracts/designer";
 import { Issue } from "../contracts/issues";
 import { AssetThumbDto } from "./asset";
 import { PostClientReview } from "./client-review";
@@ -185,6 +187,49 @@ export const UpdatePostCopyRequest = z.object({
   copy: EditedCopy,
 });
 export type UpdatePostCopyRequest = z.infer<typeof UpdatePostCopyRequest>;
+
+/** One platform's frames as the Studio's editor laid them out (AdapterFrame: source, crop, words). */
+export const CutFramesRequest = z.object({
+  platform: Platform,
+  frames: z.array(AdapterFrame).min(1).max(ADAPTER_LIMITS.framesMax),
+});
+export type CutFramesRequest = z.infer<typeof CutFramesRequest>;
+
+/** The most a person may say about a version in the Versions panel. */
+export const CUT_NOTE_MAX_CHARS = 200;
+
+/**
+ * PUT /v1/posts/:id/cut → PostDto: the deliverable as the Studio's editor saved it, with no agent
+ * call. The copy (scene words and timing, slides, text) is held to the Copywriter contract and the
+ * banned words as PATCH /posts/:id/copy holds an edit; a reel's design to the composition rules
+ * (@enmo/shared design-rules) against that copy; a photo post's frames to the Adapter contract.
+ * 422 with CopyRuleErrorDetails (`issues`, each at its field's path) and nothing stored when any
+ * rule breaks; 409 when the post can't be edited now (PostDto.editable). What changed is cut
+ * again in place (the frames, a video's render), the post waits on approval while it renders, and
+ * a new round opens once the new cut is ready; a version is recorded for the Versions panel.
+ */
+export const SaveCutRequest = z.object({
+  copy: EditedCopy,
+  /** The composition of a reel; null for a photo post. */
+  design: CompositionSpec.nullable(),
+  /**
+   * The frames per platform; null keeps each variant's current frames (they are cut again when
+   * the design or the words changed).
+   */
+  frames: z.array(CutFramesRequest).max(ADAPTER_LIMITS.targetsMax).nullable(),
+  /**
+   * At each position, the index the scene (or slide) had before the save, when the order changed;
+   * null when it didn't. The takes follow their scenes.
+   */
+  order: z.array(z.int().nonnegative()).max(EDITED_COPY_BOUNDS.scenesMax).nullable(),
+  /** What to call this version; "" lets the API describe the change. */
+  note: z.string().max(CUT_NOTE_MAX_CHARS),
+});
+export type SaveCutRequest = z.infer<typeof SaveCutRequest>;
+
+/** POST /v1/posts/:id/cut/restore → PostDto: an earlier version saved again, as a new version. */
+export const RestoreCutRequest = z.object({ versionId: Id });
+export type RestoreCutRequest = z.infer<typeof RestoreCutRequest>;
 
 /** The broken Copywriter contract rules, each at the JSON path of its field ("" for the copy). */
 export const CopyRuleErrorDetails = z.object({

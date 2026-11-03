@@ -11,6 +11,7 @@ import {
   type VariantFrameDto,
   type VisualStyleTokens,
 } from "@enmo/shared";
+import type { PlayerRef } from "@remotion/player";
 import dynamic from "next/dynamic";
 import {
   Component,
@@ -51,13 +52,21 @@ import {
  * loads, or if it can't, it shows the first clip (or its poster) with the frame's overlay drawn by
  * CSS inside the same safe area the renderer uses. Without frames it shows the master the variant
  * publishes from. `thumb` is the card's small cut: the first frame only, decorative (its button
- * names it).
+ * names it). `live` (the Studio's editor) plays the composition in the Player even when a
+ * rendered video exists, so an unsaved design shows before any render; `onPlayer` and
+ * `onFrame` let the editor's timeline seek it and follow it.
  */
 
 /** Remotion's Player and the composition: client-only, in their own chunk. */
 const ReelPlayer = dynamic(() => import("./ReelPlayer"), { ssr: false });
 
 export type VariantPreviewSize = "full" | "thumb";
+
+/** How the Studio's editor drives a video's Player. */
+export interface PlayerHooks {
+  onPlayer?: (player: PlayerRef | null) => void;
+  onFrame?: (frame: number) => void;
+}
 
 type PreviewPost = Pick<PostDto, "ref" | "copy" | "currentAssets">;
 
@@ -97,6 +106,8 @@ export function VariantPreview({
   size = "full",
   stageHeight,
   className,
+  live = false,
+  player,
 }: {
   tab: VariantTab;
   post: PreviewPost;
@@ -107,6 +118,9 @@ export function VariantPreview({
   /** The full stage's height, a CSS length; 24rem unless the screen gives it more room (the Studio). */
   stageHeight?: string;
   className?: string;
+  /** Play the composition live, whatever video is stored (the editor's unsaved design). */
+  live?: boolean;
+  player?: PlayerHooks;
 }) {
   const scenes: SceneTiming[] | null = post.copy?.script?.scenes ?? null;
   const stage = variantStage(tab, post.currentAssets, scenes);
@@ -154,6 +168,8 @@ export function VariantPreview({
         visualStyle={visualStyle}
         size={size}
         reel={{ masters: post.currentAssets, scenes, clientName: clientName ?? null }}
+        live={live}
+        player={player}
       />
     </div>
   );
@@ -198,6 +214,8 @@ function StageContent({
   visualStyle,
   size,
   reel,
+  live,
+  player,
 }: {
   tab: VariantTab;
   stage: Exclude<VariantStage, { mode: "unsupported" }>;
@@ -205,6 +223,8 @@ function StageContent({
   visualStyle?: VisualStyleTokens | null;
   size: VariantPreviewSize;
   reel: ReelSource;
+  live: boolean;
+  player?: PlayerHooks;
 }) {
   const full = size === "full";
   switch (stage.mode) {
@@ -232,6 +252,8 @@ function StageContent({
           pixels={pixels}
           visualStyle={visualStyle}
           reel={reel}
+          live={live}
+          player={player}
         />
       );
     }
@@ -322,17 +344,22 @@ function VideoView({
   pixels,
   visualStyle,
   reel,
+  live: forceLive,
+  player: hooks,
 }: {
   tab: VariantTab;
   video: VideoStage;
   pixels: PixelSize;
   visualStyle?: VisualStyleTokens | null;
   reel: ReelSource;
+  live: boolean;
+  player?: PlayerHooks;
 }) {
   const name = `${tabName(tab)} video`;
   const variant = tab.variant;
-  // A video with the overlays burned in is what goes out: it plays as it is.
-  const burned = variant?.video?.overlaysBurned === true;
+  // A video with the overlays burned in is what goes out: it plays as it is, unless the editor
+  // wants the composition live.
+  const burned = !forceLive && variant?.video?.overlaysBurned === true;
   const { masters, scenes, clientName } = reel;
   // The designed composition once the Visual Director has composed the variant, else the reel.
   const composition = useMemo(
@@ -360,6 +387,8 @@ function VideoView({
             label={`${name}, motion preview`}
             onReady={onReady}
             onError={onError}
+            onPlayer={hooks?.onPlayer}
+            onFrame={hooks?.onFrame}
           />
         </ReelBoundary>
       ) : null}
@@ -531,7 +560,7 @@ function scrimGradient(overlay: FrameOverlay, colour: string): string | null {
  * A frame's overlay text laid over a video the assembler didn't burn it into: in the client's
  * fonts and text colour, over a scrim in its ground colour, inside the frame's safe area.
  */
-function OverlayText({
+export function OverlayText({
   overlay,
   pixels,
   visualStyle,
