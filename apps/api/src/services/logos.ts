@@ -10,7 +10,8 @@ import type { ServiceUser } from "./actor";
 /*
  * Logo ideas (orchestrator/logo.ts makes them). Kept for the whole agency: a concept for a business
  * that isn't a client yet has no client to hang off. A worker can die with a render in flight, so
- * an idea nothing has moved for a while reads as failed rather than as forever in progress.
+ * an idea nothing has moved for a while reads as failed rather than as forever in progress. Every
+ * time on these rows comes from deps.clock, which that comparison reads.
  */
 
 /** Longer than a render's own polling limit (about 15 minutes), so a slow render isn't cut off. */
@@ -66,6 +67,7 @@ export async function createLogoSet(
       about: body.about,
       style: body.style,
       createdById: user.id,
+      createdAt: deps.clock.now(),
     },
     include: INCLUDE,
   });

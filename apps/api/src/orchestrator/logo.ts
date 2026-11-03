@@ -98,6 +98,8 @@ export async function runLogoMake(
       concept: idea.concept.trim(),
       prompt: logoRenderPrompt(idea),
       provider: deps.visual.name,
+      createdAt: deps.clock.now(),
+      updatedAt: deps.clock.now(),
     })),
     skipDuplicates: true,
   });
@@ -117,7 +119,7 @@ async function queueRenders(deps: Deps, ideas: readonly { id: string }[]): Promi
 async function failIdea(deps: Deps, ideaId: string, error: string): Promise<void> {
   await deps.prisma.logoIdea.updateMany({
     where: { id: ideaId, status: { in: ["QUEUED", "RENDERING"] } },
-    data: { status: "FAILED", error },
+    data: { status: "FAILED", error, updatedAt: deps.clock.now() },
   });
 }
 
@@ -182,6 +184,7 @@ async function step(deps: Deps, job: LogoRenderJob): Promise<void> {
         provider: deps.visual.name,
         providerJobId: submitted.jobId,
         providerModel: submitted.model,
+        updatedAt: deps.clock.now(),
       },
     });
     await again(deps, job);
@@ -242,6 +245,12 @@ async function store(
   const { url } = await deps.storage.put(key, file.bytes, file.mimeType);
   await deps.prisma.logoIdea.updateMany({
     where: { id: idea.id, status: "RENDERING" },
-    data: { status: "READY", storageKey: key, url, mimeType: file.mimeType },
+    data: {
+      status: "READY",
+      storageKey: key,
+      url,
+      mimeType: file.mimeType,
+      updatedAt: deps.clock.now(),
+    },
   });
 }

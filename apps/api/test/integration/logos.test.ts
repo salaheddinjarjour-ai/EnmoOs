@@ -134,6 +134,19 @@ describe("logo ideas", () => {
     expect(await testDb().logoIdea.count({ where: { setId: created.id } })).toBe(3);
   });
 
+  it("times a new set by the server's clock, so a shifted clock doesn't read it as lost", async () => {
+    const before = t.clock.now();
+    t.clock.set(new Date(before.getTime() + 3 * 3_600_000));
+    try {
+      const created = await create();
+      expect((await read(created.id)).making).toBe(true);
+      await make(created.id);
+      expect((await read(created.id)).ideas.every((idea) => idea.state === "making")).toBe(true);
+    } finally {
+      t.clock.set(before);
+    }
+  });
+
   it("reads an idea nothing has moved for half an hour as failed", async () => {
     const created = await create();
     await make(created.id);
