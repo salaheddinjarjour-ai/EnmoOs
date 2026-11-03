@@ -510,7 +510,7 @@ test("an archived client leaves the roster but stays readable; signing out ends 
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/command");
+    await page.goto("/brief");
     await expect(page).toHaveURL(/\/login$/);
   } finally {
     await context.close();
