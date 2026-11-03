@@ -41,6 +41,7 @@ const POST = {
   liveAt: null,
   publishing: [],
   variants: [],
+  placeholderVisuals: false,
   currentApproval: null,
   createdAt: AT,
   updatedAt: AT,
