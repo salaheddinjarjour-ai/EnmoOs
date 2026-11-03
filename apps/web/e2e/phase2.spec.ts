@@ -187,6 +187,9 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
     await expect(page.getByRole("button", { name: "Approve all 12" })).toBeVisible();
     // Production has started: the composer stays open for talking to the Manager.
     await expect(page.getByLabel("Message the Manager")).toBeEnabled();
+    await page.getByLabel("Message the Manager").fill("how is it going?");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText(/of \d+ posts are waiting for approval/)).toBeVisible();
   } finally {
     await context.close();
   }
