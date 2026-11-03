@@ -12,21 +12,31 @@ import {
  *   - the Manager is "thinking" while a job it owes an answer to is running (intake after a team
  *     message, the plan after the brief locks or after a change request);
  *   - the composer's target follows the campaign: brief turns while briefing, change requests
- *     while a plan waits for approval, nothing once the brief is locked and production runs.
+ *     while a plan waits for approval, a chat with the Manager once production runs.
  */
 
 type ThreadCampaign = Pick<CampaignDto, "status" | "latestGraph">;
 
 /** Statuses in which the Manager is still answering chat turns. */
 const CONVERSING = new Set<CampaignDto["status"]>(["BRIEFING", "PLANNING"]);
+/** Statuses in which a message is the team talking to the Manager about work under way. */
+const IN_PRODUCTION = new Set<CampaignDto["status"]>(["PRODUCING", "ACTIVE", "COMPLETED"]);
+/** A production reply this late is not coming, so the composer doesn't wait on it for good. */
+const PRODUCTION_REPLY_WINDOW_MS = 3 * 60_000;
 
 export function managerThinking(
   campaign: ThreadCampaign,
   messages: readonly ChatMessageDto[],
+  now: number = Date.now(),
 ): boolean {
-  if (!CONVERSING.has(campaign.status)) return false;
   const last = messages.at(-1);
   if (!last) return false;
+  if (IN_PRODUCTION.has(campaign.status)) {
+    return (
+      last.role === "USER" && now - new Date(last.createdAt).getTime() < PRODUCTION_REPLY_WINDOW_MS
+    );
+  }
+  if (!CONVERSING.has(campaign.status)) return false;
   // A team turn waits for intake or a re-plan; a locked brief waits for its first plan.
   return last.role === "USER" || last.kind === "BRIEF";
 }
@@ -39,11 +49,12 @@ export type ComposerMode =
 export function composerMode(
   campaign: ThreadCampaign,
   messages: readonly ChatMessageDto[],
+  now: number = Date.now(),
 ): ComposerMode {
   if (campaign.status === "ARCHIVED") {
     return { kind: "closed", reason: "This campaign is archived." };
   }
-  if (managerThinking(campaign, messages)) {
+  if (managerThinking(campaign, messages, now)) {
     return { kind: "closed", reason: "The Manager is thinking…" };
   }
   if (campaign.status === "BRIEFING") {
@@ -61,10 +72,7 @@ export function composerMode(
     // The last planning attempt failed: the Manager asked what to adjust.
     return { kind: "message", placeholder: "Tell the Manager what to adjust…" };
   }
-  return {
-    kind: "closed",
-    reason: "The brief is locked. Steer individual posts with Request changes.",
-  };
+  return { kind: "message", placeholder: "Ask the Manager, or tell it what to change…" };
 }
 
 /** The newest CLARIFY message, and whether the team has answered it yet. */

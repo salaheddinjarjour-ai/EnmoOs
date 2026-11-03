@@ -1,4 +1,4 @@
-import { Id, IsoDate, VerbatimText } from "@enmo/shared";
+import { FeedbackTarget, Id, IsoDate, VerbatimText } from "@enmo/shared";
 import { Queue, UnrecoverableError, type DefaultJobOptions, type JobsOptions } from "bullmq";
 import type { Redis } from "ioredis";
 import { z } from "zod";
@@ -39,6 +39,8 @@ export function queueConcurrency(config: Config, queue: QueueName): number {
 export const JOB = {
   /** Read the thread, then ask the one clarifying question or lock the brief. */
   managerIntake: "manager.intake",
+  managerSteer: "manager.steer",
+  managerSteerApply: "manager.steerApply",
   /** Propose TaskGraph `version` for the campaign's brief (a re-plan carries the change request). */
   managerPlan: "manager.plan",
   /** Run one AgentTask of an approved graph. */
@@ -114,6 +116,8 @@ export type TickJobName = (typeof TICK_JOB_NAMES)[number];
 /** The queue each job runs on. */
 export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "manager.intake": "agents",
+  "manager.steer": "agents",
+  "manager.steerApply": "agents",
   "manager.plan": "agents",
   "task.run": "agents",
   "render.submit": "media",
@@ -153,6 +157,26 @@ export const ManagerIntakeJob = z.object({
   messageId: Id,
 });
 export type ManagerIntakeJob = z.infer<typeof ManagerIntakeJob>;
+
+export const ManagerSteerJob = z.object({
+  campaignId: Id,
+  /** The USER ChatMessage written during production. */
+  messageId: Id,
+  userId: Id,
+});
+export type ManagerSteerJob = z.infer<typeof ManagerSteerJob>;
+
+export const ManagerSteerApplyJob = z.object({
+  campaignId: Id,
+  postId: Id,
+  messageId: Id,
+  userId: Id,
+  feedback: VerbatimText,
+  target: FeedbackTarget,
+  /** How many times the post has been looked at. */
+  tries: z.int().nonnegative(),
+});
+export type ManagerSteerApplyJob = z.infer<typeof ManagerSteerApplyJob>;
 
 export const ManagerPlanJob = z.object({
   campaignId: Id,
@@ -337,6 +361,8 @@ export type TickJob = z.infer<typeof TickJob>;
 
 export const JOB_PAYLOADS = {
   "manager.intake": ManagerIntakeJob,
+  "manager.steer": ManagerSteerJob,
+  "manager.steerApply": ManagerSteerApplyJob,
   "manager.plan": ManagerPlanJob,
   "task.run": TaskRunJob,
   "render.submit": RenderSubmitJob,
@@ -391,6 +417,9 @@ export function parseJobData<N extends JobName>(name: N, data: unknown): JobData
 export const jobIds = {
   managerIntake: ({ campaignId, messageId }: ManagerIntakeJob) =>
     `intake-${campaignId}-${messageId}`,
+  managerSteer: ({ campaignId, messageId }: ManagerSteerJob) => `steer-${campaignId}-${messageId}`,
+  managerSteerApply: ({ postId, messageId, tries }: ManagerSteerApplyJob) =>
+    `steer-apply-${postId}-${messageId}-${tries}`,
   managerPlan: ({ campaignId, version }: Pick<ManagerPlanJob, "campaignId" | "version">) =>
     `plan-${campaignId}-v${version}`,
   taskRun: ({ taskId, revision, requeue }: TaskRunJob) =>
@@ -645,6 +674,21 @@ export function createJobQueues({
 
 export function enqueueManagerIntake(queues: JobQueues, data: ManagerIntakeJob): Promise<string> {
   return queues.add(JOB.managerIntake, data, { jobId: jobIds.managerIntake(data) });
+}
+
+export function enqueueManagerSteer(queues: JobQueues, data: ManagerSteerJob): Promise<string> {
+  return queues.add(JOB.managerSteer, data, { jobId: jobIds.managerSteer(data) });
+}
+
+export function enqueueManagerSteerApply(
+  queues: JobQueues,
+  data: ManagerSteerApplyJob,
+  delayMs: number,
+): Promise<string> {
+  return queues.add(JOB.managerSteerApply, data, {
+    jobId: jobIds.managerSteerApply(data),
+    delayMs,
+  });
 }
 
 export function enqueueManagerPlan(queues: JobQueues, data: ManagerPlanJob): Promise<string> {

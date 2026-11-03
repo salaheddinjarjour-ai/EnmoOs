@@ -78,6 +78,11 @@ export {
 } from "./media-buyer";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";
 export {
+  MANAGER_STEER_PROMPT_VERSION,
+  MANAGER_STEER_SYSTEM_PROMPT,
+  renderSteerUserMessage,
+} from "./manager-steer";
+export {
   MANAGER_TEACH_PROMPT_VERSION,
   MANAGER_TEACH_SYSTEM_PROMPT,
   renderTeachUserMessage,

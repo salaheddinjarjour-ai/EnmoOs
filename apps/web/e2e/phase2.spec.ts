@@ -185,8 +185,8 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
       await expect(card.getByRole("button", { name: "Approve" })).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Approve all 12" })).toBeVisible();
-    // The brief is locked now: the composer is closed.
-    await expect(page.getByLabel("Message the Manager")).toBeDisabled();
+    // Production has started: the composer stays open for talking to the Manager.
+    await expect(page.getByLabel("Message the Manager")).toBeEnabled();
   } finally {
     await context.close();
   }
