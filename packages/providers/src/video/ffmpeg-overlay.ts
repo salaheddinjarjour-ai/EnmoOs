@@ -4,6 +4,7 @@ import {
   FORMAT_PIXELS,
   type BrandFont,
   type FrameOverlay,
+  type FrameOverlayAlign,
   type FrameOverlayScrim,
   type FrameOverlayStyle,
   type PixelSize,
@@ -12,11 +13,11 @@ import {
 import { brandFontDescription, brandFontFile } from "../imaging/fonts";
 
 /*
- * Where a scene's overlay goes in an assembled 9:16 video (DESIGN §F "Adapter formats"). ffmpeg's
- * drawtext neither wraps nor aligns lines, so the words are broken into lines here, sized to the
- * largest step of their style that fits the safe zone, and each line is drawn on its own. Widths
- * come from the brand TTFs as sharp (Pango) sets them; drawtext centres each line itself from its
- * own measurement, so the two renderers only have to agree on where a line breaks.
+ * Where a scene's overlay goes in an assembled 9:16 video (DESIGN §F "Adapter formats"), and the
+ * image that carries it. The words are broken into lines here, sized to the largest step of their
+ * style that fits the safe zone, and set by sharp (Pango) as the Adapter's frames are. ffmpeg only
+ * lays the finished image over the video: its drawtext left holes in Arabic even on a build with
+ * text shaping, and whether a build has shaping at all differs from one binary to the next.
  */
 
 /** Every assembled video is the 9:16 master size. */
@@ -121,6 +122,8 @@ export interface OverlayLayout {
   safe: Rect;
   /** The band under the text, full width; null when the overlay has no scrim. */
   scrim: { top: number; height: number; opacity: number } | null;
+  /** The full-width strip of the video the overlay's image covers. */
+  band: { top: number; height: number };
 }
 
 /** Collapses whitespace; "" when nothing is left. */
@@ -259,6 +262,7 @@ export async function layoutVideoOverlay(
   const opacity = VIDEO_SCRIM_OPACITY[overlay.scrim];
   const padding = Math.round(fontSize * 0.6);
   const scrimTop = Math.max(0, blockTop - padding);
+  const scrimHeight = Math.min(size.height, blockTop + blockHeight + padding) - scrimTop;
   return {
     font,
     fontSize,
@@ -268,9 +272,82 @@ export async function layoutVideoOverlay(
       opacity > 0
         ? {
             top: scrimTop,
-            height: Math.min(size.height, blockTop + blockHeight + padding) - scrimTop,
+            height: scrimHeight,
             opacity,
           }
         : null,
+    band: { top: scrimTop, height: scrimHeight },
   };
+}
+
+/** A line set in `colour`, as a transparent PNG as wide as its words. */
+async function lineImage(text: string, font: BrandFont, size: number, colour: string) {
+  const { data, info } = await sharp({
+    text: {
+      text: `<span foreground="${colour}">${escapeMarkup(text)}</span>`,
+      font: brandFontDescription(font, size),
+      fontfile: brandFontFile(font),
+      rgba: true,
+      dpi: 72,
+    },
+  })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
+}
+
+/** A #RRGGBB colour as sharp reads it. */
+function rgb(hex: string): { r: number; g: number; b: number } {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 };
+}
+
+/** How far from the left of the video a line starts: aligned in the safe area by its own width. */
+function lineLeft(safe: Rect, width: number, align: FrameOverlayAlign): number {
+  switch (align) {
+    case "left":
+      return safe.left;
+    case "right":
+      return safe.left + safe.width - width;
+    case "center":
+      return safe.left + Math.round((safe.width - width) / 2);
+  }
+}
+
+/**
+ * The overlay as a transparent PNG of its band: the scrim, or without one a hard shadow that keeps
+ * the words off the footage, and each line set by Pango, which shapes and orders Arabic.
+ */
+export async function renderOverlayImage(
+  layout: OverlayLayout,
+  align: FrameOverlayAlign,
+  colours: { text: string; scrim: string },
+  size: PixelSize = VIDEO_SIZE,
+): Promise<Buffer> {
+  const { band } = layout;
+  const layers: { input: Buffer; left: number; top: number }[] = [];
+  for (const line of layout.lines) {
+    const words = await lineImage(line.text, layout.font, layout.fontSize, colours.text);
+    const left = Math.max(0, lineLeft(layout.safe, words.width, align));
+    // Pango's line box is taller than the size, and taller still for Arabic: centred on the line.
+    const top = Math.max(0, line.y - band.top + Math.round((layout.fontSize - words.height) / 2));
+    if (!layout.scrim) {
+      const shadow = await lineImage(line.text, layout.font, layout.fontSize, "#00000099");
+      layers.push({ input: shadow.data, left: left + 2, top: top + 2 });
+    }
+    layers.push({ input: words.data, left, top });
+  }
+  return sharp({
+    create: {
+      width: size.width,
+      height: band.height,
+      channels: 4,
+      background: layout.scrim
+        ? { ...rgb(colours.scrim), alpha: layout.scrim.opacity }
+        : { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(layers)
+    .png()
+    .toBuffer();
 }

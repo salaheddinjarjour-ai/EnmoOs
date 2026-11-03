@@ -1,4 +1,4 @@
-import { FfmpegAssembler, VideoAssemblyError } from "@enmo/providers";
+import { FfmpegAssembler } from "@enmo/providers";
 import {
   CapabilitiesResponse,
   CopywriterOutput,
@@ -7,7 +7,7 @@ import {
   type Platform,
 } from "@enmo/shared";
 import sharp from "sharp";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeClock } from "../../src/lib/clock";
 import { currentContentHash } from "../../src/orchestrator/approval-round";
 import { assembleVariantVideo, variantVideoKey } from "../../src/orchestrator/variant-video";
@@ -145,7 +145,7 @@ describe("video variants with FFMPEG_PATH", () => {
     expect(overlays.length).toBeGreaterThan(0);
     for (const run of runs.filter(isAssembly)) {
       const inputs = run.args.flatMap((arg, i) => (run.args[i - 1] === "-i" ? [arg] : []));
-      expect(inputs).toEqual([
+      expect(inputs.filter((name) => !name.startsWith("overlay-"))).toEqual([
         ...variant!.frames.map((_, i) => `clip-${String(i).padStart(2, "0")}.png`),
         "anullsrc=channel_layout=stereo:sample_rate=48000",
       ]);
@@ -156,20 +156,16 @@ describe("video variants with FFMPEG_PATH", () => {
           true,
         );
       }
-      const lengths = run.args.flatMap((arg, i) =>
-        arg === "-t" && run.args[i + 2] === "-i" && run.args[i + 3]?.startsWith("clip-")
-          ? [Number(run.args[i + 1])]
-          : [],
-      );
-      expect(lengths).toEqual(scenes.map((scene) => Math.round(scene.durationSec * 1000) / 1000));
-      const words = [...run.files]
-        .filter(([name]) => name.startsWith("text-"))
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([, bytes]) => bytes.toString("utf8"));
-      expect(words.join(" ")).toBe(overlays.join(" ").replace(/\s+/g, " "));
-      expect(run.files.has("INTER.ttf")).toBe(true);
       const graph = run.args[run.args.indexOf("-filter_complex") + 1]!;
-      expect(graph.match(/drawtext=fontfile=INTER\.ttf/g)).toHaveLength(words.length);
+      // The mock's takes are stills, each pushed for exactly its scene's frames.
+      const frames = [...graph.matchAll(/zoompan=[^,]*:d=(\d+):/g)].map((match) =>
+        Number(match[1]),
+      );
+      expect(frames).toEqual(scenes.map((scene) => Math.round(scene.durationSec * 30)));
+      // One image per overlay, laid over the video.
+      const images = [...run.files.keys()].filter((name) => name.startsWith("overlay-"));
+      expect(images).toHaveLength(overlays.length);
+      expect(graph.match(/overlay=x=0:y=\d+:enable=/g)).toHaveLength(overlays.length);
       expect(graph).toContain(`concat=n=${scenes.length}:v=1:a=0`);
       expect(run.args).toEqual(expect.arrayContaining(["libx264", "high", "+faststart", "aac"]));
     }
@@ -246,60 +242,41 @@ describe("video variants with FFMPEG_PATH", () => {
     const runs = (await ffmpeg.runs()).filter(isAssembly);
     expect(runs).toHaveLength(assembled + 1);
     const last = runs.at(-1)!;
-    const lengths = last.args.flatMap((arg, i) =>
-      arg === "-t" && last.args[i + 2] === "-i" && last.args[i + 3]?.startsWith("clip-")
-        ? [Number(last.args[i + 1])]
-        : [],
-    );
-    expect(lengths).toEqual(seconds.map((value) => Math.round(value * 1000) / 1000));
+    const graph = last.args[last.args.indexOf("-filter_complex") + 1]!;
+    const frames = [...graph.matchAll(/zoompan=[^,]*:d=(\d+):/g)].map((match) => Number(match[1]));
+    expect(frames).toEqual(seconds.map((value) => Math.round(value * 30)));
     const round = await testDb().approvalRequest.findFirstOrThrow({
       where: { postId: post.id, status: "PENDING" },
     });
     expect(round.contentHash).toBe(await currentContentHash(testDb(), post.id));
   }, 120_000);
 
-  it("hands the adapt task to people when ffmpeg fails, and a retry assembles the re-cut frames", async () => {
+  it("keeps the first clip and carries on when ffmpeg can't do the job, labelled and alerted", async () => {
     const h = await start();
+    const alerts: unknown[] = [];
+    const publish = h.deps.realtime.publish.bind(h.deps.realtime);
+    vi.spyOn(h.deps.realtime, "publish").mockImplementation(async (...args) => {
+      alerts.push(args);
+      return publish(...args);
+    });
     await ffmpeg.failWith("clip-00.png: Invalid data found when processing input\n");
-    const { seeded, post } = await runReel(h, ["INSTAGRAM"]);
-    const escalated = await h.waitFor(async () => {
-      const task = await adaptTask(post.id);
-      return task.status === "ESCALATED" ? task : null;
-    }, 45_000);
-    expect(escalated.error).toBe(
-      "Adapter (adapt, p1) couldn't assemble the Instagram video of p1 (ffmpeg exited with 1 while assembling the video: clip-00.png: Invalid data found when processing input).",
-    );
-    // Not worth retrying: one run, and nothing stored.
-    expect(await ffmpeg.runs()).toHaveLength(1);
-    const [variant] = await testDb().postVariant.findMany({ where: { postId: post.id } });
-    // The variant says which frames its video gave up on, so the sweeper leaves them alone.
-    expect(PostVariantOverlay.parse(variant!.overlay)).toMatchObject({
-      video: null,
-      videoFailure: {
-        version: 1,
-        reason: expect.stringContaining("ffmpeg exited with 1") as string,
-      },
-    });
-    expect(await h.deps.storage.exists(variantVideoKey(post.clientId, variant!.id, 1))).toBe(false);
-
-    await ffmpeg.failWith(null);
-    await apiFor(h, seeded.cookie)("POST", `/v1/agent-tasks/${escalated.id}/resolve`, {
-      action: "retry",
-    });
+    const { post } = await runReel(h, ["INSTAGRAM"]);
     await waitForStatus(h, post.id, "PENDING_APPROVAL");
     expect((await adaptTask(post.id)).status).toBe("SUCCEEDED");
-    const settled = await testDb().postVariant.findUniqueOrThrow({ where: { id: variant!.id } });
-    expect(PostVariantOverlay.parse(settled.overlay)).toMatchObject({
-      video: {
-        assembler: "ffmpeg",
-        storageKey: variantVideoKey(post.clientId, variant!.id, 2),
-        overlaysBurned: true,
-      },
+    // Not worth retrying: one run.
+    expect(await ffmpeg.runs()).toHaveLength(1);
+    const [variant] = await testDb().postVariant.findMany({ where: { postId: post.id } });
+    // What the web labels as a first clip, with nothing left for the sweeper to chase.
+    expect(PostVariantOverlay.parse(variant!.overlay)).toMatchObject({
+      video: { assembler: "noop", overlaysBurned: false, clipDurationsSec: null },
       videoFailure: null,
     });
+    expect(await h.deps.storage.exists(variantVideoKey(post.clientId, variant!.id, 1))).toBe(false);
+    expect(JSON.stringify(alerts)).toContain("left as its first clip");
+    await ffmpeg.failWith(null);
   }, 120_000);
 
-  it("gives up on the last attempt of an assembly that keeps dying", async () => {
+  it("retries an assembly that dies, then keeps the first clip on the last attempt", async () => {
     const h = await start();
     await ffmpeg.killEveryRun(true);
     const { post } = await runReel(h, ["INSTAGRAM"]);
@@ -308,21 +285,11 @@ describe("video variants with FFMPEG_PATH", () => {
     expect((await adaptTask(post.id)).status).toBe("WAITING");
 
     const [variant] = await testDb().postVariant.findMany({ where: { postId: post.id } });
-    const error = await assembleVariantVideo(
-      h.deps,
-      { variantId: variant!.id, version: 1 },
-      { isLast: true },
-    ).then(
-      () => null,
-      (reason: unknown) => reason,
-    );
-    expect(error).toBeInstanceOf(VideoAssemblyError);
-    expect((error as VideoAssemblyError).retryable).toBe(true);
-    const task = await adaptTask(post.id);
-    expect(task.status).toBe("ESCALATED");
-    expect(task.error).toBe(
-      "Adapter (adapt, p1) couldn't assemble the Instagram video of p1 (gave up after every retry: ffmpeg was killed by SIGKILL while assembling the video).",
-    );
+    await assembleVariantVideo(h.deps, { variantId: variant!.id, version: 1 }, { isLast: true });
+    expect((await adaptTask(post.id)).status).toBe("SUCCEEDED");
+    await waitForStatus(h, post.id, "PENDING_APPROVAL");
+    const settled = await testDb().postVariant.findUniqueOrThrow({ where: { id: variant!.id } });
+    expect(PostVariantOverlay.parse(settled.overlay).video?.assembler).toBe("noop");
     await ffmpeg.killEveryRun(false);
   }, 120_000);
 });

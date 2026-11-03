@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { useBundledFfmpeg } from "./ffmpeg.mjs";
 
 process.setSourceMapsEnabled(true);
 
@@ -36,5 +37,7 @@ if (migrate.status !== 0) {
   );
   process.exit(1);
 }
+
+useBundledFfmpeg(import.meta.dirname);
 
 await import("./dist/server.js");

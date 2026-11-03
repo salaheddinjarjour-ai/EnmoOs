@@ -1,0 +1,76 @@
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/*
+ * deploy/hostinger/api-ffmpeg.mjs, against a stand-in binary: the bundled ffmpeg is used only when
+ * it runs and has what the assembly needs, and nothing about it can stop the API from starting.
+ */
+
+type UseBundledFfmpeg = (
+  appDir: string,
+  env: Record<string, string | undefined>,
+  log: { warn(message: string): void },
+) => string | null;
+
+const moduleUrl = pathToFileURL(
+  path.resolve(import.meta.dirname, "../../../deploy/hostinger/api-ffmpeg.mjs"),
+).href;
+const { useBundledFfmpeg } = (await import(moduleUrl)) as { useBundledFfmpeg: UseBundledFfmpeg };
+
+const CAPABLE =
+  "echo ' T.. zoompan V->V'; echo ' T.. overlay VV->V'; echo ' V.. libx264 x'; echo ' A.. aac x'";
+
+describe("useBundledFfmpeg", () => {
+  let appDir: string;
+  const log = { warn: vi.fn() };
+
+  async function installBinary(body: string) {
+    const dir = path.join(appDir, "node_modules/@ffmpeg-installer/linux-x64");
+    await mkdir(dir, { recursive: true });
+    const binary = path.join(dir, "ffmpeg");
+    // Installed without the execute bit, as a host's npm install may leave it.
+    await writeFile(binary, `#!/bin/sh\n${body}\n`);
+    await chmod(binary, 0o644);
+    return binary;
+  }
+
+  beforeEach(async () => {
+    appDir = await mkdtemp(path.join(tmpdir(), "enmo-api-ffmpeg-"));
+    log.warn.mockClear();
+  });
+  afterEach(() => rm(appDir, { recursive: true, force: true }));
+
+  it("sets FFMPEG_PATH to a bundled binary that runs and has what the assembly needs", async () => {
+    const binary = await installBinary(CAPABLE);
+    const env: Record<string, string | undefined> = {};
+    expect(useBundledFfmpeg(appDir, env, log)).toBe(binary);
+    expect(env.FFMPEG_PATH).toBe(binary);
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  it("leaves the noop engine, with a warning, when it is missing, broken or lacks a filter", async () => {
+    const env: Record<string, string | undefined> = {};
+    expect(useBundledFfmpeg(appDir, env, log)).toBeNull();
+    await installBinary("exit 3");
+    expect(useBundledFfmpeg(appDir, env, log)).toBeNull();
+    await installBinary("echo ' T.. overlay VV->V'; echo ' V.. libx264 x'; echo ' A.. aac x'");
+    expect(useBundledFfmpeg(appDir, env, log)).toBeNull();
+    expect(env.FFMPEG_PATH).toBeUndefined();
+    expect(log.warn).toHaveBeenCalledTimes(3);
+    expect(log.warn.mock.lastCall?.[0]).toContain("zoompan");
+  });
+
+  it("leaves a path or engine set by hand alone: VIDEO_ASSEMBLER=noop turns it off", async () => {
+    await installBinary(CAPABLE);
+    const chosen = { FFMPEG_PATH: "/opt/ffmpeg" };
+    expect(useBundledFfmpeg(appDir, chosen, log)).toBeNull();
+    expect(chosen.FFMPEG_PATH).toBe("/opt/ffmpeg");
+    const off: Record<string, string | undefined> = { VIDEO_ASSEMBLER: "noop" };
+    expect(useBundledFfmpeg(appDir, off, log)).toBeNull();
+    expect(off.FFMPEG_PATH).toBeUndefined();
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+});
