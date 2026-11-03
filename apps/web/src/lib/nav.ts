@@ -95,6 +95,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "h",
   },
   {
+    href: "/logo",
+    label: "Logo ideas",
+    icon: "brainstorm",
+    section: "library",
+    shortcut: "o",
+  },
+  {
     href: "/results",
     label: "Results",
     icon: "results",

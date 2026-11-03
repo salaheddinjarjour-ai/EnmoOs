@@ -1,5 +1,6 @@
 "use client";
 
+import { LOGO_REQUEST } from "@enmo/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cx } from "@/components/ui/cx";
@@ -37,6 +38,11 @@ export function NewBriefForm({
   const [voiceNote, setVoiceNote] = useState<{ key: string; text: string } | null>(null);
 
   async function submit(message: string): Promise<boolean> {
+    // A logo isn't a post: it has its own short page, wherever the person asks for it.
+    if (LOGO_REQUEST.test(message)) {
+      router.push(`/logo?text=${encodeURIComponent(message)}`);
+      return true;
+    }
     try {
       const campaign = await create.mutateAsync({
         message,

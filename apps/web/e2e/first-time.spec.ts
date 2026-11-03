@@ -41,6 +41,13 @@ test("a first-time user lands on one question and can start with one click", asy
       "Make one Instagram post about ",
     );
     await expect(page.getByRole("link", { name: "A logo idea" })).toHaveAttribute("href", "/logo");
+
+    // Asked in words, a logo lands in the same place as the button.
+    const box = page.getByLabel("What do you want to make?");
+    await box.fill("I need a logo for my bakery");
+    await page.getByRole("button", { name: "Make it" }).click();
+    await expect(page).toHaveURL(/\/logo\?text=/);
+    await expect(page.getByRole("heading", { name: "Logo ideas" })).toBeVisible();
   } finally {
     await context.close();
   }

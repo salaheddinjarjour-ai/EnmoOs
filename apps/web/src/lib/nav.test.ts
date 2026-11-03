@@ -21,6 +21,7 @@ describe("navSections", () => {
       "Calendar",
       "Clients",
       "Overview",
+      "Logo ideas",
       "Results",
       "Brainstorm",
       "The Team",
