@@ -61,7 +61,7 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
   await plan.getByRole("button", { name: "Approve plan" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
-  await expect(page.getByText(/passed QA and (is|are) waiting for approval/)).toBeVisible({
+  await expect(page.getByText(/(is|are) ready for you/)).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
   });
 
