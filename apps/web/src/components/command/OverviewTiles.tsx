@@ -8,7 +8,7 @@ import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
 import { resetLabel, type Upcoming } from "./command-model";
 
 /*
- * The five numbers at the top of Command Center (UI revision R4), each linking to where it is
+ * The five numbers at the top of Overview (UI revision R4), each linking to where it is
  * handled: active clients, approvals waiting on you, posts scheduled in the next seven days, takes
  * rendering now, and today's token budget. Each comes from the same read as its screen, so they
  * agree, and realtime events keep them current.

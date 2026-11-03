@@ -3,7 +3,7 @@
 import type { Capability } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui/cx";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { useCurrentClientId } from "@/lib/current-client";
@@ -13,15 +13,14 @@ import {
   NAV_CHORD_LEADER,
   navHref,
   visibleNavItems,
+  type NavItem,
 } from "@/lib/nav";
 
 /*
- * Primary navigation (style refresh): pill tabs in the top bar from 768px up. From 1600px they show
- * icon and label; between 768 and 1599px only the icon (the label stays as the accessible name and
- * appears as a tooltip), except the current screen, which keeps its label. (At 1280 the nine labelled
- * pills ran under the bell and the account menu, and at 1440 the ten did.) Below 768px the drawer
- * (ui/Sidebar) takes over. Admin lives in the account menu, not here. "G then a
- * letter" shortcuts (useNavShortcuts, mounted by the top bar) still open every screen.
+ * Primary navigation: five places with their names always written out from 1024px up, and the rest
+ * under More. Between 768 and 1023px only the current screen keeps its name, and below 768px the
+ * drawer (ui/Sidebar) takes over. Admin lives in the account menu, not here. "G then a letter"
+ * shortcuts (useNavShortcuts, mounted by the top bar) still open every screen.
  *
  * The screens that work on one client open on the client the person is on (lib/current-client):
  * from Audit Co's calendar, Approvals opens on Audit Co. Reading the address needs a Suspense
@@ -55,7 +54,9 @@ function Pills({
   clientId: string | null;
 }) {
   const pathname = usePathname();
-  const items = visibleNavItems(capabilities).filter((item) => item.placement !== "menu");
+  const visible = visibleNavItems(capabilities).filter((item) => item.placement !== "menu");
+  const items = visible.filter((item) => item.section !== "library");
+  const more = visible.filter((item) => item.section === "library");
   return (
     <nav aria-label="Primary" className="hidden min-w-0 items-center gap-0.5 md:flex">
       {items.map((item) => {
@@ -76,7 +77,7 @@ function Pills({
             )}
           >
             <NavIcon name={item.icon} className="size-4" />
-            <span className={active ? undefined : "max-[1599px]:sr-only"}>{item.label}</span>
+            <span className={active ? undefined : "max-lg:sr-only"}>{item.label}</span>
             {badge ? (
               <>
                 <span
@@ -91,9 +92,9 @@ function Pills({
             ) : null}
             <span
               aria-hidden
-              className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-paper opacity-0 shadow-[0_12px_32px_-12px_rgb(7_10_8/0.5)] transition-opacity duration-200 group-hover/pill:opacity-100 group-hover/pill:delay-500 group-focus-visible/pill:opacity-100"
+              className="lg:hidden pointer-events-none absolute top-full left-1/2 z-50 mt-2 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-paper opacity-0 shadow-[0_12px_32px_-12px_rgb(7_10_8/0.5)] transition-opacity duration-200 group-hover/pill:opacity-100 group-hover/pill:delay-500 group-focus-visible/pill:opacity-100"
             >
-              {active ? null : <span className="min-[1600px]:hidden">{item.label}</span>}
+              {active ? null : <span>{item.label}</span>}
               <span className="flex items-center gap-0.5">
                 {[NAV_CHORD_LEADER, item.shortcut].map((key, index) => (
                   <kbd
@@ -108,6 +109,81 @@ function Pills({
           </Link>
         );
       })}
+      {more.length > 0 ? <MoreMenu items={more} clientId={clientId} pathname={pathname} /> : null}
     </nav>
+  );
+}
+
+/** The screens most people never need, one click away and out of the way. */
+function MoreMenu({
+  items,
+  clientId,
+  pathname,
+}: {
+  items: readonly NavItem[];
+  clientId: string | null;
+  pathname: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const active = items.find((item) => isNavItemActive(item, pathname));
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className={cx(
+          "inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[13px] font-medium transition-colors duration-200",
+          active
+            ? "border-line-strong bg-raised text-paper"
+            : "border-transparent text-steel hover:bg-raised hover:text-paper",
+        )}
+      >
+        {active?.label ?? "More"}
+        <span aria-hidden className="text-[10px]">
+          ▾
+        </span>
+      </button>
+      {open ? (
+        <ul className="absolute top-full left-0 z-50 mt-2 flex w-48 flex-col gap-0.5 rounded-xl border border-line bg-panel p-1 shadow-lg">
+          {items.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={navHref(item, clientId)}
+                data-nav-href={item.href}
+                aria-current={isNavItemActive(item, pathname) ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-paper hover:bg-raised"
+              >
+                <NavIcon name={item.icon} className="size-4" />
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

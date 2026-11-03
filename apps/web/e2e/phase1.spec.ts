@@ -68,9 +68,10 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
 
   await page.getByLabel("Password", { exact: true }).fill(E2E_ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/command$/);
+  await expect(page).toHaveURL(/\/brief$/);
 
   // The Command Center shell: with no client yet, its one green action is adding one.
+  await page.goto("/command");
   await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a client" })).toHaveAttribute(
     "href",
@@ -89,6 +90,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Developer"]);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await expect(page).toHaveURL(/\/clients$/);
   await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
 
@@ -110,7 +112,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   await expect(card).toContainText("/qahwa-co");
 
   // The client now has its own tab in the Command Center.
-  await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+  await page.goto("/command");
   await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
   const clientPanel = page.getByRole("tabpanel", { name: CLIENT });
   await expect(
@@ -280,7 +282,8 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await editor.getByLabel("Confirm password").fill(EDITOR.password);
     await editor.getByRole("button", { name: "Join ENMO OS" }).click();
 
-    await expect(editor).toHaveURL(/\/command$/);
+    await expect(editor).toHaveURL(/\/brief$/);
+    await editor.goto("/command");
     await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
     const nav = primaryNav(editor);
     await expect(nav.getByRole("link", { name: "Clients" })).toBeVisible();
@@ -451,8 +454,8 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
   await page.getByLabel("Email").fill(EDITOR.email);
   await page.getByLabel("Password", { exact: true }).fill(EDITOR.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/command$/);
-  await expect(page.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
+  await expect(page).toHaveURL(/\/brief$/);
+  await expect(page.getByRole("heading", { name: "Nothing here yet." })).toBeVisible();
 
   // Already signed in, /login forwards straight to `next`: hostile values land on the dashboard.
   for (const next of [
@@ -461,7 +464,7 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
     "https%3A%2F%2Fevil.example",
   ]) {
     await page.goto(`/login?next=${next}`);
-    await expect(page).toHaveURL(/\/command$/);
+    await expect(page).toHaveURL(/\/brief$/);
   }
   // …while a same-origin deep link is still honoured.
   await page.goto("/login?next=%2Fclients");
@@ -497,7 +500,7 @@ test("an archived client leaves the roster but stays readable; signing out ends 
       await expectReadOnly(await openClientTab(page, tab), "Archived · read-only");
     }
 
-    await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+    await page.goto("/command");
     await expect(page.getByText("No active clients (1 archived).")).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Clients" }).getByRole("tab")).toHaveText([
       "All clients",

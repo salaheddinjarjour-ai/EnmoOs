@@ -69,7 +69,7 @@ export function Topbar({
         </button>
       ) : null}
       <Link
-        href="/command"
+        href="/brief"
         aria-label="ENMO OS home"
         className="mr-1 flex shrink-0 items-center text-paper xl:mr-3"
       >

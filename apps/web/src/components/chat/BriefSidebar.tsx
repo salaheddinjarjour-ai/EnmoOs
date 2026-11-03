@@ -63,7 +63,7 @@ export function BriefSidebar({ onNewClient }: { onNewClient: () => void }) {
               : "text-steel hover:bg-paper/[0.04] hover:text-paper",
           )}
         >
-          All briefs
+          All work
           {campaigns.data ? (
             <span className="text-xs tabular-nums text-steel">{campaigns.data.length}</span>
           ) : null}

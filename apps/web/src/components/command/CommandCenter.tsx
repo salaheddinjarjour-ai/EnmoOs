@@ -25,7 +25,7 @@ import { OverviewTiles } from "./OverviewTiles";
 import { SystemNotice } from "./SystemNotice";
 
 /*
- * Command Center (MASTER_PLAN §03, UI revision R4–R7): the overview tiles, each client's status
+ * Overview (MASTER_PLAN §03, UI revision R4–R7): the overview tiles, each client's status
  * beside the System card, then one tab for all clients and one per active client with alerts,
  * growth, learnings and the pipeline (folded to its stage counts until opened). Picking a client
  * in the status list opens its tab.
@@ -80,7 +80,7 @@ export function CommandCenter() {
 
   return (
     <>
-      <PageHeader hidden title="Command Center" actions={<LiveStatus />} />
+      <PageHeader hidden title="Overview" actions={<LiveStatus />} />
       <OverviewTiles
         // A read that failed shows a dash (null), not a skeleton that never resolves.
         clients={clients.isError ? null : clients.data?.length}

@@ -45,6 +45,7 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
 
   // A client of its own, so the filter and the run are this spec's.
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
@@ -54,10 +55,10 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // Brief, answer the one question, approve the plan.
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
+  await primaryNav(page).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/brief/);
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
-  const composer = page.getByLabel("Brief the Manager");
+  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
+  const composer = page.getByLabel("What do you want to make?");
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

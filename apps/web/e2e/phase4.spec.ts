@@ -215,6 +215,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await signIn(page, E2E_ADMIN);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
@@ -227,12 +228,12 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   expect(client?.timezone).toBe(TIMEZONE);
   shared.clientId = client!.id;
 
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
+  await primaryNav(page).getByRole("link", { name: "Home" }).click();
   // The client list's own search field ("Search clients") answers to "Client" until it's gone.
   await expect(page).toHaveURL(/\/brief$/);
-  const composer = page.getByLabel("Brief the Manager");
+  const composer = page.getByLabel("What do you want to make?");
   await expect(composer).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
+  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

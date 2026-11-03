@@ -41,7 +41,7 @@ import {
 /*
  * Results (Phase 2, unit E): how one client's posts did, in the client's own days. The numbers are
  * each post's latest capture against the account's usual engagement rate ("usual" is the baseline
- * the Analyst keeps), so 1.0× is an ordinary post. The monitor's alerts (Command Center, bell)
+ * the Analyst keeps), so 1.0× is an ordinary post. The monitor's alerts (Overview, bell)
  * link here with ?client=. Below the numbers: the reports that go to the client.
  */
 

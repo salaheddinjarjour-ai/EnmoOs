@@ -62,6 +62,7 @@ test("a brief gets one consolidated question, and the answer a plan before any s
 
   // A client to brief for, with a word the Arsenal must never use.
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
@@ -71,11 +72,11 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // The Brief: nothing yet, so the empty state holds the composer.
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
+  await primaryNav(page).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/brief$/);
-  await expect(page.getByRole("heading", { name: "No campaigns yet." })).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
-  const composer = page.getByLabel("Brief the Manager");
+  await expect(page.getByRole("heading", { name: "Nothing here yet." })).toBeVisible();
+  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
+  const composer = page.getByLabel("What do you want to make?");
   await composer.fill(BRIEF);
   await composer.press("Enter");
 
@@ -294,7 +295,7 @@ test("the Command Center boards the posts waiting for approval and the one appro
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
-    await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+    await page.goto("/command");
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
     const panel = page.getByRole("tabpanel", { name: CLIENT });
     // The pipeline starts folded to its stage counts.
@@ -344,12 +345,12 @@ test("the Command Center boards the approved posts, with the budget and live sta
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
-    await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
+    await primaryNav(page).getByRole("link", { name: "Home" }).click();
     const group = page.getByRole("region", { name: new RegExp(CLIENT) });
     await expect(group.getByRole("link")).toHaveCount(1);
     await expect(group.getByRole("link")).toContainText(/In production|Active/);
 
-    await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+    await page.goto("/command");
     await expect(page.getByRole("meter", { name: "Daily token budget" })).toBeVisible();
     await expect(page.getByRole("status", { name: "Live updates: live" })).toBeVisible();
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();

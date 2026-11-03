@@ -266,7 +266,7 @@ function shotPlace(take: AssetThumbDto): string {
   return take.shotId ?? "Shot";
 }
 
-/** The current take of each shot, in the order the post reads; each opens in ENMO Lab. */
+/** The current take of each shot, in the order the post reads; each opens in My work. */
 function ShotsStrip({ post }: { post: PostDto }) {
   const ratio = aspectRatioFor(post.type);
   const shots = post.currentAssets;
@@ -279,7 +279,7 @@ function ShotsStrip({ post }: { post: PostDto }) {
             <li key={take.id} className="shrink-0">
               <Link
                 href={vaultTakeHref(take.id)}
-                aria-label={`Open ${name} in ENMO Lab`}
+                aria-label={`Open ${name} in My work`}
                 className="flex w-24 flex-col gap-1.5 rounded-lg border border-line p-1.5 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/25"
               >
                 <TakeFrame

@@ -15,14 +15,14 @@ describe("navSections", () => {
     const sections = navSections(["clients.read"]);
     expect(sections.map((section) => section.id)).toEqual(["workspace", "library"]);
     expect(sections.flatMap((section) => section.items.map((item) => item.label))).toEqual([
-      "Command Center",
-      "The Brief",
+      "Home",
+      "To approve",
+      "My work",
       "Calendar",
-      "Approvals",
-      "ENMO Lab",
-      "Brainstorm",
-      "Results",
       "Clients",
+      "Overview",
+      "Results",
+      "Brainstorm",
       "The Team",
     ]);
   });
@@ -33,12 +33,18 @@ describe("navSections", () => {
     expect(sections.at(-1)?.items.map((item) => item.href)).toEqual(["/admin/users"]);
   });
 
-  it("shows Developer in System to those who hold integrations.read, before Admin", () => {
-    const managers = navSections(["integrations.read"]);
-    expect(managers.at(-1)).toMatchObject({ id: "system", label: "System" });
-    expect(managers.at(-1)?.items.map((item) => item.href)).toEqual(["/developer"]);
-    const admins = navSections(["integrations.read", "users.manage"]);
-    expect(admins.at(-1)?.items.map((item) => item.href)).toEqual(["/developer", "/admin/users"]);
+  it("keeps five places in the open, and Developer last under More", () => {
+    const sections = navSections(["integrations.read", "users.manage"]);
+    expect(sections[0]?.items.map((item) => item.href)).toEqual([
+      "/brief",
+      "/approvals",
+      "/lab",
+      "/calendar",
+      "/clients",
+    ]);
+    expect(sections[1]).toMatchObject({ id: "library", label: "More" });
+    expect(sections[1]?.items.at(-1)?.href).toBe("/developer");
+    expect(sections.at(-1)?.items.map((item) => item.href)).toEqual(["/admin/users"]);
   });
 
   it("hides Developer without integrations.read", () => {
@@ -66,13 +72,13 @@ describe("navSections", () => {
 
 describe("activeNavItem", () => {
   it("matches nested routes and extra prefixes", () => {
-    expect(activeNavItem("/brief/cm123")?.label).toBe("The Brief");
+    expect(activeNavItem("/brief/cm123")?.label).toBe("Home");
     expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
     expect(activeNavItem("/clients")?.label).toBe("Clients");
     expect(activeNavItem("/team")?.label).toBe("The Team");
     expect(activeNavItem("/developer/anything")?.label).toBe("Developer");
-    expect(activeNavItem("/lab")?.label).toBe("ENMO Lab");
-    expect(activeNavItem("/vault")?.label).toBe("ENMO Lab");
+    expect(activeNavItem("/lab")?.label).toBe("My work");
+    expect(activeNavItem("/vault")?.label).toBe("My work");
   });
 
   it("does not match lookalike prefixes", () => {

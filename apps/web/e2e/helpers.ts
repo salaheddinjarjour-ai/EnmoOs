@@ -26,7 +26,7 @@ export async function signIn(page: Page, { email, password }: Credentials): Prom
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     const outcome = await Promise.race([
-      page.waitForURL(/\/command$/, { timeout: SIGN_IN_TIMEOUT }).then(
+      page.waitForURL(/\/brief$/, { timeout: SIGN_IN_TIMEOUT }).then(
         () => "signed-in" as const,
         () => null,
       ),
@@ -41,7 +41,7 @@ export async function signIn(page: Page, { email, password }: Credentials): Prom
     test.info().setTimeout(test.info().timeout + waitMs);
     await page.waitForTimeout(waitMs);
   }
-  await expect(page).toHaveURL(/\/command$/);
+  await expect(page).toHaveURL(/\/brief$/);
 }
 
 export function primaryNav(page: Page): Locator {

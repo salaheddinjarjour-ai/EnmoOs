@@ -89,6 +89,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   await signIn(page, E2E_ADMIN);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
@@ -97,12 +98,12 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // A brief with everything in it: the Manager plans without a question.
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
+  await primaryNav(page).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/brief$/);
   // Until the Brief renders, the client list's "Search clients" field answers to "Client" too.
-  const composer = page.getByLabel("Brief the Manager");
+  const composer = page.getByLabel("What do you want to make?");
   await expect(composer).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
+  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -182,7 +183,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   shared.state = await page.context().storageState();
 });
 
-test("the post drawer lists each shot's take and opens it in ENMO Lab", async ({ browser }) => {
+test("the post drawer lists each shot's take and opens it in My work", async ({ browser }) => {
   const { context, page } = await openCampaign(browser);
   try {
     const [first] = await campaignPosts(page);
@@ -193,7 +194,7 @@ test("the post drawer lists each shot's take and opens it in ENMO Lab", async ({
     const drawer = page.getByRole("dialog", { name: new RegExp(`^${first!.ref}`) });
     const shots = drawer.getByRole("list", { name: "Shots" });
     await expect(shots.getByRole("link")).toHaveCount(first!.currentAssets.length);
-    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in ENMO Lab` }).click();
+    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in My work` }).click();
 
     await expect(page).toHaveURL(new RegExp(`/lab\\?asset=${take.id}$`));
     const takeDrawer = page.getByRole("dialog", { name: `${first!.ref} · ${take.shotId} v1` });
@@ -212,7 +213,7 @@ test("the post drawer lists each shot's take and opens it in ENMO Lab", async ({
   }
 });
 
-test("ENMO Lab narrows to one scene of the reel or one slide of the carousel", async ({
+test("My work narrows to one scene of the reel or one slide of the carousel", async ({
   browser,
 }) => {
   const { context, page } = await openCampaign(browser);
@@ -224,7 +225,7 @@ test("ENMO Lab narrows to one scene of the reel or one slide of the carousel", a
     const slideOne = carousel.currentAssets.find((take) => take.slideIndex === 0)!;
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
 
-    await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
+    await primaryNav(page).getByRole("link", { name: "My work" }).click();
     // The Lab opens on Deliverables; the takes are on Shots.
     await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
@@ -287,8 +288,8 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
     const label = `${staticPost.ref} · ${target.shotId} · v1`;
 
-    await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
-    await expect(page.getByRole("heading", { name: "ENMO Lab", exact: true })).toBeVisible();
+    await primaryNav(page).getByRole("link", { name: "My work" }).click();
+    await expect(page.getByRole("heading", { name: "My work", exact: true })).toBeVisible();
     // The Lab opens on Deliverables; the takes are on Shots.
     await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
@@ -350,7 +351,7 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     );
     await expect(drawer).toHaveAccessibleName(`${staticPost.ref} · ${target.shotId} v2`);
     await expect(drawer).toContainText("Current take");
-    await expect(drawer).toContainText("Regenerated in ENMO Lab");
+    await expect(drawer).toContainText("Regenerated in My work");
     // The revision chat answers the note, word for word, with the version it made.
     const chat = drawer.getByRole("list", { name: "Revision chat" });
     await expect(chat).toContainText(INSTRUCTION);

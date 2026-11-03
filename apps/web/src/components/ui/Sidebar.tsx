@@ -64,7 +64,7 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line pr-3 pl-5">
           <Link
-            href="/command"
+            href="/brief"
             aria-label="ENMO OS home"
             onClick={onMobileClose}
             className="flex items-center gap-2.5 text-paper"

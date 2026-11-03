@@ -43,30 +43,39 @@ export interface NavSection {
 }
 
 const SECTION_LABELS: Record<NavSectionId, string> = {
-  workspace: "Workspace",
-  library: "Library",
+  workspace: "Work",
+  library: "More",
   system: "System",
 };
 
 /**
- * The six screens plus Admin (MASTER_PLAN §03), grouped by what they are for: the daily loop
- * (brief, schedule, sign off), what the Arsenal has made and who for, and team administration.
- * Order is the sidebar order.
+ * What a first-time user sees, in their words: five places by name, the rest under More (the
+ * "library" section). Order is the menu's order.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
-    href: "/command",
-    label: "Command Center",
-    icon: "command",
-    section: "workspace",
-    shortcut: "h",
-  },
-  {
     href: "/brief",
-    label: "The Brief",
+    label: "Home",
     icon: "brief",
     section: "workspace",
     shortcut: "b",
+    takesClient: true,
+  },
+  {
+    href: "/approvals",
+    label: "To approve",
+    icon: "approvals",
+    section: "workspace",
+    shortcut: "a",
+    takesClient: true,
+  },
+  {
+    href: "/lab",
+    label: "My work",
+    icon: "vault",
+    section: "workspace",
+    shortcut: "v",
+    matches: ["/vault"],
     takesClient: true,
   },
   {
@@ -77,41 +86,30 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "l",
     takesClient: true,
   },
+  { href: "/clients", label: "Clients", icon: "clients", section: "workspace", shortcut: "c" },
   {
-    href: "/approvals",
-    label: "Approvals",
-    icon: "approvals",
-    section: "workspace",
-    shortcut: "a",
-    takesClient: true,
-  },
-  {
-    href: "/lab",
-    label: "ENMO Lab",
-    icon: "vault",
-    section: "workspace",
-    shortcut: "v",
-    matches: ["/vault"],
-    takesClient: true,
-  },
-  // Phase 2 (docs/PHASE_2_PLAN.md)
-  {
-    href: "/brainstorm",
-    label: "Brainstorm",
-    icon: "brainstorm",
-    section: "workspace",
-    shortcut: "n",
-    takesClient: true,
+    href: "/command",
+    label: "Overview",
+    icon: "command",
+    section: "library",
+    shortcut: "h",
   },
   {
     href: "/results",
     label: "Results",
     icon: "results",
-    section: "workspace",
+    section: "library",
     shortcut: "r",
     takesClient: true,
   },
-  { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
+  {
+    href: "/brainstorm",
+    label: "Brainstorm",
+    icon: "brainstorm",
+    section: "library",
+    shortcut: "n",
+    takesClient: true,
+  },
   // Who the agents are, what each one owns and the craft notes it works from (read-only).
   { href: "/team", label: "The Team", icon: "team", section: "library", shortcut: "t" },
   // Everything about the system from an IT and development point of view: its status, the outside
@@ -120,7 +118,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/developer",
     label: "Developer",
     icon: "developer",
-    section: "system",
+    section: "library",
     shortcut: "d",
     requires: "integrations.read",
     matches: ["/integrations"],

@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { withClient } from "@/lib/client-param";
 
 /*
- * The Command Center's empty state: what's missing, in one line, and the one action that fixes it.
+ * The Overview's empty state: what's missing, in one line, and the one action that fixes it.
  * Scoped to a client when one is selected. Work starts from a client (its discovery answers), so
  * with no active client the action is adding one rather than a brief.
  */

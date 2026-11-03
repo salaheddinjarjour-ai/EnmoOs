@@ -10,7 +10,7 @@ import type {
 } from "@enmo/shared";
 
 /*
- * Command Center's overview (UI revision R4, R6): the numbers on the tiles and one status row per
+ * Overview's overview (UI revision R4, R6): the numbers on the tiles and one status row per
  * client, folded from reads the app already makes (clients, approvals, the calendar's next seven
  * days, the takes in flight, the open alerts, the approved posts). Pure, so it is unit-tested.
  */

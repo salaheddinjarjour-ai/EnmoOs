@@ -36,7 +36,7 @@ export function higgsfieldTourSteps({ publishMode, canApprovePlans }: TourContex
     },
     {
       title: "Write a brief",
-      body: 'Open The Brief, pick a client and describe the post in plain words, for example "An Instagram post for our new iced coffee, summer mood". Then press Send brief.',
+      body: 'Open Home, pick a client and describe the post in plain words, for example "An Instagram post for our new iced coffee, summer mood". Then press Send brief.',
     },
     { title: "Approve the plan", body: approval },
     {

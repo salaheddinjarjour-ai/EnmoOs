@@ -48,14 +48,14 @@ export function NewBriefForm({
 
   return (
     <MessageField
-      label="Brief the Manager"
+      label="What do you want to make?"
       labelHidden
       placeholder={
         clientName
-          ? `What should the team make for ${clientName}? For example: Ramadan campaign, 12 posts, push the iced line.`
-          : "Ramadan campaign for the coffee client, 12 posts, push the iced line."
+          ? `What should we make for ${clientName}? For example: an Instagram post about the new menu.`
+          : "For example: an Instagram post about our cold drinks."
       }
-      submitLabel="Send brief"
+      submitLabel="Make it"
       pending={create.isPending}
       error={create.isError ? errorMessage(create.error) : null}
       onSubmit={submit}

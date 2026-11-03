@@ -29,7 +29,7 @@ import { primaryNav, signIn, toast } from "./helpers";
  *     and swipe; the TikTok video plays live in Remotion's Player with its scenes' overlays.
  *   - The top bar names the visual provider, the video assembler and TikTok's audit, and folds
  *     them into one badge on a narrow screen.
- *   - ENMO Lab's Platform frames shelf shows the frames, grouped under the master each was cut from.
+ *   - My work's Platform frames shelf shows the frames, grouped under the master each was cut from.
  *   - Approved, the posts publish themselves (the ENMO_E2E tick hook runs tick.publish at the last
  *     slot), and each platform's tab links its live post: the carousel has three LIVE links, one
  *     per platform, each with its "Dry run" tag.
@@ -172,6 +172,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await signIn(page, E2E_ADMIN);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
@@ -181,11 +182,11 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
 
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
+  await primaryNav(page).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/brief$/);
-  const composer = page.getByLabel("Brief the Manager");
+  const composer = page.getByLabel("What do you want to make?");
   await expect(composer).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
+  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -409,7 +410,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
   }
 });
 
-test("ENMO Lab's Platform frames shelf shows the frames, grouped under the master each was cut from", async ({
+test("My work's Platform frames shelf shows the frames, grouped under the master each was cut from", async ({
   browser,
 }) => {
   const { context, page } = await openAs(browser);

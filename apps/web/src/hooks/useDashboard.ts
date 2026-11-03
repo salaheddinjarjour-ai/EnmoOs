@@ -18,7 +18,7 @@ import { api, apiPath } from "@/lib/api";
 import { queryKeys } from "./query-keys";
 
 /*
- * The Command Center's reads (DESIGN §E "dashboard", §F "Growth dashboard v1"), one query per
+ * The Overview's reads (DESIGN §E "dashboard", §F "Growth dashboard v1"), one query per
  * client filter (no clientId = every active client). Realtime events invalidate each read's root
  * (lib/realtime-events): post.updated the board and the growth tiles, alert the alerts,
  * learning.created the learnings feed and the score series.

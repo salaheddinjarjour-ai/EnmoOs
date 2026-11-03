@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/time";
+import { useApprovals } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
@@ -30,6 +31,14 @@ import { NewBriefForm } from "./NewBriefForm";
 
 const ANY_CLIENT = "";
 
+/** Ways to start for someone who doesn't know what to type. */
+const STARTERS: readonly { label: string; text?: string; href?: string }[] = [
+  { label: "A social post", text: "Make one Instagram post about " },
+  { label: "A carousel", text: "Make one Instagram carousel about " },
+  { label: "A short video", text: "Make one 15-second video about " },
+  { label: "A logo idea", href: "/logo" },
+];
+
 export function BriefScreen({ clientId }: { clientId?: string }) {
   const router = useRouter();
   const campaigns = useCampaigns();
@@ -37,6 +46,7 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
   const canBrief = useCan("campaigns.create");
   const canAddClient = useCan("clients.write");
   const workspace = useBriefWorkspace();
+  const waiting = useApprovals().data?.filter((request) => request.canDecide).length ?? 0;
 
   const loading = campaigns.isPending || clients.isPending;
   const error = campaigns.error ?? clients.error;
@@ -73,7 +83,10 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
 
   return (
     <>
-      <PageHeader hidden title="The Brief" />
+      <PageHeader
+        title="What do you want to make?"
+        description="Say it in your own words. The team makes it, and nothing goes out until you approve it."
+      />
       {loading ? (
         <LoadingRegion label="Loading campaigns">
           <Skeleton className="mb-4 h-10 w-64 rounded-lg" />
@@ -97,10 +110,48 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
         </div>
       ) : (
         <div className="flex flex-col gap-10">
+          {waiting > 0 ? (
+            <Link
+              href={withClient("/approvals", client?.id)}
+              className="flex items-center justify-between gap-4 rounded-xl border border-line-strong bg-raised px-4 py-3 text-sm font-medium text-paper hover:bg-panel"
+            >
+              <span>
+                {waiting === 1 ? "1 post is" : `${waiting} posts are`} waiting for you to approve
+              </span>
+              <span aria-hidden>→</span>
+            </Link>
+          ) : null}
           <section aria-labelledby="new-brief" className="flex flex-col gap-3">
             <h2 id="new-brief" className="sr-only">
-              New brief
+              Make something new
             </h2>
+            {canBrief ? (
+              <ul aria-label="Ways to start" className="flex flex-wrap gap-2">
+                {STARTERS.map((starter_) => (
+                  <li key={starter_.label}>
+                    {starter_.href ? (
+                      <ButtonLink href={starter_.href} variant="secondary" size="sm">
+                        {starter_.label}
+                      </ButtonLink>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          setStarter({
+                            clientId: client?.id ?? "",
+                            text: starter_.text ?? "",
+                            nonce: Date.now(),
+                          })
+                        }
+                      >
+                        {starter_.label}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <ClientPicker
               clients={roster}
               clientId={client?.id ?? null}
@@ -118,7 +169,7 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
               />
             ) : (
               <p className="rounded-xl border border-line px-4 py-3 text-sm text-steel">
-                Your role can read campaigns but not start them.
+                Your account can look at work here, but can&apos;t start something new.
               </p>
             )}
             <BriefHints />
@@ -142,13 +193,13 @@ function ClientPicker({
   onNewClient?: () => void;
 }) {
   const options: SelectOption[] = [
-    { value: ANY_CLIENT, label: "Let the Manager work it out" },
+    { value: ANY_CLIENT, label: "Not sure yet" },
     ...clients.map((client) => ({ value: client.id, label: client.name })),
   ];
   return (
     <div className="flex flex-wrap items-end gap-3">
       <Select
-        label="Client"
+        label="Who is it for?"
         options={options}
         value={clientId ?? ANY_CLIENT}
         onChange={(event) => onPick(event.target.value || null)}
@@ -168,15 +219,15 @@ function BriefHints() {
   return (
     <ul className="flex flex-col gap-1 px-1 text-xs leading-relaxed text-steel">
       <li>
-        The team makes social content, ads and media plans. Websites aren&apos;t built here: contact
+        We make social posts, videos, ads and logo ideas. Websites aren&apos;t built here: contact
         the ENMO team for those.
       </li>
       <li>
-        Have raw footage to cut into short posts? Upload it on the Footage shelf in{" "}
+        Have your own video to cut into short posts? Add it in{" "}
         <Link href="/lab" className="text-paper underline underline-offset-4">
-          ENMO Lab
+          My work
         </Link>
-        , then cut it into clips there.
+        .
       </li>
     </ul>
   );
@@ -196,11 +247,10 @@ function BriefList({
         className="rounded-2xl border border-line px-6 py-10 text-center"
       >
         <h2 id="no-briefs" className="font-display text-lg font-medium tracking-tight text-paper">
-          No campaigns yet.
+          Nothing here yet.
         </h2>
         <p className="mt-2 text-sm text-steel">
-          Write the brief above as you would to a colleague: the client, what to make, where and
-          when.
+          Tell us above what you want, and it shows up here.
         </p>
       </section>
     );
@@ -218,7 +268,7 @@ function BriefList({
         </h2>
         {mine.length === 0 ? (
           <p className="text-sm text-steel">
-            No briefs for {client.name} yet. Write the first one above.
+            Nothing for {client.name} yet. Tell us above what to make.
           </p>
         ) : (
           <ul className="flex flex-col gap-2">

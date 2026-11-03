@@ -88,7 +88,7 @@ export function StudioScreen({ postId }: { postId: string }) {
         description={errorMessage(post.error)}
         action={
           <ButtonLink href="/lab" variant="primary">
-            Back to ENMO Lab
+            Back to My work
           </ButtonLink>
         }
       />
@@ -308,7 +308,7 @@ function Studio({ post }: { post: PostDto }) {
             href={labHref}
             className="text-xs font-medium text-steel transition-colors duration-200 hover:text-paper"
           >
-            ← ENMO Lab
+            ← My work
           </Link>
           <h1 className="font-display text-2xl font-medium tracking-tight text-paper">
             <span className="tabular-nums text-steel">{post.ref}</span> · {kind}

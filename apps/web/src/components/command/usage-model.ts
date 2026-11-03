@@ -1,7 +1,7 @@
 import type { ProviderUsageCount, ProviderUsageLine } from "@enmo/shared";
 
 /*
- * Provider usage as Command Center words it (Phase 2, unit I). Pure, so it is unit-tested.
+ * Provider usage as Overview words it (Phase 2, unit I). Pure, so it is unit-tested.
  */
 
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });

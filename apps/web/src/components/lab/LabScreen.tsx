@@ -51,7 +51,7 @@ import {
 import { RenderingNow } from "./RenderingNow";
 
 /*
- * ENMO Lab (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
+ * My work (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
  * stays on the left; the main area has pill tabs with counts (Assets, Footage, and Rendering now
  * while something renders). Assets has a sticky toolbar (shelves, search, filters) over an even
  * grid of picture-first cards, "Show more" for the next page; a take opens in the drawer, where
@@ -141,7 +141,7 @@ export function LabScreen() {
   if (clients.isSuccess && roster.length === 0) {
     return (
       <>
-        <PageHeader hidden title="ENMO Lab" />
+        <PageHeader hidden title="My work" />
         <EmptyState
           title="No clients yet."
           description="The Lab keeps every video, image and post the team makes, client by client. Add a client, then start a brief."
@@ -310,7 +310,7 @@ export function LabScreen() {
     <>
       <PageHeader
         hidden
-        title="ENMO Lab"
+        title="My work"
         description={
           client
             ? `${client.name} · ${client.counts.campaigns} ${client.counts.campaigns === 1 ? "campaign" : "campaigns"} · ${client.counts.posts} ${client.counts.posts === 1 ? "deliverable" : "deliverables"}`
@@ -321,7 +321,7 @@ export function LabScreen() {
             <>
               {canBrief ? (
                 <ButtonLink href={briefFor("/brief", client.id)} variant="secondary" size="sm">
-                  New brief
+                  Make something
                 </ButtonLink>
               ) : null}
               <DownloadAll key={client.id} client={{ id: client.id, name: client.name }} />

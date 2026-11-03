@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BriefScreen } from "@/components/chat/BriefScreen";
 import { CLIENT_PARAM, LEGACY_CLIENT_PARAM } from "@/lib/client-param";
 
-export const metadata: Metadata = { title: "The Brief" };
+export const metadata: Metadata = { title: "Home" };
 
 /* The picked client lives in the address as `?client=`; the older `?clientId=` still opens it. */
 export default async function BriefPage({ searchParams }: PageProps<"/brief">) {

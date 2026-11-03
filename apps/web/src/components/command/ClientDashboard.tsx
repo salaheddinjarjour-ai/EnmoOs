@@ -14,7 +14,7 @@ import { useGrowth, useLearnings, usePipeline } from "@/hooks/useDashboard";
 import { errorMessage } from "@/lib/api";
 
 /*
- * One Command Center tab, for a client or all of them (MASTER_PLAN §03): alerts, then growth (the
+ * One Overview tab, for a client or all of them (MASTER_PLAN §03): alerts, then growth (the
  * North Star tiles, the weekly score against the baseline, and the learnings feed beside it), then
  * the pipeline board. A client with nothing on the board shows the caller's empty state (the idle
  * Arsenal) under any alerts, and its growth and learnings only once there is some history: a first
@@ -38,7 +38,7 @@ export function ClientDashboard({
 
   if (pipeline.isPending) {
     return (
-      <LoadingRegion label="Loading the Command Center">
+      <LoadingRegion label="Loading the Overview">
         <Skeleton className="mb-6 h-14 w-full rounded-xl" />
         <div className="mb-6 grid grid-cols-4 gap-3">
           {Array.from({ length: 4 }, (_, index) => (

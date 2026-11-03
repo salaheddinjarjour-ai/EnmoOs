@@ -5,7 +5,7 @@ import { queryKeys } from "./query-keys";
 
 /*
  * Today's (UTC) token spend against DAILY_TOKEN_CAP (GET /budget). budget.updated events replace
- * the cached value as agents run, so Command Center's token tile and the PlanCard stay current without polling.
+ * the cached value as agents run, so Overview's token tile and the PlanCard stay current without polling.
  */
 export function useBudget() {
   return useQuery({

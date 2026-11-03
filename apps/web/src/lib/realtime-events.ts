@@ -85,7 +85,7 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.taskGraphs.all),
       ];
     case "post.updated":
-      // The calendar's ghost slots show the planned post's status and hook; the Command Center's
+      // The calendar's ghost slots show the planned post's status and hook; the Overview's
       // kanban and growth tiles count posts by status (live, scored), and its alerts list flagged
       // and failed posts. The Strategist marks the learnings it acted on applied in the
       // transaction that sets its posts' angles, and those post updates are the only event it
@@ -112,7 +112,7 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       ];
     case "publish.updated":
       // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
-      // alert on the Command Center.
+      // alert on the Overview.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.calendar.all),

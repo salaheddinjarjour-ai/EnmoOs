@@ -235,7 +235,7 @@ function ThreadHeader({ campaign, working }: { campaign: CampaignDto; working: b
         href="/brief"
         className="w-fit text-xs text-steel transition-colors duration-200 hover:text-paper font-medium"
       >
-        ← The Brief
+        ← Home
       </Link>
       <h1 className="font-display text-3xl font-medium tracking-tight text-balance text-paper sm:text-4xl">
         {campaign.name}

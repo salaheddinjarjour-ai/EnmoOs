@@ -31,7 +31,7 @@ import { useDismissedAlerts } from "./useDismissedAlerts";
  * Below them, the takes still rendering, for information only.
  */
 
-/** Rendering takes listed before "and N more in ENMO Lab". */
+/** Rendering takes listed before "and N more in My work". */
 const RENDERING_SHOWN = 4;
 
 type RowTone = AlertTone | "steel";
@@ -223,7 +223,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                     onClick={() => setOpen(false)}
                     className="block px-4 py-2 text-xs text-steel hover:text-paper"
                   >
-                    More rendering in ENMO Lab
+                    More rendering in My work
                   </Link>
                 ) : null}
               </div>

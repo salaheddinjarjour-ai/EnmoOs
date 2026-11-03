@@ -10,7 +10,7 @@ import {
 import { patchPost } from "@/lib/realtime-events";
 
 /*
- * The Command Center board's data (GET /dashboard/pipeline) as the kanban and the live stream use
+ * The Overview board's data (GET /dashboard/pipeline) as the kanban and the live stream use
  * it: each column's count covers every post in it, its cards only the newest
  * PIPELINE_CARDS_PER_COLUMN, most recently updated first.
  */

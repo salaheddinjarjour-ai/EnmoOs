@@ -104,7 +104,7 @@ export const queryKeys = {
     detail: (jobId: string) => ["publish-jobs", jobId] as const,
   },
   /**
-   * The Command Center (GET /dashboard/{pipeline,alerts,learnings,growth}?clientId), one query per
+   * The Overview (GET /dashboard/{pipeline,alerts,learnings,growth}?clientId), one query per
    * client filter. Each read's second element is its root, which realtime events invalidate.
    */
   dashboard: {

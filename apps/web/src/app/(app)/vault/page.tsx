@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/* The Vault became ENMO Lab (UI revision R15); old links, `?asset=` included, land in the Lab. */
+/* The Vault became My work (UI revision R15); old links, `?asset=` included, land in the Lab. */
 export default async function VaultPage({
   searchParams,
 }: {

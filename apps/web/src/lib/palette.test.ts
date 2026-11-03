@@ -57,7 +57,7 @@ describe("paletteEntries", () => {
       clientId: "c1",
     });
     expect(find(filtered, "client:all").href).toBe("/lab");
-    expect(find(filtered, "client:all").hint).toBe("Clear the client on ENMO Lab");
+    expect(find(filtered, "client:all").hint).toBe("Clear the client on My work");
 
     const unfiltered = paletteEntries({
       clients: CLIENTS,

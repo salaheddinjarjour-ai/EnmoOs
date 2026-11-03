@@ -162,7 +162,7 @@ export function vaultSearch(filters: VaultFilters, assetId: string | null): stri
   return search ? `?${search}` : "";
 }
 
-/** Where the post drawer sends a shot: ENMO Lab, with that take's drawer open. */
+/** Where the post drawer sends a shot: My work, with that take's drawer open. */
 export function vaultTakeHref(assetId: string): string {
   return `/lab${vaultSearch(EMPTY_FILTERS, assetId)}`;
 }
@@ -245,7 +245,7 @@ export function takeLabel(asset: Placed & Pick<AssetDto, "version">): string {
 export const ORIGIN_LABEL: Readonly<Record<AssetOrigin, string>> = {
   direct: "The Visual Director's shot list",
   review: "The Visual Director's review asked for another take",
-  vault: "Regenerated in ENMO Lab",
+  vault: "Regenerated in My work",
 };
 
 /** "higgsfield · soul-v2", or the provider alone. */

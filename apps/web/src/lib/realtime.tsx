@@ -258,7 +258,7 @@ export class LiveStream {
               ? { items: current.items.map((post) => patchPost(post, effect.post)) }
               : current,
         );
-        // The Command Center board moves the card to its new column at once.
+        // The Overview board moves the card to its new column at once.
         this.queryClient.setQueriesData<PipelineDto>(
           { queryKey: queryKeys.dashboard.pipelines() },
           (current) => (current ? patchPipeline(current, effect.post) : current),

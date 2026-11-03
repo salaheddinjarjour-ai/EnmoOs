@@ -138,7 +138,7 @@ function briefFor(week: Week, index: number): string {
 /** The brief, in the chat, and the thread it opens (the caller watches the Manager answer). */
 async function sendBrief(page: Page, text: string): Promise<string> {
   await page.goto(`/brief?clientId=${encodeURIComponent(shared.client!.id)}`);
-  const composer = page.getByLabel("Brief the Manager");
+  const composer = page.getByLabel("What do you want to make?");
   await composer.fill(text);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
