@@ -348,6 +348,12 @@ export const DELIVERABLE_KIND: Readonly<Record<PostType, string>> = {
   STORY: "Story",
 };
 
+/** A card's name: what the piece says, since "p1" repeats across a client's campaigns. */
+export function deliverableTitle(post: Pick<PostDto, "hook" | "ref">, kind: string): string {
+  const hook = post.hook?.trim();
+  return hook ? `${kind}: ${hook}` : `${post.ref} · ${kind}`;
+}
+
 export type DeliverableShelf = "all" | "video" | "carousel" | "static" | "story";
 
 export const DELIVERABLE_SHELVES: ReadonlyArray<{ id: DeliverableShelf; label: string }> = [

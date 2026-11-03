@@ -349,7 +349,7 @@ test("the variant tabs preview each platform at its native ratio, and the carous
     const player = panel.getByRole("group", { name: "TikTok 9:16 video, motion preview" });
     await expectRatio(player, nativeRatio(video));
     await expect(panel.getByRole("img", { name: "TikTok 9:16 video, first clip" })).toHaveCount(0);
-    await expect(panel).toContainText("First clip only");
+    await expect(panel).toContainText("The file is only the first");
     if (video.design) {
       // A designed reel types its words letter by letter, so the chip is what stands still.
       await expect(panel).toContainText("Designed");
