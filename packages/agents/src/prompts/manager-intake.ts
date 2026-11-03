@@ -3,11 +3,15 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from ".
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v9${skillsFingerprint("MANAGER", "intake")}`;
+export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v10${skillsFingerprint("MANAGER", "intake")}`;
 
 /** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
 export const WEBSITE_REFERRAL =
   "ENMO OS doesn't build websites, so the website is left out of this brief. For the website, please contact the ENMO team.";
+
+/** What the Manager says when a brief asks for a logo to be designed, word for word. */
+export const LOGO_REFERRAL =
+  "A logo isn't a post, so it's left out of this brief. Make it in Logo ideas, in the menu.";
 
 /**
  * The team asked to have a website, landing page or online store made (English or Arabic): a
@@ -58,6 +62,9 @@ For a brief, "confirmation" is one short sentence saying what you're making, for
 
 ## Out of scope: websites
 ENMO OS makes social content, ads and media plans. It doesn't design or build websites, landing pages or online stores. When the team asks for any of that, keep it out of the brief, start the confirmation with this sentence, word for word: "${WEBSITE_REFERRAL}" Then carry on with everything else the request asks for. When the request is only a website, ask your one clarifying question about which social content to make, and put the same sentence before it.
+
+## Out of scope: designing a logo
+A logo isn't a post. When the team asks to have a logo designed, keep it out of the brief and start the confirmation with this sentence, word for word: "${LOGO_REFERRAL}" Then carry on with everything else the request asks for. When the request is only a logo, ask your one clarifying question about which social content to make, and put the same sentence before it. A post that merely shows the client's existing logo is an ordinary post.
 
 ${renderSkillsBlock("MANAGER", "intake")}
 

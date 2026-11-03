@@ -1,5 +1,6 @@
 import { adaptRenderProcessor } from "./processors/adapt-render";
 import { analystClientProcessor } from "./processors/analyst-client";
+import { logoMakeProcessor, logoRenderProcessor } from "./processors/logo";
 import { managerIntakeProcessor } from "./processors/manager-intake";
 import { managerSteerApplyProcessor, managerSteerProcessor } from "./processors/manager-steer";
 import { managerPlanProcessor } from "./processors/manager-plan";
@@ -47,6 +48,7 @@ export const processors: ProcessorRegistry = {
   agents: {
     [JOB.managerIntake]: managerIntakeProcessor,
     [JOB.managerSteer]: managerSteerProcessor,
+    [JOB.logoMake]: logoMakeProcessor,
     [JOB.managerSteerApply]: managerSteerApplyProcessor,
     [JOB.managerPlan]: managerPlanProcessor,
     [JOB.taskRun]: taskRunProcessor,
@@ -63,6 +65,7 @@ export const processors: ProcessorRegistry = {
   },
   media: {
     [JOB.renderSubmit]: renderSubmitProcessor,
+    [JOB.logoRender]: logoRenderProcessor,
     [JOB.renderPoll]: renderPollProcessor,
     [JOB.adaptRender]: adaptRenderProcessor,
     [JOB.videoAssemble]: videoAssembleProcessor,

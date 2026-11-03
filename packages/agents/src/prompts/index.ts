@@ -7,6 +7,7 @@ export {
   MANAGER_INTAKE_PROMPT_VERSION,
   MANAGER_INTAKE_SYSTEM_PROMPT,
   renderIntakeUserMessage,
+  LOGO_REFERRAL,
   WEBSITE_REFERRAL,
   WEBSITE_REQUEST,
 } from "./manager-intake";
@@ -77,6 +78,11 @@ export {
   renderMediaBuyerUserMessage,
 } from "./media-buyer";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";
+export {
+  MANAGER_LOGO_PROMPT_VERSION,
+  MANAGER_LOGO_SYSTEM_PROMPT,
+  renderLogoUserMessage,
+} from "./manager-logo";
 export {
   MANAGER_STEER_PROMPT_VERSION,
   MANAGER_STEER_SYSTEM_PROMPT,

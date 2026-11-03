@@ -15,6 +15,7 @@ import {
   PublisherInput,
   ReportInput,
   StrategistInput,
+  LogoInput,
   SteerInput,
   TeachInput,
   VisualDirectInput,
@@ -55,6 +56,7 @@ import { hashOf } from "./seed";
 import { mockStrategy, strategistSubject } from "./strategist";
 import { mockTeach, narrateTeach, teachSubject } from "./teach";
 import { mockSteer, narrateSteer, steerSubject } from "./steer";
+import { logoSubject, mockLogo, narrateLogo } from "./logo";
 import {
   narrateAdapt,
   narrateAnalysis,
@@ -246,6 +248,11 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     subject: teachSubject,
     build: mockTeach,
     narrate: narrateTeach,
+  }),
+  "MANAGER.logo": fixture(LogoInput, {
+    subject: logoSubject,
+    build: mockLogo,
+    narrate: narrateLogo,
   }),
   "MANAGER.steer": fixture(SteerInput, {
     subject: steerSubject,

@@ -27,6 +27,8 @@ import type {
   ReportOutput,
   StrategistInput,
   StrategistOutput,
+  LogoInput,
+  LogoOutput,
   SteerInput,
   SteerOutput,
   TeachInput,
@@ -49,6 +51,7 @@ import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
 import { managerTeach } from "./teach";
 import { managerSteer } from "./steer";
+import { managerLogo } from "./logo";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
@@ -70,6 +73,7 @@ export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
 export { managerTeach } from "./teach";
 export { managerSteer } from "./steer";
+export { managerLogo } from "./logo";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 /** Every agent action the orchestrator runs, by `${agent}.${action}`. Later phases add theirs. */
@@ -95,6 +99,8 @@ export interface AgentDefinitions {
   "MANAGER.teach": AgentDefinition<TeachInput, TeachOutput>;
   // A message to the Manager while the campaign is in production.
   "MANAGER.steer": AgentDefinition<SteerInput, SteerOutput>;
+  // Logo ideas: three concept marks for a business that may not be a client yet.
+  "MANAGER.logo": AgentDefinition<LogoInput, LogoOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -120,6 +126,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "VISUAL_DIRECTOR.designReview": visualDirectorDesignReview,
   "MANAGER.teach": managerTeach,
   "MANAGER.steer": managerSteer,
+  "MANAGER.logo": managerLogo,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */
