@@ -30,6 +30,7 @@ import { hasPublishing } from "./publishing";
 import { PublishStatusList } from "./PublishStatus";
 import { StatusPill } from "./StatusPill";
 import { VariantTabs } from "./VariantTabs";
+import { onlyDryRun } from "./publishing";
 
 /*
  * Everything about one post in a side sheet: the preview, each platform's variant (VariantTabs: the
@@ -145,7 +146,12 @@ function DrawerBody({
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <PostTypeChip type={post.type} />
-            <StatusPill pill={post.pill} approved={post.approved} failed={post.failed} />
+            <StatusPill
+              notPosted={onlyDryRun(post.publishing)}
+              pill={post.pill}
+              approved={post.approved}
+              failed={post.failed}
+            />
             <PlatformChips platforms={post.platforms} />
             {post.needsAttention ? (
               <Badge tone="warning" title={post.attentionReason ?? undefined}>

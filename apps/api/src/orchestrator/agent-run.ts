@@ -1,6 +1,7 @@
 import {
   getAgentDefinition,
   runAgent,
+  withSkills,
   type AgentDefinition,
   type AgentDefinitions,
   type AgentKey,
@@ -12,13 +13,16 @@ import type { Deps } from "../deps";
 import { openAgentStream } from "../realtime/agent-stream";
 import { budgetHooks } from "../services/budget";
 import { withClientSkill } from "../services/client-skill";
+import { skillsForRun } from "../services/team-skills";
 import { jsonOrDbNull } from "./messages";
 
 /*
  * The orchestrator's single way into @enmo/agents: resolves the definition, applies the
  * AGENT_EFFORT_<AGENT> override and binds the runner's hooks to the database (an AgentRun row per
  * attempt, the TokenUsage ledger, AgentTask.contractAttempts) and, for a campaign's runs, the live
- * agent.stream (realtime/agent-stream.ts).
+ * agent.stream (realtime/agent-stream.ts). Each run reads the craft notes the team taught in the
+ * Team tab (services/team-skills.ts): withSkills swaps the expertise block and the prompt version's
+ * fingerprint, so an AgentRun records the notes the agent really read.
  */
 
 export type AgentInput<K extends AgentKey> =
@@ -45,10 +49,14 @@ export async function runAgentFor<K extends AgentKey>(
   context: RunContext,
   options: RunAgentForOptions = {},
 ): Promise<AgentResult<AgentOutput<K>>> {
-  const definition = getAgentDefinition(key) as unknown as AgentDefinition<
+  const registered = getAgentDefinition(key) as unknown as AgentDefinition<
     AgentInput<K>,
     AgentOutput<K>
   >;
+  const definition = withSkills(
+    registered,
+    await skillsForRun(deps.prisma, registered.agent, registered.action),
+  );
   // Every agent that is given the client's brand is given its skill file (when it has one) too.
   const input = await withClientSkill(deps.prisma, agentInput);
   const stream = await openAgentStream(

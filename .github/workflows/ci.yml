@@ -52,6 +52,13 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
+      # Needs only git and node, so it runs before Install and fails fast.
+      - name: Secret scan self-test
+        run: node scripts/scan-secrets.mjs --self-test
+
+      - name: Secret scan
+        run: node scripts/scan-secrets.mjs
+
       - name: Install
         run: pnpm install --frozen-lockfile
 

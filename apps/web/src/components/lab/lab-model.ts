@@ -1,5 +1,6 @@
 import type { AssetDto, AssetKind, PostDto, PostType } from "@enmo/shared";
 import type { VaultFilters } from "@/components/vault/vault-model";
+import { onlyDryRun } from "@/components/post/publishing";
 
 /*
  * ENMO Lab's view model (UI revision R15–R18): the shelves a client's work is grouped on, how far
@@ -347,6 +348,12 @@ export const DELIVERABLE_KIND: Readonly<Record<PostType, string>> = {
   STORY: "Story",
 };
 
+/** A card's name: what the piece says, since "p1" repeats across a client's campaigns. */
+export function deliverableTitle(post: Pick<PostDto, "hook" | "ref">, kind: string): string {
+  const hook = post.hook?.trim();
+  return hook ? `${kind}: ${hook}` : `${post.ref} · ${kind}`;
+}
+
 export type DeliverableShelf = "all" | "video" | "carousel" | "static" | "story";
 
 export const DELIVERABLE_SHELVES: ReadonlyArray<{ id: DeliverableShelf; label: string }> = [
@@ -378,7 +385,8 @@ export interface DeliverableStatus {
   tone: DeliverableTone;
 }
 
-type StatusPost = Pick<PostDto, "status" | "failed" | "needsAttention" | "currentApproval">;
+type StatusPost = Pick<PostDto, "status" | "failed" | "needsAttention" | "currentApproval"> &
+  Partial<Pick<PostDto, "publishing">>;
 
 /** Where a deliverable stands, in plain words, for its card and the Studio's header. */
 export function deliverableStatus(post: StatusPost): DeliverableStatus {
@@ -409,9 +417,11 @@ export function deliverableStatus(post: StatusPost): DeliverableStatus {
     case "PUBLISHING":
       return { label: "Going out", tone: "working" };
     case "LIVE":
-      return { label: "Live", tone: "done" };
     case "SCORED":
-      return { label: "Results in", tone: "done" };
+      if (onlyDryRun(post.publishing ?? [])) return { label: "Not posted (test)", tone: "ready" };
+      return post.status === "LIVE"
+        ? { label: "Live", tone: "done" }
+        : { label: "Results in", tone: "done" };
     case "FAILED":
       return { label: "Needs attention", tone: "warning" };
   }

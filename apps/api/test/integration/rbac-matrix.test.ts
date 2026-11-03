@@ -453,6 +453,25 @@ const ROUTES: readonly RouteCase[] = [
     payload: () => ({ metaAdAccountId: "act_1234567890" }),
   },
 
+  // ── The Team tab: the agent map and teaching the team (roadmap items 5 and 6) ──
+  { method: "GET", route: "/v1/team/skills", access: "clients.read" },
+  { method: "GET", route: "/v1/team/activity", access: "campaigns.read" },
+  // An empty body is refused by validation (400) once past the guard: no run, no row.
+  { method: "POST", route: "/v1/team/uploads", access: "clientProfile.write" },
+  {
+    method: "POST",
+    route: "/v1/team/uploads/:id/apply",
+    access: "clientProfile.write",
+    url: `/v1/team/uploads/${MISSING}/apply`,
+    payload: () => ({ choices: [] }),
+  },
+  {
+    method: "POST",
+    route: "/v1/team/uploads/:id/undo",
+    access: "clientProfile.write",
+    url: `/v1/team/uploads/${MISSING}/undo`,
+  },
+
   // ── Phase 2, unit A: approval by link ──
   { method: "GET", route: "/v1/client-reviews", access: "clientReviews.handle" },
   {

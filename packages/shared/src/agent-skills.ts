@@ -61,6 +61,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Turns the approved brief into a post plan and a task graph.",
       "Reads every finished post before it reaches the approval queue.",
       "Drafts a new client's profile from its website and the discovery answers.",
+      "Reads what the team uploads in the Team tab and decides which agents learn from it.",
     ],
     actions: [
       {
@@ -78,6 +79,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         key: "MANAGER.profile",
         label: "Profile",
         what: "A first profile for a new client, for a person to review.",
+      },
+      {
+        key: "MANAGER.teach",
+        label: "Teach",
+        what: "Which agents learn what from an upload, as proposals.",
       },
     ],
   },
@@ -268,6 +274,20 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Banned words come from evidence: a word the client struck out, a competitor's slogan, a claim they are not allowed to make. Do not pad the list with guesses.
 - Say plainly what you could not find. A profile with three honest gaps is more use than one with three invented answers.
 - Write it for the next person: short sections, specific sentences, nothing that needs the website open beside it.`,
+  },
+  {
+    id: "teaching-the-team",
+    title: "Teaching the team",
+    summary: "Turning a document into the one or two notes an agent will act on, and nothing more.",
+    version: "v1",
+    for: ["MANAGER.teach"],
+    body: `- Read for what changes how an agent works, not for what is interesting. A page of background earns no note; one sentence that corrects a habit earns one.
+- Give a note to the agent that does the work it describes. Caption habits go to the Copywriter, framing to the Visual Director, slots to the Publisher, budgets to the Media Buyer; the Manager learns only what changes its own planning or QA.
+- Prefer updating a note the agent already carries over adding a new one. Two notes on the same craft are read as two half-notes.
+- When you rewrite a note, keep every line that still holds and change only what the material changes. The team reads the diff, so make the diff the lesson.
+- Write the way the other notes are written: one idea per bullet, the concrete word over the general one, no praise for the material and no explanation of yourself.
+- Material about one client is not craft. It belongs on that client, where every agent reads it when it works for that client and never when it works for another.
+- A standing rule is not up for debate. Material that would weaken one is set aside with the rule named, however good the rest of it is.`,
   },
   {
     id: "content-strategy",
@@ -548,4 +568,99 @@ export function skillsForAgent(agent: AgentName): AgentSkill[] {
 export function agentsForSkill(skill: AgentSkill): AgentName[] {
   const agents = skill.for.map((key) => key.split(".")[0] as AgentName);
   return [...new Set(agents)];
+}
+
+/* ─── The team's notes laid over the catalogue (roadmap item 6) ───────────────────────────────── */
+
+/**
+ * A craft note the team taught in the Team tab, as stored (TeamSkill): the current version of one
+ * key. A key that matches a house note replaces that note; any other key is a new note.
+ */
+export interface TaughtSkill {
+  /** The house note's id when it rewrites one; its own kebab-case key otherwise. */
+  key: string;
+  title: string;
+  summary: string;
+  body: string;
+  /** The `${agent}.${action}` keys whose prompt carries it. */
+  actions: readonly string[];
+  version: number;
+}
+
+/** The version label of a taught note, as the Team screen shows it. */
+export function taughtVersionLabel(version: number): string {
+  return `team v${version}`;
+}
+
+/**
+ * The catalogue the agents read: the house notes, each replaced by its taught version when the
+ * team rewrote it, then the notes the team added, in catalogue then key order. Pure, so the API
+ * and the tests build it the same way.
+ */
+export function mergeSkills(
+  base: readonly AgentSkill[],
+  taught: readonly TaughtSkill[],
+): AgentSkill[] {
+  const byKey = new Map<string, TaughtSkill>();
+  for (const note of taught) {
+    const current = byKey.get(note.key);
+    if (!current || note.version > current.version) byKey.set(note.key, note);
+  }
+  const merged: AgentSkill[] = base.map((skill) => {
+    const note = byKey.get(skill.id);
+    if (!note) return skill;
+    byKey.delete(skill.id);
+    return {
+      id: skill.id,
+      title: note.title,
+      summary: note.summary,
+      version: taughtVersionLabel(note.version),
+      for: note.actions as readonly AgentActionKey[],
+      body: note.body,
+    };
+  });
+  for (const note of [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key))) {
+    merged.push({
+      id: note.key,
+      title: note.title,
+      summary: note.summary,
+      version: taughtVersionLabel(note.version),
+      for: note.actions as readonly AgentActionKey[],
+      body: note.body,
+    });
+  }
+  return merged;
+}
+
+/** The skills one agent action carries, out of a given catalogue (skillsFor, for a merged one). */
+export function skillsForAction(
+  skills: readonly AgentSkill[],
+  agent: AgentName,
+  action: string,
+): AgentSkill[] {
+  const key = `${agent}.${action}`;
+  return skills.filter((skill) => skill.for.includes(key as AgentActionKey));
+}
+
+/** Every action key an agent is registered for, in profile order. */
+export function actionKeysOf(agent: AgentName): AgentActionKey[] {
+  return AGENT_PROFILES[agent].actions.map((action) => action.key);
+}
+
+/** A kebab-case key for a new note, unique among `taken`. */
+export function skillKeyFor(title: string, taken: ReadonlySet<string>): string {
+  const base =
+    title
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48)
+      .replace(/-+$/g, "") || "note";
+  const slug = /^[a-z]/.test(base) ? base : `note-${base}`;
+  if (!taken.has(slug)) return slug;
+  for (let n = 2; ; n += 1) {
+    const candidate = `${slug}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
 }

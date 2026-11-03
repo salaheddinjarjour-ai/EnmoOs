@@ -23,6 +23,9 @@ import { brandContextOf, dateFromIsoDate, isoDate, storedBrief, storedPlan } fro
 import { EventBatch } from "./events";
 import { lockCampaign } from "./locks";
 import { createAgentMessage, messageCreated } from "./messages";
+import { approveGraph } from "./graph";
+import { toServiceUser } from "../services/actor";
+import { can } from "@enmo/shared";
 
 /*
  * manager.plan (DESIGN §C "Manager plan", §D): the Manager turns the locked brief into a task
@@ -286,4 +289,21 @@ async function proposePlan(deps: Deps, proposal: Proposal): Promise<void> {
     version: proposal.version,
   });
   await events.publish(deps);
+  await autoStartPlan(deps, proposal, graphId);
+}
+
+/**
+ * A small first plan needs no sign-off: nothing goes out without each post's own approval, so
+ * the team sees a draft sooner. Started on behalf of whoever briefed the campaign, if they could
+ * have approved it themselves. A change request or a bigger plan still waits for a person.
+ */
+async function autoStartPlan(deps: Deps, proposal: Proposal, graphId: string): Promise<void> {
+  if (proposal.changeRequest !== null) return;
+  if (proposal.plan.posts.length > deps.config.AUTO_START_MAX_POSTS) return;
+  const campaign = await deps.prisma.campaign.findUnique({
+    where: { id: proposal.campaignId },
+    select: { createdBy: { select: { id: true, name: true, role: true } } },
+  });
+  if (!campaign || !can(campaign.createdBy.role, "plan.approve")) return;
+  await approveGraph(deps, toServiceUser(campaign.createdBy, null), graphId, { automatic: true });
 }

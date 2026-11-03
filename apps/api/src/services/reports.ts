@@ -72,7 +72,7 @@ export function toReportDto(row: ReportRow): ReportDto {
 
 /** Newest period first. Archived clients' reports are left out, as their other work is. */
 export async function listReports(
-  deps: Pick<Deps, "prisma">,
+  deps: Pick<Deps, "prisma" | "config">,
   query: ReportListQuery,
 ): Promise<ReportDto[]> {
   const rows = await deps.prisma.clientReport.findMany({
@@ -89,7 +89,7 @@ export async function listReports(
   return rows.map(toReportDto);
 }
 
-async function reportRow(deps: Pick<Deps, "prisma">, id: string): Promise<ReportRow> {
+async function reportRow(deps: Pick<Deps, "prisma" | "config">, id: string): Promise<ReportRow> {
   const row = await deps.prisma.clientReport.findFirst({
     where: { id, client: { archivedAt: null } },
     include: REPORT_INCLUDE,
@@ -98,7 +98,10 @@ async function reportRow(deps: Pick<Deps, "prisma">, id: string): Promise<Report
   return row;
 }
 
-export async function getReport(deps: Pick<Deps, "prisma">, id: string): Promise<ReportDto> {
+export async function getReport(
+  deps: Pick<Deps, "prisma" | "config">,
+  id: string,
+): Promise<ReportDto> {
   return toReportDto(await reportRow(deps, id));
 }
 
@@ -124,7 +127,7 @@ export interface ReportPeriod {
  * be built. `fresh` says which; two requests racing for the same period get the same row.
  */
 export async function claimReport(
-  deps: Pick<Deps, "prisma">,
+  deps: Pick<Deps, "prisma" | "config">,
   client: ResultsClient,
   period: ReportPeriod,
   createdById: string | null,

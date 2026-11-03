@@ -44,6 +44,7 @@ import {
 } from "./features";
 import { captureDueMetrics } from "./metrics";
 import { rescoreClient } from "./scoring";
+import { measuredJobs } from "./measured";
 
 /*
  * The weekly Analyst (DESIGN §F "Weekly Analyst"). Every ANALYST_CRON (Mondays 06:00 UTC)
@@ -128,7 +129,11 @@ function livePostCount(deps: Deps, clientId: string, range: LocalRange): Promise
       clientId,
       variants: {
         some: {
-          publishJob: { status: "PUBLISHED", publishedAt: { gte: range.start, lt: range.end } },
+          publishJob: {
+            status: "PUBLISHED",
+            ...measuredJobs(deps),
+            publishedAt: { gte: range.start, lt: range.end },
+          },
         },
       },
     },
@@ -314,7 +319,11 @@ function scoredVariantCount(
       score: { not: null },
       engagementRate: { not: null },
       post: { clientId: client.id },
-      publishJob: { status: "PUBLISHED", publishedAt: { gte: range.start, lt: range.end } },
+      publishJob: {
+        status: "PUBLISHED",
+        ...measuredJobs(deps),
+        publishedAt: { gte: range.start, lt: range.end },
+      },
     },
   });
 }
