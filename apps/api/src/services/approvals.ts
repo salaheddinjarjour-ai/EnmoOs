@@ -132,6 +132,26 @@ export async function listPendingApprovals(
   return rows.map((row) => toApprovalRequestDto(row, user));
 }
 
+export const PLACEHOLDER_VISUALS_NOTE =
+  "This post still has placeholder visuals. Ask for another take of each shot before approving it.";
+
+/**
+ * The posts among `postIds` that still show the mock provider's stand-ins. A server that renders
+ * for real must not sign those off; one running on the mock provider has nothing else to show.
+ */
+async function postsWithPlaceholders(
+  deps: Deps,
+  tx: DbTransaction,
+  postIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (deps.config.VISUAL_PROVIDER === "mock" || postIds.length === 0) return new Set();
+  const rows = await tx.asset.findMany({
+    where: { postId: { in: [...postIds] }, role: "SHOT", isCurrent: true, provider: "mock" },
+    select: { postId: true },
+  });
+  return new Set(rows.flatMap((row) => (row.postId ? [row.postId] : [])));
+}
+
 function rejectionError(reason: ChainRejection): AppError {
   switch (reason) {
     case "NOT_PENDING":
@@ -232,6 +252,12 @@ export async function decide(
     if (!request) throw notFound("Approval request");
     const transition = nextStateAfterDecision(chainState(request), user, body.decision);
     if (!transition.ok) throw rejectionError(transition.reason);
+    if (
+      body.decision === "APPROVE" &&
+      (await postsWithPlaceholders(deps, tx, [request.postId])).has(request.postId)
+    ) {
+      throw conflict(PLACEHOLDER_VISUALS_NOTE);
+    }
     const { outcome } = transition;
     // Changes go to the agents of the post's plan. A post no plan made (one made from a clip) has
     // none to ask: say so before anything is recorded, instead of failing half way.
@@ -288,7 +314,7 @@ export async function decide(
 
 type ApproveAllPlan =
   | { requestId: string; reason: "NOT_FOUND" }
-  | { requestId: string; request: LockedRequest; reason: ChainRejection }
+  | { requestId: string; request: LockedRequest; reason: ChainRejection | "PLACEHOLDER_VISUALS" }
   | { requestId: string; request: LockedRequest; outcome: ChainOutcome };
 
 type LockedRequest = Prisma.ApprovalRequestGetPayload<{
@@ -323,9 +349,17 @@ export async function approveAll(
         },
       });
       const byId = new Map(rows.map((row) => [row.id, row]));
+      const placeholders = await postsWithPlaceholders(
+        deps,
+        tx,
+        rows.map((row) => row.postId),
+      );
       const plans: ApproveAllPlan[] = ids.map((requestId) => {
         const request = byId.get(requestId);
         if (!request) return { requestId, reason: "NOT_FOUND" };
+        if (placeholders.has(request.postId)) {
+          return { requestId, request, reason: "PLACEHOLDER_VISUALS" };
+        }
         const transition = nextStateAfterDecision(chainState(request), user, "APPROVE");
         return transition.ok
           ? { requestId, request, outcome: transition.outcome }

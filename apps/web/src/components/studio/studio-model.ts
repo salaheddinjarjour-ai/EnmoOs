@@ -9,6 +9,7 @@ import {
   type PipelineAction,
   type PostDto,
 } from "@enmo/shared";
+import { onlyDryRun } from "@/components/post/publishing";
 
 /*
  * The Studio's view model (docs/LAB_STUDIO_PLAN.md): the places on a deliverable a note can pin
@@ -132,7 +133,7 @@ export type StudioMode =
   /** Approved or scheduled: an edit or another take reopens the approval. */
   | { kind: "approved" }
   /** Publishing, live or scored: read-only. */
-  | { kind: "out" }
+  | { kind: "out"; notPosted: boolean }
   /** Failed, or escalated to a person. */
   | { kind: "attention"; reason: string };
 
@@ -140,7 +141,7 @@ type ModePost = Pick<
   PostDto,
   "id" | "status" | "currentApproval" | "failed" | "needsAttention" | "attentionReason"
 > &
-  Partial<Pick<PostDto, "type" | "variants">>;
+  Partial<Pick<PostDto, "type" | "variants" | "publishing">>;
 
 const IN_FLIGHT: ReadonlySet<AgentTaskDto["status"]> = new Set(["QUEUED", "RUNNING", "WAITING"]);
 
@@ -188,7 +189,7 @@ export function studioMode(post: ModePost, tasks: readonly AgentTaskDto[]): Stud
     case "PUBLISHING":
     case "LIVE":
     case "SCORED":
-      return { kind: "out" };
+      return { kind: "out", notPosted: onlyDryRun(post.publishing ?? []) };
     case "IDEA":
     case "DRAFTING":
     case "VISUALIZING":
@@ -217,7 +218,9 @@ export function modeNotice(mode: StudioMode, agentsCanRevise: boolean): string |
     case "approved":
       return "Approved. An edit, or another take of a shot, reopens the approval with your change.";
     case "out":
-      return "This post has gone out, so it can't be changed here any more.";
+      return mode.notPosted
+        ? "This post finished a test run: nothing was posted to any account, and it can't be changed here any more."
+        : "This post has gone out, so it can't be changed here any more.";
     case "attention":
       return `Needs a person first: ${mode.reason}`;
   }
@@ -245,7 +248,8 @@ const ACTION_DONE: Readonly<Record<PipelineAction, string>> = {
   qa: "checked it",
 };
 
-type LogPost = Pick<PostDto, "id" | "approvedAt" | "liveAt"> & Partial<Pick<PostDto, "variants">>;
+type LogPost = Pick<PostDto, "id" | "approvedAt" | "liveAt"> &
+  Partial<Pick<PostDto, "variants" | "publishing">>;
 
 /** The cut's recorded versions (every variant records the same ones), newest first. */
 export function cutVersionsOf(post: Partial<Pick<PostDto, "variants">>): CutVersionDto[] {
@@ -312,7 +316,13 @@ export function versionLog(post: LogPost, tasks: readonly AgentTaskDto[]): Versi
     });
   }
   if (post.liveAt) {
-    entries.push({ id: "live", at: post.liveAt, kind: "live", title: "Live", detail: null });
+    entries.push({
+      id: "live",
+      at: post.liveAt,
+      kind: "live",
+      title: onlyDryRun(post.publishing ?? []) ? "Test run finished, not posted" : "Live",
+      detail: null,
+    });
   }
   for (const version of cutVersionsOf(post)) {
     entries.push({

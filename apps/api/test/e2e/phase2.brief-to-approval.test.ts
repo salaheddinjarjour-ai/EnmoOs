@@ -375,6 +375,70 @@ describe("the one-question rule", () => {
     });
   }
 
+  it("starts a small plan by itself, naming nobody as having approved it", async () => {
+    const h = (harness = await startHarness({
+      clock: new FakeClock(NOW),
+      env: { AUTO_START_MAX_POSTS: "60" },
+    }));
+    const db = testDb();
+    const admin = await createUser({ role: "ADMIN", name: "Salah" });
+    await createClient({
+      name: "Qahwa Co",
+      bannedWords: BANNED,
+      enabledPlatforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
+    });
+    const api = apiFor(h, await sessionCookieFor(admin, { now: h.clock.now() }));
+    const created = await api<CampaignDto>("POST", "/v1/campaigns", { message: BRIEF });
+    await h.waitFor(async () =>
+      (await db.chatMessage.count({
+        where: { threadId: created.body.threadId, kind: "CLARIFY" },
+      })) > 0
+        ? true
+        : null,
+    );
+    await api<ChatMessageDto>("POST", `/v1/threads/${created.body.threadId}/messages`, {
+      content: ANSWER,
+    });
+    const graph = await h.waitFor(async () => {
+      const row = await db.taskGraph.findFirst({ where: { campaignId: created.body.id } });
+      return row?.status === "APPROVED" ? row : null;
+    });
+    expect(graph.approvedById).toBeNull();
+    expect(graph.approvedAt).not.toBeNull();
+    expect(await db.post.count({ where: { campaignId: created.body.id } })).toBeGreaterThan(0);
+  });
+
+  it("leaves a plan bigger than the limit waiting for a person", async () => {
+    const h = (harness = await startHarness({
+      clock: new FakeClock(NOW),
+      env: { AUTO_START_MAX_POSTS: "1" },
+    }));
+    const db = testDb();
+    const admin = await createUser({ role: "ADMIN", name: "Salah" });
+    await createClient({
+      name: "Qahwa Co",
+      bannedWords: BANNED,
+      enabledPlatforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
+    });
+    const api = apiFor(h, await sessionCookieFor(admin, { now: h.clock.now() }));
+    const created = await api<CampaignDto>("POST", "/v1/campaigns", { message: BRIEF });
+    await h.waitFor(async () =>
+      (await db.chatMessage.count({
+        where: { threadId: created.body.threadId, kind: "CLARIFY" },
+      })) > 0
+        ? true
+        : null,
+    );
+    await api<ChatMessageDto>("POST", `/v1/threads/${created.body.threadId}/messages`, {
+      content: ANSWER,
+    });
+    const graph = await h.waitFor(() =>
+      db.taskGraph.findFirst({ where: { campaignId: created.body.id } }),
+    );
+    expect(graph.status).toBe("PROPOSED");
+    expect(await db.post.count({ where: { campaignId: created.body.id } })).toBe(0);
+  });
+
   it("locks the brief with written assumptions instead of asking again", async () => {
     const h = (harness = await startHarness({ clock: new FakeClock(NOW) }));
     const { campaign, client } = await briefing(h);

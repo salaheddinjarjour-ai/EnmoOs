@@ -234,12 +234,15 @@ export function ghostNote(item: CalendarGhostItem): string {
 
 /** A published job with somewhere to go: its chip links to the live post. */
 export function liveUrlOf(item: CalendarItemDto): string | null {
-  return item.kind === "job" && item.status === "PUBLISHED" ? item.liveUrl : null;
+  return item.kind === "job" && item.status === "PUBLISHED" && !item.dryRun ? item.liveUrl : null;
 }
 
 /** A job's publish state (a published one reads Live); a ghost is Planned. */
 export function eventStatus(item: CalendarItemDto): PublishMarkStatus {
-  return item.kind === "ghost" ? { label: "Planned", tone: "planned" } : publishMark(item.status);
+  if (item.kind === "ghost") return { label: "Planned", tone: "planned" };
+  return item.status === "PUBLISHED" && item.dryRun
+    ? { label: "Not posted (test)", tone: "waiting" }
+    : publishMark(item.status);
 }
 
 export const SLOT_SOURCE_LABEL: Readonly<Record<SlotSource, string>> = {

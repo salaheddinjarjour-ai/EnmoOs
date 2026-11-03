@@ -20,6 +20,7 @@ import { HOUR_MS } from "../../lib/clock";
 import { parseStored } from "../../lib/stored";
 import type { ServiceUser } from "../actor";
 import { clientScope, postHistoryScope } from "./scope";
+import { measuredJobs, readableBaselines } from "../../learning/measured";
 
 /*
  * GET /v1/dashboard/growth (DESIGN §F "Growth dashboard v1"; Phase 6 unit U3): the North Star
@@ -120,6 +121,7 @@ async function approvalStats(deps: Deps, query: DashboardQuery) {
       status: true,
       approvedAt: true,
       humanEditCount: true,
+      variants: { select: { publishJob: { select: { dryRun: true } } } },
       approvalRequests: {
         // Reviews only: not the scheduler's approval of an imported post.
         where: {
@@ -142,6 +144,12 @@ async function approvalStats(deps: Deps, query: DashboardQuery) {
     }));
   const published = posts
     .filter((post) => post.status === "LIVE" || post.status === "SCORED")
+    // A dry run saved nobody any publishing work on a server that reports real results.
+    .filter(
+      (post) =>
+        deps.config.SHOW_SIMULATED_RESULTS ||
+        post.variants.some((variant) => variant.publishJob?.dryRun === false),
+    )
     .map((post) => ({ type: post.type, approvalRounds: post.approvalRequests.length }));
   return {
     approvalPassRate: approvalPassRate(approved),
@@ -186,7 +194,9 @@ async function weeklyScores(
     where: {
       score: { not: null },
       post: postHistoryScope(query),
-      publishJob: { is: { status: "PUBLISHED", publishedAt: { gte: from } } },
+      publishJob: {
+        is: { status: "PUBLISHED", ...measuredJobs(deps), publishedAt: { gte: from } },
+      },
     },
     select: {
       postId: true,
@@ -237,6 +247,7 @@ async function weeklyScores(
 
 interface BaselineRow {
   id: string;
+  clientId: string;
   platform: string;
   engagementRate: number;
   source: string;
@@ -245,14 +256,16 @@ interface BaselineRow {
 
 async function currentBaselines(deps: Deps, query: DashboardQuery): Promise<GrowthBaselineDto[]> {
   // The newest row per client and platform, off the (clientId, platform, computedAt) index.
-  const rows = await deps.prisma.$queryRaw<BaselineRow[]>`
+  const readable = await readableBaselines(deps, query.clientId ? [query.clientId] : undefined);
+  const stored = await deps.prisma.$queryRaw<BaselineRow[]>`
     SELECT DISTINCT ON (b."clientId", b.platform)
-      b.id, b.platform::text AS platform, b."engagementRate", b.source, b."computedAt"
+      b.id, b."clientId", b.platform::text AS platform, b."engagementRate", b.source, b."computedAt"
     FROM "AccountBaseline" b
     JOIN "Client" c ON c.id = b."clientId"
     WHERE c."archivedAt" IS NULL
       ${query.clientId ? Prisma.sql`AND b."clientId" = ${query.clientId}` : Prisma.empty}
     ORDER BY b."clientId", b.platform, b."computedAt" DESC, b.id DESC`;
+  const rows = stored.filter((row) => readable(row.clientId, row.platform, row.computedAt));
   return Platform.options.flatMap((platform): GrowthBaselineDto[] => {
     const current = rows.filter((row) => row.platform === platform);
     if (current.length === 0) return [];

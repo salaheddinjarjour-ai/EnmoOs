@@ -29,6 +29,7 @@ import { utcDayStart } from "../budget";
 import { baselinesOf, PUBLISHED_VARIANT_SELECT, publishedVariantOf } from "../results";
 import { postRowOf } from "../results-model";
 import { briefInFlightScope, campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
+import { measuredJobs } from "../../learning/measured";
 
 /*
  * GET /v1/dashboard/alerts (DESIGN §G "AlertsPanel"; Phase 6 unit U3): what needs a person now,
@@ -664,7 +665,9 @@ async function performanceAlerts(deps: Deps, query: DashboardQuery): Promise<Ale
   const rows = await deps.prisma.postVariant.findMany({
     where: {
       post: postInFlightScope(query),
-      publishJob: { is: { status: "PUBLISHED", publishedAt: { gte: since } } },
+      publishJob: {
+        is: { status: "PUBLISHED", ...measuredJobs(deps), publishedAt: { gte: since } },
+      },
       metrics: { some: { ageHours: { gte: PERFORMANCE_ALERT.minAgeHours } } },
     },
     select: PUBLISHED_VARIANT_SELECT,

@@ -9,6 +9,7 @@ import {
   RequeueToken,
   type ManagerIntakeJob,
   type ManagerPlanJob,
+  type ManagerSteerJob,
 } from "../jobs/queues";
 import { AUDIT_ENTITY, recordAudit } from "../services/audit";
 import { getBudget, nextUtcMidnight, utcDay } from "../services/budget";
@@ -190,7 +191,7 @@ export const PLAN_UNAVAILABLE_REPLY =
 
 export interface JobFailure {
   campaignId: string;
-  action: "intake" | "plan";
+  action: "intake" | "plan" | "steer";
   error: unknown;
   content: string;
 }
@@ -231,6 +232,7 @@ export async function reportJobFailure(deps: Deps, failure: JobFailure): Promise
 
 type DeferredJob =
   | { name: typeof JOB.managerIntake; data: ManagerIntakeJob }
+  | { name: typeof JOB.managerSteer; data: ManagerSteerJob }
   | { name: typeof JOB.managerPlan; data: ManagerPlanJob };
 
 export interface BudgetDeferral {
@@ -250,6 +252,11 @@ export async function deferForBudget(deps: Deps, deferral: BudgetDeferral): Prom
   if (job.name === JOB.managerIntake) {
     await deps.queues.add(job.name, job.data, {
       jobId: `${jobIds.managerIntake(job.data)}-${token}`,
+      delayMs,
+    });
+  } else if (job.name === JOB.managerSteer) {
+    await deps.queues.add(job.name, job.data, {
+      jobId: `${jobIds.managerSteer(job.data)}-${token}`,
       delayMs,
     });
   } else {

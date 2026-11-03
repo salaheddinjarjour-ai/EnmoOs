@@ -18,6 +18,7 @@ import {
   type BaselineRow,
   type PublishedVariant,
 } from "./results-model";
+import { measuredJobs, readableBaselines } from "../learning/measured";
 
 /*
  * Results (Phase 2, unit E; docs/PHASE_2_PLAN.md): how the posts a client published in a range of
@@ -87,9 +88,10 @@ export function publishedVariantOf(row: PublishedVariantRow): PublishedVariant |
 
 /** The newest baseline of each platform for the clients: what a variant is measured against now. */
 export async function baselinesOf(
-  deps: Pick<Deps, "prisma">,
+  deps: Pick<Deps, "prisma" | "config">,
   clientIds: readonly string[],
 ): Promise<Map<string, Map<BaselineRow["platform"], BaselineRow>>> {
+  const readable = await readableBaselines(deps, clientIds);
   const rows = await deps.prisma.accountBaseline.findMany({
     where: { clientId: { in: [...clientIds] } },
     orderBy: [{ computedAt: "desc" }, { id: "desc" }],
@@ -103,6 +105,7 @@ export async function baselinesOf(
   });
   const grouped = new Map<string, BaselineRow[]>();
   for (const { clientId, source, ...row } of rows) {
+    if (!readable(clientId, row.platform, row.computedAt)) continue;
     grouped.set(clientId, [
       ...(grouped.get(clientId) ?? []),
       { ...row, source: parseStored(BaselineSource, source, "AccountBaseline.source") },
@@ -139,7 +142,7 @@ export function inclusiveDays(from: string, to: string): number {
 
 /** The results of `client` for the client-local days `from` to `to`, both included. */
 export async function resultsFor(
-  deps: Pick<Deps, "prisma">,
+  deps: Pick<Deps, "prisma" | "config">,
   client: ResultsClient,
   from: string,
   to: string,
@@ -150,7 +153,11 @@ export async function resultsFor(
       where: {
         post: { clientId: client.id },
         publishJob: {
-          is: { status: "PUBLISHED", publishedAt: { gte: range.start, lt: range.end } },
+          is: {
+            status: "PUBLISHED",
+            ...measuredJobs(deps),
+            publishedAt: { gte: range.start, lt: range.end },
+          },
         },
       },
       select: PUBLISHED_VARIANT_SELECT,
@@ -173,7 +180,7 @@ export async function resultsFor(
 
 /** GET /v1/results: without a range, the client's last RESULTS_DEFAULT_DAYS days, today included. */
 export async function getResults(
-  deps: Pick<Deps, "prisma" | "clock">,
+  deps: Pick<Deps, "prisma" | "clock" | "config">,
   query: ResultsQuery,
 ): Promise<ResultsResponse> {
   const client = await activeClient(deps, query.clientId);

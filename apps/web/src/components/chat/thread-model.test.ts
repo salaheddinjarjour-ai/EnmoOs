@@ -120,8 +120,12 @@ describe("managerThinking", () => {
     expect(managerThinking(planning, [brief("m2"), agentText("m3")])).toBe(false);
   });
 
-  it("is never on once production runs", () => {
-    expect(managerThinking(producing, [plan("m3"), user("m4")])).toBe(false);
+  it("waits on a reply during production, but not for good", () => {
+    const at = new Date(user("m4").createdAt).getTime();
+    expect(managerThinking(producing, [plan("m3"), user("m4")], at + 1_000)).toBe(true);
+    expect(managerThinking(producing, [plan("m3"), user("m4")], at + 3 * 60_000)).toBe(false);
+    expect(managerThinking(producing, [user("m3"), agentText("m4")], at)).toBe(false);
+    expect(managerThinking(producing, [plan("m3")], at)).toBe(false);
   });
 });
 
@@ -152,9 +156,15 @@ describe("managerNotes", () => {
 });
 
 describe("composerMode", () => {
-  it("closes while the Manager thinks and once the brief is locked", () => {
+  it("stays open during production, so the team can talk to the Manager", () => {
+    expect(composerMode(producing, [plan("m1")]).kind).toBe("message");
+    expect(
+      composerMode(producing, [user("m1")], Date.parse(user("m1").createdAt) + 1_000).kind,
+    ).toBe("closed");
+  });
+
+  it("closes while the Manager thinks and for an archived campaign", () => {
     expect(composerMode(briefing, [user("m1")]).kind).toBe("closed");
-    expect(composerMode(producing, [plan("m1")]).kind).toBe("closed");
     expect(composerMode({ ...briefing, status: "ARCHIVED" }, [clarify("m1")])).toEqual({
       kind: "closed",
       reason: "This campaign is archived.",

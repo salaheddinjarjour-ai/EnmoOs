@@ -102,7 +102,9 @@ function Shot({
         : mode.kind === "working"
           ? "The team is working on this post; ask once it is back for review."
           : mode.kind === "out"
-            ? "This post has gone out."
+            ? mode.notPosted
+              ? "This post finished a test run."
+              : "This post has gone out."
             : mode.kind === "attention"
               ? "This post needs a person first."
               : null;

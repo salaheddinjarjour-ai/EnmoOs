@@ -45,39 +45,46 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
         <span className="tabular-nums text-xs text-steel">{formatPostMix(brief.postMix)}</span>
         <PlatformChips platforms={brief.platforms} />
       </div>
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-        {brief.productFocus ? <Row term="Focus">{brief.productFocus}</Row> : null}
-        {brief.audience ? <Row term="Audience">{brief.audience}</Row> : null}
-        {brief.cadenceNotes ? <Row term="Cadence">{brief.cadenceNotes}</Row> : null}
-        {brief.keyMessages.length > 0 ? (
-          <Row term="Key messages">
-            <ul className="flex flex-col gap-1">
-              {brief.keyMessages.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </Row>
-        ) : null}
-        {brief.constraints.length > 0 ? (
-          <Row term="Constraints">
-            <ul className="flex flex-col gap-1">
-              {brief.constraints.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </Row>
-        ) : null}
-      </dl>
-      {brief.assumptions.length > 0 ? (
-        <div className="rounded-md border border-line bg-paper/[0.02] px-3.5 py-3">
-          <p className="mb-2 text-xs text-steel font-medium">Assumed, not asked</p>
-          <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-paper/80 marker:text-steel">
-            {brief.assumptions.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+      <details className="group text-sm">
+        <summary className="cursor-pointer text-xs font-medium text-steel hover:text-paper">
+          Details and what we assumed
+        </summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+            {brief.productFocus ? <Row term="Focus">{brief.productFocus}</Row> : null}
+            {brief.audience ? <Row term="Audience">{brief.audience}</Row> : null}
+            {brief.cadenceNotes ? <Row term="Cadence">{brief.cadenceNotes}</Row> : null}
+            {brief.keyMessages.length > 0 ? (
+              <Row term="Key messages">
+                <ul className="flex flex-col gap-1">
+                  {brief.keyMessages.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </Row>
+            ) : null}
+            {brief.constraints.length > 0 ? (
+              <Row term="Constraints">
+                <ul className="flex flex-col gap-1">
+                  {brief.constraints.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </Row>
+            ) : null}
+          </dl>
+          {brief.assumptions.length > 0 ? (
+            <div className="rounded-md border border-line bg-paper/[0.02] px-3.5 py-3">
+              <p className="mb-2 text-xs text-steel font-medium">Assumed, not asked</p>
+              <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-paper/80 marker:text-steel">
+                {brief.assumptions.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </details>
     </section>
   );
 }

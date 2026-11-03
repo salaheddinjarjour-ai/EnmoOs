@@ -560,29 +560,27 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
     // The open calendar follows over SSE: the job reads LIVE and links its live post.
     const published = (await clientJobs(page)).find((job) => job.id === first.id)!;
     expect(published.liveUrl).toMatch(DRY_RUN_URL);
-    const liveChip = dayList(page, published.date).getByRole("link", {
-      name: `${jobChipName(published, "Live")}, open the live post`,
-      exact: true,
-    });
-    await expect(liveChip).toBeVisible();
-    await expect(liveChip).toHaveAttribute("href", published.liveUrl!);
-    await expect(liveChip).toHaveAttribute("target", "_blank");
+    // Nothing was posted, so the chip says so and links nowhere.
+    await expect(
+      dayList(page, published.date).getByRole("button", {
+        name: jobChipName(published, "Not posted (test)"),
+        exact: true,
+      }),
+    ).toBeVisible();
 
     // The post card says the same, per platform, with the "Dry run" tag.
     const post = posts.find((candidate) => candidate.id === published.postId)!;
     await page.goto(`/brief/${shared.campaignId!}`);
     const card = page.getByRole("article", { name: `Post ${post.ref}`, exact: true });
-    await expect(card).toContainText("Live");
+    await expect(card).toContainText("Not posted (test)");
+    await expect(card).not.toContainText("Live");
     const publishing = card.getByRole("list", { name: "Publishing" });
     for (const entry of post.publishing) {
       const line = publishing.getByRole("listitem", {
-        name: `${PLATFORM_LABEL[entry.platform]}: Live`,
+        name: `${PLATFORM_LABEL[entry.platform]}: Not posted (test)`,
       });
       await expect(line).toContainText("Dry run");
-      await expect(line.getByRole("link", { name: "View live post" })).toHaveAttribute(
-        "href",
-        entry.liveUrl!,
-      );
+      await expect(line.getByRole("link", { name: "View live post" })).toHaveCount(0);
     }
   } finally {
     await context.close();

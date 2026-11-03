@@ -10,6 +10,7 @@ import { entityUpdated } from "../realtime/entity";
 import { claimReport, queueReportBuild, reportDataJson, reportDataOf } from "./reports";
 import { inclusiveDays, resultsFor, type ResultsClient } from "./results";
 import { periodPhrase, previousMonth, reportNumbersOf } from "./results-model";
+import { measuredJobs } from "../learning/measured";
 
 /*
  * report.build and tick.reports (Phase 2, unit E). The build snapshots a period's numbers
@@ -243,6 +244,7 @@ export async function reportsTick(deps: Deps): Promise<{ created: number }> {
     const published = await deps.prisma.publishJob.count({
       where: {
         status: "PUBLISHED",
+        ...measuredJobs(deps),
         publishedAt: { gte: range.start, lt: range.end },
         variant: { post: { clientId: client.id } },
       },

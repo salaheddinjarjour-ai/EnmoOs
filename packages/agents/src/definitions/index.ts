@@ -27,6 +27,8 @@ import type {
   ReportOutput,
   StrategistInput,
   StrategistOutput,
+  SteerInput,
+  SteerOutput,
   TeachInput,
   TeachOutput,
   VisualDirectInput,
@@ -46,6 +48,7 @@ import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
 import { managerTeach } from "./teach";
+import { managerSteer } from "./steer";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
@@ -66,6 +69,7 @@ export { mediaBuyerPlan } from "./media-buyer";
 export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
 export { managerTeach } from "./teach";
+export { managerSteer } from "./steer";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 /** Every agent action the orchestrator runs, by `${agent}.${action}`. Later phases add theirs. */
@@ -89,6 +93,8 @@ export interface AgentDefinitions {
   "VISUAL_DIRECTOR.designReview": AgentDefinition<DesignReviewInput, DesignReviewOutput>;
   // Roadmap item 6: teach the team from an upload in the Team tab.
   "MANAGER.teach": AgentDefinition<TeachInput, TeachOutput>;
+  // A message to the Manager while the campaign is in production.
+  "MANAGER.steer": AgentDefinition<SteerInput, SteerOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -113,6 +119,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "VISUAL_DIRECTOR.design": visualDirectorDesign,
   "VISUAL_DIRECTOR.designReview": visualDirectorDesignReview,
   "MANAGER.teach": managerTeach,
+  "MANAGER.steer": managerSteer,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */

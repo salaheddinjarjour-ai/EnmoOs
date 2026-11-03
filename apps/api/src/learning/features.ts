@@ -9,6 +9,7 @@ import {
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { refNumber } from "../orchestrator/progress";
+import { measuredJobs } from "./measured";
 
 /*
  * The weekly Analyst's feature table (DESIGN §F "Weekly Analyst" 3): one AnalystPost row per
@@ -61,7 +62,11 @@ function scoredVariantsIn(deps: Deps, clientId: string, range: LocalRange) {
       score: { not: null },
       engagementRate: { not: null },
       post: { clientId },
-      publishJob: { status: "PUBLISHED", publishedAt: { gte: range.start, lt: range.end } },
+      publishJob: {
+        status: "PUBLISHED",
+        ...measuredJobs(deps),
+        publishedAt: { gte: range.start, lt: range.end },
+      },
     },
     select: {
       platform: true,

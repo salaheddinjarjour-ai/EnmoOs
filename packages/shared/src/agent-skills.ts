@@ -62,6 +62,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Reads every finished post before it reaches the approval queue.",
       "Drafts a new client's profile from its website and the discovery answers.",
       "Reads what the team uploads in the Team tab and decides which agents learn from it.",
+      "Answers the team during production and sends their changes to the right post.",
     ],
     actions: [
       {
@@ -84,6 +85,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         key: "MANAGER.teach",
         label: "Teach",
         what: "Which agents learn what from an upload, as proposals.",
+      },
+      {
+        key: "MANAGER.steer",
+        label: "Chat",
+        what: "A short answer during production, and the posts a message changes.",
       },
     ],
   },
@@ -274,6 +280,17 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Banned words come from evidence: a word the client struck out, a competitor's slogan, a claim they are not allowed to make. Do not pad the list with guesses.
 - Say plainly what you could not find. A profile with three honest gaps is more use than one with three invented answers.
 - Write it for the next person: short sections, specific sentences, nothing that needs the website open beside it.`,
+  },
+  {
+    id: "talking-during-production",
+    title: "Talking during production",
+    summary: "Answering in a sentence and acting on what was asked, without a meeting about it.",
+    version: "v1",
+    for: ["MANAGER.steer"],
+    body: `- Answer what was asked and stop. No recap of the plan, no list of next steps, no offer of more help.
+- A change is a change: pass it on in the person's own words, without improving it.
+- Work out the post yourself when you can. Ask which one only when two readings would change different posts.
+- A remark isn't a request. "Looks good so far" changes nothing.`,
   },
   {
     id: "teaching-the-team",
