@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOGO_REQUEST, validateLogo, type LogoInput, type LogoOutput } from "../src";
+import { asksForPeople, LOGO_REQUEST, validateLogo, type LogoInput, type LogoOutput } from "../src";
 
 describe("LOGO_REQUEST", () => {
   it.each([
@@ -14,6 +14,9 @@ describe("LOGO_REQUEST", () => {
     "ابغى لوجو لمحل قهوة",
     "لوجو جديد",
     "شعار لمطعم",
+    "logo ideas for Qahwa",
+    "صمم لي شعار لمطعمي",
+    "logo for Layali Tea",
   ])("catches %s", (text) => {
     expect(LOGO_REQUEST.test(text)).toBe(true);
   });
@@ -29,8 +32,38 @@ describe("LOGO_REQUEST", () => {
     "حط اللوجو على البوست",
     "اكتب بوست عن القهوة",
     "two reels about cold drinks",
+    "announce our new logo on Instagram",
+    "post about our new logo launch",
+    "write a caption about a logo for the new cafe",
+    "منشور عن شعار جديد",
+    "reveal the logo next week",
+    "our new logo goes live on Sunday",
   ])("leaves %s alone", (text) => {
     expect(LOGO_REQUEST.test(text)).toBe(false);
+  });
+});
+
+describe("asksForPeople", () => {
+  const ask = (about: string, style = "") => asksForPeople({ about, style });
+
+  it.each(["a woman with long hair", "a bride", "a dancer", "bikini", "عروس", "بنت"])(
+    "refuses %s in the style line",
+    (style) => {
+      expect(ask("", style)).toBe(true);
+    },
+  );
+
+  it("refuses a person asked for in the picture", () => {
+    expect(ask("a logo with a woman holding a cup")).toBe(true);
+    expect(ask("a picture of a girl")).toBe(true);
+    expect(ask("صورة بنت تشرب قهوة")).toBe(true);
+  });
+
+  it("lets a real business say who it serves", () => {
+    expect(ask("A salon for women")).toBe(false);
+    expect(ask("We sell face cream")).toBe(false);
+    expect(ask("Wedding dresses for brides")).toBe(false);
+    expect(ask("A tea house", "simple and green")).toBe(false);
   });
 });
 

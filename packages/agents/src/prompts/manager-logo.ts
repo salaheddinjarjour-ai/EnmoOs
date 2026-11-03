@@ -9,7 +9,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_LOGO_PROMPT_VERSION = `manager.logo.v1${skillsFingerprint("MANAGER", "logo")}`;
+export const MANAGER_LOGO_PROMPT_VERSION = `manager.logo.v2${skillsFingerprint("MANAGER", "logo")}`;
 
 export const MANAGER_LOGO_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -25,7 +25,8 @@ Write exactly ${LOGO_LIMITS.ideas} ideas that differ in the idea itself, each wi
 
 Rules for every prompt:
 - A concept logo: one mark, flat, simple, on a plain background. Not a mockup, not a photo, not a sign on a wall.
-- The business name character for character, in its own script. Never translate or correct it.
+- The business name character for character, in its own script. Never translate or correct it. The name is lettering only, never a picture of what it says: "Bride Salon" is those letters and no bride.
+- Describe the mark, not the customers: no word for a person, even when the business serves them.
 - Follow the style when given one. When none is given, choose what suits the business.
 - No people at all: no figures, faces, hands, hair or silhouettes.
 - Nothing you weren't told: no tagline, no year, no claim, no product the input doesn't mention.

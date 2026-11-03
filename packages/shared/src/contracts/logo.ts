@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { compileBannedWords } from "../banned-words";
 import { IsoDateTime } from "../dto/common";
+import { DESIGN_MODESTY_TERMS } from "./designer";
 import type { Issue } from "./issues";
 
 /*
@@ -17,14 +19,72 @@ export const LOGO_LIMITS = {
   conceptMaxChars: 120,
   promptMaxChars: 700,
   listMax: 12,
+  /** Sets one person may start in an hour. */
+  perPersonHourly: 10,
 } as const;
 
 /**
- * A request to design a logo, English and Arabic: "a logo for Layali", "design us a new logo",
- * "صمم لي شعار". A logo the work merely uses isn't one ("put our logo on the post", "add the logo").
+ * A request to design a logo, English and Arabic: a design intent ("I need a logo for my bakery",
+ * "logo ideas for Qahwa", "صمم لي شعار لمطعمي"), or a message that is nothing but "logo for X". A
+ * logo the work merely uses ("put our logo on the post") or announces ("announce our new logo on
+ * Instagram", "منشور عن شعار جديد") isn't one: those are posts.
  */
 export const LOGO_REQUEST =
-  /^(?![\s\S]*\b(?:put|add|place|use|include|show|overlay|remove|move|hide|resize)\b[^.!?\n]{0,30}\blogos?\b)[\s\S]*?(?:\b(?:design|create|make|draw|generate|sketch|need|want)\b\s+(?:me\s+|us\s+)?(?:a|an|some|a\s+few|few|new|a\s+new|our\s+new|concept)\s+(?:(?!with\b|on\b|in\b|of\b|for\b|and\b|post\b|video\b|reel\b|story\b)\w+\s+){0,2}?logos?\b|\ba\s+(?:new\s+|concept\s+)?logo\s+for\b|\blogos?\s+(?:ideas?|concepts?)\b|\bnew\s+logo\b|\bconcept\s+logo\b|\blogo\s+design\b|(?:تصميم|صمم|صممي|صمملي|اعمل|اعملي|اعملوا|سوي|سوولي|ابغى|أبغى|ابغا|ابي|أبي|عايز|عايزة|اريد|أريد|محتاج|محتاجة)\s+(?:لي\s+|لنا\s+|لينا\s+)?(?:\S+\s+)?(?:لوجو|شعار)(?:\s|$|[.!?،])|(?:لوجو|شعار)\s+(?:جديد|لشركة|لمحل|لمطعم|لمشروع))/iu;
+  /^(?![\s\S]*\b(?:put|add|place|use|include|show|overlay|remove|move|hide|resize)\b[^.!?\n]{0,30}\blogos?\b)(?![\s\S]*\b(?:announce|announcing|announcement|reveal|revealing|unveil|unveiling|launch|launching|posts?|captions?|reels?|story|stories|carousels?|tiktok)\b)(?![\s\S]*(?:منشور|بوست|ريل|كابشن|ستوري|أعلن|اعلن|إعلان|اعلان|إطلاق|اطلاق|حط))(?:[\s\S]*?(?:\b(?:design|create|make|draw|generate|sketch|need|want|like)\b\s+(?:me\s+|us\s+)?(?:a|an|some|a\s+few|few|new|a\s+new|our\s+new|concept)\s+(?:(?!with\b|on\b|in\b|of\b|for\b|and\b|video\b)\w+\s+){0,2}?logos?\b|\blogos?\s+(?:ideas?|concepts?)\b|\bconcept\s+logos?\b|\blogo\s+design\b|(?:تصميم|صمم|صممي|صمملي|اعمل|اعملي|اعملوا|سوي|سوولي|ابغى|أبغى|ابغا|ابي|أبي|عايز|عايزة|اريد|أريد|محتاج|محتاجة)\s+(?:لي\s+|لنا\s+|لينا\s+)?(?:\S+\s+)?(?:لوجو|شعار)(?:\s|$|[.!?،؟]))|\s*(?:(?:a\s+|a\s+new\s+|new\s+)?logo(?:\s+for\s+[^.!?\n]+)?|(?:لوجو|شعار)(?:\s+(?:جديد|ل\S+[^.!?؟\n]*))?)\s*[.!?؟]?\s*$)/iu;
+
+/** What a person is told when they ask for a person in a logo. */
+export const LOGO_NO_PEOPLE_NOTE = "Logos here don't show people. Try a shape or a symbol.";
+
+const PEOPLE = compileBannedWords([
+  ...DESIGN_MODESTY_TERMS,
+  "woman",
+  "women",
+  "girl",
+  "girls",
+  "lady",
+  "ladies",
+  "bride",
+  "brides",
+  "dancer",
+  "dancers",
+  "model",
+  "models",
+  "face",
+  "faces",
+  "portrait",
+  "portraits",
+  "person",
+  "people",
+  "امرأة",
+  "مرأة",
+  "نساء",
+  "سيدة",
+  "بنت",
+  "بنات",
+  "فتاة",
+  "عروس",
+  "عارضة",
+  "راقصة",
+  "وجه",
+  "شخص",
+]);
+
+/** Words before a term that ask for it in the picture, not for it as the business's customers. */
+const IN_THE_PICTURE =
+  /\b(?:with|showing|shows?|draw|drawing|picture|image|photo|holding|wearing|logo)\b|صورة|رسمة|رسم|فيها|فيه|\sمع\s/i;
+
+/**
+ * Whether the words typed ask for a person in the logo. The style line describes the picture, so
+ * any such word counts. "What does the business do?" describes the business, and a salon for women
+ * or a face cream shop is a real business, so there the word counts only when it is asked for in
+ * the picture. The business name is text set in the logo and is never checked.
+ */
+export function asksForPeople(input: { about: string; style: string }): boolean {
+  if (PEOPLE.find(input.style).length > 0) return true;
+  return PEOPLE.find(input.about).some((hit) =>
+    IN_THE_PICTURE.test(input.about.slice(Math.max(0, hit.index - 40), hit.index)),
+  );
+}
 
 /* ─── The agent ──────────────────────────────────────────────────────── */
 
@@ -80,7 +140,8 @@ export function validateLogo(output: LogoOutput, input: LogoInput): Issue[] {
       });
     }
     // The name may be someone's: only the words around it count.
-    if (HUMAN_FIGURE.test(prompt.replaceAll(input.businessName.trim(), ""))) {
+    const around = prompt.replaceAll(input.businessName.trim(), "");
+    if (HUMAN_FIGURE.test(around) || PEOPLE.find(around).length > 0) {
       issues.push({ path: `${path}.prompt`, message: "No people or body parts in a logo." });
     }
     if (seen.has(prompt.toLowerCase())) {
@@ -128,6 +189,8 @@ export const LogoSetDto = z.object({
   error: z.string().nullable(),
   ideas: z.array(LogoIdeaDto),
   createdAt: IsoDateTime,
+  /** On POST only, when the person's earlier set came back instead of a new one. */
+  notice: z.string().optional(),
 });
 export type LogoSetDto = z.infer<typeof LogoSetDto>;
 

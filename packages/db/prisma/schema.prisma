@@ -1413,7 +1413,7 @@ model LogoIdea {
   position      Int
   concept       String
   prompt        String
-  /// QUEUED | RENDERING | READY | FAILED
+  /// QUEUED | SUBMITTING | RENDERING | READY | FAILED
   status        String   @default("QUEUED")
   /// mock | higgsfield. A mock render is a stand-in, never a logo.
   provider      String

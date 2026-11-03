@@ -5,6 +5,7 @@ import {
   extensionForMimeType,
   isPermanentVisualError,
   type VisualOutput,
+  type VisualSubmitResult,
 } from "@enmo/providers";
 import { UnrecoverableError } from "bullmq";
 import type { Deps } from "../deps";
@@ -15,6 +16,7 @@ import {
   type LogoRenderJob,
 } from "../jobs/queues";
 import type { RunAttempt } from "../jobs/types";
+import { hasBudgetToday } from "../services/budget";
 import { runAgentFor } from "./agent-run";
 import { imageSize, RENDER_POLL_MAX_ATTEMPTS } from "./renders";
 
@@ -42,8 +44,11 @@ function plainReason(raw: string): string {
   return /credit|quota|billing|payment/i.test(raw) ? NO_CREDIT : COULD_NOT_DRAW;
 }
 
-export function logoRenderPrompt(idea: Pick<LogoIdeaDraft, "prompt">): string {
-  return `${idea.prompt.trim()} Concept logo: one flat mark, plain background, no people.`;
+export function logoRenderPrompt(
+  idea: Pick<LogoIdeaDraft, "prompt">,
+  businessName: string,
+): string {
+  return `${idea.prompt.trim()} Concept logo: one flat mark, plain background, no people. "${businessName.trim()}" is lettering only, never a picture of what it says.`;
 }
 
 export async function runLogoMake(
@@ -96,7 +101,7 @@ export async function runLogoMake(
       setId: set.id,
       position,
       concept: idea.concept.trim(),
-      prompt: logoRenderPrompt(idea),
+      prompt: logoRenderPrompt(idea, set.businessName),
       provider: deps.visual.name,
       createdAt: deps.clock.now(),
       updatedAt: deps.clock.now(),
@@ -118,7 +123,7 @@ async function queueRenders(deps: Deps, ideas: readonly { id: string }[]): Promi
 
 async function failIdea(deps: Deps, ideaId: string, error: string): Promise<void> {
   await deps.prisma.logoIdea.updateMany({
-    where: { id: ideaId, status: { in: ["QUEUED", "RENDERING"] } },
+    where: { id: ideaId, status: { in: ["QUEUED", "SUBMITTING", "RENDERING"] } },
     data: { status: "FAILED", error, updatedAt: deps.clock.now() },
   });
 }
@@ -166,19 +171,40 @@ async function step(deps: Deps, job: LogoRenderJob): Promise<void> {
       else await again(deps, job);
       return;
     }
-    const submitted = await deps.visual.submit({
-      kind: "IMAGE",
-      prompt: idea.prompt,
-      negativePrompt: LOGO_NEGATIVE_PROMPT,
-      aspectRatio: "1:1",
-      durationSec: null,
-      seed: null,
-      referenceImageUrl: null,
-      brand: { name: idea.set.businessName, tokens: defaultVisualStyle() },
-      meta: { shotId: `logo${idea.position + 1}`, sceneText: null, version: 1 },
-    });
-    await deps.prisma.logoIdea.updateMany({
+    // The model's call has its check in the runner. Renders of posts have none, but a logo starts
+    // from one press of a button, so it stops when the day's allowance has run out.
+    if (!(await hasBudgetToday(deps))) {
+      await failIdea(deps, idea.id, BUDGET_SPENT);
+      return;
+    }
+    // A submit is paid for, and its answer can be lost. Claimed first, a retry can't pay again: an
+    // idea left here with no job id reads as failed once it goes stale (services/logos.ts).
+    const claimed = await deps.prisma.logoIdea.updateMany({
       where: { id: idea.id, status: "QUEUED" },
+      data: { status: "SUBMITTING", updatedAt: deps.clock.now() },
+    });
+    if (claimed.count === 0) return;
+    let submitted: VisualSubmitResult;
+    try {
+      submitted = await deps.visual.submit({
+        kind: "IMAGE",
+        prompt: idea.prompt,
+        negativePrompt: LOGO_NEGATIVE_PROMPT,
+        aspectRatio: "1:1",
+        durationSec: null,
+        seed: null,
+        referenceImageUrl: null,
+        brand: { name: idea.set.businessName, tokens: defaultVisualStyle() },
+        meta: { shotId: `logo${idea.position + 1}`, sceneText: null, version: 1 },
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      deps.logger.warn({ err: error, ideaId: idea.id }, "submitting a logo idea failed");
+      await failIdea(deps, idea.id, plainReason(reason));
+      return;
+    }
+    const recorded = await deps.prisma.logoIdea.updateMany({
+      where: { id: idea.id, status: "SUBMITTING" },
       data: {
         status: "RENDERING",
         provider: deps.visual.name,
@@ -187,6 +213,10 @@ async function step(deps: Deps, job: LogoRenderJob): Promise<void> {
         updatedAt: deps.clock.now(),
       },
     });
+    if (recorded.count === 0) {
+      await deps.visual.cancel?.(submitted.jobId).catch(() => undefined);
+      return;
+    }
     await again(deps, job);
     return;
   }
@@ -222,7 +252,7 @@ async function providerIsFull(deps: Deps): Promise<boolean> {
       where: { status: "RENDERING", provider: deps.visual.name, providerJobId: { not: null } },
     }),
     deps.prisma.logoIdea.count({
-      where: { status: "RENDERING", provider: deps.visual.name, providerJobId: { not: null } },
+      where: { status: { in: ["SUBMITTING", "RENDERING"] }, provider: deps.visual.name },
     }),
   ]);
   return takes + logos >= limit;
@@ -243,7 +273,7 @@ async function store(
   await imageSize(file.bytes);
   const key = `logos/${idea.setId}/${idea.id}.${extensionForMimeType(file.mimeType)}`;
   const { url } = await deps.storage.put(key, file.bytes, file.mimeType);
-  await deps.prisma.logoIdea.updateMany({
+  const stored = await deps.prisma.logoIdea.updateMany({
     where: { id: idea.id, status: "RENDERING" },
     data: {
       status: "READY",
@@ -253,4 +283,6 @@ async function store(
       updatedAt: deps.clock.now(),
     },
   });
+  // Marked failed while this was downloading: the person was told so, and it stays that way.
+  if (stored.count === 0) await deps.storage.delete(key);
 }

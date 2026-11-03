@@ -98,7 +98,9 @@ function SetView({
   return (
     <section aria-label={`Logo ideas for ${set.businessName}`} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-lg font-medium text-paper">{set.businessName}</h2>
+        <h2 dir="auto" className="min-w-0 text-lg font-medium break-words text-paper">
+          {set.businessName}
+        </h2>
         <span className="text-xs text-steel">
           <RelativeTime iso={set.createdAt} />
         </span>
@@ -211,6 +213,11 @@ export function LogoScreen() {
             onChange={(event) => setStyle(event.target.value)}
           />
           {make.isError ? <FormAlert>{errorMessage(make.error)}</FormAlert> : null}
+          {make.data?.notice ? (
+            <p role="status" className="text-sm text-paper/90">
+              {make.data.notice}
+            </p>
+          ) : null}
           <Button type="submit" variant="primary" className="w-fit" disabled={make.isPending}>
             Make logo ideas
           </Button>

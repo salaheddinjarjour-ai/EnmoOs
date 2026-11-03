@@ -1,9 +1,10 @@
 import { MockProvider } from "@enmo/providers";
 import type { LogoSetDto, LogoSetListResponse } from "@enmo/shared";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { processors } from "../../src/jobs/registry";
 import { runLogoMake, runLogoRender } from "../../src/orchestrator/logo";
 import type { LogoMakeJob, LogoRenderJob } from "../../src/jobs/queues";
+import { utcDayStart } from "../../src/services/budget";
 import { buildTestApp, type TestApp } from "../helpers/app";
 import { testDb } from "../helpers/db";
 import {
@@ -79,6 +80,129 @@ async function make(setId: string): Promise<void> {
   const job: LogoMakeJob = { setId };
   await runLogoMake(t.deps, job, LAST);
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+async function firstIdea(setId: string) {
+  return testDb().logoIdea.findFirstOrThrow({ where: { setId }, orderBy: { position: "asc" } });
+}
+
+describe("what a logo idea may cost", () => {
+  it("claims the idea before the paid call, so a retry can't pay again", async () => {
+    const created = await create();
+    await make(created.id);
+    const idea = await firstIdea(created.id);
+    const submit = vi.spyOn(t.deps.visual, "submit").mockRejectedValue(new Error("502 from them"));
+    const job = { ideaId: idea.id, attempt: 1 };
+    await runLogoRender(t.deps, job, { isLast: false });
+    await runLogoRender(t.deps, job, { isLast: false });
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect((await firstIdea(created.id)).status).toBe("FAILED");
+  });
+
+  it("never submits an idea an earlier attempt claimed, and fails it once stale", async () => {
+    const created = await create();
+    await make(created.id);
+    const idea = await firstIdea(created.id);
+    await testDb().logoIdea.update({ where: { id: idea.id }, data: { status: "SUBMITTING" } });
+    const submit = vi.spyOn(t.deps.visual, "submit");
+    await runLogoRender(t.deps, { ideaId: idea.id, attempt: 1 }, LAST);
+    expect(submit).not.toHaveBeenCalled();
+
+    await testDb().logoIdea.update({
+      where: { id: idea.id },
+      data: { updatedAt: new Date(t.clock.now().getTime() - 31 * 60_000) },
+    });
+    const set = await read(created.id);
+    expect(set.ideas[0]?.state).toBe("failed");
+  });
+
+  it("gives the same set back on a second click, and only makes one", async () => {
+    const [one, two] = await Promise.all([create(), create()]);
+    expect(one?.id).toBe(two?.id);
+    const third = await create();
+    expect(third.id).toBe(one?.id);
+    expect(third.notice).toContain("already have logos being made");
+    expect(await testDb().logoSet.count({ where: { createdById: team.editor.id } })).toBe(1);
+  });
+
+  it("stops one person at ten sets an hour, in plain words", async () => {
+    await testDb().logoSet.createMany({
+      data: Array.from({ length: 10 }, () => ({
+        businessName: "Earlier",
+        error: "finished",
+        createdById: team.editor.id,
+        createdAt: t.clock.now(),
+      })),
+    });
+    const response = await send("POST", "/v1/logos", team.cookies.editor, { businessName: "X" });
+    expect(response.statusCode).toBe(429);
+    expect(response.json<{ error: { message: string } }>().error.message).toContain("this hour");
+    const other = await send("POST", "/v1/logos", team.cookies.manager, { businessName: "X" });
+    expect(other.statusCode).toBe(201);
+  });
+
+  it("doesn't start a render once the day's allowance has run out", async () => {
+    const created = await create();
+    await make(created.id);
+    const idea = await firstIdea(created.id);
+    const submit = vi.spyOn(t.deps.visual, "submit");
+    const day = utcDayStart(t.clock.now());
+    const spent = BigInt(t.deps.config.DAILY_TOKEN_CAP);
+    await testDb().tokenUsage.upsert({
+      where: { day },
+      create: { day, inputTokens: spent },
+      update: { inputTokens: spent },
+    });
+    try {
+      await runLogoRender(t.deps, { ideaId: idea.id, attempt: 1 }, LAST);
+    } finally {
+      await testDb().tokenUsage.delete({ where: { day } });
+    }
+    expect(submit).not.toHaveBeenCalled();
+    const after = await firstIdea(created.id);
+    expect(after.status).toBe("FAILED");
+    expect(after.error).toContain("allowance");
+  });
+
+  it("keeps an expired idea failed, whatever the render does later", async () => {
+    const created = await create();
+    await make(created.id);
+    const idea = await firstIdea(created.id);
+    await runLogoRender(t.deps, { ideaId: idea.id, attempt: 1 }, LAST);
+    expect((await firstIdea(created.id)).status).toBe("RENDERING");
+    await testDb().logoIdea.update({
+      where: { id: idea.id },
+      data: { updatedAt: new Date(t.clock.now().getTime() - 31 * 60_000) },
+    });
+    await read(created.id);
+    expect((await firstIdea(created.id)).status).toBe("FAILED");
+
+    await runLogoRender(t.deps, { ideaId: idea.id, attempt: 2 }, LAST);
+    const after = await firstIdea(created.id);
+    expect(after.status).toBe("FAILED");
+    expect(after.url).toBeNull();
+  });
+});
+
+describe("no people in a logo", () => {
+  it("refuses them in plain words, and lets a name say what it likes", async () => {
+    const refused = await send("POST", "/v1/logos", team.cookies.editor, {
+      businessName: "Layali",
+      style: "a woman with long hair",
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json<{ error: { message: string } }>().error.message).toBe(
+      "Logos here don't show people. Try a shape or a symbol.",
+    );
+    const created = await create({ businessName: "Bride Salon", about: "A salon for women" });
+    await make(created.id);
+    const idea = await firstIdea(created.id);
+    expect(idea.prompt).toContain('"Bride Salon" is lettering only');
+  });
+});
 
 describe("logo ideas", () => {
   it("makes three different concepts for a business that isn't a client", async () => {
@@ -157,6 +281,7 @@ describe("logo ideas", () => {
     const set = await read(created.id);
     expect(set.making).toBe(false);
     expect(set.ideas[0]?.state).toBe("failed");
+    expect((await firstIdea(created.id)).status).toBe("FAILED");
   });
 
   it("refuses an empty name, and needs a session", async () => {
