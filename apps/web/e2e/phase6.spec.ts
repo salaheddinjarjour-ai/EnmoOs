@@ -152,7 +152,7 @@ async function sendBrief(page: Page, text: string): Promise<string> {
 async function produceAndPublish(page: Page, campaignId: string): Promise<void> {
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
 
   await waitForPosts(page, campaignId, (post) => post.status === "PENDING_APPROVAL");

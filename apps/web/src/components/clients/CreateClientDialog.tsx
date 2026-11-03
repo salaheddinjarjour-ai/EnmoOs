@@ -162,26 +162,13 @@ function CreateClientForm({
     });
   }
 
+  const [moreOpen, setMoreOpen] = useState(false);
   const slug = name.trim() ? slugify(name) : null;
   const clash = nameClash(name, roster.data ?? []);
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2 rounded-lg border border-line bg-paper/[0.02] p-4">
-        <DiscoveryFileButton
-          label={
-            discovery ? "Use a different questionnaire" : "Import discovery questionnaire (CSV)"
-          }
-          onImport={importDiscovery}
-          disabled={create.isPending}
-        />
-        <p className="text-xs leading-relaxed text-steel">
-          {discovery && profile
-            ? `${discovery.answers.length} answers from ${discovery.source}. Filled in: ${filledFields(profile).join(", ") || "nothing recognised"}. All answers are kept with the client for the agents.`
-            : "From the first meeting's sheet, exported as CSV: name, voice, visual style, fonts and platforms are drafted from it."}
-        </p>
-      </div>
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6">
         <Input
           label="Name"
           value={name}
@@ -203,74 +190,99 @@ function CreateClientForm({
           error={errors.name}
           required
         />
-        <TimeZoneSelect value={timezone} onChange={setTimezone} error={errors.timezone} />
       </div>
-      <Input
-        label="Website"
-        type="url"
-        inputMode="url"
-        value={website}
-        onChange={(event) => setWebsite(event.target.value)}
-        placeholder="https://www.qahwa.example"
-        hint="Optional. The site is read for a logo, colours, fonts and a first skill file, which you review before anything is applied."
-        error={errors.website}
-        autoComplete="off"
-        spellCheck={false}
-      />
-      <PlatformPicker
-        value={enabledPlatforms}
-        onChange={setEnabledPlatforms}
-        error={errors.enabledPlatforms}
-      />
-      <Textarea
-        label="Brand voice"
-        value={brandVoice}
-        onChange={(event) => setBrandVoice(event.target.value)}
-        rows={4}
-        maxLength={10_000}
-        placeholder="Warm, confident and rooted in Gulf coffee culture. Short sentences. Never salesy."
-        hint="Optional now. Every agent reads it before writing."
-        error={errors.brandVoice}
-      />
-      <ChipInput
-        label="Banned words"
-        value={bannedWords}
-        onChange={setBannedWords}
-        max={BANNED_WORDS_MAX}
-        maxLength={100}
-        placeholder="Type a word or phrase, then Enter"
-        hint="Captions containing any of these are blocked. Matching ignores case."
-        error={errors.bannedWords}
-      />
-      {withStartingMaterial ? (
-        <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
-          <legend className="px-1 text-xs font-medium text-steel">For the first brief</legend>
+      <details
+        open={moreOpen || discovery !== null || Object.keys(errors).length > 0}
+        onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+        className="group"
+      >
+        <summary className="cursor-pointer text-sm font-medium text-steel hover:text-paper">
+          More details (you can add these later)
+        </summary>
+        <div className="mt-4 flex flex-col gap-6">
+          <div className="flex flex-col gap-2 rounded-lg border border-line bg-paper/[0.02] p-4">
+            <DiscoveryFileButton
+              label={
+                discovery ? "Use a different questionnaire" : "Import discovery questionnaire (CSV)"
+              }
+              onImport={importDiscovery}
+              disabled={create.isPending}
+            />
+            <p className="text-xs leading-relaxed text-steel">
+              {discovery && profile
+                ? `${discovery.answers.length} answers from ${discovery.source}. Filled in: ${filledFields(profile).join(", ") || "nothing recognised"}. All answers are kept with the client for the agents.`
+                : "From the first meeting's sheet, exported as CSV: name, voice, visual style, fonts and platforms are drafted from it."}
+            </p>
+          </div>
+          <TimeZoneSelect value={timezone} onChange={setTimezone} error={errors.timezone} />
           <Input
-            label="Brand folder link"
+            label="Website"
             type="url"
             inputMode="url"
-            value={folderUrl}
-            onChange={(event) => setFolderUrl(event.target.value)}
-            placeholder="https://drive.google.com/drive/folders/…"
-            hint="Google Drive or Dropbox. The link goes into the first brief for the Manager; pulling the files in automatically comes next."
-            error={errors.folderUrl}
+            value={website}
+            onChange={(event) => setWebsite(event.target.value)}
+            placeholder="https://www.qahwa.example"
+            hint="Optional. The site is read for a logo, colours, fonts and a first skill file, which you review before anything is applied."
+            error={errors.website}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <PlatformPicker
+            value={enabledPlatforms}
+            onChange={setEnabledPlatforms}
+            error={errors.enabledPlatforms}
           />
           <Textarea
-            label="What you know so far"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            rows={3}
-            maxLength={4000}
-            placeholder="Launching a new iced line in March. Wants reels and a media plan for Jordan and the Gulf."
-            hint="Optional. Starts the brief; you can edit it before sending."
+            label="Brand voice"
+            value={brandVoice}
+            onChange={(event) => setBrandVoice(event.target.value)}
+            rows={4}
+            maxLength={10_000}
+            placeholder="Warm, confident and rooted in Gulf coffee culture. Short sentences. Never salesy."
+            hint="Optional now. Every agent reads it before writing."
+            error={errors.brandVoice}
           />
-          <p className="rounded-md border border-dashed border-line px-3 py-2.5 text-sm leading-relaxed text-steel">
-            Have a recording of the client call? Once the client is created, record or upload it in
-            Brainstorm or when you start the brief. It is transcribed there, and the transcript can
-            go into the brief.
-          </p>
-        </fieldset>
-      ) : null}
+          <ChipInput
+            label="Banned words"
+            value={bannedWords}
+            onChange={setBannedWords}
+            max={BANNED_WORDS_MAX}
+            maxLength={100}
+            placeholder="Type a word or phrase, then Enter"
+            hint="Captions containing any of these are blocked. Matching ignores case."
+            error={errors.bannedWords}
+          />
+          {withStartingMaterial ? (
+            <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
+              <legend className="px-1 text-xs font-medium text-steel">For the first brief</legend>
+              <Input
+                label="Brand folder link"
+                type="url"
+                inputMode="url"
+                value={folderUrl}
+                onChange={(event) => setFolderUrl(event.target.value)}
+                placeholder="https://drive.google.com/drive/folders/…"
+                hint="Google Drive or Dropbox. The link goes into the first brief for the Manager; pulling the files in automatically comes next."
+                error={errors.folderUrl}
+              />
+              <Textarea
+                label="What you know so far"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                maxLength={4000}
+                placeholder="Launching a new iced line in March. Wants reels and a media plan for Jordan and the Gulf."
+                hint="Optional. Starts the brief; you can edit it before sending."
+              />
+              <p className="rounded-md border border-dashed border-line px-3 py-2.5 text-sm leading-relaxed text-steel">
+                Have a recording of the client call? Once the client is created, record or upload it
+                in Brainstorm or when you start the brief. It is transcribed there, and the
+                transcript can go into the brief.
+              </p>
+            </fieldset>
+          ) : null}
+        </div>
+      </details>
       {create.isError && Object.keys(fieldErrors(create.error)).length === 0 ? (
         <FormAlert>{errorMessage(create.error)}</FormAlert>
       ) : null}

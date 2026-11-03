@@ -93,6 +93,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Quiet, generous, lamp-lit. Tea as hospitality.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
@@ -122,7 +123,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
     .getByRole("tabpanel", { name: CLIENT })
     .getByRole("region", { name: "Visual column" });
 
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   // The board appears with the first posts, folded to its stage counts: open it.
   await board

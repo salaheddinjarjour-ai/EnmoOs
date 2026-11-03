@@ -97,6 +97,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await expect(dialog.getByText("/qahwa-co")).toBeVisible();
   await dialog.getByLabel("Brand voice").fill("Warm, confident and rooted in Gulf coffee culture.");
   const bannedWords = dialog.getByLabel("Banned words");
@@ -118,7 +119,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   await expect(
     clientPanel.getByRole("heading", { name: `No campaigns for ${CLIENT} yet.` }),
   ).toBeVisible();
-  await expect(clientPanel.getByRole("link", { name: "Start a brief" })).toHaveAttribute(
+  await expect(clientPanel.getByRole("link", { name: "Make something" })).toHaveAttribute(
     "href",
     /\/brief\?client=/,
   );

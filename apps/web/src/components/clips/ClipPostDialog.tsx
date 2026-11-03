@@ -196,12 +196,12 @@ function ClipPostForm({
           <div className="flex flex-col gap-1">
             <p className="text-sm text-paper">This client has no campaign in production yet.</p>
             <p className="text-xs leading-relaxed text-steel">
-              A post belongs to a campaign. Start a brief, approve its plan, and then come back to
+              A post belongs to a campaign. Make something, approve its plan, and then come back to
               make a post from this clip.
             </p>
           </div>
           <ButtonLink href={briefHandoffHref(clip.clientId)} size="sm">
-            Start a brief
+            Make something
           </ButtonLink>
         </div>
       ) : (

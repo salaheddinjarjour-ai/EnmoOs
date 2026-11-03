@@ -41,7 +41,11 @@ export function approvedNotice(
   postRef: string,
   viewerId: string,
 ): { title: string; detail?: string } {
-  if (request.status === "APPROVED") return { title: `${postRef} approved` };
+  if (request.status === "APPROVED")
+    return {
+      title: `${postRef} approved`,
+      detail: "You can find it in My work and on the Calendar.",
+    };
   const progress = stepProgress(request, viewerId);
   if (progress.signed && progress.approvals < progress.required) {
     const left = progress.required - progress.approvals;

@@ -53,7 +53,7 @@ export function Topbar({
           aria-label="Open menu"
           aria-expanded={navOpen}
           aria-controls={SIDEBAR_ID}
-          className="-ml-1.5 flex size-9 flex-none items-center justify-center rounded-xl text-paper/70 transition-colors hover:bg-raised hover:text-paper md:hidden"
+          className="-ml-1.5 flex size-9 flex-none items-center justify-center rounded-xl text-paper/70 transition-colors hover:bg-raised hover:text-paper lg:hidden"
         >
           <svg
             aria-hidden

@@ -136,7 +136,7 @@ export function ApprovalsScreen() {
     <>
       <PageHeader
         hidden
-        title="Approvals"
+        title="To approve"
         description={tabDescription(
           tab,
           approvalsScope(
@@ -195,7 +195,7 @@ export function ApprovalsScreen() {
                     action={
                       canBrief ? (
                         <ButtonLink href="/brief" variant="primary" size="lg">
-                          Start a brief
+                          Make something
                         </ButtonLink>
                       ) : null
                     }

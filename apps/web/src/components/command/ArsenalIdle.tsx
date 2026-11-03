@@ -45,7 +45,7 @@ export function ArsenalIdle({
       description="Write a brief. The Manager plans the campaign, and nothing is made until you approve the plan."
       action={
         <ButtonLink href={briefHref} variant="primary" size="lg">
-          Start a brief
+          Make something
         </ButtonLink>
       }
     />

@@ -69,7 +69,7 @@ export function DeliverablesPanel({
         action={
           canBrief ? (
             <ButtonLink href={briefHref} variant="primary" size="lg">
-              Start a brief
+              Make something
             </ButtonLink>
           ) : null
         }

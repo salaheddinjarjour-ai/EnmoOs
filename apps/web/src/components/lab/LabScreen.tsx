@@ -144,7 +144,7 @@ export function LabScreen() {
         <PageHeader hidden title="My work" />
         <EmptyState
           title="No clients yet."
-          description="The Lab keeps every video, image and post the team makes, client by client. Add a client, then start a brief."
+          description="Everything the team makes, client by client. Add a client, then start a brief."
           action={
             canAddClient ? (
               <ButtonLink href="/clients" variant="primary" size="lg">
@@ -199,7 +199,7 @@ export function LabScreen() {
           action={
             canBrief ? (
               <ButtonLink href={briefFor("/brief", client?.id)} variant="primary" size="lg">
-                Start a brief
+                Make something
               </ButtonLink>
             ) : null
           }
@@ -286,12 +286,12 @@ export function LabScreen() {
           <RenderingNow clientId={filters.clientId} onOpen={openTake} />
         ) : (
           <EmptyState
-            title="Nothing is rendering."
+            title="Nothing here yet."
             description="Videos and images queue here while they render, with the time each probably has left."
             action={
               canBrief ? (
                 <ButtonLink href={briefFor("/brief", client?.id)} variant="primary">
-                  Start a brief
+                  Make something
                 </ButtonLink>
               ) : null
             }

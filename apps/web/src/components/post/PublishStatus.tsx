@@ -42,13 +42,13 @@ export function PublishMark({
 export function DryRunTag({ long = false, className }: { long?: boolean; className?: string }) {
   return (
     <span
-      title="Dry run: validated like a real publish, with a dryrun.enmo.marketing link; nothing was posted"
+      title="Test only: checked like a real post, with a practice link; nothing was posted"
       className={cx(
         "inline-flex shrink-0 items-center rounded-sm border border-line px-1 tabular-nums text-xs leading-[14px] whitespace-nowrap text-steel",
         className,
       )}
     >
-      {long ? "Dry run" : "Dry"}
+      {long ? "Test only" : "Test"}
     </span>
   );
 }

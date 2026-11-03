@@ -210,7 +210,7 @@ function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
         {approved
           ? "Production started when this plan was approved."
           : proposed
-            ? "Nothing is made until a Manager approves. Approve below, or ask for changes."
+            ? "Nothing is made until this is started. Start it below, or ask for changes."
             : graph.status === "REJECTED"
               ? "This plan was set aside without being approved."
               : "A newer version replaced this one."}
@@ -339,7 +339,10 @@ function PlanActions({
   function approvePlan() {
     approve.mutate(graph.id, {
       onSuccess: () =>
-        toast.success("Plan approved", "Work has started. Progress shows here as it happens."),
+        toast.success(
+          "Plan approved",
+          "Work has started. Your posts show up here when they are ready.",
+        ),
     });
   }
 
@@ -396,7 +399,7 @@ function PlanActions({
         <div className="flex flex-wrap items-center gap-2">
           {canApprove ? (
             <Button variant="primary" onClick={approvePlan} loading={approve.isPending}>
-              Approve plan
+              Start making it
             </Button>
           ) : null}
           {canRequest ? (
@@ -407,13 +410,9 @@ function PlanActions({
         </div>
       )}
       {canApprove ? (
-        <p className="text-xs text-steel">
-          Nothing is generated until the plan is approved. Approving starts the spend.
-        </p>
+        <p className="text-xs text-steel">This starts the work and uses your AI credits.</p>
       ) : (
-        <p className="text-xs text-steel">
-          A Manager or Admin approves plans, because approval starts the generation spend.
-        </p>
+        <p className="text-xs text-steel">Ask a manager on your team to start this.</p>
       )}
       {error ? <FormAlert>{errorMessage(error)}</FormAlert> : null}
     </div>

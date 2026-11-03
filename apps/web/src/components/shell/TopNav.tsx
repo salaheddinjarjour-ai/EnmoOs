@@ -7,19 +7,12 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui/cx";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { useCurrentClientId } from "@/lib/current-client";
-import {
-  formatNavCount,
-  isNavItemActive,
-  NAV_CHORD_LEADER,
-  navHref,
-  visibleNavItems,
-  type NavItem,
-} from "@/lib/nav";
+import { formatNavCount, isNavItemActive, navHref, visibleNavItems, type NavItem } from "@/lib/nav";
 
 /*
  * Primary navigation: five places with their names always written out from 1024px up, and the rest
- * under More. Between 768 and 1023px only the current screen keeps its name, and below 768px the
- * drawer (ui/Sidebar) takes over. Admin lives in the account menu, not here. "G then a letter"
+ * under More. Below that the drawer (ui/Sidebar) takes over, so a name is never hidden behind an
+ * icon. Admin lives in the account menu, not here. "G then a letter"
  * shortcuts (useNavShortcuts, mounted by the top bar) still open every screen.
  *
  * The screens that work on one client open on the client the person is on (lib/current-client):
@@ -58,7 +51,7 @@ function Pills({
   const items = visible.filter((item) => item.section !== "library");
   const more = visible.filter((item) => item.section === "library");
   return (
-    <nav aria-label="Primary" className="hidden min-w-0 items-center gap-0.5 md:flex">
+    <nav aria-label="Primary" className="hidden min-w-0 items-center gap-0.5 lg:flex">
       {items.map((item) => {
         const active = isNavItemActive(item, pathname);
         const count = counts?.[item.href] ?? 0;
@@ -77,7 +70,7 @@ function Pills({
             )}
           >
             <NavIcon name={item.icon} className="size-4" />
-            <span className={active ? undefined : "max-lg:sr-only"}>{item.label}</span>
+            <span>{item.label}</span>
             {badge ? (
               <>
                 <span
@@ -90,22 +83,6 @@ function Pills({
                 <span className="sr-only">{`, ${count} waiting on you`}</span>
               </>
             ) : null}
-            <span
-              aria-hidden
-              className="lg:hidden pointer-events-none absolute top-full left-1/2 z-50 mt-2 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-paper opacity-0 shadow-[0_12px_32px_-12px_rgb(7_10_8/0.5)] transition-opacity duration-200 group-hover/pill:opacity-100 group-hover/pill:delay-500 group-focus-visible/pill:opacity-100"
-            >
-              {active ? null : <span>{item.label}</span>}
-              <span className="flex items-center gap-0.5">
-                {[NAV_CHORD_LEADER, item.shortcut].map((key, index) => (
-                  <kbd
-                    key={`${key}-${index}`}
-                    className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md border border-line-strong bg-raised px-1 text-xs leading-none font-medium text-steel"
-                  >
-                    {key}
-                  </kbd>
-                ))}
-              </span>
-            </span>
           </Link>
         );
       })}
@@ -148,11 +125,18 @@ function MoreMenu({
   }, [open]);
 
   return (
-    <div ref={root} className="relative shrink-0">
+    <div
+      ref={root}
+      className="relative shrink-0"
+      onBlur={(event) => {
+        if (!root.current?.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={button}
         type="button"
         aria-expanded={open}
+        aria-haspopup="true"
         onClick={() => setOpen((current) => !current)}
         className={cx(
           "inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[13px] font-medium transition-colors duration-200",
@@ -161,7 +145,7 @@ function MoreMenu({
             : "border-transparent text-steel hover:bg-raised hover:text-paper",
         )}
       >
-        {active?.label ?? "More"}
+        {active ? `More · ${active.label}` : "More"}
         <span aria-hidden className="text-[10px]">
           ▾
         </span>

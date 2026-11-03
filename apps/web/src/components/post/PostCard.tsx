@@ -44,13 +44,13 @@ export interface PostCardProps {
 function roundLine(post: PostDto): string | null {
   const approval = post.currentApproval;
   if (post.status === "CHANGES_REQUESTED" || (post.status === "DRAFTING" && post.revision > 0)) {
-    return "Changes requested · revising";
+    return "Making your changes";
   }
   if (!approval || approval.status !== "PENDING") return null;
   const waiting = approval.canDecide
-    ? "Your call"
-    : `Waiting on ${approval.stepName ?? "the chain"}`;
-  return `Round ${approval.round} · ${waiting}`;
+    ? "Waiting for your OK"
+    : `Waiting on ${approval.stepName ?? "someone else"}`;
+  return approval.round > 1 ? `Version ${approval.round} · ${waiting}` : waiting;
 }
 
 export function PostCard({ post, variant = "full", onOpen, className }: PostCardProps) {

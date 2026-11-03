@@ -66,6 +66,7 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Unhurried and warm. Coffee as a ritual.");
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
@@ -119,7 +120,7 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await expect(
     plan.getByRole("meter", { name: "Today's token budget with this plan" }),
   ).toBeVisible();
-  await expect(plan.getByRole("button", { name: "Approve plan" })).toBeVisible();
+  await expect(plan.getByRole("button", { name: "Start making it" })).toBeVisible();
 
   // No generation spend before approval: no agent tasks exist, no progress shows.
   const tasks = await page.request.get(`${API_URL}/v1/campaigns/${campaignId(page)}/tasks`);
@@ -152,9 +153,9 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
     await expect(v2).toContainText("You asked", { timeout: PIPELINE_TIMEOUT });
     await expect(v2).toContainText(PLAN_FEEDBACK);
     await expect(v1).toContainText("Superseded");
-    await expect(v1.getByRole("button", { name: "Approve plan" })).toHaveCount(0);
+    await expect(v1.getByRole("button", { name: "Start making it" })).toHaveCount(0);
 
-    await v2.getByRole("button", { name: "Approve plan" }).click();
+    await v2.getByRole("button", { name: "Start making it" }).click();
     await expect(toast(page, "Plan approved")).toBeVisible();
     await expect(v2).toContainText("Approved");
 
@@ -263,7 +264,7 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     });
     await expect(p3).toHaveCount(1);
     await expect(p3).toContainText(POST_FEEDBACK);
-    await expect(p3).toContainText("Round 2");
+    await expect(p3).toContainText("Version 2");
     await expect(page.getByRole("article", { name: "Thumbnail of p3" })).toBeVisible();
 
     // A human edit with a banned word is flagged as typed, and the API refuses it.
@@ -284,7 +285,7 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     await expect(toast(page, "p1 copy saved")).toBeVisible();
     await expect(drawer).toContainText("Poured slow over ice, for Ramadan nights.");
     await drawer.getByRole("button", { name: "Close" }).click();
-    await expect(p1).toContainText("Round 2");
+    await expect(p1).toContainText("Version 2");
   } finally {
     await context.close();
   }
@@ -316,7 +317,7 @@ test("approve-all is one logged click that approves the other eleven", async ({ 
   const { context, page } = await openCampaign(browser);
   try {
     const bar = page.getByRole("region", { name: "Approve all" });
-    await expect(bar).toContainText("logged as one approve-all");
+    await expect(bar).toContainText("approves them all");
     // The one click is the decision: no confirmation step in between.
     await bar.getByRole("button", { name: "Approve all 11" }).click();
     await expect(toast(page, "11 posts approved")).toBeVisible();

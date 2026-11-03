@@ -71,7 +71,7 @@ export function PlansPanel({ clientId }: { clientId: string | null }) {
         action={
           canBrief ? (
             <ButtonLink href="/brief" variant="primary" size="lg">
-              Start a brief
+              Make something
             </ButtonLink>
           ) : null
         }

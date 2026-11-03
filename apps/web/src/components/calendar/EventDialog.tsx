@@ -258,8 +258,8 @@ function JobDetails({
 
       {item.dryRun ? (
         <p className="text-xs leading-relaxed text-steel">
-          Dry run: the payload is validated exactly as for a real publish, and the live link is a
-          dryrun.enmo.marketing address. Nothing is posted to {platform}.
+          Test only: this is checked like a real post, and the link is a dryrun.enmo.marketing
+          address. Nothing is posted to {platform}.
         </p>
       ) : null}
       {item.status === "FAILED" && item.lastError ? <FormAlert>{item.lastError}</FormAlert> : null}

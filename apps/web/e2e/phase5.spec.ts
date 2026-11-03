@@ -32,7 +32,7 @@ import { primaryNav, signIn, toast } from "./helpers";
  *   - My work's Platform frames shelf shows the frames, grouped under the master each was cut from.
  *   - Approved, the posts publish themselves (the ENMO_E2E tick hook runs tick.publish at the last
  *     slot), and each platform's tab links its live post: the carousel has three LIVE links, one
- *     per platform, each with its "Dry run" tag.
+ *     per platform, each with its "Test only" tag.
  *   - Connect TikTok (admin): what the server lacks, the callback's result, and a TikTok account
  *     showing SELF_ONLY and its tokens.
  *
@@ -176,6 +176,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Warm, golden and unhurried, like the first bake.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
@@ -194,7 +195,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
 
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   await expect(page.getByText("Done: all 2 posts are ready for you.")).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
@@ -399,7 +400,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
 
     // The top bar no longer carries the modes: it holds the primary navigation.
     const banner = page.getByRole("banner");
-    await expect(banner.getByText("Dry run", { exact: true })).toHaveCount(0);
+    await expect(banner.getByText("Test only", { exact: true })).toHaveCount(0);
     await expect(banner.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
     // A phone still sees every mode on the card.
@@ -524,7 +525,7 @@ test("approved, the posts publish in dry run to all three platforms and each tab
       .toEqual(["LIVE", "LIVE"]);
 
     // The carousel has three live URLs, one per platform, each on that platform's tab with the
-    // "Dry run" tag; the TikTok has its own.
+    // "Test only" tag; the TikTok has its own.
     const posts = await campaignPosts(page);
     const { carousel } = await postsByType(page);
     const urls = carousel.publishing.map((entry) => entry.liveUrl);
@@ -548,7 +549,7 @@ test("approved, the posts publish in dry run to all three platforms and each tab
           name: `${PLATFORM_LABEL[entry.platform]} publishing`,
         });
         await expect(state).toContainText("Not posted (test)");
-        await expect(state).toContainText("Dry run");
+        await expect(state).toContainText("Test only");
         await expect(state.getByRole("link", { name: "View live post" })).toHaveCount(0);
       }
       await drawer.getByRole("button", { name: "Close" }).click();

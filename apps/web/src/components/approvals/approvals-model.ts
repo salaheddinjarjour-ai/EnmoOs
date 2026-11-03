@@ -100,7 +100,7 @@ export function roundLine(request: ApprovalRequestDto): string {
       : name
         ? ` · ${name}`
         : "";
-  return `Round ${request.round}${step}`;
+  return `Version ${request.round}${step}`;
 }
 
 /** How far the round's current step has come: distinct approvals given, and how many it needs. */
@@ -133,13 +133,13 @@ export function stepProgress(request: ApprovalRequestDto, viewerId: string | nul
  * approver needed").
  */
 export function waitingOn(request: ApprovalRequestDto, viewerId: string | null = null): string {
-  if (isSelectable(request)) return "Your call";
+  if (isSelectable(request)) return "Waiting for your OK";
   const progress = stepProgress(request, viewerId);
   if (progress.signed && progress.required > 1) {
     const left = progress.required - progress.approvals;
     return `You signed · ${progress.approvals} of ${progress.required} · ${left === 1 ? "one more approver" : `${left} more approvers`} needed`;
   }
-  return `Waiting on ${stepName(request) ?? "the chain"}`;
+  return `Waiting on ${stepName(request) ?? "someone else"}`;
 }
 
 /** Whether a round's current step is its chain's last: approving it approves the post. */

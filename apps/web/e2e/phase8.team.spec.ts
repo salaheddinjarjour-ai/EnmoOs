@@ -49,6 +49,7 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Direct and warm. Teaching, never selling hard.");
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
@@ -68,10 +69,10 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
   await answer.fill(ANSWER);
   await answer.press("Enter");
   const plan = page.getByRole("region", { name: "Plan v1" });
-  await expect(plan.getByRole("button", { name: "Approve plan" })).toBeVisible({
+  await expect(plan.getByRole("button", { name: "Start making it" })).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
   });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   shared.state = await page.context().storageState();
 

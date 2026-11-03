@@ -44,6 +44,7 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Generous, sunlit and unhurried.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
@@ -60,7 +61,7 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   const campaignId = decodeURIComponent(new URL(page.url()).pathname.split("/").at(-1)!);
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   await expect(page.getByText(/ready for you\./)).toBeVisible({
     timeout: PIPELINE_TIMEOUT,

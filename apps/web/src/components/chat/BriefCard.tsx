@@ -55,7 +55,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
             {brief.audience ? <Row term="Audience">{brief.audience}</Row> : null}
             {brief.cadenceNotes ? <Row term="Cadence">{brief.cadenceNotes}</Row> : null}
             {brief.keyMessages.length > 0 ? (
-              <Row term="Key messages">
+              <Row term="Main points">
                 <ul className="flex flex-col gap-1">
                   {brief.keyMessages.map((line) => (
                     <li key={line}>{line}</li>
@@ -75,7 +75,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
           </dl>
           {brief.assumptions.length > 0 ? (
             <div className="rounded-md border border-line bg-paper/[0.02] px-3.5 py-3">
-              <p className="mb-2 text-xs text-steel font-medium">Assumed, not asked</p>
+              <p className="mb-2 text-xs text-steel font-medium">What we assumed</p>
               <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-paper/80 marker:text-steel">
                 {brief.assumptions.map((line) => (
                   <li key={line}>{line}</li>

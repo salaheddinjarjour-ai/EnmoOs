@@ -48,14 +48,14 @@ export function Sidebar({ capabilities, counts, mobileOpen = false, onMobileClos
         aria-hidden
         onClick={onMobileClose}
         className={cx(
-          "fixed inset-0 z-40 bg-void/70 backdrop-blur-[2px] transition-opacity duration-300 md:hidden",
+          "fixed inset-0 z-40 bg-void/70 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden",
           mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
       <aside
         id={SIDEBAR_ID}
         className={cx(
-          "fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-line bg-panel md:hidden",
+          "fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-line bg-panel lg:hidden",
           "transition-[translate,visibility] duration-300 ease-enmo",
           mobileOpen
             ? "translate-x-0 shadow-[24px_0_80px_-24px_rgb(7_10_8/0.6)]"

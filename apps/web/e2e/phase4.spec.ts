@@ -219,6 +219,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Time zone").selectOption(TIMEZONE);
   await dialog.getByLabel("Brand voice").fill("Bright, fresh, a little cheeky. Juice as sunshine.");
   await dialog.getByRole("button", { name: "Create client" }).click();
@@ -241,7 +242,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
 
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   await expect(page.getByText("Done: all 3 posts are ready for you.")).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
@@ -307,7 +308,7 @@ test("the Approvals Queue approves one post from its thumbnail, then the rest in
   try {
     const posts = await campaignPosts(page);
     await page.goto("/approvals");
-    await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "To approve", exact: true })).toBeVisible();
     await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
     await expect(page).toHaveURL(new RegExp(`[?&]client=${shared.clientId}`));
 
@@ -391,7 +392,7 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
         exact: true,
       });
       await expect(chip).toBeVisible();
-      await expect(chip).toContainText("Dry");
+      await expect(chip).toContainText("Test");
       await expect(chip).toHaveAttribute("title", /client time \(Asia\/Riyadh\)/);
     }
 
@@ -566,7 +567,7 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
       }),
     ).toBeVisible();
 
-    // The post card says the same, per platform, with the "Dry run" tag.
+    // The post card says the same, per platform, with the "Test only" tag.
     const post = posts.find((candidate) => candidate.id === published.postId)!;
     await page.goto(`/brief/${shared.campaignId!}`);
     const card = page.getByRole("article", { name: `Post ${post.ref}`, exact: true });
@@ -577,7 +578,7 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
       const line = publishing.getByRole("listitem", {
         name: `${PLATFORM_LABEL[entry.platform]}: Not posted (test)`,
       });
-      await expect(line).toContainText("Dry run");
+      await expect(line).toContainText("Test only");
       await expect(line.getByRole("link", { name: "View live post" })).toHaveCount(0);
     }
   } finally {

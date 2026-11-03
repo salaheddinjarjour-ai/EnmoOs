@@ -87,7 +87,6 @@ export function TeamScreen() {
   return (
     <>
       <PageHeader
-        eyebrow="The Arsenal"
         title="The Team"
         description="The eight agents that run a brief, what each one knows, and how work moves between them."
         actions={

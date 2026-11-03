@@ -61,9 +61,7 @@ export function ApproveAllBar({ requests }: { requests: readonly ApprovalRequest
       <p id={noteId} className="text-sm text-paper/90">
         <span className="tabular-nums text-paper">{count}</span>{" "}
         {count === 1 ? "post is" : "posts are"} waiting for your approval.
-        <span className="ml-2 text-xs text-steel">
-          One click approves your step on each, logged as one approve-all.
-        </span>
+        <span className="ml-2 text-xs text-steel">One click approves them all.</span>
       </p>
       <Button
         variant="primary"

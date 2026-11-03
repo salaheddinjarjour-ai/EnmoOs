@@ -61,13 +61,16 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
     setPicked(clientId ?? null);
   }
   const roster = clients.data ?? [];
-  const client = roster.find((item) => item.id === picked) ?? null;
+  // With one client there is nothing to choose.
+  const client =
+    roster.find((item) => item.id === picked) ?? (roster.length === 1 ? roster[0]! : null);
 
   // A new client's first brief (its notes and folder link) is taken once, then forgotten, so it
   // never comes back after it was sent; switching clients keeps whatever is typed.
   const [starter, setStarter] = useState<BriefDraft | null>(() =>
     handoff ? { clientId: handoff.clientId ?? "", text: handoff.text, nonce: 1 } : null,
   );
+  const [begun, setBegun] = useState<{ key: string; text: string } | null>(null);
   const offered = workspace?.draft;
   if (offered && client?.id === offered.clientId && starter?.nonce !== offered.nonce) {
     setStarter(offered);
@@ -138,11 +141,7 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
                         variant="secondary"
                         size="sm"
                         onClick={() =>
-                          setStarter({
-                            clientId: client?.id ?? "",
-                            text: starter_.text ?? "",
-                            nonce: Date.now(),
-                          })
+                          setBegun({ key: `${Date.now()}`, text: starter_.text ?? "" })
                         }
                       >
                         {starter_.label}
@@ -165,6 +164,7 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
                 clientId={client?.id ?? null}
                 clientName={client?.name}
                 initialText={starter?.text}
+                insert={begun}
                 autoFocus={starter !== null || (campaigns.data?.length ?? 0) === 0}
               />
             ) : (

@@ -207,7 +207,7 @@ export function CalendarScreen() {
           {calendar.isPending
             ? "Loading the month…"
             : items.length === 0
-              ? `Nothing scheduled or planned for ${formatMonth(month)}`
+              ? `Nothing planned for ${formatMonth(month)} yet. Approved posts show up here.`
               : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${ghosts} planned`}
         </p>
       </div>

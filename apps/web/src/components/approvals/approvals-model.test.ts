@@ -157,13 +157,13 @@ describe("selection", () => {
 
 describe("round lines", () => {
   it("names the step of a one-step chain", () => {
-    expect(roundLine(request())).toBe("Round 1 · Manager review");
-    expect(waitingOn(request())).toBe("Your call");
+    expect(roundLine(request())).toBe("Version 1 · Manager review");
+    expect(waitingOn(request())).toBe("Waiting for your OK");
   });
 
   it("counts the steps of a longer chain", () => {
     const later = request({ round: 2, chain: TWO_STEPS, currentStep: 1, canDecide: false });
-    expect(roundLine(later)).toBe("Round 2 · step 2 of 2: Brand lead");
+    expect(roundLine(later)).toBe("Version 2 · step 2 of 2: Brand lead");
     expect(waitingOn(later)).toBe("Waiting on Brand lead");
   });
 });

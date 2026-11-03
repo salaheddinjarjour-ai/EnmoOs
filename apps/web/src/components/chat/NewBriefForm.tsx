@@ -19,6 +19,7 @@ export function NewBriefForm({
   clientName,
   initialText,
   autoFocus,
+  insert,
   className,
 }: {
   /** The client picked above the composer; null lets the Manager work it out. */
@@ -27,6 +28,8 @@ export function NewBriefForm({
   /** A new client's notes and brand folder, ready to edit before sending. */
   initialText?: string;
   autoFocus?: boolean;
+  /** A starter's opening words, added to whatever is typed. */
+  insert?: { key: string; text: string } | null;
   className?: string;
 }) {
   const router = useRouter();
@@ -62,7 +65,7 @@ export function NewBriefForm({
       rows={3}
       autoFocus={autoFocus}
       initialText={initialText}
-      insert={voiceNote}
+      insert={Number(insert?.key ?? 0) > Number(voiceNote?.key ?? 0) ? insert : voiceNote}
       toolbar={
         <VoiceNoteButton
           clientId={clientId}
