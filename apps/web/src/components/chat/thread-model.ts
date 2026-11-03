@@ -1,4 +1,10 @@
-import { AGENT_LABEL, type BriefGap, type CampaignDto, type ChatMessageDto } from "@enmo/shared";
+import {
+  AGENT_LABEL,
+  type BriefGap,
+  type CampaignDto,
+  type ChatMessageDto,
+  type PostDto,
+} from "@enmo/shared";
 
 /*
  * What the thread page derives from the campaign and its messages. Pure, so the rules are tested
@@ -167,4 +173,21 @@ export function batchSummary(messages: readonly ChatMessageDto[]): string {
   }
   if (names.length === 1) return `${names[0]} is done`;
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are done`;
+}
+
+const MAKING = new Set<PostDto["status"]>(["DRAFTING", "VISUALIZING", "ADAPTING", "QA"]);
+
+/** Posts with words written and no card in the thread yet: what the team can read already. */
+export function draftsInProgress(
+  posts: readonly PostDto[],
+  messages: readonly ChatMessageDto[],
+): { id: string; ref: string; caption: string }[] {
+  const carded = JSON.stringify(
+    messages.filter((message) => message.kind === "POST_CARD").map((message) => message.payload),
+  );
+  return posts.flatMap((post) => {
+    if (!MAKING.has(post.status) || carded.includes(post.id)) return [];
+    const caption = post.copy?.caption;
+    return caption ? [{ id: post.id, ref: post.ref, caption }] : [];
+  });
 }

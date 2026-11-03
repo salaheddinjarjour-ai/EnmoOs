@@ -216,11 +216,64 @@ export async function onReviewDone(
     if (task) await completeIfSettled(deps, task);
   } else if (takeAttempt(params) < lastTakeAttempt(deps.config)) {
     await regenerateTake(deps, take, params, review);
+  } else if (task && deps.config.ACCEPT_WEAK_TAKES) {
+    await keepBestTake(deps, task, take);
+    await completeIfSettled(deps, task);
   } else if (task) {
     await escalateTask(deps, task.id, weakTakesHandOff(take, params, review));
   } else {
     await setAsideWeakTake(deps, take, weakTakesHandOff(take, params, review));
   }
+}
+
+/**
+ * The regenerations are spent: the best take this task made stands, accepted so the post moves on
+ * to the person who reviews it, with the review's issues still on record. Only this task's takes
+ * compete: a revision was asked for, so an older take of the shot must not come back in its place,
+ * and a current take from outside the task would leave the task with nothing to settle on. Other
+ * shots keep their loops.
+ */
+async function keepBestTake(deps: Deps, task: { id: string }, take: Asset): Promise<void> {
+  const root = lineageRootId(take);
+  const takes = await deps.prisma.asset.findMany({
+    where: { AND: [taskTakesWhere(task.id), lineageWhere(root)] },
+  });
+  const best = bestTake(takes) ?? take;
+  const review = takeReview(best) ?? takeReview(take);
+  if (!review) throw conflict(`${take.shotId ?? "A shot"} has no reviewed take to keep`);
+  const params = takeParams(best);
+  const events = new EventBatch();
+  await deps.prisma.$transaction(async (tx) => {
+    const replaced = await tx.asset.updateManyAndReturn({
+      where: { AND: [lineageWhere(root), { id: { not: best.id } }, { isCurrent: true }] },
+      data: { isCurrent: false },
+    });
+    // Takes on trial that lost are set aside, as the loop sets aside a weak take.
+    const setAside = await tx.asset.updateManyAndReturn({
+      where: {
+        AND: [
+          taskTakesWhere(task.id),
+          lineageWhere(root),
+          ON_TRIAL_WHERE,
+          { status: "READY", id: { not: best.id } },
+        ],
+      },
+      data: { status: "REJECTED", isCurrent: false },
+    });
+    const kept = await tx.asset.update({
+      where: { id: best.id },
+      data: {
+        isCurrent: true,
+        status: "READY",
+        review: { ...review, verdict: "accept" },
+        ...(params.onTrial ? { params: offTrial(params) } : {}),
+      },
+    });
+    const changed = new Map<string, Asset>();
+    for (const row of [...replaced, ...setAside, kept]) changed.set(row.id, row);
+    for (const row of changed.values()) assetUpdated(events, row);
+  });
+  await events.publish(deps);
 }
 
 function weakTakesHandOff(take: Asset, params: TakeParams, review: VisualReviewOutput): HandOff {

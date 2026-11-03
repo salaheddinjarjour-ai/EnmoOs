@@ -131,8 +131,11 @@ describe("prompts", () => {
       expect(systemPrompt).toMatch(/Never use any of them/);
       expect(systemPrompt).toMatch(/complete corrected JSON/);
     }
-    expect(managerIntake.systemPrompt).toMatch(/ONE-question rule/);
-    expect(managerIntake.systemPrompt).toMatch(/one sentence, one question mark/);
+    expect(managerIntake.systemPrompt).toMatch(/at most one question/);
+    expect(managerIntake.systemPrompt).toMatch(/Never ask about platforms, the number of posts/);
+    expect(managerIntake.systemPrompt).toMatch(
+      /one short, friendly sentence with one question mark/,
+    );
     expect(copywriterWrite.systemPrompt).toMatch(/verbatim between <feedback> tags/);
     expect(copywriterWrite.systemPrompt).toMatch(/≤ 2200 characters/);
     expect(copywriterWrite.systemPrompt).toMatch(/first 1 to 3 seconds/);

@@ -20,6 +20,7 @@ import { CampaignStatusBadge } from "./CampaignStatusBadge";
 import type { ClarifyReply } from "./ClarifyCard";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
+import { DraftsInProgress } from "./DraftsInProgress";
 import { TeamPanel } from "./TeamPanel";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 import { ThreadExtras } from "./ThreadExtras";
@@ -154,6 +155,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
             clarifyReply={clarifyReply}
           />
         )}
+        <DraftsInProgress campaign={campaign} messages={messages.data} posts={posts.data} />
         {/* What comes after the posts (the client's review link, the contract, the media plan)
             follows them, so the conversation and the post cards are what a reader meets first. */}
         <ThreadExtras campaign={campaign} />
