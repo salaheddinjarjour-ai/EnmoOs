@@ -41,9 +41,10 @@ import { assembledFromFrames, videoMatchesFrames } from "./variant-plan";
  * settles the adapt task and tells the web. A job whose `version` is no longer the variant's
  * current frames does nothing; an assembly that no retry can fix, or BullMQ's last attempt, is
  * recorded as PostVariantOverlay.videoFailure (so the sweeper doesn't queue it again) and ends in
- * onVariantAssembled({ok: false}). Except with ffmpeg: where it can't run (a web host may kill it,
- * or its build may lack something) the post isn't held up for it. The variant keeps the Noop
- * assembler's first clip, which the web labels as just that, and an alert says what happened.
+ * onVariantAssembled({ok: false}). Except with ffmpeg, when the engine failed rather than the
+ * request (a web host killed it, it hung, it wrote nothing) and the first scene really is video:
+ * the post isn't held up for it. The variant keeps the Noop assembler's first clip, which the web
+ * labels as just that, and an alert says what happened. A still can't stand in for a video.
  */
 
 /** How much of an assembly's error a variant keeps (the alert and hand-off carry it too). */
@@ -268,9 +269,15 @@ async function discard(
   }
 }
 
+/** Whether the engine failed, not the request: retrying the same request might have worked. */
+function isEngineFailure(error: unknown): boolean {
+  if (error instanceof VideoAssemblyError) return error.retryable || error.infrastructure;
+  return !(error instanceof StoredDataError);
+}
+
 /**
  * ffmpeg gave up for good: the variant keeps its first clip as the Noop assembler would send it.
- * False when it has none to send, or when its frames were cut again meanwhile.
+ * False when that clip isn't video, or when its frames were cut again meanwhile.
  */
 async function keepFirstClip(
   deps: Deps,
@@ -279,6 +286,8 @@ async function keepFirstClip(
   request: VideoAssembleRequest,
   reason: string,
 ): Promise<boolean> {
+  const first = request.clips[0];
+  if (first?.kind !== "VIDEO" || first.mimeType?.startsWith("image/")) return false;
   const noop = new NoopAssembler();
   const result = await noop.assemble(request).catch(() => null);
   if (!result) return false;
@@ -336,6 +345,7 @@ export async function assembleVariantVideo(
       givenUp &&
       request &&
       deps.videoAssembler.name === "ffmpeg" &&
+      isEngineFailure(error) &&
       (await keepFirstClip(deps, job, subject, request, reason))
     ) {
       await onVariantAssembled(deps, job.variantId, { ok: true });

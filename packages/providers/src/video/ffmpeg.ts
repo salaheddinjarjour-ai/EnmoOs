@@ -7,6 +7,7 @@ import type { Storage } from "../storage/types";
 import {
   OUTPUT_POSTER,
   OUTPUT_VIDEO,
+  STILL_SIZE,
   planAssembly,
   type AssemblyPlan,
   type ScratchClip,
@@ -106,7 +107,11 @@ export class FfmpegAssembler implements VideoAssembler {
   /** The clips and each overlay's image, under their plan names. */
   async #prepare(scratch: string, plan: AssemblyPlan): Promise<void> {
     for (const clip of plan.clips) {
-      await writeFile(path.join(scratch, clip.name), await this.#clipBytes(clip));
+      const bytes = await this.#clipBytes(clip);
+      await writeFile(
+        path.join(scratch, clip.name),
+        clip.still ? await stillAsPng(clip, bytes) : bytes,
+      );
     }
     for (const { name, layout, align } of plan.overlays) {
       await writeFile(
@@ -143,6 +148,24 @@ export class FfmpegAssembler implements VideoAssembler {
   }
 }
 
+/**
+ * A still as a PNG at the size it is pushed at: stills arrive as WebP or JPEG, and an old static
+ * ffmpeg may not read every WebP, while the sharp that wrote them can.
+ */
+async function stillAsPng({ clip }: ScratchClip, bytes: Uint8Array): Promise<Buffer> {
+  try {
+    return await sharp(bytes)
+      .resize({ ...STILL_SIZE, fit: "inside" })
+      .png({ compressionLevel: 1 })
+      .toBuffer();
+  } catch (error) {
+    throw new VideoAssemblyError(
+      `The still of scene ${clip.sceneIndex} can't be read: ${messageOf(error)}`,
+      { retryable: false, cause: error },
+    );
+  }
+}
+
 /** A relative FFMPEG_PATH is resolved before ffmpeg runs in the scratch directory. */
 export function resolveCommand(ffmpegPath: string): string {
   return ffmpegPath.includes(path.sep) && !path.isAbsolute(ffmpegPath)
@@ -159,6 +182,7 @@ export async function readOutput(scratch: string, name: string): Promise<Buffer>
   if (size === 0) {
     throw new VideoAssemblyError(`ffmpeg exited cleanly but wrote no ${name}`, {
       retryable: false,
+      infrastructure: true,
     });
   }
   return readFile(file);
@@ -290,12 +314,14 @@ function spawnFailure(run: FfmpegRun, error: unknown): VideoAssemblyError {
   if (code === "ENOENT") {
     return new VideoAssemblyError(`FFMPEG_PATH ${run.command} was not found`, {
       retryable: false,
+      infrastructure: true,
       cause: error,
     });
   }
   if (code === "EACCES") {
     return new VideoAssemblyError(`FFMPEG_PATH ${run.command} is not executable`, {
       retryable: false,
+      infrastructure: true,
       cause: error,
     });
   }

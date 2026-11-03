@@ -63,6 +63,23 @@ describe("useBundledFfmpeg", () => {
     expect(log.warn.mock.lastCall?.[0]).toContain("zoompan");
   });
 
+  it("gives up on a hung binary within its budget", async () => {
+    await installBinary("exec sleep 30");
+    const env: Record<string, string | undefined> = {};
+    const started = Date.now();
+    expect(useBundledFfmpeg(appDir, env, log)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(8_000);
+    expect(env.FFMPEG_PATH).toBeUndefined();
+    expect(log.warn).toHaveBeenCalledOnce();
+  }, 15_000);
+
+  it("finds the binary for VIDEO_ASSEMBLER=ffmpeg, which the config refuses without a path", async () => {
+    const binary = await installBinary(CAPABLE);
+    const env: Record<string, string | undefined> = { VIDEO_ASSEMBLER: "ffmpeg" };
+    expect(useBundledFfmpeg(appDir, env, log)).toBe(binary);
+    expect(env.FFMPEG_PATH).toBe(binary);
+  });
+
   it("leaves a path or engine set by hand alone: VIDEO_ASSEMBLER=noop turns it off", async () => {
     await installBinary(CAPABLE);
     const chosen = { FFMPEG_PATH: "/opt/ffmpeg" };
@@ -71,6 +88,9 @@ describe("useBundledFfmpeg", () => {
     const off: Record<string, string | undefined> = { VIDEO_ASSEMBLER: "noop" };
     expect(useBundledFfmpeg(appDir, off, log)).toBeNull();
     expect(off.FFMPEG_PATH).toBeUndefined();
+    const remotion: Record<string, string | undefined> = { VIDEO_ASSEMBLER: "remotion" };
+    expect(useBundledFfmpeg(appDir, remotion, log)).toBeNull();
+    expect(remotion.FFMPEG_PATH).toBeUndefined();
     expect(log.warn).not.toHaveBeenCalled();
   });
 });

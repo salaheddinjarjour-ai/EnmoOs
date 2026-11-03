@@ -76,6 +76,12 @@ export const STILL_PUSH = 0.08;
 /** A still is fitted this much larger than the video, so the push doesn't step between pixels. */
 const STILL_OVERSCAN = 1.5;
 
+/** The size a still is prepared at and pushed from. */
+export const STILL_SIZE = {
+  width: Math.round(VIDEO_SIZE.width * STILL_OVERSCAN),
+  height: Math.round(VIDEO_SIZE.height * STILL_OVERSCAN),
+} as const;
+
 export interface ScratchClip {
   /** File name in the scratch directory. */
   name: string;
@@ -145,10 +151,12 @@ function scratchClips(clips: readonly VideoClip[]): ScratchClip[] {
     }
     const mimeType = clipMimeType(clip);
     const number = String(index).padStart(2, "0");
+    const still = isStill(clip, mimeType);
     return {
-      name: `clip-${number}.${extensionForMimeType(mimeType)}`,
+      // FfmpegAssembler writes every still as a PNG, whatever it was stored as.
+      name: `clip-${number}.${still ? "png" : extensionForMimeType(mimeType)}`,
       clip,
-      still: isStill(clip, mimeType),
+      still,
     };
   });
 }
@@ -186,8 +194,7 @@ function clipChain(index: number, durationSec: number, background: string): stri
  */
 function stillChain(index: number, durationSec: number, background: string): string {
   const { width, height } = VIDEO_SIZE;
-  const wide = Math.round(width * STILL_OVERSCAN);
-  const tall = Math.round(height * STILL_OVERSCAN);
+  const { width: wide, height: tall } = STILL_SIZE;
   const frames = Math.max(1, Math.round(durationSec * VIDEO_FPS));
   const progress = `on/${frames}`;
   const zoom =
@@ -264,10 +271,12 @@ export async function planAssembly(
   const starts = new Map<number, { start: number; end: number }>();
   let durationSec = 0;
   for (const { clip } of clips) {
-    if (!starts.has(clip.sceneIndex)) {
-      starts.set(clip.sceneIndex, { start: durationSec, end: durationSec + clip.durationSec });
-    }
+    const start = durationSec;
     durationSec += clip.durationSec;
+    // A scene may have several clips: its overlay stays up until the last of them ends.
+    const scene = starts.get(clip.sceneIndex);
+    if (scene) scene.end = durationSec;
+    else starts.set(clip.sceneIndex, { start, end: durationSec });
   }
 
   const overlays: TimedOverlay[] = [];

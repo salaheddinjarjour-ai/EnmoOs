@@ -361,6 +361,17 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     ).toBeNull();
   });
 
+  it("keeps a scene's overlay up across all of its clips", async () => {
+    const plan = await planAssembly(
+      request({
+        clips: [clip(0), clip(0), clip(1)],
+        overlays: [overlay(0)],
+      }),
+      halfEm,
+    );
+    expect(after(plan.args, "-filter_complex")).toContain("enable='between(t,0.000,4.983)'");
+  });
+
   it("skips overlays of scenes without a clip and joins straight to the output without any", async () => {
     const plan = await planAssembly(
       request({ clips: [clip(3)], overlays: [overlay(1), overlay(3, { text: " " })] }),
@@ -476,7 +487,7 @@ describe("FfmpegAssembler", () => {
   let dir: string;
   let scratch: string;
   let storage: LocalStorage;
-  const STILL = Buffer.from("still png bytes");
+  let STILL: Buffer;
   const CLIP0 = Buffer.from("clip 0 mp4 bytes");
 
   beforeEach(async () => {
@@ -485,6 +496,11 @@ describe("FfmpegAssembler", () => {
     await import("node:fs/promises").then((fs) => fs.mkdir(scratch));
     storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/files" });
     await storage.put("clients/c1/assets/clip0.mp4", CLIP0, "video/mp4");
+    STILL = await sharp({
+      create: { width: 540, height: 960, channels: 3, background: { r: 30, g: 60, b: 90 } },
+    })
+      .png()
+      .toBuffer();
     await storage.put("clients/c1/assets/still1.png", STILL, "image/png");
   });
 
@@ -530,7 +546,8 @@ describe("FfmpegAssembler", () => {
     // ffmpeg ran inside a scratch directory holding the clips and the overlays' images.
     expect(path.dirname(assembly!.cwd)).toBe(scratch);
     expect(assembly!.files.get("clip-00.mp4")).toEqual(CLIP0);
-    expect(assembly!.files.get("clip-01.png")).toEqual(STILL);
+    const still = await sharp(assembly!.files.get("clip-01.png")).metadata();
+    expect([still.format, still.width, still.height]).toEqual(["png", 1620, 2880]);
     const image = await sharp(assembly!.files.get("overlay-00.png")).metadata();
     expect([image.format, image.width, image.height, image.hasAlpha]).toEqual([
       "png",
@@ -586,6 +603,41 @@ describe("FfmpegAssembler", () => {
       ),
     );
     expect(busy.retryable).toBe(true);
+  });
+
+  it("hands ffmpeg every still as a PNG, and refuses one that can't be read", async () => {
+    const webp = await sharp(STILL).webp().toBuffer();
+    await storage.put("clients/c1/assets/still2.webp", webp, "image/webp");
+    const { spawn, calls } = fakeSpawn();
+    const still = {
+      kind: "IMAGE",
+      storageKey: "clients/c1/assets/still2.webp",
+      mimeType: "image/webp",
+      renderedSec: null,
+      posterKey: null,
+    } as const;
+    await assembler(spawn).assemble(request({ clips: [clip(0, still)], overlays: [] }));
+    const written = await sharp(calls[0]!.files.get("clip-00.png")).metadata();
+    expect([written.format, written.width, written.height]).toEqual(["png", 1620, 2880]);
+
+    await storage.put("clients/c1/assets/junk.webp", Buffer.from("not an image"), "image/webp");
+    const broken = fakeSpawn();
+    const error = await failure(
+      assembler(broken.spawn).assemble(
+        request({
+          clips: [clip(0, { ...still, storageKey: "clients/c1/assets/junk.webp" })],
+          overlays: [],
+        }),
+      ),
+    );
+    expect([error.retryable, error.infrastructure]).toEqual([false, false]);
+    expect(broken.calls).toHaveLength(0);
+  });
+
+  it("marks a missing binary as the engine's failure, not the request's", async () => {
+    const error = await failure(assembler(nodeSpawn).assemble(request()));
+    expect(error.message).toContain("was not found");
+    expect([error.retryable, error.infrastructure]).toEqual([false, true]);
   });
 
   it("refuses a clip missing from Storage without running ffmpeg", async () => {

@@ -1,4 +1,4 @@
-import { FfmpegAssembler } from "@enmo/providers";
+import { FfmpegAssembler, VideoAssemblyError } from "@enmo/providers";
 import {
   CapabilitiesResponse,
   CopywriterOutput,
@@ -152,9 +152,11 @@ describe("video variants with FFMPEG_PATH", () => {
       for (const [i, frame] of variant!.frames.entries()) {
         const master = masters.find((take) => take.id === frame.parentAssetId)!;
         const stored = await h.deps.storage.get(master.storageKey!);
-        expect(run.files.get(`clip-${String(i).padStart(2, "0")}.png`)?.equals(stored!.body)).toBe(
-          true,
-        );
+        expect(stored).not.toBeNull();
+        const meta = await sharp(
+          run.files.get(`clip-${String(i).padStart(2, "0")}.png`),
+        ).metadata();
+        expect(meta.format).toBe("png");
       }
       const graph = run.args[run.args.indexOf("-filter_complex") + 1]!;
       // The mock's takes are stills, each pushed for exactly its scene's frames.
@@ -251,32 +253,48 @@ describe("video variants with FFMPEG_PATH", () => {
     expect(round.contentHash).toBe(await currentContentHash(testDb(), post.id));
   }, 120_000);
 
-  it("keeps the first clip and carries on when ffmpeg can't do the job, labelled and alerted", async () => {
+  it("hands the adapt task to people when ffmpeg fails, and a retry assembles the re-cut frames", async () => {
     const h = await start();
-    const alerts: unknown[] = [];
-    const publish = h.deps.realtime.publish.bind(h.deps.realtime);
-    vi.spyOn(h.deps.realtime, "publish").mockImplementation(async (...args) => {
-      alerts.push(args);
-      return publish(...args);
-    });
     await ffmpeg.failWith("clip-00.png: Invalid data found when processing input\n");
-    const { post } = await runReel(h, ["INSTAGRAM"]);
-    await waitForStatus(h, post.id, "PENDING_APPROVAL");
-    expect((await adaptTask(post.id)).status).toBe("SUCCEEDED");
-    // Not worth retrying: one run.
+    const { seeded, post } = await runReel(h, ["INSTAGRAM"]);
+    const escalated = await h.waitFor(async () => {
+      const task = await adaptTask(post.id);
+      return task.status === "ESCALATED" ? task : null;
+    }, 45_000);
+    expect(escalated.error).toBe(
+      "Adapter (adapt, p1) couldn't assemble the Instagram video of p1 (ffmpeg exited with 1 while assembling the video: clip-00.png: Invalid data found when processing input).",
+    );
+    // Not worth retrying: one run, and nothing stored.
     expect(await ffmpeg.runs()).toHaveLength(1);
     const [variant] = await testDb().postVariant.findMany({ where: { postId: post.id } });
-    // What the web labels as a first clip, with nothing left for the sweeper to chase.
+    // The variant says which frames its video gave up on, so the sweeper leaves them alone.
     expect(PostVariantOverlay.parse(variant!.overlay)).toMatchObject({
-      video: { assembler: "noop", overlaysBurned: false, clipDurationsSec: null },
-      videoFailure: null,
+      video: null,
+      videoFailure: {
+        version: 1,
+        reason: expect.stringContaining("ffmpeg exited with 1") as string,
+      },
     });
     expect(await h.deps.storage.exists(variantVideoKey(post.clientId, variant!.id, 1))).toBe(false);
-    expect(JSON.stringify(alerts)).toContain("left as its first clip");
+
     await ffmpeg.failWith(null);
+    await apiFor(h, seeded.cookie)("POST", `/v1/agent-tasks/${escalated.id}/resolve`, {
+      action: "retry",
+    });
+    await waitForStatus(h, post.id, "PENDING_APPROVAL");
+    expect((await adaptTask(post.id)).status).toBe("SUCCEEDED");
+    const settled = await testDb().postVariant.findUniqueOrThrow({ where: { id: variant!.id } });
+    expect(PostVariantOverlay.parse(settled.overlay)).toMatchObject({
+      video: {
+        assembler: "ffmpeg",
+        storageKey: variantVideoKey(post.clientId, variant!.id, 2),
+        overlaysBurned: true,
+      },
+      videoFailure: null,
+    });
   }, 120_000);
 
-  it("retries an assembly that dies, then keeps the first clip on the last attempt", async () => {
+  it("gives up on the last attempt of an assembly that keeps dying", async () => {
     const h = await start();
     await ffmpeg.killEveryRun(true);
     const { post } = await runReel(h, ["INSTAGRAM"]);
@@ -285,11 +303,98 @@ describe("video variants with FFMPEG_PATH", () => {
     expect((await adaptTask(post.id)).status).toBe("WAITING");
 
     const [variant] = await testDb().postVariant.findMany({ where: { postId: post.id } });
-    await assembleVariantVideo(h.deps, { variantId: variant!.id, version: 1 }, { isLast: true });
+    const error = await assembleVariantVideo(
+      h.deps,
+      { variantId: variant!.id, version: 1 },
+      { isLast: true },
+    ).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(VideoAssemblyError);
+    expect((error as VideoAssemblyError).retryable).toBe(true);
+    const task = await adaptTask(post.id);
+    expect(task.status).toBe("ESCALATED");
+    expect(task.error).toBe(
+      "Adapter (adapt, p1) couldn't assemble the Instagram video of p1 (gave up after every retry: ffmpeg was killed by SIGKILL while assembling the video).",
+    );
+    await ffmpeg.killEveryRun(false);
+  }, 120_000);
+
+  /** A reel stopped at its first failed run, with its takes made real video. */
+  async function reelWithVideoTakes(h: Harness) {
+    await ffmpeg.killEveryRun(true);
+    const { post } = await runReel(h, ["INSTAGRAM"]);
+    await h.waitFor(async () => (await ffmpeg.runs()).length > 0, 45_000);
+    const [variant] = await testDb().postVariant.findMany({
+      where: { postId: post.id },
+      include: { frames: { where: { role: "VARIANT_FRAME", isCurrent: true } } },
+    });
+    await testDb().asset.updateMany({
+      where: { id: { in: variant!.frames.map((frame) => frame.parentAssetId!) } },
+      data: { kind: "VIDEO", mimeType: "video/mp4", durationSec: 4 },
+    });
+    return { post, variant: variant! };
+  }
+
+  it("keeps a first clip of real video when ffmpeg dies for good, labelled and alerted", async () => {
+    const h = await start();
+    const { post, variant } = await reelWithVideoTakes(h);
+    const published: unknown[] = [];
+    const publish = h.deps.realtime.publish.bind(h.deps.realtime);
+    vi.spyOn(h.deps.realtime, "publish").mockImplementation(async (...args) => {
+      published.push(args);
+      return publish(...args);
+    });
+    await assembleVariantVideo(h.deps, { variantId: variant.id, version: 1 }, { isLast: true });
     expect((await adaptTask(post.id)).status).toBe("SUCCEEDED");
     await waitForStatus(h, post.id, "PENDING_APPROVAL");
-    const settled = await testDb().postVariant.findUniqueOrThrow({ where: { id: variant!.id } });
-    expect(PostVariantOverlay.parse(settled.overlay).video?.assembler).toBe("noop");
+    const settled = await testDb().postVariant.findUniqueOrThrow({ where: { id: variant.id } });
+    expect(PostVariantOverlay.parse(settled.overlay)).toMatchObject({
+      video: { assembler: "noop", overlaysBurned: false, clipDurationsSec: null, durationSec: 4 },
+      videoFailure: null,
+    });
+    expect(JSON.stringify(published)).toContain("left as its first clip");
     await ffmpeg.killEveryRun(false);
+  }, 120_000);
+
+  it("sends a request no retry can assemble to people, even with a first clip of real video", async () => {
+    const h = await start();
+    const { post, variant } = await reelWithVideoTakes(h);
+    vi.spyOn(h.deps.videoAssembler, "assemble").mockRejectedValueOnce(
+      new VideoAssemblyError("The clip of scene 0 has no length (0s)", { retryable: false }),
+    );
+    await assembleVariantVideo(h.deps, { variantId: variant.id, version: 1 }, { isLast: false });
+    expect((await adaptTask(post.id)).status).toBe("ESCALATED");
+    const settled = await testDb().postVariant.findUniqueOrThrow({ where: { id: variant.id } });
+    expect(PostVariantOverlay.parse(settled.overlay)).toMatchObject({
+      video: null,
+      videoFailure: { version: 1 },
+    });
+    await ffmpeg.killEveryRun(false);
+  }, 120_000);
+
+  it("assembles one video at a time, and every variant still gets one", async () => {
+    const h = await start();
+    const engine = h.deps.videoAssembler;
+    const assemble = engine.assemble.bind(engine);
+    let running = 0;
+    let most = 0;
+    vi.spyOn(engine, "assemble").mockImplementation(async (request) => {
+      most = Math.max(most, ++running);
+      try {
+        return await assemble(request);
+      } finally {
+        running--;
+      }
+    });
+    const { post } = await runReel(h);
+    await waitForStatus(h, post.id, "PENDING_APPROVAL");
+    const variants = await testDb().postVariant.findMany({ where: { postId: post.id } });
+    expect(variants.length).toBeGreaterThan(1);
+    for (const variant of variants) {
+      expect(PostVariantOverlay.parse(variant.overlay).video?.assembler).toBe("ffmpeg");
+    }
+    expect(most).toBe(1);
   }, 120_000);
 });

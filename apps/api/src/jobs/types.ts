@@ -11,6 +11,10 @@ export interface QueuedJob {
   readonly attemptsMade: number;
   /** `attempts` tells a processor whether this run is its last (attemptsMade + 1 === attempts). */
   readonly opts: { readonly attempts?: number };
+  /** The worker's lock on the job, which moveToDelayed needs. */
+  readonly token?: string;
+  /** Hands the job back to run later, at no cost in attempts; throw DelayedError right after. */
+  moveToDelayed?(timestamp: number, token?: string): Promise<void>;
 }
 
 /**
