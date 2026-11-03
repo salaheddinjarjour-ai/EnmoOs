@@ -102,6 +102,35 @@ describe("what a logo idea may cost", () => {
     expect((await firstIdea(created.id)).status).toBe("FAILED");
   });
 
+  it("doesn't pay twice when the database loses the answer to a paid call", async () => {
+    const created = await create();
+    await make(created.id);
+    const idea = await firstIdea(created.id);
+    const submit = vi.spyOn(t.deps.visual, "submit");
+    // The provider took the job, then the write recording it failed.
+    const prisma = t.deps.prisma;
+    const flaky = new Proxy(prisma, {
+      get(target, key, receiver) {
+        if (key !== "logoIdea") return Reflect.get(target, key, receiver) as unknown;
+        return new Proxy(target.logoIdea, {
+          get(delegate, method, inner) {
+            if (method !== "updateMany") return Reflect.get(delegate, method, inner) as unknown;
+            return (args: { data: { status?: string } }) =>
+              args.data.status === "RENDERING"
+                ? Promise.reject(new Error("the database blinked"))
+                : (delegate.updateMany as (a: unknown) => Promise<unknown>)(args);
+          },
+        });
+      },
+    });
+    const job = { ideaId: idea.id, attempt: 1 };
+    await expect(
+      runLogoRender({ ...t.deps, prisma: flaky }, job, { isLast: false }),
+    ).rejects.toThrow("the database blinked");
+    await runLogoRender(t.deps, job, { isLast: false });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
   it("never submits an idea an earlier attempt claimed, and fails it once stale", async () => {
     const created = await create();
     await make(created.id);
