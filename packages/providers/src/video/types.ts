@@ -102,14 +102,23 @@ export interface VideoAssembler {
   renderStills?(request: VideoAssembleRequest, frames: readonly number[]): Promise<Uint8Array[]>;
 }
 
-/** An assembly that failed; `retryable` says whether the same request may succeed later. */
+/**
+ * An assembly that failed; `retryable` says whether the same request may succeed later, and
+ * `infrastructure` marks a failure no retry fixes but that says nothing about the request: the
+ * binary is missing, or it wrote nothing.
+ */
 export class VideoAssemblyError extends Error {
   override readonly name = "VideoAssemblyError";
   readonly retryable: boolean;
+  readonly infrastructure: boolean;
 
-  constructor(message: string, options: { retryable: boolean; cause?: unknown }) {
+  constructor(
+    message: string,
+    options: { retryable: boolean; infrastructure?: boolean; cause?: unknown },
+  ) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.retryable = options.retryable;
+    this.infrastructure = options.infrastructure ?? false;
   }
 }
 

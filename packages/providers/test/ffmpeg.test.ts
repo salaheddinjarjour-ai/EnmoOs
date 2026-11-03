@@ -14,7 +14,6 @@ import {
   FfmpegAssembler,
   LocalStorage,
   VideoAssemblyError,
-  brandFontFile,
   videoPosterKey,
   type SpawnFunction,
   type VideoAssembleRequest,
@@ -26,6 +25,7 @@ import {
   VIDEO_SIZE,
   layoutVideoOverlay,
   measureWithSharp,
+  renderOverlayImage,
   videoSafeArea,
   type TextMeasure,
 } from "../src/video/ffmpeg-overlay";
@@ -102,23 +102,6 @@ function request(overrides: Partial<VideoAssembleRequest> = {}): VideoAssembleRe
   };
 }
 
-/** A filter chain's filters: split on the commas outside '…' quotes. */
-function filtersOf(chain: string): string[] {
-  const filters: string[] = [];
-  let quoted = false;
-  let current = "";
-  for (const char of chain) {
-    if (char === "'") quoted = !quoted;
-    if (char === "," && !quoted) {
-      filters.push(current);
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-  return [...filters, current];
-}
-
 /** The VideoAssemblyError `promise` rejects with. */
 async function failure(promise: Promise<unknown>): Promise<VideoAssemblyError> {
   const error = await promise.then(
@@ -152,19 +135,20 @@ describe("planAssembly: the ffmpeg argument builder", () => {
       "-loglevel",
       "error",
       "-y",
-      // Footage is read no further than its scene; a still is looped at 30 fps for its scene.
+      "-filter_complex_threads",
+      "2",
+      // Footage is read no further than its scene; a still is one frame that zoompan holds.
       "-t",
       "2.500",
       "-i",
       "clip-00.mp4",
-      "-loop",
-      "1",
-      "-framerate",
-      "30",
-      "-t",
-      "3.500",
       "-i",
       "clip-01.png",
+      // Each overlay's image, set by sharp.
+      "-i",
+      "overlay-00.png",
+      "-i",
+      "overlay-01.png",
       // The silent AAC track, exactly as long as the video.
       "-f",
       "lavfi",
@@ -177,7 +161,9 @@ describe("planAssembly: the ffmpeg argument builder", () => {
       "-map",
       "[vout]",
       "-map",
-      "2:a",
+      "4:a",
+      "-threads",
+      "2",
       "-c:v",
       "libx264",
       "-profile:v",
@@ -185,7 +171,7 @@ describe("planAssembly: the ffmpeg argument builder", () => {
       "-pix_fmt",
       "yuv420p",
       "-preset",
-      "medium",
+      "veryfast",
       "-crf",
       "20",
       "-r",
@@ -209,25 +195,38 @@ describe("planAssembly: the ffmpeg argument builder", () => {
       OUTPUT_VIDEO,
     ]);
 
-    const [first, second, concat, overlays, ...rest] = graph.split(";");
+    const [first, second, concat, overlay0, overlay1, ...rest] = graph.split(";");
     expect(rest).toEqual([]);
-    const scene = (index: number, duration: string) =>
+    expect(first).toBe(
       [
-        `[${index}:v]setpts=PTS-STARTPTS`,
+        "[0:v]setpts=PTS-STARTPTS",
         "fps=30",
         "scale=1080:1920:force_original_aspect_ratio=decrease",
         "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x1A120B",
         "setsar=1",
         "format=yuv420p",
-        `tpad=stop_mode=clone:stop_duration=${duration}`,
-        `trim=duration=${duration}`,
-        `setpts=PTS-STARTPTS[v${index}]`,
-      ].join(",");
-    expect(first).toBe(scene(0, "2.500"));
-    expect(second).toBe(scene(1, "3.500"));
+        "tpad=stop_mode=clone:stop_duration=2.500",
+        "trim=duration=2.500",
+        "setpts=PTS-STARTPTS[v0]",
+      ].join(","),
+    );
+    // A still pushes slowly for exactly its scene's frames: this one is scene 1, so it eases out.
+    expect(second).toBe(
+      [
+        "[1:v]scale=1620:2880:force_original_aspect_ratio=decrease",
+        "pad=1620:2880:(ow-iw)/2:(oh-ih)/2:color=0x1A120B",
+        "setsar=1",
+        "zoompan=z='1.08-0.08*on/105':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=105:s=1080x1920:fps=30",
+        "format=yuv420p",
+        "trim=duration=3.500",
+        "setpts=PTS-STARTPTS[v1]",
+      ].join(","),
+    );
     expect(concat).toBe("[v0][v1]concat=n=2:v=1:a=0[vcat]");
-    expect(overlays!.startsWith("[vcat]")).toBe(true);
-    expect(overlays!.endsWith("[vout]")).toBe(true);
+    expect(overlay0!.startsWith("[vcat][2:v]overlay=")).toBe(true);
+    expect(overlay0!.endsWith("[o0]")).toBe(true);
+    expect(overlay1!.startsWith("[o0][3:v]overlay=")).toBe(true);
+    expect(overlay1!.endsWith("[vout]")).toBe(true);
 
     // The poster: the assembled video's first frame.
     expect(plan.posterArgs).toEqual([
@@ -246,92 +245,74 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     ]);
   });
 
-  it("burns each scene's overlay in with the brand fonts, in the safe zone, while its scene plays", async () => {
+  it("lays each scene's overlay over the video as an image, in the safe zone, while its scene plays", async () => {
     const plan = await planAssembly(request(), halfEm);
     const graph = after(plan.args, "-filter_complex")!;
-    const filters = filtersOf(
-      graph
-        .split(";")[3]!
-        .replace(/^\[vcat\]/, "")
-        .replace(/\[vout\]$/, ""),
-    );
+    const [, , , overlay0, overlay1] = graph.split(";");
 
-    // Scene 0 (0–2.5s): the headline in the display font, wrapped to two lines at 104px (half-em
-    // glyphs: 16 characters fit the 885px safe width), sitting on the bottom of the safe zone
-    // (1920 × 0.8 = 1536) over a soft band of the brand's ground colour.
-    const enable0 = "enable='between(t,0.000,2.483)'";
-    expect(filters.slice(0, 3)).toEqual([
-      `drawbox=x=0:y=1246:w=1080:h=352:color=0x1A120B@0.55:t=fill:${enable0}`,
-      [
-        "drawtext=fontfile=SPACE_GROTESK.ttf",
-        "textfile=text-00-0.txt",
-        "expansion=none",
-        "fontsize=104",
-        "fontcolor=0xFDF6EC",
-        "x=65+(885-text_w)/2",
-        "y=1313",
-        enable0,
-      ].join(":"),
-      [
-        "drawtext=fontfile=SPACE_GROTESK.ttf",
-        "textfile=text-00-1.txt",
-        "expansion=none",
-        "fontsize=104",
-        "fontcolor=0xFDF6EC",
-        "x=65+(885-text_w)/2",
-        "y=1427",
-        enable0,
-      ].join(":"),
-    ]);
-    // Scene 1 (2.5–6s): the caption in the body font, left-aligned at the top of the safe zone
-    // (1920 × 0.12 = 230), with no scrim but a shadow.
-    const enable1 = "enable='between(t,2.500,5.983)'";
-    expect(filters.slice(3)).toEqual([
-      [
-        "drawtext=fontfile=INTER.ttf",
-        "textfile=text-01-0.txt",
-        "expansion=none",
-        "fontsize=40",
-        "fontcolor=0xFDF6EC",
-        "x=65",
-        "y=236",
-        "shadowcolor=0x000000@0.6",
-        "shadowx=2",
-        "shadowy=2",
-        enable1,
-      ].join(":"),
-    ]);
+    // Scene 0 (0-2.5s): the headline's band, on the bottom of the safe zone.
+    expect(overlay0).toBe("[vcat][2:v]overlay=x=0:y=1246:enable='between(t,0.000,2.483)'[o0]");
+    // Scene 1 (2.5-6s): no scrim, but the band still sits where the words are.
+    const top = plan.overlays[1]!.layout.band.top;
+    expect(overlay1).toBe(`[o0][3:v]overlay=x=0:y=${top}:enable='between(t,2.500,5.983)'[vout]`);
 
-    // The words travel in text files, never through the filtergraph.
-    expect(plan.texts).toEqual([
-      { name: "text-00-0.txt", text: "Iced, after" },
-      { name: "text-00-1.txt", text: "iftar." },
-      { name: "text-01-0.txt", text: "Cold brew, done properly" },
+    expect(plan.overlays.map(({ name, align, layout }) => [name, align, layout.font])).toEqual([
+      ["overlay-00.png", "center", "SPACE_GROTESK"],
+      ["overlay-01.png", "left", "INTER"],
     ]);
-    expect(plan.fonts).toEqual([
-      { font: "SPACE_GROTESK", name: "SPACE_GROTESK.ttf" },
-      { font: "INTER", name: "INTER.ttf" },
+    expect(plan.overlays[0]!.layout.lines.map((line) => line.text)).toEqual([
+      "Iced, after",
+      "iftar.",
     ]);
+    expect(plan.overlays[0]!.layout).toMatchObject({
+      fontSize: 104,
+      scrim: { top: 1246, height: 352, opacity: 0.55 },
+      band: { top: 1246, height: 352 },
+    });
+    expect(plan.colours).toEqual({ text: "#FDF6EC", scrim: "#1A120B" });
+    // The words never go through the filtergraph, and ffmpeg never sets type.
     expect(graph).not.toContain("Iced");
+    expect(graph).not.toContain("drawtext");
   });
 
-  it("aligns right against the safe zone's right edge and centres a block in the middle", async () => {
-    const plan = await planAssembly(
-      request({
-        clips: [clip(0)],
-        overlays: [
-          overlay(0, { align: "right", position: "center", style: "body", scrim: "strong" }),
-        ],
-      }),
-      halfEm,
-    );
-    const graph = after(plan.args, "-filter_complex")!;
+  it("sets an overlay's image with the words where its alignment says, on its scrim", async () => {
+    const opaque = async (png: Buffer) => {
+      const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+      let first = info.width;
+      let last = -1;
+      let brightest = 0;
+      for (let i = 0; i < info.width * info.height; i++) {
+        const at = i * info.channels;
+        const bright = data[at]! + data[at + 1]! + data[at + 2]!;
+        brightest = Math.max(brightest, bright);
+        if (data[at + 3]! > 200 && bright > 500) {
+          first = Math.min(first, i % info.width);
+          last = Math.max(last, i % info.width);
+        }
+      }
+      return { first, last, brightest, width: info.width, height: info.height };
+    };
     const safe = videoSafeArea();
-    // One 64px line (18 half-em characters, 83px pitch) centred in the safe area: 230 + 612 + 10.
-    expect(graph).toContain(`x=${safe.left + safe.width}-text_w`);
-    expect(graph).toContain(":y=852:");
-    expect(graph).toContain("color=0x1A120B@0.82:t=fill");
-    expect(graph).toContain("fontfile=INTER.ttf");
+    const fonts = { display: "SPACE_GROTESK", body: "INTER" } as const;
+    const arabic = "اطلب الآن";
+    for (const align of ["left", "center", "right"] as const) {
+      const layout = (await layoutVideoOverlay(
+        { text: arabic, position: "bottom", style: "body", scrim: "strong" },
+        fonts,
+        measureWithSharp,
+      ))!;
+      const png = await renderOverlayImage(layout, align, { text: "#FFFFFF", scrim: "#1A120B" });
+      const seen = await opaque(png);
+      expect([seen.width, seen.height]).toEqual([1080, layout.band.height]);
+      expect(seen.last).toBeGreaterThan(seen.first);
+      if (align === "left") expect(seen.first).toBeLessThan(safe.left + 12);
+      if (align === "right") expect(seen.last).toBeGreaterThan(safe.left + safe.width - 12);
+      if (align === "center") {
+        expect(Math.abs((seen.first + seen.last) / 2 - (safe.left + safe.width / 2))).toBeLessThan(
+          12,
+        );
+      }
+    }
   });
 
   it("shrinks and wraps long words within the safe width, and truncates only what can't fit", async () => {
@@ -380,6 +361,17 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     ).toBeNull();
   });
 
+  it("keeps a scene's overlay up across all of its clips", async () => {
+    const plan = await planAssembly(
+      request({
+        clips: [clip(0), clip(0), clip(1)],
+        overlays: [overlay(0)],
+      }),
+      halfEm,
+    );
+    expect(after(plan.args, "-filter_complex")).toContain("enable='between(t,0.000,4.983)'");
+  });
+
   it("skips overlays of scenes without a clip and joins straight to the output without any", async () => {
     const plan = await planAssembly(
       request({ clips: [clip(3)], overlays: [overlay(1), overlay(3, { text: " " })] }),
@@ -387,8 +379,7 @@ describe("planAssembly: the ffmpeg argument builder", () => {
     );
     const graph = after(plan.args, "-filter_complex")!;
     expect(graph.split(";").at(-1)).toBe("[v0]concat=n=1:v=1:a=0[vout]");
-    expect(plan.texts).toEqual([]);
-    expect(plan.fonts).toEqual([]);
+    expect(plan.overlays).toEqual([]);
     expect(after(plan.args, "-map")).toBe("[vout]");
   });
 
@@ -496,7 +487,7 @@ describe("FfmpegAssembler", () => {
   let dir: string;
   let scratch: string;
   let storage: LocalStorage;
-  const STILL = Buffer.from("still png bytes");
+  let STILL: Buffer;
   const CLIP0 = Buffer.from("clip 0 mp4 bytes");
 
   beforeEach(async () => {
@@ -505,6 +496,11 @@ describe("FfmpegAssembler", () => {
     await import("node:fs/promises").then((fs) => fs.mkdir(scratch));
     storage = new LocalStorage({ dir: path.join(dir, "files"), publicBaseUrl: "http://x/files" });
     await storage.put("clients/c1/assets/clip0.mp4", CLIP0, "video/mp4");
+    STILL = await sharp({
+      create: { width: 540, height: 960, channels: 3, background: { r: 30, g: 60, b: 90 } },
+    })
+      .png()
+      .toBuffer();
     await storage.put("clients/c1/assets/still1.png", STILL, "image/png");
   });
 
@@ -547,17 +543,18 @@ describe("FfmpegAssembler", () => {
     const [assembly, poster] = calls;
     expect(assembly!.args).toEqual((await planAssembly(request(), halfEm)).args);
     expect(poster!.args.at(-1)).toBe(OUTPUT_POSTER);
-    // ffmpeg ran inside a scratch directory holding the clips, the brand TTFs and the words.
+    // ffmpeg ran inside a scratch directory holding the clips and the overlays' images.
     expect(path.dirname(assembly!.cwd)).toBe(scratch);
     expect(assembly!.files.get("clip-00.mp4")).toEqual(CLIP0);
-    expect(assembly!.files.get("clip-01.png")).toEqual(STILL);
-    expect(assembly!.files.get("SPACE_GROTESK.ttf")).toEqual(
-      readFileSync(brandFontFile("SPACE_GROTESK")),
-    );
-    expect(assembly!.files.get("INTER.ttf")?.length).toBe(
-      readFileSync(brandFontFile("INTER")).length,
-    );
-    expect(assembly!.files.get("text-00-0.txt")?.toString("utf8")).toBe("Iced, after");
+    const still = await sharp(assembly!.files.get("clip-01.png")).metadata();
+    expect([still.format, still.width, still.height]).toEqual(["png", 1620, 2880]);
+    const image = await sharp(assembly!.files.get("overlay-00.png")).metadata();
+    expect([image.format, image.width, image.height, image.hasAlpha]).toEqual([
+      "png",
+      1080,
+      352,
+      true,
+    ]);
 
     expect(await storage.get(result.storageKey!)).toEqual({
       body: FAKE_VIDEO,
@@ -606,6 +603,41 @@ describe("FfmpegAssembler", () => {
       ),
     );
     expect(busy.retryable).toBe(true);
+  });
+
+  it("hands ffmpeg every still as a PNG, and refuses one that can't be read", async () => {
+    const webp = await sharp(STILL).webp().toBuffer();
+    await storage.put("clients/c1/assets/still2.webp", webp, "image/webp");
+    const { spawn, calls } = fakeSpawn();
+    const still = {
+      kind: "IMAGE",
+      storageKey: "clients/c1/assets/still2.webp",
+      mimeType: "image/webp",
+      renderedSec: null,
+      posterKey: null,
+    } as const;
+    await assembler(spawn).assemble(request({ clips: [clip(0, still)], overlays: [] }));
+    const written = await sharp(calls[0]!.files.get("clip-00.png")).metadata();
+    expect([written.format, written.width, written.height]).toEqual(["png", 1620, 2880]);
+
+    await storage.put("clients/c1/assets/junk.webp", Buffer.from("not an image"), "image/webp");
+    const broken = fakeSpawn();
+    const error = await failure(
+      assembler(broken.spawn).assemble(
+        request({
+          clips: [clip(0, { ...still, storageKey: "clients/c1/assets/junk.webp" })],
+          overlays: [],
+        }),
+      ),
+    );
+    expect([error.retryable, error.infrastructure]).toEqual([false, false]);
+    expect(broken.calls).toHaveLength(0);
+  });
+
+  it("marks a missing binary as the engine's failure, not the request's", async () => {
+    const error = await failure(assembler(nodeSpawn).assemble(request()));
+    expect(error.message).toContain("was not found");
+    expect([error.retryable, error.infrastructure]).toEqual([false, true]);
   });
 
   it("refuses a clip missing from Storage without running ffmpeg", async () => {
