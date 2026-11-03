@@ -309,6 +309,26 @@ describe("batch lines fold into one update", () => {
     expect(teamSummary(row)).toBe("The team is done · 2 steps");
   });
 
+  it("folds a specialist's note, and keeps the Manager's words out", () => {
+    const items = groupThread([
+      line("a", "STRATEGIST", "Strategy set for 3 posts."),
+      line("b", "MANAGER", "Today's token budget is spent."),
+    ]);
+    expect(items.map((item) => item.kind)).toEqual(["team", "message"]);
+  });
+
+  it("stays on the newest row when a revision settles", () => {
+    const items = groupThread([
+      progressMessage("p", { done: 2 }),
+      line("a", "COPYWRITER", "Copywriter ✓ 1/1 — copy drafted."),
+      user("u1"),
+      line("b", "COPYWRITER", "Copywriter ✓ 2/2 — copy drafted."),
+    ]);
+    const row = items.at(-1);
+    if (row?.kind !== "team") throw new Error("expected the team last");
+    expect(row.progress?.id).toBe("p");
+  });
+
   it("says when the team stopped on a problem", () => {
     const [row] = groupThread([progressMessage("p", { done: 1, escalated: 1 })]);
     if (row?.kind !== "team") throw new Error("expected the team");

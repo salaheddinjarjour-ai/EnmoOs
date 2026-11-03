@@ -208,7 +208,7 @@ async function announceBatch(
       threadId,
       agent: "MANAGER",
       kind: "TEXT",
-      content: report ?? batchLine(entry),
+      content: report ?? stoppedNote(entry) ?? batchLine(entry),
       payload: null,
     });
   }
@@ -219,6 +219,13 @@ async function announceBatch(
     content: report ?? batchLine(entry),
     payload: { postIds },
   });
+}
+
+/** Work stopped with no post flagged: said in the open, since a batch line folds away. */
+function stoppedNote(entry: ProgressEntry): string | null {
+  const stopped = entry.escalated + entry.blocked;
+  if (stopped === 0) return null;
+  return `${plural(stopped, "step")} stopped and need${stopped === 1 ? "s" : ""} a person. The card in this thread says what happened.`;
 }
 
 async function reportFor(

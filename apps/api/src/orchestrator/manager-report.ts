@@ -29,13 +29,8 @@ export interface ReportInput {
   onHold: number;
 }
 
-const FINISHED: ReadonlySet<PostStatus> = new Set([
-  "APPROVED",
-  "SCHEDULED",
-  "PUBLISHING",
-  "LIVE",
-  "SCORED",
-]);
+/** Where a post really is in the team's hands: a revision queued behind a stuck task is not. */
+const MAKING: ReadonlySet<PostStatus> = new Set(["DRAFTING", "VISUALIZING", "ADAPTING", "QA"]);
 
 function list(refs: readonly string[]): string {
   if (refs.length <= 1) return refs.join("");
@@ -59,24 +54,29 @@ export function managerReport(input: ReportInput): string | null {
   const stuck = input.posts.filter(isStuck);
   if (input.newlyReady.length === 0 && stuck.length === 0) return null;
 
-  const approvable = input.pending.filter((ref) => !input.placeholders.includes(ref));
-  const placeholders = input.pending.filter((ref) => input.placeholders.includes(ref));
-  const making = input.posts.filter(
-    (post) =>
-      !isStuck(post) &&
-      !FINISHED.has(post.status) &&
-      post.status !== "PENDING_APPROVAL" &&
-      post.status !== "IDEA",
-  );
+  const stuckRefs = new Set(stuck.map((post) => post.ref));
+  const held = new Set(input.placeholders);
+  const open = input.pending.filter((ref) => !stuckRefs.has(ref));
+  const approvable = open.filter((ref) => !held.has(ref));
+  const placeholders = open.filter((ref) => held.has(ref));
+  const ready = input.newlyReady.filter((ref) => !stuckRefs.has(ref) && !held.has(ref));
+  const drafted = input.newlyReady.filter((ref) => !stuckRefs.has(ref) && held.has(ref));
+  const making = input.posts.filter((post) => !isStuck(post) && MAKING.has(post.status));
 
-  const done =
-    input.newlyReady.length === 0
-      ? "Nothing new is ready yet."
-      : input.newlyReady.length === input.posts.length
-        ? input.posts.length === 1
-          ? `Done: ${input.newlyReady[0]} is ready for you.`
-          : `Done: all ${input.posts.length} posts are ready for you.`
-        : `Done: ${list(input.newlyReady)} ${input.newlyReady.length === 1 ? "is" : "are"} ready for you.`;
+  const parts: string[] = [];
+  if (ready.length > 0) {
+    if (ready.length === input.posts.length && ready.length > 1) {
+      parts.push(`Done: all ${ready.length} posts are ready for you.`);
+    } else {
+      parts.push(`Done: ${list(ready)} ${ready.length === 1 ? "is" : "are"} ready for you.`);
+    }
+  }
+  if (drafted.length > 0) {
+    parts.push(
+      `${list(drafted)} ${drafted.length === 1 ? "is" : "are"} drafted, with stand-in visuals.`,
+    );
+  }
+  const done = parts.join(" ") || "Nothing new is ready yet.";
 
   const asks: string[] = [];
   if (approvable.length > 0) asks.push(`Approve or change ${list(approvable)}.`);

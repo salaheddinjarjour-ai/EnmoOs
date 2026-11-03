@@ -43,6 +43,38 @@ describe("managerReport", () => {
     );
   });
 
+  it("doesn't call stand-in visuals ready", () => {
+    const report = managerReport({
+      ...none,
+      posts: [post("p1")],
+      newlyReady: ["p1"],
+      pending: ["p1"],
+      placeholders: ["p1"],
+    });
+    expect(report).toContain("p1 is drafted, with stand-in visuals.");
+    expect(report).not.toContain("ready");
+  });
+
+  it("doesn't ask to approve a post it also says is stuck", () => {
+    const report = managerReport({
+      ...none,
+      posts: [post("p1", { needsAttention: true, attentionReason: "A take failed." })],
+      newlyReady: ["p1"],
+      pending: ["p1"],
+    });
+    expect(report).toBe("Nothing new is ready yet.\n\nFrom you:\n1. Look at p1: A take failed.");
+  });
+
+  it("doesn't call a revision queued behind a stuck task still being made", () => {
+    const report = managerReport({
+      ...none,
+      posts: [post("p1"), post("p2", { status: "CHANGES_REQUESTED" })],
+      newlyReady: ["p1"],
+      pending: ["p1"],
+    });
+    expect(report).not.toContain("Still being made");
+  });
+
   it("never asks for an approval the server would refuse", () => {
     const report = managerReport({
       ...none,

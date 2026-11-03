@@ -156,6 +156,14 @@ export function isBatchLine(message: Pick<ChatMessageDto, "role" | "kind" | "con
 
 type ProgressMessage = Extract<ChatMessageDto, { kind: "PROGRESS" }>;
 
+/** A sign-off, or a note a specialist wrote: the team's work, not the Manager talking. */
+export function isTeamNote(
+  message: Pick<ChatMessageDto, "role" | "kind" | "content" | "agent">,
+): boolean {
+  if (message.role !== "AGENT" || message.kind !== "TEXT") return false;
+  return isBatchLine(message) || (message.agent !== null && message.agent !== "MANAGER");
+}
+
 export type ThreadItem =
   | { kind: "message"; message: ChatMessageDto }
   | { kind: "team"; id: string; progress: ProgressMessage | null; lines: ChatMessageDto[] };
@@ -184,7 +192,7 @@ export function groupThread(messages: readonly ChatMessageDto[]): ThreadItem[] {
         flush();
         anchor = items.length;
       }
-    } else if (isBatchLine(message)) {
+    } else if (isTeamNote(message)) {
       run.push(message);
     } else {
       flush();
@@ -201,9 +209,10 @@ export function groupThread(messages: readonly ChatMessageDto[]): ThreadItem[] {
     else items.push({ ...live, lines: [] });
     return items;
   }
+  // On the newest row, so it doesn't jump back up the thread when a revision settles.
   const newest = items.findLastIndex((item) => item.kind === "team");
   const row = items[newest];
-  if (row?.kind === "team" && newest >= anchor) items[newest] = { ...row, ...live };
+  if (row?.kind === "team") items[newest] = { ...row, ...live };
   else items.splice(anchor, 0, { ...live, lines: [] });
   return items;
 }
