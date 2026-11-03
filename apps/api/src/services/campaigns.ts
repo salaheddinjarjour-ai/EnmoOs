@@ -186,7 +186,10 @@ export async function postUserMessage(
       await enqueueManagerIntake(deps.queues, { campaignId: campaign.id, messageId: message.id });
     } else if (replan) {
       await enqueueReplan(deps, campaign.id, campaign.taskGraphs, message);
-    } else if (IN_PRODUCTION.has(campaign.status)) {
+    } else if (
+      IN_PRODUCTION.has(campaign.status) ||
+      campaign.taskGraphs.some((graph) => graph.status === "APPROVED")
+    ) {
       await enqueueManagerSteer(deps.queues, {
         campaignId: campaign.id,
         messageId: message.id,

@@ -1,5 +1,5 @@
 import { AgentEscalation, BudgetExceeded, InvalidAgentInput } from "@enmo/agents";
-import { STEER_LIMITS, type SteerPostState } from "@enmo/shared";
+import { STEER_LIMITS, VerbatimText, type SteerPostState } from "@enmo/shared";
 import type { PostStatus } from "@enmo/db";
 import type { Deps } from "../deps";
 import {
@@ -99,9 +99,13 @@ async function answer(deps: Deps, job: ManagerSteerJob): Promise<void> {
   });
   if (!campaign?.thread || campaign.status === "ARCHIVED") return;
   const thread = [...campaign.thread.messages].reverse();
-  const message = thread.find((row) => row.id === job.messageId);
-  if (message?.role !== "USER") return;
   const threadId = campaign.thread.id;
+  // By id: a job deferred for the budget may wake up long after its message left the window.
+  const message = await deps.prisma.chatMessage.findUnique({
+    where: { id: job.messageId },
+    select: { role: true, content: true, threadId: true },
+  });
+  if (message?.role !== "USER" || message.threadId !== threadId) return;
 
   let result;
   try {
@@ -152,8 +156,14 @@ async function answer(deps: Deps, job: ManagerSteerJob): Promise<void> {
     where: { id: job.userId },
     select: { id: true, name: true, role: true },
   });
+  // The person's own words when the message is about one post; the Manager's cut only when it had
+  // to split a message across several.
+  const { changes } = result.output;
+  const whole = changes.length === 1 && VerbatimText.safeParse(message.content).success;
+
+  // From here nothing throws: a retry would ask the model again and could send a post back twice.
   const outcomes: string[] = [];
-  for (const change of result.output.changes) {
+  for (const change of changes) {
     const post = campaign.posts.find((row) => row.ref === change.postRef);
     if (!post) continue;
     const waiting: ManagerSteerApplyJob = {
@@ -161,13 +171,24 @@ async function answer(deps: Deps, job: ManagerSteerJob): Promise<void> {
       postId: post.id,
       messageId: job.messageId,
       userId: job.userId,
-      feedback: change.feedback.trim(),
+      feedback: whole ? message.content : change.feedback.trim(),
       target: change.target,
       tries: 0,
     };
-    outcomes.push(await applyChange(deps, author, post, waiting));
+    try {
+      outcomes.push(await applyChange(deps, author, post, waiting));
+    } catch (error) {
+      deps.logger.error({ err: error, postId: post.id }, "could not apply a change from the chat");
+      outcomes.push(
+        `A problem on our side stopped your note for ${post.ref}. Please send it again.`,
+      );
+    }
   }
-  await say(deps, threadId, [result.output.reply.trim(), ...outcomes].filter(Boolean).join(" "));
+  await sayOrLog(
+    deps,
+    threadId,
+    [result.output.reply.trim(), ...outcomes].filter(Boolean).join(" "),
+  );
 }
 
 function captionOf(copy: unknown): string {
@@ -201,6 +222,9 @@ async function sendBack(
   post: { id: string; ref: string; status: PostStatus },
   change: ManagerSteerApplyJob,
 ): Promise<string | null> {
+  if (await alreadySent(deps, post.id, change)) {
+    return `I sent ${post.ref} back to the team with your note.`;
+  }
   if (FINISHED.has(post.status)) {
     return `${post.ref} is already approved, so I left it as it is.`;
   }
@@ -229,6 +253,30 @@ async function sendBack(
   return `I sent ${post.ref} back to the team with your note.`;
 }
 
+/** A job that crashed after its decision committed runs again: this note went back already. */
+async function alreadySent(
+  deps: Deps,
+  postId: string,
+  change: ManagerSteerApplyJob,
+): Promise<boolean> {
+  const message = await deps.prisma.chatMessage.findUnique({
+    where: { id: change.messageId },
+    select: { createdAt: true },
+  });
+  if (!message) return false;
+  const decision = await deps.prisma.approvalDecision.findFirst({
+    where: {
+      decision: "REQUEST_CHANGES",
+      userId: change.userId,
+      feedback: change.feedback,
+      request: { postId },
+      createdAt: { gte: message.createdAt },
+    },
+    select: { id: true },
+  });
+  return decision !== null;
+}
+
 /** manager.steerApply: looks at the post again, and either applies the change or waits on. */
 export async function runSteerApply(deps: Deps, job: ManagerSteerApplyJob): Promise<void> {
   const post = await deps.prisma.post.findUnique({
@@ -240,15 +288,29 @@ export async function runSteerApply(deps: Deps, job: ManagerSteerApplyJob): Prom
       campaign: { select: { status: true, thread: { select: { id: true } } } },
     },
   });
-  const threadId = post?.campaign.thread?.id;
-  if (!post || !threadId || post.campaign.status === "ARCHIVED") return;
+  if (!post) {
+    const gone = await deps.prisma.campaign.findUnique({
+      where: { id: job.campaignId },
+      select: { status: true, thread: { select: { id: true } } },
+    });
+    if (gone?.thread && gone.status !== "ARCHIVED") {
+      await sayOrLog(
+        deps,
+        gone.thread.id,
+        "That post no longer exists, so I did not send your note.",
+      );
+    }
+    return;
+  }
+  const threadId = post.campaign.thread?.id;
+  if (!threadId || post.campaign.status === "ARCHIVED") return;
   const author = await deps.prisma.user.findUnique({
     where: { id: job.userId },
     select: { id: true, name: true, role: true },
   });
   const outcome = await sendBack(deps, author, post, job);
   if (outcome !== null) {
-    await say(deps, threadId, outcome);
+    await sayOrLog(deps, threadId, outcome);
     return;
   }
   if (job.tries + 1 >= STEER_APPLY_MAX_TRIES) {
@@ -275,4 +337,13 @@ async function say(deps: Deps, threadId: string, content: string): Promise<void>
     payload: null,
   });
   await messageCreated(new EventBatch(), message).publish(deps);
+}
+
+/** For replies after a change was applied, when a throw would make BullMQ run the job again. */
+async function sayOrLog(deps: Deps, threadId: string, content: string): Promise<void> {
+  try {
+    await say(deps, threadId, content);
+  } catch (error) {
+    deps.logger.error({ err: error, threadId }, "could not post the Manager's reply");
+  }
 }

@@ -41,6 +41,16 @@ export function managerThinking(
   return last.role === "USER" || last.kind === "BRIEF";
 }
 
+/** When the Manager stops counting as thinking during production; null when it isn't now. */
+export function productionReplyDeadline(
+  campaign: ThreadCampaign,
+  messages: readonly ChatMessageDto[],
+): number | null {
+  const last = messages.at(-1);
+  if (!IN_PRODUCTION.has(campaign.status) || last?.role !== "USER") return null;
+  return new Date(last.createdAt).getTime() + PRODUCTION_REPLY_WINDOW_MS;
+}
+
 export type ComposerMode =
   | { kind: "message"; placeholder: string }
   | { kind: "plan-changes"; graphId: string; placeholder: string }

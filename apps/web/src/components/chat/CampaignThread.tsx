@@ -24,6 +24,7 @@ import { DraftsInProgress } from "./DraftsInProgress";
 import { TeamPanel } from "./TeamPanel";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 import { ThreadExtras } from "./ThreadExtras";
+import { useReplyDeadline } from "./use-reply-deadline";
 import { agentsAtWork, hasPosts, managerThinking, requestsWithCards } from "./thread-model";
 
 /*
@@ -183,6 +184,7 @@ function ThreadBody({
   clarifyReply: ClarifyReply | null;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
+  useReplyDeadline(campaign, messages);
   const thinking = managerThinking(campaign, messages);
   const count = messages.length;
 

@@ -23,7 +23,7 @@ The user turn holds, as JSON: the message, the client's name, the recent thread 
 - reply: the answer, at most ${STEER_LIMITS.replyMaxChars} characters and at most two sentences, in the person's language. Leave it "" when the message only asks for changes.
 - Answer questions from the input only: what a post says, what state it is in. If the input doesn't hold the answer, say so.
 - When a change could mean more than one post and nothing says which, ask which in the reply and leave changes empty. With one post, it means that post.
-- Never say a change was made or sent: the system reports that after your reply. You can't approve, publish, schedule or add posts: when asked, say where it isn't possible here in one sentence and stop.
+- Never say a change was made or sent, whatever the post's state: the system reports that after your reply, including when an approved or failed post can't take the change. You can't approve, publish, schedule or add posts: when asked, say where it isn't possible here in one sentence and stop.
 - Never ask for anything you can work out yourself, never recap the plan and never list next steps.
 
 ${renderSkillsBlock("MANAGER", "steer")}

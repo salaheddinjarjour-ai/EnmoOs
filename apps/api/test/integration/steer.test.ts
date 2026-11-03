@@ -169,6 +169,43 @@ describe("a change for a post still being made", () => {
     expect((await lastReply(threadId))?.content).toBe("I sent p1 back to the team with your note.");
   });
 
+  it("does not send the note twice when the job runs again", async () => {
+    const { job, posts, client } = await waiting();
+    await testDb().post.update({
+      where: { id: posts[0]!.id },
+      data: { status: "PENDING_APPROVAL" },
+    });
+    await testDb().approvalRequest.create({
+      data: {
+        postId: posts[0]!.id,
+        round: 1,
+        status: "PENDING",
+        chain: client.approvalChain as object,
+        currentStep: 0,
+        contentHash: "fixture",
+      },
+    });
+    await runSteerApply(t.deps, job);
+    await runSteerApply(t.deps, job);
+    const decisions = await testDb().approvalDecision.count({
+      where: { request: { postId: posts[0]!.id } },
+    });
+    expect(decisions).toBe(1);
+    const again = (await queuedJobs(t.deps)).filter(
+      (row) =>
+        row.name === "manager.steerApply" &&
+        (row.data as ManagerSteerApplyJob).messageId === job.messageId &&
+        (row.data as ManagerSteerApplyJob).tries > 0,
+    );
+    expect(again).toEqual([]);
+  });
+
+  it("says so when the post is gone", async () => {
+    const { job, threadId } = await waiting();
+    await runSteerApply(t.deps, { ...job, postId: "nope" });
+    expect((await lastReply(threadId))?.content).toContain("no longer exists");
+  });
+
   it("gives up in the open, so the note is never silently lost", async () => {
     const { job, threadId } = await waiting();
     await runSteerApply(t.deps, { ...job, tries: STEER_APPLY_MAX_TRIES - 1 });
