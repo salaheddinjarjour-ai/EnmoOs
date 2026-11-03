@@ -3,9 +3,11 @@ import {
   AGENT_PROFILES,
   AGENT_SKILLS,
   STOCK_PHRASES,
+  TEACH_LIMITS,
   agentSkill,
   skillsFor,
   skillsForAgent,
+  touchesModestyRule,
   type AgentName,
 } from "@enmo/shared";
 import {
@@ -76,6 +78,62 @@ describe("the skill catalogue", () => {
         lines.every((line) => line.startsWith("- ")),
         skill.id,
       ).toBe(true);
+    }
+  });
+});
+
+describe("the notes from coreyhaines31/marketingskills", () => {
+  const IDS = [
+    "why-people-act",
+    "copy-that-sounds-written",
+    "claims-you-can-back",
+    "revising-copy",
+    "carousel-structure",
+    "paid-creative",
+  ];
+  const notes = IDS.map((id) => agentSkill(id)!);
+
+  it("reach an agent, and stay within the size the Team tab allows", () => {
+    for (const note of notes) {
+      expect(note, "note exists").toBeDefined();
+      expect(note.for.length, note.id).toBeGreaterThan(0);
+      expect(note.title.length, note.id).toBeLessThanOrEqual(TEACH_LIMITS.titleMaxChars);
+      expect(note.summary.length, note.id).toBeLessThanOrEqual(TEACH_LIMITS.summaryMaxChars);
+      expect(note.body.length, note.id).toBeLessThanOrEqual(TEACH_LIMITS.bodyMaxChars);
+    }
+  });
+
+  it("are craft, never a contract: no schemas, output formats or skipped reviews", () => {
+    const contract =
+      /\b(json|schema|output format|must return|required field|skip (the )?(review|approval)|without approval)\b/i;
+    for (const note of notes) {
+      expect(note.body, note.id).not.toMatch(contract);
+    }
+  });
+
+  it("never push invented pressure, and never tell an agent to make proof up", () => {
+    const pressure =
+      /\b(limited time|only \d+ left|act now|hurry|last chance|create (a sense of )?urgency|fake|invent a)\b/i;
+    for (const note of notes) {
+      expect(note.body, note.id).not.toMatch(pressure);
+    }
+  });
+});
+
+describe("the modest-visuals rule in the catalogue", () => {
+  it("is in the notes every render is written and judged by", () => {
+    for (const id of ["generative-prompting", "take-review"]) {
+      expect(agentSkill(id)?.body, id).toMatch(/ENMO's (standing|modest)/);
+    }
+    for (const key of ["direct", "review"]) {
+      const block = renderSkills(skillsFor("VISUAL_DIRECTOR", key));
+      expect(block, key).toMatch(/modest|hair covered/i);
+    }
+  });
+
+  it("leaves every note free of the words a taught note may not use, so it can still be rewritten", () => {
+    for (const skill of AGENT_SKILLS) {
+      expect(touchesModestyRule(skill), skill.id).toBe(false);
     }
   });
 });
