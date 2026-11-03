@@ -157,22 +157,15 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
     await expect(toast(page, "Plan approved")).toBeVisible();
     await expect(v2).toContainText("Approved");
 
-    // Live over SSE, no reload: the progress line, the Copywriter's sign-off, then the cards.
-    const progress = page.getByRole("region", { name: "Live progress" });
-    await expect(progress).toBeVisible({ timeout: PIPELINE_TIMEOUT });
-    // The Copywriter's sign-off lands in the thread; with the lines around it, it folds into one
-    // update ("Strategist, Copywriter … are done") that opens on request.
+    // Live over SSE, no reload: one line for the team, who did what on request, then the report.
+    await expect(page.getByText(/^The team /).first()).toBeVisible({ timeout: PIPELINE_TIMEOUT });
     const signOff = page.getByText("Copywriter ✓ 12/12 — copy drafted.");
     await expect(signOff).toBeAttached({ timeout: PIPELINE_TIMEOUT });
-    if (!(await signOff.isVisible())) {
-      await page
-        .getByText(/ (is|are) done$/)
-        .first()
-        .click();
-      await expect(signOff).toBeVisible();
-    }
-    await expect(progress).toContainText("Copywriter ✓ 12/12", { timeout: PIPELINE_TIMEOUT });
-    await expect(page.getByText("12 posts passed QA and are waiting for approval.")).toBeVisible({
+    await expect(signOff).toBeHidden();
+    const team = page.locator('li[data-kind="TEAM"]', { has: signOff });
+    await team.locator("summary").click();
+    await expect(signOff).toBeVisible();
+    await expect(page.getByText("Done: all 12 posts are ready for you.")).toBeVisible({
       timeout: PIPELINE_TIMEOUT,
     });
 
@@ -200,6 +193,7 @@ test("a progress row opens what the agent thought and wrote, attempt by attempt"
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
+    await page.getByText(/^The team is done/).click();
     const progress = page.getByRole("region", { name: "Live progress" });
     await progress.getByRole("button", { name: /^Copywriter: 12 of 12 done/ }).click();
 
@@ -263,7 +257,7 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     await expect(toast(page, "Changes requested on p3")).toBeVisible();
 
     // The revision comes back through QA as a new card, quoting the note word for word.
-    await expect(page.getByText("1 post passed QA and is waiting for approval.")).toBeVisible({
+    await expect(page.getByText(/Done: p\d+ is ready for you\./)).toBeVisible({
       timeout: PIPELINE_TIMEOUT,
     });
     await expect(p3).toHaveCount(1);

@@ -242,7 +242,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
   await plan.getByRole("button", { name: "Approve plan" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
-  await expect(page.getByText("3 posts passed QA and are waiting for approval.")).toBeVisible({
+  await expect(page.getByText("Done: all 3 posts are ready for you.")).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
   });
 

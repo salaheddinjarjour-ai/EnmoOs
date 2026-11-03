@@ -1,9 +1,9 @@
 import {
-  AGENT_LABEL,
   type BriefGap,
   type CampaignDto,
   type ChatMessageDto,
   type PostDto,
+  type ProgressEntry,
 } from "@enmo/shared";
 
 /*
@@ -147,31 +147,44 @@ export function hasPosts(campaign: ThreadCampaign): boolean {
 
 /* ── Batch lines ────────────────────────────────────────────────────────────────────────────── */
 
-/** "Copywriter ✓ 3/3 — copy drafted.": what an agent posts when its share of the work settles. */
+/** "Copywriter ✓ 3/3 — copy drafted.": what an agent records when its share of the work settles. */
 const BATCH_LINE = /^[^\n]{1,40} ✓ \d+\/\d+ — /u;
 
 export function isBatchLine(message: Pick<ChatMessageDto, "role" | "kind" | "content">): boolean {
   return message.role === "AGENT" && message.kind === "TEXT" && BATCH_LINE.test(message.content);
 }
 
+type ProgressMessage = Extract<ChatMessageDto, { kind: "PROGRESS" }>;
+
 export type ThreadItem =
   | { kind: "message"; message: ChatMessageDto }
-  | { kind: "batch"; id: string; messages: ChatMessageDto[] };
+  | { kind: "team"; id: string; progress: ProgressMessage | null; lines: ChatMessageDto[] };
 
 /**
- * The thread with every run of two or more batch lines folded into one item, so a step's status
- * lines read as one update that opens to the lines, and the deliverable's card stays in view.
+ * The thread as the person reads it: the Manager's messages, with the team's work folded into one
+ * row that opens to the detail. The live progress sits on the newest such row, and at the very end
+ * while agents are at work, so it follows the reader down the thread.
  */
-export function groupBatchLines(messages: readonly ChatMessageDto[]): ThreadItem[] {
+export function groupThread(messages: readonly ChatMessageDto[]): ThreadItem[] {
   const items: ThreadItem[] = [];
+  const progress = messages.findLast(
+    (message): message is ProgressMessage => message.kind === "PROGRESS",
+  );
+  let anchor = 0;
   let run: ChatMessageDto[] = [];
   const flush = () => {
-    if (run.length >= 2) items.push({ kind: "batch", id: `batch-${run[0]!.id}`, messages: run });
-    else for (const message of run) items.push({ kind: "message", message });
+    if (run.length > 0) {
+      items.push({ kind: "team", id: `team-${run[0]!.id}`, progress: null, lines: run });
+    }
     run = [];
   };
   for (const message of messages) {
-    if (isBatchLine(message)) {
+    if (message.kind === "PROGRESS") {
+      if (message === progress) {
+        flush();
+        anchor = items.length;
+      }
+    } else if (isBatchLine(message)) {
       run.push(message);
     } else {
       flush();
@@ -179,18 +192,38 @@ export function groupBatchLines(messages: readonly ChatMessageDto[]): ThreadItem
     }
   }
   flush();
+  if (!progress) return items;
+
+  const live = { kind: "team" as const, id: "team-live", progress };
+  const last = items.at(-1);
+  if (agentsAtWork(messages)) {
+    if (last?.kind === "team") items[items.length - 1] = { ...last, ...live };
+    else items.push({ ...live, lines: [] });
+    return items;
+  }
+  const newest = items.findLastIndex((item) => item.kind === "team");
+  const row = items[newest];
+  if (row?.kind === "team" && newest >= anchor) items[newest] = { ...row, ...live };
+  else items.splice(anchor, 0, { ...live, lines: [] });
   return items;
 }
 
-/** "Copywriter, Visual Director and Adapter are done": a batch's agents, in order, once each. */
-export function batchSummary(messages: readonly ChatMessageDto[]): string {
-  const names: string[] = [];
-  for (const message of messages) {
-    const name = message.agent ? AGENT_LABEL[message.agent] : null;
-    if (name && !names.includes(name)) names.push(name);
+/** The one line the team's work reads as. */
+export function teamSummary(item: Extract<ThreadItem, { kind: "team" }>): string {
+  const entries = item.progress?.payload.aggregate;
+  if (!entries) return "The team made another pass";
+  const sum = (read: (entry: ProgressEntry) => number) =>
+    entries.reduce((total, entry) => total + read(entry), 0);
+  const total = sum((entry) => entry.total);
+  const done = sum((entry) => entry.done);
+  if (sum((entry) => entry.running + entry.waiting) > 0) {
+    return `The team is working on it · ${done} of ${total} steps done`;
   }
-  if (names.length === 1) return `${names[0]} is done`;
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are done`;
+  if (total > 0 && done >= total) return `The team is done · ${total} steps`;
+  if (sum((entry) => entry.escalated + entry.blocked) > 0) {
+    return `The team stopped on a problem · ${done} of ${total} steps done`;
+  }
+  return "The team is about to start";
 }
 
 const MAKING = new Set<PostDto["status"]>(["DRAFTING", "VISUALIZING", "ADAPTING", "QA"]);

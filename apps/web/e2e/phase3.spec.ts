@@ -133,7 +133,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   ).toBeVisible({ timeout: PIPELINE_TIMEOUT });
 
   // Copy, then the Visual Director's shots render and pass review, then QA: three cards.
-  await expect(page.getByText("3 posts passed QA and are waiting for approval.")).toBeVisible({
+  await expect(page.getByText("Done: all 3 posts are ready for you.")).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
   });
   const cards = page

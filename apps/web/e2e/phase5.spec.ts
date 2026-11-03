@@ -195,7 +195,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
   await plan.getByRole("button", { name: "Approve plan" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
-  await expect(page.getByText("2 posts passed QA and are waiting for approval.")).toBeVisible({
+  await expect(page.getByText("Done: all 2 posts are ready for you.")).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
   });
 

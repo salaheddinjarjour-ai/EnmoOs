@@ -287,9 +287,9 @@ describe("phase2 faults", () => {
       return found;
     };
     expect(first?.payload as PostCardPayload).toEqual({ postIds: [post("p1").id, post("p3").id] });
-    expect(first?.content).toBe(
-      "2 posts passed QA and are waiting for approval. 1 task on hold until an escalated task is resolved.",
-    );
+    expect(first?.content).toContain("Done: p1 and p3 are ready for you.");
+    expect(first?.content).toContain("From you:\n1. Approve or change p1 and p3.\n2. Look at p2:");
+    expect(first?.content).toContain("1 step is on hold until that is sorted.");
     expect(post("p2")).toMatchObject({ status: "DRAFTING", needsAttention: true });
     const escalated = await db.agentTask.findFirstOrThrow({
       where: { postId: post("p2").id, action: "write" },
@@ -309,7 +309,9 @@ describe("phase2 faults", () => {
     await resolveTask(h.deps, user, escalated.id, "retry");
     const second = await h.waitFor(async () => (await cards())[1]);
     expect(second.payload as PostCardPayload).toEqual({ postIds: [post("p2").id] });
-    expect(second.content).toBe("1 post passed QA and is waiting for approval.");
+    expect(second.content).toBe(
+      "Done: p2 is ready for you.\n\nFrom you:\n1. Approve or change p1, p2 and p3.",
+    );
     expect(await db.approvalRequest.count({ where: { status: "PENDING" } })).toBe(3);
     expect(await cards()).toHaveLength(2);
   });

@@ -1,3 +1,4 @@
+import { postsWithPlaceholders } from "../orchestrator/progress";
 import type { DbTransaction, Prisma } from "@enmo/db";
 import {
   ApprovalChain,
@@ -134,23 +135,6 @@ export async function listPendingApprovals(
 
 export const PLACEHOLDER_VISUALS_NOTE =
   "This post still has placeholder visuals. Ask for another take of each shot before approving it.";
-
-/**
- * The posts among `postIds` that still show the mock provider's stand-ins. A server that renders
- * for real must not sign those off; one running on the mock provider has nothing else to show.
- */
-async function postsWithPlaceholders(
-  deps: Deps,
-  tx: DbTransaction,
-  postIds: readonly string[],
-): Promise<ReadonlySet<string>> {
-  if (deps.config.VISUAL_PROVIDER === "mock" || postIds.length === 0) return new Set();
-  const rows = await tx.asset.findMany({
-    where: { postId: { in: [...postIds] }, role: "SHOT", isCurrent: true, provider: "mock" },
-    select: { postId: true },
-  });
-  return new Set(rows.flatMap((row) => (row.postId ? [row.postId] : [])));
-}
 
 function rejectionError(reason: ChainRejection): AppError {
   switch (reason) {
