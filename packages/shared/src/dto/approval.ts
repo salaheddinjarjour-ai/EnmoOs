@@ -84,6 +84,7 @@ export const ApproveAllSkipReason = z.enum([
   "INVALID_STEP",
   "NOT_ELIGIBLE",
   "ALREADY_DECIDED",
+  "PLACEHOLDER_VISUALS",
 ]);
 export type ApproveAllSkipReason = z.infer<typeof ApproveAllSkipReason>;
 

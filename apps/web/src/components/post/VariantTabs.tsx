@@ -91,7 +91,9 @@ function TabLabel({ tab }: { tab: VariantTab }) {
       {tab.format ? (
         <span className="tabular-nums text-xs text-steel">{aspectOf(tab.format)}</span>
       ) : null}
-      {status === "PUBLISHED" ? (
+      {status === "PUBLISHED" && tab.publish?.dryRun === true ? (
+        <span className="sr-only">, not posted (test)</span>
+      ) : status === "PUBLISHED" ? (
         <span title="Live" className="size-1.5 animate-agent-pulse rounded-full bg-enmo">
           <span className="sr-only">, live</span>
         </span>

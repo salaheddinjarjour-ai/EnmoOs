@@ -20,6 +20,7 @@ import { HOUR_MS } from "../../lib/clock";
 import { parseStored } from "../../lib/stored";
 import type { ServiceUser } from "../actor";
 import { clientScope, postHistoryScope } from "./scope";
+import { measuredJobs } from "../../learning/measured";
 
 /*
  * GET /v1/dashboard/growth (DESIGN §F "Growth dashboard v1"; Phase 6 unit U3): the North Star
@@ -120,6 +121,7 @@ async function approvalStats(deps: Deps, query: DashboardQuery) {
       status: true,
       approvedAt: true,
       humanEditCount: true,
+      variants: { select: { publishJob: { select: { dryRun: true } } } },
       approvalRequests: {
         // Reviews only: not the scheduler's approval of an imported post.
         where: {
@@ -142,6 +144,12 @@ async function approvalStats(deps: Deps, query: DashboardQuery) {
     }));
   const published = posts
     .filter((post) => post.status === "LIVE" || post.status === "SCORED")
+    // A dry run saved nobody any publishing work on a server that reports real results.
+    .filter(
+      (post) =>
+        deps.config.SHOW_SIMULATED_RESULTS ||
+        post.variants.some((variant) => variant.publishJob?.dryRun === false),
+    )
     .map((post) => ({ type: post.type, approvalRounds: post.approvalRequests.length }));
   return {
     approvalPassRate: approvalPassRate(approved),
@@ -186,7 +194,9 @@ async function weeklyScores(
     where: {
       score: { not: null },
       post: postHistoryScope(query),
-      publishJob: { is: { status: "PUBLISHED", publishedAt: { gte: from } } },
+      publishJob: {
+        is: { status: "PUBLISHED", ...measuredJobs(deps), publishedAt: { gte: from } },
+      },
     },
     select: {
       postId: true,

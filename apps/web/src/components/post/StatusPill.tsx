@@ -27,10 +27,19 @@ export interface StatusPillProps {
   approved?: boolean;
   /** The post failed at this stage. */
   failed?: boolean;
+  /** Its publishing was only simulated: a stage past publishing must not read as if it went out. */
+  notPosted?: boolean;
   className?: string;
 }
 
-export function StatusPill({ pill, approved = false, failed = false, className }: StatusPillProps) {
+export function StatusPill({
+  pill,
+  approved = false,
+  failed = false,
+  notPosted = false,
+  className,
+}: StatusPillProps) {
+  const simulated = notPosted && (pill === "LIVE" || pill === "LEARNED");
   return (
     <span
       className={cx(
@@ -43,10 +52,10 @@ export function StatusPill({ pill, approved = false, failed = false, className }
         className,
       )}
     >
-      {pill === "LIVE" && !failed ? (
+      {pill === "LIVE" && !failed && !simulated ? (
         <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
       ) : null}
-      {PILL_LABEL[pill]}
+      {simulated ? "Not posted (test)" : PILL_LABEL[pill]}
       {failed ? <span className="text-red-300/80"> · Failed</span> : null}
     </span>
   );
@@ -56,10 +65,12 @@ export function StatusPill({ pill, approved = false, failed = false, className }
 export function PostStatusPill({
   status,
   failedFrom,
+  notPosted,
   className,
 }: {
   status: PostStatus;
   failedFrom?: ActivePostStatus | null;
+  notPosted?: boolean;
   className?: string;
 }) {
   const placement = postPlacement(status, failedFrom);
@@ -68,6 +79,7 @@ export function PostStatusPill({
       pill={placement.pill}
       approved={placement.approved}
       failed={placement.failed}
+      notPosted={notPosted}
       className={className}
     />
   );

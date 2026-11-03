@@ -5,6 +5,7 @@ import type { Deps } from "../deps";
 import { DAY_MS } from "../lib/clock";
 import { activeAccountOf, publishesLive } from "../publishing/context";
 import { metricsAccount, metricsProviderFor } from "./accounts";
+import { measuredJobs } from "./measured";
 
 /*
  * Account baselines (DESIGN §F "Scoring"): the engagement rate an ordinary post of the client's
@@ -100,7 +101,11 @@ async function enmoHistory(
       engagementRate: { not: null },
       post: { clientId },
       publishJob: {
-        is: { status: "PUBLISHED", publishedAt: { gte: windowStart(deps, now), lte: now } },
+        is: {
+          status: "PUBLISHED",
+          ...measuredJobs(deps),
+          publishedAt: { gte: windowStart(deps, now), lte: now },
+        },
       },
     },
     _avg: { engagementRate: true },

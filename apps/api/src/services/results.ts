@@ -18,6 +18,7 @@ import {
   type BaselineRow,
   type PublishedVariant,
 } from "./results-model";
+import { measuredJobs } from "../learning/measured";
 
 /*
  * Results (Phase 2, unit E; docs/PHASE_2_PLAN.md): how the posts a client published in a range of
@@ -139,7 +140,7 @@ export function inclusiveDays(from: string, to: string): number {
 
 /** The results of `client` for the client-local days `from` to `to`, both included. */
 export async function resultsFor(
-  deps: Pick<Deps, "prisma">,
+  deps: Pick<Deps, "prisma" | "config">,
   client: ResultsClient,
   from: string,
   to: string,
@@ -150,7 +151,11 @@ export async function resultsFor(
       where: {
         post: { clientId: client.id },
         publishJob: {
-          is: { status: "PUBLISHED", publishedAt: { gte: range.start, lt: range.end } },
+          is: {
+            status: "PUBLISHED",
+            ...measuredJobs(deps),
+            publishedAt: { gte: range.start, lt: range.end },
+          },
         },
       },
       select: PUBLISHED_VARIANT_SELECT,
@@ -173,7 +178,7 @@ export async function resultsFor(
 
 /** GET /v1/results: without a range, the client's last RESULTS_DEFAULT_DAYS days, today included. */
 export async function getResults(
-  deps: Pick<Deps, "prisma" | "clock">,
+  deps: Pick<Deps, "prisma" | "clock" | "config">,
   query: ResultsQuery,
 ): Promise<ResultsResponse> {
   const client = await activeClient(deps, query.clientId);
