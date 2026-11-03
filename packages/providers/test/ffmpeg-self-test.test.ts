@@ -51,7 +51,7 @@ const graphOf = (args: readonly string[]) => args[args.indexOf("-filter_complex"
 const beforeInputs = (args: readonly string[]) =>
   args.slice(
     0,
-    args.findIndex((arg) => arg === "-t" || arg === "-i" || arg === "-f"),
+    args.findIndex((arg) => arg === "-t" || arg === "-i" || arg === "-f" || arg === "-threads"),
   );
 
 /** The output options: between the audio map and the output's own length. */
@@ -110,5 +110,10 @@ describe("the start check's self-test", () => {
     expect(render).toContain("anullsrc=channel_layout=stereo:sample_rate=48000");
     expect(plan.args).toContain("anullsrc=channel_layout=stereo:sample_rate=48000");
     expect(poster).toEqual(plan.posterArgs);
+    for (const args of [render, plan.args, poster]) {
+      args.forEach((arg, index) => {
+        if (arg === "-i") expect(args.slice(index - 2, index)).toEqual(["-threads", "1"]);
+      });
+    }
   });
 });
