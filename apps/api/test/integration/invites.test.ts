@@ -239,6 +239,7 @@ describe("POST /v1/invites/:token/accept", () => {
         createdAt: expect.any(String) as string,
       },
       capabilities: capabilitiesFor("MANAGER"),
+      lastEventId: "0",
     });
 
     const cookie = response.cookies.find(({ name }) => name === SESSION_COOKIE_NAME);

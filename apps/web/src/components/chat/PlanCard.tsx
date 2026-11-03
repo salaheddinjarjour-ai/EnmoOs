@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatDateTime } from "@/components/ui/time";
@@ -159,7 +160,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">
-          Approved by {graph.approvedBy.name}
+          Approved by <Name>{graph.approvedBy.name}</Name>
           {graph.approvedAt ? ` · ${formatDateTime(graph.approvedAt)}` : ""}
         </p>
       ) : null}

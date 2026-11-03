@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -66,7 +67,15 @@ export function EventDialog({
     <Dialog
       open={item !== null}
       onClose={onClose}
-      title={item ? `${item.clientName} · ${PLATFORM_LABEL[item.platform]}` : ""}
+      title={
+        item ? (
+          <>
+            <Name>{item.clientName}</Name> · {PLATFORM_LABEL[item.platform]}
+          </>
+        ) : (
+          ""
+        )
+      }
       description={item?.title}
     >
       {item ? (
@@ -326,7 +335,12 @@ function JobDetails({
         open={confirmingCancel}
         onClose={() => setConfirmingCancel(false)}
         title={`Cancel publishing to ${platform}?`}
-        description={`${item.clientName}'s post won't go out on ${platform}. While none of the post is out, editing it and approving it again schedules it anew.`}
+        description={
+          <>
+            <Name>{item.clientName}</Name>&apos;s post won&apos;t go out on {platform}. While none
+            of the post is out, editing it and approving it again schedules it anew.
+          </>
+        }
         confirmLabel="Cancel publish"
         pending={cancel.isPending}
         error={cancel.isError ? errorMessage(cancel.error) : null}

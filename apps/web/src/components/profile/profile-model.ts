@@ -1,9 +1,12 @@
 import {
   BrandFont,
+  DEFAULT_VISUAL_STYLE,
   SKILL_MAX_CHARS,
+  profileFromDiscovery,
   type ApplyBrandKitInput,
   type BrandKitProposalDto,
   type ClientDto,
+  type VisualStyleTokens,
 } from "@enmo/shared";
 
 /*
@@ -73,6 +76,36 @@ export function proposalToReview(
   return proposals.find((p) => p.status === "READY") ?? null;
 }
 
+function siteName(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * What the client page says about a website scan above its tabs, so the brand kit isn't left to be
+ * found on the Profile tab: while one reads the site, and once one is ready to review.
+ */
+export function brandKitNotice(
+  proposals: readonly BrandKitProposalDto[],
+): { kind: "reading" | "ready"; text: string } | null {
+  const active = proposals.find((p) => p.status === "QUEUED" || p.status === "RUNNING");
+  if (active) {
+    return {
+      kind: "reading",
+      text: `Reading ${siteName(active.url)} for a logo, colours and fonts. The proposal appears on the Profile tab.`,
+    };
+  }
+  const ready = proposalToReview(proposals);
+  if (!ready) return null;
+  return {
+    kind: "ready",
+    text: `A brand kit from ${siteName(ready.url)} is ready to review on the Profile tab. Nothing changes until you apply it.`,
+  };
+}
+
 /* ─── The review draft ──────────────────────────────────────────────────────────────────────── */
 
 export interface ReviewDraft {
@@ -86,10 +119,42 @@ export interface ReviewDraft {
 
 const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
 
+/** Whether the client set this colour: a slot still on the shared default grey is empty. */
+export function paletteSlotIsSet(style: VisualStyleTokens, slot: PaletteSlot): boolean {
+  return !same(style.palette[slot], DEFAULT_VISUAL_STYLE.palette[slot]);
+}
+
 /**
- * The first draft of a person's choices: everything the proposal offers that differs from what the
- * client has is ticked, with the proposal's own values to edit. Nothing is applied until they press
- * the button.
+ * The slots still on a colour guessed from the questionnaire's colour names (the New client dialog
+ * saves those when there is no website to read): a guess, not the brand's colour.
+ */
+export function guessedPaletteSlots(client: ClientDto): Set<PaletteSlot> {
+  const guesses = client.discovery ? profileFromDiscovery(client.discovery.answers).palette : null;
+  return new Set(
+    PALETTE_SLOTS.filter((slot) => {
+      const guess = guesses?.[slot];
+      return guess?.guessed === true && same(guess.hex, client.visualStyle.palette[slot]);
+    }),
+  );
+}
+
+/** Whether the client chose this font: a slot still on the shared default is empty. */
+export function typeSlotIsSet(style: VisualStyleTokens, slot: TypeSlot): boolean {
+  return style.typography[slot] !== DEFAULT_VISUAL_STYLE.typography[slot];
+}
+
+/** The word before the client's current value on a review row. */
+export function currentNote(use: boolean, isSet: boolean): "Keep current" | "Replaces" | "Default" {
+  if (!isSet) return "Default";
+  return use ? "Replaces" : "Keep current";
+}
+
+/**
+ * The first draft of a person's choices: what the proposal offers is ticked only where the client
+ * has nothing yet (an empty website, logo, voice or skill file; a colour or font still on the
+ * default, or a colour still on the questionnaire's guess), with the proposal's own values to edit.
+ * What the client already has is kept unless the person ticks the site's value. Nothing is applied
+ * until they press the button.
  */
 export function toReviewDraft(
   proposal: BrandKitProposalDto,
@@ -100,15 +165,15 @@ export function toReviewDraft(
   const suggestion = findings?.suggestion ?? null;
   const style = client.visualStyle;
   const firstLogo = findings?.logos[0]?.url ?? null;
+  const guessed = guessedPaletteSlots(client);
 
   const palette = Object.fromEntries(
     PALETTE_SLOTS.map((slot) => {
       const now = style.palette[slot];
       const offered = suggestion?.palette[slot] ?? null;
-      return [
-        slot,
-        { use: offered !== null && !same(offered, now), hex: (offered ?? now).toUpperCase() },
-      ];
+      const empty = !paletteSlotIsSet(style, slot) || guessed.has(slot);
+      const use = offered !== null && !same(offered, now) && empty;
+      return [slot, { use, hex: (offered ?? now).toUpperCase() }];
     }),
   ) as ReviewDraft["palette"];
 
@@ -116,14 +181,15 @@ export function toReviewDraft(
     TYPE_SLOTS.map((slot) => {
       const now = style.typography[slot];
       const offered = suggestion?.typography[slot] ?? null;
-      return [slot, { use: offered !== null && offered !== now, font: offered ?? now }];
+      const use = offered !== null && offered !== now && !typeSlotIsSet(style, slot);
+      return [slot, { use, font: offered ?? now }];
     }),
   ) as ReviewDraft["typography"];
 
   const voice = suggestion?.voiceSummary ?? "";
   const skill = suggestion?.skillFile ?? "";
   return {
-    website: client.website !== proposal.url,
+    website: client.website === null,
     // A logo is a matter of taste: offered first, but only ticked for a client that has none.
     logo: { use: firstLogo !== null && client.logoUrl === null, url: firstLogo },
     palette,
@@ -131,10 +197,8 @@ export function toReviewDraft(
     // The brand voice has no earlier versions to go back to (the skill file does), so a written
     // one is replaced only when the person ticks it: offered, never pre-ticked over their words.
     voice: { use: voice.trim() !== "" && client.brandVoice.trim() === "", text: voice },
-    skill: {
-      use: skill.trim() !== "" && skill.trim() !== (currentSkill ?? "").trim(),
-      text: skill,
-    },
+    // The same for a skill file the client already has, though the old one stays in its history.
+    skill: { use: skill.trim() !== "" && (currentSkill ?? "").trim() === "", text: skill },
   };
 }
 

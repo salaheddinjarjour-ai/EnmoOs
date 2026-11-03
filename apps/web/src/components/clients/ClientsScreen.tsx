@@ -1,6 +1,7 @@
 "use client";
 
 import type { ClientListItem } from "@enmo/shared";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -16,6 +17,7 @@ import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { ClientCard } from "./ClientCard";
 import { CreateClientDialog } from "./CreateClientDialog";
+import { clientPath, createdNotice } from "./new-client";
 import { OAuthResultNotice } from "./OAuthResultNotice";
 
 function matches(client: ClientListItem, query: string): boolean {
@@ -24,6 +26,7 @@ function matches(client: ClientListItem, query: string): boolean {
 }
 
 export function ClientsScreen() {
+  const router = useRouter();
   const toast = useToast();
   const canWrite = useCan("clients.write");
   const [showArchived, setShowArchived] = useState(false);
@@ -146,10 +149,10 @@ export function ClientsScreen() {
           onClose={() => setCreating(false)}
           onCreated={(client) => {
             setCreating(false);
-            toast.success(
-              `${client.name} added`,
-              "Refine its voice, look and approval chain on the client page.",
-            );
+            // The new client's page, where its profile is refined and its website scan lands.
+            const notice = createdNotice(client);
+            toast.success(notice.title, notice.description);
+            router.push(clientPath(client.id));
           }}
         />
       ) : null}

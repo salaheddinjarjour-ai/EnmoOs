@@ -69,10 +69,13 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
 
   // The Brief: nothing yet, so the empty state holds the composer.
   await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
+  // It keeps the client whose page was open.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
   await expect(page.getByRole("heading", { name: "No campaigns yet." })).toBeVisible();
   await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
   const composer = page.getByLabel("Brief the Manager");

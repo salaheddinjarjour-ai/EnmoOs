@@ -1,4 +1,4 @@
-import type { UploadDto } from "@enmo/shared";
+import { TranscriptSummaryDto, type UploadDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   briefTextFromTranscript,
@@ -12,11 +12,13 @@ import {
   recorderMimeType,
   recordingFileName,
   refusalFor,
+  sampleTranscriptLine,
   taskLine,
   tasksReducer,
   tusMetadata,
   uploadStatus,
   visibleTasks,
+  voiceNoteUse,
   type UploadTask,
 } from "./upload-model";
 
@@ -184,7 +186,7 @@ describe("rows of the shelf", () => {
     expect(uploadStatus(row({ status: "FAILED" })).label).toBe("Failed");
     expect(uploadStatus(row()).label).toBe("Ready");
     const withTranscript = (status: "QUEUED" | "RUNNING" | "READY" | "FAILED") =>
-      row({ transcript: { status, language: "ar", snippet: "", error: null } });
+      row({ transcript: { status, language: "ar", snippet: "", error: null, provider: "openai" } });
     expect(uploadStatus(withTranscript("QUEUED")).label).toBe("Waiting to transcribe");
     expect(uploadStatus(withTranscript("RUNNING")).label).toBe("Transcribing");
     expect(uploadStatus(withTranscript("READY"))).toEqual({
@@ -194,16 +196,73 @@ describe("rows of the shelf", () => {
     expect(uploadStatus(withTranscript("FAILED")).tone).toBe("negative");
   });
 
+  it("calls the mock's transcript a sample, on the badge and in a line of its own", () => {
+    const transcript = {
+      status: "READY",
+      language: "en",
+      snippet: "Welcome to the shop, today we are showing the new collection.",
+      error: null,
+      provider: "mock",
+    } as const;
+    expect(uploadStatus(row({ transcript }))).toEqual({
+      label: "Sample transcript",
+      tone: "warning",
+    });
+    expect(sampleTranscriptLine(transcript)).toBe(
+      "Sample text made without a transcription service, not what was said.",
+    );
+    // A real service's transcript, and a sample that isn't written yet, need no such line.
+    expect(sampleTranscriptLine({ ...transcript, provider: "openai" })).toBeNull();
+    expect(sampleTranscriptLine({ ...transcript, status: "QUEUED" })).toBeNull();
+    expect(sampleTranscriptLine(null)).toBeNull();
+  });
+
+  it("reads an older API's list, which doesn't say who wrote a transcript", () => {
+    const older = { status: "READY", language: "en", snippet: "Hello", error: null };
+    const transcript = TranscriptSummaryDto.parse(older);
+    // Not known is not called a sample: the shelf loads, without the badge.
+    expect(sampleTranscriptLine(transcript)).toBeNull();
+    expect(uploadStatus(row({ transcript })).label).toBe("Transcribed");
+  });
+
+  it("makes using a sample transcript in the brief the second choice, and says what it is", () => {
+    const transcript = { status: "READY", provider: "mock" } as const;
+    expect(voiceNoteUse(transcript)).toEqual({
+      label: "Use the sample anyway",
+      variant: "secondary",
+    });
+    expect(voiceNoteUse({ ...transcript, provider: "openai" })).toEqual({
+      label: "Use in the brief",
+      variant: "primary",
+    });
+  });
+
   it("keeps asking while an upload or its transcript is not done", () => {
     expect(isTranscribing(row({ status: "UPLOADING" }))).toBe(true);
     expect(
       isTranscribing(
-        row({ transcript: { status: "RUNNING", language: null, snippet: "", error: null } }),
+        row({
+          transcript: {
+            status: "RUNNING",
+            language: null,
+            snippet: "",
+            error: null,
+            provider: "mock",
+          },
+        }),
       ),
     ).toBe(true);
     expect(
       isTranscribing(
-        row({ transcript: { status: "READY", language: "ar", snippet: "", error: null } }),
+        row({
+          transcript: {
+            status: "READY",
+            language: "ar",
+            snippet: "",
+            error: null,
+            provider: "mock",
+          },
+        }),
       ),
     ).toBe(false);
     expect(isTranscribing(row())).toBe(false);

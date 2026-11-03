@@ -4,6 +4,8 @@ import type { AgentTaskDto, CampaignDto, ChatMessageDto, PostDto } from "@enmo/s
 import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { AgentSignature } from "@/components/agent/AgentSignature";
+import { useAgentActivity } from "@/components/agent-activity/AgentActivityProvider";
+import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
 import { BriefCard } from "./BriefCard";
 import { ClarifyCard, type ClarifyReply } from "./ClarifyCard";
@@ -17,12 +19,14 @@ import {
   teamSummary,
   type ThreadItem,
   latestCardMessage,
+  managerNotes,
 } from "./thread-model";
 
 /*
  * The thread, Claude-style: the team's turns as bubbles on the right, the Arsenal's messages on
  * the left, each signed with the agent's avatar and name (mono). Structured messages render as
- * their cards; everything else is plain text.
+ * their cards; everything else is plain text. The Manager's note on a step that didn't go through
+ * links to its activity, where the failed call is.
  */
 
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -38,6 +42,8 @@ export interface MessageListProps {
 
 export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: MessageListProps) {
   const owners = latestCardMessage(messages);
+  const notes = managerNotes(messages);
+  const activity = useAgentActivity();
   return (
     <ol aria-label="Conversation" className="flex flex-col gap-8">
       {groupThread(messages).map((item) => {
@@ -63,7 +69,21 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
   function renderBody(message: ChatMessageDto): ReactNode {
     switch (message.kind) {
       case "TEXT":
-        return <Text>{message.content}</Text>;
+        return activity && notes.has(message.id) ? (
+          <>
+            <Text>{message.content}</Text>
+            <button
+              type="button"
+              onClick={() => activity.open("MANAGER")}
+              aria-label="See what happened in the Manager's activity"
+              className="w-fit text-xs font-medium text-paper/75 transition-colors duration-200 hover:text-paper"
+            >
+              See what happened <span aria-hidden>→</span>
+            </button>
+          </>
+        ) : (
+          <Text>{message.content}</Text>
+        );
       case "CLARIFY": {
         const state = clarifyState(messages, message.id);
         const open = state.isLatest && !state.answered && campaign.status === "BRIEFING";
@@ -174,11 +194,11 @@ function UserMessage({ message }: { message: ChatMessageDto }) {
   return (
     <li className="flex justify-end" data-kind="USER">
       <div className="flex max-w-[min(38rem,85%)] flex-col gap-2 rounded-2xl rounded-br-md border border-line bg-paper/[0.05] px-4 py-3">
-        <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">
+        <p dir="auto" className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">
           {message.content}
         </p>
         <p className="text-right text-xs text-steel font-medium">
-          {message.author?.name ?? "You"} ·{" "}
+          {message.author ? <Name>{message.author.name}</Name> : "You"} ·{" "}
           <time
             dateTime={message.createdAt}
             title={formatDateTime(message.createdAt)}

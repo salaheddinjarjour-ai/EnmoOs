@@ -10,9 +10,10 @@ import type {
 } from "@enmo/shared";
 
 /*
- * Command Center's overview (UI revision R4, R6): the numbers on the tiles and one status row per
- * client, folded from reads the app already makes (clients, approvals, the calendar's next seven
- * days, the takes in flight, the open alerts, the approved posts). Pure, so it is unit-tested.
+ * Command Center's overview (UI revision R4, R6): the numbers on the tiles, one status row per
+ * client and the campaigns not on the board yet, folded from reads the app already makes (clients,
+ * campaigns, approvals, the calendar's next seven days, the takes in flight, the open alerts, the
+ * approved posts). Pure, so it is unit-tested.
  */
 
 /** Jobs still ahead of their slot: what "scheduled" means on the tiles. */
@@ -48,6 +49,7 @@ export interface ClientStatusRow {
    * one question and is still waiting for the answer.
    */
   needsInput: number;
+  /** Failed or stuck tasks and publish jobs, and briefs or plans the Manager failed on. */
   failed: number;
   /** Posts taken off the schedule (held alerts): waiting for the client, or sent back. */
   held: number;
@@ -64,10 +66,27 @@ export interface StatusSources {
   approvals: readonly Pick<ApprovalRequestDto, "client" | "canDecide">[];
   calendar: readonly CalendarItemDto[];
   rendering: readonly Pick<AssetDto, "client">[];
-  alerts: readonly Pick<AlertDto, "kind" | "clientId" | "postId">[];
-  campaigns?: readonly Pick<CampaignDto, "client" | "status" | "clarifyCount">[];
+  alerts: readonly StatusAlert[];
+  campaigns?: readonly Pick<CampaignDto, "id" | "client" | "status" | "clarifyCount">[];
   /** The posts with status APPROVED (GET /posts?status=APPROVED): approved, not scheduled. */
   approvedPosts?: readonly Pick<PostDto, "id" | "clientId" | "status">[];
+}
+
+type StatusAlert = Pick<AlertDto, "kind" | "entityType" | "clientId" | "campaignId" | "postId">;
+
+/**
+ * A Manager step (intake, plan) that failed on a campaign (GET /dashboard/alerts' Campaign alerts):
+ * escalated or failed, it is a brief or a plan that didn't happen, so it counts as a failure.
+ */
+function isFailedStep(alert: StatusAlert): boolean {
+  return alert.entityType === "Campaign" && (alert.kind === "escalated" || alert.kind === "failed");
+}
+
+/** The campaigns a Manager step failed on. */
+function failedStepCampaigns(alerts: readonly StatusAlert[]): Set<string> {
+  return new Set(
+    alerts.filter(isFailedStep).flatMap((alert) => (alert.campaignId ? [alert.campaignId] : [])),
+  );
 }
 
 function countBy<T>(items: readonly T[], key: (item: T) => string | null | undefined) {
@@ -96,19 +115,26 @@ export function clientStatusRows(
     (item) => item.clientId,
   );
   const rendering = countBy(sources.rendering, (take) => take.client.id);
+  const failedSteps = failedStepCampaigns(sources.alerts);
   const escalated = countBy(
-    sources.alerts.filter((alert) => alert.kind === "escalated"),
+    sources.alerts.filter((alert) => alert.kind === "escalated" && !isFailedStep(alert)),
     (alert) => alert.clientId,
   );
+  // A brief whose next turn failed isn't waiting on the answer: it counts once, as failed.
   const asked = countBy(
     (sources.campaigns ?? []).filter(
-      (campaign) => campaign.status === "BRIEFING" && campaign.clarifyCount > 0,
+      (campaign) =>
+        campaign.status === "BRIEFING" &&
+        campaign.clarifyCount > 0 &&
+        !failedSteps.has(campaign.id),
     ),
     (campaign) => campaign.client?.id,
   );
   const needsInput = (id: string) => escalated(id) + asked(id);
   const failed = countBy(
-    sources.alerts.filter((alert) => alert.kind === "failed" || alert.kind === "stuck"),
+    sources.alerts.filter(
+      (alert) => alert.kind === "failed" || alert.kind === "stuck" || isFailedStep(alert),
+    ),
     (alert) => alert.clientId,
   );
   const heldAlerts = sources.alerts.filter((alert) => alert.kind === "held");
@@ -148,6 +174,124 @@ export function clientStatusRows(
         b.waiting - a.waiting ||
         a.name.localeCompare(b.name),
     );
+}
+
+/* ─── campaigns ─────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The campaigns Command Center counts: not archived, of an active client or with no client named
+ * yet. The board shows the posts of those past planning; campaignsBeforeBoard lists the rest, so
+ * the count and what is shown agree.
+ */
+export function campaignsInFlight<T extends Pick<CampaignDto, "status" | "client">>(
+  campaigns: readonly T[],
+  activeClientIds: ReadonlySet<string>,
+): T[] {
+  return campaigns.filter(
+    (campaign) =>
+      campaign.status !== "ARCHIVED" &&
+      (!campaign.client || activeClientIds.has(campaign.client.id)),
+  );
+}
+
+/** A campaign has no posts until its plan is approved: these are never on the board. */
+const BEFORE_BOARD: ReadonlySet<CampaignDto["status"]> = new Set(["BRIEFING", "PLANNING"]);
+
+export interface BeforeBoardRow {
+  id: string;
+  name: string;
+  client: CampaignDto["client"];
+  /** Where it stands, in a word or three. */
+  label: string;
+  /** red: the Manager failed on it; green: a plan to approve; amber: a question; null: underway. */
+  tone: "red" | "amber" | "green" | null;
+}
+
+type BeforeBoardCampaign = Pick<
+  CampaignDto,
+  "id" | "name" | "client" | "status" | "clarifyCount" | "latestGraph" | "updatedAt"
+>;
+
+function standing(
+  campaign: BeforeBoardCampaign,
+  failed: boolean,
+): Pick<BeforeBoardRow, "label" | "tone"> {
+  const briefing = campaign.status === "BRIEFING";
+  if (failed) return { label: briefing ? "Brief failed" : "Plan failed", tone: "red" };
+  if (!briefing && campaign.latestGraph?.status === "PROPOSED") {
+    return { label: "Plan to approve", tone: "green" };
+  }
+  if (briefing && campaign.clarifyCount > 0) return { label: "Question for you", tone: "amber" };
+  return { label: briefing ? "Briefing" : "Planning", tone: null };
+}
+
+/** Failures first, then a plan to approve, then a question, then the rest. */
+const TONE_RANK = { red: 0, green: 1, amber: 2 } as const;
+const rank = (tone: BeforeBoardRow["tone"]) => (tone === null ? 3 : TONE_RANK[tone]);
+
+/**
+ * The campaigns in briefing or planning, which the board can't show, newest first within each
+ * standing: the Manager failed on the brief or the plan (its Campaign alert), a plan waits for
+ * approval, the Manager asked its question, or it is still at it.
+ */
+export function campaignsBeforeBoard(
+  campaigns: readonly BeforeBoardCampaign[],
+  alerts: readonly StatusAlert[],
+): BeforeBoardRow[] {
+  const failedSteps = failedStepCampaigns(alerts);
+  return campaigns
+    .filter((campaign) => BEFORE_BOARD.has(campaign.status))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map((campaign) => ({
+      id: campaign.id,
+      name: campaign.name,
+      client: campaign.client,
+      ...standing(campaign, failedSteps.has(campaign.id)),
+    }))
+    .sort((a, b) => rank(a.tone) - rank(b.tone));
+}
+
+/** Every source of the rows, each undefined while its read is still loading. */
+export type PendingStatusSources = {
+  [K in keyof Required<StatusSources>]: Required<StatusSources>[K] | undefined;
+};
+
+/** A query's state, as far as the Command Center needs it (TanStack's data and isError). */
+type Read<T> = { data?: T | undefined; isError: boolean };
+
+/**
+ * A read that failed with nothing loaded. A failed background refetch keeps its last data, which
+ * stays on screen rather than giving way to an error.
+ */
+export function readFailed(read: Read<unknown>): boolean {
+  return read.isError && read.data === undefined;
+}
+
+/** A source for settledStatusRows: its data, empty once its read has failed with none, else undefined. */
+export function settledRead<T>(read: Read<T[]>): T[] | undefined {
+  return read.data ?? (read.isError ? [] : undefined);
+}
+
+/**
+ * The rows once the clients and every source have been read (the caller passes a failed read as
+ * empty, settledRead), else null. Rows drawn before then would gain pills and change places as each read
+ * landed, moving the whole list under the reader.
+ */
+export function settledStatusRows(
+  clients: Parameters<typeof clientStatusRows>[0] | undefined,
+  sources: PendingStatusSources,
+): ClientStatusRow[] | null {
+  const { approvals, calendar, rendering, alerts, campaigns, approvedPosts } = sources;
+  if (!clients || !approvals || !calendar || !rendering || !alerts || !campaigns || !approvedPosts)
+    return null;
+  return clientStatusRows(clients, {
+    approvals,
+    calendar,
+    rendering,
+    alerts,
+    campaigns,
+    approvedPosts,
+  });
 }
 
 /** "Resets at 03:00 UTC" style time for the budget tile. */

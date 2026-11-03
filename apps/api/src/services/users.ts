@@ -82,8 +82,9 @@ export function toUserDto(user: UserDtoRow): UserDto {
   };
 }
 
-export function toSessionResponse(user: UserDtoRow): SessionResponse {
-  return { user: toUserDto(user), capabilities: capabilitiesFor(user.role) };
+/** `lastEventId` is realtime/sse newestEventId(), read in the same request. */
+export function toSessionResponse(user: UserDtoRow, lastEventId: string): SessionResponse {
+  return { user: toUserDto(user), capabilities: capabilitiesFor(user.role), lastEventId };
 }
 
 // ── ADMIN user management ───────────────────────────────────────────────────

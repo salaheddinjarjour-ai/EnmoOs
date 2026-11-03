@@ -13,7 +13,13 @@ import { brandContextOf } from "../../src/orchestrator/context";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { sessionCookieFor, type CookieHeader } from "../helpers/auth";
 import { testDb } from "../helpers/db";
-import { createClient, createUser, type TestUser } from "../helpers/factories";
+import {
+  createAsset,
+  createAssetVersion,
+  createClient,
+  createUser,
+  type TestUser,
+} from "../helpers/factories";
 
 let t: TestApp;
 let admin: TestUser;
@@ -296,12 +302,43 @@ describe("GET /v1/clients", () => {
     expect(response.statusCode).toBe(200);
     const { items } = response.json<{ items: ClientListItem[] }>();
     expect(items.map((item) => item.name)).toEqual(["Alpha Beans", "Zeta Tea"]);
-    expect(items[0]?.counts).toEqual({ socialAccounts: 1, campaigns: 1, posts: 0 });
+    expect(items[0]?.counts).toEqual({
+      socialAccounts: 1,
+      campaigns: 1,
+      posts: 0,
+      takes: 0,
+      uploads: 0,
+    });
     expect(items[1]).toMatchObject({
       id: zeta.id,
-      counts: { socialAccounts: 0, campaigns: 0, posts: 0 },
+      counts: { socialAccounts: 0, campaigns: 0, posts: 0, takes: 0, uploads: 0 },
     });
     expect(items[0]?.visualStyle).toEqual(DEFAULT_VISUAL_STYLE);
+  });
+
+  it("counts what the Lab holds: current takes and the files on the Footage shelf", async () => {
+    const client = await createClient({ name: "Barada Pack" });
+    const first = await createAsset({ client, shotId: "s1" });
+    // A regenerated take counts once, and a platform frame isn't a take of its own.
+    await createAssetVersion(first);
+    await createAsset({ client, shotId: "s2", status: "RENDERING" });
+    await createAsset({ client, shotId: "s3", role: "VARIANT_FRAME" });
+    for (const archivedAt of [null, null, new Date()]) {
+      await testDb().upload.create({
+        data: {
+          clientId: client.id,
+          kind: "FOOTAGE",
+          fileName: "raw.mp4",
+          mimeType: "video/mp4",
+          archivedAt,
+        },
+      });
+    }
+
+    const response = await send("GET", "/v1/clients", cookies.editor);
+    expect(response.statusCode).toBe(200);
+    const { items } = response.json<{ items: ClientListItem[] }>();
+    expect(items[0]?.counts).toMatchObject({ posts: 0, takes: 2, uploads: 2 });
   });
 
   it("includes archived clients last when asked", async () => {

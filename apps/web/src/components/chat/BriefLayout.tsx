@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, Suspense, useContext, useMemo, useState, type ReactNode } from "react";
 import { CreateClientDialog } from "@/components/clients/CreateClientDialog";
+import { websiteNote } from "@/components/clients/new-client";
 import { useToast } from "@/components/ui/Toast";
 import { withClient } from "@/lib/client-param";
 import { BriefSidebar } from "./BriefSidebar";
@@ -62,7 +63,12 @@ export function BriefLayout({ children }: { children: ReactNode }) {
           setDraft({ clientId: client.id, text: firstBriefText(material), nonce: Date.now() });
           toast.success(
             `${client.name} added`,
-            "The client profile is ready. Finish the first brief and send it to the Manager.",
+            [
+              "The client profile is ready. Finish the first brief and send it to the Manager.",
+              websiteNote(client),
+            ]
+              .filter(Boolean)
+              .join(" "),
           );
           router.push(withClient("/brief", client.id));
         }}

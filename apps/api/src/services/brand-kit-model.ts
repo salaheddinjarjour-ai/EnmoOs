@@ -639,9 +639,59 @@ const GENERIC_FAMILIES = new Set([
   "unset",
   "revert",
   "revert-layer",
+  // The operating system's own UI and emoji fonts, as system font stacks list them.
   "-apple-system",
   "blinkmacsystemfont",
+  "segoe ui",
+  "sfmono-regular",
+  "apple color emoji",
+  "segoe ui emoji",
+  "segoe ui symbol",
+  "noto color emoji",
 ]);
+
+/** Values a font property takes that aren't a family: weights, styles, `font-display` and the like. */
+const FONT_KEYWORDS = new Set([
+  "normal",
+  "bold",
+  "bolder",
+  "lighter",
+  "italic",
+  "oblique",
+  "small-caps",
+  "none",
+  "auto",
+  "swap",
+  "block",
+  "fallback",
+  "optional",
+]);
+
+/** Words in a custom property's name that make it a font's weight, size or the like, not its family. */
+const NOT_A_FAMILY = new Set([
+  "weight",
+  "size",
+  "style",
+  "stretch",
+  "feature",
+  "settings",
+  "variation",
+  "variant",
+  "kerning",
+  "synthesis",
+  "smoothing",
+  "optical",
+  "leading",
+  "tracking",
+  "spacing",
+  "height",
+]);
+
+/** A custom property that holds a font family (`--font-display`), not a weight (`--font-weight-bold`). */
+function namesAFamily(property: string): boolean {
+  if (!/font|family/.test(property)) return false;
+  return !property.split(/[^a-z0-9]+/).some((word) => NOT_A_FAMILY.has(word));
+}
 
 const BRAND_FONT_BY_FAMILY: Readonly<Record<string, BrandFont>> = {
   "space grotesk": "SPACE_GROTESK",
@@ -657,26 +707,37 @@ export function brandFontOf(family: string): BrandFont | null {
   return BRAND_FONT_BY_FAMILY[family.toLowerCase()] ?? null;
 }
 
-/** The first family in a `font-family` list that names a real font. */
+/**
+ * The first family in a `font-family` list that names a real font. A generic or system family
+ * ends the search: what follows it is a fallback for it, not the site's choice. Weights, keywords,
+ * variables and next/font's "… Fallback" faces are skipped.
+ */
 export function firstFamily(value: string): string | null {
-  const list: string[] = [];
-  let current = "";
+  const list: Array<{ text: string; quoted: boolean }> = [];
+  let current = { text: "", quoted: false };
   let quote: string | null = null;
   for (const char of value.replace(/!important/gi, "")) {
     if (quote) {
       if (char === quote) quote = null;
-      else current += char;
-    } else if (char === '"' || char === "'") quote = char;
-    else if (char === ",") {
+      else current.text += char;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      current.quoted = true;
+    } else if (char === ",") {
       list.push(current);
-      current = "";
-    } else current += char;
+      current = { text: "", quoted: false };
+    } else current.text += char;
   }
   list.push(current);
   for (const entry of list) {
-    const family = cleanText(entry);
+    const family = cleanText(entry.text);
     if (!family || family.length > MAX_FAMILY_CHARS || /[(){}<>;]/.test(family)) continue;
-    if (GENERIC_FAMILIES.has(family.toLowerCase())) continue;
+    const key = family.toLowerCase();
+    if (GENERIC_FAMILIES.has(key)) return null;
+    // An unquoted name never starts with a digit or "--" ("500", "1.125rem", a variable's name);
+    // a quoted one is always a family, such as the Arabic "29LT Bukra".
+    const notAName = !entry.quoted && /^(?:[\d.+]|--)/.test(family);
+    if (notAName || FONT_KEYWORDS.has(key) || / fallback$/.test(key)) continue;
     return family;
   }
   return null;
@@ -727,7 +788,7 @@ function analyseCss(sheets: readonly string[], page: PageRead) {
         if (literals.length > 0) {
           const role = roleOfName(property);
           for (const hex of literals) addColor(hex, "css-variable", role);
-        } else if (/font|family/.test(property)) {
+        } else if (namesAFamily(property)) {
           const family = firstFamily(value);
           if (family) addFont(family);
         }

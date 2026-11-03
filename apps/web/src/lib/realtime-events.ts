@@ -38,12 +38,18 @@ function messageEffects(message: ChatMessageDto): CacheEffect[] {
       // Upserted on every task transition: the payload carries the counts the feed draws.
       return [];
     case "TEXT":
+      return [invalidate(queryKeys.campaigns.all)];
     case "CLARIFY":
     case "BRIEF":
-      return [invalidate(queryKeys.campaigns.all)];
+      // The Manager answered: an open alert about a step of its that failed is closed.
+      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.dashboard.alertLists())];
     case "PLAN":
-      // A new version supersedes the previous one's card.
-      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.taskGraphs.all)];
+      // A new version supersedes the previous one's card, and closes a failed planning's alert.
+      return [
+        invalidate(queryKeys.campaigns.all),
+        invalidate(queryKeys.taskGraphs.all),
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
     case "POST_CARD":
       return [
         invalidate(queryKeys.campaigns.all),
@@ -104,11 +110,16 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
-      // items show the post's first current take.
+      // items show the post's first current take. The Lab's client column counts current takes,
+      // which only a new take (created QUEUED) or one that stopped being current changes; a batch
+      // render's other steps would refetch the client list in every tab for nothing.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.assets.all),
         invalidate(queryKeys.calendar.all),
+        ...(event.payload.status === "QUEUED" || !event.payload.isCurrent
+          ? [invalidate(queryKeys.clients.lists())]
+          : []),
       ];
     case "publish.updated":
       // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
@@ -151,7 +162,8 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       return [{ kind: "setBudget", budget: event.payload }];
     case "entity.updated": {
       // Phase 2: every query under the entity's root. A client's answer also shows on the posts
-      // it is about, and a changed profile (logo, site, skill) on the client itself.
+      // it is about, and a changed profile (logo, site, skill) on the client itself. The Lab's
+      // client column counts the shelf, so an upload refreshes the client list too.
       const { entity } = event.payload;
       return [
         invalidate(PHASE2_ROOT[entity]),
@@ -159,6 +171,7 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
           ? [invalidate(queryKeys.approvals.all), invalidate(queryKeys.posts.all)]
           : []),
         ...(entity === "clientProfile" ? [invalidate(["clients"])] : []),
+        ...(entity === "upload" ? [invalidate(queryKeys.clients.lists())] : []),
       ];
     }
     case "resync":

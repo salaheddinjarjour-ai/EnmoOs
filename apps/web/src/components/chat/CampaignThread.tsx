@@ -31,8 +31,8 @@ import { agentsAtWork, hasPosts, managerThinking, requestsWithCards } from "./th
  * One campaign's thread (MASTER_PLAN §03 "The Brief"): the team at work (UI revision R11), the brief
  * conversation, the plan card, live progress, and the post cards landing in approval, with approve-all and the composer pinned to
  * the bottom. The page streams the thread's events while it is open (lib/realtime). The progress
- * rows and the Manager's thinking line open the activity drawer: what each agent is thinking and
- * writing, live.
+ * rows, the Manager's thinking line and its note on a step that didn't go through open the
+ * activity drawer: what each agent is thinking and writing, live, and why a call failed.
  */
 
 export function CampaignThread({ campaignId }: { campaignId: string }) {

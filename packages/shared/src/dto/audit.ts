@@ -53,6 +53,12 @@ export const AUDIT_ACTIONS = {
   brandKitApply: "brand_kit.apply",
   /** A save of the client's per-service ids (Client.connections). */
   clientConnections: "client.connections",
+  /**
+   * A Manager campaign step (intake, plan) that couldn't finish: it escalated, or its job ran out
+   * of retries (no actor; entityType Campaign; data: step, kind, reason, message). The Command
+   * Center lists it as an alert until the Manager answers the thread again.
+   */
+  managerFailed: "manager.failed",
 } as const;
 export type KnownAuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

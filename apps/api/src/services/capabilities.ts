@@ -21,6 +21,8 @@ export function describeCapabilities(config: Config): CapabilitiesResponse {
     publish: { mode: config.PUBLISH_MODE },
     tiktok: { configured: integrations.tiktok, audited: config.TIKTOK_APP_AUDITED },
     storage: { driver: config.STORAGE_DRIVER, footagePrivate: footageIsPrivate(config) },
+    // The config refuses "openai" without its URL and key, so the name is the provider that runs.
+    transcription: { provider: config.TRANSCRIPTION_PROVIDER },
     pipelineActions: [...config.PIPELINE_ACTIONS],
     integrations,
     dailyTokenCap: config.DAILY_TOKEN_CAP,

@@ -123,6 +123,10 @@ export const ClientCounts = z.object({
   socialAccounts: z.number().int().nonnegative(),
   campaigns: z.number().int().nonnegative(),
   posts: z.number().int().nonnegative(),
+  /** Current master takes, as the Lab's Assets tab lists them (old versions and frames aside). */
+  takes: z.number().int().nonnegative(),
+  /** Files on the Lab's Footage shelf: uploads not taken off it. */
+  uploads: z.number().int().nonnegative(),
 });
 export type ClientCounts = z.infer<typeof ClientCounts>;
 

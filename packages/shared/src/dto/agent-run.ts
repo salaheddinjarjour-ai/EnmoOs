@@ -26,7 +26,7 @@ export const AgentRunSummaryDto = z.object({
   latencyMs: z.int().nonnegative(),
   inputTokens: z.int().nonnegative(),
   outputTokens: z.int().nonnegative(),
-  /** Schema and business-rule issues this attempt was sent back with. */
+  /** Issues this attempt was sent back with; for an API_ERROR, why its call failed. */
   issueCount: z.int().nonnegative(),
   createdAt: IsoDateTime,
 });
@@ -36,6 +36,7 @@ export type AgentRunSummaryDto = z.infer<typeof AgentRunSummaryDto>;
 export const AgentRunDto = AgentRunSummaryDto.extend({
   thinking: z.string().nullable(),
   responseText: z.string().nullable(),
+  /** Schema and business-rule issues; for an API_ERROR, the provider's error message. */
   validationErrors: z.array(Issue).nullable(),
   /** What the agent was given (the validated input). */
   input: z.unknown(),

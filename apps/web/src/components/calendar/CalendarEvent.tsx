@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { DryRunTag, PublishMark } from "@/components/post/PublishStatus";
 import { cx } from "@/components/ui/cx";
+import { Name } from "@/components/ui/Name";
 import { TakeImage } from "@/components/vault/TakeFrame";
 import {
   eventLabel,
@@ -129,11 +130,20 @@ export function EventChip({
           </span>
         ) : null}
         <span className={cx("min-w-0 flex-1 truncate leading-tight text-steel", textClass)}>
-          {roomy
-            ? `${showClient ? `${item.clientName} · ` : ""}${item.title}`
-            : showClient
-              ? item.clientName
-              : item.title}
+          {roomy ? (
+            <>
+              {showClient ? (
+                <>
+                  <Name>{item.clientName}</Name> ·{" "}
+                </>
+              ) : null}
+              <Name>{item.title}</Name>
+            </>
+          ) : showClient ? (
+            item.clientName
+          ) : (
+            item.title
+          )}
         </span>
         {item.kind === "job" && item.dryRun ? <DryRunTag /> : null}
       </span>

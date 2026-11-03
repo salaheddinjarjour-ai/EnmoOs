@@ -11,7 +11,9 @@ import {
   type DiscoveryProfile,
 } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
+import { PALETTE_LABEL, PALETTE_SLOTS } from "@/components/profile/profile-model";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { ChipInput } from "@/components/ui/ChipInput";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
 import { FormAlert } from "@/components/ui/Field";
@@ -20,7 +22,8 @@ import { Textarea } from "@/components/ui/Textarea";
 import { useClients, useCreateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
 import { nameClash } from "./client-name";
-import { DiscoveryFileButton, filledFields } from "./Discovery";
+import { DiscoveryFileButton } from "./Discovery";
+import { importNote, paletteColorNote, paletteIsGuessed, startingPalette } from "./discovery-model";
 import { PlatformPicker } from "./platforms";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 
@@ -77,17 +80,23 @@ export function folderUrlError(value: string): string | null {
   }
 }
 
-/** The visual style the questionnaire drafted; leaves it didn't answer keep their defaults. */
-function styleFrom(profile: DiscoveryProfile): Pick<CreateClientInput, "visualStyle"> {
-  if (!profile.keywords && !profile.imagery && !profile.avoid && !profile.typography) return {};
-  return {
-    visualStyle: {
-      ...(profile.keywords && { keywords: profile.keywords }),
-      ...(profile.imagery && { imagery: profile.imagery }),
-      ...(profile.avoid && { avoid: profile.avoid }),
-      ...(profile.typography && { typography: profile.typography }),
-    },
+/**
+ * The visual style the questionnaire drafted; leaves it didn't answer keep their defaults. Its
+ * palette goes in only when `withPalette` (the person kept the colours ticked).
+ */
+function styleFrom(
+  profile: DiscoveryProfile,
+  withPalette: boolean,
+): Pick<CreateClientInput, "visualStyle"> {
+  const palette = withPalette ? startingPalette(profile) : {};
+  const visualStyle = {
+    ...(profile.keywords && { keywords: profile.keywords }),
+    ...(profile.imagery && { imagery: profile.imagery }),
+    ...(profile.avoid && { avoid: profile.avoid }),
+    ...(profile.typography && { typography: profile.typography }),
+    ...(Object.keys(palette).length > 0 && { palette }),
   };
+  return Object.keys(visualStyle).length > 0 ? { visualStyle } : {};
 }
 
 const FRIENDLY_ERRORS: Readonly<Record<string, string>> = {
@@ -119,15 +128,24 @@ function CreateClientForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [folderUrl, setFolderUrl] = useState("");
   const [notes, setNotes] = useState("");
+  // The questionnaire's colours: null until the person ticks or unticks them (see keepPalette).
+  const [paletteChoice, setPaletteChoice] = useState<boolean | null>(null);
 
   /** Fills what the questionnaire answered, keeping anything already typed. */
   function importDiscovery(next: ClientDiscovery, drafted: DiscoveryProfile) {
     setDiscovery(next);
     setProfile(drafted);
+    setPaletteChoice(null);
     if (drafted.name && !name.trim()) setName(drafted.name);
     if (drafted.brandVoice && !brandVoice.trim()) setBrandVoice(drafted.brandVoice);
     if (drafted.platforms) setEnabledPlatforms(drafted.platforms);
   }
+
+  // Colour codes the client gave are used as they are. Colours guessed from their names start the
+  // palette only without a website: the website's own colours are read for the empty slots then.
+  const guessed = profile !== null && paletteIsGuessed(profile);
+  const keepPalette = Boolean(profile?.palette) && (paletteChoice ?? (!guessed || !website.trim()));
+  const voiceDrafted = Boolean(profile?.brandVoice) && brandVoice === profile?.brandVoice;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -139,7 +157,7 @@ function CreateClientForm({
       bannedWords,
       discovery,
       website: website.trim() || null,
-      ...(profile && styleFrom(profile)),
+      ...(profile && styleFrom(profile, keepPalette)),
     };
     const parsed = CreateClientRequest.safeParse(input);
     const folderError = withStartingMaterial ? folderUrlError(folderUrl) : null;
@@ -177,9 +195,53 @@ function CreateClientForm({
         />
         <p className="text-xs leading-relaxed text-steel">
           {discovery && profile
-            ? `${discovery.answers.length} answers from ${discovery.source}. Filled in: ${filledFields(profile).join(", ") || "nothing recognised"}. All answers are kept with the client for the agents.`
+            ? importNote(discovery, profile)
             : "From the first meeting's sheet, exported as CSV: name, voice, visual style, fonts and platforms are drafted from it."}
         </p>
+        {profile?.palette ? (
+          <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <ul className="flex flex-wrap gap-2" aria-label="Colours from the questionnaire">
+              {PALETTE_SLOTS.map((slot) => {
+                const color = profile.palette?.[slot];
+                if (!color) return null;
+                const note = paletteColorNote(slot, color);
+                return (
+                  <li
+                    key={slot}
+                    className="flex items-center gap-2 rounded-full border border-line py-1 pl-1.5 pr-3 text-xs text-steel"
+                  >
+                    <span
+                      aria-hidden
+                      className="inline-block size-5 rounded-md border border-paper/20"
+                      style={{ backgroundColor: color.hex }}
+                    />
+                    <span className="text-paper/90">{PALETTE_LABEL[slot]}</span>
+                    <span className="font-mono">{color.hex}</span>
+                    {note ? <span>{note}</span> : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <Checkbox
+              checked={keepPalette}
+              onChange={(event) => setPaletteChoice(event.target.checked)}
+              disabled={create.isPending}
+              label="Start the palette from these colours"
+              description={
+                guessed
+                  ? website.trim()
+                    ? "Guessed from the colour names. The website's own colours are read after the client is created, so these are left out unless you tick this."
+                    : "Guessed from the colour names, not the brand guidelines: check them on the Visual style tab, or add the website below to read the real ones."
+                  : "The colour codes from the questionnaire."
+              }
+            />
+          </div>
+        ) : profile?.colorsNamed ? (
+          <p className="border-t border-line pt-3 text-xs leading-relaxed text-steel">
+            Colours named: “{profile.colorsNamed}”, with no codes to read. Add the website below to
+            read them from the site, or set them on the Visual style tab.
+          </p>
+        ) : null}
       </div>
       <div className="grid gap-6 sm:grid-cols-2">
         <Input
@@ -229,7 +291,11 @@ function CreateClientForm({
         rows={4}
         maxLength={10_000}
         placeholder="Warm, confident and rooted in Gulf coffee culture. Short sentences. Never salesy."
-        hint="Optional now. Every agent reads it before writing."
+        hint={
+          voiceDrafted
+            ? "Drafted from the questionnaire's answers on how the brand speaks: check it. Every agent reads it before writing."
+            : "Optional now. Every agent reads it before writing."
+        }
         error={errors.brandVoice}
       />
       <ChipInput

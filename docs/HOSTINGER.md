@@ -88,6 +88,25 @@ API_ORIGIN=https://api.enmo.marketing
 EDGE_PROXY_SECRET=…
 ```
 
+### Transcripts
+
+Without a transcription service the API uses its stand-in (`TRANSCRIPTION_PROVIDER` defaults to `mock`). It never opens the file: footage and voice notes come back "transcribed" in seconds with sample sentences nobody said. The app labels them (**Sample transcript** on the Footage shelf, and Developer → Status → Runtime → Transcripts), but clips and briefs cut from them are not real. For real transcripts, add to the API's environment and redeploy:
+
+```sh
+TRANSCRIPTION_PROVIDER=openai
+# The API base; EnmoOS appends /audio/transcriptions. OpenAI, or a Whisper server with the same API (https).
+TRANSCRIPTION_API_URL=https://api.openai.com/v1
+# secret: paste it in hPanel, never commit it
+TRANSCRIPTION_API_KEY=…
+# optional; whisper-1 when left out
+TRANSCRIPTION_MODEL=whisper-1
+```
+
+- The API refuses to start with `TRANSCRIPTION_PROVIDER=openai` and no URL or key. Once it runs, Developer → Status → Runtime → Transcripts says "OpenAI-compatible service". The recordings' sound is sent to that service.
+- Video needs ffmpeg (`FFMPEG_PATH`) to take its sound out, and Hostinger web apps have none: without it a footage transcript fails with "Transcribing video needs ffmpeg…". Voice notes and audio files up to 24 MB go to the service as they are.
+- Transcripts made before the switch stay samples. Open **Transcript, clips and note** on the recording's card and press **Transcribe again**. That also corrects the length the card shows: older versions stored the sample's length as the recording's. The length is now read from the file's header (MP4, MOV, M4A, WebM, MKV), else taken from the service. Clips found in a sample transcript keep their "sample transcript" line after that, because their times were invented.
+- GET `/v1/capabilities` reports the transcription mode, and the upload list says who wrote each transcript. Deploy the API before the web app. A web app that runs ahead of its API still loads, and Developer → Status shows Transcripts as "Not reported" until both run the same version.
+
 ## DNS (Cloudflare, the enmo.marketing zone)
 
 `app` and `api` point at the Hostinger server, **DNS only** (grey cloud), so Hostinger can issue their certificates. The marketing site's records and Cloudflare Email Routing stay as they are.
@@ -120,3 +139,15 @@ SERVE_LOCAL_FILES=true
 ```
 
 `STORAGE_LOCAL_DIR` stays as it is (the files already on this disk are still served from it); `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` can go. The order of the switch, the worker's own environment and the rollback are in the worker doc.
+
+## After each deploy
+
+Send one brief and check the Manager could read it (it spends one intake call, then archives the campaign):
+
+```sh
+read -rs SMOKE_PASSWORD && export SMOKE_PASSWORD   # typed, so it stays out of the shell history
+SMOKE_API_URL=https://api.enmo.marketing SMOKE_ORIGIN=https://app.enmo.marketing \
+SMOKE_EMAIL=<an admin's email> node scripts/smoke-brief.mjs
+```
+
+`PASS` means the intake's last attempt was accepted. On `FAIL` it prints each attempt, with the provider's error when the call failed.

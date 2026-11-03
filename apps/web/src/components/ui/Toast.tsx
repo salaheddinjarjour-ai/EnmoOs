@@ -14,14 +14,15 @@ import { cx } from "./cx";
 
 /*
  * Transient confirmations ("Saved", "Invite created") and failures. Success gets the green mark
- * (success is one of Enmo Green's three jobs); errors are announced assertively.
+ * (success is one of Enmo Green's three jobs); errors are announced assertively. The lines are
+ * nodes, not only strings, so a name in one can sit in a <Name>.
  */
 
 export type ToastTone = "success" | "error" | "info";
 
 export interface ToastInput {
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   tone?: ToastTone;
   /** A link the toast offers ("Open Approvals"); a toast with one stays a little longer. */
   action?: { label: string; href: string };
@@ -29,14 +30,14 @@ export interface ToastInput {
 
 interface ToastRecord extends Required<Pick<ToastInput, "title" | "tone">> {
   id: number;
-  description?: string;
+  description?: ReactNode;
   action?: ToastInput["action"];
 }
 
 export interface ToastApi {
   show(toast: ToastInput): void;
-  success(title: string, description?: string): void;
-  error(title: string, description?: string): void;
+  success(title: ReactNode, description?: ReactNode): void;
+  error(title: ReactNode, description?: ReactNode): void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);

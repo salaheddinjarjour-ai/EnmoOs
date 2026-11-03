@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/time";
@@ -218,7 +219,7 @@ function BriefList({
         </h2>
         {mine.length === 0 ? (
           <p className="text-sm text-steel">
-            No briefs for {client.name} yet. Write the first one above.
+            No briefs for <Name>{client.name}</Name> yet. Write the first one above.
           </p>
         ) : (
           <ul className="flex flex-col gap-2">

@@ -6,7 +6,8 @@ import { AgentActivityDrawer } from "./AgentActivityDrawer";
 
 /*
  * Lets anything in a campaign thread open the activity drawer for one agent: the progress rows,
- * and the Manager's thinking line. Without a provider (another page), those stay plain text.
+ * the Manager's thinking line, and its note on a step that didn't go through. Without a provider
+ * (another page), those stay plain text.
  */
 
 interface AgentActivityContextValue {

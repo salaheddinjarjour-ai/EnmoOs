@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { RelativeTime } from "@/components/ui/time";
@@ -187,7 +188,11 @@ function EarlierScan({
           <span className="truncate text-sm text-paper">{proposal.url}</span>
         </div>
         <p className="text-xs text-steel">
-          {proposal.createdBy ? `${proposal.createdBy.name} · ` : ""}
+          {proposal.createdBy ? (
+            <>
+              <Name>{proposal.createdBy.name}</Name> ·{" "}
+            </>
+          ) : null}
           <RelativeTime iso={proposal.createdAt} />
           {proposal.error ? ` · ${proposal.error}` : ""}
         </p>
