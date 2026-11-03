@@ -313,8 +313,9 @@ describe("batch lines fold into one update", () => {
     const items = groupThread([
       line("a", "STRATEGIST", "Strategy set for 3 posts."),
       line("b", "MANAGER", "Today's token budget is spent."),
+      line("c", "ANALYST", "Last week: reels beat the baseline."),
     ]);
-    expect(items.map((item) => item.kind)).toEqual(["team", "message"]);
+    expect(items.map((item) => item.kind)).toEqual(["team", "message", "message"]);
   });
 
   it("stays on the newest row when a revision settles", () => {

@@ -161,6 +161,8 @@ export function isTeamNote(
   message: Pick<ChatMessageDto, "role" | "kind" | "content" | "agent">,
 ): boolean {
   if (message.role !== "AGENT" || message.kind !== "TEXT") return false;
+  // The weekly Analyst note is news for the person, whoever wrote it.
+  if (message.agent === "ANALYST") return isBatchLine(message);
   return isBatchLine(message) || (message.agent !== null && message.agent !== "MANAGER");
 }
 
