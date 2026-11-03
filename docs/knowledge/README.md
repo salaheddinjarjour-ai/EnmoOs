@@ -78,3 +78,7 @@ Store the URL, the retrieval date, and our own summary. Never copy gated or payw
 2. Add the entry with an honest `retrieved_at`, `tier` and `license_note`.
 3. If it is `constraint`, write or extend a pack in `constraints/` and make the rule testable — a threshold, a required field, an enumerated category. If it cannot be expressed that way, it is a prior, not a constraint.
 4. If a claim could not be confirmed on a primary source, record it as `status: unverified` and open a verification item in the research note. Do not promote it by writing it more confidently.
+
+## Craft notes from outside sources
+
+Some agent craft notes in `packages/shared/src/agent-skills.ts` distil `coreyhaines31/marketingskills` (MIT), read at commit `88c79f6`. The licence and the list of skills read are in `THIRD_PARTY_NOTICES.md`. Tactics that rely on invented scarcity, fake proof or pressure were dropped; the modest-visuals rule, the client's facts and the banned words always win. Its figures are practitioner starting points, not verified facts.
