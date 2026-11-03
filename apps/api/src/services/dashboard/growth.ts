@@ -265,7 +265,7 @@ async function currentBaselines(deps: Deps, query: DashboardQuery): Promise<Grow
     WHERE c."archivedAt" IS NULL
       ${query.clientId ? Prisma.sql`AND b."clientId" = ${query.clientId}` : Prisma.empty}
     ORDER BY b."clientId", b.platform, b."computedAt" DESC, b.id DESC`;
-  const rows = stored.filter((row) => readable(row.clientId, row.platform));
+  const rows = stored.filter((row) => readable(row.clientId, row.platform, row.computedAt));
   return Platform.options.flatMap((platform): GrowthBaselineDto[] => {
     const current = rows.filter((row) => row.platform === platform);
     if (current.length === 0) return [];

@@ -77,6 +77,10 @@ describe("results on a production server", () => {
       where: { variantId: seeded.variant.id },
       data: { dryRun: false },
     });
+    // The stored row predates that post, so it is still the simulated account's.
+    expect(await read()).toEqual({ growth: [], results: [] });
+
+    await seedBaseline(client, "INSTAGRAM", 0.05, NOW);
     const real = await read();
     expect(real.growth).toHaveLength(1);
     expect(real.results).toHaveLength(1);

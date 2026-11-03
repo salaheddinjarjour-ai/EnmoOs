@@ -105,7 +105,7 @@ export async function baselinesOf(
   });
   const grouped = new Map<string, BaselineRow[]>();
   for (const { clientId, source, ...row } of rows) {
-    if (!readable(clientId, row.platform)) continue;
+    if (!readable(clientId, row.platform, row.computedAt)) continue;
     grouped.set(clientId, [
       ...(grouped.get(clientId) ?? []),
       { ...row, source: parseStored(BaselineSource, source, "AccountBaseline.source") },
