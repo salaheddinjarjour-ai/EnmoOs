@@ -34,6 +34,7 @@ export { validateQa } from "./qa";
 export { validateStrategistOutput } from "./strategist";
 export { validateTeach } from "./teach";
 export { validateSteer } from "./steer";
+export { validateLogo } from "./logo";
 export {
   SHOTS_CHECK,
   automatedShotCheck,

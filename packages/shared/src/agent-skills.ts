@@ -65,6 +65,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Drafts a new client's profile from its website and the discovery answers.",
       "Reads what the team uploads in the Team tab and decides which agents learn from it.",
       "Answers the team during production and sends their changes to the right post.",
+      "Writes three different logo concepts for a business, for a person to choose from.",
     ],
     actions: [
       {
@@ -87,6 +88,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         key: "MANAGER.teach",
         label: "Teach",
         what: "Which agents learn what from an upload, as proposals.",
+      },
+      {
+        key: "MANAGER.logo",
+        label: "Logo ideas",
+        what: "Three different concept marks for a business, as image prompts.",
       },
       {
         key: "MANAGER.steer",
@@ -282,6 +288,19 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Banned words come from evidence: a word the client struck out, a competitor's slogan, a claim they are not allowed to make. Do not pad the list with guesses.
 - Say plainly what you could not find. A profile with three honest gaps is more use than one with three invented answers.
 - Write it for the next person: short sections, specific sentences, nothing that needs the website open beside it.`,
+  },
+  {
+    id: "logo-concepts",
+    title: "Logo concepts",
+    summary: "Three marks that differ in idea, simple enough to read at the size of a phone icon.",
+    version: "v1",
+    for: ["MANAGER.logo"],
+    body: `- Three ideas, not three styles of one idea. A letterform, a symbol drawn from what the business does, and a wordmark with one clever detail are three ideas.
+- One mark. A logo that needs two symbols to explain itself is not finished.
+- Flat shapes and at most two colours, on a plain background. If it would not survive the size of a phone icon, it is too detailed.
+- The business name goes in exactly as written. Image models misspell long words, so short names can be set in full and a long one can lean on a symbol with the name beneath it.
+- Stay inside what you were told. No tagline, no founding year, no claim, and no product the person did not mention.
+- No people in a logo: no figures, faces, hands or silhouettes. A symbol of the work does the job.`,
   },
   {
     id: "talking-during-production",

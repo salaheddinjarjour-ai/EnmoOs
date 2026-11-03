@@ -16,6 +16,7 @@ import type {
  * realtime `post.updated`), and `resync` can simply invalidate everything.
  */
 export const queryKeys = {
+  logos: ["logos"],
   clients: {
     lists: () => ["clients", "list"] as const,
     list: (includeArchived: boolean) => ["clients", "list", { includeArchived }] as const,

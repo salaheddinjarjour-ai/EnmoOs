@@ -219,6 +219,7 @@ model User {
 
   // Roadmap item 6
   teamUploads TeamUpload[] @relation("TeamUploadCreator")
+  logoSets    LogoSet[]
   teamSkills  TeamSkill[]  @relation("TeamSkillAuthor")
 }
 
@@ -1382,4 +1383,50 @@ model TeamSkill {
 
   @@unique([key, version])
   @@index([status, key])
+}
+
+/// One press of "Make logo ideas". A concept goes nowhere (no approval, no publishing), and it is
+/// often for a business that isn't a client yet, so it has no client and isn't an Asset, whose
+/// clientId is required.
+model LogoSet {
+  id           String     @id @default(cuid())
+  businessName String
+  /// What the business does, in the person's words; "" when they didn't say.
+  about        String     @default("")
+  /// The look they asked for; "" when they didn't say.
+  style        String     @default("")
+  /// Why no ideas were written, in plain words.
+  error        String?
+  createdById  String?
+  createdBy    User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+  ideas        LogoIdea[]
+
+  @@index([createdAt])
+}
+
+/// One of a set's three concepts, rendered on its own so the three never wait on each other.
+model LogoIdea {
+  id            String   @id @default(cuid())
+  setId         String
+  set           LogoSet  @relation(fields: [setId], references: [id], onDelete: Cascade)
+  position      Int
+  concept       String
+  prompt        String
+  /// QUEUED | RENDERING | READY | FAILED
+  status        String   @default("QUEUED")
+  /// mock | higgsfield. A mock render is a stand-in, never a logo.
+  provider      String
+  providerModel String?
+  providerJobId String?
+  storageKey    String?
+  url           String?
+  mimeType      String?
+  /// Why it failed, in plain words.
+  error         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([setId, position])
+  @@index([status])
 }
