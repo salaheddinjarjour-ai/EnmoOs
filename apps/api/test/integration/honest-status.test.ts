@@ -49,6 +49,43 @@ beforeEach(async () => {
 });
 
 describe("results on a production server", () => {
+  it("hides a simulated account's baseline until something really went out", async () => {
+    const client = await createClient({ name: "Test Cafe", timezone: "UTC" });
+    await seedBaseline(client, "INSTAGRAM", 0.039);
+    const seeded = await seedPublished({
+      createdBy: team.manager,
+      client,
+      ref: "p1",
+      publishedAt: new Date(NOW.getTime() - 2 * 86_400_000),
+      captures: [{ ageHours: 24, rate: 0.2 }],
+    });
+    const read = async () => {
+      const growth = await send(
+        "GET",
+        `/v1/dashboard/growth?clientId=${client.id}`,
+        team.cookies.manager,
+      );
+      const results = await send("GET", `/v1/results?clientId=${client.id}`, team.cookies.manager);
+      return {
+        growth: growth.json<{ baselines: unknown[] }>().baselines,
+        results: results.json<ResultsResponse>().baselines,
+      };
+    };
+    expect(await read()).toEqual({ growth: [], results: [] });
+
+    await testDb().publishJob.update({
+      where: { variantId: seeded.variant.id },
+      data: { dryRun: false },
+    });
+    // The stored row predates that post, so it is still the simulated account's.
+    expect(await read()).toEqual({ growth: [], results: [] });
+
+    await seedBaseline(client, "INSTAGRAM", 0.05, NOW);
+    const real = await read();
+    expect(real.growth).toHaveLength(1);
+    expect(real.results).toHaveLength(1);
+  });
+
   async function outperformer(client: Client, ref: string) {
     return seedPublished({
       createdBy: team.manager,
@@ -61,7 +98,8 @@ describe("results on a production server", () => {
 
   it("keeps a dry run out of alerts and Results, and a real post in them", async () => {
     const client = await createClient({ name: "Barada Pack", timezone: "UTC" });
-    await seedBaseline(client, "INSTAGRAM", 0.04);
+    // As scoring leaves it: refreshed after the post went out.
+    await seedBaseline(client, "INSTAGRAM", 0.04, NOW);
     const dry = await outperformer(client, "p1");
     const real = await outperformer(client, "p2");
     await testDb().publishJob.update({
