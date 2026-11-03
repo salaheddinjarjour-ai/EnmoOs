@@ -98,7 +98,8 @@ describe("results on a production server", () => {
 
   it("keeps a dry run out of alerts and Results, and a real post in them", async () => {
     const client = await createClient({ name: "Barada Pack", timezone: "UTC" });
-    await seedBaseline(client, "INSTAGRAM", 0.04);
+    // As scoring leaves it: refreshed after the post went out.
+    await seedBaseline(client, "INSTAGRAM", 0.04, NOW);
     const dry = await outperformer(client, "p1");
     const real = await outperformer(client, "p2");
     await testDb().publishJob.update({
