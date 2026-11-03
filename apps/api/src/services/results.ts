@@ -18,7 +18,7 @@ import {
   type BaselineRow,
   type PublishedVariant,
 } from "./results-model";
-import { measuredJobs } from "../learning/measured";
+import { measuredJobs, readableBaselines } from "../learning/measured";
 
 /*
  * Results (Phase 2, unit E; docs/PHASE_2_PLAN.md): how the posts a client published in a range of
@@ -88,9 +88,10 @@ export function publishedVariantOf(row: PublishedVariantRow): PublishedVariant |
 
 /** The newest baseline of each platform for the clients: what a variant is measured against now. */
 export async function baselinesOf(
-  deps: Pick<Deps, "prisma">,
+  deps: Pick<Deps, "prisma" | "config">,
   clientIds: readonly string[],
 ): Promise<Map<string, Map<BaselineRow["platform"], BaselineRow>>> {
+  const readable = await readableBaselines(deps, clientIds);
   const rows = await deps.prisma.accountBaseline.findMany({
     where: { clientId: { in: [...clientIds] } },
     orderBy: [{ computedAt: "desc" }, { id: "desc" }],
@@ -104,6 +105,7 @@ export async function baselinesOf(
   });
   const grouped = new Map<string, BaselineRow[]>();
   for (const { clientId, source, ...row } of rows) {
+    if (!readable(clientId, row.platform)) continue;
     grouped.set(clientId, [
       ...(grouped.get(clientId) ?? []),
       { ...row, source: parseStored(BaselineSource, source, "AccountBaseline.source") },

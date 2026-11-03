@@ -49,6 +49,39 @@ beforeEach(async () => {
 });
 
 describe("results on a production server", () => {
+  it("hides a simulated account's baseline until something really went out", async () => {
+    const client = await createClient({ name: "Test Cafe", timezone: "UTC" });
+    await seedBaseline(client, "INSTAGRAM", 0.039);
+    const seeded = await seedPublished({
+      createdBy: team.manager,
+      client,
+      ref: "p1",
+      publishedAt: new Date(NOW.getTime() - 2 * 86_400_000),
+      captures: [{ ageHours: 24, rate: 0.2 }],
+    });
+    const read = async () => {
+      const growth = await send(
+        "GET",
+        `/v1/dashboard/growth?clientId=${client.id}`,
+        team.cookies.manager,
+      );
+      const results = await send("GET", `/v1/results?clientId=${client.id}`, team.cookies.manager);
+      return {
+        growth: growth.json<{ baselines: unknown[] }>().baselines,
+        results: results.json<ResultsResponse>().baselines,
+      };
+    };
+    expect(await read()).toEqual({ growth: [], results: [] });
+
+    await testDb().publishJob.update({
+      where: { variantId: seeded.variant.id },
+      data: { dryRun: false },
+    });
+    const real = await read();
+    expect(real.growth).toHaveLength(1);
+    expect(real.results).toHaveLength(1);
+  });
+
   async function outperformer(client: Client, ref: string) {
     return seedPublished({
       createdBy: team.manager,
