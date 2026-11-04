@@ -12,6 +12,14 @@ ENMO OS can run on a Hostinger **Business Web Hosting** plan (or any Hostinger p
 
 Not available on Hostinger web apps: a system ffmpeg and Remotion's headless Chromium. `enmo-api.zip` therefore installs a static ffmpeg (`@ffmpeg-installer/linux-x64`, about 70 MB on disk), and `start.mjs` checks that it can do a tiny real assembly with the options the real one uses, then sets `FFMPEG_PATH`: a video comes out as an MP4 of all its scenes, stills pushing slowly and the words burned in, one at a time on two threads. If the binary won't run, the API stays on the no-op assembler. If the host kills a render, a video whose first scene is real video stays that first clip, labelled as that, with an alert; a video made of stills goes to people, since a still can't stand in for it. `VIDEO_ASSEMBLER=noop` turns it off. For real renders the `media` queue runs on a separate **render worker** with Remotion and Higgsfield, and the API keeps `agents,ops`: see [`RENDER_WORKER.md`](RENDER_WORKER.md), which lists every setting to change here.
 
+## Automatic deploys
+
+Every merge to the repository's default branch goes live by itself once CI has passed on it: `.github/workflows/deploy-hostinger.yml` runs `scripts/hostinger-package.mjs`, then `scripts/hostinger-deploy.mjs`, which uploads and builds the API, checks `/readyz`, then does the same for the web app. A failed CI run deploys nothing, and a failed build leaves the running version in place and fails the workflow.
+
+It needs one repository secret, `HOSTINGER_API_TOKEN` (hPanel → [Account → API](https://hpanel.hostinger.com/profile/api)); without it the workflow skips with a notice. Environment variables stay in hPanel, and migrations run when the API starts, so a merge that needs a new variable needs it set before merging. To redeploy by hand, run the workflow from the Actions tab.
+
+Render (`render.preview.yaml`) and Cloudflare (`enmo-web` Workers Builds) are not the live site. They only follow the same branch if those services are still connected.
+
 ## Build the uploads
 
 ```bash
