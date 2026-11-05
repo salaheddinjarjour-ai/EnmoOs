@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = {
   clientUpdate: "client.update",
   clientApprovalChain: "client.approval_chain",
   clientArchive: "client.archive",
+  clientSetupComplete: "client.setup_complete",
   socialAccountConnect: "social_account.connect",
   socialAccountDisconnect: "social_account.disconnect",
   socialAccountCheck: "social_account.check",

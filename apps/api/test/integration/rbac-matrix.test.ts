@@ -58,6 +58,7 @@ const ROUTES: readonly RouteCase[] = [
   },
   { method: "POST", route: "/v1/auth/logout", access: "public" },
   { method: "GET", route: "/v1/auth/me", access: "session" },
+  { method: "POST", route: "/v1/auth/welcomed", access: "session" },
   {
     method: "POST",
     route: "/v1/auth/password",
@@ -120,8 +121,21 @@ const ROUTES: readonly RouteCase[] = [
   {
     method: "POST",
     route: "/v1/clients",
-    access: "clients.write",
+    access: "clients.create",
     payload: () => ({ name: "Matrix Co" }),
+  },
+  {
+    method: "PUT",
+    route: "/v1/clients/:id/setup/website",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/setup/website`,
+    payload: () => ({ website: "https://matrix.example" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/setup/complete",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/setup/complete`,
   },
   {
     method: "PATCH",
@@ -713,27 +727,27 @@ const ROUTES: readonly RouteCase[] = [
   {
     method: "POST",
     route: "/v1/clients/:id/onboarding",
-    access: "clientProfile.write",
+    access: "clientProfile.setup",
     url: `/v1/clients/${MISSING}/onboarding`,
   },
   {
     method: "POST",
     route: "/v1/clients/:id/onboarding/:proposalId/answers",
-    access: "clientProfile.write",
+    access: "clientProfile.setup",
     url: `/v1/clients/${MISSING}/onboarding/${MISSING}/answers`,
     payload: () => ({ answers: [{ id: "q1", answer: "Parents in Dubai" }] }),
   },
   {
     method: "POST",
     route: "/v1/clients/:id/onboarding/:proposalId/accept",
-    access: "clientProfile.write",
+    access: "clientProfile.setup",
     url: `/v1/clients/${MISSING}/onboarding/${MISSING}/accept`,
     payload: () => ({ brandVoice: "Warm and short." }),
   },
   {
     method: "POST",
     route: "/v1/clients/:id/onboarding/:proposalId/dismiss",
-    access: "clientProfile.write",
+    access: "clientProfile.setup",
     url: `/v1/clients/${MISSING}/onboarding/${MISSING}/dismiss`,
   },
 

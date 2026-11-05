@@ -1,4 +1,5 @@
 import { ChangePasswordRequest, LoginRequest, SessionResponse } from "@enmo/shared";
+import { markWelcomed } from "../services/client-setup";
 import type { FastifyRequest } from "fastify";
 import { MINUTE_MS } from "../lib/clock";
 import {
@@ -75,6 +76,13 @@ export const authRoutes: RouteModule = (app) => {
     "/auth/me",
     { onRequest: authenticate, schema: { response: { 200: SessionResponse } } },
     (request) => currentSession(app.deps.prisma, currentUser(request).id),
+  );
+
+  // The person has been through the first sign-in prompt; it is not shown again.
+  app.post(
+    "/auth/welcomed",
+    { onRequest: authenticate, schema: { response: { 200: SessionResponse } } },
+    (request) => markWelcomed(app.deps.prisma, currentUser(request).id, app.deps.clock.now()),
   );
 
   app.post(

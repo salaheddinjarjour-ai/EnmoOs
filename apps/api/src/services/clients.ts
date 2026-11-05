@@ -86,6 +86,8 @@ export function toClientDto(row: Client): ClientDto {
     website: row.website,
     logoUrl: row.logoUrl,
     requireClientApproval: row.requireClientApproval,
+    createdById: row.createdById,
+    inSetup: row.inSetup,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -163,7 +165,7 @@ export async function createClient(
   actor: Actor,
 ): Promise<ClientDto> {
   await assertChainCompletable(db, input.approvalChain);
-  const { slug: requestedSlug, bannedWords, discovery, ...fields } = input;
+  const { slug: requestedSlug, bannedWords, discovery, guidedSetup, ...fields } = input;
 
   // A concurrent create can take the slug between the lookup and the insert; look again.
   for (let attempt = 1; ; attempt++) {
@@ -176,6 +178,8 @@ export async function createClient(
             slug,
             bannedWords: normalizeBannedWords(bannedWords),
             discovery: jsonOrDbNull(discovery),
+            createdById: actor.id,
+            inSetup: guidedSetup,
           },
         });
         await auditChange(tx, actor, AUDIT_ACTIONS.clientCreate, clientEntity(row.id), {
@@ -357,7 +361,7 @@ export async function archiveClient(
 
 // ── Internals ───────────────────────────────────────────────────────────────
 
-const clientEntity = (id: string) => ({ type: AUDITED_ENTITY.client, id });
+export const clientEntity = (id: string) => ({ type: AUDITED_ENTITY.client, id });
 
 const clientArchived = () => conflict("This client is archived and can no longer be changed");
 

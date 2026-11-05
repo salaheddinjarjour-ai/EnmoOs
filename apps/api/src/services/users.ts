@@ -66,6 +66,7 @@ export const USER_DTO_SELECT = {
   isActive: true,
   lastLoginAt: true,
   createdAt: true,
+  welcomedAt: true,
 } as const satisfies Prisma.UserSelect;
 
 export type UserDtoRow = Prisma.UserGetPayload<{ select: typeof USER_DTO_SELECT }>;
@@ -83,7 +84,11 @@ export function toUserDto(user: UserDtoRow): UserDto {
 }
 
 export function toSessionResponse(user: UserDtoRow): SessionResponse {
-  return { user: toUserDto(user), capabilities: capabilitiesFor(user.role) };
+  return {
+    user: toUserDto(user),
+    capabilities: capabilitiesFor(user.role),
+    welcome: user.welcomedAt === null,
+  };
 }
 
 // ── ADMIN user management ───────────────────────────────────────────────────

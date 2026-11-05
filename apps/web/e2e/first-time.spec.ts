@@ -4,7 +4,8 @@ import { primaryNav, signIn } from "./helpers";
 
 /*
  * The bar for this product: someone who has never seen it, 15 years old, gets something useful
- * without reading anything first. Signing in lands on Home; the seven main places are written out
+ * without reading anything first. The first sign-in asks for a client project (and takes "not now"
+ * for an answer); after that, signing in lands on Home; the seven main places are written out
  * across the top at every width; the tools for the place they are in sit on the right; and Brief
  * starts the sentence for them.
  */
@@ -19,14 +20,45 @@ async function expectMainTabs(page: Page): Promise<void> {
   await expect(nav.getByRole("button", { name: "More" })).toBeAttached();
 }
 
-test("a first-time user lands on Home, finds every main place and can start with one click", async ({
+test("a first sign-in is asked for a client project once, then lands on Home with every main place in reach", async ({
   browser,
 }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   try {
-    await signIn(page, E2E_ADMIN);
+    // By hand, not through signIn(): that helper says "not now" for the specs that don't care.
+    await page.goto("/login?next=%2Fcalendar%3Fmonth%3D2027-03");
+    await page.getByLabel("Email").fill(E2E_ADMIN.email);
+    await page.getByLabel("Password", { exact: true }).fill(E2E_ADMIN.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
 
+    // Wherever the person was going, the prompt comes first and keeps the way there.
+    await expect(page).toHaveURL(/\/welcome\?next=%2Fcalendar%3Fmonth%3D2027-03$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Create your first client project" }),
+    ).toBeVisible();
+    await expect(page.getByText("Welcome to ENMO OS")).toBeVisible();
+    const form = page.getByRole("form", { name: "New client project" });
+    await expect(form.getByLabel("Client name")).toBeFocused();
+    const next = page.getByRole("complementary", { name: "What happens next" });
+    for (const step of ["Create the project", "Add materials", "Review the profile"]) {
+      await expect(next.getByText(step)).toBeVisible();
+    }
+
+    // A name is the one thing asked for.
+    await form.getByRole("button", { name: /Create client/ }).click();
+    await expect(form.getByText("Give the client a name")).toBeVisible();
+    await expect(page).toHaveURL(/\/welcome/);
+
+    // Leaving for another page brings the prompt back until it is answered.
+    await page.goto("/lab");
+    await expect(page).toHaveURL(/\/welcome\?next=%2Flab$/);
+
+    // "Not now" is an answer: it goes where the person was going, and the prompt is not shown again.
+    await page.goto("/welcome?next=%2Fcalendar%3Fmonth%3D2027-03");
+    await page.getByRole("button", { name: "Not now" }).click();
+    await expect(page).toHaveURL(/\/calendar\?month=2027-03$/);
+    await page.goto("/home");
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByRole("heading", { name: "Your work, at a glance" })).toBeVisible();
 

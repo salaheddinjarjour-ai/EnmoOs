@@ -12,6 +12,7 @@ export const CAPABILITIES = [
   "calendar.read",
   "dashboard.read",
   "budget.read",
+  "clients.create",
   "clients.write",
   "clients.archive",
   "socialAccounts.manage",
@@ -36,6 +37,7 @@ export const CAPABILITIES = [
   "brainstorm.read",
   "brainstorm.write",
   "clientProfile.write",
+  "clientProfile.setup",
   "shareLinks.manage",
   "clientReviews.handle",
   "reports.read",
@@ -59,6 +61,9 @@ const EVERYONE = [
   "calendar.read",
   "dashboard.read",
   "budget.read",
+  // Anyone on the team may start a client project: a name is enough. What a client's settings,
+  // approval chain and accounts are stays with clients.write.
+  "clients.create",
   "campaigns.create",
   "chat.post",
   "plan.requestChanges",
@@ -74,6 +79,10 @@ const EVERYONE = [
   "brainstorm.read",
   "brainstorm.write",
   "clientReviews.handle",
+  // Holding this only lets a user attempt to shape a client's profile; the service allows it for
+  // clientProfile.write holders, and for the person who created the client while its setup is
+  // still open (services/client-setup.ts).
+  "clientProfile.setup",
   "reports.read",
   "contracts.read",
   "mediaPlans.read",

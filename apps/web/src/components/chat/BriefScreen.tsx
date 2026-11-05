@@ -18,6 +18,7 @@ import { takeBriefHandoff } from "@/lib/brief-handoff";
 import { useCan } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { useShownClient } from "@/lib/current-client";
+import { setupPath } from "@/lib/welcome";
 import { useBriefWorkspace, type BriefDraft } from "./BriefLayout";
 import { groupByClient } from "./brief-model";
 import { CampaignStatusBadge } from "./CampaignStatusBadge";
@@ -168,7 +169,19 @@ export function BriefScreen({ clientId, start }: { clientId?: string; start?: st
               onPick={pick}
               onNewClient={canAddClient ? workspace?.openNewClient : undefined}
             />
-            {canBrief ? (
+            {client?.inSetup ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
+              >
+                <p className="text-sm text-paper">
+                  {client.name} is still being set up. Open its project first, then brief it.
+                </p>
+                <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
+                  Continue setup
+                </ButtonLink>
+              </div>
+            ) : canBrief ? (
               <NewBriefForm
                 // Starts over only for a new client's draft: picking a client keeps what's typed.
                 key={starter?.nonce ?? 0}

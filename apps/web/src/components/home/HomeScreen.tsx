@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { CampaignStatusBadge } from "@/components/chat/CampaignStatusBadge";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { initials } from "@/components/shell/UserMenu";
+import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
@@ -16,6 +17,7 @@ import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
+import { NEW_CLIENT_PATH, setupPath } from "@/lib/welcome";
 import { nextStep, recentWork, reviewTitle, type NextStep } from "./home-model";
 
 /*
@@ -29,7 +31,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
   const clients = useClients();
   const campaigns = useCampaigns();
   const approvals = useApprovals();
-  const canAddClient = useCan("clients.write");
+  const canAddClient = useCan("clients.create");
   const canBrief = useCan("campaigns.create");
   const canApprovePlan = useCan("plan.approve");
 
@@ -126,7 +128,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
                   </ButtonLink>
                 ) : null}
                 {canAddClient ? (
-                  <ButtonLink href="/clients" variant="secondary" size="sm">
+                  <ButtonLink href={NEW_CLIENT_PATH} variant="secondary" size="sm">
                     <span aria-hidden>+</span> Add client
                   </ButtonLink>
                 ) : null}
@@ -242,13 +244,27 @@ function ProjectCard({ client, waiting }: { client: ClientListItem; waiting: num
             <p className="text-xs font-medium text-steel">{client.timezone}</p>
           </div>
         </div>
-        <ButtonLink
-          href={`/clients/${encodeURIComponent(client.id)}`}
-          variant="secondary"
-          size="sm"
-        >
-          Open project
-        </ButtonLink>
+        <div className="flex flex-wrap items-center gap-2">
+          {client.inSetup ? (
+            <>
+              <Badge tone="warning">In setup</Badge>
+              <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
+                Continue setup
+              </ButtonLink>
+            </>
+          ) : (
+            <>
+              <Badge tone="positive">Project ready</Badge>
+              <ButtonLink
+                href={`/clients/${encodeURIComponent(client.id)}`}
+                variant="secondary"
+                size="sm"
+              >
+                Open project
+              </ButtonLink>
+            </>
+          )}
+        </div>
       </div>
       <dl className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
         <Fact label="Brief">
@@ -336,12 +352,10 @@ function FirstClient({ canAddClient }: { canAddClient: boolean }) {
         results. Give the client a name to begin.
       </p>
       {canAddClient ? (
-        <ButtonLink href="/clients" variant="primary" size="lg">
+        <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
           Add a client <span aria-hidden>→</span>
         </ButtonLink>
-      ) : (
-        <p className="text-sm font-medium text-paper">An admin or a manager adds the first one.</p>
-      )}
+      ) : null}
     </section>
   );
 }

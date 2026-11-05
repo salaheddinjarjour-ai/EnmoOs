@@ -1,9 +1,11 @@
 import {
+  can,
   ClientDto,
   ClientListQuery,
   ClientListResponse,
   CreateClientRequest,
   IdParams,
+  SetupWebsiteRequest,
   UpdateApprovalChainRequest,
   UpdateClientRequest,
   UpdateClientResponse,
@@ -15,6 +17,7 @@ import { requireCap } from "../plugins/rbac";
 import { requestBrandKit } from "../services/brand-kit";
 import { queueOnboardingRun } from "../services/onboarding";
 import { releaseHeldPosts } from "../services/client-reviews";
+import { completeClientSetup, setClientWebsite } from "../services/client-setup";
 import {
   archiveClient,
   createClient,
@@ -30,6 +33,7 @@ import type { RouteModule } from "../types";
  * Clients (DESIGN §E):
  *   GET /clients · GET /clients/:id · POST /clients · PATCH /clients/:id
  *   PUT /clients/:id/approval-chain · POST /clients/:id/archive
+ *   PUT /clients/:id/setup/website · POST /clients/:id/setup/complete   (guided setup)
  */
 
 /** The signed-in user behind a guarded request, as recorded on AuditLog rows. */
@@ -61,11 +65,21 @@ export const clientsRoutes: RouteModule = (app) => {
   app.post(
     "/clients",
     {
-      onRequest: requireCap("clients.write"),
+      onRequest: requireCap("clients.create"),
       schema: { body: CreateClientRequest, response: { 201: ClientDto } },
     },
     async (request, reply) => {
-      const client = await createClient(prisma, request.body, actorOf(request));
+      // Everyone may start a client project; what a client's settings are stays with
+      // clients.write. Without it, only the basics are taken and the rest are the defaults.
+      const input = can(currentUser(request).role, "clients.write")
+        ? request.body
+        : CreateClientRequest.parse({
+            name: request.body.name,
+            website: request.body.website,
+            timezone: request.body.timezone,
+            guidedSetup: request.body.guidedSetup,
+          });
+      const client = await createClient(prisma, input, actorOf(request));
       // The onboarding agent reads the website and whatever files land on the shelf next
       // (roadmap item 2); the client stands even if the run can't be queued.
       await afterCommit(app.deps, "queueing the new client's onboarding", () =>
@@ -117,6 +131,32 @@ export const clientsRoutes: RouteModule = (app) => {
       schema: { params: IdParams, body: UpdateApprovalChainRequest, response: { 200: ClientDto } },
     },
     (request) => replaceApprovalChain(prisma, request.params.id, request.body, actorOf(request)),
+  );
+
+  app.put(
+    "/clients/:id/setup/website",
+    {
+      onRequest: requireCap("clientProfile.setup"),
+      schema: { params: IdParams, body: SetupWebsiteRequest, response: { 200: ClientDto } },
+    },
+    (request) =>
+      setClientWebsite(
+        prisma,
+        request.params.id,
+        request.body.website,
+        currentUser(request),
+        actorOf(request),
+      ),
+  );
+
+  app.post(
+    "/clients/:id/setup/complete",
+    {
+      onRequest: requireCap("clientProfile.setup"),
+      schema: { params: IdParams, response: { 200: ClientDto } },
+    },
+    (request) =>
+      completeClientSetup(prisma, request.params.id, currentUser(request), actorOf(request)),
   );
 
   app.post(

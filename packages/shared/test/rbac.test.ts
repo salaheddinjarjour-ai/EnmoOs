@@ -25,6 +25,8 @@ const EXPECTED: Record<Capability, Grant> = {
   "calendar.read": ALL,
   "dashboard.read": ALL,
   "budget.read": ALL,
+  // Milestone 2: anyone on the team may start a client project.
+  "clients.create": ALL,
   "clients.write": MANAGER_UP,
   "clients.archive": ADMIN,
   "socialAccounts.manage": ADMIN,
@@ -49,6 +51,8 @@ const EXPECTED: Record<Capability, Grant> = {
   "brainstorm.read": ALL,
   "brainstorm.write": ALL,
   "clientProfile.write": MANAGER_UP,
+  // Milestone 2: lets a user attempt it; the service allows the creator while setup is open.
+  "clientProfile.setup": ALL,
   "shareLinks.manage": MANAGER_UP,
   "clientReviews.handle": ALL,
   "reports.read": ALL,
@@ -99,5 +103,8 @@ describe("RBAC capability matrix", () => {
     const editor = capabilitiesFor("EDITOR");
     expect(editor).toEqual(CAPABILITIES.filter((c) => editor.includes(c)));
     expect(editor).not.toContain("clients.write");
+    expect(editor).not.toContain("clientProfile.write");
+    // Starting a client project is everyone's; shaping an existing one is not.
+    expect(editor).toContain("clients.create");
   });
 });

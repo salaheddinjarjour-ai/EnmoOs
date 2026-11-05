@@ -22,6 +22,7 @@ const session = SessionResponse.parse({
     createdAt: "2026-09-24T10:00:00.000Z",
   },
   capabilities: ["clients.read"],
+  welcome: false,
 });
 
 const fetchMock = vi.fn<typeof fetch>();

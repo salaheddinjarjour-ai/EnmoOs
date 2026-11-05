@@ -26,7 +26,7 @@ export async function signIn(page: Page, { email, password }: Credentials): Prom
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     const outcome = await Promise.race([
-      page.waitForURL(/\/home$/, { timeout: SIGN_IN_TIMEOUT }).then(
+      page.waitForURL(/\/(home|welcome)$/, { timeout: SIGN_IN_TIMEOUT }).then(
         () => "signed-in" as const,
         () => null,
       ),
@@ -41,7 +41,19 @@ export async function signIn(page: Page, { email, password }: Credentials): Prom
     test.info().setTimeout(test.info().timeout + waitMs);
     await page.waitForTimeout(waitMs);
   }
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page).toHaveURL(/\/(home|welcome)$/);
+  // An account's first sign-in is met by the prompt to create a client project
+  // (first-time.spec.ts covers it); the specs that only need to be signed in say "not now". The
+  // app lands on Home and then moves a first-timer to the prompt, so wait for what is drawn:
+  // Home's own title, or the prompt's way out.
+  const home = page.getByRole("heading", { name: "Your work, at a glance" });
+  const notNow = page.getByRole("button", { name: "Not now" });
+  await expect(home.or(notNow)).toBeVisible();
+  if (await notNow.isVisible()) {
+    await notNow.click();
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(home).toBeVisible();
+  }
 }
 
 export function primaryNav(page: Page): Locator {

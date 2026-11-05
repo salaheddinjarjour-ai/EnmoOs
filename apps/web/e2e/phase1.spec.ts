@@ -48,6 +48,8 @@ const CLIENT = "Qahwa Co";
 const CLIENT_LINK = new RegExp(CLIENT);
 const NO_CAMPAIGNS = "No campaigns yet.";
 const VIEW_ONLY = "View only · Managers and Admins edit client settings";
+/** The client project the invited Editor starts herself. */
+const EDITOR_CLIENT = "Layla Bakery";
 const EDITOR = {
   name: "Layla Haddad",
   email: "layla.editor@enmo.test",
@@ -283,7 +285,51 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await editor.getByLabel("Confirm password").fill(EDITOR.password);
     await editor.getByRole("button", { name: "Join ENMO OS" }).click();
 
-    await expect(editor).toHaveURL(/\/home$/);
+    // Her first sign-in: the prompt, with the projects that already exist one click away.
+    await expect(editor).toHaveURL(/\/welcome$/);
+    await expect(
+      editor.getByRole("heading", { level: 1, name: "Create a client project" }),
+    ).toBeVisible();
+    await expect(
+      editor.getByRole("heading", { name: "Or open an existing project" }),
+    ).toBeVisible();
+    await expect(editor.getByRole("button", { name: CLIENT })).toBeVisible();
+
+    // An Editor can start a client project: a name, then its setup, then open it.
+    const form = editor.getByRole("form", { name: "New client project" });
+    await form.getByLabel("Client name").fill(EDITOR_CLIENT);
+    await form.getByRole("button", { name: /Create client/ }).click();
+    await expect(editor).toHaveURL(/\/clients\/[^/]+\/setup$/);
+    await expect(
+      editor.getByRole("heading", { level: 1, name: `Add what you know about ${EDITOR_CLIENT}` }),
+    ).toBeVisible();
+    // While it is in setup she shapes it: the website is hers to set.
+    const site = editor.getByRole("form", { name: "Client website" });
+    await site.getByLabel("Website").fill("https://layla.example");
+    await site.getByRole("button", { name: "Save website" }).click();
+    await expect(toast(editor, "Website saved")).toBeVisible();
+    // It cannot be briefed yet.
+    const setupUrl = editor.url();
+    await editor.goto(`/brief?client=${setupUrl.split("/").at(-2)}`);
+    await expect(
+      editor.getByRole("status").filter({ hasText: "still being set up" }),
+    ).toBeVisible();
+    await expect(editor.getByLabel("What do you want to make?")).toHaveCount(0);
+    await editor.goto(setupUrl);
+    // She is told what opening it means for her, then opens it.
+    await expect(
+      editor.getByText("a manager or an admin makes any further change to its profile"),
+    ).toBeVisible();
+    await editor.getByRole("button", { name: /Open the project without a profile/ }).click();
+    await expect(toast(editor, `${EDITOR_CLIENT} is ready`)).toBeVisible();
+    await expect(editor).toHaveURL(/\/clients\/[^/]+$/);
+    await expect(editor.getByRole("heading", { level: 1, name: EDITOR_CLIENT })).toBeVisible();
+    // Open, it is a client like any other: its settings are a manager's.
+    await expectReadOnly(await openClientTab(editor, "Brand voice"), VIEW_ONLY);
+    // …and it can be briefed.
+    await editor.goto(`/brief?client=${setupUrl.split("/").at(-2)}`);
+    await expect(editor.getByLabel("What do you want to make?")).toBeVisible();
+
     await editor.goto("/command");
     await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
     const nav = primaryNav(editor);
@@ -293,9 +339,14 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     ).toHaveCount(0);
     await editor.keyboard.press("Escape");
 
-    // Editors read clients but can't create or change them, on any settings tab.
+    // Editors read clients and can start one (a name, on its own page), but can't change them,
+    // on any settings tab.
     await nav.getByRole("link", { name: "Clients" }).click();
     await expect(editor.getByRole("link", { name: CLIENT_LINK })).toBeVisible();
+    await expect(editor.getByRole("link", { name: "New client" })).toHaveAttribute(
+      "href",
+      "/clients/new",
+    );
     await expect(editor.getByRole("button", { name: "New client" })).toHaveCount(0);
     await editor.getByRole("link", { name: CLIENT_LINK }).click();
     // The header (and its actions) render with the client, so wait for it before checking.
@@ -479,17 +530,21 @@ test("an archived client leaves the roster but stays readable; signing out ends 
 }) => {
   const { context, page } = await contextFor(browser, sessions.admin);
   try {
-    await page.goto("/clients");
-    await page.getByRole("link", { name: CLIENT_LINK }).click();
-    await page.getByRole("button", { name: "Archive client" }).click();
-    const dialog = page.getByRole("dialog", { name: `Archive ${CLIENT}?` });
-    await dialog.getByRole("button", { name: "Archive client" }).click();
-    await expect(page).toHaveURL(/\/clients$/);
-    await expect(toast(page, `${CLIENT} archived`)).toBeVisible();
+    // The roster holds two clients by now: Qahwa Co and the one the Editor started.
+    for (const name of [EDITOR_CLIENT, CLIENT]) {
+      await page.goto("/clients");
+      await page.getByRole("link", { name: new RegExp(name) }).click();
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      await page.getByRole("button", { name: "Archive client" }).click();
+      const dialog = page.getByRole("dialog", { name: `Archive ${name}?` });
+      await dialog.getByRole("button", { name: "Archive client" }).click();
+      await expect(page).toHaveURL(/\/clients$/);
+      await expect(toast(page, `${name} archived`)).toBeVisible();
+    }
 
     // No active clients is not the same as no clients.
     await expect(page.getByRole("heading", { name: "No active clients." })).toBeVisible();
-    await expect(page.getByText("1 archived client is hidden.")).toBeVisible();
+    await expect(page.getByText("2 archived clients are hidden.")).toBeVisible();
     await page.getByRole("button", { name: "Show archived" }).click();
     const card = page.getByRole("link", { name: CLIENT_LINK });
     await expect(card).toContainText("Archived");
@@ -502,7 +557,7 @@ test("an archived client leaves the roster but stays readable; signing out ends 
     }
 
     await page.goto("/command");
-    await expect(page.getByText("No active clients (1 archived).")).toBeVisible();
+    await expect(page.getByText("No active clients (2 archived).")).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Clients" }).getByRole("tab")).toHaveText([
       "All clients",
     ]);

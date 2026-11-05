@@ -4,7 +4,7 @@ import type { ClientListItem } from "@enmo/shared";
 import { useDeferredValue, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useArchivedClientCount, useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { NEW_CLIENT_PATH } from "@/lib/welcome";
 import { ClientCard } from "./ClientCard";
 import { CreateClientDialog } from "./CreateClientDialog";
 import { OAuthResultNotice } from "./OAuthResultNotice";
@@ -25,7 +26,10 @@ function matches(client: ClientListItem, query: string): boolean {
 
 export function ClientsScreen() {
   const toast = useToast();
+  // Managers and admins fill in a client's details in the dialog; everyone else starts one with
+  // a name on the guided page (anyone on the team may create a client).
   const canWrite = useCan("clients.write");
+  const canCreate = useCan("clients.create");
   const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -47,10 +51,14 @@ export function ClientsScreen() {
         title="Clients"
         description="Each client's discovery answers, brand voice, visual style, words to avoid, accounts and approvers."
         actions={
-          canWrite && !rosterEmpty ? (
+          rosterEmpty ? null : canWrite ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
               New client
             </Button>
+          ) : canCreate ? (
+            <ButtonLink href={NEW_CLIENT_PATH} variant="primary">
+              New client
+            </ButtonLink>
           ) : null
         }
       />
@@ -98,6 +106,10 @@ export function ClientsScreen() {
                 <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
                   New client
                 </Button>
+              ) : canCreate ? (
+                <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
+                  New client
+                </ButtonLink>
               ) : null}
             </div>
           }
@@ -108,13 +120,17 @@ export function ClientsScreen() {
           description={
             canWrite
               ? "Add a client with the answers from its discovery questionnaire: voice, look, words to avoid and approvers."
-              : "An admin or manager adds clients. They'll appear here as soon as they do."
+              : "Start a client project with its name. You add what you know about it next."
           }
           action={
             canWrite ? (
               <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
                 New client
               </Button>
+            ) : canCreate ? (
+              <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
+                New client
+              </ButtonLink>
             ) : null
           }
         />

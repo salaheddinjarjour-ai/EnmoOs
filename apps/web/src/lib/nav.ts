@@ -144,6 +144,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     tab: "clients",
     primary: true,
     shortcut: "c",
+    // The first sign-in prompt is the start of a client project.
+    matches: ["/welcome"],
   },
   // Who the agents are, what each one owns and the craft notes it works from (read-only).
   { href: "/team", label: "The Team", icon: "team", tab: "more", shortcut: "t" },

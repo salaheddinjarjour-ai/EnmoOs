@@ -74,7 +74,9 @@ export async function seedDemoClient(prisma: DbClient): Promise<SeedDemoResult> 
   const slug = DEMO_CLIENT.slug ?? slugify(DEMO_CLIENT.name);
   if (await prisma.client.findUnique({ where: { slug }, select: { id: true } })) return "exists";
   try {
-    await prisma.client.create({ data: { ...DEMO_CLIENT, slug, discovery: Prisma.DbNull } });
+    // guidedSetup is a request field, not a column: the demo client is a working project.
+    const { guidedSetup: _guidedSetup, ...client } = DEMO_CLIENT;
+    await prisma.client.create({ data: { ...client, slug, discovery: Prisma.DbNull } });
   } catch (error) {
     if (isUniqueViolation(error)) return "exists";
     throw error;

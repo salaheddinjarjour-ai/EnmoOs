@@ -90,9 +90,14 @@ export async function createCampaignFromMessage(
   if (input.clientId) {
     const client = await deps.prisma.client.findUnique({
       where: { id: input.clientId },
-      select: { archivedAt: true },
+      select: { archivedAt: true, inSetup: true, name: true },
     });
     if (!client || client.archivedAt) throw notFound("Client");
+    if (client.inSetup) {
+      throw conflict(`Finish setting up ${client.name} first: open its project, then brief it.`, {
+        reason: "CLIENT_IN_SETUP",
+      });
+    }
   }
 
   const { campaign, message } = await deps.prisma.$transaction(async (tx) => {

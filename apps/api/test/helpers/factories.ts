@@ -64,10 +64,15 @@ export type CreateTestClientInput = Partial<CreateClientInput> & { archivedAt?: 
 export async function createClient(input: CreateTestClientInput = {}): Promise<Client> {
   const n = nextId();
   const { archivedAt = null, ...request } = input;
-  const data = CreateClientRequest.parse({ name: `Test Client ${n}`, ...request });
+  // guidedSetup is a request field; the row carries it as inSetup.
+  const { guidedSetup, ...data } = CreateClientRequest.parse({
+    name: `Test Client ${n}`,
+    ...request,
+  });
   return testDb().client.create({
     data: {
       ...data,
+      inSetup: guidedSetup,
       slug: data.slug ?? `${slugify(data.name)}-${n}`,
       discovery: data.discovery ?? Prisma.DbNull,
       archivedAt,

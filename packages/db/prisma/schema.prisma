@@ -191,10 +191,13 @@ model User {
   role         Role
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
+  /// Milestone 2: when the person went through the first sign-in prompt; null until then.
+  welcomedAt   DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   sessions          Session[]
+  clientsCreated    Client[]           @relation("ClientCreator")
   invitesSent       Invite[]           @relation("InviteSender")
   decisions         ApprovalDecision[]
   messages          ChatMessage[]
@@ -205,19 +208,19 @@ model User {
   assetsCreated     Asset[]            @relation("AssetCreator")
 
   // Phase 2
-  uploads            Upload[]            @relation("UploadCreator")
-  brainstormItems    BrainstormItem[]    @relation("BrainstormCreator")
-  brainstormComments BrainstormComment[] @relation("BrainstormCommenter")
-  skillVersions      ClientSkill[]       @relation("SkillAuthor")
-  brandKits          BrandKitProposal[]  @relation("BrandKitRequester")
-  onboardingsAsked   OnboardingProposal[] @relation("OnboardingRequester")
+  uploads             Upload[]             @relation("UploadCreator")
+  brainstormItems     BrainstormItem[]     @relation("BrainstormCreator")
+  brainstormComments  BrainstormComment[]  @relation("BrainstormCommenter")
+  skillVersions       ClientSkill[]        @relation("SkillAuthor")
+  brandKits           BrandKitProposal[]   @relation("BrandKitRequester")
+  onboardingsAsked    OnboardingProposal[] @relation("OnboardingRequester")
   onboardingsAccepted OnboardingProposal[] @relation("OnboardingAcceptor")
-  shareLinks         ShareLink[]         @relation("ShareLinkCreator")
-  reviewsHandled     ClientReview[]      @relation("ClientReviewHandler")
-  reports            ClientReport[]      @relation("ReportCreator")
-  contracts          Contract[]          @relation("ContractCreator")
-  mediaPlansAsked    MediaPlan[]         @relation("MediaPlanRequester")
-  mediaPlansApproved MediaPlan[]         @relation("MediaPlanApprover")
+  shareLinks          ShareLink[]          @relation("ShareLinkCreator")
+  reviewsHandled      ClientReview[]       @relation("ClientReviewHandler")
+  reports             ClientReport[]       @relation("ReportCreator")
+  contracts           Contract[]           @relation("ContractCreator")
+  mediaPlansAsked     MediaPlan[]          @relation("MediaPlanRequester")
+  mediaPlansApproved  MediaPlan[]          @relation("MediaPlanApprover")
 
   // Roadmap item 6
   teamUploads TeamUpload[] @relation("TeamUploadCreator")
@@ -283,6 +286,11 @@ model Client {
   requireClientApproval Boolean    @default(false)
   /// Phase 2, unit J: ClientConnections (@enmo/shared), the client's ids at services not wired yet.
   connections           Json       @default("{}")
+  /// Milestone 2: who created the client; null for clients made before this was recorded.
+  createdById           String?
+  createdBy             User?      @relation("ClientCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Milestone 2: true while its creator is still adding material and reviewing the profile.
+  inSetup               Boolean    @default(false)
   archivedAt            DateTime?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt

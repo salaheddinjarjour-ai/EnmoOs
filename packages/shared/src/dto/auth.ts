@@ -27,6 +27,11 @@ export type LoginRequest = z.infer<typeof LoginRequest>;
 export const SessionResponse = z.object({
   user: UserDto,
   capabilities: z.array(Capability),
+  /**
+   * True until the person has been through the first sign-in prompt (create a client, open an
+   * existing project, or skip): the app sends them to it once.
+   */
+  welcome: z.boolean(),
 });
 export type SessionResponse = z.infer<typeof SessionResponse>;
 

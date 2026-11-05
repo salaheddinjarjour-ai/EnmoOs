@@ -25,7 +25,11 @@ export function ClientCard({ client }: { client: ClientListItem }) {
             /{client.slug} · {client.timezone}
           </p>
         </div>
-        {client.archivedAt ? <Badge tone="muted">Archived</Badge> : null}
+        {client.archivedAt ? (
+          <Badge tone="muted">Archived</Badge>
+        ) : client.inSetup ? (
+          <Badge tone="warning">In setup</Badge>
+        ) : null}
       </div>
 
       <PlatformBadges platforms={client.enabledPlatforms} />

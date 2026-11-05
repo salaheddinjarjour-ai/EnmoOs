@@ -6,7 +6,9 @@ import {
   OnboardingProposalDto,
   OnboardingProposalParams,
 } from "@enmo/shared";
+import { currentUser } from "../plugins/auth";
 import { requireCap } from "../plugins/rbac";
+import { assertMayShapeProfile } from "../services/client-setup";
 import {
   acceptOnboarding,
   answerOnboarding,
@@ -21,10 +23,13 @@ import { actorOf } from "./clients";
  * Client onboarding (roadmap item 2): what the Manager proposed for a client's profile from its
  * website and files, and what a person does with it.
  *   GET  /clients/:id/onboarding                        clients.read         the latest proposals
- *   POST /clients/:id/onboarding                        clientProfile.write  reads the material (again) (202)
- *   POST /clients/:id/onboarding/:proposalId/answers    clientProfile.write  answers fill the fields
- *   POST /clients/:id/onboarding/:proposalId/accept     clientProfile.write  applies what the person chose
- *   POST /clients/:id/onboarding/:proposalId/dismiss    clientProfile.write  sets a proposal aside
+ *   POST /clients/:id/onboarding                        clientProfile.setup  reads the material (again) (202)
+ *   POST /clients/:id/onboarding/:proposalId/answers    clientProfile.setup  answers fill the fields
+ *   POST /clients/:id/onboarding/:proposalId/accept     clientProfile.setup  applies what the person chose
+ *   POST /clients/:id/onboarding/:proposalId/dismiss    clientProfile.setup  sets a proposal aside
+ * Everyone holds clientProfile.setup; the writes are for clientProfile.write holders and for the
+ * person who created the client while its setup is open (services/client-setup.ts), which each
+ * handler checks first.
  */
 export const clientOnboardingRoutes: RouteModule = (app) => {
   const { prisma } = app.deps;
@@ -41,10 +46,11 @@ export const clientOnboardingRoutes: RouteModule = (app) => {
   app.post(
     "/clients/:id/onboarding",
     {
-      onRequest: requireCap("clientProfile.write"),
+      onRequest: requireCap("clientProfile.setup"),
       schema: { params: IdParams, response: { 202: OnboardingProposalDto } },
     },
     async (request, reply) => {
+      await assertMayShapeProfile(prisma, currentUser(request), request.params.id);
       const proposal = await requestOnboarding(app.deps, request.params.id, actorOf(request));
       return reply.status(202).send(proposal);
     },
@@ -53,43 +59,50 @@ export const clientOnboardingRoutes: RouteModule = (app) => {
   app.post(
     "/clients/:id/onboarding/:proposalId/answers",
     {
-      onRequest: requireCap("clientProfile.write"),
+      onRequest: requireCap("clientProfile.setup"),
       schema: {
         params: OnboardingProposalParams,
         body: AnswerOnboardingRequest,
         response: { 200: OnboardingProposalDto },
       },
     },
-    (request) =>
-      answerOnboarding(app.deps, request.params.id, request.params.proposalId, request.body),
+    async (request) => {
+      await assertMayShapeProfile(prisma, currentUser(request), request.params.id);
+      return answerOnboarding(app.deps, request.params.id, request.params.proposalId, request.body);
+    },
   );
 
   app.post(
     "/clients/:id/onboarding/:proposalId/accept",
     {
-      onRequest: requireCap("clientProfile.write"),
+      onRequest: requireCap("clientProfile.setup"),
       schema: {
         params: OnboardingProposalParams,
         body: AcceptOnboardingRequest,
         response: { 200: OnboardingProposalDto },
       },
     },
-    (request) =>
-      acceptOnboarding(
+    async (request) => {
+      await assertMayShapeProfile(prisma, currentUser(request), request.params.id);
+      return acceptOnboarding(
         app.deps,
         request.params.id,
         request.params.proposalId,
         request.body,
         actorOf(request),
-      ),
+      );
+    },
   );
 
   app.post(
     "/clients/:id/onboarding/:proposalId/dismiss",
     {
-      onRequest: requireCap("clientProfile.write"),
+      onRequest: requireCap("clientProfile.setup"),
       schema: { params: OnboardingProposalParams, response: { 200: OnboardingProposalDto } },
     },
-    (request) => dismissOnboarding(app.deps, request.params.id, request.params.proposalId),
+    async (request) => {
+      await assertMayShapeProfile(prisma, currentUser(request), request.params.id);
+      return dismissOnboarding(app.deps, request.params.id, request.params.proposalId);
+    },
   );
 };

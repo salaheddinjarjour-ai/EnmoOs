@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { HiggsfieldTour } from "@/components/onboarding/HiggsfieldTour";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Topbar } from "@/components/ui/Topbar";
 import { useApprovals } from "@/hooks/useApprovals";
 import { AuthGate, useSession } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
+import { welcomeRedirect } from "@/lib/welcome";
 import { CommandPalette } from "./CommandPalette";
 import { ContextRail } from "./ContextRail";
 import { DryRunBanner } from "./DryRunBanner";
@@ -36,7 +38,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function SignedInLayout({ children }: { children: ReactNode }) {
-  const { capabilities } = useSession();
+  const { capabilities, welcome } = useSession();
+  const pathname = usePathname();
+  const router = useRouter();
+  // The first sign-in prompt (lib/welcome): owed once, from wherever the person landed. The page
+  // they were going to is not drawn in the meantime, so it never flashes before the prompt.
+  const owesWelcome = welcomeRedirect(welcome, pathname, pathname) !== null;
+  useEffect(() => {
+    const target = welcomeRedirect(
+      welcome,
+      pathname,
+      `${pathname}${window.location.search}${window.location.hash}`,
+    );
+    if (target) router.replace(target);
+  }, [welcome, pathname, router]);
   // The same query as the Approvals queue, so realtime approval events keep the count current.
   const approvals = useApprovals();
   const waitingOnViewer = (approvals.data ?? []).filter((request) => request.canDecide);
@@ -57,7 +72,9 @@ function SignedInLayout({ children }: { children: ReactNode }) {
           <DryRunBanner />
           <ProjectBar />
           <main className="flex-1 px-4 py-6 sm:px-6 lg:py-8 xl:px-8">
-            <div className="mx-auto w-full max-w-7xl">{children}</div>
+            <div className="mx-auto w-full max-w-7xl">
+              {owesWelcome ? <SessionLoading /> : children}
+            </div>
           </main>
         </div>
         <ContextRail capabilities={capabilities} counts={counts} />

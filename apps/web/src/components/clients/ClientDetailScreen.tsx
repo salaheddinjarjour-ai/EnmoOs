@@ -17,7 +17,8 @@ import { useOnboarding } from "@/hooks/useClientOnboarding";
 import { useArchiveClient, useClient } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { ApiError, errorMessage } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useSession } from "@/lib/auth";
+import { setupPath } from "@/lib/welcome";
 import { ApprovalChainEditor } from "./ApprovalChainEditor";
 import { BannedWordsEditor } from "./BannedWordsEditor";
 import { BrandVoiceForm } from "./BrandVoiceForm";
@@ -82,6 +83,9 @@ function ClientDetail({ client }: { client: ClientDto }) {
   const [tab, setTab] = useState(initialTab);
   const toast = useToast();
   const canWrite = useCan("clients.write");
+  const canShapeProfile = useCan("clientProfile.write");
+  const session = useSession();
+  const canFinishSetup = canShapeProfile || client.createdById === session.user.id;
   const canArchive = useCan("clients.archive");
   const canManageAccounts = useCan("socialAccounts.manage");
   const archive = useArchiveClient(client.id);
@@ -133,6 +137,23 @@ function ClientDetail({ client }: { client: ClientDto }) {
           ) : null
         }
       />
+
+      {client.inSetup && !archived ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
+        >
+          <p className="text-sm text-paper">
+            {client.name} is still being set up. Nothing can be briefed for it until its project is
+            opened.
+          </p>
+          {canFinishSetup ? (
+            <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
+              Continue setup
+            </ButtonLink>
+          ) : null}
+        </div>
+      ) : null}
 
       <Tabs
         label="Client settings"

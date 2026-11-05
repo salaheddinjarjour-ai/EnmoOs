@@ -74,15 +74,16 @@ describe("access control", () => {
     expect(await testDb().client.count()).toBe(0);
   });
 
-  it("lets editors read but not write", async () => {
+  it("lets editors read and start a client project, but not change one", async () => {
     const client = await createClient();
     const editor = cookies.editor;
 
     expect((await send("GET", "/v1/clients", editor)).statusCode).toBe(200);
     expect((await send("GET", `/v1/clients/${client.id}`, editor)).statusCode).toBe(200);
+    // Milestone 2: anyone on the team may create a client (test/integration/client-setup.test.ts).
+    expect((await send("POST", "/v1/clients", editor, { name: "Mine" })).statusCode).toBe(201);
 
     const writes = await Promise.all([
-      send("POST", "/v1/clients", editor, { name: "Nope" }),
       send("PATCH", `/v1/clients/${client.id}`, editor, { brandVoice: "Loud" }),
       send("PUT", `/v1/clients/${client.id}/approval-chain`, editor, DEFAULT_APPROVAL_CHAIN),
       send("POST", `/v1/clients/${client.id}/archive`, editor),
