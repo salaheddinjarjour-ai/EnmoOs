@@ -254,7 +254,7 @@ function ProjectCard({ client, waiting }: { client: ClientListItem; waiting: num
             </>
           ) : (
             <>
-              <Badge tone="positive">Project ready</Badge>
+              <Badge tone="positive">Project open</Badge>
               <ButtonLink
                 href={`/clients/${encodeURIComponent(client.id)}`}
                 variant="secondary"

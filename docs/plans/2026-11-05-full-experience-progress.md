@@ -106,3 +106,66 @@ Not done or not verified:
   1024–1115px by the reviewer's arithmetic; not measured in a browser).
 - At widths under 360px the top bar was reasoned about, not measured.
 - Dark appearance, Arabic client names and a screen reader were not exercised in a browser.
+
+## Milestone 2: client projects
+
+Status: **done, committed locally.**
+
+What works:
+
+- **Anyone signed in can start a client project.** A new capability, `clients.create`, is held by
+  every role. Without `clients.write` only the name, website and time zone are taken from the
+  request; a client's settings, approval chain, accounts and archiving stay with managers and
+  admins. Someone without `clients.write` can start ten an hour.
+- **Guided setup.** A client created through `/welcome` or `/clients/new` starts in setup
+  (`Client.inSetup`). Its page `/clients/<id>/setup` takes a website and files, shows the profile
+  the onboarding agent proposes with a source on every field, the questions it still has, and
+  "Open the project". Until the project is open the client cannot be briefed by any door: a brief
+  that names it, a brief that names nobody (it is not on the list the Manager chooses from), or
+  clips from its footage.
+- **The creator's window.** The person who created the client may set its website and answer,
+  accept or set aside the proposed profile while setup is open, and no longer. The check runs
+  inside the same transaction as the write, with the client's row locked, so opening the project
+  ends it even for a request already on its way (`services/client-setup.ts`).
+- **First sign-in prompt.** Each account is sent to `/welcome` once: create a client project,
+  open an existing one, or not now. The place they were going is kept. If the answer cannot be
+  saved the page says so and stays.
+- **The client's project page** opens on an Overview (profile as it stands, work in the project,
+  source library with what the last reading made of each file), keeps its tab in the address, and
+  gives the right rail five tools: Overview, Sources, Brand, Access, Settings.
+- The onboarding agent (`moe/client-onboarding`, never merged to the trunk before) is merged in
+  and is what proposes the profile. Its migration is renumbered 0016.
+
+Database: `0017_client_setup` adds `Client.createdById`, `Client.inSetup` and `User.welcomedAt`.
+Additive. Existing clients stay working projects; existing accounts are marked as already
+welcomed. Rollback is in the migration's header.
+
+Evidence (2026-11-05, this machine, mock model and stand-in pictures):
+
+- `full-checks.sh all`: format, lint, typecheck; unit tests shared 553, agents 347, providers 344,
+  db 49, API 820, web 765; API integration 1,587 passed, 1 skipped.
+- Whole browser suite: 48 passed (`first-time.spec.ts` covers the prompt and a failed save;
+  `phase1.spec.ts` an Editor creating, setting up and opening her own client and then being
+  read-only on it; `phase9.setup.spec.ts` the guided setup with a website and five files).
+- Migrations applied to a scratch database and diffed against `schema.prisma`: no difference.
+- Rollback drill for 0017 on the scratch database: the three columns and the foreign key went and
+  came back.
+- Independent security review of the change; its ten findings are fixed or listed below. The
+  serious one: a brief with no client picked could be matched to a client still in setup, which
+  also left its creator's edit rights open. Fixed and tested.
+- Looked at: desktop and phone screenshots of the create page, the setup page, the client's
+  overview, Home and the clients list.
+
+Not done or not verified:
+
+- **Deploy order matters.** The web app now expects `welcome`, `createdById` and `inSetup` in the
+  API's answers. The migration and the API must go out before the web app, or nobody can sign in
+  until they do.
+- The import script (`scripts/import-client`) writes into an existing client without checking
+  whether it is in setup. It is run by hand by an admin.
+- "Project open" means the project was opened, not that its profile is complete.
+- Two older tests fail now and then under load and pass alone: `phase4.publish-safety` ("dry run
+  once publishing is switched off": the publish is right, the test reads the thread a moment early)
+  and the alerts panel test in `phase6.spec.ts`. Neither failed in the final run.
+- No real model has read a real client's files here. Dark appearance, Arabic names and a screen
+  reader were not exercised in a browser for the new screens.

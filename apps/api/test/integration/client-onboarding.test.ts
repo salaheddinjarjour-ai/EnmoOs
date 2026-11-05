@@ -814,3 +814,111 @@ describe("setting a proposal aside", () => {
     ).toBe(409);
   });
 });
+
+describe("the creator's window (client setup)", () => {
+  /** A client the Editor started through the guided path: in setup, hers to shape for now. */
+  async function guidedByEditor(): Promise<Client> {
+    const response = await call("POST", "/v1/clients", "editor", {
+      name: "Layali Tea",
+      website: SITE,
+      guidedSetup: true,
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    return clientRow(response.json<ClientDto>().id);
+  }
+
+  const writes = (clientId: string, proposal: OnboardingProposalDto) =>
+    [
+      [
+        `${onboardingUrl(clientId)}/${proposal.id}/answers`,
+        { answers: [{ id: proposal.questions[0]?.id ?? "q1", answer: "plastic straws" }] },
+      ],
+      [`${onboardingUrl(clientId)}/${proposal.id}/accept`, { brandVoice: "Mine, in my words." }],
+      [`${onboardingUrl(clientId)}/${proposal.id}/dismiss`, undefined],
+    ] as const;
+
+  it("lets the creator answer and accept while setup is open, and refuses another Editor", async () => {
+    const mine = await guidedByEditor();
+    await fiveFiles(mine);
+    const proposal = await readyProposal(mine);
+    const stranger = await sessionCookieFor(await createUser({ role: "EDITOR" }));
+
+    for (const [url, payload] of writes(mine.id, proposal)) {
+      const response = await t.app.inject({
+        method: "POST",
+        url,
+        headers: browserHeaders(stranger),
+        ...(payload === undefined ? {} : { payload }),
+      });
+      expect(response.statusCode, url).toBe(403);
+    }
+    expect((await clientRow(mine.id)).brandVoice).toBe("");
+    expect((await proposalRow(proposal.id)).status).toBe("READY");
+
+    const [answers, accept] = writes(mine.id, proposal);
+    expect((await call("POST", answers[0], "editor", answers[1])).statusCode).toBe(200);
+    const accepted = await call("POST", accept[0], "editor", accept[1]);
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    expect((await clientRow(mine.id)).brandVoice).toBe("Mine, in my words.");
+  });
+
+  it("lets the creator set a proposal aside while setup is open", async () => {
+    const mine = await guidedByEditor();
+    const proposal = await readyProposal(mine);
+    const [, , dismiss] = writes(mine.id, proposal);
+    expect((await call("POST", dismiss[0], "editor")).statusCode).toBe(200);
+    expect((await proposalRow(proposal.id)).status).toBe("DISMISSED");
+  });
+
+  it("ends with the project: once it is open the creator is refused, on a proposal already on screen too", async () => {
+    const mine = await guidedByEditor();
+    await fiveFiles(mine);
+    const proposal = await readyProposal(mine);
+    expect((await call("POST", `/v1/clients/${mine.id}/setup/complete`, "editor")).statusCode).toBe(
+      200,
+    );
+
+    for (const [url, payload] of writes(mine.id, proposal)) {
+      const response = await call("POST", url, "editor", payload);
+      expect(response.statusCode, url).toBe(403);
+      expect(response.json()).toMatchObject({
+        error: { message: expect.stringContaining("setup is finished") as string },
+      });
+    }
+    expect((await clientRow(mine.id)).brandVoice).toBe("");
+    expect((await proposalRow(proposal.id)).status).toBe("READY");
+
+    // A manager still can: the proposal is hers to deal with now.
+    const [, accept] = writes(mine.id, proposal);
+    expect((await call("POST", accept[0], "manager", accept[1])).statusCode).toBe(200);
+  });
+
+  it("keeps the last accepted proposal in the list however many readings follow", async () => {
+    await fiveFiles(client);
+    const proposal = await readyProposal();
+    const accepted = await call(
+      "POST",
+      `${onboardingUrl(client.id)}/${proposal.id}/accept`,
+      "manager",
+      { brandVoice: "Kept." },
+    );
+    expect(accepted.statusCode, accepted.body).toBe(200);
+
+    // Eleven later readings, set aside: more than the list shows.
+    const later = Date.now() + 60_000;
+    await testDb().onboardingProposal.createMany({
+      data: Array.from({ length: 11 }, (_, index) => ({
+        clientId: client.id,
+        status: "DISMISSED" as const,
+        trigger: "manual",
+        createdAt: new Date(later + index * 1_000),
+      })),
+    });
+    const listed = (await call("GET", onboardingUrl(client.id), "editor")).json<{
+      items: OnboardingProposalDto[];
+    }>().items;
+    expect(listed).toHaveLength(11);
+    expect(listed.at(-1)).toMatchObject({ id: proposal.id, status: "ACCEPTED" });
+    expect(listed.filter((item) => item.status === "ACCEPTED")).toHaveLength(1);
+  });
+});

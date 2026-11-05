@@ -42,10 +42,16 @@ export async function signIn(page: Page, { email, password }: Credentials): Prom
     await page.waitForTimeout(waitMs);
   }
   await expect(page).toHaveURL(/\/(home|welcome)$/);
-  // An account's first sign-in is met by the prompt to create a client project
-  // (first-time.spec.ts covers it); the specs that only need to be signed in say "not now". The
-  // app lands on Home and then moves a first-timer to the prompt, so wait for what is drawn:
-  // Home's own title, or the prompt's way out.
+  await passWelcomePrompt(page);
+}
+
+/**
+ * An account's first sign-in is met by the prompt to create a client project (first-time.spec.ts
+ * covers it); the specs that only need to be signed in say "not now". The app lands on Home and
+ * then moves a first-timer to the prompt, so this waits for what is drawn: Home's own title, or
+ * the prompt's way out. Leaves the page on Home either way.
+ */
+export async function passWelcomePrompt(page: Page): Promise<void> {
   const home = page.getByRole("heading", { name: "Your work, at a glance" });
   const notNow = page.getByRole("button", { name: "Not now" });
   await expect(home.or(notNow)).toBeVisible();

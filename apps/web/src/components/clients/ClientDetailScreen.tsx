@@ -2,7 +2,7 @@
 
 import type { ClientDto } from "@enmo/shared";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -19,10 +19,14 @@ import { useTeamDirectory } from "@/hooks/useTeam";
 import { ApiError, errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
 import { setupPath } from "@/lib/welcome";
+import { usePageTools } from "@/lib/page-tools";
+import { withClient } from "@/lib/client-param";
 import { ApprovalChainEditor } from "./ApprovalChainEditor";
 import { BannedWordsEditor } from "./BannedWordsEditor";
 import { BrandVoiceForm } from "./BrandVoiceForm";
 import { chainTeamIssues } from "./chain-health";
+import { clientToolOf } from "./client-overview-model";
+import { ClientOverview } from "./ClientOverview";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DiscoveryPanel } from "./Discovery";
 import { proposalToReview } from "./onboarding-model";
@@ -75,12 +79,59 @@ const sliceKey = (value: unknown) => JSON.stringify(value);
 
 function ClientDetail({ client }: { client: ClientDto }) {
   const router = useRouter();
-  // `?tab=accounts`: where Meta's sign-in comes back to (OAuthResultNotice reads the rest).
-  // Otherwise the questionnaire when there is one, as the profile was drafted from it.
-  const initialTab =
-    useSearchParams().get("tab") ?? (client.discovery ? "discovery" : "brand-voice");
-  // Controlled, so the Connections tab can send the reader to Accounts.
-  const [tab, setTab] = useState(initialTab);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // The open tab lives in the address (`?tab=`), so the rail's tools, a link and the page agree,
+  // and Meta's sign-in can come back to `?tab=accounts` (OAuthResultNotice reads the rest).
+  // Without one, the project's overview.
+  const tab = params.get("tab") ?? "overview";
+  // The address is rewritten in place (the router follows the History API), so the tab changes
+  // at once instead of when a navigation commits, and unsaved edits in other tabs stay mounted.
+  const setTab = (id: string) => {
+    const next = new URLSearchParams(params.toString());
+    next.set("tab", id);
+    window.history.replaceState(null, "", `${pathname}?${next.toString()}`);
+  };
+  // The rail's tools for a client: its tabs, grouped (lib/context-tools).
+  const base = `/clients/${encodeURIComponent(client.id)}`;
+  const tool = clientToolOf(tab);
+  usePageTools([
+    {
+      id: "overview",
+      label: "Overview",
+      icon: "command",
+      href: `${base}?tab=overview`,
+      active: tool === "overview",
+    },
+    {
+      id: "sources",
+      label: "Sources",
+      icon: "sources",
+      href: `${base}?tab=profile`,
+      active: tool === "sources",
+    },
+    {
+      id: "brand",
+      label: "Brand",
+      icon: "brand",
+      href: `${base}?tab=brand-voice`,
+      active: tool === "brand",
+    },
+    {
+      id: "access",
+      label: "Access",
+      icon: "access",
+      href: `${base}?tab=client-access`,
+      active: tool === "access",
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      icon: "settings",
+      href: `${base}?tab=approval-chain`,
+      active: tool === "settings",
+    },
+  ]);
   const toast = useToast();
   const canWrite = useCan("clients.write");
   const canShapeProfile = useCan("clientProfile.write");
@@ -126,15 +177,28 @@ function ClientDetail({ client }: { client: ClientDto }) {
               /{client.slug} · {client.timezone}
             </span>
             <PlatformBadges platforms={client.enabledPlatforms} />
-            {archived ? <Badge tone="muted">Archived</Badge> : null}
+            {archived ? (
+              <Badge tone="muted">Archived</Badge>
+            ) : client.inSetup ? (
+              <Badge tone="warning">In setup</Badge>
+            ) : (
+              <Badge tone="positive">Project open</Badge>
+            )}
           </>
         }
         actions={
-          canArchive && !archived ? (
-            <Button variant="danger" size="sm" onClick={() => setConfirmingArchive(true)}>
-              Archive client
-            </Button>
-          ) : null
+          <>
+            {archived || client.inSetup ? null : (
+              <ButtonLink href={withClient("/brief", client.id)} variant="primary" size="sm">
+                Open Brief
+              </ButtonLink>
+            )}
+            {canArchive && !archived ? (
+              <Button variant="danger" size="sm" onClick={() => setConfirmingArchive(true)}>
+                Archive client
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -161,6 +225,11 @@ function ClientDetail({ client }: { client: ClientDto }) {
         value={tab}
         onValueChange={setTab}
         items={[
+          {
+            id: "overview",
+            label: "Overview",
+            content: <ClientOverview client={client} onShowTab={setTab} />,
+          },
           {
             id: "discovery",
             label: "Discovery",

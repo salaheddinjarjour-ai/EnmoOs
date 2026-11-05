@@ -56,6 +56,16 @@ test("a first sign-in is asked for a client project once, then lands on Home wit
 
     // "Not now" is an answer: it goes where the person was going, and the prompt is not shown again.
     await page.goto("/welcome?next=%2Fcalendar%3Fmonth%3D2027-03");
+    // If the answer cannot be recorded the page says so and stays, rather than leave and be sent
+    // straight back here.
+    await page.route(
+      "**/v1/auth/welcomed",
+      (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+      { times: 1 },
+    );
+    await page.getByRole("button", { name: "Not now" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "could not be saved" })).toBeVisible();
+    await expect(page).toHaveURL(/\/welcome\?next=/);
     await page.getByRole("button", { name: "Not now" }).click();
     await expect(page).toHaveURL(/\/calendar\?month=2027-03$/);
     await page.goto("/home");

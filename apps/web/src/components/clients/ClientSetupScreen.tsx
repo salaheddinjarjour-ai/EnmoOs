@@ -162,8 +162,9 @@ function Setup({ client }: { client: ClientDto }) {
               Open the project
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-steel">
-              Opening the project lets the team brief {client.name}. Only what you accepted is in
-              its profile; the files stay with the project as evidence.
+              Opening the project lets the team brief {client.name}. Nothing from the files or the
+              website is added to its profile unless it was accepted; the files stay with the
+              project as evidence.
             </p>
           </div>
           <dl className="grid gap-4 border-y border-line py-4 sm:grid-cols-3">
@@ -191,7 +192,7 @@ function Setup({ client }: { client: ClientDto }) {
                 loading={complete.isPending}
                 onClick={open}
               >
-                {state === "accepted" ? "Open the project" : "Open the project without a profile"}{" "}
+                {state === "accepted" ? "Open the project" : "Open without a profile"}{" "}
                 <span aria-hidden>→</span>
               </Button>
               {state === "proposed" ? (

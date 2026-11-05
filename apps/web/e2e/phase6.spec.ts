@@ -458,6 +458,12 @@ test("the alerts panel points at the fix, and only MANAGER+ may run the Analyst"
           headers: { origin: WEB_URL },
         });
         expect(accepted.ok(), await accepted.text()).toBe(true);
+        // A new account is met by the first sign-in prompt (first-time.spec.ts); this test is
+        // about the Overview, so the prompt is answered the way "not now" answers it.
+        const welcomed = await invited.request.post(`${API_URL}/v1/auth/welcomed`, {
+          headers: { origin: WEB_URL },
+        });
+        expect(welcomed.ok(), await welcomed.text()).toBe(true);
         const other = await invited.newPage();
         const theirPanel = await openClientTab(other);
         await expect(hookLearning(theirPanel)).toBeVisible();

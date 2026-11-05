@@ -6,6 +6,7 @@ import {
 } from "@enmo/shared";
 import type { InjectOptions } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { briefableClients, CLIENT_CREATE_HOURLY } from "../../src/services/client-setup";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { sessionCookieFor, type CookieHeader } from "../helpers/auth";
 import { testDb } from "../helpers/db";
@@ -283,6 +284,81 @@ describe("a client in setup", () => {
       website: "http://qahwa.example",
     });
     expect(response.statusCode).toBe(400);
+  });
+});
+
+describe("a client in setup, by every other door", () => {
+  it("is never offered to the Manager for a brief that names no client", async () => {
+    const open = await createClient({ name: "Open Co" });
+    await createClient({ name: "Archived Co", archivedAt: new Date() });
+    const guided = await createGuided(cookies.editor, "Setup Co");
+
+    expect((await briefableClients(testDb())).map((client) => client.name)).toEqual(["Open Co"]);
+
+    // A brief with no client picked is taken; the client in setup is simply not on the list the
+    // Manager chooses from (orchestrator/intake.ts), and the validator holds it to that list.
+    const brief = await send("POST", "/v1/campaigns", cookies.editor, {
+      message: "Three posts for Setup Co",
+    });
+    expect(brief.statusCode, brief.body).toBe(201);
+
+    await send("POST", `/v1/clients/${guided.id}/setup/complete`, cookies.editor);
+    expect((await briefableClients(testDb())).map((client) => client.name)).toEqual([
+      "Open Co",
+      "Setup Co",
+    ]);
+    expect(open.inSetup).toBe(false);
+  });
+
+  it("does not have clips looked for or rendered from its footage", async () => {
+    const guided = await createGuided(cookies.editor);
+    const upload = await testDb().upload.create({
+      data: {
+        clientId: guided.id,
+        kind: "FOOTAGE",
+        status: "READY",
+        fileName: "launch.mp4",
+        mimeType: "video/mp4",
+      },
+    });
+    for (const path of ["/v1/clips/find", "/v1/clips/render"]) {
+      const response = await send("POST", path, cookies.editor, {
+        uploadId: upload.id,
+        clientId: guided.id,
+      });
+      expect(response.statusCode, `${path}: ${response.body}`).toBe(409);
+      expect(response.json()).toMatchObject({
+        error: { message: expect.stringContaining("Finish setting up") as string },
+      });
+    }
+  });
+});
+
+describe("how many clients someone may start", () => {
+  it("is capped per hour for those without clients.write, and not for managers", async () => {
+    for (let index = 0; index < CLIENT_CREATE_HOURLY; index += 1) {
+      const response = await send("POST", "/v1/clients", cookies.editor, { name: `Co ${index}` });
+      expect(response.statusCode, response.body).toBe(201);
+    }
+    const over = await send("POST", "/v1/clients", cookies.editor, { name: "One too many" });
+    expect(over.statusCode).toBe(429);
+    expect(over.json()).toMatchObject({ error: { code: "RATE_LIMITED" } });
+    // Someone else's count is their own.
+    expect(
+      (await send("POST", "/v1/clients", cookies.otherEditor, { name: "Another person" }))
+        .statusCode,
+    ).toBe(201);
+
+    // An hour on, the Editor may start another.
+    t.clock.advance(61 * 60_000);
+    expect((await send("POST", "/v1/clients", cookies.editor, { name: "Later" })).statusCode).toBe(
+      201,
+    );
+
+    for (let index = 0; index < CLIENT_CREATE_HOURLY + 1; index += 1) {
+      const response = await send("POST", "/v1/clients", cookies.manager, { name: `M ${index}` });
+      expect(response.statusCode, response.body).toBe(201);
+    }
   });
 });
 

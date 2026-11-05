@@ -88,9 +88,7 @@ test("a client project goes from a name, through its materials and proposed prof
   await expect(open.getByText("Proposed, waiting for you")).toBeVisible();
   await expect(open.getByText("4 files read, website read")).toBeVisible();
   // Nothing is kept yet, and the page says what opening now would mean.
-  await expect(
-    open.getByRole("button", { name: /Open the project without a profile/ }),
-  ).toBeVisible();
+  await expect(open.getByRole("button", { name: /Open without a profile/ })).toBeVisible();
   await expect(open.getByText("A proposed profile is waiting above.")).toBeVisible();
 
   // Answer what the material did not say, change one field, accept.
@@ -118,7 +116,7 @@ test("a client project goes from a name, through its materials and proposed prof
 
   await page.goto("/home");
   await expect(
-    page.getByRole("article").filter({ hasText: CLIENT }).getByText("Project ready"),
+    page.getByRole("article").filter({ hasText: CLIENT }).getByText("Project open"),
   ).toBeVisible();
   await page.goto(`/brief?client=${clientId}`);
   await expect(page.getByLabel("What do you want to make?")).toBeVisible();

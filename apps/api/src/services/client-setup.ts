@@ -1,6 +1,6 @@
 import type { DbClient, DbTransaction } from "@enmo/db";
 import { AUDIT_ACTIONS, can, type ClientDto, type Role, type SessionResponse } from "@enmo/shared";
-import { conflict, forbidden, notFound } from "../lib/errors";
+import { AppError, conflict, forbidden, notFound } from "../lib/errors";
 import { auditChange, clientEntity, toClientDto, type Actor } from "./clients";
 import { toSessionResponse, USER_DTO_SELECT } from "./users";
 
@@ -22,6 +22,63 @@ type Db = DbClient | DbTransaction;
 export interface SetupUser {
   id: string;
   role: Role;
+}
+
+/**
+ * Holds the client's row until the transaction ends, so "may this person shape it" and "open the
+ * project" cannot interleave: whichever comes second sees what the first one did.
+ */
+export async function lockClient(tx: DbTransaction, clientId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${clientId} FOR NO KEY UPDATE`;
+}
+
+/**
+ * Refuses creative work for a client that is still in setup (409), by whatever door it comes:
+ * a brief, clips from its footage. Unknown and archived clients are the caller's to refuse.
+ */
+export async function assertClientOpen(db: Db, clientId: string): Promise<void> {
+  const client = await db.client.findUnique({
+    where: { id: clientId },
+    select: { inSetup: true, name: true },
+  });
+  if (client?.inSetup) {
+    throw conflict(`Finish setting up ${client.name} first: open its project, then brief it.`, {
+      reason: "CLIENT_IN_SETUP",
+    });
+  }
+}
+
+/**
+ * The clients a brief may be for: active, and out of setup. The Manager chooses among these when
+ * a brief names no client, so a client in setup can never be picked for it.
+ */
+export function briefableClients(db: Db) {
+  return db.client.findMany({
+    where: { archivedAt: null, inSetup: false },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, enabledPlatforms: true },
+  });
+}
+
+/** How many clients someone without clients.write may start in an hour. */
+export const CLIENT_CREATE_HOURLY = 10;
+const HOUR_MS = 3_600_000;
+
+/**
+ * Starting a client reads its website and queues a profile run, which costs. A manager's judgement
+ * is the limit for managers; everyone else gets a generous hourly one.
+ */
+export async function assertMayCreateAnother(db: Db, user: SetupUser, now: Date): Promise<void> {
+  if (can(user.role, "clients.write")) return;
+  const recent = await db.client.count({
+    where: { createdById: user.id, createdAt: { gte: new Date(now.getTime() - HOUR_MS) } },
+  });
+  if (recent >= CLIENT_CREATE_HOURLY) {
+    throw new AppError(
+      "RATE_LIMITED",
+      `You've started ${CLIENT_CREATE_HOURLY} client projects this hour. Please try again in a while, or ask a manager.`,
+    );
+  }
 }
 
 /**
@@ -61,6 +118,9 @@ export async function completeClientSetup(
   actor: Actor,
 ): Promise<ClientDto> {
   return db.$transaction(async (tx) => {
+    // Locked first: an accept that is in flight finishes before the project opens, or starts after
+    // and is judged against the open project.
+    await lockClient(tx, clientId);
     const before = await tx.client.findUnique({
       where: { id: clientId },
       select: { inSetup: true, archivedAt: true },
@@ -91,6 +151,7 @@ export async function setClientWebsite(
   actor: Actor,
 ): Promise<ClientDto> {
   return db.$transaction(async (tx) => {
+    await lockClient(tx, clientId);
     await assertMayShapeProfile(tx, user, clientId);
     const row = await tx.client.update({ where: { id: clientId }, data: { website } });
     await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(clientId), {

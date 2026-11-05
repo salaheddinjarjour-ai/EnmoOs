@@ -97,12 +97,15 @@ export function contextRail({
   const tab = MAIN_TABS.find((candidate) => candidate.id === screen.tab);
   if (!tab) return null;
 
+  // When the open page marks one of its own tools as current (a client's Brand), that is where
+  // the person is; the screen above it (Projects) is then the way back, not a second "current".
+  const pageHasCurrent = pageTools.some((tool) => tool.active);
   const screens: ContextTool[] = tabItems(tab.id, capabilities).map((item) => ({
     id: item.href,
     label: RAIL_LABELS[item.href] ?? item.label,
     icon: RAIL_ICONS[item.href] ?? item.icon,
     href: navHref(item, clientId),
-    active: isNavItemActive(item, pathname),
+    active: isNavItemActive(item, pathname) && !pageHasCurrent,
     count: counts?.[item.href] ?? 0,
   }));
   const fromPage: ContextTool[] = pageTools.map((tool) => ({

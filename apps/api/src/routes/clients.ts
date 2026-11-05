@@ -17,7 +17,11 @@ import { requireCap } from "../plugins/rbac";
 import { requestBrandKit } from "../services/brand-kit";
 import { queueOnboardingRun } from "../services/onboarding";
 import { releaseHeldPosts } from "../services/client-reviews";
-import { completeClientSetup, setClientWebsite } from "../services/client-setup";
+import {
+  assertMayCreateAnother,
+  completeClientSetup,
+  setClientWebsite,
+} from "../services/client-setup";
 import {
   archiveClient,
   createClient,
@@ -79,6 +83,7 @@ export const clientsRoutes: RouteModule = (app) => {
             timezone: request.body.timezone,
             guidedSetup: request.body.guidedSetup,
           });
+      await assertMayCreateAnother(prisma, currentUser(request), clock.now());
       const client = await createClient(prisma, input, actorOf(request));
       // The onboarding agent reads the website and whatever files land on the shelf next
       // (roadmap item 2); the client stands even if the run can't be queued.

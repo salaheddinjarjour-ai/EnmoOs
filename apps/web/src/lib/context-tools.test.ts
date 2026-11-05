@@ -79,6 +79,22 @@ describe("contextRail", () => {
       "Agents",
     ]);
     expect(rail?.tools.at(-1)).toMatchObject({ id: "page:agents", active: true, count: 0 });
+    // The page's own tool is where the person is: the screen above it is not also "current".
+    expect(rail?.tools.filter((tool) => tool.active).map((tool) => tool.label)).toEqual(["Agents"]);
+  });
+
+  it("keeps the screen current while none of the page's tools is", () => {
+    const rail = contextRail({
+      pathname: "/clients/cl1",
+      clientId: "cl1",
+      capabilities: [],
+      pageTools: [
+        { id: "brand", label: "Brand", icon: "brand", href: "/clients/cl1?tab=brand-voice" },
+      ],
+    });
+    expect(rail?.tools.filter((tool) => tool.active).map((tool) => tool.label)).toEqual([
+      "Projects",
+    ]);
   });
 
   it("has no rail outside the navigation", () => {

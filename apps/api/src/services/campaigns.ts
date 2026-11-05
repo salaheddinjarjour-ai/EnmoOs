@@ -27,6 +27,7 @@ import { reportProgress } from "../orchestrator/progress";
 import { cancelScheduledWhere } from "../orchestrator/publishing";
 import { UNFINISHED_STATUSES } from "../orchestrator/tasks";
 import type { ServiceUser } from "./actor";
+import { assertClientOpen } from "./client-setup";
 
 /*
  * Campaigns and their chat thread (DESIGN §B "Campaigns and chat", §D, §E). Every stored message
@@ -90,14 +91,10 @@ export async function createCampaignFromMessage(
   if (input.clientId) {
     const client = await deps.prisma.client.findUnique({
       where: { id: input.clientId },
-      select: { archivedAt: true, inSetup: true, name: true },
+      select: { archivedAt: true },
     });
     if (!client || client.archivedAt) throw notFound("Client");
-    if (client.inSetup) {
-      throw conflict(`Finish setting up ${client.name} first: open its project, then brief it.`, {
-        reason: "CLIENT_IN_SETUP",
-      });
-    }
+    await assertClientOpen(deps.prisma, input.clientId);
   }
 
   const { campaign, message } = await deps.prisma.$transaction(async (tx) => {

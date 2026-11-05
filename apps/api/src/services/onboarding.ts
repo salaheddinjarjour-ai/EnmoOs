@@ -24,6 +24,7 @@ import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
+import { assertMayShapeProfile, lockClient, type SetupUser } from "./client-setup";
 import { createSkillVersion, currentSkillContent } from "./client-skill";
 import {
   auditChange,
@@ -147,7 +148,36 @@ export async function listOnboarding(
     take: ONBOARDING_LIST_MAX,
     include: AUTHORS,
   });
+  // The last accepted proposal says where the profile came from. It is listed however many
+  // readings came after it, so "accepted" never turns into "nothing accepted" by scrolling off.
+  if (!rows.some((row) => row.status === "ACCEPTED")) {
+    const accepted = await db.onboardingProposal.findFirst({
+      where: { clientId, status: "ACCEPTED" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      include: AUTHORS,
+    });
+    if (accepted) rows.push(accepted);
+  }
   return rows.map(toOnboardingDto);
+}
+
+/**
+ * The first thing every write to a proposal does, inside its transaction. With `user` (a request)
+ * the client's row is locked and the person must be allowed to shape this client's profile now,
+ * so a project opened a moment ago ends its creator's say even for a request already on its way.
+ * Without one (a job, a script) the client only has to exist and not be archived.
+ */
+async function requireShapeableClient(
+  tx: DbTransaction,
+  clientId: string,
+  user: SetupUser | undefined,
+): Promise<void> {
+  if (!user) {
+    await requireEditableClient(tx, clientId);
+    return;
+  }
+  await lockClient(tx, clientId);
+  await assertMayShapeProfile(tx, user, clientId);
 }
 
 /**
@@ -251,9 +281,10 @@ export async function answerOnboarding(
   clientId: string,
   proposalId: string,
   body: AnswerOnboardingRequest,
+  user?: SetupUser,
 ): Promise<OnboardingProposalDto> {
   const row = await deps.prisma.$transaction(async (tx) => {
-    await requireEditableClient(tx, clientId);
+    await requireShapeableClient(tx, clientId, user);
     const proposal = await loadProposal(tx, clientId, proposalId);
     if (proposal.status !== "READY") throw conflict(NOT_READY[proposal.status] ?? "Not ready");
     const { fields, questions } = parsedProposal(proposal);
@@ -393,6 +424,7 @@ export async function acceptOnboarding(
   proposalId: string,
   body: AcceptOnboardingRequest,
   actor: Actor,
+  user?: SetupUser,
 ): Promise<OnboardingProposalDto> {
   const now = deps.clock.now();
   // Before the transaction: reading an upload does not belong inside it.
@@ -404,7 +436,7 @@ export async function acceptOnboarding(
   let accepted: ProposalRow;
   try {
     accepted = await deps.prisma.$transaction(async (tx) => {
-      await requireEditableClient(tx, clientId);
+      await requireShapeableClient(tx, clientId, user);
       const proposal = await loadProposal(tx, clientId, proposalId);
       if (proposal.status !== "READY") throw conflict(NOT_READY[proposal.status] ?? "Not ready");
       const { fields, questions } = parsedProposal(proposal);
@@ -597,9 +629,10 @@ export async function dismissOnboarding(
   deps: Deps,
   clientId: string,
   proposalId: string,
+  user?: SetupUser,
 ): Promise<OnboardingProposalDto> {
   const row = await deps.prisma.$transaction(async (tx) => {
-    await requireEditableClient(tx, clientId);
+    await requireShapeableClient(tx, clientId, user);
     const proposal = await loadProposal(tx, clientId, proposalId);
     if (proposal.status === "DISMISSED") return proposal;
     if (proposal.status !== "READY" && proposal.status !== "FAILED") {

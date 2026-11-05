@@ -40,15 +40,27 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [welcomeError, setWelcomeError] = useState<string | null>(null);
 
   const active = (roster.data ?? []).filter((client) => client.archivedAt === null);
   const first = roster.data !== undefined && active.length === 0;
   const clash = nameClash(name, roster.data ?? []);
   const busy = create.isPending || markWelcomed.isPending;
 
-  /** The prompt is owed once; whichever way the person goes on settles it. */
-  async function settleWelcome(): Promise<void> {
-    if (session.welcome) await markWelcomed.mutateAsync().catch(() => undefined);
+  /**
+   * The prompt is owed once; whichever way the person goes on settles it. False when that could
+   * not be recorded: leaving then would only bring the prompt back, so the page says so instead.
+   */
+  async function settleWelcome(): Promise<boolean> {
+    if (!session.welcome) return true;
+    setWelcomeError(null);
+    try {
+      await markWelcomed.mutateAsync();
+      return true;
+    } catch (error) {
+      setWelcomeError(errorMessage(error));
+      return false;
+    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -66,6 +78,8 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
     setErrors({});
     create.mutate(input, {
       onSuccess: (client) => {
+        // The client's setup is part of the prompt's own path, so it opens either way; if the
+        // prompt could not be recorded as handled it is simply asked again afterwards.
         void settleWelcome().then(() => router.push(setupPath(client.id)));
       },
       onError: (error) => setErrors(fieldErrors(error)),
@@ -73,7 +87,9 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
   }
 
   function leave(path: string) {
-    void settleWelcome().then(() => router.push(path));
+    void settleWelcome().then((settled) => {
+      if (settled) router.push(path);
+    });
   }
 
   return (
@@ -132,7 +148,9 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
             <FormAlert>{errorMessage(create.error)}</FormAlert>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-steel">You can change these details later.</p>
+            <p className="text-xs text-steel">
+              The website can be added or changed on the next step.
+            </p>
             <Button type="submit" variant="primary" size="lg" loading={busy}>
               Create client &amp; continue <span aria-hidden>→</span>
             </Button>
@@ -204,6 +222,12 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
                 </li>
               ) : null}
             </ul>
+          ) : null}
+          {welcomeError ? (
+            <FormAlert>
+              That could not be saved, so this page would only come back. Try again in a moment. (
+              {welcomeError})
+            </FormAlert>
           ) : null}
           <div>
             <Button

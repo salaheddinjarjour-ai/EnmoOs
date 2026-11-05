@@ -1,6 +1,14 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
-import { addChips, openAccountMenu, openClientTab, primaryNav, signIn, toast } from "./helpers";
+import {
+  addChips,
+  openAccountMenu,
+  openClientTab,
+  passWelcomePrompt,
+  primaryNav,
+  signIn,
+  toast,
+} from "./helpers";
 
 /*
  * Phase 1 exit (DESIGN "Phase 1 — Foundation"): log in, create a client, see the dashboard.
@@ -70,6 +78,8 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
 
   await page.getByLabel("Password", { exact: true }).fill(E2E_ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  // Run on its own, this is the admin's first sign-in and the prompt comes first.
+  await passWelcomePrompt(page);
   await expect(page).toHaveURL(/\/home$/);
 
   // The Command Center shell: with no client yet, its one green action is adding one.
@@ -149,6 +159,8 @@ test("Qahwa Co's settings hold its voice, style, banned words, accounts and chai
   await page.getByRole("link", { name: CLIENT_LINK }).click();
   await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Client settings" }).getByRole("tab")).toHaveText([
+    // The page opens on the project's overview.
+    "Overview",
     "Discovery",
     "Brand voice",
     "Visual style",
@@ -163,8 +175,14 @@ test("Qahwa Co's settings hold its voice, style, banned words, accounts and chai
     "Connections",
   ]);
 
+  // The overview says what the project holds and where it came from.
+  const overview = page.getByRole("tabpanel", { name: "Overview" });
+  await expect(overview.getByRole("heading", { name: "Project profile" })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "Source library" })).toBeVisible();
+  await expect(overview.getByText("No proposed profile has been accepted yet")).toBeVisible();
+
   // Brand voice
-  const voice = page.getByRole("tabpanel", { name: "Brand voice" });
+  const voice = await openClientTab(page, "Brand voice");
   const voiceField = voice.getByLabel("Brand voice");
   await expect(voiceField).toHaveValue("Warm, confident and rooted in Gulf coffee culture.");
   await voiceField.fill("Warm, confident, rooted in Gulf coffee culture. Never salesy.");
@@ -320,7 +338,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await expect(
       editor.getByText("a manager or an admin makes any further change to its profile"),
     ).toBeVisible();
-    await editor.getByRole("button", { name: /Open the project without a profile/ }).click();
+    await editor.getByRole("button", { name: /Open without a profile/ }).click();
     await expect(toast(editor, `${EDITOR_CLIENT} is ready`)).toBeVisible();
     await expect(editor).toHaveURL(/\/clients\/[^/]+$/);
     await expect(editor.getByRole("heading", { level: 1, name: EDITOR_CLIENT })).toBeVisible();
@@ -619,7 +637,12 @@ test("a client is drafted from its discovery questionnaire, and keeps every answ
     .getByRole("main")
     .getByRole("link", { name: /Sahara Labs/ })
     .click();
-  // A client with a questionnaire opens on it.
+  // The page opens on the project overview; the questionnaire is one tab over.
+  await expect(page.getByRole("heading", { level: 1, name: "Sahara Labs" })).toBeVisible();
+  await page
+    .getByRole("tablist", { name: "Client settings" })
+    .getByRole("tab", { name: /Discovery/ })
+    .click();
   const discovery = page.getByRole("tabpanel", { name: /Discovery/ });
   await expect(discovery).toContainText("7 answers from Sahara Labs discovery.csv");
   await expect(discovery.getByRole("heading", { name: "Creative Direction" })).toBeVisible();
