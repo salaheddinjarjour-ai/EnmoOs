@@ -6,7 +6,7 @@ import { cx } from "@/components/ui/cx";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 
 /*
- * The client column shared by the client-first screens (My work, Brainstorm, Results): "All
+ * The client column shared by the client-first screens (EnmoLab, Brainstorm, Results): "All
  * clients", then each client with its post count. `picked` is the client id in the screen's
  * address, or null for all. A screen that isn't about posts (Brainstorm) leaves the count out,
  * so it isn't read as a count of what that screen holds.

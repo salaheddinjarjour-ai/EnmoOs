@@ -314,7 +314,7 @@ function Panel({
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="truncate text-xs text-steel font-medium">{eyebrow || "My work"}</p>
+          <p className="truncate text-xs text-steel font-medium">{eyebrow || "EnmoLab"}</p>
           <h2
             id={titleId}
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"

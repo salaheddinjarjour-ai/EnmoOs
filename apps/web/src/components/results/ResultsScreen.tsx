@@ -11,14 +11,13 @@ import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { formatDateTime } from "@/components/ui/time";
 import { useClients } from "@/hooks/useClients";
 import { useResults } from "@/hooks/useResults";
 import { errorMessage } from "@/lib/api";
 import { clientIdFromParams, withoutClient } from "@/lib/client-param";
-import { useStaleClient } from "@/lib/current-client";
+import { useShownClient, useStaleClient } from "@/lib/current-client";
 import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
@@ -65,6 +64,9 @@ export function ResultsScreen() {
       router.replace(`${pathname}${withoutClient(params.toString())}`, { scroll: false });
     }
   }, [staleClient, params, pathname, router]);
+  // Results always shows one client: with none named, the first. The client bar is told, so it
+  // names the client whose numbers these are, without that client following to other screens.
+  useShownClient(requested === null ? clientId : null);
   const from = params.get("from");
   const to = params.get("to");
   const range = from && to && DAY_PATTERN.test(from) && DAY_PATTERN.test(to) ? { from, to } : null;
@@ -72,12 +74,14 @@ export function ResultsScreen() {
   const results = useResults(client ? { clientId: client.id, ...(range ?? {}) } : null);
 
   function show(next: { client: string; range: { from: string; to: string } | null }) {
-    const search = new URLSearchParams({ client: next.client });
+    // A client nobody chose stays out of the address when only the dates change.
+    const search = new URLSearchParams(requested === null ? {} : { client: next.client });
     if (next.range) {
       search.set("from", next.range.from);
       search.set("to", next.range.to);
     }
-    router.replace(`${pathname}?${search.toString()}`, { scroll: false });
+    const query = search.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
   if (clients.isPending) return <ResultsSkeleton />;
@@ -106,13 +110,6 @@ export function ResultsScreen() {
       />
 
       <div className="mb-6 flex flex-wrap items-end gap-4">
-        <Select
-          label="Client"
-          className="w-56"
-          value={client?.id ?? ""}
-          onChange={(event) => show({ client: event.target.value, range })}
-          options={roster.map((entry) => ({ value: entry.id, label: entry.name }))}
-        />
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick ranges">
           {RANGE_PRESETS.map((option) => (
             <Button

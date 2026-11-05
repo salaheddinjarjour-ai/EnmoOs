@@ -229,7 +229,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   expect(client?.timezone).toBe(TIMEZONE);
   shared.clientId = client!.id;
 
-  await primaryNav(page).getByRole("link", { name: "Home" }).click();
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   // The client list's own search field ("Search clients") answers to "Client" until it's gone.
   await expect(page).toHaveURL(/\/brief$/);
   const composer = page.getByLabel("What do you want to make?");
@@ -308,7 +308,7 @@ test("the Approvals Queue approves one post from its thumbnail, then the rest in
   try {
     const posts = await campaignPosts(page);
     await page.goto("/approvals");
-    await expect(page.getByRole("heading", { name: "To approve", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
     await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
     await expect(page).toHaveURL(new RegExp(`[?&]client=${shared.clientId}`));
 

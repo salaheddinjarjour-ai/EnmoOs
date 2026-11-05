@@ -31,7 +31,7 @@ import { useDismissedAlerts } from "./useDismissedAlerts";
  * Below them, the takes still rendering, for information only.
  */
 
-/** Rendering takes listed before "and N more in My work". */
+/** Rendering takes listed before "and N more in EnmoLab". */
 const RENDERING_SHOWN = 4;
 
 type RowTone = AlertTone | "steel";
@@ -140,7 +140,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
           id={panelId}
           role="dialog"
           aria-label="What needs you"
-          className="animate-fade-in fixed inset-x-4 top-[4.25rem] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
+          className="animate-fade-in fixed inset-x-4 top-[calc(var(--shell-top)+0.25rem)] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
         >
           <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
             <span className="text-sm font-medium text-paper">Notifications</span>
@@ -223,7 +223,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                     onClick={() => setOpen(false)}
                     className="block px-4 py-2 text-xs text-steel hover:text-paper"
                   >
-                    More rendering in My work
+                    More rendering in EnmoLab
                   </Link>
                 ) : null}
               </div>

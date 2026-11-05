@@ -68,7 +68,7 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
 
   await page.getByLabel("Password", { exact: true }).fill(E2E_ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
+  await expect(page).toHaveURL(/\/home$/);
 
   // The Command Center shell: with no client yet, its one green action is adding one.
   await page.goto("/command");
@@ -283,7 +283,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await editor.getByLabel("Confirm password").fill(EDITOR.password);
     await editor.getByRole("button", { name: "Join ENMO OS" }).click();
 
-    await expect(editor).toHaveURL(/\/brief$/);
+    await expect(editor).toHaveURL(/\/home$/);
     await editor.goto("/command");
     await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
     const nav = primaryNav(editor);
@@ -455,8 +455,8 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
   await page.getByLabel("Email").fill(EDITOR.email);
   await page.getByLabel("Password", { exact: true }).fill(EDITOR.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
-  await expect(page.getByRole("heading", { name: "Nothing here yet." })).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole("heading", { name: "Your work, at a glance" })).toBeVisible();
 
   // Already signed in, /login forwards straight to `next`: hostile values land on the dashboard.
   for (const next of [
@@ -465,7 +465,7 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
     "https%3A%2F%2Fevil.example",
   ]) {
     await page.goto(`/login?next=${next}`);
-    await expect(page).toHaveURL(/\/brief$/);
+    await expect(page).toHaveURL(/\/home$/);
   }
   // …while a same-origin deep link is still honoured.
   await page.goto("/login?next=%2Fclients");
@@ -511,8 +511,11 @@ test("an archived client leaves the roster but stays readable; signing out ends 
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/brief");
+    await page.goto("/home");
     await expect(page).toHaveURL(/\/login$/);
+    // A deep link keeps its way back through the sign-in.
+    await page.goto("/brief");
+    await expect(page).toHaveURL(/\/login\?next=%2Fbrief$/);
   } finally {
     await context.close();
   }

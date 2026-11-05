@@ -73,7 +73,7 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // The Brief: nothing yet, so the empty state holds the composer.
-  await primaryNav(page).getByRole("link", { name: "Home" }).click();
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief$/);
   await expect(page.getByRole("heading", { name: "Nothing here yet." })).toBeVisible();
   await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
@@ -346,7 +346,7 @@ test("the Command Center boards the approved posts, with the budget and live sta
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
-    await primaryNav(page).getByRole("link", { name: "Home" }).click();
+    await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
     const group = page.getByRole("region", { name: new RegExp(CLIENT) });
     await expect(group.getByRole("link")).toHaveCount(1);
     await expect(group.getByRole("link")).toContainText(/In production|Active/);

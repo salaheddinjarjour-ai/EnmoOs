@@ -56,7 +56,7 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // Brief, answer the one question, approve the plan.
-  await primaryNav(page).getByRole("link", { name: "Home" }).click();
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief/);
   await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
   const composer = page.getByLabel("What do you want to make?");

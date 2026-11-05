@@ -136,7 +136,7 @@ export function ApprovalsScreen() {
     <>
       <PageHeader
         hidden
-        title="To approve"
+        title="Approvals"
         description={tabDescription(
           tab,
           approvalsScope(
@@ -162,7 +162,6 @@ export function ApprovalsScreen() {
                   <ApprovalFilters
                     filters={filters}
                     onChange={setFilters}
-                    clients={clients.data ?? []}
                     campaigns={campaigns.data ?? []}
                   />
                   {mine.length > 0 ? (

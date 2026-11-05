@@ -4,7 +4,7 @@ import { downloadName, downloadPath, planZip, uniquePaths, zipFileName } from ".
 import { crc32, zipParts, type ZipEntry } from "./zip";
 
 /*
- * My work downloads (UI revision R17), in the browser from the URLs the API already hands out:
+ * EnmoLab downloads (UI revision R17), in the browser from the URLs the API already hands out:
  * one take saved under a readable name, or a client's finished takes and platform frames in one
  * zip. Files are public by key (routes/files.ts) and fetched without credentials. A file host that
  * doesn't allow the web origin (an R2 bucket without a CORS rule) can't be read from script: a

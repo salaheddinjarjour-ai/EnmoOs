@@ -107,7 +107,7 @@ export function CommandCenter() {
         />
       </div>
 
-      <div ref={tabsRef} className="scroll-mt-20">
+      <div ref={tabsRef} className="scroll-mt-[calc(var(--shell-top)+1rem)]">
         {clients.isPending ? (
           <LoadingRegion label="Loading clients">
             <div className="flex gap-3 border-b border-line pb-3">

@@ -3,74 +3,111 @@
 import type { Capability } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui/cx";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { useCurrentClientId } from "@/lib/current-client";
-import { formatNavCount, isNavItemActive, navHref, visibleNavItems, type NavItem } from "@/lib/nav";
+import {
+  activeTab,
+  formatNavCount,
+  isNavItemActive,
+  MAIN_TABS,
+  navHref,
+  tabCount,
+  tabItems,
+  tabPrimary,
+  type MainTab,
+  type NavItem,
+} from "@/lib/nav";
 
 /*
- * Primary navigation: five places with their names always written out from 1024px up, and the rest
- * under More. Below that the drawer (ui/Sidebar) takes over, so a name is never hidden behind an
- * icon. Admin lives in the account menu, not here. "G then a letter"
- * shortcuts (useNavShortcuts, mounted by the top bar) still open every screen.
+ * Primary navigation: the seven main destinations, written out, in one horizontal row at every
+ * width: Home, Brief, EnmoLab, Calendar, Results, Clients, More. On a phone the row sits under the
+ * mark and scrolls sideways; nothing hides behind a menu button. A destination's other screens are
+ * its tools in the right rail (shell/ContextRail). "G then a letter" (useNavShortcuts, mounted by
+ * the top bar) still opens every screen.
  *
  * The screens that work on one client open on the client the person is on (lib/current-client):
- * from Audit Co's calendar, Approvals opens on Audit Co. Reading the address needs a Suspense
- * boundary; until it resolves the pills point at the bare screens.
+ * from Audit Co's calendar, EnmoLab opens on Audit Co. Reading the address needs a Suspense
+ * boundary; until it resolves the tabs point at the bare screens.
  */
 
 interface TopNavProps {
   capabilities?: readonly Capability[];
-  /** Counts shown on items, keyed by href (e.g. approvals waiting on the viewer). */
+  /** Counts shown on tabs, keyed by the href of the screen they wait on. */
   counts?: Readonly<Record<string, number>>;
 }
 
 export function TopNav(props: TopNavProps) {
   return (
-    <Suspense fallback={<Pills {...props} clientId={null} />}>
-      <PillsOnCurrentClient {...props} />
+    <Suspense fallback={<Tabs {...props} clientId={null} />}>
+      <TabsOnCurrentClient {...props} />
     </Suspense>
   );
 }
 
-function PillsOnCurrentClient(props: TopNavProps) {
+function TabsOnCurrentClient(props: TopNavProps) {
   const clientId = useCurrentClientId();
-  return <Pills {...props} clientId={clientId} />;
+  return <Tabs {...props} clientId={clientId} />;
 }
 
-function Pills({
-  capabilities,
-  counts,
-  clientId,
-}: TopNavProps & {
-  clientId: string | null;
-}) {
+const TAB_CLASSES =
+  // The ring is drawn inside the tab: the row scrolls sideways on a phone and would clip one
+  // drawn around it.
+  "relative inline-flex h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-200 ease-enmo focus-visible:-outline-offset-2 lg:h-16 lg:px-3.5";
+const TAB_ACTIVE =
+  "text-enmo after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-enmo";
+const TAB_IDLE = "text-steel hover:text-paper";
+
+function Tabs({ capabilities, counts, clientId }: TopNavProps & { clientId: string | null }) {
   const pathname = usePathname();
-  const visible = visibleNavItems(capabilities).filter((item) => item.placement !== "menu");
-  const items = visible.filter((item) => item.section !== "library");
-  const more = visible.filter((item) => item.section === "library");
+  const current = activeTab(pathname);
+  const nav = useRef<HTMLElement>(null);
+
+  // On a phone the row scrolls: keep the tab the person is on in view.
+  useEffect(() => {
+    const active = nav.current?.querySelector<HTMLElement>("[aria-current]");
+    if (!active || !nav.current) return;
+    if (nav.current.scrollWidth <= nav.current.clientWidth) return;
+    active.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [current]);
+
   return (
-    <nav aria-label="Primary" className="hidden min-w-0 items-center gap-0.5 lg:flex">
-      {items.map((item) => {
-        const active = isNavItemActive(item, pathname);
-        const count = counts?.[item.href] ?? 0;
+    <nav
+      ref={nav}
+      aria-label="Primary"
+      className="order-3 -mx-4 flex min-w-0 grow basis-full items-stretch overflow-x-auto border-t border-line px-1 [scrollbar-width:none] sm:-mx-6 sm:px-3 lg:order-none lg:mx-0 lg:grow-0 lg:basis-auto lg:overflow-visible lg:border-t-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
+    >
+      {MAIN_TABS.map((tab) => {
+        const primary = tabPrimary(tab.id);
+        if (!primary) {
+          const items = tabItems(tab.id, capabilities);
+          return items.length > 0 ? (
+            <MoreMenu
+              key={tab.id}
+              tab={tab}
+              items={items}
+              clientId={clientId}
+              pathname={pathname}
+              active={current === tab.id}
+            />
+          ) : null;
+        }
+        const active = current === tab.id;
+        const count = tabCount(tab.id, counts);
         const badge = formatNavCount(count);
         return (
           <Link
-            key={item.href}
-            href={navHref(item, clientId)}
-            data-nav-href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={cx(
-              "group/pill relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-200 ease-enmo",
-              active
-                ? "border-line-strong bg-raised text-paper"
-                : "border-transparent text-steel hover:bg-raised hover:text-paper",
-            )}
+            key={tab.id}
+            href={navHref(primary, clientId)}
+            data-nav-href={primary.href}
+            // "page" on the tab's own screen; "true" on one of its tools (Approvals under EnmoLab).
+            aria-current={
+              active ? (isNavItemActive(primary, pathname) ? "page" : "true") : undefined
+            }
+            className={cx(TAB_CLASSES, active ? TAB_ACTIVE : TAB_IDLE)}
           >
-            <NavIcon name={item.icon} className="size-4" />
-            <span>{item.label}</span>
+            <span>{tab.label}</span>
             {badge ? (
               <>
                 <span
@@ -86,25 +123,54 @@ function Pills({
           </Link>
         );
       })}
-      {more.length > 0 ? <MoreMenu items={more} clientId={clientId} pathname={pathname} /> : null}
     </nav>
   );
 }
 
-/** The screens most people never need, one click away and out of the way. */
+const MENU_WIDTH = 208;
+const MENU_MARGIN = 8;
+
+/**
+ * More: the screens about the workspace itself (The Team, Developer, Admin). The list is placed
+ * against the window, not the row, because the row scrolls sideways on a phone and would clip it.
+ */
 function MoreMenu({
+  tab,
   items,
   clientId,
   pathname,
+  active,
 }: {
+  tab: MainTab;
   items: readonly NavItem[];
   clientId: string | null;
   pathname: string;
+  active: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const active = items.find((item) => isNavItemActive(item, pathname));
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const position = () => {
+      const rect = button.current?.getBoundingClientRect();
+      if (!rect) return;
+      const left = Math.max(
+        MENU_MARGIN,
+        Math.min(rect.left, window.innerWidth - MENU_WIDTH - MENU_MARGIN),
+      );
+      setPlace({ top: rect.bottom + 6, left });
+    };
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -127,7 +193,7 @@ function MoreMenu({
   return (
     <div
       ref={root}
-      className="relative shrink-0"
+      className="flex shrink-0"
       onBlur={(event) => {
         if (!root.current?.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -136,22 +202,20 @@ function MoreMenu({
         ref={button}
         type="button"
         aria-expanded={open}
-        aria-haspopup="true"
+        aria-current={active ? "true" : undefined}
         onClick={() => setOpen((current) => !current)}
-        className={cx(
-          "inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[13px] font-medium transition-colors duration-200",
-          active
-            ? "border-line-strong bg-raised text-paper"
-            : "border-transparent text-steel hover:bg-raised hover:text-paper",
-        )}
+        className={cx(TAB_CLASSES, "gap-1", active ? TAB_ACTIVE : TAB_IDLE)}
       >
-        {active ? `More · ${active.label}` : "More"}
+        {tab.label}
         <span aria-hidden className="text-[10px]">
           ▾
         </span>
       </button>
-      {open ? (
-        <ul className="absolute top-full left-0 z-50 mt-2 flex w-48 flex-col gap-0.5 rounded-xl border border-line bg-panel p-1 shadow-lg">
+      {open && place ? (
+        <ul
+          style={{ top: place.top, left: place.left, width: MENU_WIDTH }}
+          className="fixed z-50 flex flex-col gap-0.5 rounded-xl border border-line bg-panel p-1 shadow-lg"
+        >
           {items.map((item) => (
             <li key={item.href}>
               <Link
@@ -159,7 +223,7 @@ function MoreMenu({
                 data-nav-href={item.href}
                 aria-current={isNavItemActive(item, pathname) ? "page" : undefined}
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-paper hover:bg-raised"
+                className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-paper hover:bg-raised"
               >
                 <NavIcon name={item.icon} className="size-4" />
                 {item.label}

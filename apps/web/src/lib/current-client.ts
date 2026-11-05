@@ -47,6 +47,34 @@ export function usePageClient(clientId: string | null | undefined): void {
   }, [clientId]);
 }
 
+/*
+ * A client a screen shows though nobody chose it: Results always shows one client, so with none
+ * named it shows the first; Brief works on the only client when there is just one. The client bar
+ * names that client, so the page and the bar agree, but it is not handed on to other screens:
+ * opening Results must not turn the Calendar into one client's calendar.
+ */
+let shownClient: string | null = null;
+const getShownClient = (): string | null => shownClient;
+
+function setShownClient(next: string | null): void {
+  if (shownClient === next) return;
+  shownClient = next;
+  for (const listener of listeners) listener();
+}
+
+/** A screen says which client it is showing by default (null when none, or on unmount). */
+export function useShownClient(clientId: string | null | undefined): void {
+  useEffect(() => {
+    setShownClient(clientId ?? null);
+    return () => setShownClient(null);
+  }, [clientId]);
+}
+
+/** The client the open screen shows by default, for the client bar only. */
+export function useShownClientId(): string | null {
+  return useSyncExternalStore(subscribe, getShownClient, getServerPageClient);
+}
+
 /**
  * Whether the client an address names is archived or gone (clientCheck): missing from the cached
  * clients list, the list is fetched again once, and only a client the fresh list lacks too is

@@ -82,7 +82,7 @@ export function DeliverablesPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="sticky top-16 z-20 -mx-2 flex flex-wrap items-center gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
+      <div className="sticky top-[var(--shell-top)] z-20 -mx-2 flex flex-wrap items-center gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
         <div role="group" aria-label="Kind" className="flex flex-wrap gap-1.5">
           {DELIVERABLE_SHELVES.map((item) => (
             <button

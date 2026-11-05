@@ -3,7 +3,7 @@ import type { VaultFilters } from "@/components/vault/vault-model";
 import { onlyDryRun } from "@/components/post/publishing";
 
 /*
- * My work's view model (UI revision R15–R18): the shelves a client's work is grouped on, how far
+ * EnmoLab's view model (UI revision R15–R18): the shelves a client's work is grouped on, how far
  * along a render probably is, and how files are named in a client's "Download all" zip. Pure, so it
  * is unit-tested.
  */
@@ -272,7 +272,7 @@ const SHOT_PARAMS = [
 
 /**
  * The tab an address lands on when it names none: Shots when it carries a shot filter or an open
- * take (links made before Deliverables existed, the post drawer's "open in My work"), else
+ * take (links made before Deliverables existed, the post drawer's "open in EnmoLab"), else
  * Deliverables.
  */
 export function impliedTab(search: string): LabTab {

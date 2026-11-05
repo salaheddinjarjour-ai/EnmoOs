@@ -29,7 +29,7 @@ import { primaryNav, signIn, toast } from "./helpers";
  *     and swipe; the TikTok video plays live in Remotion's Player with its scenes' overlays.
  *   - The top bar names the visual provider, the video assembler and TikTok's audit, and folds
  *     them into one badge on a narrow screen.
- *   - My work's Platform frames shelf shows the frames, grouped under the master each was cut from.
+ *   - EnmoLab's Platform frames shelf shows the frames, grouped under the master each was cut from.
  *   - Approved, the posts publish themselves (the ENMO_E2E tick hook runs tick.publish at the last
  *     slot), and each platform's tab links its live post: the carousel has three LIVE links, one
  *     per platform, each with its "Test only" tag.
@@ -183,7 +183,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
 
-  await primaryNav(page).getByRole("link", { name: "Home" }).click();
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief$/);
   const composer = page.getByLabel("What do you want to make?");
   await expect(composer).toBeVisible();
@@ -411,7 +411,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
   }
 });
 
-test("My work's Platform frames shelf shows the frames, grouped under the master each was cut from", async ({
+test("EnmoLab's Platform frames shelf shows the frames, grouped under the master each was cut from", async ({
   browser,
 }) => {
   const { context, page } = await openAs(browser);

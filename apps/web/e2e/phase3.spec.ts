@@ -99,7 +99,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // A brief with everything in it: the Manager plans without a question.
-  await primaryNav(page).getByRole("link", { name: "Home" }).click();
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief$/);
   // Until the Brief renders, the client list's "Search clients" field answers to "Client" too.
   const composer = page.getByLabel("What do you want to make?");
@@ -184,7 +184,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   shared.state = await page.context().storageState();
 });
 
-test("the post drawer lists each shot's take and opens it in My work", async ({ browser }) => {
+test("the post drawer lists each shot's take and opens it in EnmoLab", async ({ browser }) => {
   const { context, page } = await openCampaign(browser);
   try {
     const [first] = await campaignPosts(page);
@@ -195,7 +195,7 @@ test("the post drawer lists each shot's take and opens it in My work", async ({ 
     const drawer = page.getByRole("dialog", { name: new RegExp(`^${first!.ref}`) });
     const shots = drawer.getByRole("list", { name: "Shots" });
     await expect(shots.getByRole("link")).toHaveCount(first!.currentAssets.length);
-    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in My work` }).click();
+    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in EnmoLab` }).click();
 
     await expect(page).toHaveURL(new RegExp(`/lab\\?asset=${take.id}$`));
     const takeDrawer = page.getByRole("dialog", { name: `${first!.ref} · ${take.shotId} v1` });
@@ -214,7 +214,7 @@ test("the post drawer lists each shot's take and opens it in My work", async ({ 
   }
 });
 
-test("My work narrows to one scene of the reel or one slide of the carousel", async ({
+test("EnmoLab narrows to one scene of the reel or one slide of the carousel", async ({
   browser,
 }) => {
   const { context, page } = await openCampaign(browser);
@@ -226,7 +226,7 @@ test("My work narrows to one scene of the reel or one slide of the carousel", as
     const slideOne = carousel.currentAssets.find((take) => take.slideIndex === 0)!;
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
 
-    await primaryNav(page).getByRole("link", { name: "My work" }).click();
+    await primaryNav(page).getByRole("link", { name: "EnmoLab" }).click();
     // The Lab opens on Deliverables; the takes are on Shots.
     await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
@@ -289,8 +289,8 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
     const label = `${staticPost.ref} · ${target.shotId} · v1`;
 
-    await primaryNav(page).getByRole("link", { name: "My work" }).click();
-    await expect(page.getByRole("heading", { name: "My work", exact: true })).toBeVisible();
+    await primaryNav(page).getByRole("link", { name: "EnmoLab" }).click();
+    await expect(page.getByRole("heading", { name: "EnmoLab", exact: true })).toBeVisible();
     // The Lab opens on Deliverables; the takes are on Shots.
     await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
@@ -352,7 +352,7 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     );
     await expect(drawer).toHaveAccessibleName(`${staticPost.ref} · ${target.shotId} v2`);
     await expect(drawer).toContainText("Current take");
-    await expect(drawer).toContainText("Regenerated in My work");
+    await expect(drawer).toContainText("Regenerated in EnmoLab");
     // The revision chat answers the note, word for word, with the version it made.
     const chat = drawer.getByRole("list", { name: "Revision chat" });
     await expect(chat).toContainText(INSTRUCTION);

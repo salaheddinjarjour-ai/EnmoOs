@@ -51,7 +51,7 @@ import {
 import { RenderingNow } from "./RenderingNow";
 
 /*
- * My work (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
+ * EnmoLab (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
  * stays on the left; the main area has pill tabs with counts (Assets, Footage, and Rendering now
  * while something renders). Assets has a sticky toolbar (shelves, search, filters) over an even
  * grid of picture-first cards, "Show more" for the next page; a take opens in the drawer, where
@@ -141,7 +141,7 @@ export function LabScreen() {
   if (clients.isSuccess && roster.length === 0) {
     return (
       <>
-        <PageHeader hidden title="My work" />
+        <PageHeader hidden title="EnmoLab" />
         <EmptyState
           title="No clients yet."
           description="Everything the team makes, client by client. Add a client, then start a brief."
@@ -159,7 +159,7 @@ export function LabScreen() {
 
   const assetsPanel = (
     <>
-      <div className="sticky top-16 z-20 -mx-2 mb-4 bg-void/90 px-2 py-2 backdrop-blur-md">
+      <div className="sticky top-[var(--shell-top)] z-20 -mx-2 mb-4 bg-void/90 px-2 py-2 backdrop-blur-md">
         <VaultFilters
           filters={filters}
           onChange={setFilters}
@@ -310,7 +310,7 @@ export function LabScreen() {
     <>
       <PageHeader
         hidden
-        title="My work"
+        title="EnmoLab"
         description={
           client
             ? `${client.name} · ${client.counts.campaigns} ${client.counts.campaigns === 1 ? "campaign" : "campaigns"} · ${client.counts.posts} ${client.counts.posts === 1 ? "deliverable" : "deliverables"}`

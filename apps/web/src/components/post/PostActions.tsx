@@ -44,7 +44,7 @@ export function approvedNotice(
   if (request.status === "APPROVED")
     return {
       title: `${postRef} approved`,
-      detail: "You can find it in My work and on the Calendar.",
+      detail: "You can find it in EnmoLab and on the Calendar.",
     };
   const progress = stepProgress(request, viewerId);
   if (progress.signed && progress.approvals < progress.required) {

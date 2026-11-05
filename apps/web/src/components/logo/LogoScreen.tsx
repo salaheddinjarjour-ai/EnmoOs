@@ -224,7 +224,7 @@ export function LogoScreen() {
         </form>
       ) : null}
 
-      <div ref={results} className="flex scroll-mt-24 flex-col gap-10">
+      <div ref={results} className="flex scroll-mt-[calc(var(--shell-top)+2rem)] flex-col gap-10">
         {sets.isPending ? (
           <LoadingRegion label="Loading your logo ideas">
             <Skeleton className="h-64 w-full rounded-2xl" />

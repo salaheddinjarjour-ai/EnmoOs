@@ -9,11 +9,11 @@ export interface Credentials {
 
 /** How many times signIn waits out the sign-in rate limit before giving up. */
 const RATE_LIMIT_WAITS = 2;
-/** How long one sign-in click may take to land on the Command Center or on the limit. */
+/** How long one sign-in click may take to land on Home or on the limit. */
 const SIGN_IN_TIMEOUT = 15_000;
 
 /**
- * Signs in through the login form and waits for the Command Center. The API allows five sign-ins
+ * Signs in through the login form and waits for Home. The API allows five sign-ins
  * per email per minute (DESIGN §E) and the specs share one admin, so when earlier specs spent that
  * budget the form says when to try again: wait that long, then sign in.
  */
@@ -26,7 +26,7 @@ export async function signIn(page: Page, { email, password }: Credentials): Prom
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     const outcome = await Promise.race([
-      page.waitForURL(/\/brief$/, { timeout: SIGN_IN_TIMEOUT }).then(
+      page.waitForURL(/\/home$/, { timeout: SIGN_IN_TIMEOUT }).then(
         () => "signed-in" as const,
         () => null,
       ),
@@ -41,7 +41,7 @@ export async function signIn(page: Page, { email, password }: Credentials): Prom
     test.info().setTimeout(test.info().timeout + waitMs);
     await page.waitForTimeout(waitMs);
   }
-  await expect(page).toHaveURL(/\/brief$/);
+  await expect(page).toHaveURL(/\/home$/);
 }
 
 export function primaryNav(page: Page): Locator {

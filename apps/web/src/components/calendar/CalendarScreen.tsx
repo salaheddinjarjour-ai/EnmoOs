@@ -8,10 +8,8 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
-import { Select, type SelectOption } from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
 import { useCalendar } from "@/hooks/useCalendar";
-import { useClients } from "@/hooks/useClients";
 import { usePost } from "@/hooks/usePosts";
 import { usePendingMoves, useReschedulePublishJob } from "@/hooks/usePublishJobs";
 import { errorMessage } from "@/lib/api";
@@ -83,7 +81,6 @@ export function CalendarScreen() {
 
   const grid = useMemo(() => monthGrid(month), [month]);
   const calendar = useCalendar(calendarQuery(grid, clientId));
-  const clients = useClients();
   const moves = usePendingMoves();
   const reschedule = useReschedulePublishJob();
   const canReschedule = useCan("publish.reschedule");
@@ -122,10 +119,6 @@ export function CalendarScreen() {
     );
   }
 
-  const clientOptions: SelectOption[] = [
-    { value: "", label: "All clients" },
-    ...(clients.data ?? []).map((client) => ({ value: client.id, label: client.name })),
-  ];
   const jobs = items.filter((item) => item.kind === "job").length;
   const ghosts = items.length - jobs;
   const settling = calendar.isPlaceholderData && calendar.isFetching;
@@ -195,14 +188,6 @@ export function CalendarScreen() {
             ))}
           </div>
         ) : null}
-        <Select
-          label="Client"
-          labelHidden
-          options={clientOptions}
-          value={clientId ?? ""}
-          onChange={(event) => show({ month, clientId: event.target.value || null })}
-          className="w-48"
-        />
         <p role="status" className="text-xs font-medium text-steel lg:ml-auto">
           {calendar.isPending
             ? "Loading the month…"

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LabScreen } from "@/components/lab/LabScreen";
 
-export const metadata: Metadata = { title: "My work" };
+export const metadata: Metadata = { title: "EnmoLab" };
 
 /* The screen reads its client, filters and open take from the address, which only the browser knows. */
 export default function LabPage() {

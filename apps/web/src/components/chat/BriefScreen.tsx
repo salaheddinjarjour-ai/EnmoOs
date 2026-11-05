@@ -17,6 +17,7 @@ import { errorMessage } from "@/lib/api";
 import { takeBriefHandoff } from "@/lib/brief-handoff";
 import { useCan } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
+import { useShownClient } from "@/lib/current-client";
 import { useBriefWorkspace, type BriefDraft } from "./BriefLayout";
 import { groupByClient } from "./brief-model";
 import { CampaignStatusBadge } from "./CampaignStatusBadge";
@@ -39,7 +40,12 @@ const STARTERS: readonly { label: string; text?: string; href?: string }[] = [
   { label: "A logo idea", href: "/logo" },
 ];
 
-export function BriefScreen({ clientId }: { clientId?: string }) {
+/** What Home's "Start a campaign" opens the composer with (`/brief?start=campaign`). */
+const START_TEXT: Readonly<Record<string, string>> = {
+  campaign: "Plan a campaign about ",
+};
+
+export function BriefScreen({ clientId, start }: { clientId?: string; start?: string }) {
   const router = useRouter();
   const campaigns = useCampaigns();
   const clients = useClients();
@@ -70,7 +76,12 @@ export function BriefScreen({ clientId }: { clientId?: string }) {
   const [starter, setStarter] = useState<BriefDraft | null>(() =>
     handoff ? { clientId: handoff.clientId ?? "", text: handoff.text, nonce: 1 } : null,
   );
-  const [begun, setBegun] = useState<{ key: string; text: string } | null>(null);
+  const [begun, setBegun] = useState<{ key: string; text: string } | null>(() => {
+    const text = start ? START_TEXT[start] : undefined;
+    return text ? { key: "1", text } : null;
+  });
+  // With one client the Brief works on it without being told; the client bar says so.
+  useShownClient(picked === null ? (client?.id ?? null) : null);
   const offered = workspace?.draft;
   if (offered && client?.id === offered.clientId && starter?.nonce !== offered.nonce) {
     setStarter(offered);
@@ -225,7 +236,7 @@ function BriefHints() {
       <li>
         Have your own video to cut into short posts? Add it in{" "}
         <Link href="/lab" className="text-paper underline underline-offset-4">
-          My work
+          EnmoLab
         </Link>
         .
       </li>

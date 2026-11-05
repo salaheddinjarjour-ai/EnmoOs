@@ -4,7 +4,7 @@ import { API_URL, E2E_ADMIN } from "./env";
 import { primaryNav, signIn, toast } from "./helpers";
 
 /*
- * The editor in My work's Studio (docs/ROADMAP_2026-10.md item 1), on the mock pipeline: one
+ * The editor in EnmoLab's Studio (docs/ROADMAP_2026-10.md item 1), on the mock pipeline: one
  * brief makes a reel the Visual Director composes; in the Studio a caption line is rewritten on
  * the canvas and a scene made longer on the timeline, the Player and the timeline follow the draft
  * before anything renders, Save re-cuts the platform cut in place (no agent runs), the Versions
@@ -51,7 +51,7 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   expect(clients.some((candidate) => candidate.name === CLIENT)).toBe(true);
 
-  await primaryNav(page).getByRole("link", { name: "Home" }).click();
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   const composer = page.getByLabel("What do you want to make?");
   await expect(composer).toBeVisible();
   await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });

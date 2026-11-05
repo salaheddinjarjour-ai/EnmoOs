@@ -118,6 +118,19 @@
  * Headings are in ENMO's brand font, Poppins; Tajawal follows every face for Arabic letters.
  * grotesk, poppins and tajawal name the client brand fonts for previews (VariantPreview).
  */
+/*
+ * The height of the top bar: two rows below 1024px (the mark, then the main destinations), one row
+ * from there. The right rail and the sticky bars inside screens hang from it.
+ */
+:root {
+  --shell-top: calc(6.25rem + 2px);
+}
+@media (min-width: 64rem) {
+  :root {
+    --shell-top: calc(4rem + 1px);
+  }
+}
+
 @theme inline {
   --font-display:
     var(--font-poppins-file), var(--font-tajawal-file), ui-sans-serif, system-ui, sans-serif;

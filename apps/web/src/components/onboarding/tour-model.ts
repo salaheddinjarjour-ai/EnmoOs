@@ -45,7 +45,7 @@ export function higgsfieldTourSteps({ publishMode, canApprovePlans }: TourContex
     },
     {
       title: "Approve it",
-      body: "Open the post, then approve it or ask for changes. Everything the team makes stays in My work.",
+      body: "Open the post, then approve it or ask for changes. Everything the team makes stays in EnmoLab.",
     },
   ];
 }
