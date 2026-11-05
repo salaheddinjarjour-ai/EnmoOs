@@ -485,7 +485,9 @@ describe("creating a client with a website", () => {
       status: "QUEUED",
       createdById: managerId,
     });
-    expect(await queuedJobs(t.deps)).toMatchObject([
+    // Beside it, the onboarding run (roadmap item 2) reads the site and the shelf.
+    const jobs = await queuedJobs(t.deps);
+    expect(jobs.filter((job) => job.name === JOB.brandKitExtract)).toMatchObject([
       { name: JOB.brandKitExtract, data: { proposalId: proposals[0]?.id } },
     ]);
   });

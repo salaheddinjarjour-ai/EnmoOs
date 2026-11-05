@@ -13,6 +13,8 @@ import type {
   DesignReviewOutput,
   ManagerIntakeInput,
   ManagerIntakeOutput,
+  ManagerOnboardInput,
+  ManagerOnboardOutput,
   ManagerPlanInput,
   ManagerPlanOutput,
   ManagerProfileInput,
@@ -47,6 +49,7 @@ import { copywriterWrite } from "./copywriter";
 import { visualDirectorDesign, visualDirectorDesignReview } from "./designer";
 import { mediaBuyerPlan } from "./media-buyer";
 import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager";
+import { managerOnboard } from "./onboarding";
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
 import { managerTeach } from "./teach";
@@ -69,6 +72,7 @@ export {
   managerQa,
 } from "./manager";
 export { mediaBuyerPlan } from "./media-buyer";
+export { managerOnboard } from "./onboarding";
 export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
 export { managerTeach } from "./teach";
@@ -95,6 +99,8 @@ export interface AgentDefinitions {
   // Layer 3 (ADR-0005): the Designer, two actions of the Visual Director.
   "VISUAL_DIRECTOR.design": AgentDefinition<DesignInput, DesignOutput>;
   "VISUAL_DIRECTOR.designReview": AgentDefinition<DesignReviewInput, DesignReviewOutput>;
+  // Roadmap item 2: the client onboarding agent.
+  "MANAGER.onboard": AgentDefinition<ManagerOnboardInput, ManagerOnboardOutput>;
   // Roadmap item 6: teach the team from an upload in the Team tab.
   "MANAGER.teach": AgentDefinition<TeachInput, TeachOutput>;
   // A message to the Manager while the campaign is in production.
@@ -124,6 +130,7 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "MEDIA_BUYER.plan": mediaBuyerPlan,
   "VISUAL_DIRECTOR.design": visualDirectorDesign,
   "VISUAL_DIRECTOR.designReview": visualDirectorDesignReview,
+  "MANAGER.onboard": managerOnboard,
   "MANAGER.teach": managerTeach,
   "MANAGER.steer": managerSteer,
   "MANAGER.logo": managerLogo,

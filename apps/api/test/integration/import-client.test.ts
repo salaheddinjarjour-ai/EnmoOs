@@ -249,7 +249,8 @@ describe("import-client", () => {
     expect(created.client).toBe("created");
     expect(created.posts.created).toBe(POSTS);
     expect(created.assets.created).toBe(ASSETS);
-    expect(created.skipped).toHaveLength(1); // the spreadsheet isn't an allowed upload type
+    // The spreadsheet is a brand file since the onboarding readers (roadmap item 2) read .xlsx.
+    expect(created.skipped).toHaveLength(0);
     const after = await counts();
     expect(after).toEqual({
       clients: 1,
@@ -257,7 +258,7 @@ describe("import-client", () => {
       campaigns: 1,
       posts: POSTS,
       assets: ASSETS,
-      uploads: 1,
+      uploads: 2,
       jobs: 0,
     });
 

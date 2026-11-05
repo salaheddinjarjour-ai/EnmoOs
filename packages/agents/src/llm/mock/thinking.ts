@@ -12,6 +12,8 @@ import {
   type DesignReviewOutput,
   type ManagerIntakeInput,
   type ManagerIntakeOutput,
+  type ManagerOnboardInput,
+  type ManagerOnboardOutput,
   type ManagerPlanInput,
   type ManagerPlanOutput,
   type ManagerProfileInput,
@@ -124,6 +126,23 @@ export function narrateProfile(input: ManagerProfileInput, output: object): stri
     `Reading what the scan of ${site.pageUrl} found for ${input.brand.name}: ${plural(site.colors.length, "colour")}, ${plural(site.fonts.length, "font")}, ${plural(site.headings.length, "heading")}.`,
     "Picking palette slots only from the colours the site really uses, and fonts only from the ones we ship.",
     profile.voiceSummary ? `The voice in a line: ${quote(profile.voiceSummary, 100)}` : null,
+  );
+}
+
+export function narrateOnboard(input: ManagerOnboardInput, output: object): string {
+  const proposal = output as Partial<ManagerOnboardOutput>;
+  const files = input.documents.length;
+  const pagesRead = input.documents.reduce((sum, document) => sum + document.pages.length, 0);
+  const questions = proposal.questions?.length ?? 0;
+  return lines(
+    `Reading what the team put on ${input.brand.name}'s shelf: ${plural(files, "file")}, ${plural(pagesRead, "page")}${input.website ? `, and the website ${input.website.pageUrl}` : ""}.`,
+    "Taking only what the material says, and noting the page each line came from.",
+    proposal.audience?.value
+      ? `The audience, in their words: ${quote(proposal.audience.value, 100)}`
+      : null,
+    questions > 0
+      ? `${plural(questions, "question")} for the team about what the material leaves open.`
+      : "The material answered everything; no questions.",
   );
 }
 

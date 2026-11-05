@@ -1,4 +1,5 @@
 import {
+  DOCUMENT_TYPES,
   refuseUpload,
   uploadKindLabel,
   type TranscriptSegment,
@@ -41,12 +42,52 @@ export function formatClock(ms: number): string {
     : `${minutes}:${seconds}`;
 }
 
-/** What a picked file is for, from its type; null for a type no kind takes. */
-export function kindForFile(file: { type: string }): UploadKind | null {
+const TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv",
+  txt: "text/plain",
+  md: "text/markdown",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  mp3: "audio/mpeg",
+  m4a: "audio/x-m4a",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  flac: "audio/flac",
+};
+
+/**
+ * The type a picked file is sent as. Browsers leave some files untyped (.md, .mkv) and Windows
+ * reports a CSV as an Excel type, so for those the extension knows better than `file.type`.
+ */
+export function fileTypeOf(file: { name?: string; type: string }): string {
   const type = file.type.toLowerCase();
+  const extension = (file.name ?? "").toLowerCase().split(".").pop() ?? "";
+  const byExtension = TYPE_BY_EXTENSION[extension];
+  if (!type || type === "application/octet-stream" || type === "application/vnd.ms-excel") {
+    return byExtension ?? type;
+  }
+  return type;
+}
+
+/** What a picked file is for, from its type; null for a type no kind takes. */
+export function kindForFile(file: { name?: string; type: string }): UploadKind | null {
+  const type = fileTypeOf(file);
   if (type.startsWith("video/")) return "FOOTAGE";
   if (type.startsWith("audio/")) return "VOICE_NOTE";
-  if (type.startsWith("image/") || type === "application/pdf") return "BRAND_FILE";
+  if (type.startsWith("image/") || (DOCUMENT_TYPES as readonly string[]).includes(type)) {
+    return "BRAND_FILE";
+  }
   return null;
 }
 
@@ -83,8 +124,11 @@ export function tusMetadata(input: {
 }
 
 /** Why this file can't be uploaded as this kind (the API enforces the same table); null if it can. */
-export function refusalFor(file: { type: string; size: number }, kind: UploadKind): string | null {
-  return refuseUpload(kind, file.type, file.size)?.message ?? null;
+export function refusalFor(
+  file: { name?: string; type: string; size: number },
+  kind: UploadKind,
+): string | null {
+  return refuseUpload(kind, fileTypeOf(file), file.size)?.message ?? null;
 }
 
 /* ── The queue of uploads in flight ── */

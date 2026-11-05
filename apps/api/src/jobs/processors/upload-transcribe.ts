@@ -3,6 +3,7 @@ import { TRANSCRIBED_UPLOAD_KINDS } from "@enmo/shared";
 import { UnrecoverableError } from "bullmq";
 import type { Deps } from "../../deps";
 import { entityUpdated } from "../../realtime/entity";
+import { queueOnboardingRun, shouldOnboardOnTranscript } from "../../services/onboarding";
 import { JOB, parseJobData } from "../queues";
 import { runAttempt, type JobProcessor } from "../types";
 
@@ -54,6 +55,12 @@ export const uploadTranscribeProcessor: JobProcessor = async (job, deps) => {
       });
     }
     await entityUpdated(deps, "upload", subject);
+    // While the client is still being onboarded, a transcript is new material (roadmap item 2).
+    if (await shouldOnboardOnTranscript(deps, upload.clientId)) {
+      await queueOnboardingRun(deps, upload.clientId, "transcript").catch((error: unknown) => {
+        deps.logger.warn({ err: error, uploadId }, "could not queue the client's onboarding");
+      });
+    }
     return { segments: result.segments.length, language: result.language };
   } catch (error) {
     const retryable = error instanceof TranscriptionError ? error.retryable : true;

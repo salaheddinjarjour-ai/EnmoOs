@@ -50,6 +50,13 @@ const EXTENSION_BY_MIME_TYPE: Readonly<Record<string, string>> = {
   "audio/webm": "weba",
   "audio/flac": "flac",
   "application/pdf": "pdf",
+  // Documents the onboarding readers understand (roadmap item 2).
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "text/csv": "csv",
+  "text/plain": "txt",
+  "text/markdown": "md",
 };
 
 const MIME_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {

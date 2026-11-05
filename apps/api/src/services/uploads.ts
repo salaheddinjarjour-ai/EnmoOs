@@ -24,6 +24,8 @@ import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
+import { queueOnboardingRun } from "./onboarding";
+import { documentKindOf } from "./onboarding-readers";
 import { activeClient } from "./results";
 
 /*
@@ -488,6 +490,14 @@ async function finalizeOnce(
     });
     if (marked.count === 0) return; // cancelled or swept while the file was moving: removed below
     unowned = null;
+    // A document or picture on the shelf is material for the client's profile (roadmap item 2);
+    // a recording follows once its transcript lands. A queue that is down must not undo READY.
+    const documentKind = documentKindOf(row.mimeType, "");
+    if (documentKind !== null && documentKind !== "video" && documentKind !== "audio") {
+      await queueOnboardingRun(deps, row.clientId, "upload").catch((error: unknown) => {
+        deps.logger.warn({ err: error, uploadId: id }, "could not queue the client's onboarding");
+      });
+    }
     if (TRANSCRIBED_UPLOAD_KINDS.includes(row.kind)) {
       // The file is stored and the upload READY from here on; a queue that is down must not undo it.
       await queueTranscript(deps, id, null, null).catch(async (error: unknown) => {

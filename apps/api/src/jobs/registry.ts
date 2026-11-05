@@ -28,6 +28,7 @@ import { brandKitExtractProcessor } from "./processors/brandkit-extract";
 import { reportBuildProcessor } from "./processors/report-build";
 import { mediaPlanDraftProcessor } from "./processors/mediaplan-draft";
 import { tickReportsProcessor } from "./processors/tick-reports";
+import { onboardingRunProcessor } from "./processors/onboarding-run";
 import { JOB, QUEUE_NAMES, type QueueName } from "./queues";
 import type { JobProcessor } from "./types";
 
@@ -62,6 +63,8 @@ export const processors: ProcessorRegistry = {
     [JOB.brandKitExtract]: brandKitExtractProcessor,
     [JOB.reportBuild]: reportBuildProcessor,
     [JOB.mediaPlanDraft]: mediaPlanDraftProcessor,
+    // Roadmap item 2
+    [JOB.onboardingRun]: onboardingRunProcessor,
   },
   media: {
     [JOB.renderSubmit]: renderSubmitProcessor,

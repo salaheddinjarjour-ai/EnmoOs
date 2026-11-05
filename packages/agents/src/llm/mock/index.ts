@@ -8,6 +8,7 @@ import {
   DesignInput,
   DesignReviewInput,
   ManagerIntakeInput,
+  ManagerOnboardInput,
   ManagerPlanInput,
   ManagerProfileInput,
   ManagerQaInput,
@@ -46,6 +47,7 @@ import {
 } from "./designer";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
 import { mockIntake } from "./intake";
+import { mockOnboard, onboardSubject } from "./onboarding";
 import { mockPlan } from "./plan";
 import { mockProfile, profileSubject } from "./profile";
 import { mockPublisherSchedule, publisherSubject } from "./publisher";
@@ -65,6 +67,7 @@ import {
   narrateDesignReview,
   narrateDirect,
   narrateIntake,
+  narrateOnboard,
   narratePlan,
   narrateProfile,
   narrateQa,
@@ -242,6 +245,12 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     build: mockDesignReview,
     weak: mockWeakDesignReview,
     narrate: narrateDesignReview,
+  }),
+  // Roadmap item 2: the client onboarding agent (pictures reach the fixture through MockCall.images).
+  "MANAGER.onboard": fixture(ManagerOnboardInput, {
+    subject: onboardSubject,
+    build: mockOnboard,
+    narrate: narrateOnboard,
   }),
   // Roadmap item 6: teach the team.
   "MANAGER.teach": fixture(TeachInput, {

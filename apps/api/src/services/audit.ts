@@ -18,6 +18,7 @@ export const AUDIT_ENTITY = {
   mediaPlan: "MediaPlan",
   clientSkill: "ClientSkill",
   brandKit: "BrandKitProposal",
+  onboarding: "OnboardingProposal",
   // The Team tab (roadmap item 6)
   teamUpload: "TeamUpload",
 } as const;

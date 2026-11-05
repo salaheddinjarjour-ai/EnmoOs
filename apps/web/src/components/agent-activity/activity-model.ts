@@ -61,6 +61,7 @@ export const ACTION_LABEL: Readonly<Record<string, string>> = {
   "PUBLISHER.schedule": "Picking publish times",
   "ANALYST.weekly": "Reading the week's results",
   "ANALYST.report": "Writing the report summary",
+  "MANAGER.onboard": "Reading the client's material",
 };
 
 export function actionLabel(agent: AgentName, action: string): string {

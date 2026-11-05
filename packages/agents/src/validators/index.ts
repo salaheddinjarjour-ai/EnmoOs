@@ -27,6 +27,7 @@ export {
   type FirstTake,
 } from "./copy";
 export { validateIntake } from "./intake";
+export { validateOnboarding } from "./onboarding";
 export { validatePlan } from "./plan";
 export { validateProfile } from "./profile";
 export { validatePublisher } from "./publisher";
