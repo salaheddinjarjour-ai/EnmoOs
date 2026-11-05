@@ -14,6 +14,7 @@ import {
   outcomeOf,
   OUTCOME_LABEL,
   parsedReply,
+  selectionForTask,
   summaryLine,
   workItems,
   type AttemptView,
@@ -34,11 +35,14 @@ import { JsonView } from "./JsonView";
 export function AgentActivityDrawer({
   campaignId,
   agent,
+  taskId = null,
   open,
   onClose,
 }: {
   campaignId: string;
   agent: AgentName | null;
+  /** The task whose work to open on; without one, the agent's live or latest work. */
+  taskId?: string | null;
   open: boolean;
   onClose: () => void;
 }) {
@@ -70,7 +74,13 @@ export function AgentActivityDrawer({
       )}
     >
       {open && agent ? (
-        <DrawerBody campaignId={campaignId} agent={agent} titleId={titleId} onClose={onClose} />
+        <DrawerBody
+          campaignId={campaignId}
+          agent={agent}
+          taskId={taskId}
+          titleId={titleId}
+          onClose={onClose}
+        />
       ) : null}
     </dialog>
   );
@@ -88,11 +98,13 @@ const STATE_BADGE: Readonly<Record<WorkState, { tone: BadgeTone; label: string }
 function DrawerBody({
   campaignId,
   agent,
+  taskId,
   titleId,
   onClose,
 }: {
   campaignId: string;
   agent: AgentName;
+  taskId: string | null;
   titleId: string;
   onClose: () => void;
 }) {
@@ -113,7 +125,8 @@ function DrawerBody({
   );
   const [picked, setPicked] = useState<string | null>(null);
   const pinned = picked && items.some((item) => item.id === picked) ? picked : null;
-  const selectedId = pinned ?? defaultSelection(items);
+  const asked = taskId ? selectionForTask(items, taskId) : null;
+  const selectedId = pinned ?? asked ?? defaultSelection(items);
   const selected = items.find((item) => item.id === selectedId) ?? null;
   // Once the chosen work has something to show it stays chosen, so the pane doesn't jump away
   // when it finishes; until then (queued work) it follows whatever starts first.

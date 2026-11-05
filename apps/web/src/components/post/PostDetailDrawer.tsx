@@ -16,7 +16,7 @@ import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
-import { frameSizeOf, isVideoTake } from "@/components/vault/media";
+import { frameSizeOf, isVideoTake, playableVideoUrl } from "@/components/vault/media";
 import { TakeStatusPill } from "@/components/vault/TakeBadges";
 import { TakeFrame } from "@/components/vault/TakeFrame";
 import { vaultTakeHref } from "@/components/vault/vault-model";
@@ -300,7 +300,13 @@ function ShotsStrip({ post }: { post: PostDto }) {
                 <span className="flex items-center justify-between gap-1 tabular-nums text-xs leading-none">
                   <span className="truncate text-paper">
                     {take.shotId ?? "shot"}
-                    {isVideoTake(take) ? <span className="text-steel"> · clip</span> : null}
+                    {isVideoTake(take) ? (
+                      <span className="text-steel">
+                        {post.placeholderVisuals && playableVideoUrl(take) === null
+                          ? " · stand-in"
+                          : " · clip"}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="text-steel">v{take.version}</span>
                 </span>

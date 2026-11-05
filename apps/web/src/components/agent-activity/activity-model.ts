@@ -202,6 +202,16 @@ function compareStart(a: string | null, b: string | null): number {
   return a < b ? -1 : 1;
 }
 
+/**
+ * The work to open on when the drawer is asked for one task (a recorded event's "Open the full
+ * record"): the task's own call first, since a take review rides on the direct task it belongs
+ * to. Null when the agent has no work for that task.
+ */
+export function selectionForTask(items: readonly WorkItem[], taskId: string): string | null {
+  const mine = items.filter((item) => item.taskId === taskId);
+  return (mine.find((item) => item.action !== "review") ?? mine[0])?.id ?? null;
+}
+
 /** What to open on: work being written now, else the latest that ran, else the first queued. */
 export function defaultSelection(items: readonly WorkItem[]): string | null {
   const live = items.find((item) => item.state === "live");

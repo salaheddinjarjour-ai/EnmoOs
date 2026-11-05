@@ -6,11 +6,13 @@ import { AgentActivityDrawer } from "./AgentActivityDrawer";
 
 /*
  * Lets anything in a campaign thread open the activity drawer for one agent: the progress rows,
- * and the Manager's thinking line. Without a provider (another page), those stay plain text.
+ * the Manager's thinking line, and a recorded event (which opens it on that event's task).
+ * Without a provider (another page), those stay plain text.
  */
 
 interface AgentActivityContextValue {
-  open: (agent: AgentName) => void;
+  /** Opens the drawer on an agent's work; with `taskId`, on that task's. */
+  open: (agent: AgentName, taskId?: string) => void;
 }
 
 const AgentActivityContext = createContext<AgentActivityContextValue | null>(null);
@@ -22,10 +24,10 @@ export function AgentActivityProvider({
   campaignId: string;
   children: ReactNode;
 }) {
-  const [agent, setAgent] = useState<AgentName | null>(null);
+  const [target, setTarget] = useState<{ agent: AgentName; taskId: string | null } | null>(null);
   const [isOpen, setOpen] = useState(false);
-  const open = useCallback((next: AgentName) => {
-    setAgent(next);
+  const open = useCallback((agent: AgentName, taskId?: string) => {
+    setTarget({ agent, taskId: taskId ?? null });
     setOpen(true);
   }, []);
   const value = useMemo(() => ({ open }), [open]);
@@ -35,7 +37,8 @@ export function AgentActivityProvider({
       {children}
       <AgentActivityDrawer
         campaignId={campaignId}
-        agent={agent}
+        agent={target?.agent ?? null}
+        taskId={target?.taskId ?? null}
         open={isOpen}
         onClose={() => setOpen(false)}
       />

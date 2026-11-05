@@ -15,7 +15,7 @@ import { useAsset, useRegenerateAsset } from "@/hooks/useAssets";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
 import { LineageTimeline } from "./LineageTimeline";
-import { frameSizeOf, isVideoTake } from "./media";
+import { frameSizeOf, playableVideoUrl } from "./media";
 import { RegenerateForm } from "./RegenerateForm";
 import { RevisionChat } from "./RevisionChat";
 import { MockChip, ProviderChip, TakeStatusPill, VersionBadge, VideoBadge } from "./TakeBadges";
@@ -192,9 +192,11 @@ function TakeView({
       eyebrow={[take.client.name, take.campaign?.name].filter(Boolean).join(" · ")}
       chips={
         <>
-          <TakeStatusPill status={take.status} size="md" />
+          <TakeStatusPill status={take.status} standIn={take.provider === "mock"} size="md" />
           {take.post ? <PostTypeChip type={take.post.type} /> : null}
-          {isVideoTake(take) ? <VideoBadge durationSec={take.durationSec} size="md" /> : null}
+          {playableVideoUrl(take) !== null ? (
+            <VideoBadge durationSec={take.durationSec} size="md" />
+          ) : null}
           <ProviderChip label={providerLabel(take)} size="md" />
           {take.provider === "mock" ? <MockChip size="md" /> : null}
         </>

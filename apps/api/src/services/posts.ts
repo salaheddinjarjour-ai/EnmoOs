@@ -273,6 +273,7 @@ function toVariantDto(row: VariantRow): PostVariantDto {
       durationSec: stored.durationSec,
       overlaysBurned: stored.overlaysBurned,
     },
+    videoFailed: !stored && Boolean(overlay?.videoFailure),
     // The Designer's spec (ADR-0005): the Studio shows it, the web Player plays it live.
     design: design && {
       spec: design.spec,

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClientRail } from "@/components/clients/ClientRail";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -43,6 +44,7 @@ import {
   nextShown,
   shelfOf,
   tabOf,
+  videoShelfNote,
   visibleTabs,
   withClient,
   withShelf,
@@ -140,6 +142,7 @@ export function LabScreen() {
   const narrowed = hasActiveFilters({ ...applied, clientId: null, kind: null, variants: false });
   const unit = applied.variants ? ["frame", "frames"] : ["take", "takes"];
   const settling = filters.q !== q || (list.isPlaceholderData && list.isFetching);
+  const shelfNote = videoShelfNote(shelf, assets);
 
   if (clients.isSuccess && roster.length === 0) {
     return (
@@ -243,6 +246,15 @@ export function LabScreen() {
             {list.hasNextPage ? "+" : ""} {assets.length === 1 ? unit[0] : unit[1]}
             {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}
           </p>
+          {shelfNote ? (
+            <p
+              role="note"
+              className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-steel"
+            >
+              <Badge tone="warning">Stand-ins</Badge>
+              <span>{shelfNote}</span>
+            </p>
+          ) : null}
           <AssetGrid
             assets={applied.variants ? assets : assets.slice(0, shown)}
             frames={applied.variants}

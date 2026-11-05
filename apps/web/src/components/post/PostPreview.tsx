@@ -6,9 +6,10 @@ import {
   isRendering,
   previewVisual,
   stillUrlOf,
+  takeMark,
   type PreviewVisual,
 } from "@/components/vault/media";
-import { VideoBadge } from "@/components/vault/TakeBadges";
+import { TestPictureChip, VideoBadge } from "@/components/vault/TakeBadges";
 import { TakeFrame, TakeImage } from "@/components/vault/TakeFrame";
 import { previewText } from "./format";
 
@@ -18,7 +19,8 @@ import { previewText } from "./format";
  * another shape sits in the 9:16 frame over a blurred wash of itself. While that take renders, the
  * frame shimmers in its final shape. Before any visual, the frame sets the hook and overlay lines over
  * Void Black in the client's palette (primary for the hook, text for overlays, accent for the
- * rule); before the Copywriter lands it shimmers too.
+ * rule); before the Copywriter lands it shimmers too. The play badge is only for a clip that
+ * plays: a picture the test server drew is marked "Test picture", video shot or not.
  */
 
 export type PreviewSize = "full" | "compact" | "thumb";
@@ -52,7 +54,8 @@ const NEUTRAL: Pick<Palette, "primary" | "text" | "accent"> = {
   accent: "#A8A29E",
 };
 
-type PreviewPost = Pick<PostDto, "ref" | "type" | "hook" | "angle" | "copy" | "currentAssets">;
+type PreviewPost = Pick<PostDto, "ref" | "type" | "hook" | "angle" | "copy" | "currentAssets"> &
+  Partial<Pick<PostDto, "placeholderVisuals">>;
 
 export function PostPreview({
   post,
@@ -113,6 +116,7 @@ function VisualPreview({
   const still = stillUrlOf(take)!;
   const unit = post.type === "CAROUSEL" ? "slides" : "shots";
   const rendering = post.currentAssets.filter((asset) => isRendering(asset.status)).length;
+  const mark = takeMark(take, post.placeholderVisuals === true);
   return (
     <div className={frame}>
       {/* The take itself, blurred, fills the frame around a take shorter than 9:16. */}
@@ -130,10 +134,12 @@ function VisualPreview({
               </span>
             </span>
           ) : null}
-          {size === "full" && (take.kind === "VIDEO" || rendering > 0) ? (
-            <span className="absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1">
-              {take.kind === "VIDEO" ? (
+          {size === "full" && (mark !== null || rendering > 0) ? (
+            <span className="absolute inset-x-1.5 bottom-1.5 flex flex-wrap items-end justify-between gap-1">
+              {mark === "video" ? (
                 <VideoBadge durationSec={take.durationSec} onMedia />
+              ) : mark === "stand-in" ? (
+                <TestPictureChip onMedia />
               ) : (
                 <span />
               )}

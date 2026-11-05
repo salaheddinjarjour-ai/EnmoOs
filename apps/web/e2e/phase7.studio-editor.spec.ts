@@ -132,10 +132,12 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   const tasksBefore = before.revision;
   expect(after.revision).toBe(tasksBefore);
 
-  // The new cut is what the Studio shows: the status, the timeline and the version log.
-  await expect(page.getByText("Ready for your review", { exact: true })).toBeVisible({
+  // The new cut is what the Studio shows: the status, the timeline and the version log. The
+  // post's pictures are MockProvider's, so it waits for review as the test stand-ins it is.
+  await expect(page.getByText("Test stand-ins, ready to review", { exact: true })).toBeVisible({
     timeout: 15_000,
   });
+  await expect(page.getByText("Ready for your review", { exact: true })).toHaveCount(0);
   await expect(
     timeline.getByRole("button", { name: `Scene 1, ${newLength.toFixed(1)} s` }),
   ).toBeVisible();

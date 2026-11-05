@@ -252,3 +252,71 @@ Not done or not verified:
   picture card, the limit messages (409 and 429) in the composer, and the hand-off from Brainstorm.
 - `CampaignThread` still says "Back to all briefs"; milestone 4 rebuilds that page.
 - Deploy order still matters: migration and API before the web app.
+
+## Milestone 4: campaign clarity
+
+Status: **done, committed locally.**
+
+What works:
+
+- **A campaign's page has four views** on the right rail: Chat, Plan, Agents, Activity. The open
+  one is in the address (`?view=`). All four share a header with the campaign's state and one
+  next action worked out from real state: answer the Manager's question, review the plan, see
+  what needs attention, or review the posts waiting for you.
+- **Chat** puts the plan summary and, once the plan has started, a **deliverables tracker** above
+  the conversation: one row per post, so five videos are five rows, each with its own steps
+  (written, shots, assembled, checked, approval) taken only from recorded state. The conversation
+  folds away and the choice is remembered per campaign; the composer and approve-all stay pinned.
+- **Plan** ("Executable plan · vN") lists what will be delivered, the order of work with the agent
+  responsible for each step, what approval starts (pictures and video only after the plan starts;
+  every post needs its own approval before it can be scheduled), the cost estimate and budget, and
+  what posts planned as video come out as on this server (joined clips, first clip only, or
+  stills). It shows no durations and no media price, because neither is recorded.
+- **Agents** shows what each agent produced, summarised by code from each finished task's stored
+  output, and the decisions on record: what the Manager assumed, what the check sent back for
+  another pass, and earlier findings applied.
+- **Activity** shows who is working, where people decide, and one event per stored record: the
+  brief, each plan proposed and approved (or started with no sign-off on record), each task
+  started and finished or stuck, each render queued, each post sent for approval and each
+  decision. It carries no model reasoning, prompts or task inputs.
+- **A stand-in is never called a finished video.** The post preview, the EnmoLab tiles, the take
+  badges, the deliverable statuses, the variant preview and the tracker all label test stand-ins,
+  and a post whose pictures are stand-ins reads "Test stand-ins, ready to review", not "Ready".
+
+API: `GET /campaigns/:id/results` and `GET /campaigns/:id/activity` (both `campaigns.read`);
+`TaskGraphDto.media`; `PostVariantDto.videoFailed`. No database change.
+
+Evidence (2026-11-06, this machine, mock model and stand-in pictures):
+
+- `full-checks.sh all` and the whole browser suite on the final code: see the commit message for
+  the counts.
+- `apps/api/test/integration/campaign-record.test.ts`: 12 tests, with a second campaign and
+  planted reasoning and inputs to prove neither leaks, a plan that started with no approver, an
+  archived and a budget-blocked agent, clips and imports not counted as renders, and cause before
+  effect at equal times.
+- `apps/web/e2e/phase11.campaign.spec.ts`: 8 browser tests on a five-video campaign, from the
+  plan view before approval (no task or render events yet) through the five-row tracker, the
+  agents and activity views, the folded conversation and phone width.
+- An independent review of the API found thirteen things, most of them wording that claimed more
+  than the stored rows hold: clips shown as the Visual Director's renders, a self-started plan
+  shown as approved by "someone", "sent back" said of a verdict that sent nothing back, an
+  archived agent shown as done. All fixed and tested.
+- Looked at: desktop, phone and dark screenshots of the four views and EnmoLab's stand-in labels
+  (`artifacts/full-experience-2026-11-05/m4-campaign/`).
+
+Not done or not verified:
+
+- **Owner decision:** the older per-agent drawer and the "See what it's thinking" line still show
+  the model's summarised thinking, which the plan for this milestone says not to reveal. The new
+  Activity view shows none. They were left as they are, since they are an existing, tested feature.
+- **Small plans start on their own on production** (`AUTO_START_MAX_POSTS`, 3 by default). That
+  is existing behaviour; the record now says so plainly and names nobody as having approved.
+- The six-step "Show the steps" strip (TeamPanel) is no longer on the campaign page; the header,
+  tracker and Activity view carry what it showed. The component is untouched.
+- No real provider and no joined video ran here: the test run was "first clip only" with
+  stand-ins throughout. Stuck work, an archived campaign, the budget wait, a plan with no
+  sign-off and more than 400 events are covered by unit and API tests, not in a browser.
+- A task's events describe its latest attempt only; earlier attempts are in the per-agent drawer.
+- When a render failed is not stored, so a failed render says so where it was queued.
+- The tracker has no "platform versions" step, so a stuck one on an image post shows only in the
+  header and the Agents view.

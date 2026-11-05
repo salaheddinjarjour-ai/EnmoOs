@@ -20,6 +20,7 @@ export * from "./design-rules";
 export * from "./design-edit";
 export * from "./team-map";
 export * from "./creation-intent";
+export * from "./campaign-record";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";

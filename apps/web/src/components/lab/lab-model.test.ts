@@ -11,6 +11,7 @@ import {
   shelfOf,
   uniquePaths,
   usualRenderLabel,
+  videoShelfNote,
   withClient,
   withShelf,
   zipFileName,
@@ -55,6 +56,28 @@ describe("shelves", () => {
       campaignId: null,
     });
     expect(withClient(filters, null, owner)).toEqual({ ...filters, clientId: null });
+  });
+});
+
+describe("videoShelfNote", () => {
+  const mock = { provider: "mock" };
+  const real = { provider: "higgsfield" };
+
+  it("says the Videos shelf holds pictures when the test server drew them", () => {
+    expect(videoShelfNote("video", [mock, mock])).toBe(
+      "The test server drew a picture in place of each video shot here: none of these is a video.",
+    );
+    expect(videoShelfNote("video", [mock, real, real])).toBe(
+      "1 of these 3 are pictures the test server drew in place of a video shot, not videos.",
+    );
+  });
+
+  it("says nothing over real videos, an empty shelf, or another shelf", () => {
+    expect(videoShelfNote("video", [real])).toBeNull();
+    expect(videoShelfNote("video", [])).toBeNull();
+    for (const shelf of ["all", "image", "frames"] as const) {
+      expect(videoShelfNote(shelf, [mock])).toBeNull();
+    }
   });
 });
 

@@ -82,10 +82,12 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         ...messageEffects(event.payload.message),
       ];
     case "agent.status":
-      // A task that finishes has stored its attempts; the activity drawer lists them.
+      // A task that finishes has stored its attempts; the activity drawer lists them. The
+      // campaign's record (agent results and activity) is read from the same tasks.
       return [
         invalidate(queryKeys.campaigns.tasks(event.payload.campaignId)),
         invalidate(queryKeys.agentActivity.runs(event.payload.campaignId)),
+        invalidate(queryKeys.campaigns.record(event.payload.campaignId)),
       ];
     case "agent.stream":
       // Folded into the live attempts only while a drawer holds them; an attempt's end means its
@@ -116,17 +118,22 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.dashboard.growths()),
         invalidate(queryKeys.dashboard.learningLists()),
         invalidate(queryKeys.dashboard.alertLists()),
+        // The campaign's record lists the post being sent for approval and decided on.
+        invalidate(queryKeys.campaigns.record(event.payload.campaignId)),
       ];
     case "scores.updated":
       // Scores only show in the growth tiles' weekly series.
       return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
-      // items show the post's first current take.
+      // items show the post's first current take. A campaign's record lists each render.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.assets.all),
         invalidate(queryKeys.calendar.all),
+        ...(event.payload.campaignId
+          ? [invalidate(queryKeys.campaigns.record(event.payload.campaignId))]
+          : []),
       ];
     case "publish.updated":
       // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
@@ -138,11 +145,13 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       ];
     case "approval.created":
     case "approval.resolved":
-      // The growth tiles' approval pass rate counts resolved rounds.
+      // The growth tiles' approval pass rate counts resolved rounds. The campaign's record
+      // lists each round and each decision.
       return [
         invalidate(queryKeys.approvals.all),
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.dashboard.growths()),
+        invalidate(queryKeys.campaigns.record(event.payload.campaignId)),
       ];
     case "alert":
       return [

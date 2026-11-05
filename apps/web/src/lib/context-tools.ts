@@ -54,6 +54,12 @@ export interface PageTool {
   href: string;
   active?: boolean;
   count?: number;
+  /**
+   * The screen of the tab this tool stands in for while the page is open (the screen's address,
+   * "/brief"): the rail lists the tool in that screen's place instead of both. A campaign's own
+   * Chat stands in for the Brief's "Chat", so the rail never shows two tools of one name.
+   */
+  replaces?: string;
 }
 
 export interface ContextRailModel {
@@ -100,22 +106,37 @@ export function contextRail({
   // When the open page marks one of its own tools as current (a client's Brand), that is where
   // the person is; the screen above it (Projects) is then the way back, not a second "current".
   const pageHasCurrent = pageTools.some((tool) => tool.active);
-  const screens: ContextTool[] = tabItems(tab.id, capabilities).map((item) => ({
-    id: item.href,
-    label: RAIL_LABELS[item.href] ?? item.label,
-    icon: RAIL_ICONS[item.href] ?? item.icon,
-    href: navHref(item, clientId),
-    active: isNavItemActive(item, pathname) && !pageHasCurrent,
-    count: counts?.[item.href] ?? 0,
-  }));
-  const fromPage: ContextTool[] = pageTools.map((tool) => ({
+  const ofPage = (tool: PageTool): ContextTool => ({
     id: `page:${tool.id}`,
     label: tool.label,
     icon: tool.icon,
     href: tool.href,
     active: tool.active ?? false,
     count: tool.count ?? 0,
-  }));
+  });
+  const items = tabItems(tab.id, capabilities);
+  // A page's tool that stands in for one of the tab's screens is listed in that screen's place.
+  const standIns = new Map(
+    pageTools.flatMap((tool) =>
+      tool.replaces && items.some((item) => item.href === tool.replaces)
+        ? [[tool.replaces, tool] as const]
+        : [],
+    ),
+  );
+  const screens: ContextTool[] = items.map((item) => {
+    const standIn = standIns.get(item.href);
+    if (standIn) return ofPage(standIn);
+    return {
+      id: item.href,
+      label: RAIL_LABELS[item.href] ?? item.label,
+      icon: RAIL_ICONS[item.href] ?? item.icon,
+      href: navHref(item, clientId),
+      active: isNavItemActive(item, pathname) && !pageHasCurrent,
+      count: counts?.[item.href] ?? 0,
+    };
+  });
+  const placed = new Set(standIns.values());
+  const fromPage: ContextTool[] = pageTools.filter((tool) => !placed.has(tool)).map(ofPage);
 
   return { tab: tab.id, heading: `${tab.label} tools`, tools: [...screens, ...fromPage] };
 }

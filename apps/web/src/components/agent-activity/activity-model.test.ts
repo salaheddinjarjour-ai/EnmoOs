@@ -1,7 +1,13 @@
 import type { AgentRunSummaryDto, AgentTaskDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import type { LiveAttempt } from "@/lib/agent-stream";
-import { defaultSelection, parsedReply, summaryLine, workItems } from "./activity-model";
+import {
+  defaultSelection,
+  parsedReply,
+  selectionForTask,
+  summaryLine,
+  workItems,
+} from "./activity-model";
 
 const AT = (minute: number) => `2027-02-01T10:${String(minute).padStart(2, "0")}:00.000Z`;
 
@@ -183,6 +189,46 @@ describe("workItems", () => {
       ["a1", "a2"],
       ["b1"],
     ]);
+  });
+});
+
+describe("selectionForTask", () => {
+  it("opens on the work of the task asked for, not on the agent's latest", () => {
+    const items = workItems("COPYWRITER", {
+      tasks: [task("1", { status: "SUCCEEDED" }), task("2", { status: "SUCCEEDED" })],
+      runs: [
+        run("r1"),
+        run("r2", { taskId: "2", postRef: "p2", streamId: "st_2", createdAt: AT(3) }),
+      ],
+      live: [],
+    });
+    const first = items.find((item) => item.taskId === "1")!;
+    expect(selectionForTask(items, "1")).toBe(first.id);
+    // Without a task, the drawer opens on the latest work that ran.
+    expect(defaultSelection(items)).not.toBe(first.id);
+    expect(selectionForTask(items, "missing")).toBeNull();
+    expect(selectionForTask([], "1")).toBeNull();
+  });
+
+  it("prefers the task's own call to a take review riding on it", () => {
+    const items = workItems("VISUAL_DIRECTOR", {
+      tasks: [task("1", { agent: "VISUAL_DIRECTOR", action: "direct", status: "SUCCEEDED" })],
+      runs: [
+        run("v1", { agent: "VISUAL_DIRECTOR", action: "review", streamId: "st_review" }),
+        run("d1", {
+          agent: "VISUAL_DIRECTOR",
+          action: "direct",
+          streamId: "st_direct",
+          createdAt: AT(2),
+        }),
+      ],
+      live: [],
+    });
+    const picked = items.find((item) => item.id === selectionForTask(items, "1"));
+    expect(picked?.action).toBe("direct");
+    // A queued task has one entry: itself.
+    const queued = workItems("COPYWRITER", { tasks: [task("3")], runs: [], live: [] });
+    expect(selectionForTask(queued, "3")).toBe("task:3");
   });
 });
 

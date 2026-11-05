@@ -165,6 +165,8 @@ describe("effectsOf", () => {
       // The Strategist's applied learnings arrive with its post updates.
       { kind: "invalidate", queryKey: queryKeys.dashboard.learningLists() },
       { kind: "invalidate", queryKey: queryKeys.dashboard.alertLists() },
+      // The campaign's record lists the post's approval rounds.
+      { kind: "invalidate", queryKey: queryKeys.campaigns.record("c1") },
     ]);
   });
 
@@ -210,7 +212,7 @@ describe("effectsOf", () => {
     expect(effects).toContainEqual({ kind: "invalidate", queryKey: queryKeys.budget });
   });
 
-  it("refreshes the campaign's tasks and stored attempts on agent status", () => {
+  it("refreshes the campaign's tasks, stored attempts and record on agent status", () => {
     expect(
       invalidated({
         type: "agent.status",
@@ -226,6 +228,7 @@ describe("effectsOf", () => {
     ).toEqual([
       queryKeyId(queryKeys.campaigns.tasks("c1")),
       queryKeyId(queryKeys.agentActivity.runs("c1")),
+      queryKeyId(queryKeys.campaigns.record("c1")),
     ]);
   });
 
@@ -254,7 +257,7 @@ describe("effectsOf", () => {
     ]);
   });
 
-  it("refreshes post cards, the Vault and the calendar when a take changes", () => {
+  it("refreshes post cards, the Vault, the calendar and the campaign's record when a take changes", () => {
     expect(
       invalidated({
         type: "asset.updated",
@@ -272,6 +275,7 @@ describe("effectsOf", () => {
       queryKeyId(queryKeys.posts.all),
       queryKeyId(queryKeys.assets.all),
       queryKeyId(queryKeys.calendar.all),
+      queryKeyId(queryKeys.campaigns.record("c1")),
     ]);
   });
 
@@ -306,6 +310,128 @@ describe("effectsOf", () => {
       queryKeyId(queryKeys.dashboard.learningLists()),
       queryKeyId(queryKeys.dashboard.growths()),
     ]);
+  });
+});
+
+describe("a campaign's record (agent results and activity)", () => {
+  /** Whether invalidating `event`'s keys refetches `queryKey`: a key refreshes all under it. */
+  const refreshes = (event: RealtimeEvent, queryKey: readonly unknown[]) =>
+    effectsOf(event).some(
+      (effect) =>
+        effect.kind === "invalidate" &&
+        effect.queryKey.length <= queryKey.length &&
+        effect.queryKey.every((part, index) => part === queryKey[index]),
+    );
+  const both = (event: RealtimeEvent, campaignId = "c1") =>
+    refreshes(event, queryKeys.campaigns.results(campaignId)) &&
+    refreshes(event, queryKeys.campaigns.activity(campaignId));
+
+  const round = { requestId: "r1", postId: "post1", campaignId: "c1", clientId: "cl1", round: 1 };
+  const take = {
+    assetId: "a1",
+    clientId: "cl1",
+    campaignId: "c1" as string | null,
+    postId: "post1" as string | null,
+    status: "READY" as const,
+    version: 1,
+    isCurrent: true,
+  };
+
+  it("keeps both reads under one root, inside the campaign's own", () => {
+    const root = queryKeys.campaigns.record("c1");
+    for (const key of [queryKeys.campaigns.results("c1"), queryKeys.campaigns.activity("c1")]) {
+      expect(key.slice(0, root.length)).toEqual([...root]);
+    }
+    expect(root.slice(0, 3)).toEqual([...queryKeys.campaigns.detail("c1")]);
+    expect(queryKeys.campaigns.results("c1")).not.toEqual(queryKeys.campaigns.activity("c1"));
+  });
+
+  it("is refreshed by a task moving, a post moving, a render and an approval", () => {
+    const moving: RealtimeEvent[] = [
+      {
+        type: "agent.status",
+        payload: {
+          campaignId: "c1",
+          taskId: "k1",
+          agent: "COPYWRITER",
+          postRef: "p1",
+          state: "done",
+          line: "Copywriter ✓ 1/1",
+        },
+      },
+      {
+        type: "post.updated",
+        payload: {
+          postId: "post1",
+          campaignId: "c1",
+          clientId: "cl1",
+          status: "PENDING_APPROVAL",
+          column: "APPROVAL",
+          pill: "PENDING_APPROVAL",
+          needsAttention: false,
+        },
+      },
+      { type: "asset.updated", payload: take },
+      { type: "approval.created", payload: round },
+      { type: "approval.resolved", payload: { ...round, status: "APPROVED" } },
+    ];
+    for (const event of moving) {
+      expect(both(event), event.type).toBe(true);
+      // Only that campaign's record: another campaign's is left alone.
+      expect(both(event, "c2"), event.type).toBe(false);
+    }
+  });
+
+  it("is refreshed by a plan and by the conversation moving on", () => {
+    expect(
+      both({
+        type: "plan.proposed",
+        payload: { campaignId: "c1", threadId: "t1", graphId: "g1", version: 1 },
+      }),
+    ).toBe(true);
+    const plan: ChatMessageDto = {
+      ...text("m8"),
+      kind: "PLAN",
+      payload: { graphId: "g1", version: 1 },
+    };
+    const card: ChatMessageDto = { ...text("m9"), kind: "POST_CARD", payload: { postIds: ["a"] } };
+    for (const message of [text("m7"), plan, card]) {
+      expect(both({ type: "message.created", payload: { threadId: "t1", message } })).toBe(true);
+    }
+  });
+
+  it("is left alone by what says nothing about a campaign's work", () => {
+    // A picture made in a conversation belongs to no campaign.
+    expect(
+      effectsOf({ type: "asset.updated", payload: { ...take, campaignId: null, postId: null } }),
+    ).toEqual([
+      { kind: "invalidate", queryKey: queryKeys.posts.all },
+      { kind: "invalidate", queryKey: queryKeys.assets.all },
+      { kind: "invalidate", queryKey: queryKeys.calendar.all },
+    ]);
+    const progress: ChatMessageDto = {
+      ...text("m2"),
+      kind: "PROGRESS",
+      payload: { graphId: "g1", aggregate: [], line: "" },
+    };
+    // The progress line fires on every task transition; the task's own event does the refresh.
+    expect(both({ type: "message.updated", payload: { threadId: "t1", message: progress } })).toBe(
+      false,
+    );
+    expect(both({ type: "scores.updated", payload: { clientId: "cl1", variants: 4 } })).toBe(false);
+    expect(
+      both({
+        type: "budget.updated",
+        payload: {
+          day: "2027-02-01",
+          used: 10,
+          cap: 100,
+          remaining: 90,
+          blockedTasks: 0,
+          resetsAt: "2027-02-02T00:00:00.000Z",
+        },
+      }),
+    ).toBe(false);
   });
 });
 

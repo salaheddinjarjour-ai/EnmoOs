@@ -342,14 +342,17 @@ test("the variant tabs preview each platform at its native ratio, and the carous
 
     // The TikTok: 9:16, played live in Remotion's Player (the Designer's composition once the
     // variant has one, else the EnmoReel with every scene's overlay) while the noop assembler
-    // sends its first clip, which the chip says.
+    // sends its first clip, which the chip says. Here that clip is MockProvider's picture, so the
+    // chip says the file is a stand-in picture and gives it no length.
     const video = variantOf(tiktok, "TIKTOK");
     drawer = await openDrawer(page, tiktok);
     const panel = await openVariantTab(drawer, "TIKTOK");
     const player = panel.getByRole("group", { name: "TikTok 9:16 video, motion preview" });
     await expectRatio(player, nativeRatio(video));
     await expect(panel.getByRole("img", { name: "TikTok 9:16 video, first clip" })).toHaveCount(0);
-    await expect(panel).toContainText("The file is only the first");
+    expect(tiktok.placeholderVisuals).toBe(true);
+    await expect(panel).toContainText("Preview. The file is a stand-in picture, not a video");
+    await expect(panel).not.toContainText("The file is only the first");
     if (video.design) {
       // A designed reel types its words letter by letter, so the chip is what stands still.
       await expect(panel).toContainText("Designed");

@@ -152,6 +152,38 @@ describe("deliverableStatus", () => {
     });
     expect(deliverableStatus(post({ needsAttention: true })).tone).toBe("warning");
   });
+
+  it("never reads as a finished piece while its visuals are the test server's stand-ins", () => {
+    const standIn = (overrides: Partial<StatusPost> = {}) =>
+      deliverableStatus(post({ placeholderVisuals: true, ...overrides }));
+    expect(standIn()).toEqual({ label: "Test stand-ins, ready to review", tone: "ready" });
+    expect(standIn({ status: "APPROVED", currentApproval: null })).toEqual({
+      label: "Approved (test stand-ins)",
+      tone: "done",
+    });
+    expect(standIn({ status: "SCHEDULED", currentApproval: null }).label).toBe(
+      "Scheduled (test stand-ins)",
+    );
+    for (const said of [standIn(), standIn({ status: "APPROVED", currentApproval: null })]) {
+      expect(said.label).not.toBe("Ready for your review");
+      expect(said.label).not.toBe("Approved");
+    }
+    // Real visuals read as before, whether the flag is false or the caller has none.
+    expect(deliverableStatus(post({ placeholderVisuals: false })).label).toBe(
+      "Ready for your review",
+    );
+    expect(deliverableStatus(post({ placeholderVisuals: false, status: "APPROVED" })).label).toBe(
+      "Approved",
+    );
+    // Stand-ins change nothing about a post that is still being made, or that needs a person.
+    expect(standIn({ status: "VISUALIZING", currentApproval: null }).label).toBe("Rendering");
+    expect(standIn({ failed: true }).label).toBe("Needs attention");
+    expect(
+      standIn({
+        currentApproval: { ...post().currentApproval!, canDecide: false, stepName: "Salah" },
+      }).label,
+    ).toBe("Waiting for Salah");
+  });
 });
 
 describe("deliverable shelves, order and filter", () => {

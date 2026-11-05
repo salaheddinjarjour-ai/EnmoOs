@@ -83,6 +83,56 @@ describe("contextRail", () => {
     expect(rail?.tools.filter((tool) => tool.active).map((tool) => tool.label)).toEqual(["Agents"]);
   });
 
+  it("lists a page's tool in the place of the screen it stands in for", () => {
+    const tools = (active: string) =>
+      contextRail({
+        pathname: "/brief/cm1",
+        clientId: "cl1",
+        capabilities: [],
+        pageTools: [
+          {
+            id: "chat",
+            label: "Chat",
+            icon: "chat",
+            href: "/brief/cm1",
+            active: active === "chat",
+            replaces: "/brief",
+          },
+          {
+            id: "plan",
+            label: "Plan",
+            icon: "plan",
+            href: "/brief/cm1?view=plan",
+            active: active === "plan",
+          },
+        ],
+      })?.tools;
+    // One Chat, the campaign's own, where the Brief's "Chat" was; the page's other tools follow.
+    expect(tools("chat")?.map((tool) => [tool.label, tool.active])).toEqual([
+      ["Chat", true],
+      ["Brainstorm", false],
+      ["Logo ideas", false],
+      ["Plan", false],
+    ]);
+    expect(tools("chat")?.[0]).toMatchObject({ id: "page:chat", href: "/brief/cm1" });
+    expect(tools("chat")?.at(-1)).toMatchObject({ id: "page:plan", href: "/brief/cm1?view=plan" });
+    expect(
+      tools("plan")
+        ?.filter((tool) => tool.active)
+        .map((tool) => tool.label),
+    ).toEqual(["Plan"]);
+  });
+
+  it("adds a tool after the screens when the screen it would stand in for isn't in the tab", () => {
+    const rail = contextRail({
+      pathname: "/lab",
+      clientId: null,
+      capabilities: [],
+      pageTools: [{ id: "chat", label: "Chat", icon: "chat", href: "/x", replaces: "/brief" }],
+    });
+    expect(rail?.tools.map((tool) => tool.label)).toEqual(["Assets", "Approvals", "Chat"]);
+  });
+
   it("keeps the screen current while none of the page's tools is", () => {
     const rail = contextRail({
       pathname: "/clients/cl1",

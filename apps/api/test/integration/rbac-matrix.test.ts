@@ -242,6 +242,20 @@ const ROUTES: readonly RouteCase[] = [
     payload: () => ({ messageId: MISSING, intent: "image" }),
   },
 
+  // ── a campaign's record (full experience, milestone 4) ──
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/results",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/results`,
+  },
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/activity",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/activity`,
+  },
+
   // ── a client's conversations (full experience, milestone 3) ──
   {
     method: "GET",

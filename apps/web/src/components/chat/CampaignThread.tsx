@@ -2,36 +2,68 @@
 
 import type { AgentTaskDto, CampaignDto, ChatMessageDto, PostDto } from "@enmo/shared";
 import Link from "next/link";
-import { useEffect, useMemo, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AgentActivityProvider } from "@/components/agent-activity/AgentActivityProvider";
+import { ActivityView } from "@/components/campaign/ActivityView";
+import { AgentsView } from "@/components/campaign/AgentsView";
+import { CampaignHeader } from "@/components/campaign/CampaignHeader";
+import {
+  campaignTools,
+  headerState,
+  needsAttention,
+  VIEW_PARAM,
+  viewOf,
+  viewSearch,
+  type CampaignView,
+} from "@/components/campaign/campaign-view-model";
+import { DeliverablesTracker } from "@/components/campaign/DeliverablesTracker";
+import { PlanSummaryCard } from "@/components/campaign/PlanSummaryCard";
+import { PlanView } from "@/components/campaign/PlanView";
 import { Button } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
-import { RelativeTime } from "@/components/ui/time";
 import { useApprovals } from "@/hooks/useApprovals";
+import { useCampaignResults } from "@/hooks/useCampaignRecord";
 import { useCampaign, useCampaignTasks } from "@/hooks/useCampaigns";
 import { usePosts } from "@/hooks/usePosts";
+import { useTaskGraph } from "@/hooks/useTaskGraph";
 import { usePostMessage, useThreadMessages } from "@/hooks/useThread";
 import { ApiError, errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { useConversationFold } from "@/lib/conversation-fold";
+import { usePageTools } from "@/lib/page-tools";
 import { useRealtimeThread } from "@/lib/realtime";
 import { ApproveAllBar } from "./ApproveAllBar";
-import { CampaignStatusBadge } from "./CampaignStatusBadge";
 import type { ClarifyReply } from "./ClarifyCard";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { DraftsInProgress } from "./DraftsInProgress";
-import { TeamPanel } from "./TeamPanel";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 import { ThreadExtras } from "./ThreadExtras";
 import { useReplyDeadline } from "./use-reply-deadline";
-import { agentsAtWork, hasPosts, managerThinking, requestsWithCards } from "./thread-model";
+import {
+  agentsAtWork,
+  composerMode,
+  hasPosts,
+  managerThinking,
+  requestsWithCards,
+} from "./thread-model";
 
 /*
- * One campaign's thread (MASTER_PLAN §03 "The Brief"): the team at work (UI revision R11), the brief
- * conversation, the plan card, live progress, and the post cards landing in approval, with approve-all and the composer pinned to
- * the bottom. The page streams the thread's events while it is open (lib/realtime). The progress
- * rows and the Manager's thinking line open the activity drawer: what each agent is thinking and
+ * One campaign's page, in four views that share one header (the campaign, where it stands, and
+ * the one thing to do next). The views are the right rail's tools, and the open one is in the
+ * address (`?view=`; Chat has none):
+ *   Chat      the plan in two lines, what the plan is making post by post, then the conversation
+ *             (MASTER_PLAN §03 "The Brief"): the brief, the plan card, live progress and the post
+ *             cards landing in approval. The conversation folds; approve-all and the composer stay
+ *             pinned to the bottom either way.
+ *   Plan      the newest plan, laid out to be read before it starts.
+ *   Agents    what each agent has produced, and what was decided along the way.
+ *   Activity  what the system recorded, event by event.
+ * The page streams the conversation's events while it is open (lib/realtime). The progress rows
+ * and the Manager's thinking line open the activity drawer: what each agent is thinking and
  * writing, live.
  */
 
@@ -59,7 +91,7 @@ export function CampaignThread({ campaignId }: { campaignId: string }) {
             href="/brief"
             className="text-sm text-steel underline underline-offset-4 hover:text-paper"
           >
-            Back to all briefs
+            Back to Brief
           </Link>
           {missing ? null : (
             <Button size="sm" onClick={() => void campaign.refetch()}>
@@ -73,16 +105,38 @@ export function CampaignThread({ campaignId }: { campaignId: string }) {
   return <Thread campaign={campaign.data} />;
 }
 
+/** Where "Answer the question", "Ask for a plan change" and "Review N posts" put the reader. */
+type ChatTarget = "reply" | "composer" | "posts";
+
 function Thread({ campaign }: { campaign: CampaignDto }) {
   useRealtimeThread(campaign.threadId);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // The open view lives in the address, so the rail's tools, a link and the page agree.
+  const view = viewOf(params.get(VIEW_PARAM));
+  usePageTools(campaignTools(campaign.id, view));
+  // The address is rewritten in place (the router follows the History API), so the view changes
+  // at once and what is typed in the composer stays where it is.
+  const setView = (next: CampaignView) =>
+    window.history.replaceState(null, "", `${pathname}${viewSearch(params.toString(), next)}`);
+
   const messages = useThreadMessages(campaign.threadId);
   const producing = hasPosts(campaign);
   const posts = usePosts({ campaignId: campaign.id }, { enabled: producing });
   const approvals = useApprovals({ campaignId: campaign.id }, { enabled: producing });
   const hasEscalations = messages.data?.some((message) => message.kind === "ESCALATION") ?? false;
-  const tasks = useCampaignTasks(campaign.id, { enabled: hasEscalations });
+  // The deliverables read each post's steps from its tasks; escalation cards, whether theirs is
+  // still open.
+  const tasks = useCampaignTasks(campaign.id, { enabled: producing || hasEscalations });
+  const latest = campaign.latestGraph;
+  const graph = useTaskGraph(latest?.id ?? "", { enabled: latest !== null });
+  const results = useCampaignResults(campaign.id, {
+    enabled: producing || view === "agents" || view === "activity",
+  });
   const canPost = useCan("chat.post");
+  const canRequestChanges = useCan("plan.requestChanges");
   const reply = usePostMessage(campaign.threadId);
+  const [conversationOpen, setConversationOpen] = useConversationFold(campaign.id);
 
   const postsById = useMemo(
     () =>
@@ -119,54 +173,232 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
       }
     : null;
 
+  const waitingApprovals =
+    reviewable?.filter((request) => request.status === "PENDING" && request.canDecide).length ?? 0;
+  const header = messages.data
+    ? headerState({
+        campaign,
+        messages: messages.data,
+        waitingApprovals,
+        needsAttention: results.data ? needsAttention(results.data.agents) : false,
+      })
+    : null;
+  const canAskChange =
+    canRequestChanges &&
+    messages.data !== undefined &&
+    composerMode(campaign, messages.data).kind === "plan-changes";
+
+  // A view starts at its top. A step that leads into the chat (below) then moves to its target.
+  const shownView = useRef(view);
+  useEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    window.scrollTo({ top: 0 });
+  }, [view]);
+
+  const chat = useRef<HTMLDivElement>(null);
+  const target = useRef<ChatTarget | null>(null);
+  const [asked, setAsked] = useState(0);
+  function goToChat(next: ChatTarget) {
+    target.current = next;
+    // The question and the post cards are in the conversation: it has to be open to reach them.
+    if (next !== "composer" && !conversationOpen) setConversationOpen(true);
+    if (view !== "chat") setView("chat");
+    setAsked((count) => count + 1);
+  }
+  useEffect(() => {
+    const wanted = target.current;
+    const root = chat.current;
+    // Waits for the chat to be the open view (the address changes a moment after the click).
+    if (!wanted || !root || view !== "chat") return;
+    target.current = null;
+    if (wanted === "posts") {
+      const card =
+        root.querySelector<HTMLElement>('[data-post-card][data-waiting="true"]') ??
+        root.querySelector<HTMLElement>("[data-post-card]");
+      card?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+    const field =
+      (wanted === "reply"
+        ? root.querySelector<HTMLTextAreaElement>(
+            'section[aria-label="Clarifying question"] textarea:not(:disabled)',
+          )
+        : null) ??
+      root.querySelector<HTMLTextAreaElement>("[data-composer] textarea:not(:disabled)");
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [view, asked, conversationOpen]);
+
+  function takeStep() {
+    const step = header?.step;
+    if (!step) return;
+    switch (step.kind) {
+      case "answer":
+        goToChat("reply");
+        break;
+      // Already on the view the step leads to: bring what it is about into view instead.
+      case "plan":
+        if (view === "plan") reveal("[data-plan-decision]");
+        else setView("plan");
+        break;
+      case "attention":
+        if (view === "agents") reveal('[data-agent-state="needs_attention"]');
+        else setView("agents");
+        break;
+      case "posts":
+        goToChat("posts");
+        break;
+      case "none":
+        break;
+    }
+  }
+
   return (
     <AgentActivityProvider campaignId={campaign.id}>
       <div className="mx-auto flex w-full max-w-4xl flex-col">
-        <ThreadHeader
+        <CampaignHeader
           campaign={campaign}
+          view={view}
           working={campaign.status === "PRODUCING" && agentsAtWork(messages.data ?? [])}
+          state={header}
+          onStep={takeStep}
+          onView={setView}
         />
-        {messages.data ? (
-          <TeamPanel
-            campaign={campaign}
+
+        {/* The chat stays mounted under the other views, so a reply being typed is not lost. */}
+        <div ref={chat} hidden={view !== "chat"}>
+          {latest ? (
+            <PlanSummaryCard
+              version={latest.version}
+              graph={graph}
+              canAskChange={canAskChange}
+              onReview={() => setView("plan")}
+              onAskChange={() => goToChat("composer")}
+            />
+          ) : null}
+          {producing ? (
+            <DeliverablesTracker
+              posts={posts}
+              tasks={tasks}
+              videoOutput={graph.data?.media.videoOutput}
+            />
+          ) : null}
+
+          <Conversation
             messages={messages.data}
-            waitingApprovals={reviewable?.filter((request) => request.canDecide).length ?? 0}
+            open={conversationOpen}
+            onToggle={() => setConversationOpen(!conversationOpen)}
+          >
+            {messages.isPending ? (
+              <LoadingRegion label="Loading the thread">
+                <div className="flex flex-col gap-8">
+                  <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
+                  <SkeletonText lines={3} className="max-w-xl" />
+                </div>
+              </LoadingRegion>
+            ) : messages.isError ? (
+              <div className="flex flex-col items-start gap-4">
+                <FormAlert>{errorMessage(messages.error)}</FormAlert>
+                <Button size="sm" onClick={() => void messages.refetch()}>
+                  Try again
+                </Button>
+              </div>
+            ) : (
+              <ThreadBody
+                campaign={campaign}
+                messages={messages.data}
+                posts={postsById}
+                tasks={tasksById}
+                clarifyReply={clarifyReply}
+              />
+            )}
+          </Conversation>
+          <DraftsInProgress campaign={campaign} messages={messages.data} posts={posts.data} />
+          {/* What comes after the posts (the client's review link, the contract, the media plan)
+              follows them, so the conversation and the post cards are what a reader meets first. */}
+          <ThreadExtras campaign={campaign} />
+
+          <div
+            data-composer
+            className="sticky bottom-0 z-10 mt-10 flex flex-col gap-3 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6"
+          >
+            {reviewable ? <ApproveAllBar requests={reviewable} /> : null}
+            {messages.data ? <Composer campaign={campaign} messages={messages.data} /> : null}
+          </div>
+        </div>
+
+        {view === "plan" ? (
+          <PlanView campaign={campaign} graph={latest ? graph : null} posts={posts.data} />
+        ) : view === "agents" ? (
+          <AgentsView results={results} onOpenActivity={() => setView("activity")} />
+        ) : view === "activity" ? (
+          <ActivityView
+            campaignId={campaign.id}
+            results={results}
+            graph={latest ? (graph.data ?? null) : null}
+            posts={posts.data}
           />
         ) : null}
-        {messages.isPending ? (
-          <LoadingRegion label="Loading the thread">
-            <div className="flex flex-col gap-8">
-              <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
-              <SkeletonText lines={3} className="max-w-xl" />
-            </div>
-          </LoadingRegion>
-        ) : messages.isError ? (
-          <div className="flex flex-col items-start gap-4">
-            <FormAlert>{errorMessage(messages.error)}</FormAlert>
-            <Button size="sm" onClick={() => void messages.refetch()}>
-              Try again
-            </Button>
-          </div>
-        ) : (
-          <ThreadBody
-            campaign={campaign}
-            messages={messages.data}
-            posts={postsById}
-            tasks={tasksById}
-            clarifyReply={clarifyReply}
-          />
-        )}
-        <DraftsInProgress campaign={campaign} messages={messages.data} posts={posts.data} />
-        {/* What comes after the posts (the client's review link, the contract, the media plan)
-            follows them, so the conversation and the post cards are what a reader meets first. */}
-        <ThreadExtras campaign={campaign} />
-
-        <div className="sticky bottom-0 z-10 mt-10 flex flex-col gap-3 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6">
-          {reviewable ? <ApproveAllBar requests={reviewable} /> : null}
-          {messages.data ? <Composer campaign={campaign} messages={messages.data} /> : null}
-        </div>
       </div>
     </AgentActivityProvider>
+  );
+}
+
+/**
+ * The conversation as a section that folds: its title and how many messages it holds, and under
+ * it the conversation itself. Folded, it stays in the page (hidden), so nothing in it is lost.
+ */
+function Conversation({
+  messages,
+  open,
+  onToggle,
+  children,
+}: {
+  messages: readonly ChatMessageDto[] | undefined;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const bodyId = useId();
+  // The live progress line is the team's work, not a message someone wrote.
+  const count = messages?.filter((message) => message.kind !== "PROGRESS").length;
+  return (
+    <section aria-label="Conversation section" className="flex flex-col">
+      <h2 className="mb-6">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={onToggle}
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-left transition-colors duration-200 hover:bg-raised"
+        >
+          <span className="flex flex-wrap items-baseline gap-x-2.5">
+            <span className="font-display text-base font-semibold tracking-tight text-paper">
+              Conversation
+            </span>
+            {count === undefined ? null : (
+              <span className="text-xs tabular-nums text-steel">
+                {count} {count === 1 ? "message" : "messages"}
+              </span>
+            )}
+          </span>
+          <span
+            aria-hidden
+            className={cx(
+              "text-xs text-steel transition-transform duration-200",
+              open && "rotate-180",
+            )}
+          >
+            ▾
+          </span>
+        </button>
+      </h2>
+      <div id={bodyId} hidden={!open}>
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -188,17 +420,22 @@ function ThreadBody({
   const thinking = managerThinking(campaign, messages);
   const count = messages.length;
 
-  // Follow new messages when the reader is already at the bottom (or on first load).
-  const followRef = useRef(true);
+  // Follow new messages while the reader is at the bottom. A page opened on a long conversation
+  // stays at its top, where the campaign's header and its next step are: null until the first
+  // messages are drawn, then whether the bottom of the page is in view.
+  const followRef = useRef<boolean | null>(null);
   useEffect(() => {
     const onScroll = () => {
-      followRef.current =
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 240;
+      followRef.current = atBottom();
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   useEffect(() => {
+    if (followRef.current === null) {
+      followRef.current = atBottom();
+      return;
+    }
     if (followRef.current) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [count, thinking]);
 
@@ -228,26 +465,14 @@ function ThreadBody({
   );
 }
 
-function ThreadHeader({ campaign, working }: { campaign: CampaignDto; working: boolean }) {
-  return (
-    <header className="mb-10 flex flex-col gap-3">
-      <Link
-        href="/brief"
-        className="w-fit text-xs text-steel transition-colors duration-200 hover:text-paper font-medium"
-      >
-        ← Home
-      </Link>
-      <h1 className="font-display text-3xl font-medium tracking-tight text-balance text-paper sm:text-4xl">
-        {campaign.name}
-      </h1>
-      <div className="flex flex-wrap items-center gap-2.5 text-sm text-steel">
-        <CampaignStatusBadge status={campaign.status} working={working} />
-        <span>{campaign.client?.name ?? "Client to be confirmed"}</span>
-        <span aria-hidden>·</span>
-        <span>
-          Briefed <RelativeTime iso={campaign.briefAt} />
-        </span>
-      </div>
-    </header>
-  );
+/** Scrolls to the first match and puts the keyboard on its first control, when it has one. */
+function reveal(selector: string): void {
+  const found = document.querySelector<HTMLElement>(selector);
+  if (!found) return;
+  found.querySelector<HTMLElement>("button, a[href]")?.focus({ preventScroll: true });
+  found.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function atBottom(): boolean {
+  return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 240;
 }

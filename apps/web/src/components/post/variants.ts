@@ -192,6 +192,23 @@ export interface VideoStage {
   durationSec: number | null;
 }
 
+/** Said beside an assembled video whose scenes are the test server's stand-in pictures. */
+export const STAND_IN_VIDEO_NOTE = "Test video made from stand-in pictures";
+
+/**
+ * What an assembled video has to say about itself: a real file joined by ffmpeg or Remotion from
+ * stand-in pictures plays like a video, and is a test. Nothing for real visuals, before assembly,
+ * or for the first-clip-only file (which has its own label).
+ */
+export function assembledVideoNote(
+  assembler: VideoStage["assembler"],
+  placeholderVisuals: boolean,
+): string | null {
+  return placeholderVisuals && assembler !== null && assembler !== "noop"
+    ? STAND_IN_VIDEO_NOTE
+    : null;
+}
+
 export type VariantStage =
   /** The platform can't take the post type (TikTok has no stories). */
   | { mode: "unsupported" }

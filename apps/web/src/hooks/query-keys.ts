@@ -48,6 +48,16 @@ export const queryKeys = {
     detail: (campaignId: string) => ["campaigns", "detail", campaignId] as const,
     /** GET /campaigns/:id/tasks */
     tasks: (campaignId: string) => ["campaigns", "detail", campaignId, "tasks"] as const,
+    /**
+     * The campaign's record: what each agent produced (GET /campaigns/:id/results) and what
+     * happened (GET /campaigns/:id/activity). Both sit under one root, so the realtime events that
+     * move a campaign along refresh them with one invalidation.
+     */
+    record: (campaignId: string) => ["campaigns", "detail", campaignId, "record"] as const,
+    results: (campaignId: string) =>
+      ["campaigns", "detail", campaignId, "record", "results"] as const,
+    activity: (campaignId: string) =>
+      ["campaigns", "detail", campaignId, "record", "activity"] as const,
   },
   /**
    * The activity drawer: a campaign's stored attempts (GET /campaigns/:id/agent-runs), the

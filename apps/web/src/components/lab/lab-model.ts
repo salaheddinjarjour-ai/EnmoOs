@@ -35,6 +35,22 @@ export function withShelf(filters: VaultFilters, shelf: LabShelf): VaultFilters 
   };
 }
 
+/**
+ * Said over the Videos shelf when what it lists are pictures the test server drew in the place of
+ * video shots: the shelf is named for what was planned, not for what these files are.
+ */
+export function videoShelfNote(
+  shelf: LabShelf,
+  takes: readonly Pick<AssetDto, "provider">[],
+): string | null {
+  if (shelf !== "video") return null;
+  const standIns = takes.filter((take) => take.provider === "mock").length;
+  if (standIns === 0) return null;
+  return standIns === takes.length
+    ? "The test server drew a picture in place of each video shot here: none of these is a video."
+    : `${standIns} of these ${takes.length} are pictures the test server drew in place of a video shot, not videos.`;
+}
+
 /** Picking a client keeps the other filters, but a campaign only while it belongs to that client. */
 export function withClient(
   filters: VaultFilters,
@@ -386,11 +402,16 @@ export interface DeliverableStatus {
 }
 
 type StatusPost = Pick<PostDto, "status" | "failed" | "needsAttention" | "currentApproval"> &
-  Partial<Pick<PostDto, "publishing">>;
+  Partial<Pick<PostDto, "publishing" | "placeholderVisuals">>;
 
-/** Where a deliverable stands, in plain words, for its card and the Studio's header. */
+/**
+ * Where a deliverable stands, in plain words, for its card and the Studio's header. A post whose
+ * visuals are the test server's stand-ins says so where it would otherwise read as finished:
+ * ready to review, approved or scheduled.
+ */
 export function deliverableStatus(post: StatusPost): DeliverableStatus {
   if (post.failed || post.needsAttention) return { label: "Needs attention", tone: "warning" };
+  const standIn = post.placeholderVisuals === true;
   switch (post.status) {
     case "IDEA":
     case "DRAFTING":
@@ -408,12 +429,15 @@ export function deliverableStatus(post: StatusPost): DeliverableStatus {
       if (round?.status === "PENDING" && !round.canDecide) {
         return { label: `Waiting for ${round.stepName ?? "approval"}`, tone: "ready" };
       }
-      return { label: "Ready for your review", tone: "ready" };
+      return {
+        label: standIn ? "Test stand-ins, ready to review" : "Ready for your review",
+        tone: "ready",
+      };
     }
     case "APPROVED":
-      return { label: "Approved", tone: "done" };
+      return { label: standIn ? "Approved (test stand-ins)" : "Approved", tone: "done" };
     case "SCHEDULED":
-      return { label: "Scheduled", tone: "done" };
+      return { label: standIn ? "Scheduled (test stand-ins)" : "Scheduled", tone: "done" };
     case "PUBLISHING":
       return { label: "Going out", tone: "working" };
     case "LIVE":

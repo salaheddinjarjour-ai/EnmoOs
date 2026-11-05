@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
 import { BRIEF_COMPOSER, signIn } from "./helpers";
 
@@ -12,6 +12,12 @@ import { BRIEF_COMPOSER, signIn } from "./helpers";
  * address alone shows: "New conversation" for a client, the one question under the composer, a
  * quick conversation with a finished picture (two versions), and EnmoLab's "From your
  * conversations". `-g conversations` runs only that one.
+ *
+ * With SHOTS_CAMPAIGN set, a third test takes a campaign's page (`-g campaign` runs only that
+ * one): the chat while the plan waits (the plan in two lines), the Plan view, then, once the plan
+ * is approved and the mock pipeline has finished five reels, the chat with its five-row tracker,
+ * the Agents view, the Activity view with an event chosen, and EnmoLab's deliverables and its
+ * Videos shelf, where every item is a stand-in and says so.
  */
 
 const DIR = process.env.SHOTS_DIR;
@@ -70,6 +76,13 @@ test("screenshots", async ({ browser }) => {
  */
 async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(900);
+  // Pictures below the window load lazily: pass over the page once, so they are in the picture.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${DIR}/${name}.png`, fullPage: true });
@@ -185,6 +198,209 @@ test("screenshots of the conversations screens", async ({ browser }) => {
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.waitForTimeout(900);
       await page.screenshot({ path: `${DIR}/${size.name}-lab-picture-drawer.png` });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("screenshots of the campaign's views", async ({ browser }) => {
+  test.skip(!DIR || !process.env.SHOTS_CAMPAIGN, "set SHOTS_DIR and SHOTS_CAMPAIGN");
+  test.setTimeout(600_000);
+  const name = CLIENT ?? "Test Cafe";
+  type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+  let state: StorageState | undefined;
+  let clientId = "";
+  let campaignPath = "";
+
+  /** A page of the given size, signed in once and then from the saved session. */
+  async function at(size: (typeof SIZES)[number]) {
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      ...(state ? { storageState: state } : {}),
+    });
+    const page = await context.newPage();
+    if (!state) {
+      await signIn(page, E2E_ADMIN);
+      state = await context.storageState();
+    }
+    return { context, page };
+  }
+  const tools = (page: Page) => page.getByRole("navigation", { name: "Brief tools" });
+  const tracker = (page: Page) =>
+    page.getByRole("list", { name: "Deliverables" }).locator(":scope > li");
+
+  // Before approval: the chat with the plan in two lines, and the Plan view.
+  for (const size of SIZES) {
+    const { context, page } = await at(size);
+    try {
+      if (!campaignPath) {
+        const created = await context.request.post(`${API_URL}/v1/clients`, {
+          data: { name, brandVoice: "Calm, warm and plain. Coffee without the fuss." },
+          headers: { origin: WEB_URL },
+        });
+        expect(created.ok(), await created.text()).toBe(true);
+        clientId = ((await created.json()) as { id: string }).id;
+        await page.goto(`/brief?client=${clientId}`);
+        const composer = page.getByLabel(BRIEF_COMPOSER);
+        await page.getByRole("button", { name: "Plan a campaign", exact: true }).click();
+        await composer.fill("Make five short videos about our cold drinks");
+        await composer.press("Enter");
+        await expect(page).toHaveURL(/\/brief\/[^/?]+$/);
+        campaignPath = new URL(page.url()).pathname;
+        const plan = page.getByRole("region", { name: "Plan v1" });
+        const clarify = page.getByRole("region", { name: "Clarifying question" });
+        await expect(clarify.or(plan).first()).toBeVisible({ timeout: 60_000 });
+        if (await clarify.isVisible()) {
+          await shoot(page, `${size.name}-campaign-chat-question`);
+          const answer = clarify.getByLabel("Your answer");
+          await answer.fill("Instagram and TikTok, March 1–30");
+          await answer.press("Enter");
+        }
+        await expect(plan).toContainText("Awaiting approval", { timeout: 60_000 });
+      }
+      await page.goto(campaignPath);
+      await expect(page.getByRole("region", { name: "Plan summary" })).toContainText("·");
+      await expect(page.getByRole("region", { name: "Plan v1" })).toContainText(
+        "Awaiting approval",
+      );
+      await page.screenshot({ path: `${DIR}/${size.name}-campaign-chat-plan-waiting-window.png` });
+      await shoot(page, `${size.name}-campaign-chat-plan-waiting`);
+
+      await tools(page).getByRole("link", { name: "Plan", exact: true }).click();
+      const view = page.getByRole("region", { name: "Executable plan · v1" });
+      await expect(
+        view.getByRole("list", { name: "What will be delivered" }).locator(":scope > li"),
+      ).toHaveCount(5);
+      await expect(view.getByRole("meter")).toBeVisible();
+      await shoot(page, `${size.name}-campaign-plan-view`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Approve, and wait for the five reels.
+  {
+    const { context, page } = await at(SIZES[0]);
+    try {
+      await page.goto(`${campaignPath}?view=plan`);
+      await page
+        .getByRole("region", { name: "Your decision" })
+        .getByRole("button", { name: "Start making it" })
+        .click();
+      await tools(page).getByRole("link", { name: "Chat", exact: true }).click();
+      await expect(tracker(page)).toHaveCount(5);
+      // Part of the way through: some steps done, some not.
+      await expect(page.getByText(/^The team is working on it/)).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(6_000);
+      await shoot(page, `${SIZES[0].name}-campaign-chat-tracker-working`);
+      await expect(page.getByText("Done: all 5 posts are ready for you.")).toBeVisible({
+        timeout: 240_000,
+      });
+    } finally {
+      await context.close();
+    }
+  }
+
+  // After production: the tracker, the agents, the record, and EnmoLab.
+  for (const size of SIZES) {
+    const { context, page } = await at(size);
+    try {
+      await page.goto(campaignPath);
+      await expect(tracker(page)).toHaveCount(5);
+      await expect(page.getByRole("list", { name: "Posts for approval" })).toBeVisible();
+      await page.screenshot({ path: `${DIR}/${size.name}-campaign-chat-tracker-window.png` });
+      await shoot(page, `${size.name}-campaign-chat-tracker`);
+      // The same page with the conversation folded.
+      await page.getByRole("button", { name: /^Conversation \d+ messages?$/ }).click();
+      await shoot(page, `${size.name}-campaign-chat-folded`);
+      await page.getByRole("button", { name: /^Conversation \d+ messages?$/ }).click();
+
+      // The plan once it is approved: each row with where its post really stands.
+      await tools(page).getByRole("link", { name: "Plan", exact: true }).click();
+      await expect(
+        page
+          .getByRole("region", { name: "Executable plan · v1" })
+          .getByRole("list", { name: "What will be delivered" })
+          .getByText(/ready to review$/),
+      ).toHaveCount(5);
+      await shoot(page, `${size.name}-campaign-plan-view-approved`);
+
+      await tools(page).getByRole("link", { name: "Agents", exact: true }).click();
+      const agents = page.getByRole("region", { name: "Agent results" });
+      await expect(agents.getByRole("list", { name: "Agents" }).getByRole("article")).toHaveCount(
+        5,
+      );
+      await shoot(page, `${size.name}-campaign-agents`);
+
+      await tools(page).getByRole("link", { name: "Activity", exact: true }).click();
+      const activity = page.getByRole("region", { name: "Activity", exact: true });
+      const finished = activity.locator("button[data-event]").filter({ hasText: /took / }).first();
+      await finished.click();
+      await expect(
+        activity.getByRole("region", { name: "Selected" }).getByRole("button", {
+          name: "Open the full record",
+        }),
+      ).toBeVisible();
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: `${DIR}/${size.name}-campaign-activity-selected-window.png` });
+      await shoot(page, `${size.name}-campaign-activity-selected`);
+
+      // EnmoLab: the deliverables, then the Videos shelf of the shots.
+      await page.goto(`/lab?client=${clientId}`);
+      await expect(
+        page.getByRole("list", { name: "Deliverables" }).getByRole("article"),
+      ).toHaveCount(5);
+      await page
+        .getByRole("group", { name: "Kind" })
+        .getByRole("button", { name: "Videos" })
+        .click();
+      await shoot(page, `${size.name}-campaign-lab-deliverables-videos`);
+      await page.getByRole("tab", { name: /^Shots/ }).click();
+      await page
+        .getByRole("tablist", { name: "Shelves" })
+        .getByRole("tab", { name: "Videos" })
+        .click();
+      await expect(
+        page.getByRole("list", { name: "Takes" }).getByRole("article").first(),
+      ).toBeVisible();
+      await shoot(page, `${size.name}-campaign-lab-shots-videos`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // The dark appearance: what is in the window on each view.
+  {
+    const { context, page } = await at(SIZES[0]);
+    try {
+      await context.addInitScript(() => {
+        try {
+          window.localStorage.setItem("enmo-theme", "dark");
+        } catch {
+          // No storage: the pictures are then of the light appearance.
+        }
+      });
+      for (const [search, view] of [
+        ["", "chat-tracker"],
+        ["?view=plan", "plan-view-approved"],
+        ["?view=agents", "agents"],
+        ["?view=activity", "activity"],
+      ] as const) {
+        await page.goto(`${campaignPath}${search}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        if (view === "activity") {
+          await page.locator("button[data-event]").filter({ hasText: /took / }).first().click();
+        }
+        await page.waitForTimeout(1_500);
+        await page.screenshot({ path: `${DIR}/dark-campaign-${view}-window.png` });
+      }
+      await page.goto(`/lab?client=${clientId}&tab=assets&kind=VIDEO`);
+      await expect(
+        page.getByRole("list", { name: "Takes" }).getByRole("article").first(),
+      ).toBeVisible();
+      await page.waitForTimeout(1_500);
+      await page.screenshot({ path: `${DIR}/dark-campaign-lab-shots-videos-window.png` });
     } finally {
       await context.close();
     }

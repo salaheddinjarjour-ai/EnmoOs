@@ -28,6 +28,7 @@ import { TakeImage } from "@/components/vault/TakeFrame";
 import { CarouselViewer } from "./CarouselViewer";
 import { playerCompositionOf } from "./reel";
 import {
+  assembledVideoNote,
   frameName,
   hexAlpha,
   overlayAt,
@@ -68,7 +69,8 @@ export interface PlayerHooks {
   onFrame?: (frame: number) => void;
 }
 
-type PreviewPost = Pick<PostDto, "ref" | "copy" | "currentAssets">;
+type PreviewPost = Pick<PostDto, "ref" | "copy" | "currentAssets"> &
+  Partial<Pick<PostDto, "placeholderVisuals">>;
 
 /** The full preview's height: the box is as wide as that height allows at its ratio. */
 const STAGE_HEIGHT = "24rem";
@@ -168,6 +170,7 @@ export function VariantPreview({
         visualStyle={visualStyle}
         size={size}
         reel={{ masters: post.currentAssets, scenes, clientName: clientName ?? null }}
+        standIn={post.placeholderVisuals === true}
         live={live}
         player={player}
       />
@@ -214,6 +217,7 @@ function StageContent({
   visualStyle,
   size,
   reel,
+  standIn,
   live,
   player,
 }: {
@@ -223,6 +227,8 @@ function StageContent({
   visualStyle?: VisualStyleTokens | null;
   size: VariantPreviewSize;
   reel: ReelSource;
+  /** The post's visuals are the test server's stand-ins. */
+  standIn: boolean;
   live: boolean;
   player?: PlayerHooks;
 }) {
@@ -252,6 +258,7 @@ function StageContent({
           pixels={pixels}
           visualStyle={visualStyle}
           reel={reel}
+          standIn={standIn}
           live={live}
           player={player}
         />
@@ -344,6 +351,7 @@ function VideoView({
   pixels,
   visualStyle,
   reel,
+  standIn,
   live: forceLive,
   player: hooks,
 }: {
@@ -352,10 +360,12 @@ function VideoView({
   pixels: PixelSize;
   visualStyle?: VisualStyleTokens | null;
   reel: ReelSource;
+  standIn: boolean;
   live: boolean;
   player?: PlayerHooks;
 }) {
   const name = `${tabName(tab)} video`;
+  const standInNote = assembledVideoNote(video.assembler, standIn);
   const variant = tab.variant;
   // A video with the overlays burned in is what goes out: it plays as it is, unless the editor
   // wants the composition live.
@@ -393,7 +403,15 @@ function VideoView({
         </ReelBoundary>
       ) : null}
       <span className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1.5">
-        <span className="flex flex-wrap items-start gap-1.5">
+        <span className="flex min-w-0 flex-wrap items-start gap-1.5">
+          {standInNote ? (
+            <StageChip
+              wrap
+              title="A real video file, joined from pictures the test server drew: a test, not a finished video"
+            >
+              {standInNote}
+            </StageChip>
+          ) : null}
           {designed ? (
             <StageChip title="The Visual Director composed this reel's motion: its caption cards, cuts, music and end card. The preview plays that design; the Remotion engine renders the same.">
               Designed
@@ -401,13 +419,14 @@ function VideoView({
           ) : null}
           {video.assembler === "noop" ? (
             <StageChip
+              wrap
               title={
                 live
                   ? "Without a video engine on the API the video goes out as its first scene's clip; this preview plays every scene as the Remotion engine renders them"
                   : "Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in"
               }
             >
-              {firstClipLabel(video.durationSec)}
+              {firstClipLabel(video.durationSec, standIn)}
             </StageChip>
           ) : video.assembler === null ? (
             <StageChip title="The scenes are joined into one video once every frame is cut">
@@ -426,8 +445,11 @@ function VideoView({
 /**
  * What a video without an engine really is: the player previews every scene, but the file that goes
  * out is the first clip alone, so its length is said here and no second length competes with it.
+ * On a test server that "clip" is a picture the server drew, and the label says that instead: a
+ * length would describe a video that doesn't exist.
  */
-export function firstClipLabel(durationSec: number | null | undefined): string {
+export function firstClipLabel(durationSec: number | null | undefined, standIn = false): string {
+  if (standIn) return "Preview. The file is a stand-in picture, not a video";
   return durationSec
     ? `Preview. The file is only the first ${Math.round(durationSec)} s`
     : "Preview. The file is only the first clip";
@@ -500,10 +522,13 @@ function CssVideo({
 
 function StageChip({
   title,
+  wrap = false,
   className,
   children,
 }: {
   title: string;
+  /** A longer note that may run to a second line on a narrow stage. */
+  wrap?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -511,7 +536,10 @@ function StageChip({
     <span
       title={title}
       className={cx(
-        "inline-flex h-5 items-center rounded-full border border-paper/15 bg-void/75 px-2 text-xs whitespace-nowrap text-paper/90 backdrop-blur-sm font-medium",
+        "inline-flex items-center border border-paper/15 bg-void/75 px-2 text-xs text-paper/90 backdrop-blur-sm font-medium",
+        wrap
+          ? "max-w-full rounded-lg py-0.5 text-left leading-tight"
+          : "h-5 rounded-full whitespace-nowrap",
         className,
       )}
     >

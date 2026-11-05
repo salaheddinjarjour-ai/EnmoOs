@@ -1,13 +1,16 @@
 "use client";
 
 import type { ChatMessagePayload, PostDto } from "@enmo/shared";
+import { isDecidable } from "@/components/post/PostActions";
 import { PostCard } from "@/components/post/PostCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 /*
  * Posts that passed QA and landed in approval (a POST_CARD message). A post that comes back for
  * another round is announced again further down, so an older message shows it as a thumbnail and
- * leaves the live card (and its buttons) to the newest announcement.
+ * leaves the live card (and its buttons) to the newest announcement. Each live card's list item
+ * names its post and says whether it waits on the viewer, so the header's "Review N posts" can
+ * bring the first of them into view.
  */
 
 export function PostCardsMessage({
@@ -35,7 +38,13 @@ export function PostCardsMessage({
           {current.map((postId) => {
             const post = posts?.get(postId);
             return (
-              <li key={postId} className="min-w-0">
+              <li
+                key={postId}
+                data-post-card={postId}
+                data-waiting={post && isDecidable(post) ? "true" : undefined}
+                tabIndex={-1}
+                className="min-w-0 scroll-mt-[calc(var(--shell-top)+1rem)] rounded-xl"
+              >
                 {post ? <PostCard post={post} /> : <Skeleton className="h-72 w-full rounded-xl" />}
               </li>
             );

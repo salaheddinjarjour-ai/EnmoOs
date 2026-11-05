@@ -8,10 +8,11 @@ import { queryKeys } from "./query-keys";
  * generation spend starts) and asking for a new version with the reviewer's words verbatim.
  */
 
-export function useTaskGraph(graphId: string) {
+export function useTaskGraph(graphId: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.taskGraphs.detail(graphId),
     queryFn: ({ signal }) => api(apiPath("task-graphs", graphId), { schema: TaskGraphDto, signal }),
+    enabled,
   });
 }
 

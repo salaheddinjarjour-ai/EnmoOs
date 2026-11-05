@@ -8,6 +8,7 @@ import { PostActions } from "@/components/post/PostActions";
 import { PostPreview } from "@/components/post/PostPreview";
 import { VariantPreview } from "@/components/post/VariantPreview";
 import { hasCutFrames, variantTabs } from "@/components/post/variants";
+import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { useClient } from "@/hooks/useClients";
@@ -84,10 +85,10 @@ export function DeliverableCard({
       </div>
 
       <div className="flex min-w-0 flex-col gap-2 px-1 pb-1">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
           <Link
             href={href}
-            className="min-w-0 truncate font-display text-base font-medium tracking-tight text-paper underline-offset-4 hover:underline"
+            className="min-w-0 flex-1 basis-28 truncate font-display text-base font-medium tracking-tight text-paper underline-offset-4 hover:underline"
           >
             {deliverableTitle(post, kind)}
           </Link>
@@ -108,8 +109,9 @@ export function DeliverableCard({
           {showClient && client.data ? <span className="truncate">{client.data.name}</span> : null}
         </div>
         {post.placeholderVisuals ? (
-          <p className="text-xs font-medium text-amber-300">
-            Placeholder visuals, not a finished piece
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
+            <Badge tone="warning">Test stand-ins</Badge>
+            <span>Drawn by the test server, not a finished piece</span>
           </p>
         ) : null}
         <p className="line-clamp-2 text-sm leading-snug whitespace-pre-line text-paper/80">

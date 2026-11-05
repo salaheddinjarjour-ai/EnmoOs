@@ -13,5 +13,14 @@ describe("what a Lab card says", () => {
   it("says one length for a video without an engine: what the file really is", () => {
     expect(firstClipLabel(3.5)).toBe("Preview. The file is only the first 4 s");
     expect(firstClipLabel(null)).toBe("Preview. The file is only the first clip");
+    expect(firstClipLabel(3.5, false)).toBe("Preview. The file is only the first 4 s");
+  });
+
+  it("gives no length to a stand-in: the file is a picture, not a clip", () => {
+    for (const duration of [3.5, null, undefined]) {
+      expect(firstClipLabel(duration, true)).toBe(
+        "Preview. The file is a stand-in picture, not a video",
+      );
+    }
   });
 });

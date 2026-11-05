@@ -43,9 +43,32 @@ export function playableVideoUrl(take: TakeMedia): string | null {
     : null;
 }
 
-/** Whether the take stands for a clip, so it wears the video badge. */
+/** Whether the take stands for a clip (a real one, or MockProvider's poster in a clip's place). */
 export function isVideoTake(take: { kind: AssetKind; params?: { mockVideo: boolean } }): boolean {
   return take.kind === "VIDEO" || take.params?.mockVideo === true;
+}
+
+/** What a finished take from the test server is called: it is ready, and it is not a render. */
+export const STAND_IN_READY = "Stand-in ready";
+
+/** Whether a take's status chip must say "Stand-in ready": plain "Ready" would say too much. */
+export function isStandInReady(status: AssetStatus, standIn: boolean): boolean {
+  return standIn && status === "READY";
+}
+
+/** The mark a take wears over its picture. */
+export type TakeMark = "video" | "stand-in" | null;
+
+/**
+ * What a drawn take is, so its mark never says more than its file: "video" only for a real clip
+ * that plays; "stand-in" for a picture the test server drew (also where a clip was planned, since
+ * that poster is not a video); nothing for a real still, or while there is nothing to show.
+ * `standIn` is what the caller knows: the take's provider is the mock one, or its post's visuals
+ * are placeholders.
+ */
+export function takeMark(take: TakeMedia, standIn: boolean): TakeMark {
+  if (playableVideoUrl(take) !== null) return "video";
+  return standIn && stillUrlOf(take) !== null ? "stand-in" : null;
 }
 
 /**
