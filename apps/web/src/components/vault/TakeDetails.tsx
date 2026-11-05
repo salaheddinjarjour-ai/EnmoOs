@@ -48,7 +48,8 @@ export function TakeDetails({ take }: { take: AssetDto }) {
             </p>
           )}
         </Detail>
-      ) : (
+      ) : take.role === "STANDALONE" ? null : (
+        // A conversation's picture is never reviewed by the Visual Director: nothing to report.
         <Detail label="Review">
           <ReviewBlock take={take} review={take.review} />
         </Detail>
@@ -69,7 +70,8 @@ export function TakeDetails({ take }: { take: AssetDto }) {
         <Fact label="Provider">{providerLabel(take)}</Fact>
         <Fact label="File">{file ?? "Not rendered yet"}</Fact>
         <Fact label="Created by" mono={false}>
-          {take.createdBy?.name ?? (cut ? "Adapter" : "Visual Director")}
+          {take.createdBy?.name ??
+            (cut ? "Adapter" : take.role === "STANDALONE" ? "Not recorded" : "Visual Director")}
         </Fact>
         <Fact label="Created">
           <time dateTime={take.createdAt}>{formatDateTime(take.createdAt)}</time>

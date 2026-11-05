@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { AnswerBasis } from "../contracts/answer";
+import { CreationIntent } from "../creation-intent";
 import { AgentName, MessageRole } from "../enums";
+import { AspectRatio } from "../platform-rules";
 import { Brief, BriefDraft } from "../contracts/common";
 import { Issue } from "../contracts/issues";
 import { IntakeClarify } from "../contracts/manager";
@@ -58,6 +61,56 @@ export const EscalationPayload = z.object({
 });
 export type EscalationPayload = z.infer<typeof EscalationPayload>;
 
+export const ImageState = z.enum(["making", "ready", "failed"]);
+export type ImageState = z.infer<typeof ImageState>;
+
+/**
+ * One picture in a quick conversation, written when it is asked for and updated as it is made
+ * (message.updated). `url` and `assetId` are set only once the file is stored.
+ */
+export const ImagePayload = z.object({
+  requestId: Id,
+  state: ImageState,
+  /** The asset it became (EnmoLab opens it); null until ready. */
+  assetId: Id.nullable(),
+  version: z.int().positive(),
+  url: z.string().nullable(),
+  aspectRatio: AspectRatio,
+  /** A stand-in the test server drew, never to be presented as the picture. */
+  standIn: z.boolean(),
+  /** A change to an earlier picture of this conversation, not a new one. */
+  change: z.boolean(),
+  /** Why it failed, in plain words. */
+  error: z.string().nullable(),
+});
+export type ImagePayload = z.infer<typeof ImagePayload>;
+
+/** The one question asked when the words could mean one image or a campaign. */
+export const IntentPayload = z.object({
+  /** The person's message the question is about. */
+  messageId: Id,
+  options: z.array(CreationIntent).min(2),
+  /** What they chose; null until they do. */
+  chosen: CreationIntent.nullable(),
+});
+export type IntentPayload = z.infer<typeof IntentPayload>;
+
+/** A campaign was started from this quick conversation; it has a conversation of its own. */
+export const MovedPayload = z.object({
+  threadId: Id,
+  campaignId: Id,
+  name: z.string(),
+});
+export type MovedPayload = z.infer<typeof MovedPayload>;
+
+/** An answer about the client: the parts of the profile it rests on ([] when it holds none). */
+export const AnswerPayload = z.object({
+  basis: z.array(AnswerBasis),
+  /** The person's message it answers. */
+  questionId: Id,
+});
+export type AnswerPayload = z.infer<typeof AnswerPayload>;
+
 const ChatMessageBase = z.object({
   id: Id,
   threadId: Id,
@@ -79,6 +132,10 @@ export const ChatMessageDto = z.discriminatedUnion("kind", [
   ChatMessageBase.extend({ kind: z.literal("PROGRESS"), payload: ProgressPayload }),
   ChatMessageBase.extend({ kind: z.literal("POST_CARD"), payload: PostCardPayload }),
   ChatMessageBase.extend({ kind: z.literal("ESCALATION"), payload: EscalationPayload }),
+  ChatMessageBase.extend({ kind: z.literal("IMAGE"), payload: ImagePayload }),
+  ChatMessageBase.extend({ kind: z.literal("INTENT"), payload: IntentPayload }),
+  ChatMessageBase.extend({ kind: z.literal("MOVED"), payload: MovedPayload }),
+  ChatMessageBase.extend({ kind: z.literal("ANSWER"), payload: AnswerPayload }),
 ]);
 export type ChatMessageDto = z.infer<typeof ChatMessageDto>;
 
@@ -91,6 +148,10 @@ export const CHAT_MESSAGE_PAYLOAD = {
   PROGRESS: ProgressPayload,
   POST_CARD: PostCardPayload,
   ESCALATION: EscalationPayload,
+  IMAGE: ImagePayload,
+  INTENT: IntentPayload,
+  MOVED: MovedPayload,
+  ANSWER: AnswerPayload,
 } as const;
 export type ChatMessagePayload<K extends ChatMessageDto["kind"]> = z.infer<
   (typeof CHAT_MESSAGE_PAYLOAD)[K]
@@ -112,11 +173,17 @@ export const CHAT_MESSAGE_MAX_LENGTH = 8000;
  * trims a brief turn, but a message that re-plans after a failed planning attempt is the plan's
  * change request, which reaches the Manager byte-for-byte (VerbatimText, so at most
  * VERBATIM_TEXT_MAX_LENGTH characters).
+ *
+ * In a quick conversation two more fields are read (a campaign's conversation ignores both):
+ * `intent` when the person chose what they want, and `assetId` when the message is about one
+ * picture of the conversation, which makes it a change to exactly that picture.
  */
 export const PostMessageRequest = z.object({
   content: z
     .string()
     .max(CHAT_MESSAGE_MAX_LENGTH)
     .refine((text) => text.trim().length > 0, "Can't be blank"),
+  intent: CreationIntent.optional(),
+  assetId: Id.optional(),
 });
 export type PostMessageRequest = z.infer<typeof PostMessageRequest>;

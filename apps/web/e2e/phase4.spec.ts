@@ -18,7 +18,7 @@ import {
 } from "../src/components/calendar/calendar-model";
 import { formatTimeIn } from "../src/components/calendar/zoned-time";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 4 exit (DESIGN "Phase 4 — Go live (Meta)"): an approved post publishes itself, against the
@@ -230,11 +230,9 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   shared.clientId = client!.id;
 
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
-  // The client list's own search field ("Search clients") answers to "Client" until it's gone.
+  // The client is chosen in the client bar, once the Brief itself has rendered.
   await expect(page).toHaveURL(/\/brief$/);
-  const composer = page.getByLabel("What do you want to make?");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

@@ -36,7 +36,7 @@ export function higgsfieldTourSteps({ publishMode, canApprovePlans }: TourContex
     },
     {
       title: "Say what you want",
-      body: 'On Home, choose who it is for and say what you want in your own words, for example "An Instagram post for our new iced coffee". Then press Make it.',
+      body: 'In Brief, choose who it is for and say what you want in your own words, for example "An Instagram post for our new iced coffee". Then press Send.',
     },
     { title: "Bigger jobs start with a plan", body: approval },
     {

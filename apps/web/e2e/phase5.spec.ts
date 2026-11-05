@@ -14,7 +14,7 @@ import {
   type PostVariantDto,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 5 exit, in the browser (DESIGN "Phase 5 — Everywhere"): one brief produces posts for
@@ -185,9 +185,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
 
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief$/);
-  const composer = page.getByLabel("What do you want to make?");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

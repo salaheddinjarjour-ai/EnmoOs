@@ -7,7 +7,7 @@ import type {
   PostListResponse,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { signIn, toast } from "./helpers";
+import { BRIEF_COMPOSER, signIn, toast } from "./helpers";
 
 /*
  * Phase 6 exit, in the browser (DESIGN "Phase 6 — The loop", exit check (f)): content visibly
@@ -138,7 +138,7 @@ function briefFor(week: Week, index: number): string {
 /** The brief, in the chat, and the thread it opens (the caller watches the Manager answer). */
 async function sendBrief(page: Page, text: string): Promise<string> {
   await page.goto(`/brief?clientId=${encodeURIComponent(shared.client!.id)}`);
-  const composer = page.getByLabel("What do you want to make?");
+  const composer = page.getByLabel(BRIEF_COMPOSER);
   await composer.fill(text);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

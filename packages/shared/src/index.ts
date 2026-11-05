@@ -19,6 +19,7 @@ export * from "./music-beds";
 export * from "./design-rules";
 export * from "./design-edit";
 export * from "./team-map";
+export * from "./creation-intent";
 
 export * from "./contracts/issues";
 export * from "./contracts/common";
@@ -34,6 +35,8 @@ export * from "./contracts/analyst";
 export * from "./contracts/teach";
 export * from "./contracts/logo";
 export * from "./contracts/steer";
+export * from "./contracts/quick-image";
+export * from "./contracts/answer";
 
 export * from "./dto/common";
 export * from "./dto/user";
@@ -45,6 +48,7 @@ export * from "./dto/capabilities";
 export * from "./dto/audit";
 export * from "./dto/campaign";
 export * from "./dto/thread";
+export * from "./dto/conversation";
 export * from "./dto/task-graph";
 export * from "./dto/post";
 export * from "./dto/approval";

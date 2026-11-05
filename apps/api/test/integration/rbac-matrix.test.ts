@@ -234,6 +234,29 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/threads/${MISSING}/messages`,
     payload: () => ({ content: "Instagram only, please." }),
   },
+  {
+    method: "POST",
+    route: "/v1/threads/:id/intent",
+    access: "chat.post",
+    url: `/v1/threads/${MISSING}/intent`,
+    payload: () => ({ messageId: MISSING, intent: "image" }),
+  },
+
+  // ── a client's conversations (full experience, milestone 3) ──
+  {
+    method: "GET",
+    route: "/v1/conversations",
+    access: "campaigns.read",
+    url: `/v1/conversations?clientId=${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/conversations/:id",
+    access: "campaigns.read",
+    url: `/v1/conversations/${MISSING}`,
+  },
+  // An empty body is refused by validation (400) once past the guard: nothing is started.
+  { method: "POST", route: "/v1/conversations", access: "campaigns.create" },
 
   // ── plans and tasks (Phase 2) ──
   {

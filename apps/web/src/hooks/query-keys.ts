@@ -65,6 +65,13 @@ export const queryKeys = {
     /** GET /threads/:id/messages, the whole thread (the `after` cursor only fetches the tail). */
     messages: (threadId: string) => ["threads", threadId, "messages"] as const,
   },
+  /** A client's conversations (GET /conversations?clientId=), and one by its thread id. */
+  conversations: {
+    all: ["conversations"] as const,
+    lists: () => ["conversations", "list"] as const,
+    list: (clientId: string) => ["conversations", "list", clientId] as const,
+    detail: (threadId: string) => ["conversations", "detail", threadId] as const,
+  },
   taskGraphs: {
     all: ["task-graphs"] as const,
     detail: (graphId: string) => ["task-graphs", graphId] as const,

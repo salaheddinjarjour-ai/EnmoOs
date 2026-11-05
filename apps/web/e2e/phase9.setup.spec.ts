@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
-import { signIn, toast } from "./helpers";
+import { BRIEF_COMPOSER, signIn, toast } from "./helpers";
 
 /*
  * A client project from a name to open (full experience plan, milestone 2): create it with a name
@@ -119,7 +119,7 @@ test("a client project goes from a name, through its materials and proposed prof
     page.getByRole("article").filter({ hasText: CLIENT }).getByText("Project open"),
   ).toBeVisible();
   await page.goto(`/brief?client=${clientId}`);
-  await expect(page.getByLabel("What do you want to make?")).toBeVisible();
+  await expect(page.getByLabel(BRIEF_COMPOSER)).toBeVisible();
 
   // The setup page of an open project says it is done, and leads to the project.
   await page.goto(setupUrl);

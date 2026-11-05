@@ -24,6 +24,7 @@ import { publishJobsRoutes } from "./publish-jobs";
 import { socialAccountsRoutes } from "./social-accounts";
 import { taskGraphsRoutes } from "./task-graphs";
 import { threadsRoutes } from "./threads";
+import { conversationsRoutes } from "./conversations";
 import { uploadsRoutes } from "./uploads";
 import { clipsRoutes } from "./clips";
 import { brainstormRoutes } from "./brainstorm";
@@ -57,6 +58,7 @@ export const V1_ROUTES: readonly RouteModule[] = [
   // Phase 2
   campaignsRoutes,
   threadsRoutes,
+  conversationsRoutes,
   taskGraphsRoutes,
   agentTasksRoutes,
   postsRoutes,

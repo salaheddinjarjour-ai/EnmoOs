@@ -111,6 +111,13 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
             />
           </>
         );
+      case "IMAGE":
+      case "INTENT":
+      case "MOVED":
+      case "ANSWER":
+        // A quick conversation's kinds (QuickMessages draws them); never written to a campaign's
+        // chat, so here they read as their plain text.
+        return <Text>{message.content}</Text>;
     }
   }
 }

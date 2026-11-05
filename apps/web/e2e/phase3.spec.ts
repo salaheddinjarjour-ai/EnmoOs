@@ -7,7 +7,7 @@ import type {
   PostListResponse,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 3 exit (DESIGN "Phase 3 — Eyes"): brief → approvable post card with a placeholder visual,
@@ -101,10 +101,8 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   // A brief with everything in it: the Manager plans without a question.
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief$/);
-  // Until the Brief renders, the client list's "Search clients" field answers to "Client" too.
-  const composer = page.getByLabel("What do you want to make?");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
+  // The client is chosen in the client bar, once the Brief itself has rendered.
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

@@ -250,6 +250,7 @@ const asset = {
   client: { id: "c1", name: "Qahwa Co" },
   campaign: { id: "camp1", name: "Ramadan" },
   post: { id: "post1", ref: "p1", type: "REEL" as const },
+  threadId: null,
   variantId: null,
   position: null,
   role: "SHOT" as const,

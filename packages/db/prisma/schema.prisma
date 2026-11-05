@@ -113,6 +113,8 @@ enum AssetRole {
   SHOT
   MASTER
   VARIANT_FRAME
+  /// A picture made in a conversation, belonging to no post.
+  STANDALONE
 }
 
 enum AssetStatus {
@@ -164,6 +166,16 @@ enum MessageKind {
   PROGRESS
   POST_CARD
   ESCALATION
+  IMAGE
+  INTENT
+  MOVED
+  ANSWER
+}
+
+/// CAMPAIGN: a campaign's chat. QUICK: one picture or a question, with no campaign.
+enum ThreadKind {
+  CAMPAIGN
+  QUICK
 }
 
 enum AccountStatus {
@@ -206,6 +218,8 @@ model User {
   graphsApproved    TaskGraph[]        @relation("GraphApprover")
   accountsConnected SocialAccount[]    @relation("AccountConnector")
   assetsCreated     Asset[]            @relation("AssetCreator")
+  threadsCreated    ChatThread[]       @relation("ThreadCreator")
+  imageRequests     ImageRequest[]
 
   // Phase 2
   uploads             Upload[]             @relation("UploadCreator")
@@ -299,6 +313,8 @@ model Client {
   campaigns       Campaign[]
   posts           Post[]
   assets          Asset[]
+  threads         ChatThread[]
+  imageRequests   ImageRequest[]
   agentRuns       AgentRun[]
   slotScores      SlotScore[]
   baselines       AccountBaseline[]
@@ -397,14 +413,29 @@ model Campaign {
   @@index([status, createdAt])
 }
 
+/// A conversation. A campaign's chat (kind CAMPAIGN) is created with its campaign and reads its
+/// client from it. A quick conversation (kind QUICK) has no campaign and names its client itself.
+/// The database holds the rule: CAMPAIGN needs campaignId, QUICK needs clientId.
 model ChatThread {
-  id         String   @id @default(cuid())
-  campaignId String   @unique
-  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          String     @id @default(cuid())
+  campaignId  String?    @unique
+  campaign    Campaign?  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  kind        ThreadKind @default(CAMPAIGN)
+  /// The client of a quick conversation; null on a campaign's chat.
+  clientId    String?
+  client      Client?    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// A quick conversation's name: the first line of its first message.
+  title       String?
+  createdById String?
+  createdBy   User?      @relation("ThreadCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
-  messages ChatMessage[]
+  messages      ChatMessage[]
+  imageRequests ImageRequest[]
+  assets        Asset[]
+
+  @@index([clientId, createdAt])
 }
 
 model ChatMessage {
@@ -633,6 +664,9 @@ model Asset {
   campaign       Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   postId         String?
   post           Post?        @relation(fields: [postId], references: [id], onDelete: SetNull)
+  /// The conversation a STANDALONE picture was made in.
+  threadId       String?
+  thread         ChatThread?  @relation(fields: [threadId], references: [id], onDelete: SetNull)
   variantId      String?
   variant        PostVariant? @relation("VariantFrames", fields: [variantId], references: [id], onDelete: SetNull)
   /// Frame order within a variant (carousel slides).
@@ -673,6 +707,10 @@ model Asset {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  imageRequestsFrom ImageRequest[] @relation("ImageRequestParent")
+  imageRequest      ImageRequest?  @relation("ImageRequestResult")
+
+  @@index([threadId, createdAt])
   @@index([clientId, createdAt])
   /// The Vault's campaign filter.
   @@index([campaignId, createdAt])
@@ -1486,4 +1524,50 @@ model LogoIdea {
 
   @@unique([setId, position])
   @@index([status])
+}
+
+/// One picture asked for in a quick conversation: what was typed, what the image model was told,
+/// and how far it got. It becomes an Asset (role STANDALONE) only once the file is stored. Every
+/// time on these rows comes from the API's clock, which the stale check reads.
+model ImageRequest {
+  id             String      @id @default(cuid())
+  threadId       String
+  thread         ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// What the person typed, word for word.
+  request        String
+  /// What the picture is: the first request, then each change in order.
+  subject        String
+  /// What the image model is told.
+  prompt         String
+  negativePrompt String
+  /// 9:16 | 4:5 | 1:1
+  aspectRatio    String
+  /// QUEUED | SUBMITTING | RENDERING | READY | FAILED
+  status         String      @default("QUEUED")
+  /// mock | higgsfield. A mock render is a stand-in, never the picture.
+  provider       String
+  providerModel  String?
+  providerJobId  String?
+  /// Why it failed, in plain words.
+  error          String?
+  /// The picture this request changes; null for a new picture.
+  parentAssetId  String?
+  parentAsset    Asset?      @relation("ImageRequestParent", fields: [parentAssetId], references: [id], onDelete: SetNull)
+  /// The version this request makes: 1 for a new picture.
+  version        Int         @default(1)
+  /// The asset it became, once READY.
+  assetId        String?     @unique
+  asset          Asset?      @relation("ImageRequestResult", fields: [assetId], references: [id], onDelete: SetNull)
+  /// The chat message that shows it.
+  messageId      String?     @unique
+  createdById    String?
+  createdBy      User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([threadId, createdAt])
+  @@index([status, updatedAt])
+  @@index([createdById, createdAt])
 }

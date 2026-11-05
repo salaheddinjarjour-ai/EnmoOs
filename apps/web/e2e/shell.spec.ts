@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
-import { primaryNav, signIn } from "./helpers";
+import { BRIEF_COMPOSER, primaryNav, signIn } from "./helpers";
 
 /*
  * The client bar: the one place to say which client the work is for. Picking a client keeps the
@@ -94,13 +94,22 @@ test("the client bar keeps the screen, swaps the client, and never picks one for
       /\/calendar\?client=/,
     );
 
-    // Home's two ways to start are two different starts.
+    // Home's two ways to start are two different starts. "Start a campaign" opens the Brief with
+    // that starter chosen; with several clients and none chosen it first asks which client it is
+    // for, and the start is kept through the choice.
     await page.goto("/home");
     await page.getByRole("link", { name: /Start a campaign/ }).click();
     await expect(page).toHaveURL(/\/brief\?start=campaign$/);
-    await expect(page.getByLabel("What do you want to make?")).toHaveValue(
-      "Plan a campaign about ",
-    );
+    const choose = page.getByRole("region", { name: "Choose a client" });
+    await expect(choose).toBeVisible();
+    await expect(page.getByLabel(BRIEF_COMPOSER)).toHaveCount(0);
+    await choose.getByRole("link", { name: SECOND, exact: true }).click();
+    await expect(page).toHaveURL(/\/brief\?start=campaign&client=[^&]+$/);
+    await expect.poll(() => selectedClient(page)).toBe(SECOND);
+    await expect(
+      page.getByRole("button", { name: "Plan a campaign", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel(BRIEF_COMPOSER)).toHaveValue("Plan a campaign about ");
 
     // Screens about the whole workspace have no client bar.
     await page.goto("/team");

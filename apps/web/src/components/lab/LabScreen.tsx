@@ -33,6 +33,7 @@ import { useUploads } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { withClient as briefFor } from "@/lib/client-param";
+import { ConversationPictures } from "./ConversationPictures";
 import { downloadClientZip, type ZipProgress } from "./download";
 import { DeliverablesPanel } from "./DeliverablesPanel";
 import {
@@ -58,6 +59,8 @@ import { RenderingNow } from "./RenderingNow";
  * its versions read as a revision chat and the next instruction regenerates it in place. "New
  * brief" and "Download all" sit in the page header. The address carries the client, the filters,
  * the tab (`?tab=`) and the open take (`?asset=`), so old Vault links land on the same take.
+ * Under the tabs, a chosen client's pictures from its quick conversations have a section of their
+ * own (ConversationPictures): they belong to no post, so no tab lists them.
  */
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -344,6 +347,7 @@ export function LabScreen() {
             items={items}
             panelClassName="pt-4"
           />
+          <ConversationPictures clientId={client?.id ?? null} onOpen={openTake} />
         </div>
       </div>
 

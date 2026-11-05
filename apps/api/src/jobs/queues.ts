@@ -44,6 +44,10 @@ export const JOB = {
   logoMake: "logo.make",
   /** One logo idea at the image provider: submit, poll, store. */
   logoRender: "logo.render",
+  /** One picture asked for in a conversation, at the image provider: submit, poll, store. */
+  imageRender: "image.render",
+  /** The Manager answers a question asked in a quick conversation. */
+  managerAnswer: "manager.answer",
   managerSteerApply: "manager.steerApply",
   /** Propose TaskGraph `version` for the campaign's brief (a re-plan carries the change request). */
   managerPlan: "manager.plan",
@@ -125,6 +129,8 @@ export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "manager.steer": "agents",
   "logo.make": "agents",
   "logo.render": "media",
+  "image.render": "media",
+  "manager.answer": "agents",
   "manager.steerApply": "agents",
   "manager.plan": "agents",
   "task.run": "agents",
@@ -176,6 +182,23 @@ export const LogoRenderJob = z.object({
   attempt: z.int().positive(),
 });
 export type LogoRenderJob = z.infer<typeof LogoRenderJob>;
+
+export const ImageRenderJob = z.object({
+  /** The ImageRequest. */
+  requestId: Id,
+  /** 1 for the first look; each re-enqueue adds one (and backs off, see renderPollDelayMs). */
+  attempt: z.int().positive(),
+  /** How many of those looks were spent waiting for a free slot at the provider. */
+  waited: z.int().nonnegative().default(0),
+});
+export type ImageRenderJob = z.infer<typeof ImageRenderJob>;
+
+export const ManagerAnswerJob = z.object({
+  threadId: Id,
+  /** The USER ChatMessage that asks. */
+  messageId: Id,
+});
+export type ManagerAnswerJob = z.infer<typeof ManagerAnswerJob>;
 
 export const ManagerSteerJob = z.object({
   campaignId: Id,
@@ -386,6 +409,8 @@ export const JOB_PAYLOADS = {
   "manager.steer": ManagerSteerJob,
   "logo.make": LogoMakeJob,
   "logo.render": LogoRenderJob,
+  "image.render": ImageRenderJob,
+  "manager.answer": ManagerAnswerJob,
   "manager.steerApply": ManagerSteerApplyJob,
   "manager.plan": ManagerPlanJob,
   "task.run": TaskRunJob,
@@ -444,6 +469,8 @@ export const jobIds = {
     `intake-${campaignId}-${messageId}`,
   logoMake: ({ setId }: LogoMakeJob) => `logo-make-${setId}`,
   logoRender: ({ ideaId, attempt }: LogoRenderJob) => `logo-render-${ideaId}-${attempt}`,
+  imageRender: ({ requestId, attempt }: ImageRenderJob) => `image-render-${requestId}-${attempt}`,
+  managerAnswer: ({ threadId, messageId }: ManagerAnswerJob) => `answer-${threadId}-${messageId}`,
   managerSteer: ({ campaignId, messageId }: ManagerSteerJob) => `steer-${campaignId}-${messageId}`,
   managerSteerApply: ({ postId, messageId, tries }: ManagerSteerApplyJob) =>
     `steer-apply-${postId}-${messageId}-${tries}`,
@@ -715,6 +742,18 @@ export function enqueueLogoRender(
   options: { delayMs?: number } = {},
 ): Promise<string> {
   return queues.add(JOB.logoRender, data, { jobId: jobIds.logoRender(data), ...options });
+}
+
+export function enqueueImageRender(
+  queues: JobQueues,
+  data: ImageRenderJob,
+  options: { delayMs?: number } = {},
+): Promise<string> {
+  return queues.add(JOB.imageRender, data, { jobId: jobIds.imageRender(data), ...options });
+}
+
+export function enqueueManagerAnswer(queues: JobQueues, data: ManagerAnswerJob): Promise<string> {
+  return queues.add(JOB.managerAnswer, data, { jobId: jobIds.managerAnswer(data) });
 }
 
 export function enqueueManagerSteer(queues: JobQueues, data: ManagerSteerJob): Promise<string> {

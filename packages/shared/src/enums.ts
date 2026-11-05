@@ -85,7 +85,8 @@ export type RunOutcome = z.infer<typeof RunOutcome>;
 export const AssetKind = z.enum(["IMAGE", "VIDEO"]);
 export type AssetKind = z.infer<typeof AssetKind>;
 
-export const AssetRole = z.enum(["SHOT", "MASTER", "VARIANT_FRAME"]);
+/** STANDALONE: a picture made in a conversation, belonging to no post. */
+export const AssetRole = z.enum(["SHOT", "MASTER", "VARIANT_FRAME", "STANDALONE"]);
 export type AssetRole = z.infer<typeof AssetRole>;
 
 export const AssetStatus = z.enum(["QUEUED", "RENDERING", "READY", "FAILED", "REJECTED"]);
@@ -121,8 +122,20 @@ export const MessageKind = z.enum([
   "PROGRESS",
   "POST_CARD",
   "ESCALATION",
+  /** A picture made in a quick conversation. */
+  "IMAGE",
+  /** The Manager asking whether the person wants one image or a campaign. */
+  "INTENT",
+  /** A quick conversation handing over to the campaign conversation it started. */
+  "MOVED",
+  /** An answer about the client, with the parts of the profile it rests on. */
+  "ANSWER",
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
+
+/** CAMPAIGN: a campaign's chat. QUICK: one picture or a question, with no campaign. */
+export const ThreadKind = z.enum(["CAMPAIGN", "QUICK"]);
+export type ThreadKind = z.infer<typeof ThreadKind>;
 
 export const AccountStatus = z.enum(["ACTIVE", "EXPIRED", "REVOKED", "ERROR"]);
 export type AccountStatus = z.infer<typeof AccountStatus>;
@@ -213,6 +226,7 @@ export const PRISMA_ENUMS = {
   PublishStatus,
   MessageRole,
   MessageKind,
+  ThreadKind,
   AccountStatus,
   Confidence,
   UploadKind,

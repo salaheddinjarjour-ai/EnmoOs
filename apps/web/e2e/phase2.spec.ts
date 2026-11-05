@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { API_URL, E2E_ADMIN, PIPELINE_ACTIONS } from "./env";
-import { addChips, primaryNav, signIn, toast } from "./helpers";
+import { addChips, briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 2 exit (DESIGN "Phase 2 — First words"): brief → caption drafts → approve in the UI,
@@ -72,12 +72,13 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
-  // The Brief: nothing yet, so the empty state holds the composer.
+  // The Brief, for the client chosen in the client bar: it has no conversation yet.
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief$/);
-  await expect(page.getByRole("heading", { name: "Nothing here yet." })).toBeVisible();
-  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
-  const composer = page.getByLabel("What do you want to make?");
+  const composer = await briefFor(page, CLIENT);
+  await expect(
+    page.getByRole("navigation", { name: "Conversations" }).getByText("No conversations yet."),
+  ).toBeVisible();
   await composer.fill(BRIEF);
   await composer.press("Enter");
 
@@ -346,10 +347,12 @@ test("the Command Center boards the approved posts, with the budget and live sta
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
+    // The Brief lists the client's one conversation, the campaign's, with its status.
     await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
-    const group = page.getByRole("region", { name: new RegExp(CLIENT) });
-    await expect(group.getByRole("link")).toHaveCount(1);
-    await expect(group.getByRole("link")).toContainText(/In production|Active/);
+    await briefFor(page, CLIENT);
+    const listed = page.getByRole("navigation", { name: "Conversations" }).getByRole("listitem");
+    await expect(listed).toHaveCount(1);
+    await expect(listed.getByRole("link")).toContainText(/In production|Active/);
 
     await page.goto("/command");
     await expect(page.getByRole("meter", { name: "Daily token budget" })).toBeVisible();

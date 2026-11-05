@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { ClientListResponse, PostDto, PostListResponse } from "@enmo/shared";
 import { API_URL, E2E_ADMIN } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * The editor in EnmoLab's Studio (docs/ROADMAP_2026-10.md item 1), on the mock pipeline: one
@@ -52,9 +52,7 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   expect(clients.some((candidate) => candidate.name === CLIENT)).toBe(true);
 
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
-  const composer = page.getByLabel("What do you want to make?");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

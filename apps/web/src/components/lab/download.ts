@@ -1,6 +1,13 @@
 import { ASSET_PAGE_MAX, AssetListResponse, type AssetDto, type NamedRef } from "@enmo/shared";
 import { api } from "@/lib/api";
-import { downloadName, downloadPath, planZip, uniquePaths, zipFileName } from "./lab-model";
+import {
+  downloadName,
+  downloadPath,
+  extensionOf,
+  planZip,
+  uniquePaths,
+  zipFileName,
+} from "./lab-model";
 import { crc32, zipParts, type ZipEntry } from "./zip";
 
 /*
@@ -62,6 +69,22 @@ export async function downloadTake(take: AssetDto): Promise<"saved" | "unreadabl
     return "saved";
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
+    return "unreadable";
+  }
+}
+
+/**
+ * Saves one stored picture as `name` plus the extension its type calls for (a conversation's
+ * picture, which belongs to no post). "unreadable" when the file host doesn't let the page read
+ * it: the caller offers the file's own link, which opens on the user's click.
+ */
+export async function downloadPicture(url: string, name: string): Promise<"saved" | "unreadable"> {
+  try {
+    const file = await fetchFile(url);
+    const extension = extensionOf({ kind: "IMAGE", mimeType: file.mimeType, url });
+    saveBlob(new Blob([file.bytes], { type: file.mimeType ?? "" }), `${name}.${extension}`);
+    return "saved";
+  } catch {
     return "unreadable";
   }
 }

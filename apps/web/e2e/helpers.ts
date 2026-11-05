@@ -90,6 +90,23 @@ export async function addChips(input: Locator, entries: readonly string[]): Prom
   }
 }
 
+/** The composer of the Brief's "New conversation" page (NewConversation.tsx names it). */
+export const BRIEF_COMPOSER = "What do you need?";
+
+/**
+ * On the Brief's "New conversation" page: chooses the client in the client bar, the one place a
+ * client is chosen, and returns the composer. With a single client the Brief already works on it,
+ * and choosing it again changes nothing.
+ */
+export async function briefFor(page: Page, client: string): Promise<Locator> {
+  // The page before this one may have a client bar too (Clients): wait for the Brief itself.
+  await expect(page.getByRole("heading", { level: 1, name: "New conversation" })).toBeVisible();
+  await page.getByLabel("Client", { exact: true }).selectOption({ label: client });
+  const composer = page.getByLabel(BRIEF_COMPOSER);
+  await expect(composer).toBeVisible();
+  return composer;
+}
+
 export function toast(page: Page, text: string | RegExp): Locator {
   return page.getByRole("region", { name: "Notifications" }).getByText(text);
 }

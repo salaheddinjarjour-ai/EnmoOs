@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { API_URL, E2E_ADMIN } from "./env";
-import { addChips, primaryNav, signIn, toast } from "./helpers";
+import { addChips, briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * The Team tab (docs/ROADMAP_2026-10.md, items 5 and 6), against the mock LLM with the embedded
@@ -58,8 +58,7 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
   // Brief, answer the one question, approve the plan.
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief/);
-  await page.getByLabel("Who is it for?", { exact: true }).selectOption({ label: CLIENT });
-  const composer = page.getByLabel("What do you want to make?");
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);

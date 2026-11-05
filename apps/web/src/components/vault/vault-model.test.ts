@@ -60,6 +60,7 @@ function asset(overrides: Partial<AssetDto> = {}): AssetDto {
     client: { id: "cl1", name: "Bayt Coffee" },
     campaign: { id: "c1", name: "Ramadan nights" },
     post: { id: "post1", ref: "p3", type: "STATIC" },
+    threadId: null,
     variantId: null,
     position: null,
     role: "SHOT",

@@ -2,129 +2,90 @@
 
 import type { CampaignDto, ClientListItem } from "@enmo/shared";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
-import { Select, type SelectOption } from "@/components/ui/Select";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/time";
 import { useApprovals } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
-import { takeBriefHandoff } from "@/lib/brief-handoff";
 import { useCan } from "@/lib/auth";
+import { takeBriefHandoff } from "@/lib/brief-handoff";
 import { withClient } from "@/lib/client-param";
 import { useShownClient } from "@/lib/current-client";
-import { setupPath } from "@/lib/welcome";
-import { useBriefWorkspace, type BriefDraft } from "./BriefLayout";
+import { NEW_CLIENT_PATH, setupPath } from "@/lib/welcome";
 import { groupByClient } from "./brief-model";
 import { CampaignStatusBadge } from "./CampaignStatusBadge";
-import { NewBriefForm } from "./NewBriefForm";
+import {
+  campaignHref,
+  chosenClientId,
+  intentFromStart,
+  newConversationHref,
+  START_TEXT,
+} from "./conversation-model";
+import { NewConversation } from "./NewConversation";
 
 /*
- * The Brief (MASTER_PLAN §03, UI revision R8–R14): pick the client (or add one), brief the Manager
- * in plain words, then that client's briefs, newest first, or every brief grouped by client. The
- * picked client lives in the address (`?client=`), so the sidebar, the composer and the list
- * agree, and a link can open the Brief on one client.
+ * The Brief's first page, "New conversation", for the client chosen in the client bar (`?client=`,
+ * or the only client there is): three ways to start and the composer. With several clients and
+ * none chosen there is nothing to send to, so the page asks which client it is for and lists every
+ * client's campaigns below. The client's own conversations are in the rail beside the page (a
+ * disclosure above it on phones), not repeated here.
  */
 
-const ANY_CLIENT = "";
-
-/** Ways to start for someone who doesn't know what to type. */
-const STARTERS: readonly { label: string; text?: string; href?: string }[] = [
-  { label: "A social post", text: "Make one Instagram post about " },
-  { label: "A carousel", text: "Make one Instagram carousel about " },
-  { label: "A short video", text: "Make one 15-second video about " },
-  { label: "A logo idea", href: "/logo" },
-];
-
-/** What Home's "Start a campaign" opens the composer with (`/brief?start=campaign`). */
-const START_TEXT: Readonly<Record<string, string>> = {
-  campaign: "Plan a campaign about ",
-};
-
 export function BriefScreen({ clientId, start }: { clientId?: string; start?: string }) {
-  const router = useRouter();
-  const campaigns = useCampaigns();
   const clients = useClients();
   const canBrief = useCan("campaigns.create");
-  const canAddClient = useCan("clients.write");
-  const workspace = useBriefWorkspace();
+  const canAddClient = useCan("clients.create");
   const waiting = useApprovals().data?.filter((request) => request.canDecide).length ?? 0;
 
-  const loading = campaigns.isPending || clients.isPending;
-  const error = campaigns.error ?? clients.error;
-  // The picked client answers at once; the address follows in the background, and a change of
-  // address from elsewhere (the sidebar) moves the picker.
-  // Text another screen handed over (Brainstorm, a transcript): taken once, on arrival.
+  // Text another screen handed over (Brainstorm, a transcript): taken once, on arrival. It is a
+  // brief, so it starts a campaign unless the person chooses otherwise.
   const [handoff] = useState(takeBriefHandoff);
-  const [picked, setPicked] = useState<string | null>(handoff?.clientId ?? clientId ?? null);
-  const [addressed, setAddressed] = useState(clientId);
-  if (clientId !== addressed) {
-    setAddressed(clientId);
-    setPicked(clientId ?? null);
-  }
-  const roster = clients.data ?? [];
-  // With one client there is nothing to choose.
-  const client =
-    roster.find((item) => item.id === picked) ?? (roster.length === 1 ? roster[0]! : null);
-
-  // A new client's first brief (its notes and folder link) is taken once, then forgotten, so it
-  // never comes back after it was sent; switching clients keeps whatever is typed.
-  const [starter, setStarter] = useState<BriefDraft | null>(() =>
-    handoff ? { clientId: handoff.clientId ?? "", text: handoff.text, nonce: 1 } : null,
-  );
-  const [begun, setBegun] = useState<{ key: string; text: string } | null>(() => {
-    const text = start ? START_TEXT[start] : undefined;
-    return text ? { key: "1", text } : null;
+  // What the address asked to start with (Home's "Start a campaign"), kept while a client is
+  // being chosen.
+  const [arrival] = useState(() => {
+    const intent = intentFromStart(start);
+    const text = intent ? START_TEXT[intent] : undefined;
+    return { intent, insert: text ? { key: "1", text } : null };
   });
-  // With one client the Brief works on it without being told; the client bar says so.
-  useShownClient(picked === null ? (client?.id ?? null) : null);
-  const offered = workspace?.draft;
-  if (offered && client?.id === offered.clientId && starter?.nonce !== offered.nonce) {
-    setStarter(offered);
-  }
-  useEffect(() => {
-    if (starter && workspace?.draft?.nonce === starter.nonce) workspace.clearDraft();
-  }, [starter, workspace]);
 
-  const pick = (id: string | null) => {
-    setPicked(id);
-    router.replace(withClient("/brief", id), { scroll: false });
-  };
+  const roster = clients.data ?? [];
+  const chosen = chosenClientId(clientId ?? handoff?.clientId, clients.data);
+  const client = roster.find((item) => item.id === chosen) ?? null;
+  // With one client the Brief works on it without being told; the client bar says so.
+  useShownClient(clientId === undefined ? (client?.id ?? null) : null);
 
   return (
     <>
       <PageHeader
-        title="What do you want to make?"
-        description="Say it in your own words. The team makes it, and nothing goes out until you approve it."
+        title="New conversation"
+        description={
+          client
+            ? `Say what you want for ${client.name} in your own words. Nothing goes out until you approve it.`
+            : "Say what you want in your own words. Nothing goes out until you approve it."
+        }
       />
-      {loading ? (
-        <LoadingRegion label="Loading campaigns">
-          <Skeleton className="mb-4 h-10 w-64 rounded-lg" />
-          <Skeleton className="mb-10 h-32 w-full rounded-2xl" />
-          <div className="flex flex-col gap-3">
+      {clients.isPending ? (
+        <LoadingRegion label="Loading the Brief">
+          <div className="mb-3 grid gap-2 sm:grid-cols-3">
+            <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-16 w-full rounded-xl" />
           </div>
+          <Skeleton className="h-32 w-full rounded-2xl" />
         </LoadingRegion>
-      ) : error ? (
+      ) : clients.isError ? (
         <div className="flex flex-col items-start gap-4">
-          <FormAlert>{errorMessage(error)}</FormAlert>
-          <Button
-            onClick={() => {
-              void campaigns.refetch();
-              void clients.refetch();
-            }}
-          >
-            Try again
-          </Button>
+          <FormAlert>{errorMessage(clients.error)}</FormAlert>
+          <Button onClick={() => void clients.refetch()}>Try again</Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-8">
           {waiting > 0 ? (
             <Link
               href={withClient("/approvals", client?.id)}
@@ -136,105 +97,114 @@ export function BriefScreen({ clientId, start }: { clientId?: string; start?: st
               <span aria-hidden>→</span>
             </Link>
           ) : null}
-          <section aria-labelledby="new-brief" className="flex flex-col gap-3">
-            <h2 id="new-brief" className="sr-only">
-              Make something new
-            </h2>
-            {canBrief ? (
-              <ul aria-label="Ways to start" className="flex flex-wrap gap-2">
-                {STARTERS.map((starter_) => (
-                  <li key={starter_.label}>
-                    {starter_.href ? (
-                      <ButtonLink href={starter_.href} variant="secondary" size="sm">
-                        {starter_.label}
-                      </ButtonLink>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          setBegun({ key: `${Date.now()}`, text: starter_.text ?? "" })
-                        }
-                      >
-                        {starter_.label}
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <ClientPicker
-              clients={roster}
-              clientId={client?.id ?? null}
-              onPick={pick}
-              onNewClient={canAddClient ? workspace?.openNewClient : undefined}
-            />
-            {client?.inSetup ? (
-              <div
-                role="status"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
-              >
-                <p className="text-sm text-paper">
-                  {client.name} is still being set up. Open its project first, then brief it.
+          {client ? (
+            <section aria-labelledby="start-conversation" className="flex flex-col gap-3">
+              <h2 id="start-conversation" className="sr-only">
+                Start a conversation for {client.name}
+              </h2>
+              {client.inSetup ? (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
+                >
+                  <p className="text-sm text-paper">
+                    {client.name} is still being set up. Open its project first, then start a
+                    conversation.
+                  </p>
+                  <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
+                    Continue setup
+                  </ButtonLink>
+                </div>
+              ) : canBrief ? (
+                <NewConversation
+                  client={client}
+                  initialIntent={handoff ? "campaign" : arrival.intent}
+                  initialText={handoff?.text}
+                  insert={handoff ? null : arrival.insert}
+                  autoFocus={handoff !== null || arrival.insert !== null}
+                />
+              ) : (
+                <p className="rounded-xl border border-line px-4 py-3 text-sm text-steel">
+                  Your account can look at work here, but can&apos;t start something new.
                 </p>
-                <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
-                  Continue setup
-                </ButtonLink>
-              </div>
-            ) : canBrief ? (
-              <NewBriefForm
-                // Starts over only for a new client's draft: picking a client keeps what's typed.
-                key={starter?.nonce ?? 0}
-                clientId={client?.id ?? null}
-                clientName={client?.name}
-                initialText={starter?.text}
-                insert={begun}
-                autoFocus={starter !== null || (campaigns.data?.length ?? 0) === 0}
-              />
-            ) : (
-              <p className="rounded-xl border border-line px-4 py-3 text-sm text-steel">
-                Your account can look at work here, but can&apos;t start something new.
-              </p>
-            )}
-            <BriefHints />
-          </section>
-          <BriefList campaigns={campaigns.data ?? []} client={client} />
+              )}
+              <BriefHints />
+            </section>
+          ) : roster.length === 0 ? (
+            <EmptyState
+              title="No clients yet."
+              description="Every conversation belongs to a client. Create a client project first, then come back and say what you want."
+              action={
+                canAddClient ? (
+                  <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
+                    Create a client project
+                  </ButtonLink>
+                ) : null
+              }
+            />
+          ) : (
+            <>
+              <ChooseClient clients={roster} start={start} canAddClient={canAddClient} />
+              <AllCampaigns />
+            </>
+          )}
         </div>
       )}
     </>
   );
 }
 
-function ClientPicker({
+/** With several clients and none chosen: who is this conversation for? */
+function ChooseClient({
   clients,
-  clientId,
-  onPick,
-  onNewClient,
+  start,
+  canAddClient,
 }: {
   clients: readonly ClientListItem[];
-  clientId: string | null;
-  onPick: (clientId: string | null) => void;
-  onNewClient?: () => void;
+  start: string | undefined;
+  canAddClient: boolean;
 }) {
-  const options: SelectOption[] = [
-    { value: ANY_CLIENT, label: "Not sure yet" },
-    ...clients.map((client) => ({ value: client.id, label: client.name })),
-  ];
+  const sorted = [...clients].sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <Select
-        label="Who is it for?"
-        options={options}
-        value={clientId ?? ANY_CLIENT}
-        onChange={(event) => onPick(event.target.value || null)}
-        className="w-full sm:w-72"
-      />
-      {onNewClient ? (
-        <Button variant="secondary" onClick={onNewClient}>
-          + New client
-        </Button>
+    <section
+      aria-labelledby="choose-client"
+      className="flex flex-col gap-4 rounded-2xl border border-line bg-panel p-5"
+    >
+      <div className="flex flex-col gap-1">
+        <h2
+          id="choose-client"
+          className="font-display text-lg font-semibold tracking-tight text-paper"
+        >
+          Choose a client
+        </h2>
+        <p className="text-sm leading-relaxed text-steel">
+          Every conversation belongs to one client. Choose who this one is for, here or in the bar
+          at the top.
+        </p>
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {sorted.map((client) => (
+          <li key={client.id} className="max-w-full min-w-0">
+            <ButtonLink href={newConversationHref(client.id, start)} className="max-w-full">
+              <span dir="auto" className="truncate">
+                {client.name}
+              </span>
+              {client.inSetup ? (
+                <span className="text-xs font-normal text-steel">In setup</span>
+              ) : null}
+            </ButtonLink>
+          </li>
+        ))}
+      </ul>
+      {canAddClient ? (
+        <Link
+          href={NEW_CLIENT_PATH}
+          className="w-fit text-sm text-steel underline underline-offset-4 transition-colors duration-200 hover:text-paper"
+        >
+          Create a new client project
+        </Link>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -243,8 +213,11 @@ function BriefHints() {
   return (
     <ul className="flex flex-col gap-1 px-1 text-xs leading-relaxed text-steel">
       <li>
-        We make social posts, videos, ads and logo ideas. Websites aren&apos;t built here: contact
-        the ENMO team for those.
+        We make images, social posts, videos, ads and{" "}
+        <Link href="/logo" className="text-paper underline underline-offset-4">
+          logo ideas
+        </Link>
+        . Websites aren&apos;t built here: contact the ENMO team for those.
       </li>
       <li>
         Have your own video to cut into short posts? Add it in{" "}
@@ -257,58 +230,49 @@ function BriefHints() {
   );
 }
 
-function BriefList({
-  campaigns,
-  client,
-}: {
-  campaigns: readonly CampaignDto[];
-  client: ClientListItem | null;
-}) {
-  if (campaigns.length === 0) {
+/** Every client's campaigns, grouped by client, while no client is chosen. */
+function AllCampaigns() {
+  const campaigns = useCampaigns();
+  if (campaigns.isPending) {
+    return (
+      <LoadingRegion label="Loading campaigns">
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-16 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </div>
+      </LoadingRegion>
+    );
+  }
+  if (campaigns.isError) {
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <FormAlert>{errorMessage(campaigns.error)}</FormAlert>
+        <Button onClick={() => void campaigns.refetch()}>Try again</Button>
+      </div>
+    );
+  }
+  if (campaigns.data.length === 0) {
     return (
       <section
-        aria-labelledby="no-briefs"
+        aria-labelledby="no-campaigns"
         className="rounded-2xl border border-line px-6 py-10 text-center"
       >
-        <h2 id="no-briefs" className="font-display text-lg font-medium tracking-tight text-paper">
+        <h2
+          id="no-campaigns"
+          className="font-display text-lg font-medium tracking-tight text-paper"
+        >
           Nothing here yet.
         </h2>
         <p className="mt-2 text-sm text-steel">
-          Tell us above what you want, and it shows up here.
+          Choose a client above and say what you want. Campaigns show up here.
         </p>
       </section>
     );
   }
-  if (client) {
-    const mine = groupByClient(campaigns).find((group) => group.id === client.id)?.campaigns ?? [];
-    return (
-      <section aria-labelledby="client-briefs" className="flex flex-col gap-3">
-        <h2
-          id="client-briefs"
-          className="flex items-baseline gap-3 font-display text-lg font-medium tracking-tight text-paper"
-        >
-          {client.name}
-          <span className="text-xs tabular-nums text-steel">{mine.length}</span>
-        </h2>
-        {mine.length === 0 ? (
-          <p className="text-sm text-steel">
-            Nothing for {client.name} yet. Tell us above what to make.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {mine.map((campaign) => (
-              <li key={campaign.id}>
-                <CampaignRow campaign={campaign} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    );
-  }
   return (
-    <div className="flex flex-col gap-10">
-      {groupByClient(campaigns).map((group) => (
+    <div className="flex flex-col gap-8">
+      <p className="text-xs font-medium text-steel">Campaigns, by client</p>
+      {groupByClient(campaigns.data).map((group) => (
         <section
           key={group.id}
           aria-labelledby={`client-${group.id}`}
@@ -318,8 +282,8 @@ function BriefList({
             id={`client-${group.id}`}
             className="flex items-baseline gap-3 font-display text-lg font-medium tracking-tight text-paper"
           >
-            {group.name}
-            <span className="tabular-nums text-xs text-steel">{group.campaigns.length}</span>
+            <span dir="auto">{group.name}</span>
+            <span className="text-xs tabular-nums text-steel">{group.campaigns.length}</span>
           </h2>
           <ul className="flex flex-col gap-2">
             {group.campaigns.map((campaign) => (
@@ -338,11 +302,13 @@ function CampaignRow({ campaign }: { campaign: CampaignDto }) {
   const plan = campaign.latestGraph;
   return (
     <Link
-      href={`/brief/${encodeURIComponent(campaign.id)}`}
+      href={campaignHref(campaign.id)}
       className="group flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-panel/60 px-5 py-4 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/20 hover:bg-panel"
     >
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="truncate text-[15px] text-paper">{campaign.name}</span>
+        <span dir="auto" className="truncate text-[15px] text-paper">
+          {campaign.name}
+        </span>
         <span className="text-xs font-medium text-steel">
           {campaign.brief ? `${campaign.brief.postCount} posts` : "Briefing"}
           {plan ? ` · plan v${plan.version} ${plan.status.toLowerCase()}` : ""}

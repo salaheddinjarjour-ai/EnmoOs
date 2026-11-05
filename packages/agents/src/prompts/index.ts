@@ -96,6 +96,11 @@ export {
   renderSteerUserMessage,
 } from "./manager-steer";
 export {
+  MANAGER_ANSWER_PROMPT_VERSION,
+  MANAGER_ANSWER_SYSTEM_PROMPT,
+  renderAnswerUserMessage,
+} from "./manager-answer";
+export {
   MANAGER_TEACH_PROMPT_VERSION,
   MANAGER_TEACH_SYSTEM_PROMPT,
   renderTeachUserMessage,

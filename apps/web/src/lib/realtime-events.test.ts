@@ -69,7 +69,56 @@ describe("effectsOf", () => {
     expect(effects[0]).toEqual({ kind: "upsertMessage", threadId: "t1", message });
     expect(invalidated({ type: "message.created", payload: { threadId: "t1", message } })).toEqual([
       queryKeyId(queryKeys.campaigns.all),
+      queryKeyId(queryKeys.conversations.lists()),
     ]);
+  });
+
+  it("lists a quick conversation's picture in EnmoLab and moves the conversation up", () => {
+    const picture: ChatMessageDto = {
+      ...text("m4"),
+      kind: "IMAGE",
+      payload: {
+        requestId: "r1",
+        state: "ready",
+        assetId: "a1",
+        version: 1,
+        url: "https://files.example/a1.png",
+        aspectRatio: "1:1",
+        standIn: true,
+        change: false,
+        error: null,
+      },
+    };
+    const event: RealtimeEvent = {
+      type: "message.updated",
+      payload: { threadId: "t1", message: picture },
+    };
+    expect(effectsOf(event)[0]).toEqual({
+      kind: "upsertMessage",
+      threadId: "t1",
+      message: picture,
+    });
+    expect(invalidated(event)).toEqual([
+      queryKeyId(queryKeys.assets.lists()),
+      queryKeyId(queryKeys.conversations.lists()),
+    ]);
+  });
+
+  it("only refreshes the list of conversations for a question, a move or an answer", () => {
+    const kinds: ChatMessageDto[] = [
+      {
+        ...text("m5"),
+        kind: "INTENT",
+        payload: { messageId: "m0", options: ["image", "campaign", "question"], chosen: null },
+      },
+      { ...text("m6"), kind: "MOVED", payload: { threadId: "t2", campaignId: "c2", name: "Eid" } },
+      { ...text("m7"), kind: "ANSWER", payload: { basis: ["brand_voice"], questionId: "m0" } },
+    ];
+    for (const message of kinds) {
+      expect(
+        invalidated({ type: "message.created", payload: { threadId: "t1", message } }),
+      ).toEqual([queryKeyId(queryKeys.conversations.lists())]);
+    }
   });
 
   it("leaves the campaign alone on progress upserts, which fire per task transition", () => {

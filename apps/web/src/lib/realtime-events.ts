@@ -31,8 +31,13 @@ export type CacheEffect =
 
 const invalidate = (queryKey: QueryKey): CacheEffect => ({ kind: "invalidate", queryKey });
 
-/** Message kinds that move the campaign along (status, clarify count, latest plan). */
+/**
+ * Message kinds that move the campaign along (status, clarify count, latest plan). Every kind but
+ * the progress line also moves its conversation to the top of the client's list, which is ordered
+ * by the last message.
+ */
 function messageEffects(message: ChatMessageDto): CacheEffect[] {
+  const conversations = invalidate(queryKeys.conversations.lists());
   switch (message.kind) {
     case "PROGRESS":
       // Upserted on every task transition: the payload carries the counts the feed draws.
@@ -40,18 +45,31 @@ function messageEffects(message: ChatMessageDto): CacheEffect[] {
     case "TEXT":
     case "CLARIFY":
     case "BRIEF":
-      return [invalidate(queryKeys.campaigns.all)];
+      return [invalidate(queryKeys.campaigns.all), conversations];
     case "PLAN":
       // A new version supersedes the previous one's card.
-      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.taskGraphs.all)];
+      return [
+        invalidate(queryKeys.campaigns.all),
+        invalidate(queryKeys.taskGraphs.all),
+        conversations,
+      ];
     case "POST_CARD":
       return [
         invalidate(queryKeys.campaigns.all),
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.approvals.all),
+        conversations,
       ];
     case "ESCALATION":
-      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.posts.all)];
+      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.posts.all), conversations];
+    case "IMAGE":
+      // A quick conversation's picture: once it is ready it is listed in EnmoLab too, and it is
+      // the version a change can be asked of.
+      return [invalidate(queryKeys.assets.lists()), conversations];
+    case "INTENT":
+    case "MOVED":
+    case "ANSWER":
+      return [conversations];
   }
 }
 

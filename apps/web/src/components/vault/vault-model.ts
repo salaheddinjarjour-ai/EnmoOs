@@ -246,6 +246,7 @@ export const ORIGIN_LABEL: Readonly<Record<AssetOrigin, string>> = {
   direct: "The Visual Director's shot list",
   review: "The Visual Director's review asked for another take",
   vault: "Regenerated in EnmoLab",
+  conversation: "Asked for in a conversation",
 };
 
 /** "higgsfield · soul-v2", or the provider alone. */

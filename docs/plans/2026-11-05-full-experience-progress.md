@@ -169,3 +169,86 @@ Not done or not verified:
   and the alerts panel test in `phase6.spec.ts`. Neither failed in the final run.
 - No real model has read a real client's files here. Dark appearance, Arabic names and a screen
   reader were not exercised in a browser for the new screens.
+
+## Milestone 3: conversations and the quick image
+
+Status: **done, committed locally.**
+
+What works:
+
+- **Each client has its own conversations.** Brief opens on "New conversation" for the client in
+  the client bar, with the client's conversations listed beside it, the one written in last first.
+  A campaign's chat is one of them and is unchanged: it is still created with its campaign and
+  still handled by `services/campaigns.ts`. A quick conversation (`ChatThread.kind = QUICK`) has a
+  client and no campaign. The database holds the rule (a CHECK constraint): a campaign's chat has
+  its campaign, a quick one has its client.
+- **One image starts at once.** "Make a picture of a latte on a marble table" starts the render the
+  moment it is sent: no plan, no agent run. The conversation shows it being made, then the
+  picture. The picture becomes an asset (role `STANDALONE`) only when its file is stored, and shows
+  in EnmoLab under "From your conversations". A change ("make it warmer", or "Request a change" on
+  one picture) is the next version of the same picture; the one in hand stays current until the
+  new one exists. The words typed are kept as typed on each version.
+- **A campaign still waits for its plan.** A request for a campaign, from the new-conversation page
+  or from inside a quick conversation, creates a normal campaign through the existing campaign
+  service, with its own conversation. Nothing is rendered before the plan is approved: a request
+  for five videos queues the intake and no media job.
+- **Words that could mean either get one question** ("Do you want one image now, or a campaign I
+  plan with you first?") and nothing is created until it is answered.
+- **A question about the client is answered** by a new agent action, `MANAGER.answer`, from the
+  client's profile. The answer names the parts of the profile it rests on, or says it is not from
+  the profile.
+- **What a message asks for** is decided by the person's own choice when they made one (the three
+  starters), else by rules in `packages/shared/src/creation-intent.ts`, in English and Arabic. The
+  rules lean away from spending: a picture is made only when the words ask for one to be made or
+  for a change. A thank-you is stored and nothing else happens.
+- **Spend is bounded.** One picture at a time per conversation, two in the making per person,
+  twenty an hour per person, twelve versions per picture, the day's allowance checked before the
+  provider is called, and the request is claimed before the paid call so a retry can't pay twice.
+  A request nothing has moved for is failed by the scheduled sweeper.
+- **The modest-visuals rule** opens every picture's prompt and is in its negative prompt. A request
+  that asks for what the rule forbids is refused in plain words and nothing is rendered; that holds
+  for a change to an existing picture and for the answer to the one question too.
+
+Database: `0018_conversations`. Additive: `ChatThread` gains `kind`, `clientId`, `title`,
+`createdById` and its `campaignId` becomes nullable; `Asset.threadId`; a new `ImageRequest` table;
+enum values `AssetRole.STANDALONE` and `MessageKind` `IMAGE`, `INTENT`, `MOVED`, `ANSWER`. Every
+existing thread keeps its campaign and reads as kind `CAMPAIGN`. Rollback is in the migration's
+header.
+
+Evidence (2026-11-05, this machine, mock model and stand-in pictures):
+
+- `full-checks.sh all` and the whole browser suite on the final code: see the commit message for
+  the counts.
+- `apps/api/test/integration/conversations.test.ts`: 27 tests, among them "renders nothing for five
+  videos before the plan is approved", "starts one conversation and one picture for a double
+  click", "makes nothing for a thank-you or a remark about the picture", "lets two teammates in one
+  conversation start one picture, not two", "never submits a request an earlier attempt claimed"
+  and "refuses what the modest-visuals rule forbids".
+- `apps/web/e2e/phase10.conversations.spec.ts`: 8 browser tests, from a picture asked for to its
+  second version and its place in EnmoLab, the one question, a campaign started from it, an answer
+  with its source, the conversation list, and phone width with no sideways scroll.
+- Migrations applied to a scratch database and diffed against `schema.prisma`: no difference.
+- An independent review of the API change found eleven things; the serious one was that a
+  thank-you in a conversation with a picture would have been read as a change and paid for a
+  render. All are fixed and tested except the two listed below.
+- Looked at: desktop and phone screenshots of the new-conversation page, the one question, a quick
+  conversation with its second version, and EnmoLab's section
+  (`artifacts/full-experience-2026-11-05/m3-conversations/`).
+
+Not done or not verified:
+
+- **No picture has been made by a real image provider here**, and no question answered by a real
+  model. A prompt can't promise what a model draws: nothing checks the rendered picture against the
+  modest-visuals rule, so a person has to look at each one before it is used. The Visual Director
+  reviews a campaign's takes; a conversation's picture has no such review yet.
+- The refusal list errs towards refusing: "a naked cake" or "nude lipstick shades" is refused and
+  has to be reworded.
+- A question whose job is lost before it is queued (the process dies between the two) gets no
+  reply; the page says "No answer came. Ask again." after two minutes.
+- The conversation list holds a client's newest 200 conversations.
+- The test picture prints the first lines of its prompt, which is now the modesty rule and not
+  what was asked for. Only the stand-in does this.
+- Not exercised in a browser: dark appearance, real Arabic text in a conversation, the failed
+  picture card, the limit messages (409 and 429) in the composer, and the hand-off from Brainstorm.
+- `CampaignThread` still says "Back to all briefs"; milestone 4 rebuilds that page.
+- Deploy order still matters: migration and API before the web app.

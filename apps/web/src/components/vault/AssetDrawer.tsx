@@ -3,6 +3,7 @@
 import { MASTER_ASPECT_RATIO, aspectRatioFor, type AssetDetailDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { quickConversationHref } from "@/components/chat/conversation-model";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -36,7 +37,8 @@ import {
  * One take in a side sheet (DESIGN §G vault/AssetDrawer): the large preview with Download, the
  * lineage of its shot, the revision chat (each version answering the request that made it, then
  * the box for the next one), the prompt and review. Built on the native <dialog> like
- * PostDetailDrawer.
+ * PostDetailDrawer. A picture made in a quick conversation opens here too, with its versions and
+ * a link back to its conversation; it has no shot to regenerate and no review, so neither is shown.
  * After a Regenerate the stage follows the new version: it shimmers while it renders and swaps to
  * the image when asset.updated (over SSE) refreshes the lineage.
  */
@@ -181,7 +183,9 @@ function TakeView({
       titleId={titleId}
       title={
         <>
-          <span className="tabular-nums text-base">{shotLabel(take)}</span>{" "}
+          <span className="tabular-nums text-base">
+            {take.role === "STANDALONE" ? "Picture" : shotLabel(take)}
+          </span>{" "}
           <VersionBadge version={take.version} size="md" />
         </>
       }
@@ -216,7 +220,11 @@ function TakeView({
                 current ? "bg-paper/90 text-void" : "border border-line bg-void/75 text-steel",
               )}
             >
-              {current ? "Current take" : "Rejected take"}
+              {!current
+                ? "Rejected take"
+                : take.role === "STANDALONE"
+                  ? "Newest version"
+                  : "Current take"}
             </span>
           ) : null}
         </TakeFrame>
@@ -288,6 +296,14 @@ function TakeView({
             className="self-start text-sm text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
           >
             Open the campaign thread
+          </Link>
+        ) : null}
+        {take.threadId ? (
+          <Link
+            href={quickConversationHref(take.threadId)}
+            className="self-start text-sm text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
+          >
+            Open the conversation
           </Link>
         ) : null}
       </div>

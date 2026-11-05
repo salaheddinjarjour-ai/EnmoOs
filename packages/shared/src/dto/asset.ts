@@ -18,6 +18,8 @@ export const AssetOrigin = z.enum([
   "review",
   /** A teammate pressed Regenerate in the Vault. */
   "vault",
+  /** Asked for in a conversation (a quick image, or a change to one). */
+  "conversation",
 ]);
 export type AssetOrigin = z.infer<typeof AssetOrigin>;
 
@@ -61,6 +63,8 @@ export const AssetDto = z.object({
   client: NamedRef,
   campaign: NamedRef.nullable(),
   post: AssetPostRef.nullable(),
+  /** The conversation a standalone picture was made in; null on a post's assets. */
+  threadId: Id.nullable(),
   /** Set on the Adapter's frames (Phase 5), with their order in the variant. */
   variantId: Id.nullable(),
   position: z.int().nonnegative().nullable(),
@@ -135,6 +139,7 @@ export const AssetListQuery = z.object({
   clientId: Id.optional(),
   campaignId: Id.optional(),
   postId: Id.optional(),
+  threadId: Id.optional(),
   sceneIndex: z.coerce.number().int().nonnegative().optional(),
   slideIndex: z.coerce.number().int().nonnegative().optional(),
   kind: AssetKind.optional(),

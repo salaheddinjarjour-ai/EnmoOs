@@ -112,6 +112,7 @@ describe("clientSwitchHref", () => {
 
   it("leaves a page about one thing of the old client for the screen itself", () => {
     expect(clientSwitchHref("/brief/cm1", "cl2")).toBe("/brief?client=cl2");
+    expect(clientSwitchHref("/brief/c/th1", "cl2")).toBe("/brief?client=cl2");
     expect(clientSwitchHref("/lab/studio/p1", "cl2")).toBe("/lab?client=cl2");
     expect(clientSwitchHref("/vault", "cl2")).toBe("/lab?client=cl2");
   });

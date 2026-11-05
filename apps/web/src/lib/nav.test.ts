@@ -86,6 +86,8 @@ describe("activeNavItem", () => {
   it("matches nested routes and extra prefixes", () => {
     expect(activeNavItem("/home")?.label).toBe("Home");
     expect(activeNavItem("/brief/cm123")?.label).toBe("Brief");
+    // A quick conversation is a page of the Brief too.
+    expect(activeNavItem("/brief/c/th123")?.label).toBe("Brief");
     expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
     expect(activeNavItem("/clients")?.label).toBe("Clients");
     expect(activeNavItem("/team")?.label).toBe("The Team");
@@ -110,6 +112,7 @@ describe("activeTab", () => {
     expect(activeTab("/home")).toBe("home");
     expect(activeTab("/command")).toBe("home");
     expect(activeTab("/brief/cm1")).toBe("brief");
+    expect(activeTab("/brief/c/th1")).toBe("brief");
     expect(activeTab("/brainstorm")).toBe("brief");
     expect(activeTab("/logo")).toBe("brief");
     expect(activeTab("/lab/studio/p1")).toBe("lab");

@@ -18,6 +18,7 @@ import {
 import type { RunAttempt } from "../jobs/types";
 import { hasBudgetToday } from "../services/budget";
 import { runAgentFor } from "./agent-run";
+import { providerIsFull } from "./quick-image";
 import { imageSize, RENDER_POLL_MAX_ATTEMPTS } from "./renders";
 
 /*
@@ -241,21 +242,6 @@ async function step(deps: Deps, job: LogoRenderJob): Promise<void> {
       await store(deps, idea, status.outputs ?? []);
       return;
   }
-}
-
-/** The provider's limit counts every render it holds, logos and takes alike. */
-async function providerIsFull(deps: Deps): Promise<boolean> {
-  const limit = deps.visual.maxInFlight;
-  if (limit === undefined) return false;
-  const [takes, logos] = await Promise.all([
-    deps.prisma.asset.count({
-      where: { status: "RENDERING", provider: deps.visual.name, providerJobId: { not: null } },
-    }),
-    deps.prisma.logoIdea.count({
-      where: { status: { in: ["SUBMITTING", "RENDERING"] }, provider: deps.visual.name },
-    }),
-  ]);
-  return takes + logos >= limit;
 }
 
 async function store(

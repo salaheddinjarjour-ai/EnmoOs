@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
 import {
+  BRIEF_COMPOSER,
   addChips,
   openAccountMenu,
   openClientTab,
@@ -332,7 +333,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await expect(
       editor.getByRole("status").filter({ hasText: "still being set up" }),
     ).toBeVisible();
-    await expect(editor.getByLabel("What do you want to make?")).toHaveCount(0);
+    await expect(editor.getByLabel(BRIEF_COMPOSER)).toHaveCount(0);
     await editor.goto(setupUrl);
     // She is told what opening it means for her, then opens it.
     await expect(
@@ -346,7 +347,7 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await expectReadOnly(await openClientTab(editor, "Brand voice"), VIEW_ONLY);
     // …and it can be briefed.
     await editor.goto(`/brief?client=${setupUrl.split("/").at(-2)}`);
-    await expect(editor.getByLabel("What do you want to make?")).toBeVisible();
+    await expect(editor.getByLabel(BRIEF_COMPOSER)).toBeVisible();
 
     await editor.goto("/command");
     await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();

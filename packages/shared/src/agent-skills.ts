@@ -67,6 +67,7 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Reads what the team uploads in the Team tab and decides which agents learn from it.",
       "Answers the team during production and sends their changes to the right post.",
       "Writes three different logo concepts for a business, for a person to choose from.",
+      "Answers questions about a client from its profile, and says which part the answer comes from.",
     ],
     actions: [
       {
@@ -104,6 +105,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         key: "MANAGER.steer",
         label: "Chat",
         what: "A short answer during production, and the posts a message changes.",
+      },
+      {
+        key: "MANAGER.answer",
+        label: "Answer",
+        what: "An answer about a client, with the parts of its profile it rests on.",
       },
     ],
   },
@@ -318,6 +324,18 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - A change is a change: pass it on in the person's own words, without improving it.
 - Work out the post yourself when you can. Ask which one only when two readings would change different posts.
 - A remark isn't a request. "Looks good so far" changes nothing.`,
+  },
+  {
+    id: "answering-about-a-client",
+    title: "Answering about a client",
+    summary: "Saying what the client's profile holds, and plainly where it holds nothing.",
+    version: "v1",
+    for: ["MANAGER.answer"],
+    body: `- Lead with the answer. One or two sentences usually do; a list only when the person asked for one.
+- The profile is the source. Quote or restate what it says; do not round it up into something stronger than the client said.
+- A gap is an answer too: "the profile doesn't say" tells the team what to ask the client next.
+- Keep what the client told us apart from what is generally true in marketing, and say which is which.
+- No numbers from memory. Reach, sales and spend live in Results, with their dates.`,
   },
   {
     id: "client-onboarding",

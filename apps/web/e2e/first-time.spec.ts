@@ -105,25 +105,25 @@ test("a first sign-in is asked for a client project once, then lands on Home wit
     await expect(page.getByRole("dialog", { name: "How ENMO OS works" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Brief asks one question, and a starter button begins the sentence.
+    // Brief starts a conversation for a client. With no client yet it says so in plain words and
+    // leads to making one, and its tools are in reach. (phase10.conversations covers the three
+    // starters, and a logo asked for in words, once there is a client.)
     await nav.getByRole("link", { name: "Brief", exact: true }).click();
     await expect(page).toHaveURL(/\/brief$/);
-    await expect(page.getByRole("heading", { name: "What do you want to make?" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "New conversation" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Create a client project" })).toHaveAttribute(
+      "href",
+      "/clients/new",
+    );
     const briefTools = page.getByRole("navigation", { name: "Brief tools" });
     for (const name of ["Chat", "Brainstorm", "Logo ideas"]) {
       await expect(briefTools.getByRole("link", { name, exact: true })).toBeVisible();
     }
-    await page.getByRole("button", { name: "A social post" }).click();
-    await expect(page.getByLabel("What do you want to make?")).toHaveValue(
-      "Make one Instagram post about ",
-    );
-    await expect(page.getByRole("link", { name: "A logo idea" })).toHaveAttribute("href", "/logo");
 
-    // Asked in words, a logo lands in the same place as the button.
-    const box = page.getByLabel("What do you want to make?");
-    await box.fill("I need a logo for my bakery");
-    await page.getByRole("button", { name: "Make it" }).click();
-    await expect(page).toHaveURL(/\/logo\?text=/);
+    // A logo idea needs no client: its page is one of Brief's tools.
+    await briefTools.getByRole("link", { name: "Logo ideas", exact: true }).click();
+    await expect(page).toHaveURL(/\/logo$/);
     await expect(page.getByRole("heading", { name: "Logo ideas" })).toBeVisible();
     await expect(briefTools.getByRole("link", { name: "Logo ideas" })).toHaveAttribute(
       "aria-current",

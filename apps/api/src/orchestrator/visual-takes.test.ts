@@ -54,6 +54,7 @@ function take(
     clientId: "c1",
     campaignId: "k1",
     postId: "p1",
+    threadId: null,
     variantId: null,
     position: null,
     role: "SHOT",

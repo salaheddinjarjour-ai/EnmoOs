@@ -15,6 +15,7 @@ import {
   type RenderPollJob,
 } from "../jobs/queues";
 import { parseStored } from "../lib/stored";
+import { providerInFlight } from "./provider-load";
 import { afterCommit } from "./after-commit";
 import { EventBatch } from "./events";
 import { assetUpdated, jsonParams, takeParams, type TakeParams } from "./takes";
@@ -147,10 +148,8 @@ export async function submitRender(deps: Deps, assetId: string, wait = 0): Promi
   await oneSlotCheckAtATime(async () => {
     // Checks queue up behind each other, so the take may have moved on while this one waited.
     if (!(await deps.prisma.asset.count({ where: { id: assetId, status: "QUEUED" } }))) return;
-    // Pending at the provider: every take it accepted and hasn't settled, for any client.
-    const inFlight = await deps.prisma.asset.count({
-      where: { status: "RENDERING", provider: deps.visual.name, providerJobId: { not: null } },
-    });
+    // Pending at the provider: every render it accepted and hasn't settled, for any client.
+    const inFlight = await providerInFlight(deps);
     if (inFlight < limit) {
       await submitToProvider(deps, asset, shot);
       return;
