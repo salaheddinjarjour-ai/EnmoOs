@@ -17,30 +17,45 @@ otherwise.
 
 ## Milestone 0: OpenDesign feasibility gate
 
-Status: **in progress.** Contract read from source and partly confirmed on a running daemon. No
-ENMO schema change depends on it yet.
+Status: **done, committed locally. The gate passes without a fork.**
 
-- Pinned: tag `open-design-v0.27.0`, commit `77b8eb889cf8a27a50d3325029d1b3bee5da0910`, verified
-  against GitHub's tag ref. No container digest: there is no container here.
-- Runs from source: Node 24.22.2 (checksum verified against nodejs.org), `pnpm@10.33.2`,
-  `pnpm install --frozen-lockfile` with the Electron download skipped; the install built the
-  daemon and `better-sqlite3` came prebuilt. `node-pty` has no binary (no compiler here); it is
-  only loaded for the terminal, which the gateway denies.
-- Started by `~/bin/od-up.sh`: 127.0.0.1:7461 only, its own `HOME` and `OD_DATA_DIR`, a PATH with
-  Node and the base system and nothing else.
-- Observed on the running daemon, with synthetic content only:
-  - `GET /api/agents`: 27 runtimes known, **0 available**; the searched directories are all under
-    the isolated home. The Windows `codex` on this machine's normal PATH is not seen.
-  - `POST /api/projects`, `POST /api/projects/:id/files`, `GET …/files`, `GET …/raw/<file>` work.
-  - A request with a foreign `Origin` gets 403; without `Origin` it is served.
-  - `POST /api/runs` is accepted and ends with the SSE error `AGENT_UNAVAILABLE`.
-- Not done yet: build the web UI, load it in a frame through an ENMO-authenticated gateway at
-  1440×900 and 390×844, and test project scoping, SSE through the proxy and downloads.
-- **Open risk:** there is no agent runtime to give OpenDesign on this machine without using the
-  owner's own signed-in CLI, which this work does not do. Runs can be proven end to end only with
-  a labelled stand-in agent until a runtime and its budget are chosen.
-- **Open risk:** production hosting. The live site is two zip uploads to shared Node hosting;
-  OpenDesign is a third long-running service with its own storage and needs its own origin.
+What works:
+
+- The whole OpenDesign web UI (pinned `open-design-v0.27.0`, commit `77b8eb8`) runs inside a frame
+  on an ENMO-style page, through ENMO's own gateway, at 1440×900 and 390×844. Detail and the
+  list of what running it taught: `2026-11-05-open-design-contract-notes.md`.
+- The gateway is real ENMO API code, not a throwaway: `apps/api/src/design/od-policy.ts` (one
+  table: what passes, what is tied to a project or a run, what is admin-only, what is refused) and
+  `od-gateway.ts` (streams both ways, strips the browser's identity going in and the daemon's
+  cookies and sign-in challenges coming out). No ENMO schema change yet.
+- OpenDesign runs from source on this machine (no Docker here): `scripts/design/od-up.sh`,
+  loopback only, its own home and data directory, a PATH with no agent CLI on it.
+
+Evidence (2026-11-05, this machine, synthetic content only):
+
+- Gateway unit tests against a fake daemon: 47 passed (`pnpm --filter @enmo/api exec vitest run
+--project unit src/design`). API typecheck and lint clean.
+- `apps/web/scripts/design-proof.mjs` against the real daemon: 75 of 75 checks passed, run twice
+  (once from a scratch copy, once from the copy in this repository).
+- With the daemon stopped: 502 with a plain message; 200 again after restart.
+- `GET /api/agents` on the daemon: 27 runtimes known, 0 available; every searched directory is
+  under the isolated home.
+- Looked at: desktop and phone screenshots of the project, files, viewer, a failed run, Home,
+  Design systems, Plugins and Settings inside the frame.
+
+Not done or not verified:
+
+- **No design was generated.** There is no agent runtime on this machine that is not the owner's
+  own signed-in CLI, and this work does not use that. Runs are proven up to the honest failure
+  `AGENT_UNAVAILABLE`.
+- The session in the harness is a test cookie. The real hand-over from an ENMO session (one-time
+  code, per-project scope cookie) is Milestone 5.
+- No container digest was verified: there is no container here. The source commit is pinned.
+- Production hosting is unproven: the live site is two zip uploads to shared Node hosting, and
+  OpenDesign is a third long-running service with its own storage and its own origin.
+- OpenDesign's own brand and cloud offers show inside the frame (see the notes).
+- Framing by a page on another site was blocked in the browser by the cookie not being sent; the
+  framing header itself is covered by the unit tests only.
 
 ## Milestone 1: shared shell
 

@@ -2,8 +2,9 @@
 
 Milestone 0 working notes for `2026-11-05-gitnexus-plan-enmo-full-experience-integration.md`.
 Source: `nexu-io/open-design` tag `open-design-v0.27.0`, commit
-`77b8eb889cf8a27a50d3325029d1b3bee5da0910`, cloned to `~/od-pin/src` on 2026-11-05. Everything
-below was read from source by a read-only pass; nothing here was observed on a running daemon yet.
+`77b8eb889cf8a27a50d3325029d1b3bee5da0910`, cloned to `~/od-pin/src` on 2026-11-05. The sections
+up to "Other hazards" were read from source; "What the running system showed" was observed on the
+daemon built from that commit, through ENMO's gateway, on 2026-11-05.
 Paths are relative to the OpenDesign repository.
 
 ## What decides the design
@@ -89,3 +90,67 @@ notes, marketplace and community sync. The iframe needs `clipboard-write`, `full
 and popups. A `401` with `WWW-Authenticate: Basic` would raise a native prompt in the iframe, so
 the gateway strips that header. Browser `localStorage` key `open-design:config` and the daemon's
 app config, memory, design systems and templates are shared by every client on one daemon.
+
+## What the running system showed (2026-11-05)
+
+The gate's question was whether the whole OpenDesign web UI can run inside EnmoLab under ENMO's
+own sign-in without a fork. **It can.** The gateway (`apps/api/src/design/od-gateway.ts`, policy in
+`od-policy.ts`) sits on its own origin in front of the daemon; a stand-in EnmoLab page frames it.
+`apps/web/scripts/design-proof.mjs` checks the result in a real browser at 1440×900 and 390×844:
+75 checks, all passing. Synthetic content only.
+
+- Without a session nothing loads, not the page, not a script. A wrong handover token is refused.
+- The workspace opens on the client's project. The project list holds that project only; another
+  client's project, files and runs are refused; listing every run is refused.
+- Refused on the caller's own project too: terminal, deploy, media generation, delete. Refused for
+  everyone: project creation from the browser, folder import, daemon control, shared memory, the
+  shared `/artifacts` folder. Workspace settings and installs pass for an admin scope only.
+- Files written into the project appear in the open workspace without a reload (the project's
+  event stream runs through the gateway), previews render, the archive downloads as a zip, and a
+  download started inside the frame reaches the browser.
+- A run's event stream arrives event by event and ends with `AGENT_UNAVAILABLE`; the same from the
+  workspace's own composer.
+- Home, Design systems (152 official presets), Plugins and Settings render inside the frame.
+- With the daemon stopped the gateway answers 502 with a plain message, and recovers on restart.
+- The session secret is not in the frame's address, page, storage or script-readable cookies.
+
+What had to be learned by running it, and is now in the policy:
+
+1. **The UI reads a refused start-up call as "signed out".** `GET /api/workspace/directory`
+   answering 403 sends it to its own sign-in page. That call, `/api/workspace/context` and
+   `/api/integrations/vela/status` pass (they return nothing of anyone's).
+2. **Its default agent is OpenDesign's own cloud.** Unless the daemon's app config names another
+   agent, the UI asks people to sign in to OpenDesign. ENMO presets the daemon's app config
+   server-side: `onboardingCompleted`, `agentId`, telemetry off, the privacy decision recorded.
+3. **Telemetry.** The daemon's default is telemetry on. The gateway answers
+   `/api/analytics/config` itself as disabled and swallows `/api/observability/event`, whatever
+   the daemon is set to.
+4. **Previews are frames inside the frame**, so the framing rule is
+   `frame-ancestors 'self' <ENMO origins>`; with ENMO's origin alone every preview was blank.
+5. **The UI waits for `GET /api/projects/:id/workspace-scope`** before it opens the project's
+   event stream.
+6. **At phone width the workspace shows one pane at a time.** The conversation, or the files and
+   viewer after its own "collapse the conversation" button. It works; it is not a phone-first
+   layout.
+
+Not solved by the gateway, and the owner's to decide:
+
+- OpenDesign's own brand and offers are visible inside the frame: a GitHub star badge, "Switch to
+  OpenDesign Cloud" and "Contact us" on a failed run. The gateway refuses what they would do;
+  hiding them means injecting a stylesheet or keeping a small fork.
+- Design systems, templates, skills and plugins are one shared catalog for every client on a
+  daemon. ENMO writes each client's brand into its own project; "Your systems" is admin-only.
+- There is no agent runtime here, so no design was generated. Which runtime, under whose account
+  and budget, is still open.
+
+## Repeating the check
+
+```bash
+scripts/design/od-up.sh start      # the pinned daemon on 127.0.0.1:7461, isolated home and PATH
+scripts/design/proof-up.sh start   # gateway on :7462, stand-in EnmoLab page on :7463
+cd apps/web && node scripts/design-proof.mjs
+```
+
+`od-up.sh` expects the pinned build under `~/od-pin` (clone at the tag, Node 24, the frozen
+install and the web build, as in "Running it" above). Two synthetic projects, `enmo-synth-a` and
+`enmo-synth-b`, must exist; the daemon's app config must carry the preset from point 2.
