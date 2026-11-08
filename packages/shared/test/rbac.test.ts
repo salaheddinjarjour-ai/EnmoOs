@@ -27,6 +27,9 @@ const EXPECTED: Record<Capability, Grant> = {
   "budget.read": ALL,
   // Milestone 2: anyone on the team may start a client project.
   "clients.create": ALL,
+  // Milestone 5: the Design workspace for a client; its shared settings are the admin's.
+  "design.use": ALL,
+  "design.manage": ADMIN,
   "clients.write": MANAGER_UP,
   "clients.archive": ADMIN,
   "socialAccounts.manage": ADMIN,

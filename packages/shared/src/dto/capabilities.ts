@@ -37,6 +37,8 @@ export const CapabilitiesResponse = z.object({
    * unaudited app may only post SELF_ONLY.
    */
   tiktok: z.object({ configured: z.boolean(), audited: z.boolean() }),
+  /** The Design workspace (OpenDesign through ENMO's gateway): set up on this server, and where. */
+  design: z.object({ available: z.boolean(), origin: z.string().nullable() }),
   storage: z.object({
     driver: StorageDriver,
     /**

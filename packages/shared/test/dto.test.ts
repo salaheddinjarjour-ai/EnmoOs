@@ -300,6 +300,7 @@ describe("response schemas are encodable", () => {
         videoAssembly: "noop",
         publish: { mode: "dry-run" },
         tiktok: { configured: false, audited: false },
+        design: { available: false, origin: null },
         storage: { driver: "local", footagePrivate: true },
         pipelineActions: [],
         integrations: {

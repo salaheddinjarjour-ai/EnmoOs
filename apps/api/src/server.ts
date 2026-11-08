@@ -1,6 +1,7 @@
 import { buildApp } from "./app";
 import { loadConfig } from "./config";
 import { createDeps } from "./deps";
+import { startDesignGateway, type DesignGatewayServer } from "./design/gateway-server";
 import { startWorkers, type WorkerRuntime } from "./jobs/runtime";
 import { createSiteFetcher } from "./lib/safe-fetch";
 import { onShutdown } from "./lib/shutdown";
@@ -19,20 +20,25 @@ const deps = createDeps(config, {
   ...(siteFetcher ? { siteFetcher } : {}),
 });
 let worker: WorkerRuntime | undefined;
+let designGateway: DesignGatewayServer | undefined;
 
 try {
   const app = await buildApp(deps);
   await bootstrapSeedAdmin(deps);
   if (config.EMBEDDED_WORKER) worker = await startWorkers(deps);
   await app.listen({ host: config.HOST, port: config.PORT });
+  // The Design workspace's own origin, when a daemon is configured (apps/api/src/design).
+  if (config.OPEN_DESIGN_URL) designGateway = await startDesignGateway(deps);
 
   onShutdown(deps.logger, async () => {
+    await designGateway?.close();
     await app.close();
     await worker?.close();
     await deps.close();
   });
 } catch (error) {
   deps.logger.fatal({ err: error }, "API failed to start");
+  await designGateway?.close();
   await worker?.close();
   await deps.close();
   process.exit(1);

@@ -320,3 +320,71 @@ Not done or not verified:
 - When a render failed is not stored, so a failed render says so where it was queued.
 - The tracker has no "platform versions" step, so a stuck one on an image post shows only in the
   header and the Agents view.
+
+## Milestone 5: the OpenDesign workspace inside EnmoLab
+
+Status: **done, committed locally.**
+
+What works:
+
+- **EnmoLab has a Design view** (`/lab?view=design`, the Design tool on the right rail) that opens the
+  whole OpenDesign workspace for the client in the client bar, inside the page, under ENMO's own
+  sign-in. Switching the client switches the project. Plain states for a server where it isn't set
+  up, a client still in setup, no client chosen, and the workspace not answering.
+- **One OpenDesign project per client**, created by ENMO on first use. The client's brand is written
+  into it as `ENMO-BRAND.md` (voice, words to avoid, look, platforms, discovery answers and the
+  modest-visuals rule) on every opening, so what anyone did to the file in the workspace is undone.
+  Direct edits to it through the workspace are refused.
+- **The way in**: opening the view asks the API for a one-time link (60 seconds, 32 random bytes,
+  stored hashed). The gateway spends it for a cookie for that one project (`od_s_<projectId>`,
+  HttpOnly, SameSite=Strict, Secure on https, stored hashed) and opens the project. Every reload
+  asks for a new link.
+- **A session ends** at 12 hours, when the person leaves, when they sign out of ENMO or are signed
+  out (it is tied to that sign-in), when their account is deactivated or loses the role, and when
+  the client is archived (for good: bringing the client back doesn't reopen it). Open event streams
+  are rechecked every 15 seconds and cut when their session ends.
+- **The workspace's shared settings** (agents, providers, installs) are for admins only, checked
+  against the person's current role (`design.manage`); everyone may design for a client
+  (`design.use`).
+- **What the gateway changes**: a project's files are served sandboxed, so an uploaded page runs in
+  an origin of its own and can't act as the person looking at it; writes must come from the
+  workspace's own pages; the daemon's folder path and error text never reach the browser.
+- **The gateway runs inside the API** on its own port when `OPEN_DESIGN_URL` is set. In production
+  the daemon must be on loopback and the gateway needs an https origin with a host of its own.
+
+Database: `0019_design_workspaces` adds `DesignWorkspace` and `DesignSession`. Nothing existing
+changes. Rollback is in the migration's header.
+
+Evidence (2026-11-08, this machine):
+
+- `full-checks.sh all` and the whole browser suite on the final code: see the commit message for
+  the counts.
+- `apps/api/test/integration/design.test.ts`: 18 tests against a fake daemon that answers the way
+  the pinned daemon did when asked on 2026-11-08 (it wraps project answers as `{ project }`, which
+  the first version of the client got wrong). One link, one use, one minute; nothing stored in
+  clear; one project per cookie; two clients side by side for one person, never two people mixed;
+  shared settings for admins now, not admins then; writes from other pages refused; files
+  sandboxed; folder path and error text removed; the brand file protected and restored; sign-out,
+  deactivation, archiving and 12 hours each end a session; a live stream is cut; ended sessions are
+  pruned.
+- Milestone 0's 75 browser checks pass against the **real** pinned daemon through the updated
+  gateway, so sandboxing the files and removing the folder path did not break the workspace.
+- `apps/web/e2e/phase12.design.spec.ts`: 6 browser tests of the Design view against a fake daemon.
+- An independent security review of the hand-over found 13 things. The serious one: a page an
+  editor uploaded would have run with the rights of whoever opened it, including an admin's
+  workspace settings. All are fixed and tested except the one listed below.
+- Looked at: desktop, phone and dark screenshots of every state
+  (`artifacts/full-experience-2026-11-05/m5-design/`).
+
+Not done or not verified:
+
+- **Owner decisions still open**: which agent runtime OpenDesign may use and on whose budget (none is
+  configured, so nothing can be generated in the workspace yet); whether to hide OpenDesign's own
+  branding inside the frame; where the daemon and gateway are hosted in production.
+- A file uploaded under the brand file's own name can still replace it until the next opening
+  restores it: refusing it would mean holding every upload in memory to read its name.
+- On localhost the gateway's cookie reaches the app's and API's ports too (browsers don't separate
+  cookies by port). Production requires a host of its own.
+- A revoked or demoted session keeps working for up to 15 seconds (the cache), streams included.
+- Nothing made in the workspace comes back into EnmoLab yet: that is milestone 6.
+- At phone width the workspace shows one pane at a time; it works, but it is not built for phones.

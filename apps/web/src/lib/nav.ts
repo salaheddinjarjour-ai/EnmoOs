@@ -105,7 +105,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "v",
     matches: ["/vault"],
     takesClient: true,
-    keeps: ["tab"],
+    // The open section, and the Design view: another client's workspace opens in its place.
+    keeps: ["tab", "view"],
   },
   {
     href: "/approvals",

@@ -242,6 +242,15 @@ const ROUTES: readonly RouteCase[] = [
     payload: () => ({ messageId: MISSING, intent: "image" }),
   },
 
+  // ── the Design workspace (full experience, milestone 5) ──
+  // Refused by the service (409: not set up on the test server) once past the guard.
+  {
+    method: "POST",
+    route: "/v1/clients/:id/design/session",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/session`,
+  },
+
   // ── a campaign's record (full experience, milestone 4) ──
   {
     method: "GET",

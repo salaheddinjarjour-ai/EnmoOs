@@ -154,3 +154,23 @@ cd apps/web && node scripts/design-proof.mjs
 `od-up.sh` expects the pinned build under `~/od-pin` (clone at the tag, Node 24, the frozen
 install and the web build, as in "Running it" above). Two synthetic projects, `enmo-synth-a` and
 `enmo-synth-b`, must exist; the daemon's app config must carry the preset from point 2.
+
+## Inside ENMO (milestone 5, 2026-11-08)
+
+The proof harness's test cookie is replaced by ENMO's own sign-in:
+
+- `POST /v1/clients/:id/design/session` (`design.use`) makes the client's project on the daemon on
+  first use (`enmo-<clientId>`), writes `ENMO-BRAND.md` on every opening, and returns a one-time
+  link to the gateway, good for 60 seconds.
+- The gateway (`apps/api/src/design/gateway-server.ts`) runs beside the API on its own port. It
+  spends the link for a cookie per project, `od_s_<projectId>`, and serves a request with the
+  projects of the live cookies it carries that belong to one person: whoever opened a workspace in
+  that browser most recently.
+- Sessions are rows (`DesignSession`) tied to the ENMO sign-in they came from; every lookup checks
+  the account, the current role, the client and the time, with a 15-second cache.
+- What the daemon answers was checked again on 2026-11-08: `GET /api/projects/:id` and
+  `POST /api/projects` both answer `{ "project": { ... } }`; a missing project is 404
+  `PROJECT_NOT_FOUND`; `POST /api/projects/:id/files` with `{name, content, overwrite}` replaces the
+  file; `DELETE /api/projects/:id` removes the project.
+- The daemon serves `raw` and `files` with no policy of its own, so the gateway adds
+  `sandbox allow-scripts allow-forms allow-popups allow-downloads` and `nosniff` to them.

@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
+import { API_URL, DESIGN_DAEMON_PORT, E2E_ADMIN, WEB_URL } from "./env";
+import { FakeDesignDaemon } from "./fake-design";
 import { BRIEF_COMPOSER, signIn } from "./helpers";
 
 /*
@@ -18,6 +19,12 @@ import { BRIEF_COMPOSER, signIn } from "./helpers";
  * is approved and the mock pipeline has finished five reels, the chat with its five-row tracker,
  * the Agents view, the Activity view with an event chosen, and EnmoLab's deliverables and its
  * Videos shelf, where every item is a stand-in and says so.
+ *
+ * With SHOTS_DESIGN set, a fourth test takes EnmoLab's Design view (`-g design` runs only that
+ * one), against the fake OpenDesign of e2e/fake-design.ts (its page says it is a fake): the
+ * workspace open, the workspace not answering, a client in setup, no client chosen, and a server
+ * without the workspace; then the open workspace and the not-answering state in the dark
+ * appearance. Pictures of the window, since the view is made to fill it.
  */
 
 const DIR = process.env.SHOTS_DIR;
@@ -404,5 +411,131 @@ test("screenshots of the campaign's views", async ({ browser }) => {
     } finally {
       await context.close();
     }
+  }
+});
+
+test("screenshots of the design workspace", async ({ browser }) => {
+  test.skip(!DIR || !process.env.SHOTS_DESIGN, "set SHOTS_DIR and SHOTS_DESIGN");
+  test.setTimeout(300_000);
+  const name = CLIENT ?? "Test Cafe";
+  type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+  let state: StorageState | undefined;
+  let clientId = "";
+  let setupId = "";
+  const daemon = new FakeDesignDaemon(DESIGN_DAEMON_PORT);
+  await daemon.start();
+
+  const view = (page: Page) => page.getByRole("region", { name: /^Design workspace/ });
+  const workspace = (page: Page) =>
+    page.frameLocator("iframe").getByRole("heading", { name: /^Fake design workspace for / });
+  /** A page of the given size, signed in once and then from the saved session. */
+  async function at(size: { width: number; height: number }, dark = false) {
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      ...(state ? { storageState: state } : {}),
+    });
+    if (dark) {
+      await context.addInitScript(() => {
+        try {
+          window.localStorage.setItem("enmo-theme", "dark");
+        } catch {
+          // No storage: the pictures are then of the light appearance.
+        }
+      });
+    }
+    const page = await context.newPage();
+    if (!state) {
+      await signIn(page, E2E_ADMIN);
+      state = await context.storageState();
+      const headers = { origin: WEB_URL };
+      const created = await context.request.post(`${API_URL}/v1/clients`, {
+        data: { name, brandVoice: "Calm, warm and plain. Coffee without the fuss." },
+        headers,
+      });
+      expect(created.ok(), await created.text()).toBe(true);
+      clientId = ((await created.json()) as { id: string }).id;
+      const inSetup = await context.request.post(`${API_URL}/v1/clients`, {
+        data: { name: `${name} Bakery`, guidedSetup: true },
+        headers,
+      });
+      expect(inSetup.ok(), await inSetup.text()).toBe(true);
+      setupId = ((await inSetup.json()) as { id: string }).id;
+    }
+    return { context, page };
+  }
+  /** What is in the window: the view is made to fill it. */
+  async function snap(page: Page, file: string) {
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${DIR}/${file}.png` });
+  }
+
+  try {
+    for (const size of SIZES) {
+      const { context, page } = await at(size);
+      try {
+        // The client's workspace, open (the fake one, which says so).
+        await page.goto(`/lab?client=${clientId}&view=design`);
+        await expect(workspace(page)).toBeVisible();
+        await snap(page, `${size.name}-design-workspace`);
+
+        // The workspace stopped answering while a changed brand waits to be written in.
+        await daemon.stop();
+        const changed = await context.request.patch(`${API_URL}/v1/clients/${clientId}`, {
+          data: { brandVoice: `Calm, warm and plain (${size.name}).` },
+          headers: { origin: WEB_URL },
+        });
+        expect(changed.ok(), await changed.text()).toBe(true);
+        await view(page).getByRole("button", { name: "Reload", exact: true }).click();
+        await expect(view(page).getByRole("alert")).toBeVisible();
+        await snap(page, `${size.name}-design-not-answering`);
+        await daemon.start();
+
+        // A client still in setup.
+        await page.goto(`/lab?client=${setupId}&view=design`);
+        await expect(view(page).getByText("is still being set up")).toBeVisible();
+        await snap(page, `${size.name}-design-in-setup`);
+
+        // No client chosen.
+        await page.goto("/lab?view=design");
+        await expect(page.getByRole("region", { name: "Choose a client" })).toBeVisible();
+        await snap(page, `${size.name}-design-choose-client`);
+
+        // A server without the workspace.
+        await page.route(/\/v1\/capabilities$/, async (route) => {
+          const response = await route.fetch();
+          const body = (await response.json()) as Record<string, unknown>;
+          await route.fulfill({
+            response,
+            json: { ...body, design: { available: false, origin: null } },
+          });
+        });
+        await page.goto(`/lab?client=${clientId}&view=design`);
+        await expect(view(page).getByText("isn't set up on this server")).toBeVisible();
+        await snap(page, `${size.name}-design-not-set-up`);
+      } finally {
+        await context.close();
+      }
+    }
+
+    // The dark appearance: the workspace open, and the workspace not answering.
+    const { context, page } = await at(SIZES[0], true);
+    try {
+      await page.goto(`/lab?client=${clientId}&view=design`);
+      await expect(workspace(page)).toBeVisible();
+      await snap(page, "dark-design-workspace");
+      await daemon.stop();
+      const changed = await context.request.patch(`${API_URL}/v1/clients/${clientId}`, {
+        data: { brandVoice: "Calm, warm and plain (dark)." },
+        headers: { origin: WEB_URL },
+      });
+      expect(changed.ok(), await changed.text()).toBe(true);
+      await view(page).getByRole("button", { name: "Reload", exact: true }).click();
+      await expect(view(page).getByRole("alert")).toBeVisible();
+      await snap(page, "dark-design-not-answering");
+    } finally {
+      await context.close();
+    }
+  } finally {
+    await daemon.stop();
   }
 });

@@ -10,6 +10,7 @@ import { calendarRoutes } from "./calendar";
 import { campaignsRoutes } from "./campaigns";
 import { capabilitiesRoutes } from "./capabilities";
 import { clientsRoutes } from "./clients";
+import { designRoutes } from "./design";
 import { dashboardRoutes } from "./dashboard";
 import { e2eHooksRoutes } from "./e2e-hooks";
 import { eventsRoutes } from "./events";
@@ -53,6 +54,7 @@ export const V1_ROUTES: readonly RouteModule[] = [
   usersRoutes,
   invitesRoutes,
   clientsRoutes,
+  designRoutes,
   socialAccountsRoutes,
   capabilitiesRoutes,
   // Phase 2

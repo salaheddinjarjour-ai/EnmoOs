@@ -1,6 +1,11 @@
 import { videoAssemblerNameFor } from "@enmo/providers";
 import type { CapabilitiesResponse } from "@enmo/shared";
-import { configuredIntegrations, footageIsPrivate, type Config } from "../config";
+import {
+  configuredIntegrations,
+  designGatewayOrigin,
+  footageIsPrivate,
+  type Config,
+} from "../config";
 import { videoAssemblerConfigFrom } from "../deps";
 
 /*
@@ -20,6 +25,10 @@ export function describeCapabilities(config: Config): CapabilitiesResponse {
     videoAssembly: videoAssemblerNameFor(videoAssemblerConfigFrom(config)),
     publish: { mode: config.PUBLISH_MODE },
     tiktok: { configured: integrations.tiktok, audited: config.TIKTOK_APP_AUDITED },
+    design: {
+      available: config.OPEN_DESIGN_URL !== undefined,
+      origin: config.OPEN_DESIGN_URL === undefined ? null : designGatewayOrigin(config),
+    },
     storage: { driver: config.STORAGE_DRIVER, footagePrivate: footageIsPrivate(config) },
     pipelineActions: [...config.PIPELINE_ACTIONS],
     integrations,

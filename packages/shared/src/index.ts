@@ -46,6 +46,7 @@ export * from "./dto/invite";
 export * from "./dto/client";
 export * from "./dto/social-account";
 export * from "./dto/capabilities";
+export * from "./dto/design";
 export * from "./dto/audit";
 export * from "./dto/campaign";
 export * from "./dto/thread";

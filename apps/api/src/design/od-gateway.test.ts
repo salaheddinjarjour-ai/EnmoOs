@@ -206,8 +206,19 @@ describe("what the browser gets back", () => {
   });
 
   it("does not add a framing rule to things that are not pages", async () => {
-    const response = await call("/api/projects/p1/files", { scope: ["p1"] });
+    const response = await call("/api/projects/p1/conversations", { scope: ["p1"] });
     expect(response.headers.get("content-security-policy")).toBeNull();
+  });
+
+  it("serves a project's files sandboxed, in an origin of their own", async () => {
+    for (const path of ["/api/projects/p1/files", "/api/projects/p1/raw/promo.html"]) {
+      const response = await call(path, { scope: ["p1"] });
+      const policy = response.headers.get("content-security-policy") ?? "";
+      expect(policy, path).toContain("sandbox allow-scripts");
+      expect(policy, path).not.toContain("allow-same-origin");
+      expect(policy, path).not.toContain("frame-ancestors");
+      expect(response.headers.get("x-content-type-options"), path).toBe("nosniff");
+    }
   });
 });
 

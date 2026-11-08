@@ -177,6 +177,13 @@ describe("clientSwitchHref", () => {
     expect(
       clientSwitchHref("/results", "cl2", new URLSearchParams("from=2026-10-01&to=2026-10-31")),
     ).toBe("/results?from=2026-10-01&to=2026-10-31&client=cl2");
+    // EnmoLab's Design view opens the other client's workspace; a take or a search is dropped.
+    expect(
+      clientSwitchHref("/lab", "cl2", new URLSearchParams("client=cl1&view=design&asset=a1&q=x")),
+    ).toBe("/lab?view=design&client=cl2");
+    expect(clientSwitchHref("/lab", null, new URLSearchParams("client=cl1&view=design"))).toBe(
+      "/lab?view=design",
+    );
     // A nested page is about one thing of the old client: nothing of its address is kept.
     expect(clientSwitchHref("/brief/cm1", "cl2", new URLSearchParams("month=2026-12"))).toBe(
       "/brief?client=cl2",

@@ -2,6 +2,7 @@
 
 import type { PostDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { isDecidable } from "@/components/post/PostActions";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -31,11 +32,14 @@ export function DeliverablesPanel({
   client,
   briefHref,
   canBrief,
+  designHref = null,
 }: {
   posts: UseQueryResult<PostDto[]>;
   client: { id: string; name: string } | null;
   briefHref: string;
   canBrief: boolean;
+  /** The client's design workspace, where it is set up: a second way to make something. */
+  designHref?: string | null;
 }) {
   const [shelf, setShelf] = useState<DeliverableShelf>("all");
   const [waitingOnMe, setWaitingOnMe] = useState(false);
@@ -73,7 +77,16 @@ export function DeliverablesPanel({
             </ButtonLink>
           ) : null
         }
-      />
+      >
+        {designHref ? (
+          <Link
+            href={designHref}
+            className="underline underline-offset-4 transition-colors duration-200 hover:text-paper"
+          >
+            Or make something yourself in the design workspace
+          </Link>
+        ) : null}
+      </EmptyState>
     );
   }
 

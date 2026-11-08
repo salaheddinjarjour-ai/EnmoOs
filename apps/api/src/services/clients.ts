@@ -351,6 +351,11 @@ export async function archiveClient(
     if (!row) throw notFound("Client");
     if (count > 0) {
       await cancelScheduledWhere(tx, events, { clientId: id }, "clientArchived");
+      // Its design workspace closes for everyone; un-archiving doesn't reopen old sessions.
+      await tx.designSession.updateMany({
+        where: { workspace: { clientId: id }, revokedAt: null },
+        data: { revokedAt: now },
+      });
       await auditChange(tx, actor, AUDIT_ACTIONS.clientArchive, clientEntity(id));
     }
     return toClientDto(row);

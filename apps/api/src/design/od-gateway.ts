@@ -20,7 +20,11 @@ import { decide, sanitizeProjectBody, OD_PROJECT_ID, type OdDecision } from "./o
  *          browser asserts about itself; the ENMO session never reaches OpenDesign.
  *   - out: Set-Cookie and WWW-Authenticate are dropped (no cookie of the daemon's is ever set in
  *          the browser, and no native sign-in prompt can open inside the frame), and pages may be
- *          framed only by ENMO's own origins and by the workspace itself (its previews).
+ *          framed only by ENMO's own origins and by the workspace itself (its previews). A
+ *          project's files are served sandboxed: an uploaded page or picture runs in an origin of
+ *          its own, so it can't act as the person looking at it. A project's own answers lose the
+ *          daemon's folder path, and its error messages (which can name server paths) are
+ *          replaced with a plain one.
  * Bodies stream both ways (uploads, downloads, server-sent events) except the few small JSON
  * bodies the policy has to read: a run's project, a project update, the list of projects.
  *
@@ -61,6 +65,15 @@ export interface DesignGatewayOptions {
 }
 
 const DEFAULT_MAX_INSPECTED_BODY = 2 * 1024 * 1024;
+/** A project's files as the daemon serves them: whatever was uploaded, with no policy of its own. */
+const PROJECT_FILE_CONTENT =
+  /^\/api\/projects\/[^/]+\/(?:raw|files|export|text-preview|archive)(?:\/|$)/;
+/** Everything else about a project: small JSON answers the gateway may read. */
+const PROJECT_API = /^\/api\/projects\/[^/]+(?:\/|$)/;
+const SINGLE_PROJECT = /^\/api\/projects\/[^/]+$/;
+/** An uploaded page runs scripts and forms, in an origin of its own (no allow-same-origin). */
+const FILE_SANDBOX = "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+const PROJECT_ERROR_MESSAGE = "The design workspace couldn't do that.";
 /** Runs never change project, so a run's project is asked of the daemon once. */
 const RUN_PROJECT_CACHE_MAX = 2_000;
 
@@ -218,19 +231,22 @@ export function createDesignGateway(options: DesignGatewayOptions): DesignGatewa
     return projectId;
   }
 
-  function responseHeaders(source: IncomingHttpHeaders): OutgoingHttpHeaders {
+  function responseHeaders(source: IncomingHttpHeaders, path: string): OutgoingHttpHeaders {
     const out: OutgoingHttpHeaders = {};
     for (const [name, value] of Object.entries(source)) {
       if (value === undefined || DROPPED_RESPONSE_HEADERS.has(name.toLowerCase())) continue;
       out[name] = value;
     }
-    if (isHtml(source)) {
-      // Beside any policy the daemon set for the page itself (its previews carry a sandbox).
-      const existing = source["content-security-policy"];
-      out["content-security-policy"] = existing
-        ? `${String(existing)}, ${framePolicy}`
-        : framePolicy;
+    const policies: string[] = [];
+    const existing = source["content-security-policy"];
+    if (existing !== undefined) policies.push(String(existing));
+    // Beside any policy the daemon set for the page itself (its previews carry a sandbox).
+    if (isHtml(source)) policies.push(framePolicy);
+    if (PROJECT_FILE_CONTENT.test(path)) {
+      policies.push(FILE_SANDBOX);
+      out["x-content-type-options"] = "nosniff";
     }
+    if (policies.length > 0) out["content-security-policy"] = policies.join(", ");
     return out;
   }
 
@@ -311,6 +327,8 @@ export function createDesignGateway(options: DesignGatewayOptions): DesignGatewa
           return;
         }
         projectId = decision.projectId;
+        // Its JSON answers are read on the way back (the folder path, error text): uncompressed.
+        if (!PROJECT_FILE_CONTENT.test(path)) headers["accept-encoding"] = "identity";
         if (decision.sanitize) {
           const parsed = parseJsonObject(await readBody(request, maxInspectedBody));
           if (!parsed) {
@@ -373,14 +391,51 @@ export function createDesignGateway(options: DesignGatewayOptions): DesignGatewa
       );
       const filtered = Buffer.from(JSON.stringify({ ...parsed, projects: mine }));
       response.writeHead(200, {
-        ...responseHeaders(answer.headers),
+        ...responseHeaders(answer.headers, path),
         "content-length": filtered.length,
       });
       response.end(filtered);
       return;
     }
 
-    response.writeHead(status, responseHeaders(answer.headers));
+    // A project's error answers can name the daemon's paths: every one gets the plain message.
+    // Its own answer loses the folder path. Everything else streams through untouched.
+    const projectPath = PROJECT_API.test(path);
+    const plainJson =
+      answer.headers["content-encoding"] === undefined &&
+      String(answer.headers["content-type"] ?? "").includes("application/json");
+    const rewriteError = projectPath && status >= 400;
+    const stripFolder =
+      projectPath && status < 400 && method === "GET" && SINGLE_PROJECT.test(path) && plainJson;
+    if (rewriteError || stripFolder) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of answer) chunks.push(chunk as Buffer);
+      const raw = Buffer.concat(chunks);
+      const parsed = plainJson ? parseJsonObject(raw) : null;
+      let out = raw;
+      const headers = responseHeaders(answer.headers, path);
+      if (rewriteError) {
+        const error = parsed?.error;
+        const code =
+          typeof error === "object" &&
+          error !== null &&
+          typeof (error as { code?: unknown }).code === "string"
+            ? (error as { code: string }).code
+            : "UPSTREAM_ERROR";
+        out = Buffer.from(JSON.stringify({ error: { code, message: PROJECT_ERROR_MESSAGE } }));
+        delete headers["content-encoding"];
+        headers["content-type"] = "application/json; charset=utf-8";
+      } else if (parsed && "resolvedDir" in parsed) {
+        // Where the daemon keeps the project on disk: nothing the browser needs.
+        out = Buffer.from(JSON.stringify({ ...parsed, resolvedDir: null }));
+      }
+      headers["content-length"] = out.length;
+      response.writeHead(status, headers);
+      response.end(out);
+      return;
+    }
+
+    response.writeHead(status, responseHeaders(answer.headers, path));
     // Server-sent events and long downloads: every chunk goes out as it arrives.
     response.flushHeaders();
     answer.on("error", () => response.destroy());

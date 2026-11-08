@@ -17,6 +17,15 @@ export const WEB_PORT = port("E2E_WEB_PORT", 3100);
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 
+/**
+ * The Design workspace: the API's gateway listens on the port above the API's, in front of the
+ * fake OpenDesign (e2e/fake-design.ts) that phase12.design starts on the port above that.
+ */
+export const DESIGN_GATEWAY_PORT = API_PORT + 1;
+export const DESIGN_GATEWAY_ORIGIN = `http://localhost:${DESIGN_GATEWAY_PORT}`;
+export const DESIGN_DAEMON_PORT = API_PORT + 2;
+export const DESIGN_DAEMON_URL = `http://127.0.0.1:${DESIGN_DAEMON_PORT}`;
+
 /** Created on API boot from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD (the database starts empty). */
 export const E2E_ADMIN = { email: "admin@enmo.test", password: "enmo-admin-pass-123" } as const;
 

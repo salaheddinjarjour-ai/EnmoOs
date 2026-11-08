@@ -33,8 +33,12 @@ import { usePosts } from "@/hooks/usePosts";
 import { useUploads } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { withClient as briefFor } from "@/lib/client-param";
+import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { clientIdFromParams, withClient as briefFor } from "@/lib/client-param";
+import { usePageTools } from "@/lib/page-tools";
 import { ConversationPictures } from "./ConversationPictures";
+import { LAB_VIEW_PARAM, labViewOf, withLabView } from "./design-model";
+import { DesignView } from "./DesignView";
 import { downloadClientZip, type ZipProgress } from "./download";
 import { DeliverablesPanel } from "./DeliverablesPanel";
 import {
@@ -63,6 +67,10 @@ import { RenderingNow } from "./RenderingNow";
  * the tab (`?tab=`) and the open take (`?asset=`), so old Vault links land on the same take.
  * Under the tabs, a chosen client's pictures from its quick conversations have a section of their
  * own (ConversationPictures): they belong to no post, so no tab lists them.
+ *
+ * The Design view (`?view=design`, DesignView) shows the client's own OpenDesign project in place
+ * of all that: the right rail's Design tool and the header's "Design workspace" open it, Close
+ * leaves it. The client is the one in the client bar, which the Lab follows while it stays open.
  */
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -81,6 +89,7 @@ export function LabScreen() {
   const q = useDebouncedValue(filters.q, SEARCH_DEBOUNCE_MS);
   const applied = useMemo<Filters>(() => ({ ...filters, q }), [filters, q]);
   const openId = params.get("asset");
+  const view = labViewOf(params.get(LAB_VIEW_PARAM));
 
   const list = useAssetList(toAssetListFilters(applied));
   const clients = useClients();
@@ -89,7 +98,8 @@ export function LabScreen() {
   const canBrief = useCan("campaigns.create");
   const canAddClient = useCan("clients.write");
 
-  const searchWithTab = (base: string) => withTab(base, tab.chosen ? tab.id : impliedTab(base));
+  const searchWithTab = (base: string) =>
+    withLabView(withTab(base, tab.chosen ? tab.id : impliedTab(base)), view);
   const search = searchWithTab(vaultSearch(applied, openId));
   const currentSearch = params.size > 0 ? `?${params.toString()}` : "";
   useEffect(() => {
@@ -111,6 +121,36 @@ export function LabScreen() {
         (campaignId) => campaigns.data?.find((c) => c.id === campaignId)?.client?.id,
       ),
     );
+  // The client bar, and the browser's back and forward, change the client in the address while
+  // the Lab stays mounted: the Lab follows. Its own picks reach the address through the effect
+  // above and arrive here as no change.
+  const addressClient = clientIdFromParams(params);
+  const [seenClient, setSeenClient] = useState(addressClient);
+  if (addressClient !== seenClient) {
+    setSeenClient(addressClient);
+    if (addressClient !== filters.clientId) pickClient(addressClient);
+  }
+
+  // The Design view is a real place only where the workspace is set up (or where it is open).
+  const runtime = useRuntimeCapabilities();
+  const designReady = runtime.data?.design.available === true;
+  const designLink = `${pathname}${withLabView(search, "design")}`;
+  usePageTools(
+    roster.length > 0 && (designReady || view === "design")
+      ? [
+          {
+            id: "design",
+            label: "Design",
+            icon: "design",
+            href: designLink,
+            active: view === "design",
+          },
+        ]
+      : [],
+  );
+  // Rewritten in place, as the campaign's views are: the Lab's tabs and filters stay as they were.
+  const closeDesign = () =>
+    window.history.replaceState(null, "", `${pathname}${withLabView(search, "lab")}`);
 
   // The same reads as the Rendering now and Footage panels, so the tab counts cost no extra calls.
   const rendering = useAssetList({
@@ -160,6 +200,19 @@ export function LabScreen() {
           }
         />
       </>
+    );
+  }
+
+  if (view === "design") {
+    return (
+      <DesignView
+        client={client}
+        clients={roster}
+        clientsLoading={clients.isPending}
+        clientsError={clients.error}
+        onRetryClients={() => void clients.refetch()}
+        onClose={closeDesign}
+      />
     );
   }
 
@@ -281,6 +334,7 @@ export function LabScreen() {
           client={client ? { id: client.id, name: client.name } : null}
           briefHref={briefFor("/brief", client?.id)}
           canBrief={canBrief}
+          designHref={client && designReady ? designLink : null}
         />
       ),
     },
@@ -338,6 +392,15 @@ export function LabScreen() {
                 <ButtonLink href={briefFor("/brief", client.id)} variant="secondary" size="sm">
                   Make something
                 </ButtonLink>
+              ) : null}
+              {/* A third button does not fit beside the others on a phone, where the rail's
+                  Design tool is the way in. */}
+              {designReady ? (
+                <span className="hidden sm:contents">
+                  <ButtonLink href={designLink} variant="secondary" size="sm">
+                    Design workspace
+                  </ButtonLink>
+                </span>
               ) : null}
               <DownloadAll key={client.id} client={{ id: client.id, name: client.name }} />
             </>

@@ -744,3 +744,59 @@ describe("uploads and transcription settings", () => {
     ).toThrow(/must be https[^]*at TRANSCRIPTION_API_URL/);
   });
 });
+
+describe("the design workspace settings", () => {
+  it("keeps the daemon on loopback, which is the only way it may be reached", () => {
+    expect(
+      loadConfig({ NODE_ENV: "test", OPEN_DESIGN_URL: "http://127.0.0.1:7461" }).OPEN_DESIGN_URL,
+    ).toBe("http://127.0.0.1:7461");
+    expect(() => loadConfig({ NODE_ENV: "test", OPEN_DESIGN_URL: "http://10.0.0.5:7461" })).toThrow(
+      /OPEN_DESIGN_URL must be a loopback address/,
+    );
+  });
+
+  it("asks production for an https gateway origin with a host of its own", () => {
+    const daemon = { OPEN_DESIGN_URL: "http://127.0.0.1:7461" };
+    const app = {
+      APP_ORIGINS: "https://app.enmo.marketing",
+      API_PUBLIC_URL: "https://api.enmo.marketing",
+    };
+    expect(() => loadConfig({ ...PRODUCTION, ...app, ...daemon })).toThrow(
+      /Set DESIGN_GATEWAY_ORIGIN/,
+    );
+    expect(() =>
+      loadConfig({
+        ...PRODUCTION,
+        ...app,
+        ...daemon,
+        DESIGN_GATEWAY_ORIGIN: "http://design.enmo.marketing",
+      }),
+    ).toThrow(/must be https in production/);
+    expect(() =>
+      loadConfig({
+        ...PRODUCTION,
+        ...app,
+        ...daemon,
+        DESIGN_GATEWAY_ORIGIN: "https://app.enmo.marketing",
+      }),
+    ).toThrow(/hostname of its own/);
+    expect(() =>
+      loadConfig({
+        ...PRODUCTION,
+        ...app,
+        ...daemon,
+        DESIGN_GATEWAY_ORIGIN: "https://api.enmo.marketing",
+      }),
+    ).toThrow(/hostname of its own/);
+    expect(
+      loadConfig({
+        ...PRODUCTION,
+        ...app,
+        ...daemon,
+        DESIGN_GATEWAY_ORIGIN: "https://design.enmo.marketing",
+      }).DESIGN_GATEWAY_ORIGIN,
+    ).toBe("https://design.enmo.marketing");
+    // Without a daemon nothing is asked.
+    expect(loadConfig({ ...PRODUCTION, ...app }).OPEN_DESIGN_URL).toBeUndefined();
+  });
+});

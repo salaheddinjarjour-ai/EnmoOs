@@ -219,6 +219,8 @@ model User {
   accountsConnected SocialAccount[]    @relation("AccountConnector")
   assetsCreated     Asset[]            @relation("AssetCreator")
   threadsCreated    ChatThread[]       @relation("ThreadCreator")
+  designWorkspaces  DesignWorkspace[]  @relation("DesignWorkspaceCreator")
+  designSessions    DesignSession[]
   imageRequests     ImageRequest[]
 
   // Phase 2
@@ -253,6 +255,8 @@ model Session {
   ip         String?
   userAgent  String?
   createdAt  DateTime @default(now())
+
+  designSessions DesignSession[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -315,6 +319,7 @@ model Client {
   assets          Asset[]
   threads         ChatThread[]
   imageRequests   ImageRequest[]
+  designWorkspace DesignWorkspace?
   agentRuns       AgentRun[]
   slotScores      SlotScore[]
   baselines       AccountBaseline[]
@@ -1570,4 +1575,54 @@ model ImageRequest {
   @@index([threadId, createdAt])
   @@index([status, updatedAt])
   @@index([createdById, createdAt])
+}
+
+/// A client's OpenDesign project: one per client, created by ENMO on the daemon the first time
+/// someone opens the Design workspace for the client. The client's brand is written into it as a
+/// file; brandHash says what was last written, so a changed profile is written again.
+model DesignWorkspace {
+  id            String   @id @default(cuid())
+  clientId      String   @unique
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// The project's id on the daemon ("enmo-<clientId>").
+  odProjectId   String   @unique
+  odProjectName String
+  brandHash     String
+  brandSyncedAt DateTime
+  createdById   String?
+  createdBy     User?    @relation("DesignWorkspaceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions DesignSession[]
+}
+
+/// One person's open workspace: a one-time hand-over token (hashed) that the browser's frame
+/// exchanges at the gateway for a scope cookie (hashed too), good for this client's project only.
+/// It lives no longer than the ENMO sign-in it came from, and is checked against the person's
+/// current role and account on every lookup.
+model DesignSession {
+  id             String          @id @default(cuid())
+  workspaceId    String
+  workspace      DesignWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The ENMO sign-in it was opened from: signing out, or being signed out, ends it too.
+  sessionId      String
+  enmoSession    Session         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// sha256 of the hand-over token; null once it has been used.
+  enterTokenHash String?         @unique
+  enterExpiresAt DateTime
+  /// sha256 of the cookie's secret; set when the token is used.
+  cookieHash     String?         @unique
+  /// May change the daemon's shared settings (ENMO integrations.manage).
+  admin          Boolean         @default(false)
+  expiresAt      DateTime
+  enteredAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime        @default(now())
+
+  @@index([userId, createdAt])
+  @@index([sessionId])
+  @@index([expiresAt])
 }

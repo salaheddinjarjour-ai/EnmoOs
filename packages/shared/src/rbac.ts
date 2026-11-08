@@ -13,6 +13,7 @@ export const CAPABILITIES = [
   "dashboard.read",
   "budget.read",
   "clients.create",
+  "design.use",
   "clients.write",
   "clients.archive",
   "socialAccounts.manage",
@@ -48,6 +49,7 @@ export const CAPABILITIES = [
   "mediaPlans.request",
   "mediaPlans.approve",
   "integrations.read",
+  "design.manage",
 ] as const;
 
 export const Capability = z.enum(CAPABILITIES);
@@ -64,6 +66,7 @@ const EVERYONE = [
   // Anyone on the team may start a client project: a name is enough. What a client's settings,
   // approval chain and accounts are stays with clients.write.
   "clients.create",
+  "design.use",
   "campaigns.create",
   "chat.post",
   "plan.requestChanges",
@@ -116,6 +119,8 @@ const ADMIN_ONLY = [
   "audit.read",
   "clients.archive",
   "socialAccounts.manage",
+  // The Design workspace's settings, agents, providers and installs are shared by every client.
+  "design.manage",
 ] as const satisfies readonly Capability[];
 
 /** The RBAC matrix from DESIGN §E. */
