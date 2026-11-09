@@ -1,31 +1,43 @@
 "use client";
 
-import type { ClientDto } from "@enmo/shared";
+import {
+  TEAM_TASK_DONE_DAYS_DEFAULT,
+  TEAM_TASK_TITLE_MAX_LENGTH,
+  type ClientDto,
+} from "@enmo/shared";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { CampaignStatusBadge } from "@/components/chat/CampaignStatusBadge";
+import { TaskRows } from "@/components/tasks/TaskRows";
+import { openTasks } from "@/components/tasks/task-lists";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/time";
+import { useToast } from "@/components/ui/Toast";
 import { formatBytes } from "@/components/uploads/upload-model";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useOnboarding } from "@/hooks/useClientOnboarding";
+import { useCreateTeamTask, useTeamTasks } from "@/hooks/useTeamTasks";
 import { useUploads } from "@/hooks/useUploads";
+import { errorMessage } from "@/lib/api";
+import { useCan } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { overviewProfile, sourceLibrary, type ProfileFact } from "./client-overview-model";
 import { PlatformBadges } from "./platforms";
 
 /*
  * The client's project at a glance (full experience plan, milestone 2): what the profile says
- * now, the work going on, and the files and website it was read from. Everything here is read
- * from the client as it stands; a field nobody filled in says so.
+ * now, the work going on, the team's open tasks about it, and the files and website it was read
+ * from. Everything here is read from the client as it stands; a field nobody filled in says so.
  */
 
 const CARD = "card-shadow flex flex-col gap-4 rounded-2xl border border-line bg-panel p-6";
 const CARD_TITLE = "font-display text-lg font-semibold tracking-tight text-paper";
 const RECENT = 5;
 const SOURCES_SHOWN = 6;
+const TASKS_SHOWN = 5;
 
 export function ClientOverview({
   client,
@@ -41,6 +53,7 @@ export function ClientOverview({
   const profile = overviewProfile(client, proposals.data ?? []);
   const library = sourceLibrary(client, uploads.data ?? [], proposals.data ?? []);
   const work = (campaigns.data ?? []).filter((campaign) => campaign.status !== "ARCHIVED");
+  const canSeeTasks = useCan("teamTasks.read");
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -116,6 +129,8 @@ export function ClientOverview({
             </Link>
           ) : null}
         </section>
+
+        {canSeeTasks ? <ClientTasks client={client} /> : null}
       </div>
 
       <section aria-labelledby="overview-sources" className={`${CARD} self-start`}>
@@ -159,6 +174,90 @@ export function ClientOverview({
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * The team's open tasks about this client, from the Tasks board (the most pressing first), and a
+ * one-line way to add one: it lands in To do for the client, given to nobody yet.
+ */
+function ClientTasks({ client }: { client: ClientDto }) {
+  const canWrite = useCan("teamTasks.write");
+  const tasks = useTeamTasks(TEAM_TASK_DONE_DAYS_DEFAULT);
+  const create = useCreateTeamTask();
+  const toast = useToast();
+  const [title, setTitle] = useState("");
+  const list = openTasks(tasks.data?.items ?? [], { clientId: client.id }, TASKS_SHOWN);
+  const board = withClient("/tasks", client.id);
+
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const text = title.trim();
+    if (!text) return;
+    try {
+      const made = await create.mutateAsync({ title: text, clientId: client.id });
+      setTitle("");
+      toast.success(
+        `#${made.number} added`,
+        `In To do for ${client.name}, not given to anyone yet.`,
+      );
+    } catch (error) {
+      toast.error("The task wasn't added", errorMessage(error));
+    }
+  };
+
+  return (
+    <section aria-labelledby="overview-tasks" className={CARD}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="overview-tasks" className={CARD_TITLE}>
+          Tasks
+        </h2>
+        {client.archivedAt ? null : (
+          <ButtonLink href={board} variant="secondary" size="sm">
+            Open the board
+          </ButtonLink>
+        )}
+      </div>
+      {tasks.isPending ? (
+        <Skeleton className="h-16 w-full rounded-xl" />
+      ) : tasks.isError ? (
+        <p className="text-sm text-steel">{errorMessage(tasks.error)}</p>
+      ) : list.total === 0 ? (
+        <p className="text-sm text-steel">
+          No open tasks for <bdi>{client.name}</bdi>.
+        </p>
+      ) : (
+        <TaskRows tasks={list.items} show="assignee" />
+      )}
+      {list.total > TASKS_SHOWN && !client.archivedAt ? (
+        <Link
+          href={board}
+          className="text-sm font-medium text-steel underline underline-offset-4 hover:text-paper"
+        >
+          All {list.total} open tasks
+        </Link>
+      ) : null}
+      {canWrite && !client.archivedAt ? (
+        <form
+          onSubmit={(event) => void add(event)}
+          className="flex items-end gap-2 border-t border-line pt-4"
+        >
+          <Input
+            className="min-w-0 flex-1"
+            label={`New task for ${client.name}`}
+            labelHidden
+            placeholder="What needs doing?"
+            value={title}
+            maxLength={TEAM_TASK_TITLE_MAX_LENGTH}
+            disabled={create.isPending}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+          <Button type="submit" loading={create.isPending} disabled={!title.trim()}>
+            Add
+          </Button>
+        </form>
+      ) : null}
+    </section>
   );
 }
 

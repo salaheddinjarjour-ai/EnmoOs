@@ -489,3 +489,65 @@ Not done or not verified:
   can't play H.264). Unit tests cover them.
 - A path in OpenDesign ending in `/versions` or `<folder>/preview` clashes with the daemon's own
   routes and can't be brought in.
+
+## Tasks: the team's board, kept and improved
+
+Asked for by the owner on 2026-11-09: the team says the Tasks board (`app.enmo.marketing/tasks`)
+is really nice, so it must be kept and improved. It is the partner's work (`origin/feature/team-tasks`,
+commit `0a3a983`), live in production with real tasks, and it was not on this branch.
+
+Status: **done, committed locally; nothing pushed.**
+
+What changed:
+
+- **Kept.** The partner's commit is brought over on its own (cherry-picked, the partner as author),
+  not the whole live branch under it: that carries the brief sidebar, brand kits, realtime replay
+  and more, which collide with this redesign in 34 files and stay a separate merge before release.
+  The board, its API, its tests and migration `0016_team_tasks` are the partner's as they are; the
+  migration is byte-identical to the one production has applied.
+- **In the new layout.** Tasks is a main tab between EnmoLab and Calendar (where it sat on live,
+  next to the Lab), keeps its "G then K" shortcut, and its tab counts the viewer's open tasks. The
+  notice when a teammate gives you a task works in the new shell. The board keeps its own client
+  filter, so it opens on everyone's tasks, not on the client bar's client.
+- **Improved.** Home lists "Your tasks": your open tasks, the earliest due first, so overdue ones
+  lead (only the client's when the client bar is on one; shown before the first client too). A
+  client's page lists the team's open tasks about that client and adds one in a line (To do, given
+  to nobody). Each row opens the board on that task. At phone width the board's "whose tasks"
+  switch keeps each label on one line.
+
+Migrations: `prisma migrate deploy` was run both ways on throwaway databases: this branch's
+migrations first and then `0016_team_tasks` (the local databases), and live's set first and then this
+branch's (production). Both apply cleanly, so no migration was renamed.
+
+Evidence (2026-11-09, this machine):
+
+- Format, lint and typecheck pass. Unit tests: shared 606, agents 350, providers 344 (7 skipped),
+  db 54, API 842, web 943 (the board's own tests, the new short-list tests, and the board's search
+  taking "#12" as task 12 only).
+- API integration: 1,728 passed, including the partner's 37 Tasks tests and the permission matrix.
+  One failure under load, `phase7.motion-design` (runs sorted by creation time come back out of
+  order when two share a timestamp), passes 3 of 3 alone; that code is untouched here.
+- Browser tests: the whole suite, 79 passed and 6 skipped (screenshot runs).
+  `phase14.tasks.spec.ts` (3 tests): the Tasks tab and its exact count; a Home row opening the
+  board on that task alone, with another task that mentions its number left out; adding and
+  finishing on the board; a client's page adding a task, and the board filtered to that client
+  with a general task left out; one line per switch label at 390 px.
+- An independent review of both commits: the partner's files came over byte-identical (same
+  blobs) and nothing in the conflicts was lost. Its eight findings are all fixed: a row's "#1" also
+  matched #10 to #19; priority didn't count towards "most pressing"; three browser checks would
+  have passed with the feature broken; an archived client's board link; wording; comments; UTC
+  dates in the screenshot seed.
+- Looked at: desktop and phone screenshots of Home, the board and a client's page
+  (`artifacts/full-experience-2026-11-05/tasks/`).
+
+Not done or not verified:
+
+- The rest of live (`live/auto-deploy`: brief sidebar, brand kits, realtime replay, the Lab editor
+  merge, Hostinger deploy scripts, and migration `0013_clip_transcript_provider`) is still not on
+  this branch. It has to be merged before this branch can replace live.
+- If the partner changes the Tasks board again on their branch, those changes come over in that
+  merge, not by themselves.
+- Tasks don't link to a post, campaign or picture yet. That needs a new column on the partner's
+  table, so it is for the owner and the partner to decide.
+- At 390 px the count after "Assigned by me" sits at the edge of the switch, which scrolls sideways
+  to show it.

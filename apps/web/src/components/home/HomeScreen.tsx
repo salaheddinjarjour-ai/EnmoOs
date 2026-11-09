@@ -1,10 +1,12 @@
 "use client";
 
-import type { CampaignDto, ClientListItem } from "@enmo/shared";
+import { TEAM_TASK_DONE_DAYS_DEFAULT, type CampaignDto, type ClientListItem } from "@enmo/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CampaignStatusBadge } from "@/components/chat/CampaignStatusBadge";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { TaskRows } from "@/components/tasks/TaskRows";
+import { openTasks } from "@/components/tasks/task-lists";
 import { initials } from "@/components/shell/UserMenu";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -14,15 +16,17 @@ import { RelativeTime } from "@/components/ui/time";
 import { useApprovals } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
+import { useTeamTasks } from "@/hooks/useTeamTasks";
 import { errorMessage } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { NEW_CLIENT_PATH, setupPath } from "@/lib/welcome";
 import { nextStep, recentWork, reviewTitle, type NextStep } from "./home-model";
 
 /*
  * Home: the action hub. One card for the next decision waiting on the person, two ways to start
- * something new, then the client projects and the latest work. It shows every client, or the one
+ * something new, the person's open tasks from the team's board, then the client projects and the
+ * latest work. It shows every client, or the one
  * the client bar is on (`?client=`). Everything on it is read from the API as it stands: a count
  * is a real count and "nothing is waiting" means the queues are empty.
  */
@@ -34,6 +38,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
   const canAddClient = useCan("clients.create");
   const canBrief = useCan("campaigns.create");
   const canApprovePlan = useCan("plan.approve");
+  const canSeeTasks = useCan("teamTasks.read");
 
   const loading = clients.isPending || campaigns.isPending || approvals.isPending;
   const error = clients.error ?? campaigns.error ?? approvals.error;
@@ -72,7 +77,10 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
           </Button>
         </div>
       ) : roster.length === 0 ? (
-        <FirstClient canAddClient={canAddClient} />
+        <div className="flex flex-col gap-10">
+          <FirstClient canAddClient={canAddClient} />
+          {canSeeTasks ? <YourTasks client={null} /> : null}
+        </div>
       ) : (
         <div className="flex flex-col gap-10">
           <section aria-label="Start here" className="grid gap-4 md:grid-cols-3">
@@ -112,6 +120,8 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
               </>
             ) : null}
           </section>
+
+          {canSeeTasks ? <YourTasks client={client} /> : null}
 
           <section aria-labelledby="home-projects" className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -297,6 +307,56 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-xs font-medium text-steel">{label}</dt>
       <dd className="text-sm font-semibold text-paper">{children}</dd>
     </div>
+  );
+}
+
+const TASKS_SHOWN = 5;
+
+/**
+ * The viewer's open tasks on the team's board, the most pressing first; only the client's when
+ * the client bar is on one. The same query as the board and the Tasks tab, so it is read once.
+ */
+function YourTasks({ client }: { client: ClientListItem | null }) {
+  const { user } = useSession();
+  const tasks = useTeamTasks(TEAM_TASK_DONE_DAYS_DEFAULT);
+  const list = openTasks(
+    tasks.data?.items ?? [],
+    { assigneeId: user.id, clientId: client?.id },
+    TASKS_SHOWN,
+  );
+  return (
+    <section aria-labelledby="home-tasks" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="home-tasks"
+          className="font-display text-xl font-semibold tracking-tight text-paper"
+        >
+          Your tasks
+        </h2>
+        <ButtonLink href={withClient("/tasks?view=mine", client?.id)} variant="secondary" size="sm">
+          {list.total > TASKS_SHOWN ? `See all ${list.total} open` : "Open the board"}{" "}
+          <span aria-hidden>→</span>
+        </ButtonLink>
+      </div>
+      {tasks.isPending ? (
+        <Skeleton className="h-20 w-full rounded-2xl" />
+      ) : tasks.isError ? (
+        <FormAlert>{errorMessage(tasks.error)}</FormAlert>
+      ) : list.total === 0 ? (
+        <p className="rounded-2xl border border-line px-5 py-6 text-sm text-steel">
+          Nothing on your list
+          {client ? (
+            <>
+              {" for "}
+              <bdi>{client.name}</bdi>
+            </>
+          ) : null}
+          . A task a teammate gives you shows up here.
+        </p>
+      ) : (
+        <TaskRows tasks={list.items} show="client" framed />
+      )}
+    </section>
   );
 }
 

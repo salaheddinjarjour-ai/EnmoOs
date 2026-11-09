@@ -21,8 +21,8 @@ import {
 } from "@/lib/nav";
 
 /*
- * Primary navigation: the seven main destinations, written out, in one horizontal row at every
- * width: Home, Brief, EnmoLab, Calendar, Results, Clients, More. On a phone the row sits under the
+ * Primary navigation: the eight main destinations, written out, in one horizontal row at every
+ * width: Home, Brief, EnmoLab, Tasks, Calendar, Results, Clients, More. On a phone the row sits under the
  * mark and scrolls sideways; nothing hides behind a menu button. A destination's other screens are
  * its tools in the right rail (shell/ContextRail). "G then a letter" (useNavShortcuts, mounted by
  * the top bar) still opens every screen.

@@ -16,14 +16,14 @@ import { dueInfo, type DueTone } from "./tasks-model";
  * finishes it (or reopens it) in one click, without opening anything.
  */
 
-const PRIORITY_TONE: Readonly<Record<TeamTaskPriority, BadgeTone>> = {
+export const PRIORITY_TONE: Readonly<Record<TeamTaskPriority, BadgeTone>> = {
   URGENT: "negative",
   HIGH: "warning",
   MEDIUM: "neutral",
   LOW: "muted",
 };
 
-const DUE_TONE: Readonly<Record<DueTone, BadgeTone>> = {
+export const DUE_TONE: Readonly<Record<DueTone, BadgeTone>> = {
   overdue: "negative",
   today: "warning",
   soon: "neutral",

@@ -120,7 +120,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     takesClient: true,
     keeps: ["tab", "platform"],
   },
-  // The team's own board (who does what, by when). Its client filter is its own.
+  // The team's own board (who does what, by when). It opens on everyone's tasks, not the client
+  // bar's client; a client picked in its own filter is carried on like any other `?client=`.
   {
     href: "/tasks",
     label: "Tasks",

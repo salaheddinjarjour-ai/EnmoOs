@@ -77,6 +77,21 @@ describe("filterTasks", () => {
     expect(ids({ search: "sara coffee" })).toEqual([]);
     expect(isFiltered({ ...NO_FILTERS, search: "  " })).toBe(false);
   });
+
+  it("takes #number as that task only, with or without other words", () => {
+    const numbered = [
+      task({ id: "one", number: 1 }),
+      task({ id: "ten", number: 10 }),
+      task({ id: "mentions", number: 2, title: "Follow up on #1" }),
+    ];
+    const found = (search: string) =>
+      filterTasks(numbered, { ...NO_FILTERS, search }, ME).map((t) => t.id);
+    expect(found("#1")).toEqual(["one"]);
+    expect(found("#10")).toEqual(["ten"]);
+    expect(found("#1 report")).toEqual(["one"]);
+    expect(found("#1 coffee")).toEqual([]);
+    expect(found("follow")).toEqual(["mentions"]);
+  });
 });
 
 describe("columnsOf", () => {

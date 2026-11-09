@@ -11,7 +11,7 @@ import { useNavShortcuts } from "@/components/shell/useNavShortcuts";
 import { visibleNavItems } from "@/lib/nav";
 
 /*
- * The authenticated shell's one top bar: the ENMO OS mark at the left, the seven main destinations
+ * The authenticated shell's one top bar: the ENMO OS mark at the left, the eight main destinations
  * (shell/TopNav), then the appearance switch, the bell and the account menu at the right. From
  * 1024px it is one row; below that the destinations wrap onto a second row that scrolls sideways,
  * so they are always in view with their names. Its height is --shell-top (globals.css), which the

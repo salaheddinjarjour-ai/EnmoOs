@@ -35,6 +35,11 @@ import { BRIEF_COMPOSER, signIn } from "./helpers";
  * at each size: the Design view with the file list open, a picture's draft dialog, the picker of
  * what it can replace, (on the desktop) the confirm step and the picture used as the post's next
  * version, EnmoLab's "From Design" shelf, and the asset drawer on the version from Design.
+ *
+ * With SHOTS_TASKS set, a sixth test takes the team's Tasks board in the full experience (`-g
+ * "tasks board"` runs only that one): a client and four tasks are added through the board's API
+ * (overdue, due today, in progress, and one for the client given to nobody), then, at each size,
+ * Home with "Your tasks", the board, and the client's page with its tasks.
  */
 
 const DIR = process.env.SHOTS_DIR;
@@ -751,5 +756,85 @@ test("screenshots of designs brought back from Design", async ({ browser }) => {
     }
   } finally {
     await daemon.stop();
+  }
+});
+
+test("screenshots of the tasks board", async ({ browser }) => {
+  test.skip(!DIR || !process.env.SHOTS_TASKS, "set SHOTS_DIR and SHOTS_TASKS");
+  test.setTimeout(240_000);
+  const headers = { origin: WEB_URL };
+  const day = (offset: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, "0")}`;
+  };
+
+  // Seeded once, by the admin, through the board's own API.
+  const seed = await browser.newContext();
+  const seedPage = await seed.newPage();
+  let clientId = "";
+  try {
+    await signIn(seedPage, E2E_ADMIN);
+    const me = (await (await seedPage.request.get(`${API_URL}/v1/auth/me`)).json()) as {
+      user: { id: string };
+    };
+    const client = await seedPage.request.post(`${API_URL}/v1/clients`, {
+      data: { name: "Test Cafe" },
+      headers,
+    });
+    expect(client.ok(), await client.text()).toBe(true);
+    clientId = ((await client.json()) as { id: string }).id;
+    const tasks = [
+      {
+        title: "Renew the website domain",
+        assigneeId: me.user.id,
+        dueDate: day(-2),
+        priority: "URGENT",
+      },
+      {
+        title: "Send Test Cafe the November report",
+        assigneeId: me.user.id,
+        clientId,
+        dueDate: day(0),
+        priority: "HIGH",
+      },
+      {
+        title: "Check the Arabic captions on the reel",
+        assigneeId: me.user.id,
+        clientId,
+        status: "IN_PROGRESS",
+        dueDate: day(3),
+      },
+      { title: "Book the photographer for Saturday", clientId },
+    ];
+    for (const data of tasks) {
+      const made = await seedPage.request.post(`${API_URL}/v1/team-tasks`, { data, headers });
+      expect(made.status(), await made.text()).toBe(201);
+    }
+  } finally {
+    await seed.close();
+  }
+
+  for (const size of SIZES) {
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+    });
+    const page = await context.newPage();
+    try {
+      await signIn(page, E2E_ADMIN);
+      for (const [slug, path, ready] of [
+        ["home", "/home", "Your tasks"],
+        ["board", "/tasks", "Tasks"],
+        ["client", `/clients/${clientId}`, "Test Cafe"],
+      ] as const) {
+        await page.goto(path);
+        await page.getByRole("heading", { name: ready }).first().waitFor({ timeout: 15_000 });
+        await page.waitForTimeout(900);
+        await page.screenshot({ path: `${DIR}/${size.name}-tasks-${slug}.png`, fullPage: true });
+      }
+    } finally {
+      await context.close();
+    }
   }
 });

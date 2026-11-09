@@ -66,6 +66,11 @@ export function filterTasks(
     }
     if (filters.clientId !== null && task.client?.id !== filters.clientId) return false;
     if (words.length === 0) return true;
+    // "#12" is a task's number: that task only, not #120 or a title that mentions it.
+    const numbers = words.filter((word) => /^#\d+$/.test(word));
+    if (numbers.some((word) => Number(word.slice(1)) !== task.number)) return false;
+    const others = words.filter((word) => !numbers.includes(word));
+    if (others.length === 0) return true;
     const haystack = [
       `#${task.number}`,
       task.title,
@@ -75,7 +80,7 @@ export function filterTasks(
     ]
       .join(" ")
       .toLowerCase();
-    return words.every((word) => haystack.includes(word));
+    return others.every((word) => haystack.includes(word));
   });
 }
 

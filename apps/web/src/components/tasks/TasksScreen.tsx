@@ -174,7 +174,7 @@ export function TasksScreen() {
         <div
           role="group"
           aria-label="Whose tasks"
-          className="flex rounded-full border border-line p-1"
+          className="flex max-w-full overflow-x-auto rounded-full border border-line p-1"
         >
           {TASK_VIEWS.map((option) => (
             <button
@@ -183,7 +183,7 @@ export function TasksScreen() {
               aria-pressed={filters.view === option.id}
               onClick={() => setFilters({ view: option.id })}
               className={cx(
-                "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors duration-200",
+                "inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] whitespace-nowrap transition-colors duration-200 sm:gap-1.5 sm:px-3 sm:text-sm",
                 filters.view === option.id
                   ? "bg-raised font-medium text-paper"
                   : "text-steel hover:text-paper",
