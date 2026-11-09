@@ -271,6 +271,7 @@ const asset = {
     instruction: "Warmer light",
     taskId: "task1",
     mockVideo: false,
+    design: null,
   },
   shotId: "s1",
   sceneIndex: 0,
@@ -328,6 +329,7 @@ describe("asset DTOs", () => {
       instruction: null,
       taskId: null,
       mockVideo: false,
+      design: null,
     });
     expect(AssetParams.parse({ mockVideo: true, guidance: 7 })).toMatchObject({
       mockVideo: true,

@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import nodePath from "node:path";
+import type { CampaignDto, PostListResponse } from "@enmo/shared";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { API_URL, DESIGN_DAEMON_PORT, E2E_ADMIN, WEB_URL } from "./env";
-import { FakeDesignDaemon } from "./fake-design";
+import { designProjectIdFor, FakeDesignDaemon, solidPng } from "./fake-design";
 import { BRIEF_COMPOSER, signIn } from "./helpers";
 
 /*
@@ -25,6 +28,13 @@ import { BRIEF_COMPOSER, signIn } from "./helpers";
  * workspace open, the workspace not answering, a client in setup, no client chosen, and a server
  * without the workspace; then the open workspace and the not-answering state in the dark
  * appearance. Pictures of the window, since the view is made to fill it.
+ *
+ * With SHOTS_DESIGN_SYNC set, a fifth test takes designs coming back from Design (`-g "brought
+ * back"` runs only that one): a one-post campaign is brought to approval first (mock pictures),
+ * and the fake workspace is given a few files (plain shapes and colours, never a person). Then,
+ * at each size: the Design view with the file list open, a picture's draft dialog, the picker of
+ * what it can replace, (on the desktop) the confirm step and the picture used as the post's next
+ * version, EnmoLab's "From Design" shelf, and the asset drawer on the version from Design.
  */
 
 const DIR = process.env.SHOTS_DIR;
@@ -534,6 +544,210 @@ test("screenshots of the design workspace", async ({ browser }) => {
       await snap(page, "dark-design-not-answering");
     } finally {
       await context.close();
+    }
+  } finally {
+    await daemon.stop();
+  }
+});
+
+test("screenshots of designs brought back from Design", async ({ browser }) => {
+  test.skip(!DIR || !process.env.SHOTS_DESIGN_SYNC, "set SHOTS_DIR and SHOTS_DESIGN_SYNC");
+  test.setTimeout(480_000);
+  const name = CLIENT ?? "Test Cafe";
+  const headers = { origin: WEB_URL };
+  type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+  const daemon = new FakeDesignDaemon(DESIGN_DAEMON_PORT);
+  await daemon.start();
+
+  // Beside the workspace on the desktop; a modal sheet on the phone.
+  const panel = (page: Page) =>
+    page
+      .getByRole("complementary", { name: "Bring into EnmoLab" })
+      .or(page.getByRole("dialog", { name: "Bring into EnmoLab" }));
+  const row = (page: Page, file: string) =>
+    panel(page)
+      .getByRole("listitem")
+      .filter({ has: page.getByText(file, { exact: true }) });
+  /** What is in the window. */
+  async function snap(page: Page, file: string) {
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${DIR}/${file}.png` });
+  }
+
+  try {
+    // A client with one post in approval, and a design project with a few files in it.
+    const setup = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    let state: StorageState;
+    let clientId = "";
+    let ref = "";
+    try {
+      const page = await setup.newPage();
+      await signIn(page, E2E_ADMIN);
+      state = await setup.storageState();
+      const created = await setup.request.post(`${API_URL}/v1/clients`, {
+        data: { name, brandVoice: "Calm, green and plain. Iced drinks first." },
+        headers,
+      });
+      expect(created.ok(), await created.text()).toBe(true);
+      clientId = ((await created.json()) as { id: string }).id;
+      const campaign = await setup.request.post(`${API_URL}/v1/campaigns`, {
+        data: {
+          clientId,
+          message: `Spring campaign for ${name}: 1 static on Instagram, March 1–30, push the iced line`,
+        },
+        headers,
+      });
+      expect(campaign.ok(), await campaign.text()).toBe(true);
+      const campaignId = ((await campaign.json()) as CampaignDto).id;
+      let graphId = "";
+      await expect
+        .poll(
+          async () => {
+            const read = await setup.request.get(`${API_URL}/v1/campaigns/${campaignId}`);
+            const latest = ((await read.json()) as CampaignDto).latestGraph;
+            graphId = latest?.status === "PROPOSED" ? latest.id : "";
+            return graphId;
+          },
+          { timeout: 90_000, intervals: [1_000] },
+        )
+        .not.toBe("");
+      const approved = await setup.request.post(`${API_URL}/v1/task-graphs/${graphId}/approve`, {
+        headers,
+      });
+      expect(approved.ok(), await approved.text()).toBe(true);
+      await expect
+        .poll(
+          async () => {
+            const read = await setup.request.get(`${API_URL}/v1/posts`, {
+              params: { campaignId },
+            });
+            const { items } = (await read.json()) as PostListResponse;
+            ref = items[0]?.ref ?? "";
+            return items.map(
+              (post) =>
+                `${post.status} ${post.currentAssets.length > 0 && post.currentAssets.every((take) => take.status === "READY")}`,
+            );
+          },
+          { timeout: 180_000, intervals: [2_000] },
+        )
+        .toEqual(["PENDING_APPROVAL true"]);
+    } finally {
+      await setup.close();
+    }
+    const projectId = designProjectIdFor(clientId);
+    const now = Date.now();
+    const files: Array<[string, Buffer, string]> = [
+      ["social/spring-story.png", solidPng(540, 960, [38, 92, 70]), "image/png"],
+      ["social/spring-story-amber.png", solidPng(540, 960, [176, 112, 40]), "image/png"],
+      ["square-post.png", solidPng(600, 600, [60, 74, 120]), "image/png"],
+      [
+        "teaser.mp4",
+        readFileSync(
+          nodePath.resolve(
+            import.meta.dirname,
+            "../../api/test/fixtures/design/portrait-faststart.mp4",
+          ),
+        ),
+        "video/mp4",
+      ],
+      [
+        "landing.html",
+        Buffer.from("<!doctype html><title>Spring</title><h1>Iced, all spring</h1>"),
+        "text/html",
+      ],
+      ["exports/empty.png", Buffer.alloc(0), "image/png"],
+    ];
+    files.forEach(([path, bytes, mime], index) =>
+      daemon.addFile(projectId, path, bytes, { mime, mtime: now - index * 60_000 + 0.5 }),
+    );
+
+    for (const size of SIZES) {
+      const desktop = size.name === "desktop";
+      const picture = desktop ? "spring-story.png" : "spring-story-amber.png";
+      const context = await browser.newContext({
+        viewport: { width: size.width, height: size.height },
+        storageState: state,
+      });
+      const page = await context.newPage();
+      try {
+        // The Design view with the project's files beside the workspace (over it on a phone).
+        await page.goto(`/lab?client=${clientId}&view=design`);
+        await expect(
+          page.frameLocator("iframe").getByRole("heading", { name: /^Fake design workspace for / }),
+        ).toBeVisible();
+        if (desktop) {
+          // Some of what comes back first, so the list shows each state.
+          await page.getByRole("button", { name: "Bring into EnmoLab", exact: true }).click();
+          for (const file of ["landing.html", "teaser.mp4"]) {
+            await row(page, file)
+              .getByRole("button", { name: `Bring in ${file}` })
+              .click();
+            await expect(page.getByRole("dialog", { name: file })).toBeVisible();
+            await page.keyboard.press("Escape");
+            await expect(page.getByRole("dialog", { name: file })).toBeHidden();
+          }
+        } else {
+          await page.getByRole("button", { name: "Bring into EnmoLab", exact: true }).click();
+        }
+        await expect(row(page, picture)).toBeVisible();
+        await snap(page, `${size.name}-design-sync-panel`);
+
+        // A picture's draft, loaded.
+        await row(page, picture)
+          .getByRole("button", { name: `Bring in ${picture}` })
+          .click();
+        const dialog = page.getByRole("dialog", { name: picture });
+        await expect(dialog).toBeVisible();
+        await expect
+          .poll(() =>
+            dialog
+              .getByRole("img")
+              .first()
+              .evaluate((element) => (element as HTMLImageElement).naturalWidth),
+          )
+          .toBeGreaterThan(0);
+        await snap(page, `${size.name}-design-sync-draft`);
+
+        // What it can replace.
+        await dialog.getByRole("button", { name: "Use as the next version of…" }).click();
+        const target = dialog
+          .getByRole("list", { name: "Shots of posts" })
+          .getByRole("button")
+          .first();
+        await expect(target).toBeVisible();
+        await snap(page, `${size.name}-design-sync-picker`);
+        if (desktop) {
+          await target.click();
+          await expect(dialog.getByRole("note")).toContainText(`Makes it v2 of ${ref}'s shot.`);
+          await snap(page, `${size.name}-design-sync-confirm`);
+          await dialog.getByRole("button", { name: "Use it", exact: true }).click();
+          await expect(dialog).toContainText("In use as v2");
+          await snap(page, `${size.name}-design-sync-used`);
+        }
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+
+        // EnmoLab's "From Design" shelf.
+        await page.goto(`/lab?client=${clientId}`);
+        const shelf = page.getByRole("region", { name: "From Design", exact: true });
+        await expect(shelf).toBeVisible();
+        await shelf.scrollIntoViewIfNeeded();
+        await snap(page, `${size.name}-design-sync-shelf`);
+
+        // The version from Design, in the asset drawer.
+        await shelf.getByRole("button", { name: "Open spring-story.png" }).click();
+        const used = page.getByRole("dialog", { name: "spring-story.png" });
+        await used.getByRole("button", { name: "Open v2", exact: true }).click();
+        const drawer = page.getByRole("dialog").filter({ hasText: "Brought in from Design" });
+        await expect(drawer).toBeVisible();
+        await page.waitForTimeout(1_000);
+        await snap(page, `${size.name}-design-sync-drawer`);
+        // ...and further down, where it says where it came from.
+        await drawer.getByText("Brought in from Design", { exact: true }).scrollIntoViewIfNeeded();
+        await snap(page, `${size.name}-design-sync-drawer-origin`);
+      } finally {
+        await context.close();
+      }
     }
   } finally {
     await daemon.stop();

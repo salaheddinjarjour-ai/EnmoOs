@@ -1,9 +1,10 @@
 "use client";
 
-import type { ClientListItem } from "@enmo/shared";
+import type { ClientListItem, DesignArtifactDto } from "@enmo/shared";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button, ButtonLink, Spinner } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
+import { AssetDrawer } from "@/components/vault/AssetDrawer";
 import { useDesignSession } from "@/hooks/useDesignSession";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
 import { setupPath } from "@/lib/welcome";
@@ -22,6 +23,9 @@ import {
   designTarget,
   type DesignState,
 } from "./design-model";
+import { BRING_IN_TITLE } from "./design-sync-model";
+import { DesignDraftDialog } from "./DesignDraftDialog";
+import { DesignFilesPanel } from "./DesignFilesPanel";
 
 /*
  * EnmoLab's Design view (design-model.ts): a thin header line, then the client's OpenDesign
@@ -29,6 +33,10 @@ import {
  * gives for this client; reloading, switching client or opening the view again asks for a new
  * one, and the frame is keyed on the link, so a spent link is never opened twice. What the
  * workspace shows inside the frame is its own: this page cannot read it.
+ *
+ * "Bring into EnmoLab" (milestone 6) opens the project's files beside the frame (over the page on
+ * a phone): a file brought in is copied exactly as it is, and opens as a draft in a dialog, where
+ * it is used, downloaded or set aside. A draft in use opens its version in the asset drawer.
  */
 
 export function DesignView({
@@ -85,6 +93,24 @@ export function DesignView({
   const headingId = useId();
   const named = client !== null && state.kind !== "unavailable";
 
+  // The project's files, the draft open in the dialog, and the version open in the drawer.
+  const panelId = useId();
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [draft, setDraft] = useState<DesignArtifactDto | null>(null);
+  const [assetId, setAssetId] = useState<string | null>(null);
+  const toggleId = useId();
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+  const canBringIn = client !== null && (state.kind === "open" || state.kind === "opening");
+  const showFiles = filesOpen && canBringIn;
+  useEffect(() => {
+    if (showFiles) panelHeading.current?.focus();
+  }, [showFiles]);
+  const closeFiles = () => {
+    setFilesOpen(false);
+    // After the list is gone: while it is a modal sheet, the toggle behind it can't take the focus.
+    requestAnimationFrame(() => document.getElementById(toggleId)?.focus());
+  };
+
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -107,7 +133,19 @@ export function DesignView({
             </p>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {canBringIn ? (
+            <Button
+              id={toggleId}
+              size="sm"
+              variant={showFiles ? "secondary" : "primary"}
+              aria-expanded={showFiles}
+              aria-controls={showFiles ? panelId : undefined}
+              onClick={() => setFilesOpen((open) => !open)}
+            >
+              {BRING_IN_TITLE}
+            </Button>
+          ) : null}
           {canReload(state) ? (
             <Button size="sm" onClick={again} disabled={state.kind === "opening"}>
               Reload
@@ -124,7 +162,30 @@ export function DesignView({
         clients={clients}
         onAgain={again}
         onRetryClients={onRetryClients}
+        aside={
+          showFiles && client ? (
+            <DesignFilesPanel
+              // A new client is a new list: nothing of the last one's is kept, its errors included.
+              key={client.id}
+              id={panelId}
+              client={{ id: client.id, name: client.name }}
+              ready={state.kind === "open"}
+              headingRef={panelHeading}
+              onClose={closeFiles}
+              onBroughtIn={setDraft}
+            />
+          ) : null
+        }
       />
+      <DesignDraftDialog
+        artifact={draft}
+        onClose={() => setDraft(null)}
+        onOpenAsset={(id) => {
+          setDraft(null);
+          setAssetId(id);
+        }}
+      />
+      <AssetDrawer assetId={assetId} onClose={() => setAssetId(null)} />
     </section>
   );
 }
@@ -135,18 +196,21 @@ function Body({
   clients,
   onAgain,
   onRetryClients,
+  aside,
 }: {
   state: DesignState;
   client: ClientListItem | null;
   clients: readonly ClientListItem[];
   onAgain: () => void;
   onRetryClients: () => void;
+  /** The project's files, beside the frame. */
+  aside: ReactNode;
 }) {
   switch (state.kind) {
     case "checking":
     case "opening":
       return (
-        <FrameArea>
+        <FrameArea aside={aside}>
           <div
             role="status"
             aria-live="polite"
@@ -159,7 +223,7 @@ function Body({
       );
     case "open":
       return (
-        <FrameArea>
+        <FrameArea aside={aside}>
           {/* Keyed on the link: a new link is a new frame, and a link is never opened twice. */}
           <iframe
             key={state.enterUrl}
@@ -209,8 +273,9 @@ function Body({
 /**
  * The frame's place: the rest of the window under the header line, measured, since what sits
  * above it (the test-mode line, the client bar, the header's wrapping) varies with the screen.
+ * The file list, when open, takes its right side on a wide screen.
  */
-function FrameArea({ children }: { children: ReactNode }) {
+function FrameArea({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -236,9 +301,10 @@ function FrameArea({ children }: { children: ReactNode }) {
     <div
       ref={ref}
       style={height === null ? undefined : { height }}
-      className="h-[calc(100dvh-var(--shell-top)-12rem)] min-h-[22.5rem] w-full min-w-0 overflow-hidden rounded-xl border border-line bg-panel"
+      className="flex h-[calc(100dvh-var(--shell-top)-12rem)] min-h-[22.5rem] w-full min-w-0 overflow-hidden rounded-xl border border-line bg-panel"
     >
-      {children}
+      <div className="h-full min-w-0 flex-1">{children}</div>
+      {aside}
     </div>
   );
 }

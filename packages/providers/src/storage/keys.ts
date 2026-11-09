@@ -119,6 +119,26 @@ export function uploadStorageKey(input: {
   );
 }
 
+/**
+ * Where a draft brought in from the Design workspace lives until it is used or discarded:
+ * `clients/<clientId>/design/<artifactId>-<128 random bits as hex>.<ext>`. Private like footage
+ * (written with putFootageFile, read through the API only), and for the same reason it carries
+ * random bits: on an R2 storage with no private bucket the key is the only credential.
+ */
+export function designDraftStorageKey(input: {
+  clientId: string;
+  artifactId: string;
+  mimeType: string;
+  /** 32 lowercase hex characters; made from randomBytes(16) unless a test pins it. */
+  random?: string;
+}): string {
+  const random = input.random ?? randomBytes(16).toString("hex");
+  if (!/^[0-9a-f]{32}$/.test(random)) throw new InvalidStorageKeyError(random);
+  return assertStorageKey(
+    `clients/${input.clientId}/design/${input.artifactId}-${random}.${extensionForMimeType(input.mimeType)}`,
+  );
+}
+
 /** `clients/<clientId>/uploads/…`: a client's own uploads, as opposed to assets made for publishing. */
 export function isUploadKey(key: string): boolean {
   const segments = key.split("/");
@@ -126,15 +146,16 @@ export function isUploadKey(key: string): boolean {
 }
 
 /**
- * `clients/<clientId>/uploads/…` or `clients/<clientId>/clips/…`: a client's footage, which is
- * private (recordings, and the clips cut from them), as opposed to assets made for publishing.
+ * `clients/<clientId>/uploads/…`, `…/clips/…` or `…/design/…`: a client's footage (recordings,
+ * and the clips cut from them) or a draft brought in from Design, all private, as opposed to
+ * assets made for publishing.
  */
 export function isFootageKey(key: string): boolean {
   const segments = key.split("/");
   return (
     segments.length >= 4 &&
     segments[0] === "clients" &&
-    (segments[2] === "uploads" || segments[2] === "clips")
+    (segments[2] === "uploads" || segments[2] === "clips" || segments[2] === "design")
   );
 }
 

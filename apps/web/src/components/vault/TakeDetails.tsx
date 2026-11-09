@@ -4,27 +4,41 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { formatDateTime } from "@/components/ui/time";
+import { shortFingerprint } from "@/components/lab/design-sync-model";
 import { isRendering } from "./media";
-import { fileLine, formatScore, ORIGIN_LABEL, providerLabel, vaultTakeHref } from "./vault-model";
+import {
+  designOriginOf,
+  fileLine,
+  formatScore,
+  ORIGIN_LABEL,
+  providerLabel,
+  vaultTakeHref,
+} from "./vault-model";
 
 /*
  * Everything the drawer knows about one version: the prompt and negative prompt in mono (they are
  * what the provider read), the camera note, where it came from, the Visual Director's review, and
  * who made it with what. An Adapter frame instead says how it was cut: from which master, around
- * which focus point and zoom, and the words set on it.
+ * which focus point and zoom, and the words set on it. A version brought in from Design had no
+ * prompt and no review: it says which OpenDesign file it is, its exact fingerprint and who brought
+ * it in.
  */
 
 export function TakeDetails({ take }: { take: AssetDto }) {
   const { shot, origin, instruction } = take.params;
   const file = fileLine(take);
   const cut = take.role === "VARIANT_FRAME" ? VariantFrameParams.safeParse(take.params) : null;
+  const design = designOriginOf(take);
+  const fromDesign = origin === "design";
   return (
     <div className="flex flex-col gap-7">
-      <Detail label="Prompt">
-        <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-paper/90">
-          {take.prompt}
-        </pre>
-      </Detail>
+      {fromDesign ? null : (
+        <Detail label="Prompt">
+          <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-paper/90">
+            {take.prompt}
+          </pre>
+        </Detail>
+      )}
       {take.negativePrompt ? (
         <Detail label="Negative prompt">
           <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-steel">
@@ -32,7 +46,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
           </pre>
         </Detail>
       ) : null}
-      {shot?.cameraNote ? (
+      {shot?.cameraNote && !fromDesign ? (
         <Detail label="Camera">
           <p className="text-sm text-paper/90">{shot.cameraNote}</p>
         </Detail>
@@ -48,7 +62,14 @@ export function TakeDetails({ take }: { take: AssetDto }) {
             </p>
           )}
         </Detail>
-      ) : take.role === "STANDALONE" ? null : (
+      ) : take.role === "STANDALONE" ? null : fromDesign ? (
+        <Detail label="Review">
+          <p className="text-sm leading-relaxed text-steel">
+            Made in Design, so the Visual Director doesn&apos;t review it.
+            {take.isCurrent && take.post ? " The post's approval covers this exact version." : null}
+          </p>
+        </Detail>
+      ) : (
         // A conversation's picture is never reviewed by the Visual Director: nothing to report.
         <Detail label="Review">
           <ReviewBlock take={take} review={take.review} />
@@ -58,6 +79,26 @@ export function TakeDetails({ take }: { take: AssetDto }) {
       {origin ? (
         <Detail label="Origin">
           <p className="text-sm text-paper/90">{ORIGIN_LABEL[origin]}</p>
+          {design ? (
+            <dl className="mt-1 flex flex-col gap-1 text-sm">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-steel">In OpenDesign</dt>
+                <dd className="tabular-nums text-xs leading-5 [overflow-wrap:anywhere] text-paper/90">
+                  {design.path}
+                </dd>
+              </div>
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-steel">Exact copy</dt>
+                <dd title={design.digest} className="tabular-nums text-xs leading-5 text-paper/90">
+                  {shortFingerprint(design.digest)}
+                </dd>
+              </div>
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-steel">Brought in by</dt>
+                <dd className="text-paper/90">{take.createdBy?.name ?? "Not recorded"}</dd>
+              </div>
+            </dl>
+          ) : null}
           {instruction !== null ? (
             <blockquote className="mt-1 border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85">
               {instruction}
@@ -69,7 +110,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
         <Fact label="Provider">{providerLabel(take)}</Fact>
         <Fact label="File">{file ?? "Not rendered yet"}</Fact>
-        <Fact label="Created by" mono={false}>
+        <Fact label={fromDesign ? "Brought in by" : "Created by"} mono={false}>
           {take.createdBy?.name ??
             (cut ? "Adapter" : take.role === "STANDALONE" ? "Not recorded" : "Visual Director")}
         </Fact>
@@ -88,7 +129,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
               .join(" · ")}
           </Fact>
         ) : null}
-        {shot?.seed !== undefined && shot.seed !== null ? (
+        {!fromDesign && shot?.seed !== undefined && shot.seed !== null ? (
           <Fact label="Seed">{shot.seed}</Fact>
         ) : null}
         <Fact label="Asset">{take.id}</Fact>

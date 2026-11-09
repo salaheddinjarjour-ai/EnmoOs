@@ -10,6 +10,7 @@ import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { designHref } from "@/components/lab/design-model";
 import { downloadTake } from "@/components/lab/download";
 import { useAsset, useRegenerateAsset } from "@/hooks/useAssets";
 import { errorMessage } from "@/lib/api";
@@ -184,7 +185,11 @@ function TakeView({
       title={
         <>
           <span className="tabular-nums text-base">
-            {take.role === "STANDALONE" ? "Picture" : shotLabel(take)}
+            {take.role === "STANDALONE"
+              ? take.kind === "VIDEO"
+                ? "Video"
+                : "Picture"
+              : shotLabel(take)}
           </span>{" "}
           <VersionBadge version={take.version} size="md" />
         </>
@@ -286,6 +291,7 @@ function TakeView({
               pending={regenerate.isPending}
               error={regenerate.isError ? regenerate.error : null}
               onSubmit={startRegenerate}
+              designHref={take.params.origin === "design" ? designHref(take.client.id) : null}
             />
           </Detail>
         ) : null}

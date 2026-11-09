@@ -44,8 +44,11 @@ const AGENT_ORDER: readonly AgentName[] = [
 const STUCK: ReadonlySet<TaskStatus> = new Set(["ESCALATED", "FAILED"]);
 const SENT_BACK_MAX = 20;
 
-/** Assets that are not renders: a clip a person cut from an upload, an imported file, a cut frame. */
-const NOT_RENDERED: readonly string[] = [CLIP_ASSET_PROVIDER, "import", "sharp"];
+/**
+ * Assets that are not renders: a clip a person cut from an upload, an imported file, a cut frame,
+ * a version a person brought in from Design. None is agent work.
+ */
+const NOT_RENDERED: readonly string[] = [CLIP_ASSET_PROVIDER, "import", "sharp", "opendesign"];
 
 const ACTION_DOING: Readonly<Record<PipelineAction, string>> = {
   strategy: "working out the angles",

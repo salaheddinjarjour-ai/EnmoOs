@@ -113,14 +113,15 @@ function VisualPreview({
     );
   }
   const { take, count } = visual;
-  const still = stillUrlOf(take)!;
+  // A clip with no poster has no still to wash the frame with: TakeFrame shows its first frame.
+  const still = stillUrlOf(take);
   const unit = post.type === "CAROUSEL" ? "slides" : "shots";
   const rendering = post.currentAssets.filter((asset) => isRendering(asset.status)).length;
   const mark = takeMark(take, post.placeholderVisuals === true);
   return (
     <div className={frame}>
       {/* The take itself, blurred, fills the frame around a take shorter than 9:16. */}
-      <TakeImage src={still} alt="" className="scale-110 opacity-40 blur-xl" />
+      {still ? <TakeImage src={still} alt="" className="scale-110 opacity-40 blur-xl" /> : null}
       <TakeFrame take={take} size={master} alt={alt} eager outlined={false} fill />
       {size === "compact" ? null : (
         <>

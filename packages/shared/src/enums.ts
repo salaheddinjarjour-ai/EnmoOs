@@ -137,6 +137,19 @@ export type MessageKind = z.infer<typeof MessageKind>;
 export const ThreadKind = z.enum(["CAMPAIGN", "QUICK"]);
 export type ThreadKind = z.infer<typeof ThreadKind>;
 
+/** What ENMO can do with a file brought in from Design: use it as an asset, or keep it as a file. */
+export const DesignArtifactKind = z.enum(["IMAGE", "VIDEO", "FILE"]);
+export type DesignArtifactKind = z.infer<typeof DesignArtifactKind>;
+
+export const DesignArtifactStatus = z.enum([
+  "IMPORTING",
+  "STAGED",
+  "APPLIED",
+  "DISCARDED",
+  "FAILED",
+]);
+export type DesignArtifactStatus = z.infer<typeof DesignArtifactStatus>;
+
 export const AccountStatus = z.enum(["ACTIVE", "EXPIRED", "REVOKED", "ERROR"]);
 export type AccountStatus = z.infer<typeof AccountStatus>;
 
@@ -227,6 +240,8 @@ export const PRISMA_ENUMS = {
   MessageRole,
   MessageKind,
   ThreadKind,
+  DesignArtifactKind,
+  DesignArtifactStatus,
   AccountStatus,
   Confidence,
   UploadKind,

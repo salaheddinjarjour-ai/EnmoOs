@@ -3,6 +3,7 @@ import type { Deps } from "../deps";
 import { enqueueTaskRun, JOB, RequeueToken } from "../jobs/queues";
 import { MINUTE_MS } from "../lib/clock";
 import { hasBudgetToday, utcDay } from "../services/budget";
+import { failStaleDesignImports } from "../services/design-artifacts";
 import { failStaleImages } from "./quick-image";
 import { afterCommit } from "./after-commit";
 import { failTask } from "./escalation";
@@ -75,6 +76,8 @@ export async function sweep(deps: Deps): Promise<SweepReport> {
   // A conversation's picture nothing has moved for: told so even when nobody opens it, so it
   // stops counting against its person and the provider's limit.
   await failStaleImages(deps);
+  // A file from Design whose import stopped part way (the API restarted): failed, its bytes removed.
+  await failStaleDesignImports(deps);
   return report;
 }
 

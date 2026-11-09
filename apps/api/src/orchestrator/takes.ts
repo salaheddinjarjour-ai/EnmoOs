@@ -227,6 +227,7 @@ export async function createTake(tx: DbTransaction, take: NewTake): Promise<Asse
     instruction: take.instruction,
     taskId: take.taskId,
     mockVideo: take.shot.kind === "VIDEO" && take.provider === "mock",
+    design: null,
     ...(take.pendingDirection ? { pendingDirection: true } : {}),
     ...(take.attempt && take.attempt > 1 ? { attempt: take.attempt } : {}),
     ...(take.onTrial ? { onTrial: true } : {}),

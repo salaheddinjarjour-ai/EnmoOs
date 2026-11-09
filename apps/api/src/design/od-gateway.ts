@@ -70,7 +70,10 @@ const PROJECT_FILE_CONTENT =
   /^\/api\/projects\/[^/]+\/(?:raw|files|export|text-preview|archive)(?:\/|$)/;
 /** Everything else about a project: small JSON answers the gateway may read. */
 const PROJECT_API = /^\/api\/projects\/[^/]+(?:\/|$)/;
-const SINGLE_PROJECT = /^\/api\/projects\/[^/]+$/;
+/** The project's file list: JSON about files, not a file, so it is read on the way back. */
+const FILE_LIST = /^\/api\/projects\/[^/]+\/files\/*$/;
+/** Keys the daemon uses for where something lives on its disk (projects.ts, run-produced-files.ts). */
+const DISK_PATH_KEYS: ReadonlySet<string> = new Set(["resolvedDir", "localPath"]);
 /** An uploaded page runs scripts and forms, in an origin of its own (no allow-same-origin). */
 const FILE_SANDBOX = "sandbox allow-scripts allow-forms allow-popups allow-downloads";
 const PROJECT_ERROR_MESSAGE = "The design workspace couldn't do that.";
@@ -154,6 +157,18 @@ function readBody(request: IncomingMessage, limit: number): Promise<Buffer> {
     request.on("end", () => resolve(Buffer.concat(chunks)));
     request.on("error", reject);
   });
+}
+
+/** The value with every disk path the daemon put in it set to null, at any depth. */
+function withoutDiskPaths(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutDiskPaths);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      DISK_PATH_KEYS.has(key) ? null : withoutDiskPaths(inner),
+    ]),
+  );
 }
 
 function parseJsonObject(buffer: Buffer): Record<string, unknown> | null {
@@ -327,8 +342,10 @@ export function createDesignGateway(options: DesignGatewayOptions): DesignGatewa
           return;
         }
         projectId = decision.projectId;
-        // Its JSON answers are read on the way back (the folder path, error text): uncompressed.
-        if (!PROJECT_FILE_CONTENT.test(path)) headers["accept-encoding"] = "identity";
+        // Its JSON answers are read on the way back (disk paths, error text): uncompressed.
+        if (!PROJECT_FILE_CONTENT.test(path) || FILE_LIST.test(path)) {
+          headers["accept-encoding"] = "identity";
+        }
         if (decision.sanitize) {
           const parsed = parseJsonObject(await readBody(request, maxInspectedBody));
           if (!parsed) {
@@ -399,14 +416,18 @@ export function createDesignGateway(options: DesignGatewayOptions): DesignGatewa
     }
 
     // A project's error answers can name the daemon's paths: every one gets the plain message.
-    // Its own answer loses the folder path. Everything else streams through untouched.
+    // Its other JSON answers (the project, its file list, its conversations with the files a run
+    // made) lose every disk path in them. Files themselves, and event streams, go through untouched.
     const projectPath = PROJECT_API.test(path);
     const plainJson =
       answer.headers["content-encoding"] === undefined &&
       String(answer.headers["content-type"] ?? "").includes("application/json");
     const rewriteError = projectPath && status >= 400;
     const stripFolder =
-      projectPath && status < 400 && method === "GET" && SINGLE_PROJECT.test(path) && plainJson;
+      projectPath &&
+      status < 400 &&
+      (!PROJECT_FILE_CONTENT.test(path) || FILE_LIST.test(path)) &&
+      plainJson;
     if (rewriteError || stripFolder) {
       const chunks: Buffer[] = [];
       for await (const chunk of answer) chunks.push(chunk as Buffer);
@@ -425,9 +446,9 @@ export function createDesignGateway(options: DesignGatewayOptions): DesignGatewa
         out = Buffer.from(JSON.stringify({ error: { code, message: PROJECT_ERROR_MESSAGE } }));
         delete headers["content-encoding"];
         headers["content-type"] = "application/json; charset=utf-8";
-      } else if (parsed && "resolvedDir" in parsed) {
-        // Where the daemon keeps the project on disk: nothing the browser needs.
-        out = Buffer.from(JSON.stringify({ ...parsed, resolvedDir: null }));
+      } else if (parsed) {
+        // Where the daemon keeps the project and its files on disk: nothing the browser needs.
+        out = Buffer.from(JSON.stringify(withoutDiskPaths(parsed)));
       }
       headers["content-length"] = out.length;
       response.writeHead(status, headers);

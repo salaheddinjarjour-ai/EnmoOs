@@ -221,6 +221,8 @@ model User {
   threadsCreated    ChatThread[]       @relation("ThreadCreator")
   designWorkspaces  DesignWorkspace[]  @relation("DesignWorkspaceCreator")
   designSessions    DesignSession[]
+  designBroughtIn   DesignArtifact[]   @relation("DesignArtifactCreator")
+  designApplied     DesignArtifact[]   @relation("DesignArtifactApplier")
   imageRequests     ImageRequest[]
 
   // Phase 2
@@ -320,6 +322,7 @@ model Client {
   threads         ChatThread[]
   imageRequests   ImageRequest[]
   designWorkspace DesignWorkspace?
+  designArtifacts DesignArtifact[]
   agentRuns       AgentRun[]
   slotScores      SlotScore[]
   baselines       AccountBaseline[]
@@ -714,6 +717,8 @@ model Asset {
 
   imageRequestsFrom ImageRequest[] @relation("ImageRequestParent")
   imageRequest      ImageRequest?  @relation("ImageRequestResult")
+  /// The OpenDesign file this version was made from, when it was brought in from Design.
+  designArtifact    DesignArtifact?
 
   @@index([threadId, createdAt])
   @@index([clientId, createdAt])
@@ -1594,7 +1599,8 @@ model DesignWorkspace {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  sessions DesignSession[]
+  sessions  DesignSession[]
+  artifacts DesignArtifact[]
 }
 
 /// One person's open workspace: a one-time hand-over token (hashed) that the browser's frame
@@ -1625,4 +1631,67 @@ model DesignSession {
   @@index([userId, createdAt])
   @@index([sessionId])
   @@index([expiresAt])
+}
+
+/// What ENMO can do with a file brought in from Design: use a picture or a video as an asset;
+/// anything else (pages, decks, documents, sketches) stays a Design file, for download only.
+enum DesignArtifactKind {
+  IMAGE
+  VIDEO
+  FILE
+}
+
+enum DesignArtifactStatus {
+  /// Being copied from the daemon. One left here by a stopped import is failed by the sweeper.
+  IMPORTING
+  /// A private draft: the bytes are held, nothing in ENMO uses them yet.
+  STAGED
+  /// Used: `assetId` is the version it became, which now holds the bytes.
+  APPLIED
+  DISCARDED
+  FAILED
+}
+
+/// A file someone brought from the client's OpenDesign project into ENMO: the exact bytes as they
+/// were at that moment, copied into private storage (storageKey) and fingerprinted (digest).
+/// OpenDesign's own history of the file is its business; ENMO's record of what was used, and of
+/// what an approval covered, is this copy and the asset version it became.
+model DesignArtifact {
+  id           String               @id @default(cuid())
+  workspaceId  String
+  workspace    DesignWorkspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientId     String
+  client       Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// The file's path in the OpenDesign project when it was brought in.
+  odPath       String
+  /// When OpenDesign last changed the file, as its file list said then.
+  odModifiedAt DateTime?
+  kind         DesignArtifactKind
+  status       DesignArtifactStatus @default(IMPORTING)
+  /// The type ENMO checked the bytes to be (application/octet-stream for a Design file).
+  mimeType     String?
+  bytes        Int?
+  /// sha256 of the bytes, hex; set once they are copied.
+  digest       String?
+  width        Int?
+  height       Int?
+  durationSec  Float?
+  /// The private copy; removed once used (the asset holds the bytes), discarded or failed.
+  storageKey   String?
+  /// Why it failed, in plain words.
+  error        String?
+  /// The asset version it became.
+  assetId      String?              @unique
+  asset        Asset?               @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdBy    User?                @relation("DesignArtifactCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  appliedById  String?
+  appliedBy    User?                @relation("DesignArtifactApplier", fields: [appliedById], references: [id], onDelete: SetNull)
+  appliedAt    DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([clientId, createdAt])
+  @@index([workspaceId, odPath])
+  @@index([status, updatedAt])
 }

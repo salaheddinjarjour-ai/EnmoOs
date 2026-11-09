@@ -42,7 +42,10 @@ export function designHref(clientId: string): string {
 
 export const DESIGN_TITLE = "Design workspace";
 
-/** True as written: nothing comes back from the workspace into ENMO yet, so nothing is published. */
+/**
+ * True as written: what is made in the workspace comes back only as a copy someone brings in
+ * (design-sync-model.ts), and a post that uses one goes back to approval on that exact version.
+ */
 export const DESIGN_NOTE =
   "OpenDesign, opened inside ENMO. Your ENMO sign-in opens this client's project only. Nothing made here is published until it comes back through ENMO's approval.";
 

@@ -21,7 +21,8 @@ import { DownloadLink } from "./DownloadLink";
  * newest version of each, newest first. They belong to no post, so they are not among the shots
  * and deliverables above. The section is not drawn at all while there are none. A link that names
  * the section or one picture (`#from-conversations`, `#picture-<id>`, as a conversation's "Open
- * in EnmoLab" does) is brought into view once the pictures have loaded.
+ * in EnmoLab" does) is brought into view once the pictures have loaded. A picture brought in from
+ * Design as a new one belongs to no conversation: it is listed under "From Design" instead.
  */
 
 export function ConversationPictures({
@@ -42,7 +43,11 @@ export function ConversationPictures({
     clientId === null || list.isPlaceholderData
       ? []
       : (list.data?.pages.flatMap((page) => page.items) ?? []).filter(
-          (asset) => asset.status === "READY" && asset.url !== null,
+          (asset) =>
+            asset.kind === "IMAGE" &&
+            asset.status === "READY" &&
+            asset.url !== null &&
+            !(asset.threadId === null && asset.params.origin === "design"),
         );
   const shown = pictures.length > 0;
 

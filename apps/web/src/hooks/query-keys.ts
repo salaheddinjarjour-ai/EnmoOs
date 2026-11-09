@@ -101,6 +101,16 @@ export const queryKeys = {
       ["assets", "list", filters] as const,
     detail: (assetId: string) => ["assets", "detail", assetId] as const,
   },
+  /**
+   * Designs brought back from a client's OpenDesign project (milestone 6): the project's files as
+   * the daemon lists them now (GET /clients/:id/design/files) and what ENMO holds of them (GET
+   * /clients/:id/design/artifacts).
+   */
+  design: {
+    all: ["design"] as const,
+    files: (clientId: string) => ["design", "files", clientId] as const,
+    artifacts: (clientId: string) => ["design", "artifacts", clientId] as const,
+  },
   approvals: {
     all: ["approvals"] as const,
     lists: () => ["approvals", "list"] as const,

@@ -142,6 +142,7 @@ describe("places in a post", () => {
       instruction: null,
       taskId: null,
       mockVideo: false,
+      design: null,
     });
     expect(budgetDeferral({ clock: { now: () => new Date("2026-09-24T23:59:55Z") } })).toEqual({
       requeue: "budget-2026-09-25",

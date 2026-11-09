@@ -7,7 +7,8 @@ import type { LineageStep } from "./vault-model";
 /*
  * v1 → v2 → v3: every version of one shot, oldest first. Takes the Visual Director rejected (or
  * that failed to render) stay in the line, dimmed; the version posts use now is marked current;
- * the one on the stage is outlined. A regenerate in flight is the shimmering last step.
+ * the one on the stage is outlined. A regenerate in flight is the shimmering last step. A version
+ * brought in from Design says so under its number.
  */
 
 export function LineageTimeline({
@@ -26,7 +27,12 @@ export function LineageTimeline({
       {steps.map((step, index) => {
         const { take } = step;
         const selected = take.id === selectedId;
-        const state = [take.status.toLowerCase(), step.current ? "current" : null]
+        const fromDesign = take.params.origin === "design";
+        const state = [
+          take.status.toLowerCase(),
+          step.current ? "current" : null,
+          fromDesign ? "brought in from Design" : null,
+        ]
           .filter(Boolean)
           .join(", ");
         return (
@@ -73,7 +79,9 @@ export function LineageTimeline({
                   ? "Current"
                   : step.pending || take.status !== "READY"
                     ? take.status
-                    : ""}
+                    : fromDesign
+                      ? "Design"
+                      : ""}
               </span>
             </button>
           </li>

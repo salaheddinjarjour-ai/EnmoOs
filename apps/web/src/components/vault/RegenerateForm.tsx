@@ -1,6 +1,7 @@
 "use client";
 
 import { VERBATIM_TEXT_MAX_LENGTH } from "@enmo/shared";
+import Link from "next/link";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
@@ -12,6 +13,9 @@ import { errorMessage } from "@/lib/api";
  * (its shot, the post's copy and the brand) plus the note, which is sent exactly as typed, never
  * trimmed. A blank note sends none, and the Director re-rolls the shot. The note lives with the
  * drawer, so it survives the stage switching to the new version (and comes back on a refusal).
+ * On a version brought in from Design it says what Regenerate does there: a fresh take of the shot
+ * by the Visual Director, never a change to the design, which is changed in Design and brought in
+ * again.
  */
 
 export function RegenerateForm({
@@ -21,9 +25,12 @@ export function RegenerateForm({
   pending,
   error,
   onSubmit,
+  designHref = null,
 }: {
   note: string;
   onNoteChange: (note: string) => void;
+  /** Set on a version brought in from Design: the client's Design workspace. */
+  designHref?: string | null;
   /** Why a Regenerate can't start right now (a take of the shot is still rendering). */
   blockedReason: string | null;
   pending: boolean;
@@ -37,11 +44,26 @@ export function RegenerateForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <p className="text-sm leading-relaxed text-steel">
-        Say what to change. The Visual Director gets this take&apos;s shot, the post&apos;s copy and
-        the brand back, and renders the next version here. Posts keep the current take until the new
-        one passes review.
-      </p>
+      {designHref ? (
+        <p className="text-sm leading-relaxed text-steel">
+          This version was made in Design. Regenerate asks the Visual Director for a fresh take of
+          the shot from its plan; it doesn&apos;t change the design. To change the design itself,
+          change it in{" "}
+          <Link
+            href={designHref}
+            className="text-paper underline underline-offset-4 transition-colors duration-200 hover:text-enmo"
+          >
+            Design
+          </Link>{" "}
+          and bring it in again.
+        </p>
+      ) : (
+        <p className="text-sm leading-relaxed text-steel">
+          Say what to change. The Visual Director gets this take&apos;s shot, the post&apos;s copy
+          and the brand back, and renders the next version here. Posts keep the current take until
+          the new one passes review.
+        </p>
+      )}
       <Textarea
         label="Instruction (optional)"
         value={note}

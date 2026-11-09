@@ -87,6 +87,7 @@ async function thumbsOf(db: DbClient, postIds: readonly string[]): Promise<Map<s
       shotId: true,
       sceneIndex: true,
       params: true,
+      kind: true,
       url: true,
       posterUrl: true,
     },
@@ -102,7 +103,9 @@ async function thumbsOf(db: DbClient, postIds: readonly string[]): Promise<Map<s
     };
     const best = first.get(take.postId);
     if (!best || compareShotPosition(position, best.position) < 0) {
-      first.set(take.postId, { position, url: take.posterUrl ?? take.url });
+      // A video brought in from Design has no poster frame; its file is not a picture.
+      const url = take.posterUrl ?? (take.kind === "IMAGE" ? take.url : null);
+      first.set(take.postId, { position, url });
     }
   }
   const thumbs = new Map<string, string>();

@@ -251,6 +251,46 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/clients/${MISSING}/design/session`,
   },
 
+  // ── designs brought back into EnmoLab (full experience, milestone 6) ──
+  {
+    method: "GET",
+    route: "/v1/clients/:id/design/files",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/files`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/design/artifacts",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/artifacts`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/design/artifacts",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/artifacts`,
+    payload: () => ({ path: "poster.png" }),
+  },
+  {
+    method: "GET",
+    route: "/v1/design/artifacts/:id/file",
+    access: "design.use",
+    url: `/v1/design/artifacts/${MISSING}/file`,
+  },
+  {
+    method: "POST",
+    route: "/v1/design/artifacts/:id/apply",
+    access: "design.use",
+    url: `/v1/design/artifacts/${MISSING}/apply`,
+    payload: () => ({ as: "new" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/design/artifacts/:id/discard",
+    access: "design.use",
+    url: `/v1/design/artifacts/${MISSING}/discard`,
+  },
+
   // ── a campaign's record (full experience, milestone 4) ──
   {
     method: "GET",

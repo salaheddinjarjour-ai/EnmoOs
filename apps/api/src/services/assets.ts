@@ -184,7 +184,7 @@ export async function getAsset(deps: Deps, assetId: string): Promise<AssetDetail
 }
 
 /** Where a planned post can take a visual change: waiting on, or past, its approval. */
-const REVISABLE_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
+export const REVISABLE_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
   "PENDING_APPROVAL",
   "APPROVED",
   "SCHEDULED",
@@ -196,7 +196,7 @@ const REVISABLE_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
  * is its direct task's: the task-status checks cover it, and a take its resolved task left behind
  * never blocks the shot.
  */
-function lineageInFlight(tx: Prisma.TransactionClient, rootId: string): Promise<number> {
+export function lineageInFlight(tx: Prisma.TransactionClient, rootId: string): Promise<number> {
   return tx.asset.count({
     where: {
       AND: [

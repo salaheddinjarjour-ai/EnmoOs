@@ -180,4 +180,18 @@ describe("previewVisual", () => {
     });
     expect(previewVisual([failed])).toEqual({ mode: "none" });
   });
+
+  it("shows a clip with no poster (a video brought in from Design), never as a still", () => {
+    const clip = take({
+      kind: "VIDEO",
+      url: "https://files.enmo.test/clients/cl1/assets/a1.mp4",
+      mimeType: "video/mp4",
+      width: 1080,
+      height: 1920,
+      durationSec: 4,
+    });
+    expect(stillUrlOf(clip)).toBeNull();
+    expect(previewVisual([clip])).toMatchObject({ mode: "image", index: 0, take: { id: "a1" } });
+    expect(takeMark(clip, false)).toBe("video");
+  });
 });

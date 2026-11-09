@@ -86,6 +86,29 @@ beforeAll(async () => {
         files.set(`${decodeURIComponent(write[1]!)}/${name}`, content);
         return json(200, { file: { name, path: name, size: content.length } });
       }
+      // Express matches a trailing slash too, as the daemon does.
+      if (request.method === "GET" && /^\/api\/projects\/[^/]+\/files\/?$/.test(url)) {
+        return json(200, {
+          files: [
+            {
+              name: "promo.png",
+              path: "promo.png",
+              localPath: "/home/od/data/projects/x/promo.png",
+              type: "file",
+              size: 10,
+              artifactManifest: { localPath: "/home/od/data/projects/x/promo.png" },
+            },
+          ],
+        });
+      }
+      if (request.method === "PUT" && url.includes("/conversations/")) {
+        return json(200, {
+          message: {
+            id: "m1",
+            producedFiles: [{ path: "a.png", localPath: "/home/od/data/a.png" }],
+          },
+        });
+      }
       if (url.endsWith("/files/broken.png")) {
         return json(500, {
           error: { code: "FILE_READ_FAILED", message: "Error: ENOENT /home/od/data/x/broken.png" },
@@ -380,6 +403,30 @@ describe("the hand-over at the gateway", () => {
     const cookie = await cookieFrom(await opened());
     const project = await viaGateway(`/api/projects/${odProjectIdFor(client.id)}`, cookie);
     expect(project.status).toBe(200);
+    const listed = await viaGateway(filesOf(client.id), cookie);
+    expect(listed.status).toBe(200);
+    const listing = await listed.text();
+    expect(listing).toContain("promo.png");
+    expect(listing).not.toContain("/home/od");
+    // However the list is spelled, and whatever the method of a JSON answer.
+    const slashed = await viaGateway(`${filesOf(client.id)}/`, cookie);
+    expect(slashed.status).toBe(200);
+    const slashedText = await slashed.text();
+    expect(slashedText).toContain("promo.png");
+    expect(slashedText).not.toContain("/home/od");
+    const edited = await viaGateway(
+      `/api/projects/${odProjectIdFor(client.id)}/conversations/c1/messages/m1`,
+      cookie,
+      {
+        method: "PUT",
+        headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+        body: JSON.stringify({ content: "hi" }),
+      },
+    );
+    expect(edited.status).toBe(200);
+    const editedText = await edited.text();
+    expect(editedText).toContain("a.png");
+    expect(editedText).not.toContain("/home/od");
     const body = (await project.json()) as { project: { id: string }; resolvedDir: unknown };
     expect(body.project.id).toBe(odProjectIdFor(client.id));
     expect(body.resolvedDir).toBeNull();

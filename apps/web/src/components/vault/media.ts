@@ -111,7 +111,10 @@ export function previewVisual(takes: readonly AssetThumbDto[]): PreviewVisual {
   const [lead] = takes;
   if (!lead) return { mode: "none" };
   if (isRendering(lead.status)) return { mode: "rendering", lead, count };
-  const index = takes.findIndex((take) => stillUrlOf(take) !== null);
+  // A clip with no still (a video brought in from Design has no poster) shows its own first frame.
+  const index = takes.findIndex(
+    (take) => stillUrlOf(take) !== null || playableVideoUrl(take) !== null,
+  );
   if (index >= 0) return { mode: "image", take: takes[index]!, index, count };
   const rendering = takes.find((take) => isRendering(take.status));
   if (rendering) return { mode: "rendering", lead: rendering, count };

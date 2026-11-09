@@ -9,6 +9,8 @@ import {
   INTENT_QUESTION,
   LOGO_REQUEST,
   QUICK_IMAGE_LIMITS,
+  DESIGN_ASSET_PROVIDER,
+  QUICK_IMAGE_DESIGN_NOTE,
   QUICK_IMAGE_LOGO_NOTE,
   QUICK_IMAGE_NOT_MODEST_NOTE,
   quickImageNegativePrompt,
@@ -157,9 +159,13 @@ interface Choice {
 /** The picture a change applies to. */
 interface ParentPicture {
   assetId: string;
+  /** Its lineage's v1, locked while a change to it is written. */
+  rootId: string;
   version: number;
   subject: string;
   aspectRatio: AspectRatio;
+  /** Brought in from Design: the image model can't change it, only redraw it from words. */
+  fromDesign: boolean;
 }
 
 type Route =
@@ -173,6 +179,8 @@ type Route =
 
 const PICTURE_SELECT = {
   id: true,
+  rootAssetId: true,
+  provider: true,
   version: true,
   isCurrent: true,
   prompt: true,
@@ -184,6 +192,8 @@ type PictureRow = Prisma.AssetGetPayload<{ select: typeof PICTURE_SELECT }>;
 function toParent(row: PictureRow): ParentPicture {
   return {
     assetId: row.id,
+    rootId: row.rootAssetId ?? row.id,
+    fromDesign: row.provider === DESIGN_ASSET_PROVIDER,
     version: row.version,
     subject: row.imageRequest?.subject ?? row.prompt,
     aspectRatio: AspectRatio.catch("1:1").parse(row.imageRequest?.aspectRatio),
@@ -229,7 +239,9 @@ async function routeOf(
 ): Promise<Route> {
   if (choice.assetId && threadId) {
     if (breaksModesty(content)) return { kind: "note", content: QUICK_IMAGE_NOT_MODEST_NOTE };
-    return { kind: "image", parent: await namedPicture(db, threadId, choice.assetId) };
+    const named = await namedPicture(db, threadId, choice.assetId);
+    if (named.fromDesign) return { kind: "note", content: QUICK_IMAGE_DESIGN_NOTE };
+    return { kind: "image", parent: named };
   }
   if (!choice.intent && LOGO_REQUEST.test(content)) {
     return { kind: "note", content: QUICK_IMAGE_LOGO_NOTE };
@@ -242,6 +254,7 @@ async function routeOf(
   if (intent !== "image") return { kind: intent };
   if (breaksModesty(content)) return { kind: "note", content: QUICK_IMAGE_NOT_MODEST_NOTE };
   const change = !choice.intent && latest !== null && !asksForNewImage(content);
+  if (change && latest.fromDesign) return { kind: "note", content: QUICK_IMAGE_DESIGN_NOTE };
   return { kind: "image", parent: change ? latest : null };
 }
 
@@ -289,6 +302,18 @@ async function requestImage(
       "RATE_LIMITED",
       `You've asked for ${QUICK_IMAGE_LIMITS.perPersonHourly} pictures this hour. Please try again in a while.`,
     );
+  }
+  if (parent) {
+    // A design applied to this picture locks its v1 too (services/design-artifacts.ts): whichever
+    // writes second sees the other's version, so a change never forks the picture.
+    await tx.$queryRaw`SELECT "id" FROM "Asset" WHERE "id" = ${parent.rootId} FOR UPDATE`;
+    const still = await tx.asset.findUnique({
+      where: { id: parent.assetId },
+      select: { isCurrent: true },
+    });
+    if (!still?.isCurrent) {
+      throw conflict("That picture has a newer version. Ask for the change on the newest one.");
+    }
   }
   const version = parent ? parent.version + 1 : 1;
   if (version > QUICK_IMAGE_LIMITS.versionsMax) {

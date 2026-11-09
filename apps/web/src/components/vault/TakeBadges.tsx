@@ -109,13 +109,18 @@ export function VersionBadge({ version, ...mark }: MarkProps & { version: number
 
 /**
  * Which renderer made the take: the provider's name ("Higgsfield", "Mock", "Sharp"), with the full
- * label ("higgsfield · higgsfield-ai/soul/v2/standard") on hover. It never runs past its card.
+ * label ("higgsfield · higgsfield-ai/soul/v2/standard") on hover. A version from Design was made
+ * by a person in OpenDesign, not rendered: its hover says so. It never runs past its card.
  */
 export function ProviderChip({ label, ...mark }: MarkProps & { label: string }) {
   const provider = label.split("·")[0]!.trim();
   return (
     <span
-      title={`Made by ${label}`}
+      title={
+        provider === "OpenDesign"
+          ? "Made by a person in OpenDesign and brought into EnmoLab"
+          : `Made by ${label}`
+      }
       className={markClass(mark, "max-w-full truncate border-line text-steel")}
     >
       {provider.charAt(0).toUpperCase() + provider.slice(1)}

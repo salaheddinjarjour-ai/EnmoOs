@@ -388,3 +388,104 @@ Not done or not verified:
 - A revoked or demoted session keeps working for up to 15 seconds (the cache), streams included.
 - Nothing made in the workspace comes back into EnmoLab yet: that is milestone 6.
 - At phone width the workspace shows one pane at a time; it works, but it is not built for phones.
+
+## Milestone 6: designs back into EnmoLab
+
+Status: **done, committed locally; nothing pushed.**
+
+Acceptance criteria, written on 2026-11-09 before building:
+
+1. The Design view lists the client's OpenDesign files, read by the API from the daemon. The brand
+   file, hidden files and the daemon's folder paths never appear.
+2. Bringing a file in copies its exact bytes into ENMO's private storage as a draft, with its
+   fingerprint (sha256), its path in OpenDesign, its size and the time OpenDesign last changed it.
+   Pictures (PNG, JPEG, WebP) and videos (MP4, MOV) are checked by their content, not their name;
+   anything else stays a Design file that can only be downloaded. Pictures and files up to 25 MB,
+   videos up to 100 MB.
+3. A draft has a private preview and download, for signed-in members only: no public address, never
+   cached, never run as a page.
+4. A picture or video draft can be used as a new picture or video for the client, or as the next
+   version of a post's shot or of a conversation picture. Refused, with the reason: the version it
+   would replace is no longer the current one; the post is published or otherwise frozen; an agent
+   is working on the post or a task waits on a person; the kinds differ (picture for video); a
+   shot's aspect ratio differs.
+5. Using a draft makes exactly one new current version, and the old version stays in the history.
+   Using it twice, or two people at once, makes one version.
+6. A post changed this way goes back to approval. Outside a plan its round opens again, or waits
+   for its platform frames to be cut again; in a plan the Adapter cuts the frames again and QA opens
+   the next round. Scheduled publishing is called off. OpenDesign's own file history never counts
+   as an ENMO approval.
+7. A version made in Design says so wherever versions are shown, with who brought it in. Asking
+   for a change still goes to the Visual Director (a fresh take of the shot), or back to Design.
+8. An import that stops halfway is marked failed by the sweeper within 10 minutes and its partial
+   file removed. Discarding a draft removes its file; a used draft's private copy is removed once
+   the asset holds the bytes.
+9. Everyone with `design.use` may list, bring in, preview, discard and use a draft as a new
+   picture. Replacing a post's shot also needs `assets.regenerate`, like Regenerate.
+
+What works:
+
+- **Bring into EnmoLab**, a panel beside the Design workspace (a full-screen sheet on a phone),
+  lists the client's OpenDesign files as the daemon reports them. ENMO's brand file, OpenDesign's
+  hidden history and folders are left out, and the daemon's disk paths are removed from every
+  project answer the gateway passes on, not only the file list.
+- **Bringing a file in** copies its exact bytes into private storage as a draft: its sha256, size,
+  path and the time OpenDesign last changed it. Pictures must decode completely as PNG, JPEG or WebP
+  (moving, sideways-by-flag and cut-off pictures are refused with a reason); videos must be a
+  complete MP4 or MOV with a picture track, at most 15 minutes. Anything else is a Design file that
+  can only be downloaded, fetched by OpenDesign's exact-bytes route. Bringing in the same unchanged
+  file twice gives back the unused draft; a file that changed size while it was copied is refused.
+- **A draft** opens privately (signed-in members only, never cached, never run as a page) with its
+  facts, and can be used as a new picture or video of the client, or as the next version of a
+  post's shot or a conversation picture. The picker offers only versions that are still current, of
+  the same kind, and of the shot's shape; a post that can't change any more is shown but blocked
+  with the reason. Anything else the server refuses is shown in its own words.
+- **Using a draft** makes exactly one new current version (one transaction under the post's locks;
+  the draft can be used once, by one person). The old version stays in the history. The post goes
+  back to approval: in a plan the Adapter cuts its platform versions again and QA opens the next
+  round; outside a plan its round opens again on the new version, or waits for the frames to be cut
+  again. A scheduled publish is called off. The browser test checks that the old round is cancelled
+  and the open round is on the new version, and that the approval preview shows the new picture.
+- **Everywhere a version is shown**, a Design version says "Brought in from Design" with the path,
+  fingerprint and who brought it in; it is never called a render, and the Visual Director doesn't
+  review it. Asking for a change of it in a conversation answers with a note to change it in Design.
+- **The sweeper** marks an import that stopped halfway as failed within 10 minutes and removes its
+  partial file; a slow import that finishes afterwards leaves nothing behind.
+
+Database: `0020_design_artifacts` adds `DesignArtifact` and two enums. Nothing existing changes.
+Rollback is in the migration's header.
+
+Evidence (2026-11-09, this machine):
+
+- Format, lint and typecheck pass. Unit tests: shared 600, agents 350, providers 344 (7 skipped),
+  db 52, API 842, web 912.
+- API integration suite: 1,681 passed; 2 failed on timing under load
+  (`phase2.faults` "one post's escalated draft…", `phase6.week-over-week` "learns from week 1…")
+  and both pass when run alone. `design-artifacts.test.ts` (28 tests) and `design.test.ts` pass on
+  the final code.
+- Browser tests: the whole suite, 76 passed and 5 skipped (the screenshot runs), 8.2 minutes. `phase13.design-sync.spec.ts` has 6 tests of the whole flow against the
+  real API and a fake daemon.
+- Against the **real** pinned daemon (a throwaway project, deleted afterwards): files in folders
+  download byte-exact through both of its file routes; the picture and video checks pass on its
+  bytes; a missing file gives 404 and the size cap 413.
+- Two independent reviews (API, then web) found 6 and 9 things; all are fixed and tested. The
+  serious ones: the same bytes could never be used twice; the disk-path strip missed one route and
+  every method but GET; a slow import could leave an orphan file; the picker offered shots the
+  server would refuse.
+- Looked at: desktop and phone screenshots of every state (`artifacts/full-experience-2026-11-05/m6-design-sync/`).
+
+Not done or not verified:
+
+- **No OpenDesign agent runtime is configured**, so nothing can be made in the workspace yet; files
+  have to be uploaded or made by hand there.
+- A video brought in from Design gets no poster frame; the Lab and the approval preview show its
+  first frame in a silent player instead.
+- Used versions live in public storage like every other asset; protected delivery is an owner
+  decision.
+- Changing a post's shot in a plan starts the Adapter and QA again: real agent spend in production.
+- Bringing in is done in the request: a 100 MB video holds it for several seconds.
+- Not checked in a browser: the "no longer available" state, a blocked post, the scheduled and
+  "isn't in approval" sentences, a Design video in the approval preview (Playwright's Chromium
+  can't play H.264). Unit tests cover them.
+- A path in OpenDesign ending in `/versions` or `<folder>/preview` clashes with the daemon's own
+  routes and can't be brought in.

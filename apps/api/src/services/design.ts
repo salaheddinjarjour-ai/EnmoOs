@@ -59,7 +59,7 @@ function toDto(row: DesignWorkspace): DesignWorkspaceDto {
   };
 }
 
-function odClientOf(deps: Deps): OdClient {
+export function odClientOf(deps: Deps): OdClient {
   if (!deps.config.OPEN_DESIGN_URL)
     throw conflict("The design workspace is not set up on this server");
   return createOdClient(new URL(deps.config.OPEN_DESIGN_URL), deps.fetch);

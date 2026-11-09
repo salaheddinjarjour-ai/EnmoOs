@@ -28,6 +28,13 @@ export const QUICK_IMAGE_LIMITS = {
 export const QUICK_IMAGE_NOT_MODEST_NOTE =
   "I won't make that one. Pictures here keep people modestly dressed, so describe it another way and I'll make it.";
 
+/**
+ * Said in place of a change when the picture's newest version was brought in from Design: the
+ * image model would only redraw it from words, not change what was designed.
+ */
+export const QUICK_IMAGE_DESIGN_NOTE =
+  "The newest version of this picture was made in Design. Change it there and bring it in again, or ask me for a new picture.";
+
 /** Said in place of a picture when the request is for a logo. */
 export const QUICK_IMAGE_LOGO_NOTE =
   "A logo has its own place. Open Logo ideas in the menu and I'll draw three concepts there.";

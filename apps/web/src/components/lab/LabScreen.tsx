@@ -38,6 +38,7 @@ import { clientIdFromParams, withClient as briefFor } from "@/lib/client-param";
 import { usePageTools } from "@/lib/page-tools";
 import { ConversationPictures } from "./ConversationPictures";
 import { LAB_VIEW_PARAM, labViewOf, withLabView } from "./design-model";
+import { DesignShelf } from "./DesignShelf";
 import { DesignView } from "./DesignView";
 import { downloadClientZip, type ZipProgress } from "./download";
 import { DeliverablesPanel } from "./DeliverablesPanel";
@@ -71,6 +72,7 @@ import { RenderingNow } from "./RenderingNow";
  * The Design view (`?view=design`, DesignView) shows the client's own OpenDesign project in place
  * of all that: the right rail's Design tool and the header's "Design workspace" open it, Close
  * leaves it. The client is the one in the client bar, which the Lab follows while it stays open.
+ * What was brought back from it sits under the deliverables, in "From Design" (DesignShelf).
  */
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -329,13 +331,19 @@ export function LabScreen() {
     deliverables: {
       count: deliverables.data ? String(deliverables.data.length) : undefined,
       node: (
-        <DeliverablesPanel
-          posts={deliverables}
-          client={client ? { id: client.id, name: client.name } : null}
-          briefHref={briefFor("/brief", client?.id)}
-          canBrief={canBrief}
-          designHref={client && designReady ? designLink : null}
-        />
+        <>
+          <DeliverablesPanel
+            posts={deliverables}
+            client={client ? { id: client.id, name: client.name } : null}
+            briefHref={briefFor("/brief", client?.id)}
+            canBrief={canBrief}
+            designHref={client && designReady ? designLink : null}
+          />
+          <DesignShelf
+            client={client ? { id: client.id, name: client.name } : null}
+            onOpenAsset={openTake}
+          />
+        </>
       ),
     },
     assets: {

@@ -126,11 +126,13 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
-      // items show the post's first current take. A campaign's record lists each render.
+      // items show the post's first current take. A campaign's record lists each render. What was
+      // brought in from Design says which version it became and whether that is still current.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.assets.all),
         invalidate(queryKeys.calendar.all),
+        invalidate(queryKeys.design.all),
         ...(event.payload.campaignId
           ? [invalidate(queryKeys.campaigns.record(event.payload.campaignId))]
           : []),

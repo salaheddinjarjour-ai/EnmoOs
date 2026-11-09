@@ -275,6 +275,7 @@ describe("effectsOf", () => {
       queryKeyId(queryKeys.posts.all),
       queryKeyId(queryKeys.assets.all),
       queryKeyId(queryKeys.calendar.all),
+      queryKeyId(queryKeys.design.all),
       queryKeyId(queryKeys.campaigns.record("c1")),
     ]);
   });
@@ -408,6 +409,7 @@ describe("a campaign's record (agent results and activity)", () => {
       { kind: "invalidate", queryKey: queryKeys.posts.all },
       { kind: "invalidate", queryKey: queryKeys.assets.all },
       { kind: "invalidate", queryKey: queryKeys.calendar.all },
+      { kind: "invalidate", queryKey: queryKeys.design.all },
     ]);
     const progress: ChatMessageDto = {
       ...text("m2"),
