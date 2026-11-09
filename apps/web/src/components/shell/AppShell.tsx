@@ -1,11 +1,15 @@
 "use client";
 
+import { TEAM_TASK_DONE_DAYS_DEFAULT } from "@enmo/shared";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { HiggsfieldTour } from "@/components/onboarding/HiggsfieldTour";
+import { AssignmentNotice } from "@/components/tasks/AssignmentNotice";
+import { openTasksFor } from "@/components/tasks/tasks-model";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Topbar } from "@/components/ui/Topbar";
 import { useApprovals } from "@/hooks/useApprovals";
+import { useTeamTasks } from "@/hooks/useTeamTasks";
 import { AuthGate, useSession } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
 import { welcomeRedirect } from "@/lib/welcome";
@@ -17,7 +21,7 @@ import { ProjectBar } from "./ProjectBar";
 import { SessionLoading, SessionUnavailable } from "./SessionScreens";
 
 /**
- * The authenticated shell: session gate, one top bar (the mark, the seven main destinations, the
+ * The authenticated shell: session gate, one top bar (the mark, the eight main destinations, the
  * appearance switch, the jump-to search, the bell, the account menu), the client bar, the screen,
  * the right tools rail and toasts. The one realtime stream lives here, so it opens with the
  * session and survives navigation between screens.
@@ -38,7 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function SignedInLayout({ children }: { children: ReactNode }) {
-  const { capabilities, welcome } = useSession();
+  const { capabilities, welcome, user } = useSession();
   const pathname = usePathname();
   const router = useRouter();
   // The first sign-in prompt (lib/welcome): owed once, from wherever the person landed. The page
@@ -55,9 +59,12 @@ function SignedInLayout({ children }: { children: ReactNode }) {
   // The same query as the Approvals queue, so realtime approval events keep the count current.
   const approvals = useApprovals();
   const waitingOnViewer = (approvals.data ?? []).filter((request) => request.canDecide);
+  // The same query as the Tasks board, so a task given to the viewer shows on the tab at once.
+  const teamTasks = useTeamTasks(TEAM_TASK_DONE_DAYS_DEFAULT);
+  const myOpenTasks = teamTasks.data ? openTasksFor(teamTasks.data.items, user.id) : 0;
   const counts = useMemo(
-    () => ({ "/approvals": waitingOnViewer.length }),
-    [waitingOnViewer.length],
+    () => ({ "/approvals": waitingOnViewer.length, "/tasks": myOpenTasks }),
+    [waitingOnViewer.length, myOpenTasks],
   );
 
   return (
@@ -66,6 +73,7 @@ function SignedInLayout({ children }: { children: ReactNode }) {
         <CommandPalette />
         <NotificationBell approvals={waitingOnViewer} />
       </Topbar>
+      <AssignmentNotice tasks={teamTasks.data?.items} meId={user.id} />
       <div className="flex min-w-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Inside the work column, so the rail beside it starts right under the top bar. */}

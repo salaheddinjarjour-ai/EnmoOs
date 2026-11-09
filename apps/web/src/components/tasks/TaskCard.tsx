@@ -1,0 +1,156 @@
+"use client";
+
+import {
+  TEAM_TASK_PRIORITY_LABEL,
+  type TeamTaskCardDto,
+  type TeamTaskPriority,
+} from "@enmo/shared";
+import { initials } from "@/components/shell/UserMenu";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { cx } from "@/components/ui/cx";
+import { dueInfo, type DueTone } from "./tasks-model";
+
+/*
+ * One card on the board: its number, title, and the few things that decide what to do next
+ * (priority, due date, client, who has it). The whole card opens the task; the round button
+ * finishes it (or reopens it) in one click, without opening anything.
+ */
+
+const PRIORITY_TONE: Readonly<Record<TeamTaskPriority, BadgeTone>> = {
+  URGENT: "negative",
+  HIGH: "warning",
+  MEDIUM: "neutral",
+  LOW: "muted",
+};
+
+const DUE_TONE: Readonly<Record<DueTone, BadgeTone>> = {
+  overdue: "negative",
+  today: "warning",
+  soon: "neutral",
+  later: "muted",
+  done: "muted",
+};
+
+export function Avatar({ name, className }: { name: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-enmo-soft text-[10px] font-semibold text-enmo",
+        className,
+      )}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+export interface TaskCardProps {
+  task: TeamTaskCardDto;
+  today: string;
+  onOpen: () => void;
+  onToggleDone: () => void;
+  /** While it is being dragged: the card left in place fades. */
+  dragging?: boolean;
+  /** The copy that follows the pointer. */
+  overlay?: boolean;
+}
+
+export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay }: TaskCardProps) {
+  const done = task.status === "DONE";
+  const due = task.dueDate ? dueInfo(task.dueDate, task.status, today) : null;
+  return (
+    <div
+      className={cx(
+        "group/card relative flex flex-col gap-2.5 rounded-xl border border-line bg-panel p-3.5 text-left transition-[border-color,box-shadow,opacity] duration-200 hover:border-line-strong",
+        dragging && "opacity-40",
+        overlay && "rotate-1 border-line-strong shadow-xl",
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        <button
+          type="button"
+          onClick={onToggleDone}
+          aria-label={done ? `Reopen #${task.number}` : `Mark #${task.number} done`}
+          title={done ? "Reopen" : "Mark done"}
+          className={cx(
+            "relative z-10 mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-200",
+            done
+              ? "border-enmo bg-enmo text-on-enmo"
+              : "border-line-strong text-transparent hover:border-enmo hover:text-enmo",
+          )}
+        >
+          <svg aria-hidden viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor">
+            <path d="M3.5 8.5 6.5 11.5 12.5 4.5" strokeWidth={2} strokeLinecap="round" />
+          </svg>
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-mono text-[11px] text-steel">#{task.number}</span>
+          {/* The title is the card's button: its stretched hit area covers the whole card. */}
+          <button
+            type="button"
+            onClick={onOpen}
+            className={cx(
+              "text-left text-sm leading-snug font-medium break-words text-paper after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-enmo",
+              done && "text-steel line-through decoration-steel/60",
+            )}
+          >
+            {task.title}
+          </button>
+        </div>
+      </div>
+
+      {task.priority || due || task.client ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {task.priority ? (
+            <Badge tone={PRIORITY_TONE[task.priority]}>
+              {TEAM_TASK_PRIORITY_LABEL[task.priority]}
+            </Badge>
+          ) : null}
+          {due ? (
+            <Badge tone={DUE_TONE[due.tone]} title={`Due ${task.dueDate}`}>
+              {due.label}
+            </Badge>
+          ) : null}
+          {task.client ? (
+            <span className="max-w-full truncate rounded-full border border-line px-2 py-0.5 text-[11px] text-steel">
+              {task.client.name}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex items-center justify-between gap-2 text-xs text-steel">
+        {task.assignee ? (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Avatar name={task.assignee.name} />
+            <span className="truncate text-paper/85">{task.assignee.name}</span>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-line-strong"
+            />
+            Unassigned
+          </span>
+        )}
+        {task.commentCount > 0 ? (
+          <span className="flex shrink-0 items-center gap-1" title="Comments">
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              className="size-3.5"
+              fill="none"
+              stroke="currentColor"
+            >
+              <path d="M3 4h10v7H7l-3 2.5V11H3z" strokeWidth={1.4} strokeLinejoin="round" />
+            </svg>
+            {task.commentCount}
+            <span className="sr-only">comments</span>
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}

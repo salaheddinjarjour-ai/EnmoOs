@@ -50,6 +50,9 @@ export const CAPABILITIES = [
   "mediaPlans.approve",
   "integrations.read",
   "design.manage",
+  // Team tasks: the team's own board.
+  "teamTasks.read",
+  "teamTasks.write",
 ] as const;
 
 export const Capability = z.enum(CAPABILITIES);
@@ -90,6 +93,9 @@ const EVERYONE = [
   "contracts.read",
   "mediaPlans.read",
   "mediaPlans.request",
+  // Everyone keeps the board: adds tasks, gives them to each other, moves and comments.
+  "teamTasks.read",
+  "teamTasks.write",
 ] as const satisfies readonly Capability[];
 
 const MANAGER_AND_UP = [

@@ -46,6 +46,7 @@ import { shareLinksRoutes } from "./share-links";
 import { usersRoutes } from "./users";
 import { logoRoutes } from "./logos";
 import { teamRoutes } from "./team";
+import { teamTaskRoutes } from "./team-tasks";
 
 /** Every /v1 module. Each gets its own encapsulated scope, so hooks never leak between them. */
 export const V1_ROUTES: readonly RouteModule[] = [
@@ -102,6 +103,7 @@ export const V1_ROUTES: readonly RouteModule[] = [
   teamRoutes,
   // Logo ideas: concept marks for a business, which may not be a client yet.
   logoRoutes,
+  teamTaskRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

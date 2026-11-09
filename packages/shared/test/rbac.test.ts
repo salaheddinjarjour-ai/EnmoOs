@@ -66,6 +66,8 @@ const EXPECTED: Record<Capability, Grant> = {
   "mediaPlans.request": ALL,
   "mediaPlans.approve": MANAGER_UP,
   "integrations.read": MANAGER_UP,
+  "teamTasks.read": ALL,
+  "teamTasks.write": ALL,
 };
 
 const ROLE_INDEX = { ADMIN: 0, MANAGER: 1, EDITOR: 2 } as const;

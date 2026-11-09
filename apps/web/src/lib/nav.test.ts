@@ -15,11 +15,12 @@ import {
 } from "./nav";
 
 describe("main tabs", () => {
-  it("are the seven destinations, in order", () => {
+  it("are the eight destinations, in order", () => {
     expect(MAIN_TABS.map((tab) => tab.label)).toEqual([
       "Home",
       "Brief",
       "EnmoLab",
+      "Tasks",
       "Calendar",
       "Results",
       "Clients",
@@ -32,6 +33,7 @@ describe("main tabs", () => {
       "/home",
       "/brief",
       "/lab",
+      "/tasks",
       "/calendar",
       "/results",
       "/clients",

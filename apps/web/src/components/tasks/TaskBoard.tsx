@@ -1,0 +1,346 @@
+"use client";
+
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type DragStartEvent,
+  type ScreenReaderInstructions,
+} from "@dnd-kit/core";
+import {
+  TEAM_TASK_STATUS_HINT,
+  TEAM_TASK_STATUS_LABEL,
+  type TeamTaskCardDto,
+  type TeamTaskStatus,
+} from "@enmo/shared";
+import { useState, type KeyboardEvent } from "react";
+import { cx } from "@/components/ui/cx";
+import { TaskCard } from "./TaskCard";
+import { columnsOf } from "./tasks-model";
+
+/*
+ * The board: four columns, left to right. A card drags (pointer only, after a few pixels so a
+ * click still opens it) into another column, or above another card to change the order; a line
+ * shows where it will land. By keyboard, a task moves through its Status in the task's window.
+ * Each column adds a task straight into itself: type a title and press Enter.
+ */
+
+const COLUMN_BAR: Readonly<Record<TeamTaskStatus, string>> = {
+  TODO: "bg-red-500",
+  IN_PROGRESS: "bg-amber-400",
+  WAITING: "bg-sky-500",
+  DONE: "bg-enmo",
+};
+
+const COLUMN_PREFIX = "column:";
+const CARD_PREFIX = "card:";
+
+/** Where a drop lands: a column (at its bottom) or above a card. */
+export function dropTargetOf(
+  overId: string,
+  tasks: readonly TeamTaskCardDto[],
+): { status: TeamTaskStatus; beforeId: string | null } | null {
+  if (overId.startsWith(COLUMN_PREFIX)) {
+    return { status: overId.slice(COLUMN_PREFIX.length) as TeamTaskStatus, beforeId: null };
+  }
+  if (overId.startsWith(CARD_PREFIX)) {
+    const target = tasks.find((task) => task.id === overId.slice(CARD_PREFIX.length));
+    return target ? { status: target.status, beforeId: target.id } : null;
+  }
+  return null;
+}
+
+const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
+  draggable:
+    "Drag with a pointer to move this task. With a keyboard, open the task and change its status.",
+};
+
+export interface TaskBoardProps {
+  tasks: readonly TeamTaskCardDto[];
+  today: string;
+  onOpen: (task: TeamTaskCardDto) => void;
+  onMove: (task: TeamTaskCardDto, status: TeamTaskStatus, beforeId: string | null) => void;
+  onQuickAdd: (status: TeamTaskStatus, title: string) => Promise<void>;
+  /** Shown under the Done column when older finished tasks were left out. */
+  doneFooter?: React.ReactNode;
+}
+
+export function TaskBoard({
+  tasks,
+  today,
+  onOpen,
+  onMove,
+  onQuickAdd,
+  doneFooter,
+}: TaskBoardProps) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const active = tasks.find((task) => task.id === activeId) ?? null;
+  const columns = columnsOf(tasks);
+
+  const titleOf = (id: string | number) =>
+    tasks.find((task) => task.id === String(id))?.title ?? "the task";
+  const placeOf = (overId: string | number | undefined) => {
+    const target = overId === undefined ? null : dropTargetOf(String(overId), tasks);
+    if (!target) return "outside the board";
+    const column = TEAM_TASK_STATUS_LABEL[target.status];
+    return target.beforeId ? `${column}, above “${titleOf(target.beforeId)}”` : column;
+  };
+  const announcements: Announcements = {
+    onDragStart: ({ active: item }) => `Picked up “${titleOf(item.id)}”.`,
+    onDragOver: ({ over }) => (over ? `Over ${placeOf(over.id)}.` : undefined),
+    onDragEnd: ({ active: item, over }) =>
+      over ? `Moved “${titleOf(item.id)}” to ${placeOf(over.id)}.` : "Not moved.",
+    onDragCancel: () => "Not moved.",
+  };
+
+  const start = ({ active: item }: DragStartEvent) => setActiveId(String(item.id));
+  const end = ({ active: item, over }: DragEndEvent) => {
+    setActiveId(null);
+    const task = tasks.find((candidate) => candidate.id === String(item.id));
+    const target = over ? dropTargetOf(String(over.id), tasks) : null;
+    if (!task || !target || target.beforeId === task.id) return;
+    onMove(task, target.status, target.beforeId);
+  };
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={pointerWithin}
+      onDragStart={start}
+      onDragEnd={end}
+      onDragCancel={() => setActiveId(null)}
+      accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
+    >
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {columns.map((column) => (
+          <Column
+            key={column.status}
+            status={column.status}
+            tasks={column.tasks}
+            today={today}
+            activeId={activeId}
+            onOpen={onOpen}
+            onToggleDone={(task) => onMove(task, task.status === "DONE" ? "TODO" : "DONE", null)}
+            onQuickAdd={(title) => onQuickAdd(column.status, title)}
+            footer={column.status === "DONE" ? doneFooter : null}
+          />
+        ))}
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {active ? (
+          <TaskCard task={active} today={today} onOpen={() => {}} onToggleDone={() => {}} overlay />
+        ) : null}
+      </DragOverlay>
+    </DndContext>
+  );
+}
+
+function Column({
+  status,
+  tasks,
+  today,
+  activeId,
+  onOpen,
+  onToggleDone,
+  onQuickAdd,
+  footer,
+}: {
+  status: TeamTaskStatus;
+  tasks: readonly TeamTaskCardDto[];
+  today: string;
+  activeId: string | null;
+  onOpen: (task: TeamTaskCardDto) => void;
+  onToggleDone: (task: TeamTaskCardDto) => void;
+  onQuickAdd: (title: string) => Promise<void>;
+  footer: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `${COLUMN_PREFIX}${status}` });
+  const [adding, setAdding] = useState(false);
+  const label = TEAM_TASK_STATUS_LABEL[status];
+
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={`${label}, ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
+      className={cx(
+        "flex min-h-40 flex-col gap-3 rounded-2xl border p-3 transition-colors duration-200",
+        isOver ? "border-enmo/50 bg-enmo-soft/40" : "border-transparent bg-raised/40",
+      )}
+    >
+      <header className="flex flex-col gap-2 px-1 pt-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-paper">
+            {label}
+            <span className="ml-2 font-mono text-xs font-normal text-steel">{tasks.length}</span>
+          </h2>
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            aria-label={`Add a task to ${label}`}
+            title={`Add a task to ${label}`}
+            className="inline-flex size-7 items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:bg-raised hover:text-paper"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+            >
+              <path d="M8 3v10M3 8h10" strokeWidth={1.6} strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        <span aria-hidden className={cx("h-1 rounded-full", COLUMN_BAR[status])} />
+        <p className="text-xs text-steel">{TEAM_TASK_STATUS_HINT[status]}</p>
+      </header>
+
+      {adding ? (
+        <QuickAdd label={label} onAdd={onQuickAdd} onClose={() => setAdding(false)} />
+      ) : null}
+
+      <ol className="flex flex-col gap-2.5">
+        {tasks.map((task) => (
+          <DraggableCard
+            key={task.id}
+            task={task}
+            today={today}
+            dragging={task.id === activeId}
+            dropAllowed={activeId !== null && activeId !== task.id}
+            onOpen={() => onOpen(task)}
+            onToggleDone={() => onToggleDone(task)}
+          />
+        ))}
+      </ol>
+
+      {tasks.length === 0 && !adding ? (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="rounded-xl border border-dashed border-line-strong px-3 py-6 text-center text-xs text-steel transition-colors duration-200 hover:border-enmo/60 hover:text-paper"
+        >
+          {activeId ? "Drop here" : `No tasks. Add one`}
+        </button>
+      ) : null}
+
+      {footer}
+    </section>
+  );
+}
+
+function DraggableCard({
+  task,
+  today,
+  dragging,
+  dropAllowed,
+  onOpen,
+  onToggleDone,
+}: {
+  task: TeamTaskCardDto;
+  today: string;
+  dragging: boolean;
+  dropAllowed: boolean;
+  onOpen: () => void;
+  onToggleDone: () => void;
+}) {
+  const drag = useDraggable({ id: task.id });
+  const drop = useDroppable({ id: `${CARD_PREFIX}${task.id}`, disabled: !dropAllowed });
+  return (
+    <li
+      ref={(node) => {
+        drag.setNodeRef(node);
+        drop.setNodeRef(node);
+      }}
+      // Pointer only: the card's own buttons stay the keyboard's way in.
+      {...drag.listeners}
+      className="relative cursor-grab touch-manipulation active:cursor-grabbing"
+    >
+      {drop.isOver ? (
+        <span aria-hidden className="absolute inset-x-1 -top-1.5 h-0.5 rounded-full bg-enmo" />
+      ) : null}
+      <TaskCard
+        task={task}
+        today={today}
+        dragging={dragging}
+        onOpen={onOpen}
+        onToggleDone={onToggleDone}
+      />
+    </li>
+  );
+}
+
+function QuickAdd({
+  label,
+  onAdd,
+  onClose,
+}: {
+  label: string;
+  onAdd: (title: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    const trimmed = title.trim();
+    if (!trimmed) return onClose();
+    setSaving(true);
+    try {
+      await onAdd(trimmed);
+      setTitle("");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void submit();
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+    }
+  };
+  return (
+    <div className="rounded-xl border border-enmo/40 bg-panel p-2.5">
+      <label className="sr-only" htmlFor={`quick-add-${label}`}>
+        New task in {label}
+      </label>
+      <textarea
+        id={`quick-add-${label}`}
+        // A new task's title is the one thing it needs, so the field takes the focus.
+        autoFocus
+        rows={2}
+        value={title}
+        disabled={saving}
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={onKeyDown}
+        onBlur={() => {
+          if (!title.trim()) onClose();
+        }}
+        placeholder="What needs doing?"
+        className="w-full resize-none bg-transparent text-sm text-paper placeholder:text-steel focus:outline-none"
+      />
+      <div className="flex items-center justify-between gap-2 text-[11px] text-steel">
+        <span>Enter to add · Esc to close</span>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void submit()}
+          disabled={saving || !title.trim()}
+          className="rounded-lg bg-enmo px-2.5 py-1 font-medium text-on-enmo disabled:opacity-50"
+        >
+          Add
+        </button>
+      </div>
+    </div>
+  );
+}

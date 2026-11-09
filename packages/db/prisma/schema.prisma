@@ -244,6 +244,11 @@ model User {
   teamUploads TeamUpload[] @relation("TeamUploadCreator")
   logoSets    LogoSet[]
   teamSkills  TeamSkill[]  @relation("TeamSkillAuthor")
+
+  // Team tasks
+  teamTasksAssigned TeamTask[]         @relation("TeamTaskAssignee")
+  teamTasksCreated  TeamTask[]         @relation("TeamTaskCreator")
+  teamTaskEvents    TeamTaskActivity[] @relation("TeamTaskActor")
 }
 
 model Session {
@@ -344,6 +349,9 @@ model Client {
 
   // Roadmap item 6: uploads in the Team tab that were about this client.
   teamUploads TeamUpload[] @relation("TeamUploadClient")
+
+  // Team tasks that are about this client.
+  teamTasks TeamTask[]
 
   @@index([archivedAt])
 }
@@ -1694,4 +1702,69 @@ model DesignArtifact {
   @@index([clientId, createdAt])
   @@index([workspaceId, odPath])
   @@index([status, updatedAt])
+}
+
+// ── Team tasks: the team's own to-do board (who does what, by when) ──
+
+enum TeamTaskStatus {
+  TODO
+  IN_PROGRESS
+  WAITING
+  DONE
+}
+
+enum TeamTaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model TeamTask {
+  id          String            @id @default(cuid())
+  /// The short number the team says out loud ("#12"); never reused.
+  number      Int               @unique @default(autoincrement())
+  title       String
+  description String            @default("")
+  status      TeamTaskStatus    @default(TODO)
+  /// Where the card sits in its column, smallest first. A move takes a value between its new
+  /// neighbours, so no other card is rewritten.
+  position    Float
+  priority    TeamTaskPriority?
+  /// A calendar day, with no time or zone: "due Thursday" means Thursday wherever the team is.
+  dueDate     DateTime?         @db.Date
+  assigneeId  String?
+  assignee    User?             @relation("TeamTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  clientId    String?
+  client      Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?             @relation("TeamTaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  completedAt DateTime?
+  /// Deleted from the board; kept so a deletion can be undone.
+  archivedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  activity TeamTaskActivity[]
+
+  @@index([archivedAt, status, position])
+  @@index([assigneeId, status])
+}
+
+/// A task's history: comments, and what changed (created, moved, assigned, due date, priority).
+model TeamTaskActivity {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      TeamTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation("TeamTaskActor", fields: [actorId], references: [id], onDelete: SetNull)
+  /// comment | created | status | assignee | due | priority | title (TeamTaskActivityKind)
+  kind      String
+  /// A comment's words; "" for a change.
+  text      String   @default("")
+  /// A change's before and after (TeamTaskChange in @enmo/shared).
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
 }

@@ -14,10 +14,12 @@ export type NavIconName =
   | "logo"
   | "results"
   | "team"
-  | "developer";
+  | "developer"
+  | "tasks";
 
 /** The main destinations of the top bar, in order. Every screen belongs to one of them. */
-export type MainTabId = "home" | "brief" | "lab" | "calendar" | "results" | "clients" | "more";
+export type MainTabId =
+  "home" | "brief" | "lab" | "tasks" | "calendar" | "results" | "clients" | "more";
 
 export interface MainTab {
   id: MainTabId;
@@ -28,6 +30,7 @@ export const MAIN_TABS: readonly MainTab[] = [
   { id: "home", label: "Home" },
   { id: "brief", label: "Brief" },
   { id: "lab", label: "EnmoLab" },
+  { id: "tasks", label: "Tasks" },
   { id: "calendar", label: "Calendar" },
   { id: "results", label: "Results" },
   { id: "clients", label: "Clients" },
@@ -62,8 +65,8 @@ export interface NavItem {
 }
 
 /**
- * Every screen, grouped under the seven main destinations: Home, Brief, EnmoLab, Calendar,
- * Results, Clients and More. A tab's first screen is the one it opens; the others are that tab's
+ * Every screen, grouped under the eight main destinations: Home, Brief, EnmoLab, Tasks,
+ * Calendar, Results, Clients and More. A tab's first screen is the one it opens; the others are that tab's
  * tools in the right rail (lib/context-tools). Order is the order of the tabs and of each rail.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -116,6 +119,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "a",
     takesClient: true,
     keeps: ["tab", "platform"],
+  },
+  // The team's own board (who does what, by when). Its client filter is its own.
+  {
+    href: "/tasks",
+    label: "Tasks",
+    icon: "tasks",
+    tab: "tasks",
+    primary: true,
+    shortcut: "k",
+    requires: "teamTasks.read",
   },
   {
     href: "/calendar",

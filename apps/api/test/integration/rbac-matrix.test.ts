@@ -866,6 +866,43 @@ const ROUTES: readonly RouteCase[] = [
     payload: () => ({ text: "Love this one" }),
   },
 
+  // ── Team tasks ──
+  { method: "GET", route: "/v1/team-tasks", access: "teamTasks.read" },
+  {
+    method: "POST",
+    route: "/v1/team-tasks",
+    access: "teamTasks.write",
+    // A missing teammate: refused before anything is created.
+    payload: () => ({ title: "Matrix task", assigneeId: MISSING }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/team-tasks/:id",
+    access: "teamTasks.write",
+    url: `/v1/team-tasks/${MISSING}`,
+    payload: () => ({ title: "Renamed" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/team-tasks/:id/move",
+    access: "teamTasks.write",
+    url: `/v1/team-tasks/${MISSING}/move`,
+    payload: () => ({ status: "DONE" }),
+  },
+  {
+    method: "GET",
+    route: "/v1/team-tasks/:id/activity",
+    access: "teamTasks.read",
+    url: `/v1/team-tasks/${MISSING}/activity`,
+  },
+  {
+    method: "POST",
+    route: "/v1/team-tasks/:id/comments",
+    access: "teamTasks.write",
+    url: `/v1/team-tasks/${MISSING}/comments`,
+    payload: () => ({ text: "On it" }),
+  },
+
   // ── Phase 2, unit F: contracts ──
   { method: "GET", route: "/v1/contracts", access: "contracts.read" },
   {

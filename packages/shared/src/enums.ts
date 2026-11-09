@@ -180,6 +180,12 @@ export type ClipStatus = z.infer<typeof ClipStatus>;
 export const BrainstormKind = z.enum(["LINK", "NOTE", "IMAGE", "VOICE"]);
 export type BrainstormKind = z.infer<typeof BrainstormKind>;
 
+export const TeamTaskStatus = z.enum(["TODO", "IN_PROGRESS", "WAITING", "DONE"]);
+export type TeamTaskStatus = z.infer<typeof TeamTaskStatus>;
+
+export const TeamTaskPriority = z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]);
+export type TeamTaskPriority = z.infer<typeof TeamTaskPriority>;
+
 export const SkillSource = z.enum(["ONBOARDING", "MANUAL", "ANALYST", "BRAND_KIT"]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
@@ -257,6 +263,8 @@ export const PRISMA_ENUMS = {
   ContractStatus,
   MediaPlanStatus,
   OnboardingStatus,
+  TeamTaskStatus,
+  TeamTaskPriority,
 } as const;
 
 /* App-level enums with no Prisma counterpart (stored as plain strings or only used in config). */

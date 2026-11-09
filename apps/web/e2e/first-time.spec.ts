@@ -5,12 +5,12 @@ import { primaryNav, signIn } from "./helpers";
 /*
  * The bar for this product: someone who has never seen it, 15 years old, gets something useful
  * without reading anything first. The first sign-in asks for a client project (and takes "not now"
- * for an answer); after that, signing in lands on Home; the seven main places are written out
+ * for an answer); after that, signing in lands on Home; the eight main places are written out
  * across the top at every width; the tools for the place they are in sit on the right; and Brief
  * starts the sentence for them.
  */
 
-const MAIN_TABS = ["Home", "Brief", "EnmoLab", "Calendar", "Results", "Clients"] as const;
+const MAIN_TABS = ["Home", "Brief", "EnmoLab", "Tasks", "Calendar", "Results", "Clients"] as const;
 
 async function expectMainTabs(page: Page): Promise<void> {
   const nav = primaryNav(page);
@@ -72,7 +72,7 @@ test("a first sign-in is asked for a client project once, then lands on Home wit
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByRole("heading", { name: "Your work, at a glance" })).toBeVisible();
 
-    // Seven places with their names written out; Home is the one that is lit.
+    // Eight places with their names written out; Home is the one that is lit.
     const nav = primaryNav(page);
     await expectMainTabs(page);
     for (const name of MAIN_TABS) {
