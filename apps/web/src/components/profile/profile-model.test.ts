@@ -35,6 +35,7 @@ function client(overrides: Partial<ClientDto> = {}): ClientDto {
     website: null,
     logoUrl: null,
     requireClientApproval: false,
+    scheduleApproval: true,
     createdById: null,
     inSetup: false,
     archivedAt: null,

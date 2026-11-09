@@ -43,6 +43,7 @@ import {
   type PayloadFrame,
   type PayloadTake,
 } from "./payload";
+import { createProposal, setAsideProposals } from "./proposals";
 import { addDays, candidates, slotIsFree, type CandidateRequest } from "./slot-optimizer";
 
 /*
@@ -52,7 +53,9 @@ import { addDays, candidates, slotIsFree, type CandidateRequest } from "./slot-o
  * one made here that publishes the post's takes. Then the optimizer's top candidates for each, the
  * Publisher's pick among them (its top candidate once the agent fails: slotSource "optimizer",
  * never an escalation), one SCHEDULED PublishJob per variant and the post SCHEDULED, announced in
- * the thread.
+ * the thread. For a client that approves each time (Client.scheduleApproval, milestone 7) the
+ * pick is a suggestion instead (publishing/proposals.ts): the post stays APPROVED and waits in
+ * the publishing plan, where approving the time makes the job.
  *
  * Two short transactions around the LLM call, each re-checking that the post is still APPROVED on
  * the round being scheduled (an edit racing it wins, and this becomes a no-op) and, for a client
@@ -75,6 +78,10 @@ export const NO_WINDOW_DAYS = 14;
 export const UNSCHEDULED_ATTENTION_PREFIXES = [
   "Not scheduled on ",
   "The Publisher couldn't schedule it: ",
+  // A suggested time came too close to approve, or passed, while it waited for a person
+  // (milestone 7, tick.publish): approving or scheduling it answers this too, and so does changing
+  // the post's last such time to a later one (services/schedule-plan.ts).
+  "Suggested time ran out: ",
 ] as const;
 
 export function isUnscheduledAttention(reason: string | null): boolean {
@@ -144,7 +151,8 @@ export type ScheduleResult =
   | { status: "stale" }
   /** The client's approval of this version is missing now: nothing was scheduled. */
   | { status: "held" }
-  | { status: "done"; scheduled: number; unscheduled: number };
+  /** `suggested`: times waiting for a person in the publishing plan (nothing scheduled). */
+  | { status: "done"; scheduled: number; suggested: number; unscheduled: number };
 
 type ScheduleRow = {
   status: string;
@@ -482,7 +490,7 @@ async function pickSlots(
 }
 
 /** "Tue 2 Mar 12:00" in the client's time zone. */
-function localTime(instant: Date, timeZone: string): string {
+export function localTime(instant: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone,
     weekday: "short",
@@ -504,8 +512,23 @@ interface Scheduled {
   liveMode: boolean;
 }
 
-function scheduleNote(prepared: PreparedPost, scheduled: Scheduled[], problems: Problem[]): string {
+function scheduleNote(
+  prepared: PreparedPost,
+  scheduled: Scheduled[],
+  problems: Problem[],
+  suggested: readonly Scheduled[] = [],
+): string {
   const lines: string[] = [];
+  if (suggested.length > 0) {
+    lines.push(
+      `Suggested times for ${prepared.ref} (${prepared.timezone}), waiting for approval in the publishing plan:`,
+    );
+    for (const entry of suggested) {
+      lines.push(
+        `- ${PLATFORM_LABEL[entry.platform]}: ${localTime(entry.scheduledFor, prepared.timezone)}. ${entry.reason}`,
+      );
+    }
+  }
   if (scheduled.length > 0) {
     lines.push(`Scheduled ${prepared.ref} (${prepared.timezone}):`);
     for (const entry of scheduled) {
@@ -520,7 +543,9 @@ function scheduleNote(prepared: PreparedPost, scheduled: Scheduled[], problems: 
     }
   }
   if (problems.length > 0) {
-    lines.push(`${scheduled.length > 0 ? "Not scheduled" : `Couldn't schedule ${prepared.ref}`}:`);
+    lines.push(
+      `${scheduled.length > 0 || suggested.length > 0 ? "Not scheduled" : `Couldn't schedule ${prepared.ref}`}:`,
+    );
     for (const problem of problems) {
       lines.push(`- ${PLATFORM_LABEL[problem.platform]}: ${problem.message}.`);
     }
@@ -551,21 +576,44 @@ async function commitSchedule(
       select: {
         status: true,
         campaign: { select: { status: true } },
-        client: { select: { archivedAt: true } },
+        client: { select: { archivedAt: true, scheduleApproval: true } },
         approvalRequests: LATEST_ROUND,
       },
     });
-    if (!scheduleDue(post, data.round)) return null;
+    if (!post || !scheduleDue(post, data.round)) return null;
     // An answer that came in during the slot-picking call is honoured: the same rule the job
     // started with, read again under the post's lock, in the transaction that creates the jobs.
     if ((await clientGateOf(tx, prepared.postId)).owed) return { status: "held" as const };
 
     const now = deps.clock.now();
+    // A client that approves each time gets suggestions here, not jobs (milestone 7).
+    const suggest = post.client.scheduleApproval;
+    const contentHash = post.approvalRequests[0]?.contentHash ?? null;
     const scheduled: Scheduled[] = [];
+    const suggested: Scheduled[] = [];
     for (const item of items) {
       const { variant } = item;
       const current = await tx.publishJob.findUnique({ where: { variantId: variant.id } });
       if (current && current.status !== "CANCELLED") continue;
+      // A time already suggested for this round waits for a person, whatever the setting says
+      // now: a requeue, or the setting switched off since, doesn't replace it (the publishing
+      // plan shows it). One for an earlier round is set aside for the new round's time.
+      const open = await tx.scheduleProposal.findFirst({
+        where: { variantId: variant.id, status: "PROPOSED" },
+        orderBy: { version: "desc" },
+        select: { round: true },
+      });
+      if (open?.round === data.round) continue;
+      if (open) {
+        await setAsideProposals(
+          tx,
+          events,
+          { variantId: variant.id },
+          suggest
+            ? "Set aside: the post was approved again, and a new time was suggested"
+            : "Set aside: the post was approved again, and scheduled at once by the client's setting",
+        );
+      }
       const request = { ...item.request, now };
       let pick = picks.get(variant.id) ?? null;
       if (pick && !(await slotIsFree(tx, request, new Date(pick.slot.slotStart)))) {
@@ -581,6 +629,31 @@ async function commitSchedule(
           platform: variant.platform,
           message: noSlotIn(request.window, calendarDay(now, prepared.timezone)),
           actionable: true,
+        });
+        continue;
+      }
+      const proposal = {
+        postId: prepared.postId,
+        variantId: variant.id,
+        clientId: prepared.clientId,
+        platform: variant.platform,
+        slotStart: new Date(pick.slot.slotStart),
+        timezone: prepared.timezone,
+        source: pick.source,
+        reason: pick.reason,
+        round: data.round,
+        contentHash,
+        createdById: null,
+      };
+      if (suggest) {
+        // The account's state is the plan's to show; approving the time checks it again.
+        await createProposal(tx, events, proposal);
+        suggested.push({
+          platform: variant.platform,
+          scheduledFor: proposal.slotStart,
+          reason: pick.reason,
+          dryRun: false,
+          liveMode: false,
         });
         continue;
       }
@@ -623,6 +696,8 @@ async function commitSchedule(
         ? await tx.publishJob.update({ where: { id: current.id }, data: fields })
         : await tx.publishJob.create({ data: { variantId: variant.id, ...fields } });
       publishUpdated(events, job, prepared.postId);
+      // Approved at once by the client's setting: recorded like an approved suggestion.
+      await createProposal(tx, events, proposal, { at: now, publishJobId: job.id });
       scheduled.push({
         platform: variant.platform,
         scheduledFor: job.scheduledFor,
@@ -655,17 +730,18 @@ async function commitSchedule(
       });
     }
     await syncPostPublishStatus(tx, events, prepared.postId);
-    if (scheduled.length > 0 || problems.length > 0) {
+    if (scheduled.length > 0 || suggested.length > 0 || problems.length > 0) {
       await publisherNote(
         tx,
         events,
         prepared.threadId,
-        scheduleNote(prepared, scheduled, problems),
+        scheduleNote(prepared, scheduled, problems, suggested),
       );
     }
     return {
       status: "done" as const,
       scheduled: scheduled.length,
+      suggested: suggested.length,
       unscheduled: actionable.length,
     };
   });
@@ -684,9 +760,16 @@ export async function schedulePost(
   const today = calendarDay(deps.clock.now(), prepared.timezone);
   const window = windowOf(prepared, today);
   const problems = [...prepared.problems];
+  // Platforms whose time for this round already waits for a person stay as they are: running the
+  // Publisher on them again would only pay for picks nobody uses (commitSchedule skips them too,
+  // under the post's lock).
+  const waiting = await deps.prisma.scheduleProposal.findMany({
+    where: { postId: data.postId, round: data.round, status: "PROPOSED" },
+    select: { variantId: true },
+  });
   const items: PlannedItem[] = [];
   for (const variant of prepared.variants) {
-    if (variant.keeps) continue;
+    if (variant.keeps || waiting.some((row) => row.variantId === variant.id)) continue;
     const found = await candidatesFor(deps, prepared, variant, window, today);
     if ("problem" in found) {
       problems.push({ platform: variant.platform, message: found.problem, actionable: true });

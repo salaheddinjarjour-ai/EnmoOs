@@ -167,6 +167,18 @@ describe("clientSwitchHref", () => {
     expect(clientSwitchHref("/vault", "cl2")).toBe("/lab?client=cl2");
   });
 
+  it("stays on a client's tool screen, without the old client's campaign", () => {
+    const search = new URLSearchParams("client=cl1&campaign=c1");
+    expect(clientSwitchHref("/calendar/plan", "cl2", search)).toBe("/calendar/plan?client=cl2");
+    expect(clientSwitchHref("/results/insights", "cl2", search)).toBe(
+      "/results/insights?client=cl2",
+    );
+    expect(clientSwitchHref("/results", "cl2", search)).toBe("/results?client=cl2");
+    expect(needsClient("/calendar/plan")).toBe(true);
+    expect(needsClient("/results/insights")).toBe(true);
+    expect(needsClient("/calendar")).toBe(false);
+  });
+
   it("keeps the screen's own filters that still apply, and drops the rest", () => {
     const search = new URLSearchParams("month=2026-12&client=cl1&post=p9");
     expect(clientSwitchHref("/calendar", "cl2", search)).toBe("/calendar?month=2026-12&client=cl2");

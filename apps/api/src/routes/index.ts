@@ -22,6 +22,7 @@ import { oauthTikTokRoutes } from "./oauth-tiktok";
 import { musicBedsRoutes } from "./music-beds";
 import { postsRoutes } from "./posts";
 import { publishJobsRoutes } from "./publish-jobs";
+import { scheduleProposalsRoutes } from "./schedule-proposals";
 import { socialAccountsRoutes } from "./social-accounts";
 import { taskGraphsRoutes } from "./task-graphs";
 import { threadsRoutes } from "./threads";
@@ -74,6 +75,8 @@ export const V1_ROUTES: readonly RouteModule[] = [
   // Phase 4
   calendarRoutes,
   publishJobsRoutes,
+  // The publishing plan: suggested times approved before they are scheduled (milestone 7).
+  scheduleProposalsRoutes,
   oauthMetaRoutes,
   // Phase 5
   oauthTikTokRoutes,

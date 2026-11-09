@@ -98,6 +98,7 @@ function publishing(overrides: Partial<PostPlatformPublishDto> = {}): PostPlatfo
     liveUrl: "https://dryrun.enmo.marketing/instagram/variant-ig",
     dryRun: true,
     lastError: null,
+    suggestedFor: null,
     ...overrides,
   };
 }

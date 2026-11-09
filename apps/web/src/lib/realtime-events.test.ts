@@ -1,6 +1,6 @@
 import type { ChatMessageDto, PostDto, RealtimeEvent } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { queryKeys } from "../hooks/query-keys";
+import { PHASE2_ROOT, queryKeys } from "../hooks/query-keys";
 import { effectsOf, patchPost, queryKeyId, upsertMessage } from "./realtime-events";
 
 const AT = "2027-02-01T10:00:00.000Z";
@@ -298,6 +298,7 @@ describe("effectsOf", () => {
       queryKeyId(queryKeys.posts.all),
       queryKeyId(queryKeys.calendar.all),
       queryKeyId(queryKeys.dashboard.alertLists()),
+      queryKeyId(PHASE2_ROOT.scheduleProposal),
     ]);
   });
 

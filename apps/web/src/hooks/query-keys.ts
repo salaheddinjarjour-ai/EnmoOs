@@ -165,4 +165,6 @@ export const PHASE2_ROOT = {
   contract: ["contracts"],
   mediaPlan: ["media-plans"],
   teamTask: ["team-tasks"],
+  // The publishing plan (milestone 7): the Publisher's suggested times and what stands before them.
+  scheduleProposal: ["schedule-proposals"],
 } as const satisfies Record<Phase2Entity, readonly [string]>;

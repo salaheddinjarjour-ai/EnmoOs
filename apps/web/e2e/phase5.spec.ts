@@ -14,7 +14,7 @@ import {
   type PostVariantDto,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { briefFor, primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, scheduleAtOnce, signIn, toast } from "./helpers";
 
 /*
  * Phase 5 exit, in the browser (DESIGN "Phase 5 — Everywhere"): one brief produces posts for
@@ -182,6 +182,8 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, shared.clientId);
 
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief$/);

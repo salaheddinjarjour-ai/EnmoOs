@@ -1,5 +1,13 @@
-import { addIsoDays, localSlotOf, type PerformanceSignal, type ReportDto } from "@enmo/shared";
+import {
+  addIsoDays,
+  localSlotOf,
+  type MetricsSource,
+  type PerformanceSignal,
+  type ReportDto,
+  type ResultsPostDto,
+} from "@enmo/shared";
 import type { BadgeTone } from "@/components/ui/Badge";
+import { CLIENT_PARAM } from "@/lib/client-param";
 
 /*
  * What the Results screen, the reports list and the client's report page show, as plain functions
@@ -208,4 +216,80 @@ export function reportActions(
     buildAgain: !sent,
     link: report.status !== "DRAFT",
   };
+}
+
+/* ─── where the numbers come from (milestone 7) ─────────────────────────────────────────────── */
+
+/** One campaign of the client, in Results' address (as in the publishing plan's). */
+export const RESULTS_CAMPAIGN_PARAM = "campaign";
+
+/** `/results?client=…&campaign=…`; either may be left out. */
+export function resultsHref(clientId: string | null, campaignId?: string | null): string {
+  const params = new URLSearchParams();
+  if (clientId) params.set(CLIENT_PARAM, clientId);
+  if (campaignId) params.set(RESULTS_CAMPAIGN_PARAM, campaignId);
+  const search = params.toString();
+  return search ? `/results?${search}` : "/results";
+}
+
+export const METRICS_SOURCE_LABEL: Readonly<Record<MetricsSource, string>> = {
+  meta: "Meta",
+  tiktok: "TikTok",
+  synthetic: "Test numbers",
+};
+
+/** How old the post was at its capture: "5 hours after posting", "a day after", "7 days after". */
+export function ageLabel(hours: number | null): string | null {
+  if (hours === null || hours < 0) return null;
+  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} after posting`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "a day after posting" : `${days} days after posting`;
+}
+
+export interface Provenance {
+  /** "Meta", "TikTok", "Test numbers", or "No numbers yet". */
+  label: string;
+  /** Its numbers are test numbers (or will be): it was never really published. */
+  test: boolean;
+  /** How old the post was when measured; null when it isn't measured. */
+  age: string | null;
+  /** When it was measured; null when it isn't. */
+  capturedAt: string | null;
+}
+
+/** Where one post's numbers come from, how old it was at that capture, and when that was. */
+export function provenanceOf(
+  post: Pick<ResultsPostDto, "source" | "ageHours" | "capturedAt" | "dryRun">,
+): Provenance {
+  if (post.source === null || post.capturedAt === null) {
+    return { label: "No numbers yet", test: post.dryRun, age: null, capturedAt: null };
+  }
+  return {
+    label: METRICS_SOURCE_LABEL[post.source],
+    test: post.source === "synthetic" || post.dryRun,
+    age: ageLabel(post.ageHours),
+    capturedAt: post.capturedAt,
+  };
+}
+
+/** When a post went out, in words that never call a test run published. */
+export function outLabel(post: Pick<ResultsPostDto, "dryRun">): "Test run" | "Published" {
+  return post.dryRun ? "Test run" : "Published";
+}
+
+/** On every figure that counts test numbers in (the tiles, the breakdowns' rows). */
+export const TEST_FIGURES_NOTE = "Includes test numbers";
+
+/** Under the post count when some of the posts were test runs. */
+export const TEST_POSTS_TILE_NOTE = "Includes test runs, never really published";
+
+/**
+ * Said over the numbers when some of them are test numbers: how many, that those posts were never
+ * really published, and that the totals count them all the same.
+ */
+export function testNumbersNote(testPosts: number): string | null {
+  if (testPosts <= 0) return null;
+  return testPosts === 1
+    ? "1 platform post here has test numbers: it was never really published. The totals include it."
+    : `${testPosts} platform posts here have test numbers: they were never really published. The totals include them.`;
 }

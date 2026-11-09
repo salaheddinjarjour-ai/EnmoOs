@@ -1,6 +1,7 @@
 import type { ReportData } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  ageLabel,
   formatCount,
   formatDay,
   formatMeasured,
@@ -8,12 +9,16 @@ import {
   formatRate,
   formatVsUsual,
   measuredLine,
+  outLabel,
   presetOf,
   presetRange,
+  provenanceOf,
   reportActions,
   reportRowLine,
   reportState,
+  resultsHref,
   standingOf,
+  testNumbersNote,
   viewsLine,
 } from "./results-model";
 
@@ -184,5 +189,65 @@ describe("reportState and reportActions", () => {
       buildAgain: false,
       link: true,
     });
+  });
+});
+
+describe("when a post went out", () => {
+  it("never calls a test run published", () => {
+    expect(outLabel({ dryRun: true })).toBe("Test run");
+    expect(outLabel({ dryRun: false })).toBe("Published");
+  });
+});
+
+describe("where the numbers come from (milestone 7)", () => {
+  const post = {
+    source: "meta" as const,
+    ageHours: 72,
+    capturedAt: "2026-11-06T10:20:00.000Z",
+    dryRun: false,
+  };
+
+  it("names the source, the post's age at the capture and when it was measured", () => {
+    expect(provenanceOf(post)).toEqual({
+      label: "Meta",
+      test: false,
+      age: "3 days after posting",
+      capturedAt: "2026-11-06T10:20:00.000Z",
+    });
+    expect(provenanceOf({ ...post, source: "tiktok", ageHours: 24 }).label).toBe("TikTok");
+  });
+
+  it("calls test numbers what they are, and says when nothing is measured yet", () => {
+    expect(provenanceOf({ ...post, source: "synthetic", dryRun: true })).toMatchObject({
+      label: "Test numbers",
+      test: true,
+    });
+    expect(provenanceOf({ ...post, source: null, capturedAt: null, dryRun: true })).toEqual({
+      label: "No numbers yet",
+      test: true,
+      age: null,
+      capturedAt: null,
+    });
+  });
+
+  it("says the age in plain words", () => {
+    expect(ageLabel(1)).toBe("1 hour after posting");
+    expect(ageLabel(5)).toBe("5 hours after posting");
+    expect(ageLabel(24)).toBe("a day after posting");
+    expect(ageLabel(168)).toBe("7 days after posting");
+    expect(ageLabel(null)).toBeNull();
+  });
+
+  it("says how many are test numbers, and that the totals count them", () => {
+    expect(testNumbersNote(0)).toBeNull();
+    expect(testNumbersNote(1)).toBe(
+      "1 platform post here has test numbers: it was never really published. The totals include it.",
+    );
+    expect(testNumbersNote(3)).toMatch(/^3 platform posts here have test numbers/);
+  });
+
+  it("carries the client and the campaign in the address", () => {
+    expect(resultsHref("cl1", "c1")).toBe("/results?client=cl1&campaign=c1");
+    expect(resultsHref("cl1")).toBe("/results?client=cl1");
   });
 });

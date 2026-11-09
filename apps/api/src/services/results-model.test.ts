@@ -38,6 +38,7 @@ function capture(rate: number | null, overrides: Partial<CaptureRow> = {}): Capt
   return {
     capturedAt: new Date("2026-09-10T12:00:00Z"),
     ageHours: 72,
+    source: "meta",
     views: 1000,
     reach: 800,
     likes: 40,
@@ -65,6 +66,7 @@ function variant(overrides: Partial<PublishedVariant> = {}): PublishedVariant {
     platform: "INSTAGRAM",
     publishedAt: new Date(Date.UTC(2026, 8, 1, 9) + seq * 6 * 3_600_000),
     liveUrl: null,
+    dryRun: false,
     capture: capture(0.04),
     ...overrides,
   };

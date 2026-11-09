@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Platform, PostType, ReportStatus } from "../enums";
-import { BaselineSource } from "../metrics";
+import { BaselineSource, MetricsSource } from "../metrics";
 import { Id, IsoDate, IsoDateTime, NamedRef, listResponse } from "./common";
 import { PublicLinkHeader } from "./share-link";
 
@@ -117,7 +117,15 @@ export const ResultsPostDto = z.object({
   liveUrl: z.string().nullable(),
   /** The latest capture; null until the first one. */
   capturedAt: IsoDateTime.nullable(),
+  /** How old the post was at that capture (24, 72, 168…). */
   ageHours: z.int().nullable(),
+  /**
+   * Where the numbers come from: the platform's own API (meta, tiktok), or "synthetic": test
+   * numbers made up for a post that was never really published. Null until the first capture.
+   */
+  source: MetricsSource.nullable(),
+  /** It went out as a test run (no account, or test publishing): never really published. */
+  dryRun: z.boolean(),
   views: z.int().nullable(),
   reach: z.int().nullable(),
   likes: z.int().nullable(),
@@ -148,7 +156,13 @@ function spanDays(from: string, to: string): number {
 
 /** Whole days in the client's time zone, `to` included. */
 export const ResultsQuery = z
-  .object({ clientId: Id, from: IsoDate.optional(), to: IsoDate.optional() })
+  .object({
+    clientId: Id,
+    from: IsoDate.optional(),
+    to: IsoDate.optional(),
+    /** Only this campaign's posts (milestone 7). */
+    campaignId: Id.optional(),
+  })
   .refine((query) => (query.from === undefined) === (query.to === undefined), {
     message: "Give both from and to, or neither",
     path: ["to"],
@@ -165,6 +179,12 @@ export type ResultsQuery = z.infer<typeof ResultsQuery>;
 
 export const ResultsResponse = z.object({
   client: NamedRef,
+  /** The campaign the results are narrowed to; null for all of the client's posts. */
+  campaign: NamedRef.nullable(),
+  /** Posts in `posts` whose numbers are test numbers (source synthetic): they count in totals. */
+  testPosts: z.int().nonnegative(),
+  /** The newest capture among the posts; null when none is measured yet. */
+  lastCapturedAt: IsoDateTime.nullable(),
   /** The client's IANA zone: the days below are its days. */
   timezone: z.string(),
   from: IsoDate,

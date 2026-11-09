@@ -9,6 +9,7 @@ import {
   type CalendarGhostItem,
   type CalendarItemDto,
   type CalendarJobItem,
+  type CalendarProposalItem,
   type CalendarQuery,
   type CalendarResponse,
   type PublishStatus,
@@ -71,7 +72,10 @@ function baseOf(post: LabelledPost, platform: Platform, date: string, thumbUrl: 
 }
 
 /** Each post's first ready current take, as the URL a cell shows (the poster for a video). */
-async function thumbsOf(db: DbClient, postIds: readonly string[]): Promise<Map<string, string>> {
+export async function thumbsOf(
+  db: DbClient,
+  postIds: readonly string[],
+): Promise<Map<string, string>> {
   if (postIds.length === 0) return new Map();
   const takes = await db.asset.findMany({
     where: {
@@ -136,6 +140,32 @@ async function jobsInRange(db: DbClient, query: CalendarQuery) {
   });
 }
 
+/**
+ * Suggested times waiting for approval (milestone 7) on one of the range's days in their client's
+ * time zone, widened and placed like the jobs.
+ */
+async function proposalsInRange(db: DbClient, query: CalendarQuery) {
+  const proposals = await db.scheduleProposal.findMany({
+    where: {
+      status: "PROPOSED",
+      slotStart: {
+        gte: new Date(dateFromIsoDate(query.from).getTime() - DAY_MS),
+        lt: new Date(dateFromIsoDate(query.to).getTime() + 2 * DAY_MS),
+      },
+      post: { campaign: { status: { not: "ARCHIVED" } }, client: { archivedAt: null } },
+      ...(query.clientId ? { clientId: query.clientId } : {}),
+    },
+    include: {
+      post: { select: POST_LABEL_SELECT },
+      createdBy: { select: { id: true, name: true } },
+    },
+  });
+  return proposals.flatMap((proposal) => {
+    const date = calendarDay(proposal.slotStart, proposal.post.client.timezone);
+    return date < query.from || date > query.to ? [] : [{ proposal, date }];
+  });
+}
+
 /** Posts planned inside the range, whose campaign and client aren't archived. */
 function postsPlannedInRange(db: DbClient, query: CalendarQuery) {
   return db.post.findMany({
@@ -150,21 +180,32 @@ function postsPlannedInRange(db: DbClient, query: CalendarQuery) {
       status: true,
       platforms: true,
       targetDate: true,
-      variants: { select: { platform: true, publishJob: { select: { status: true } } } },
+      variants: {
+        select: {
+          platform: true,
+          publishJob: { select: { status: true } },
+          scheduleProposals: { where: { status: "PROPOSED" }, select: { id: true }, take: 1 },
+        },
+      },
     },
   });
 }
 
 type PlannedPost = Awaited<ReturnType<typeof postsPlannedInRange>>[number];
 
-/** The post's platforms that take its type but have no job that counts, as ghost slots. */
+/**
+ * The post's platforms that take its type but have no job that counts, nor a time waiting for
+ * approval, as ghost slots.
+ */
 function ghostsOf(post: PlannedPost, thumbUrl: string | null): CalendarGhostItem[] {
   if (!post.targetDate) return [];
   const date = isoDate(post.targetDate);
   return post.platforms.flatMap((platform) => {
     if (variantFormat(post.type, platform) === null) return [];
-    const job = post.variants.find((variant) => variant.platform === platform)?.publishJob;
+    const variant = post.variants.find((candidate) => candidate.platform === platform);
+    const job = variant?.publishJob;
     if (job && job.status !== "CANCELLED") return [];
+    if ((variant?.scheduleProposals.length ?? 0) > 0) return [];
     return [
       {
         ...baseOf(post, platform, date, thumbUrl),
@@ -184,13 +225,24 @@ interface Placed {
   ref: string;
 }
 
-/** By day; a day's jobs by time, then its ghosts; then client, post and platform. */
+/** When a timed item goes (a job's slot, a suggestion's time); null for a ghost. */
+function timeOf(item: CalendarItemDto): number | null {
+  if (item.kind === "job") return Date.parse(item.scheduledFor);
+  if (item.kind === "proposal") return Date.parse(item.slotStart);
+  return null;
+}
+
+/**
+ * By day; a day's timed items (jobs and suggested times) by time, jobs first at the same time,
+ * then its ghosts; then client, post and platform.
+ */
 function compareItems({ item: a, ref: refA }: Placed, { item: b, ref: refB }: Placed): number {
   if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+  const timeA = timeOf(a);
+  const timeB = timeOf(b);
+  if ((timeA === null) !== (timeB === null)) return timeA === null ? 1 : -1;
+  if (timeA !== null && timeB !== null && timeA !== timeB) return timeA - timeB;
   if (a.kind !== b.kind) return a.kind === "job" ? -1 : 1;
-  if (a.kind === "job" && b.kind === "job" && a.scheduledFor !== b.scheduledFor) {
-    return Date.parse(a.scheduledFor) - Date.parse(b.scheduledFor);
-  }
   return (
     a.clientName.localeCompare(b.clientName) ||
     a.campaignId.localeCompare(b.campaignId) ||
@@ -214,9 +266,11 @@ export async function listCalendar(
     if (!client) throw notFound("Client");
   }
   const jobs = await jobsInRange(db, query);
+  const proposals = await proposalsInRange(db, query);
   const posts = await postsPlannedInRange(db, query);
   const thumbs = await thumbsOf(db, [
     ...jobs.map(({ job }) => job.variant.post.id),
+    ...proposals.map(({ proposal }) => proposal.post.id),
     ...posts.map((post) => post.id),
   ]);
   const thumbOf = (postId: string) => thumbs.get(postId) ?? null;
@@ -237,6 +291,27 @@ export async function listCalendar(
         slotSource: parseStored(SlotSource, job.slotSource, `PublishJob ${job.id}.slotSource`),
         slotReason: job.slotReason,
         lastError: job.lastError,
+      };
+      return { item, ref: post.ref };
+    }),
+    ...proposals.map(({ proposal, date }): Placed => {
+      const { post } = proposal;
+      const item: CalendarProposalItem = {
+        ...baseOf(post, proposal.platform, date, thumbOf(post.id)),
+        kind: "proposal",
+        id: proposal.id,
+        variantId: proposal.variantId,
+        slotStart: proposal.slotStart.toISOString(),
+        version: proposal.version,
+        slotSource: parseStored(
+          SlotSource,
+          proposal.source,
+          `ScheduleProposal ${proposal.id}.source`,
+        ),
+        reason: proposal.reason,
+        confidence: proposal.confidence,
+        confidenceNote: proposal.confidenceNote,
+        createdBy: proposal.createdBy,
       };
       return { item, ref: post.ref };
     }),

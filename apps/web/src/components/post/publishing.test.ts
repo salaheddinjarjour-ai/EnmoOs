@@ -14,6 +14,7 @@ function entry(overrides: Partial<PostPlatformPublishDto> = {}): PostPlatformPub
     liveUrl: null,
     dryRun: true,
     lastError: null,
+    suggestedFor: null,
     ...overrides,
   };
 }
@@ -97,5 +98,36 @@ describe("hasPublishing", () => {
     expect(hasPublishing([])).toBe(false);
     expect(hasPublishing([UNSCHEDULED])).toBe(false);
     expect(hasPublishing([UNSCHEDULED, entry({ platform: "FACEBOOK" })])).toBe(true);
+  });
+});
+
+describe("a time waiting for approval (milestone 7)", () => {
+  // 11:00 in Riyadh, suggested by the Publisher and waiting for a manager in the publishing plan.
+  const SUGGESTED = entry({ ...UNSCHEDULED, suggestedFor: "2026-10-01T08:00:00.000Z" });
+
+  it("reads Time suggested with its time, never Scheduled or Not scheduled", () => {
+    expect(publishLine(SUGGESTED, "Asia/Riyadh")).toEqual({
+      mark: { label: "Time suggested", tone: "suggested" },
+      when: "Thu 1 Oct, 11:00",
+      liveUrl: null,
+      dryRun: false,
+      error: null,
+    });
+  });
+
+  it("is shown on a card and in the drawer before any job exists", () => {
+    expect(hasPublishing([UNSCHEDULED])).toBe(false);
+    expect(hasPublishing([UNSCHEDULED, SUGGESTED])).toBe(true);
+  });
+
+  it("speaks for a platform whose job was cancelled, since it says what happens next", () => {
+    const after = entry({ status: "CANCELLED", suggestedFor: "2026-10-01T08:00:00.000Z" });
+    expect(publishLine(after, "Asia/Riyadh").mark).toEqual({
+      label: "Time suggested",
+      tone: "suggested",
+    });
+    // A job that still stands is what the platform shows.
+    const scheduled = entry({ suggestedFor: "2026-10-01T08:00:00.000Z" });
+    expect(publishLine(scheduled, "Asia/Riyadh").mark.label).toBe("Scheduled");
   });
 });

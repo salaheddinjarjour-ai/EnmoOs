@@ -18,7 +18,7 @@ import {
 } from "../src/components/calendar/calendar-model";
 import { formatTimeIn } from "../src/components/calendar/zoned-time";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { briefFor, primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, scheduleAtOnce, signIn, toast } from "./helpers";
 
 /*
  * Phase 4 exit (DESIGN "Phase 4 — Go live (Meta)"): an approved post publishes itself, against the
@@ -228,6 +228,8 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   const client = clients.find((candidate) => candidate.name === CLIENT);
   expect(client?.timezone).toBe(TIMEZONE);
   shared.clientId = client!.id;
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, shared.clientId);
 
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   // The client is chosen in the client bar, once the Brief itself has rendered.

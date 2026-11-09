@@ -37,6 +37,8 @@ export interface SlotContext {
   now: Date;
   /** Left out of the spacing and collision checks: the job a calendar drag is moving. */
   excludeJobId?: string | null;
+  /** Left out too: the suggested time being approved or changed (milestone 7). */
+  excludeProposalId?: string | null;
 }
 
 export interface CandidateRequest extends SlotContext {
@@ -126,7 +128,7 @@ function scoreSlot(board: SlotBoard, start: TZDate): SlotCandidate {
     (slot) => slot.dayOfWeek === day && slot.hourBucket === bucket && slot.samples > 0,
   );
   const reasons = [
-    `${PLATFORM_LABEL[board.platform]} ${priorLabel(prior)}: ${WEEKDAY_NAMES[day]} ${hh(hour)} ${board.timezone} (prior ${prior.toFixed(2)})`,
+    `${PLATFORM_LABEL[board.platform]} ${priorLabel(prior)}: ${WEEKDAY_NAMES[day]} ${hh(hour)} ${board.timezone}`,
   ];
   let score = prior;
   if (learned) {
@@ -294,6 +296,19 @@ async function loadBoard(
     },
     select: { scheduledFor: true, publishedAt: true },
   });
+  // A time suggested and waiting for approval holds its slot too, so two suggestions never
+  // offer the same moment and approving one never finds it taken by another's.
+  const waiting = await db.scheduleProposal.findMany({
+    where: {
+      clientId: context.clientId,
+      platform: context.platform,
+      status: "PROPOSED",
+      slotStart: { gte: from, lte: to },
+      post: { campaign: { status: { not: "ARCHIVED" } }, client: { archivedAt: null } },
+      ...(context.excludeProposalId ? { id: { not: context.excludeProposalId } } : {}),
+    },
+    select: { slotStart: true },
+  });
   const learned = await db.slotScore.findMany({
     where: { clientId: context.clientId, platform: context.platform },
     select: { dayOfWeek: true, hourBucket: true, meanScore: true, samples: true },
@@ -303,7 +318,10 @@ async function loadBoard(
     timezone: context.timezone,
     now: context.now,
     // A published post occupies the moment it actually went out.
-    taken: jobs.map((job) => job.publishedAt ?? job.scheduledFor),
+    taken: [
+      ...jobs.map((job) => job.publishedAt ?? job.scheduledFor),
+      ...waiting.map((proposal) => proposal.slotStart),
+    ],
     learned,
   };
 }

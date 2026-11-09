@@ -144,6 +144,8 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.calendar.all),
         invalidate(queryKeys.dashboard.alertLists()),
+        // The publishing plan's approved list shows each time where its job is now.
+        invalidate(PHASE2_ROOT.scheduleProposal),
       ];
     case "approval.created":
     case "approval.resolved":
@@ -188,6 +190,10 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
           ? [invalidate(queryKeys.approvals.all), invalidate(queryKeys.posts.all)]
           : []),
         ...(entity === "clientProfile" ? [invalidate(["clients"])] : []),
+        // A suggested time sits on the calendar too, and approving one schedules the post.
+        ...(entity === "scheduleProposal"
+          ? [invalidate(queryKeys.calendar.all), invalidate(queryKeys.posts.all)]
+          : []),
       ];
     }
     case "resync":

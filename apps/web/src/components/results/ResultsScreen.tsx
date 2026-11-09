@@ -11,13 +11,17 @@ import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { formatDateTime } from "@/components/ui/time";
+import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { useResults } from "@/hooks/useResults";
 import { errorMessage } from "@/lib/api";
 import { clientIdFromParams, withoutClient } from "@/lib/client-param";
 import { useShownClient, useStaleClient } from "@/lib/current-client";
+import { usePageTools } from "@/lib/page-tools";
+import { insightsHref } from "./insights-model";
 import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
@@ -27,13 +31,19 @@ import {
   formatRate,
   formatVsUsual,
   measuredLine,
+  outLabel,
   presetOf,
   presetRange,
+  provenanceOf,
   RANGE_PRESETS,
+  TEST_FIGURES_NOTE,
+  TEST_POSTS_TILE_NOTE,
+  RESULTS_CAMPAIGN_PARAM,
   SIGNAL_LABEL,
   SIGNAL_TONE,
   STANDING_LABEL,
   standingOf,
+  testNumbersNote,
   VS_USUAL_HELP,
 } from "./results-model";
 
@@ -42,6 +52,11 @@ import {
  * each post's latest capture against the account's usual engagement rate ("usual" is the baseline
  * the Analyst keeps), so 1.0× is an ordinary post. The monitor's alerts (Overview, bell)
  * link here with ?client=. Below the numbers: the reports that go to the client.
+ *
+ * Milestone 7: one campaign at a time if asked (`?campaign=`), when the numbers were last
+ * measured, and where each post's numbers come from (Meta, TikTok, or test numbers for a post that
+ * was never really published), at what age and when; a banner says how many are test numbers,
+ * since the totals count them. "What we learned" is the Results tool beside it.
  */
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -70,16 +85,31 @@ export function ResultsScreen() {
   const from = params.get("from");
   const to = params.get("to");
   const range = from && to && DAY_PATTERN.test(from) && DAY_PATTERN.test(to) ? { from, to } : null;
+  const campaignId = params.get(RESULTS_CAMPAIGN_PARAM) || null;
+  const campaigns = useCampaigns(clientId ? { clientId } : {});
+  usePageTools([
+    { id: "insights", label: "What we learned", icon: "insights", href: insightsHref(requested) },
+  ]);
 
-  const results = useResults(client ? { clientId: client.id, ...(range ?? {}) } : null);
+  const results = useResults(
+    client
+      ? { clientId: client.id, ...(range ?? {}), ...(campaignId ? { campaignId } : {}) }
+      : null,
+  );
 
-  function show(next: { client: string; range: { from: string; to: string } | null }) {
+  function show(next: {
+    client: string;
+    range: { from: string; to: string } | null;
+    campaign?: string | null;
+  }) {
     // A client nobody chose stays out of the address when only the dates change.
     const search = new URLSearchParams(requested === null ? {} : { client: next.client });
     if (next.range) {
       search.set("from", next.range.from);
       search.set("to", next.range.to);
     }
+    const campaign = next.campaign === undefined ? campaignId : next.campaign;
+    if (campaign) search.set(RESULTS_CAMPAIGN_PARAM, campaign);
     const query = search.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
@@ -130,6 +160,19 @@ export function ResultsScreen() {
             </Button>
           ))}
         </div>
+        <Select
+          label="Campaign"
+          value={campaignId ?? ""}
+          disabled={!client}
+          onChange={(event) =>
+            client && show({ client: client.id, range, campaign: event.target.value || null })
+          }
+          options={[
+            { value: "", label: "All campaigns" },
+            ...(campaigns.data ?? []).map((item) => ({ value: item.id, label: item.name })),
+          ]}
+          className="w-64 max-w-full"
+        />
         <div className="flex items-end gap-2">
           <Input
             label="From"
@@ -172,6 +215,7 @@ export function ResultsScreen() {
           className={cx("flex flex-col gap-8", results.isPlaceholderData && "opacity-60")}
           aria-busy={results.isPlaceholderData}
         >
+          <Provenance data={data} />
           <ResultsBody data={data} />
         </div>
       )}
@@ -185,6 +229,65 @@ export function ResultsScreen() {
         />
       ) : null}
     </>
+  );
+}
+
+/** When the numbers were last measured, and how many of them are test numbers. */
+function Provenance({ data }: { data: ResultsResponse }) {
+  const note = testNumbersNote(data.testPosts);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-steel">
+        {data.campaign ? (
+          <>
+            <span className="text-paper/90">{data.campaign.name}</span>
+            {" · "}
+          </>
+        ) : null}
+        {data.lastCapturedAt ? (
+          <>
+            Last measured{" "}
+            <time dateTime={data.lastCapturedAt} className="tabular-nums text-paper/90">
+              {formatDateTime(data.lastCapturedAt)}
+            </time>
+          </>
+        ) : (
+          "Nothing measured yet"
+        )}
+      </p>
+      {note ? (
+        <p
+          role="note"
+          className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-200"
+        >
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Where a post's numbers come from, how old it was at that capture, and when that was. */
+function NumbersSource({ post }: { post: ResultsPostDto }) {
+  const source = provenanceOf(post);
+  return (
+    // One line in the wide table's own column; under the post on a phone it wraps instead.
+    <span className="flex flex-col gap-0.5 sm:whitespace-nowrap">
+      {source.test ? (
+        <Badge tone="warning" className="self-start">
+          {source.label === "No numbers yet" ? "Test run" : source.label}
+        </Badge>
+      ) : (
+        <span className="text-paper/90">{source.label}</span>
+      )}
+      {source.age || source.capturedAt ? (
+        <span className="text-xs text-steel">
+          {source.age}
+          {source.age && source.capturedAt ? " · " : null}
+          {source.capturedAt ? `measured ${formatDateTime(source.capturedAt)}` : null}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -203,6 +306,12 @@ function ResultsSkeleton() {
 
 function ResultsBody({ data }: { data: ResultsResponse }) {
   const { totals } = data;
+  // With test numbers among the posts, no figure is shown as if it were all real.
+  const test = data.testPosts > 0;
+  const withTest = (note: string | null) =>
+    test ? [note, TEST_FIGURES_NOTE].filter(Boolean).join(" · ") : note;
+  const testOn = (match: (post: ResultsPostDto) => boolean) =>
+    data.posts.some((post) => match(post) && provenanceOf(post).test);
   if (totals.variants === 0) {
     return (
       <EmptyState
@@ -221,17 +330,31 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
           {measuredLine(totals.measured, totals.variants)}
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Tile label="Posts published" value={formatCount(totals.posts)} />
-          <Tile label="Views" value={formatMeasured(totals.views, totals)} />
-          <Tile label="Reach" value={formatMeasured(totals.reach, totals)} />
-          <Tile label="Engagements" value={formatMeasured(totals.engagements, totals)} />
-          <Tile label="Engagement rate" value={formatRate(totals.engagementRate)} />
+          {/* "Published" would say more than a test run did: with test runs among them, the
+              tile counts the posts that went out, and says some never really did. */}
+          <Tile
+            label={test ? "Posts out" : "Posts published"}
+            value={formatCount(totals.posts)}
+            note={test ? TEST_POSTS_TILE_NOTE : null}
+          />
+          <Tile label="Views" value={formatMeasured(totals.views, totals)} note={withTest(null)} />
+          <Tile label="Reach" value={formatMeasured(totals.reach, totals)} note={withTest(null)} />
+          <Tile
+            label="Engagements"
+            value={formatMeasured(totals.engagements, totals)}
+            note={withTest(null)}
+          />
+          <Tile
+            label="Engagement rate"
+            value={formatRate(totals.engagementRate)}
+            note={withTest(null)}
+          />
           <Tile
             label="Against usual"
             value={formatVsUsual(totals.vsBaseline)}
-            note={
-              standingOf(totals.vsBaseline) ? STANDING_LABEL[standingOf(totals.vsBaseline)!] : null
-            }
+            note={withTest(
+              standingOf(totals.vsBaseline) ? STANDING_LABEL[standingOf(totals.vsBaseline)!] : null,
+            )}
           />
         </div>
         <p className="mt-3 text-xs leading-relaxed text-steel">{VS_USUAL_HELP}</p>
@@ -243,10 +366,14 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
           rows={data.byPlatform.map((row) => ({
             key: row.platform,
             label: PLATFORM_LABEL[row.platform],
-            note:
+            note: [
               row.baselineRate === null
                 ? "No usual rate yet"
                 : `Usual ${formatRate(row.baselineRate)}`,
+              testOn((post) => post.platform === row.platform) ? TEST_FIGURES_NOTE : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
             figures: row,
           }))}
         />
@@ -255,7 +382,7 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
           rows={data.byType.map((row) => ({
             key: row.type,
             label: <PostTypeChip type={row.type} />,
-            note: null,
+            note: testOn((post) => post.type === row.type) ? TEST_FIGURES_NOTE : null,
             figures: row,
           }))}
         />
@@ -316,8 +443,19 @@ function Highlights({
       ) : (
         <ol className="divide-y divide-line">
           {posts.map((post) => (
-            <li key={post.variantId} className="flex items-center justify-between gap-4 px-4 py-3">
-              <PostName post={post} />
+            <li
+              key={post.variantId}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3"
+            >
+              {/* The name keeps its own line; the test mark sits under it, never beside it. */}
+              <span className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+                <PostName post={post} />
+                {provenanceOf(post).test ? (
+                  <Badge tone="warning" className="self-start">
+                    Test numbers
+                  </Badge>
+                ) : null}
+              </span>
               <span className="flex flex-none items-center gap-2 text-sm tabular-nums">
                 <span className="text-steel">{formatRate(post.engagementRate)}</span>
                 <span className="font-medium text-paper">{formatVsUsual(post.vsBaseline)}</span>
@@ -330,23 +468,32 @@ function Highlights({
   );
 }
 
+/*
+ * Every post. On a wide screen, one row per post across eight columns. On a phone only the post's
+ * column shows, and what the other columns hold sits under its name: the figures, when it went out,
+ * where the numbers come from and its signal, so nothing needs a sideways scroll.
+ */
 function PostsTable({ posts }: { posts: readonly ResultsPostDto[] }) {
+  const wide = "hidden sm:table-cell";
   return (
     <section aria-label="Every post" className="rounded-xl border border-line bg-panel/40">
       <h2 className="border-b border-line px-4 py-3 font-display text-base font-medium text-paper">
         Every post
       </h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[44rem] text-left text-sm">
+        {/* Fixed on a phone: the one column is the card's width, and a long title is cut short
+            with an ellipsis instead of widening the table past the screen. */}
+        <table className="w-full table-fixed text-left text-sm sm:min-w-[52rem] sm:table-auto">
           <thead className="text-xs text-steel">
             <tr>
               <th className="px-4 py-2 font-medium">Post</th>
-              <th className="px-2 py-2 font-medium">Published</th>
-              <th className="px-2 py-2 text-right font-medium">Views</th>
-              <th className="px-2 py-2 text-right font-medium">Reach</th>
-              <th className="px-2 py-2 text-right font-medium">Rate</th>
-              <th className="px-2 py-2 text-right font-medium">Against usual</th>
-              <th className="px-4 py-2 font-medium">&nbsp;</th>
+              <th className={cx(wide, "px-2 py-2 font-medium")}>Published</th>
+              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Views</th>
+              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Reach</th>
+              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Rate</th>
+              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Against usual</th>
+              <th className={cx(wide, "px-2 py-2 font-medium")}>Numbers from</th>
+              <th className={cx(wide, "px-4 py-2 font-medium")}>&nbsp;</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -354,36 +501,42 @@ function PostsTable({ posts }: { posts: readonly ResultsPostDto[] }) {
               const standing = standingOf(post.vsBaseline);
               return (
                 <tr key={post.variantId} className="border-t border-line align-top">
-                  <td className="max-w-72 px-4 py-2.5">
+                  <td className="px-4 py-2.5 sm:max-w-72">
                     <PostName post={post} />
+                    <PostOnPhone post={post} />
                   </td>
-                  <td className="px-2 py-2.5 whitespace-nowrap text-paper/80">
+                  <td className={cx(wide, "px-2 py-2.5 whitespace-nowrap text-paper/80")}>
+                    {/* A test run went out nowhere: its time is said as a test run's. */}
+                    {post.dryRun ? `${outLabel(post)} ` : null}
                     {formatDateTime(post.publishedAt)}
                   </td>
                   {post.capturedAt === null ? (
-                    <td colSpan={4} className="px-2 py-2.5 text-right text-steel">
+                    <td colSpan={4} className={cx(wide, "px-2 py-2.5 text-right text-steel")}>
                       No numbers yet
                     </td>
                   ) : (
                     <>
-                      <td className="px-2 py-2.5 text-right text-paper/80">
+                      <td className={cx(wide, "px-2 py-2.5 text-right text-paper/80")}>
                         {formatCount(post.views)}
                       </td>
-                      <td className="px-2 py-2.5 text-right text-paper/80">
+                      <td className={cx(wide, "px-2 py-2.5 text-right text-paper/80")}>
                         {formatCount(post.reach)}
                       </td>
-                      <td className="px-2 py-2.5 text-right text-paper/80">
+                      <td className={cx(wide, "px-2 py-2.5 text-right text-paper/80")}>
                         {formatRate(post.engagementRate)}
                       </td>
                       <td
-                        className="px-2 py-2.5 text-right text-paper"
+                        className={cx(wide, "px-2 py-2.5 text-right text-paper")}
                         title={standing ? STANDING_LABEL[standing] : undefined}
                       >
                         {formatVsUsual(post.vsBaseline)}
                       </td>
                     </>
                   )}
-                  <td className="px-4 py-2.5 text-right">
+                  <td className={cx(wide, "px-2 py-2.5 text-xs")}>
+                    <NumbersSource post={post} />
+                  </td>
+                  <td className={cx(wide, "px-4 py-2.5 text-right")}>
                     {post.signal ? (
                       <Badge tone={SIGNAL_TONE[post.signal]}>{SIGNAL_LABEL[post.signal]}</Badge>
                     ) : null}
@@ -395,5 +548,43 @@ function PostsTable({ posts }: { posts: readonly ResultsPostDto[] }) {
         </table>
       </div>
     </section>
+  );
+}
+
+/** A post's other columns, under its name on a phone: every line wraps to the screen. */
+function PostOnPhone({ post }: { post: ResultsPostDto }) {
+  const figures: ReadonlyArray<readonly [string, string]> =
+    post.capturedAt === null
+      ? []
+      : [
+          ["Views", formatCount(post.views)],
+          ["Reach", formatCount(post.reach)],
+          ["Rate", formatRate(post.engagementRate)],
+          ["Against usual", formatVsUsual(post.vsBaseline)],
+        ];
+  return (
+    <div className="mt-1.5 flex flex-col gap-1.5 text-xs sm:hidden">
+      {figures.length === 0 ? (
+        <p className="text-steel">No numbers yet</p>
+      ) : (
+        <dl aria-label="Figures" className="flex flex-wrap gap-x-4 gap-y-1">
+          {figures.map(([label, value]) => (
+            <div key={label} className="flex items-baseline gap-1">
+              <dt className="text-steel">{label}</dt>
+              <dd className="text-sm text-paper">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="text-paper/80">
+        {outLabel(post)} {formatDateTime(post.publishedAt)}
+      </p>
+      <NumbersSource post={post} />
+      {post.signal ? (
+        <Badge tone={SIGNAL_TONE[post.signal]} className="self-start">
+          {SIGNAL_LABEL[post.signal]}
+        </Badge>
+      ) : null}
+    </div>
   );
 }

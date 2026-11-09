@@ -21,7 +21,10 @@ const UPCOMING: ReadonlySet<PublishStatus> = new Set(["SCHEDULED", "QUEUED", "PU
 export interface Upcoming {
   /** Publish jobs with a slot in the window. */
   scheduled: number;
-  /** Planned posts with a target day in the window but no slot yet (the calendar's ghosts). */
+  /**
+   * Planned posts with a target day in the window but no slot yet (the calendar's ghosts), and
+   * times the Publisher suggested that nobody has approved yet: neither is scheduled.
+   */
   planned: number;
 }
 
@@ -29,7 +32,7 @@ export function upcomingCounts(items: readonly CalendarItemDto[]): Upcoming {
   let scheduled = 0;
   let planned = 0;
   for (const item of items) {
-    if (item.kind === "ghost") planned += 1;
+    if (item.kind !== "job") planned += 1;
     else if (UPCOMING.has(item.status)) scheduled += 1;
   }
   return { scheduled, planned };

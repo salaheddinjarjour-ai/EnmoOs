@@ -21,6 +21,7 @@ export function PublishMark({
       className={cx(
         "inline-flex shrink-0 items-center gap-1 tabular-nums text-xs leading-none whitespace-nowrap",
         status.tone === "failed" && "text-red-300",
+        status.tone === "suggested" && "text-amber-200",
         status.tone === "live" && "text-paper",
         status.tone === "working" && "text-paper/85",
         (status.tone === "waiting" || status.tone === "planned" || status.tone === "cancelled") &&
@@ -32,6 +33,11 @@ export function PublishMark({
         <span aria-hidden className="size-1.5 shrink-0 animate-agent-pulse rounded-full bg-enmo" />
       ) : status.tone === "failed" ? (
         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-red-400" />
+      ) : status.tone === "suggested" ? (
+        <span
+          aria-hidden
+          className="size-1.5 shrink-0 rounded-full border border-amber-400 bg-transparent"
+        />
       ) : null}
       {status.label}
     </span>

@@ -8,7 +8,7 @@ import {
 } from "@enmo/shared";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, apiPath } from "@/lib/api";
-import { queryKeys } from "./query-keys";
+import { PHASE2_ROOT, queryKeys } from "./query-keys";
 
 /* Clients (DESIGN §E): list (with related-row counts), detail, create, update, approval chain, archive. */
 
@@ -68,7 +68,11 @@ export function useUpdateClient(clientId: string) {
   return useMutation({
     mutationFn: (body: UpdateClientInput) =>
       api(apiPath("clients", clientId), { method: "PATCH", body, schema: UpdateClientResponse }),
-    onSuccess: (client) => storeClient(queryClient, client),
+    onSuccess: (client) => {
+      storeClient(queryClient, client);
+      // The client's settings (whether times wait for approval, its time zone) shape its plan.
+      void queryClient.invalidateQueries({ queryKey: PHASE2_ROOT.scheduleProposal });
+    },
   });
 }
 

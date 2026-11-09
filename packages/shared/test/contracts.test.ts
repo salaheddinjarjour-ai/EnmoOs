@@ -491,6 +491,7 @@ const post = {
       liveUrl: null,
       dryRun: null,
       lastError: null,
+      suggestedFor: null,
     },
   ],
   variants: [

@@ -2,7 +2,8 @@
 
 import type { CampaignDto, ClientListItem } from "@enmo/shared";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -34,10 +35,21 @@ import { NewConversation } from "./NewConversation";
  * or the only client there is): three ways to start and the composer. With several clients and
  * none chosen there is nothing to send to, so the page asks which client it is for and lists every
  * client's campaigns below. The client's own conversations are in the rail beside the page (a
- * disclosure above it on phones), not repeated here.
+ * disclosure above it on phones), not repeated here. A `?text=` in the address (What we learned's
+ * "Use in a new Brief") starts the composer with that text: read once, taken out of the address
+ * at once, and never sent until the person sends it.
  */
 
-export function BriefScreen({ clientId, start }: { clientId?: string; start?: string }) {
+export function BriefScreen({
+  clientId,
+  start,
+  text,
+}: {
+  clientId?: string;
+  start?: string;
+  /** The composer's starting text from the address, read once. */
+  text?: string;
+}) {
   const clients = useClients();
   const canBrief = useCan("campaigns.create");
   const canAddClient = useCan("clients.create");
@@ -46,6 +58,17 @@ export function BriefScreen({ clientId, start }: { clientId?: string; start?: st
   // Text another screen handed over (Brainstorm, a transcript): taken once, on arrival. It is a
   // brief, so it starts a campaign unless the person chooses otherwise.
   const [handoff] = useState(takeBriefHandoff);
+  const [addressText] = useState(() => (text?.trim() ? text : null));
+  const router = useRouter();
+  // The text has been read: the address no longer carries it, so a reload or a shared link never
+  // fills the composer again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("text")) return;
+    url.searchParams.delete("text");
+    router.replace(`${url.pathname}${url.search}`, { scroll: false });
+  }, [router]);
+  const starting = handoff?.text ?? addressText;
   // What the address asked to start with (Home's "Start a campaign"), kept while a client is
   // being chosen.
   const [arrival] = useState(() => {
@@ -118,10 +141,10 @@ export function BriefScreen({ clientId, start }: { clientId?: string; start?: st
               ) : canBrief ? (
                 <NewConversation
                   client={client}
-                  initialIntent={handoff ? "campaign" : arrival.intent}
-                  initialText={handoff?.text}
-                  insert={handoff ? null : arrival.insert}
-                  autoFocus={handoff !== null || arrival.insert !== null}
+                  initialIntent={starting ? "campaign" : arrival.intent}
+                  initialText={starting ?? undefined}
+                  insert={starting ? null : arrival.insert}
+                  autoFocus={starting !== null || arrival.insert !== null}
                 />
               ) : (
                 <p className="rounded-xl border border-line px-4 py-3 text-sm text-steel">

@@ -1162,6 +1162,7 @@ describe("GET /v1/dashboard/learnings", () => {
       confidence: "HIGH",
       appliesTo: { platforms: ["INSTAGRAM", "TIKTOK"], postTypes: ["REEL", "TIKTOK"] },
       evidencePostIds: ["post-a", "post-b"],
+      evidence: [],
       applied: true,
       appliedAt: ago(DAY_MS).toISOString(),
       appliedInCampaignId: applying.id,
@@ -1813,8 +1814,8 @@ describe("query counts", () => {
     // pipeline: GROUP BY status, FAILED placements, attention count, 7 columns' ids, the cards;
     // alerts: tasks, jobs, held posts, blocked tasks, today's usage, accounts, posts, unread
     // metrics, failed weekly analyses, live variants with a 24-hour capture (and, if any, their
-    // baselines); learnings: one page; growth: clients, campaigns, approved posts, scored
-    // variants, newest baselines.
-    expect(one).toEqual([11, 10, 1, 5]);
+    // baselines); learnings: one page and its evidence posts; growth: clients, campaigns,
+    // approved posts, scored variants, newest baselines.
+    expect(one).toEqual([11, 10, 2, 5]);
   });
 });

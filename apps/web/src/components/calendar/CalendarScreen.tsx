@@ -5,16 +5,18 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PostDetailDrawer } from "@/components/post/PostDetailDrawer";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import { useCalendar } from "@/hooks/useCalendar";
 import { usePost } from "@/hooks/usePosts";
 import { usePendingMoves, useReschedulePublishJob } from "@/hooks/usePublishJobs";
+import { useChangeSchedule, useSchedulePlan } from "@/hooks/useSchedulePlan";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { clientIdFromParams } from "@/lib/client-param";
+import { usePageTools } from "@/lib/page-tools";
 import { definePreference } from "@/lib/preference";
 import { AgendaList } from "./AgendaList";
 import {
@@ -29,13 +31,16 @@ import {
   parseMonth,
   placeItems,
   shiftMonth,
+  suggestedCount,
   upNext,
   viewerTimeZone,
   viewerToday,
 } from "./calendar-model";
+import { CalendarLegend } from "./CalendarLegend";
 import { DayDialog } from "./DayDialog";
 import { EventDialog } from "./EventDialog";
 import { MonthGrid } from "./MonthGrid";
+import { planHref } from "./plan-model";
 import { UpNextCard } from "./UpNextCard";
 
 /*
@@ -48,6 +53,11 @@ import { UpNextCard } from "./UpNextCard";
  * Style refresh: one header row (month, previous / today / next, the filters), a month that fits
  * the window (three chips a day, "+N more" opens the day), "Up next" in a narrow panel beside it,
  * and below 768px an agenda grouped by day instead of the grid.
+ *
+ * Milestone 7: the times the Publisher suggested, waiting for a manager, sit on the calendar too,
+ * dashed in amber and never draggable; a legend says what every look means, and the header's
+ * "Publishing plan" (a Calendar tool in the rail too) counts the ones waiting for the client
+ * chosen (with all clients there is no one plan, so no count).
  */
 
 /** The viewer's day, rolling over at their midnight while the page stays open. */
@@ -83,6 +93,9 @@ export function CalendarScreen() {
   const calendar = useCalendar(calendarQuery(grid, clientId));
   const moves = usePendingMoves();
   const reschedule = useReschedulePublishJob();
+  // A suggested time's change, made in its dialog: held here, so the answer still arrives (as a
+  // toast) when the dialog has closed by then.
+  const change = useChangeSchedule();
   const canReschedule = useCan("publish.reschedule");
 
   const [openItemId, setOpenItemId] = useState<string | null>(null);
@@ -102,6 +115,20 @@ export function CalendarScreen() {
   );
   const openItem = items.find((item) => item.id === openItemId) ?? null;
 
+  // What waits for a manager: one client's whole plan, else the suggestions in this month's view.
+  const plan = useSchedulePlan(clientId ? { clientId } : null);
+  const waiting = clientId ? (plan.data?.waiting.length ?? suggestedCount(items)) : 0;
+  const planLink = planHref(clientId);
+  usePageTools([
+    {
+      id: "publishing-plan",
+      label: "Publishing plan",
+      icon: "schedule",
+      href: planLink,
+      count: waiting,
+    },
+  ]);
+
   const show = (view: { month: string; clientId: string | null }) =>
     router.replace(`${pathname}${calendarSearch(view, currentMonth)}`, { scroll: false });
 
@@ -120,7 +147,8 @@ export function CalendarScreen() {
   }
 
   const jobs = items.filter((item) => item.kind === "job").length;
-  const ghosts = items.length - jobs;
+  const suggested = suggestedCount(items);
+  const ghosts = items.length - jobs - suggested;
   const settling = calendar.isPlaceholderData && calendar.isFetching;
 
   return (
@@ -128,7 +156,26 @@ export function CalendarScreen() {
       <PageHeader
         hidden
         title="Calendar"
-        description="Scheduled and planned posts in each client's own time zone. Drag a scheduled post to another day to move it."
+        description="Scheduled, suggested and planned posts in each client's own time zone. Drag a scheduled post to another day to move it."
+        actions={
+          <ButtonLink
+            href={planLink}
+            variant={waiting > 0 ? "primary" : "secondary"}
+            size="sm"
+            aria-label={
+              waiting > 0
+                ? `Publishing plan, ${waiting} ${waiting === 1 ? "time" : "times"} waiting for approval`
+                : "Publishing plan"
+            }
+          >
+            Publishing plan
+            {waiting > 0 ? (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-void/25 px-1.5 text-xs tabular-nums">
+                {waiting}
+              </span>
+            ) : null}
+          </ButtonLink>
+        }
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -193,9 +240,10 @@ export function CalendarScreen() {
             ? "Loading the month…"
             : items.length === 0
               ? `Nothing planned for ${formatMonth(month)} yet. Approved posts show up here.`
-              : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${ghosts} planned`}
+              : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${suggested} suggested · ${ghosts} planned`}
         </p>
       </div>
+      <CalendarLegend className="mb-4" />
 
       {calendar.isError ? (
         <div className="mb-5 flex flex-col items-start gap-3">
@@ -258,7 +306,9 @@ export function CalendarScreen() {
         item={openItem}
         today={today}
         viewerZone={viewerZone}
+        change={change}
         onClose={() => setOpenItemId(null)}
+        onCloseItem={(itemId) => setOpenItemId((current) => (current === itemId ? null : current))}
         onMove={move}
         onOpenPost={setOpenPostId}
       />

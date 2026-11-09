@@ -154,6 +154,9 @@ export function clientSwitchHref(
   if (pathname === "/clients" || pathname.startsWith("/clients/")) {
     return clientId ? `/clients/${encodeURIComponent(clientId)}` : "/clients";
   }
+  // A tool screen of one client (the publishing plan, what was learned) stays that screen for the
+  // next client; its campaign belongs to the old one, so it goes.
+  if (CLIENT_TOOL_SCREENS.includes(pathname)) return withClient(pathname, clientId);
   const screen = activeNavItem(pathname);
   if (!screen) return clientId ? `/clients/${encodeURIComponent(clientId)}` : "/clients";
   if (!screen.takesClient) return screen.href;
@@ -169,9 +172,15 @@ export function clientSwitchHref(
   return withClient(query ? `${screen.href}?${query}` : screen.href, clientId);
 }
 
+/**
+ * Screens that are a tool of their tab rather than one of its own screens, each about one client
+ * at a time (milestone 7): the publishing plan under Calendar, what was learned under Results.
+ */
+export const CLIENT_TOOL_SCREENS: readonly string[] = ["/calendar/plan", "/results/insights"];
+
 /** Whether a page works on exactly one client, so "All clients" is not a choice there. */
 export function needsClient(pathname: string): boolean {
-  return activeNavItem(pathname)?.needsClient === true;
+  return CLIENT_TOOL_SCREENS.includes(pathname) || activeNavItem(pathname)?.needsClient === true;
 }
 
 /** Whether the client bar belongs on a page: one that works on a client, or a client's own. */

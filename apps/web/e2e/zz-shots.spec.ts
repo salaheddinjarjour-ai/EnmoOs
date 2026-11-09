@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import nodePath from "node:path";
-import type { CampaignDto, PostListResponse } from "@enmo/shared";
+import type {
+  ApprovalListResponse,
+  CampaignDto,
+  PostListResponse,
+  SchedulePlanResponse,
+} from "@enmo/shared";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { API_URL, DESIGN_DAEMON_PORT, E2E_ADMIN, WEB_URL } from "./env";
 import { designProjectIdFor, FakeDesignDaemon, solidPng } from "./fake-design";
@@ -40,6 +45,13 @@ import { BRIEF_COMPOSER, signIn } from "./helpers";
  * "tasks board"` runs only that one): a client and four tasks are added through the board's API
  * (overdue, due today, in progress, and one for the client given to nobody), then, at each size,
  * Home with "Your tasks", the board, and the client's page with its tasks.
+ *
+ * With SHOTS_PUBLISHING set, a seventh test takes the publishing plan (`-g "publishing plan"`): a
+ * one-post campaign is approved, so the Publisher's time waits for a person. At each size: the
+ * plan, the calendar with the suggestion (and its dialog), then on the desktop the change-time
+ * form; once approved, the plan's approved list and the calendar; once the post went out as a
+ * test and was measured, Results with its test numbers; What we learned (nothing yet: one post is
+ * too little for the Analyst); and the client's "Approve each publishing time first".
  */
 
 const DIR = process.env.SHOTS_DIR;
@@ -837,4 +849,217 @@ test("screenshots of the tasks board", async ({ browser }) => {
       await context.close();
     }
   }
+});
+
+test("screenshots of the publishing plan", async ({ browser }) => {
+  test.skip(!DIR || !process.env.SHOTS_PUBLISHING, "set SHOTS_DIR and SHOTS_PUBLISHING");
+  test.setTimeout(600_000);
+  const name = CLIENT ?? "Test Cafe";
+  const headers = { origin: WEB_URL };
+  const zone = "Asia/Riyadh";
+  type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+  let state: StorageState | undefined;
+  let clientId = "";
+  let campaignId = "";
+
+  /** A page of the given size, signed in from the saved session. */
+  async function at(size: { width: number; height: number }) {
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      ...(state ? { storageState: state } : {}),
+    });
+    return { context, page: await context.newPage() };
+  }
+  async function snap(page: Page, file: string, full = false) {
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${DIR}/${file}.png`, fullPage: full });
+  }
+  async function api<T>(page: Page, method: "GET" | "POST", path: string, data?: unknown) {
+    const response =
+      method === "GET"
+        ? await page.request.get(`${API_URL}/v1${path}`)
+        : await page.request.post(`${API_URL}/v1${path}`, { data: data ?? {}, headers });
+    expect(response.ok(), `${method} ${path} → ${response.status()}`).toBe(true);
+    return (await response.json()) as T;
+  }
+  const plan = (page: Page) =>
+    api<SchedulePlanResponse>(page, "GET", `/schedule-proposals?clientId=${clientId}`);
+  /** Every size, one page each: `shoot` takes its pictures. */
+  async function each(shoot: (page: Page, size: (typeof SIZES)[number]) => Promise<void>) {
+    for (const size of SIZES) {
+      const { context, page } = await at(size);
+      try {
+        await shoot(page, size);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  // A client in Riyadh with one post approved: its time waits in the plan.
+  {
+    const { context, page } = await at(SIZES[0]);
+    try {
+      await signIn(page, E2E_ADMIN);
+      state = await context.storageState();
+      const created = await api<{ id: string }>(page, "POST", "/clients", {
+        name,
+        timezone: zone,
+        brandVoice: "Calm, green and plain. Iced drinks first.",
+        enabledPlatforms: ["INSTAGRAM"],
+      });
+      clientId = created.id;
+      const { now } = await api<{ now: string }>(page, "GET", "/e2e/clock");
+      const day = (offset: number) =>
+        new Date(Date.parse(now) + offset * 86_400_000).toISOString().slice(0, 10);
+      const campaign = await api<CampaignDto>(page, "POST", "/campaigns", {
+        clientId,
+        message: `Spring campaign for ${name}: 1 static on Instagram, ${day(2)} to ${day(8)}, push the iced line`,
+      });
+      campaignId = campaign.id;
+      let graphId = "";
+      await expect
+        .poll(
+          async () => {
+            const latest = (await api<CampaignDto>(page, "GET", `/campaigns/${campaignId}`))
+              .latestGraph;
+            graphId = latest?.status === "PROPOSED" ? latest.id : "";
+            return graphId;
+          },
+          { timeout: 90_000, intervals: [1_000] },
+        )
+        .not.toBe("");
+      await api(page, "POST", `/task-graphs/${graphId}/approve`);
+      await expect
+        .poll(
+          async () =>
+            (await api<PostListResponse>(page, "GET", `/posts?campaignId=${campaignId}`)).items.map(
+              (post) => post.status,
+            ),
+          { timeout: 180_000, intervals: [2_000] },
+        )
+        .toEqual(["PENDING_APPROVAL"]);
+      const rounds = await api<ApprovalListResponse>(
+        page,
+        "GET",
+        `/approvals?campaignId=${campaignId}`,
+      );
+      await api(page, "POST", `/approvals/${rounds.items[0]!.id}/decision`, {
+        decision: "APPROVE",
+      });
+      await expect.poll(async () => (await plan(page)).waiting.length, { timeout: 60_000 }).toBe(1);
+    } finally {
+      await context.close();
+    }
+  }
+
+  const planPath = `/calendar/plan?client=${clientId}`;
+  const waitingRow = (page: Page) =>
+    page.getByRole("list", { name: "Waiting for approval" }).getByRole("listitem").first();
+
+  // The plan, waiting; the calendar with the suggestion, and its dialog.
+  await each(async (page, size) => {
+    await page.goto(planPath);
+    await expect(waitingRow(page)).toBeVisible();
+    await snap(page, `${size.name}-publishing-plan-waiting`, true);
+    const month = (await plan(page)).waiting[0]!.localDate.slice(0, 7);
+    await page.goto(`/calendar?client=${clientId}&month=${month}`);
+    const chip = page.getByRole("button", { name: /suggested, waiting for approval/ }).first();
+    await expect(chip).toBeVisible();
+    await snap(page, `${size.name}-calendar-suggested`);
+    await chip.click();
+    await expect(page.getByRole("link", { name: "Open the publishing plan" })).toBeVisible();
+    await snap(page, `${size.name}-calendar-suggested-dialog`);
+    if (size.name === "desktop") {
+      await page.getByRole("button", { name: "Change time" }).click();
+      await expect(page.getByRole("form", { name: "Change the time" })).toBeVisible();
+      await snap(page, `${size.name}-calendar-change-time`);
+      await page.goto(planPath);
+      await waitingRow(page).getByRole("button", { name: "Change time" }).click();
+      await expect(page.getByRole("form", { name: "Change the time" })).toBeVisible();
+      await snap(page, `${size.name}-publishing-plan-change-time`);
+    }
+  });
+
+  // Approved: the plan's approved list and the calendar.
+  {
+    const { context, page } = await at(SIZES[0]);
+    try {
+      await page.goto(planPath);
+      await waitingRow(page)
+        .getByRole("button", { name: /^Approve / })
+        .click();
+      await expect(page.getByRole("list", { name: "Approved" })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  }
+  const approved = await (async () => {
+    const { context, page } = await at(SIZES[0]);
+    try {
+      return (await plan(page)).approved[0]!;
+    } finally {
+      await context.close();
+    }
+  })();
+  await each(async (page, size) => {
+    await page.goto(planPath);
+    await expect(page.getByRole("list", { name: "Approved" })).toBeVisible();
+    await snap(page, `${size.name}-publishing-plan-approved`, true);
+    await page.goto(`/calendar?client=${clientId}&month=${approved.localDate.slice(0, 7)}`);
+    await expect(page.getByRole("button", { name: /· Scheduled ·/ }).first()).toBeVisible();
+    await snap(page, `${size.name}-calendar-scheduled`);
+  });
+
+  // It goes out as a test at its slot and is measured: Results label the test numbers.
+  {
+    const { context, page } = await at(SIZES[0]);
+    try {
+      const { now } = await api<{ now: string }>(page, "GET", "/e2e/clock");
+      const ahead = Date.parse(approved.slotStart) + 60_000 - Date.parse(now);
+      if (ahead > 0) await api(page, "POST", "/e2e/clock", { advanceMs: ahead });
+      await api(page, "POST", "/e2e/ticks/publish");
+      await expect
+        .poll(
+          async () =>
+            (
+              await api<PostListResponse>(page, "GET", `/posts?campaignId=${campaignId}`)
+            ).items[0]!.publishing.map((entry) => entry.status),
+          { timeout: 45_000 },
+        )
+        .toEqual(["PUBLISHED"]);
+      await api(page, "POST", "/e2e/clock", { advanceMs: 73 * 3_600_000 });
+      await api(page, "POST", "/e2e/ticks/metrics");
+      await expect
+        .poll(
+          async () =>
+            (
+              await api<{ testPosts: number }>(
+                page,
+                "GET",
+                `/results?clientId=${clientId}&campaignId=${campaignId}`,
+              )
+            ).testPosts,
+          { timeout: 45_000 },
+        )
+        .toBe(1);
+    } finally {
+      await context.close();
+    }
+  }
+  await each(async (page, size) => {
+    await page.goto(`/results?client=${clientId}&campaign=${campaignId}`);
+    await expect(page.getByRole("note").filter({ hasText: "test numbers" })).toBeVisible();
+    await snap(page, `${size.name}-results-test-numbers`, true);
+    await page.goto(`/results/insights?client=${clientId}`);
+    await expect(page.getByRole("heading", { level: 1, name: "What we learned" })).toBeVisible();
+    await snap(page, `${size.name}-insights-empty`);
+    if (size.name === "desktop") {
+      await page.goto(`/clients/${clientId}?tab=client-access`);
+      await expect(
+        page.getByRole("checkbox", { name: /Approve each publishing time first/ }),
+      ).toBeVisible();
+      await snap(page, `${size.name}-client-schedule-setting`);
+    }
+  });
 });

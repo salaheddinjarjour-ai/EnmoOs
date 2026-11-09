@@ -106,6 +106,11 @@ export const ClientDto = z.object({
   logoUrl: z.string().nullable(),
   /** Phase 2: an approved post is scheduled only once the client approved it by link. */
   requireClientApproval: z.boolean(),
+  /**
+   * A person approves the Publisher's time for each post before it is scheduled (milestone 7;
+   * on by default). Off: the Publisher's time is scheduled at once.
+   */
+  scheduleApproval: z.boolean(),
   /** Who created the client; null for clients made before this was recorded. */
   createdById: Id.nullable(),
   /**
@@ -186,6 +191,7 @@ export const UpdateClientRequest = z
     // a local-development storage address (http) is judged like a production one.
     logoUrl: z.string().max(2048).nullable(),
     requireClientApproval: z.boolean(),
+    scheduleApproval: z.boolean(),
   })
   .partial()
   .refine((body) => Object.values(body).some((value) => value !== undefined), {

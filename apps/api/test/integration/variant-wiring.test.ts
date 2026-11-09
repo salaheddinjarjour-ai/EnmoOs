@@ -266,7 +266,7 @@ describe("publishing", () => {
     expect(await variantsReady(testDb(), post.id)).toBe(true);
 
     const result = await schedulePost(t.deps, { postId: post.id, round: 1 });
-    expect(result).toEqual({ status: "done", scheduled: 3, unscheduled: 0 });
+    expect(result).toEqual({ status: "done", scheduled: 3, suggested: 0, unscheduled: 0 });
     const rows = await testDb().postVariant.findMany({
       where: { postId: post.id },
       include: { publishJob: { select: { status: true } } },
@@ -295,6 +295,7 @@ describe("publishing", () => {
     expect(await schedulePost(t.deps, { postId: post.id, round: 1 })).toEqual({
       status: "done",
       scheduled: 0,
+      suggested: 0,
       unscheduled: 1,
     });
   });

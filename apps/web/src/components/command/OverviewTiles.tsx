@@ -65,7 +65,7 @@ export function OverviewTiles({
             !upcoming
               ? null
               : upcoming.planned > 0
-                ? `${upcoming.planned} more planned, not yet timed`
+                ? `${upcoming.planned} more planned, not scheduled yet`
                 : "Publishing slots"
           }
         />

@@ -1,12 +1,16 @@
 import type {
   CalendarGhostItem,
   CalendarJobItem,
+  CalendarProposalItem,
   CalendarResponse,
   PublishJobDto,
 } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  CALENDAR_LEGEND,
+  calendarState,
+  chipTitle,
   calendarQuery,
   calendarSearch,
   clientChips,
@@ -21,7 +25,9 @@ import {
   ghostNote,
   isCancellable,
   isGhostSchedulable,
+  isProposal,
   isReschedulable,
+  itemTime,
   isRetryable,
   liveUrlOf,
   monthGrid,
@@ -29,6 +35,10 @@ import {
   parseMonth,
   placeItems,
   shiftMonth,
+  STATE_MARK,
+  STATE_SURFACE,
+  suggestedCount,
+  upNext,
   viewerToday,
   withJob,
 } from "./calendar-model";
@@ -357,5 +367,133 @@ describe("withJob", () => {
 
   it("leaves a range without the job alone", () => {
     expect(withJob(range, publishJob({ id: "elsewhere" }))).toBe(range);
+  });
+});
+
+function proposal(overrides: Partial<CalendarProposalItem> = {}): CalendarProposalItem {
+  return {
+    kind: "proposal",
+    id: "sp-1",
+    variantId: "variant-3",
+    postId: "post-3",
+    campaignId: "campaign-1",
+    clientId: "client-1",
+    clientName: "Qahwa Co",
+    platform: "INSTAGRAM",
+    postType: "STATIC",
+    date: "2026-10-01",
+    timezone: "Asia/Riyadh",
+    title: "Cold brew at noon",
+    thumbUrl: null,
+    // 12:00 in Riyadh: before the 19:00 job that day
+    slotStart: "2026-10-01T09:00:00.000Z",
+    version: 2,
+    slotSource: "publisher",
+    reason: "Lunchtime",
+    confidence: "LOW",
+    confidenceNote: "None of this client's Instagram posts has been measured yet.",
+    createdBy: null,
+    ...overrides,
+  };
+}
+
+describe("suggested times (milestone 7)", () => {
+  it("reads Suggested, never Scheduled, and is never moved, retried or cancelled here", () => {
+    const item = proposal();
+    expect(isProposal(item)).toBe(true);
+    expect(eventStatus(item)).toEqual({ label: "Suggested", tone: "suggested" });
+    expect(isReschedulable(item)).toBe(false);
+    expect(isCancellable(item)).toBe(false);
+    expect(isRetryable(item)).toBe(false);
+    expect(liveUrlOf(item)).toBeNull();
+  });
+
+  it("names its chip as waiting for approval, at its client-local time", () => {
+    const time = eventTime(proposal().slotStart, "Asia/Riyadh", "Asia/Riyadh").local;
+    expect(time).toBe("12:00");
+    expect(eventLabel(proposal(), time)).toBe(
+      "Qahwa Co · Instagram · 12:00 · suggested, waiting for approval · Cold brew at noon",
+    );
+  });
+
+  it("has a time like a job, unlike a ghost", () => {
+    expect(itemTime(proposal())).toBe("2026-10-01T09:00:00.000Z");
+    expect(itemTime(job())).toBe("2026-10-01T16:00:00.000Z");
+    expect(itemTime(ghost())).toBeNull();
+  });
+
+  it("is counted for the publishing plan, and kept out of Up next", () => {
+    const items = [job(), proposal(), proposal({ id: "sp-2" }), ghost()];
+    expect(suggestedCount(items)).toBe(2);
+    expect(upNext(items, Date.parse("2026-09-30T00:00:00.000Z"), 5).map((item) => item.id)).toEqual(
+      ["job-1"],
+    );
+  });
+
+  it("keeps the day's order when a job moves: timed items by time, ghosts last", () => {
+    const range: CalendarResponse = {
+      from: "2026-09-28",
+      to: "2026-11-08",
+      items: [proposal(), job(), ghost()],
+    };
+    // 10:00 Riyadh: now ahead of the 12:00 suggestion
+    const moved = withJob(
+      range,
+      publishJob({ date: "2026-10-01", scheduledFor: "2026-10-01T07:00:00.000Z" }),
+    );
+    expect(moved.items.map((item) => item.id)).toEqual(["job-1", "sp-1", "ghost:post-2:FACEBOOK"]);
+  });
+
+  it("explains every look in the legend, Suggested apart from Scheduled", () => {
+    expect(CALENDAR_LEGEND.map((entry) => entry.label)).toEqual([
+      "Planned",
+      "Suggested",
+      "Scheduled",
+      "Live",
+      "Not posted (test)",
+      "Failed",
+      "Test",
+    ]);
+    // The Test tag is said true of every test run, scheduled or done.
+    expect(CALENDAR_LEGEND.at(-1)?.note).toBe("A test run: nothing is posted on the account");
+  });
+
+  it("puts every item in the state its legend sample draws, each told apart from the rest", () => {
+    expect(calendarState(ghost())).toBe("planned");
+    expect(calendarState(proposal())).toBe("suggested");
+    expect(calendarState(job({ status: "SCHEDULED" }))).toBe("scheduled");
+    expect(calendarState(job({ status: "SCHEDULED", dryRun: true }))).toBe("scheduled");
+    expect(calendarState(job({ status: "QUEUED" }))).toBe("working");
+    expect(calendarState(job({ status: "PUBLISHING" }))).toBe("working");
+    expect(calendarState(job({ status: "PUBLISHED", dryRun: false }))).toBe("live");
+    expect(calendarState(job({ status: "PUBLISHED", dryRun: true }))).toBe("not-posted");
+    expect(calendarState(job({ status: "FAILED" }))).toBe("failed");
+    expect(calendarState(job({ status: "CANCELLED" }))).toBe("cancelled");
+
+    // The six looks of the legend: a chip draws its state's surface and mark, the sample the same,
+    // and no two of them look alike (a Scheduled test run is not a Not posted one).
+    const looks = CALENDAR_LEGEND.flatMap((entry) =>
+      entry.id === "test-tag"
+        ? []
+        : [`${STATE_SURFACE[entry.id]} | ${JSON.stringify(STATE_MARK[entry.id])}`],
+    );
+    expect(looks).toHaveLength(6);
+    expect(new Set(looks).size).toBe(6);
+    expect(STATE_SURFACE.scheduled).not.toBe(STATE_SURFACE["not-posted"]);
+    // Told apart by the mark's shape, not only its colour.
+    expect(STATE_MARK.scheduled?.shape).toBe("clock");
+    expect(STATE_MARK["not-posted"]?.shape).toBe("crossed");
+  });
+
+  it("says a chip's state in words on hover, before its time, platform and title", () => {
+    const time = eventTime("2026-11-11T08:00:00.000Z", "Asia/Riyadh", "Asia/Riyadh");
+    expect(chipTitle(job({ status: "SCHEDULED" }), time)).toBe(
+      `Scheduled · 11:00 Instagram · Iced cardamom, in two seconds\n${time.tooltip}`,
+    );
+    expect(chipTitle(job({ status: "PUBLISHED", dryRun: true }), time)).toMatch(
+      /^Not posted \(test\) · 11:00 Instagram · /,
+    );
+    expect(chipTitle(proposal(), time)).toMatch(/^Suggested · 11:00 Instagram · /);
+    expect(chipTitle(ghost(), null)).toBe("Planned · Facebook · p2");
   });
 });

@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { Platform, PostStatus, PostType, PublishStatus } from "../enums";
-import { Id, IsoDate, IsoDateTime } from "./common";
+import { Confidence, Platform, PostStatus, PostType, PublishStatus } from "../enums";
+import { Id, IsoDate, IsoDateTime, NamedRef } from "./common";
 import { SlotSource } from "./publish-job";
 
 /*
  * The calendar (DESIGN §E "calendar", §G MonthGrid): every client's publish jobs across a range of
- * days, plus ghost slots for planned posts that have no job yet. Each item sits on a day of its
+ * days, the times the Publisher suggested that wait for a person (milestone 7), plus ghost slots
+ * for planned posts that have neither yet. Each item sits on a day of its
  * client's calendar (`date`, in `timezone`): the day a drag reschedules to is the same kind of day.
  */
 
@@ -70,6 +71,27 @@ export const CalendarJobItem = CalendarItemBase.extend({
 export type CalendarJobItem = z.infer<typeof CalendarJobItem>;
 
 /**
+ * A time the Publisher suggested for an approved post, waiting for a person to approve it in the
+ * publishing plan (dto/schedule-plan.ts). Never draggable: changing it makes a new version there.
+ */
+export const CalendarProposalItem = CalendarItemBase.extend({
+  kind: z.literal("proposal"),
+  /** The ScheduleProposal id. */
+  id: Id,
+  variantId: Id,
+  slotStart: IsoDateTime,
+  version: z.int().positive(),
+  slotSource: SlotSource,
+  reason: z.string(),
+  confidence: Confidence.nullable(),
+  /** What the confidence rests on, in plain words; null for a time a person chose. */
+  confidenceNote: z.string().nullable(),
+  /** Who chose a time by hand; null for the Publisher's or the optimizer's. */
+  createdBy: NamedRef.nullable(),
+});
+export type CalendarProposalItem = z.infer<typeof CalendarProposalItem>;
+
+/**
  * A planned post on one of its platforms with no job yet: its targetDate from the plan, drawn
  * dashed at 40% opacity and never draggable.
  */
@@ -85,10 +107,17 @@ export function calendarGhostId(postId: string, platform: Platform): string {
   return `ghost:${postId}:${platform}`;
 }
 
-export const CalendarItemDto = z.discriminatedUnion("kind", [CalendarJobItem, CalendarGhostItem]);
+export const CalendarItemDto = z.discriminatedUnion("kind", [
+  CalendarJobItem,
+  CalendarProposalItem,
+  CalendarGhostItem,
+]);
 export type CalendarItemDto = z.infer<typeof CalendarItemDto>;
 
-/** Items ordered by date, then time (jobs by scheduledFor, ghosts after the day's jobs). */
+/**
+ * Items ordered by date, then time (jobs by scheduledFor, suggestions by slotStart), ghosts after
+ * the day's timed items.
+ */
 export const CalendarResponse = z.object({
   from: IsoDate,
   to: IsoDate,

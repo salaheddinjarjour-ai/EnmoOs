@@ -23,6 +23,8 @@ export const AUDIT_ENTITY = {
   teamUpload: "TeamUpload",
   // A design brought in from the Design workspace and used as an asset version (milestone 6)
   designArtifact: "DesignArtifact",
+  // A suggested publishing time approved or changed in the publishing plan (milestone 7)
+  scheduleProposal: "ScheduleProposal",
 } as const;
 
 export interface AuditEntry {

@@ -1,6 +1,14 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { API_URL, E2E_ADMIN, PIPELINE_ACTIONS } from "./env";
-import { addChips, briefFor, primaryNav, signIn, toast } from "./helpers";
+import {
+  addChips,
+  briefFor,
+  clientIdNamed,
+  primaryNav,
+  scheduleAtOnce,
+  signIn,
+  toast,
+} from "./helpers";
 
 /*
  * Phase 2 exit (DESIGN "Phase 2 — First words"): brief → caption drafts → approve in the UI,
@@ -71,6 +79,8 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, await clientIdNamed(page, CLIENT));
 
   // The Brief, for the client chosen in the client bar: it has no conversation yet.
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();

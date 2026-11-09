@@ -6,6 +6,7 @@ import {
   type CalendarGhostItem,
   type CalendarItemDto,
   type CalendarJobItem,
+  type CalendarProposalItem,
   type CalendarQuery,
   type CalendarResponse,
   type PostStatus,
@@ -172,6 +173,24 @@ export function eventTime(scheduledFor: string, clientZone: string, viewerZone: 
 
 /* ── Items ──────────────────────────────────────────────────────────────────────────────────── */
 
+/** A time the Publisher suggested, waiting for a person in the publishing plan (milestone 7). */
+export function isProposal(item: CalendarItemDto): item is CalendarProposalItem {
+  return item.kind === "proposal";
+}
+
+/** When an item goes (or would go) out: a job's slot, a suggestion's; a ghost has no time yet. */
+export function itemTime(item: CalendarItemDto): string | null {
+  switch (item.kind) {
+    case "job":
+      return item.scheduledFor;
+    case "proposal":
+      return item.slotStart;
+    case "ghost":
+      return null;
+  }
+}
+
+/** A suggestion never drags: changing its time makes a new version in the publishing plan. */
 export function isReschedulable(item: CalendarItemDto): item is CalendarJobItem {
   return item.kind === "job" && RESCHEDULABLE_PUBLISH_STATUSES.includes(item.status);
 }
@@ -237,9 +256,13 @@ export function liveUrlOf(item: CalendarItemDto): string | null {
   return item.kind === "job" && item.status === "PUBLISHED" && !item.dryRun ? item.liveUrl : null;
 }
 
-/** A job's publish state (a published one reads Live); a ghost is Planned. */
+/**
+ * A job's publish state (a published one reads Live); a ghost is Planned; a time the Publisher
+ * suggested is Suggested until a person approves it, never Scheduled.
+ */
 export function eventStatus(item: CalendarItemDto): PublishMarkStatus {
   if (item.kind === "ghost") return { label: "Planned", tone: "planned" };
+  if (item.kind === "proposal") return { label: "Suggested", tone: "suggested" };
   return item.status === "PUBLISHED" && item.dryRun
     ? { label: "Not posted (test)", tone: "waiting" }
     : publishMark(item.status);
@@ -258,6 +281,9 @@ export const SLOT_SOURCE_LABEL: Readonly<Record<SlotSource, string>> = {
 export function eventLabel(item: CalendarItemDto, time: string | null): string {
   const where = `${item.clientName} · ${PLATFORM_LABEL[item.platform]}`;
   if (item.kind === "ghost") return `${where} · planned · ${item.title}`;
+  if (item.kind === "proposal") {
+    return `${where} · ${time ?? "time to come"} · suggested, waiting for approval · ${item.title}`;
+  }
   const when = time ?? "moving";
   return `${where} · ${when} · ${eventStatus(item).label} · ${item.title}`;
 }
@@ -357,14 +383,13 @@ function pushTo(byDay: Map<string, CalendarEntry[]>, entry: CalendarEntry): void
   else byDay.set(entry.date, [entry]);
 }
 
-/** The API's order: by day, a day's jobs by time before its ghosts. */
+/** The API's order: by day, a day's timed items (jobs, suggestions) by time before its ghosts. */
 function compareItems(a: CalendarItemDto, b: CalendarItemDto): number {
   if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-  if (a.kind !== b.kind) return a.kind === "job" ? -1 : 1;
-  if (a.kind === "job" && b.kind === "job" && a.scheduledFor !== b.scheduledFor) {
-    return Date.parse(a.scheduledFor) - Date.parse(b.scheduledFor);
-  }
-  return 0;
+  const at = itemTime(a);
+  const bt = itemTime(b);
+  if (at === null || bt === null) return at === bt ? 0 : at === null ? 1 : -1;
+  return Date.parse(at) - Date.parse(bt);
 }
 
 /**
@@ -392,6 +417,106 @@ export function withJob(response: CalendarResponse, job: PublishJobDto): Calenda
     lastError: job.lastError,
   };
   return { ...response, items: [...others, updated].sort(compareItems) };
+}
+
+/* ── The legend (milestone 7) ───────────────────────────────────────────────────────────────── */
+
+export type LegendState =
+  "planned" | "suggested" | "scheduled" | "live" | "not-posted" | "failed" | "test-tag";
+
+/**
+ * Every way an item can look, in the order a post moves through them, with what each means, then
+ * the "Test" tag any test run wears (scheduled or done).
+ */
+export const CALENDAR_LEGEND: ReadonlyArray<{ id: LegendState; label: string; note: string }> = [
+  { id: "planned", label: "Planned", note: "In the campaign plan, no time yet" },
+  { id: "suggested", label: "Suggested", note: "A time waiting for a manager's approval" },
+  { id: "scheduled", label: "Scheduled", note: "Approved: goes out at its time" },
+  { id: "live", label: "Live", note: "Out on the platform" },
+  { id: "not-posted", label: "Not posted (test)", note: "A test run whose time came" },
+  { id: "failed", label: "Failed", note: "Publishing failed: open it to retry" },
+  { id: "test-tag", label: "Test", note: "A test run: nothing is posted on the account" },
+];
+
+/**
+ * How an item looks on the calendar: one of the legend's states, or a job on its way out (Queued,
+ * Publishing) or called off, which the legend doesn't list. A chip and its legend sample draw a
+ * state the same way (STATE_SURFACE, STATE_MARK), so what the legend shows is what the month shows.
+ */
+export type CalendarState = Exclude<LegendState, "test-tag"> | "working" | "cancelled";
+
+export function calendarState(item: CalendarItemDto): CalendarState {
+  if (item.kind === "ghost") return "planned";
+  if (item.kind === "proposal") return "suggested";
+  switch (item.status) {
+    case "SCHEDULED":
+      return "scheduled";
+    case "QUEUED":
+    case "PUBLISHING":
+      return "working";
+    case "PUBLISHED":
+      return item.dryRun ? "not-posted" : "live";
+    case "FAILED":
+      return "failed";
+    case "CANCELLED":
+      return "cancelled";
+  }
+}
+
+/** Each state's border and background, on a chip and on its legend sample alike. */
+export const STATE_SURFACE: Readonly<Record<CalendarState, string>> = {
+  planned: "border-dashed border-paper/35 bg-transparent",
+  suggested: "border-dashed border-amber-400/70 bg-amber-400/[0.08]",
+  scheduled: "border-line-strong bg-panel",
+  working: "border-line-strong bg-panel",
+  live: "border-line-strong bg-panel",
+  "not-posted": "border-line bg-raised",
+  failed: "border-red-400/50 bg-panel",
+  cancelled: "border-line bg-panel",
+};
+
+/** The shapes a state's mark takes (CalendarStateMark draws them). */
+export type MarkShape = "dot" | "ring" | "clock" | "crossed";
+
+export interface StateMark {
+  shape: MarkShape;
+  /** Its colour (and motion), as classes. */
+  tone: string;
+}
+
+/**
+ * Each state's mark, on a chip and on its legend sample alike: an amber ring (suggested), a clock
+ * (scheduled), a green dot (live; pulsing while on its way out), a crossed-out circle (not posted),
+ * a red dot (failed). Planned and cancelled have none. Scheduled and Not posted are told apart by
+ * the shape itself, not by a hairline, as well as by their ground.
+ */
+export const STATE_MARK: Readonly<Record<CalendarState, StateMark | null>> = {
+  planned: null,
+  suggested: { shape: "ring", tone: "border-amber-400" },
+  scheduled: { shape: "clock", tone: "text-paper/80" },
+  working: { shape: "dot", tone: "animate-agent-pulse bg-enmo" },
+  live: { shape: "dot", tone: "bg-enmo" },
+  "not-posted": { shape: "crossed", tone: "text-steel" },
+  failed: { shape: "dot", tone: "bg-red-400" },
+  cancelled: null,
+};
+
+/**
+ * A chip's hover text: its state in words first (a mouse user reads it without opening the
+ * item), then its time and platform, the post's title, and the time spelled out in both zones.
+ */
+export function chipTitle(
+  item: CalendarItemDto,
+  time: Pick<EventTime, "local" | "tooltip"> | null,
+): string {
+  const where = PLATFORM_LABEL[item.platform];
+  const line = `${eventStatus(item).label} · ${time ? `${time.local} ${where}` : where} · ${item.title}`;
+  return time ? `${line}\n${time.tooltip}` : line;
+}
+
+/** Suggested times on the calendar: what the "Publishing plan" button counts. */
+export function suggestedCount(items: readonly CalendarItemDto[]): number {
+  return items.filter(isProposal).length;
 }
 
 /* ── Agenda and Up next (style refresh) ─────────────────────────────────────────────────────── */

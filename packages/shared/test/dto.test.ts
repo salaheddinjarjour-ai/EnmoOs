@@ -56,6 +56,7 @@ const client = {
   website: "https://qahwa.example",
   logoUrl: null,
   requireClientApproval: false,
+  scheduleApproval: true,
   createdById: null,
   inSetup: false,
   archivedAt: null,

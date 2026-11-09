@@ -476,6 +476,28 @@ const ROUTES: readonly RouteCase[] = [
     access: "publish.cancel",
     url: `/v1/publish-jobs/${MISSING}/cancel`,
   },
+
+  // ── the publishing plan (full experience, milestone 7) ──
+  {
+    method: "GET",
+    route: "/v1/schedule-proposals",
+    access: "calendar.read",
+    url: `/v1/schedule-proposals?clientId=${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/schedule-proposals/approve",
+    access: "publish.reschedule",
+    url: "/v1/schedule-proposals/approve",
+    payload: () => ({ ids: [MISSING] }),
+  },
+  {
+    method: "POST",
+    route: "/v1/schedule-proposals/:id/change",
+    access: "publish.reschedule",
+    url: `/v1/schedule-proposals/${MISSING}/change`,
+    payload: () => ({ date: "2030-01-01", time: "18:00" }),
+  },
   {
     method: "GET",
     route: "/v1/oauth/meta/start",

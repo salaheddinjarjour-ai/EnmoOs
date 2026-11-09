@@ -7,7 +7,7 @@ import type {
   PostListResponse,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { BRIEF_COMPOSER, signIn, toast } from "./helpers";
+import { BRIEF_COMPOSER, scheduleAtOnce, signIn, toast } from "./helpers";
 
 /*
  * Phase 6 exit, in the browser (DESIGN "Phase 6 — The loop", exit check (f)): content visibly
@@ -239,6 +239,8 @@ test("week 1: a new brief's thread keeps up with the Manager when its first read
     brandVoice: "Warm and precise. Sweet things, made slowly.",
     enabledPlatforms: ["INSTAGRAM"],
   });
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, shared.client.id);
   const first = nextMonday(await clockNow(page));
   shared.weeks = [0, 1, 2].map((offset) => ({ monday: addDays(first, offset * 7) }));
   const week = shared.weeks[0]!;

@@ -1,6 +1,7 @@
 import type { Prisma } from "@enmo/db";
 import {
   BaselineSource,
+  MetricsSource,
   RESULTS_DEFAULT_DAYS,
   addIsoDays,
   type ResultsQuery,
@@ -43,13 +44,14 @@ export const PUBLISHED_VARIANT_SELECT = {
       campaign: { select: { name: true } },
     },
   },
-  publishJob: { select: { publishedAt: true, liveUrl: true } },
+  publishJob: { select: { publishedAt: true, liveUrl: true, dryRun: true } },
   metrics: {
     orderBy: { ageHours: "desc" },
     take: 1,
     select: {
       capturedAt: true,
       ageHours: true,
+      source: true,
       views: true,
       reach: true,
       likes: true,
@@ -82,7 +84,17 @@ export function publishedVariantOf(row: PublishedVariantRow): PublishedVariant |
     platform: row.platform,
     publishedAt,
     liveUrl: row.publishJob?.liveUrl ?? null,
-    capture: row.metrics[0] ?? null,
+    dryRun: row.publishJob?.dryRun ?? false,
+    capture: row.metrics[0]
+      ? {
+          ...row.metrics[0],
+          source: parseStored(
+            MetricsSource,
+            row.metrics[0].source,
+            `PerformanceMetric of ${row.id}`,
+          ),
+        }
+      : null,
   };
 }
 
@@ -140,18 +152,22 @@ export function inclusiveDays(from: string, to: string): number {
   );
 }
 
-/** The results of `client` for the client-local days `from` to `to`, both included. */
+/**
+ * The results of `client` for the client-local days `from` to `to`, both included; only
+ * `campaign`'s posts when one is given (milestone 7).
+ */
 export async function resultsFor(
   deps: Pick<Deps, "prisma" | "config">,
   client: ResultsClient,
   from: string,
   to: string,
+  campaign: { id: string; name: string } | null = null,
 ): Promise<ResultsResponse> {
   const range = localWeekRange(from, client.timezone, inclusiveDays(from, to));
   const [rows, baselines] = await Promise.all([
     deps.prisma.postVariant.findMany({
       where: {
-        post: { clientId: client.id },
+        post: { clientId: client.id, ...(campaign ? { campaignId: campaign.id } : {}) },
         publishJob: {
           is: {
             status: "PUBLISHED",
@@ -169,8 +185,12 @@ export async function resultsFor(
     const variant = publishedVariantOf(row);
     return variant ? [postRowOf(variant, newest)] : [];
   });
+  const captured = posts.flatMap((post) => (post.capturedAt ? [post.capturedAt] : []));
   return {
     client: { id: client.id, name: client.name },
+    campaign,
+    testPosts: posts.filter((post) => post.source === "synthetic" || post.dryRun).length,
+    lastCapturedAt: captured.length > 0 ? captured.sort().at(-1)! : null,
     timezone: client.timezone,
     from,
     to,
@@ -186,5 +206,12 @@ export async function getResults(
   const client = await activeClient(deps, query.clientId);
   const to = query.to ?? calendarDay(deps.clock.now(), client.timezone);
   const from = query.from ?? addIsoDays(to, -(RESULTS_DEFAULT_DAYS - 1));
-  return resultsFor(deps, client, from, to);
+  const campaign = query.campaignId
+    ? await deps.prisma.campaign.findFirst({
+        where: { id: query.campaignId, clientId: client.id },
+        select: { id: true, name: true },
+      })
+    : null;
+  if (query.campaignId && !campaign) throw notFound("Campaign");
+  return resultsFor(deps, client, from, to, campaign);
 }

@@ -2,9 +2,11 @@
 
 import type { CampaignDto } from "@enmo/shared";
 import Link from "next/link";
+import { planHref } from "@/components/calendar/plan-model";
 import { CampaignStatusBadge } from "@/components/chat/CampaignStatusBadge";
 import { newConversationHref } from "@/components/chat/conversation-model";
 import { Button } from "@/components/ui/Button";
+import { resultsHref } from "@/components/results/results-model";
 import { RelativeTime } from "@/components/ui/time";
 import { VIEW_TITLE, type CampaignView, type HeaderState } from "./campaign-view-model";
 
@@ -12,7 +14,8 @@ import { VIEW_TITLE, type CampaignView, type HeaderState } from "./campaign-view
  * The top of a campaign's page, the same in all four views: the way back to the Brief (and, from
  * another view, to the chat), the campaign's name, where it stands, whose it is, and the ONE thing
  * there is to do next, worked out from what is recorded (campaign-view-model headerState). While
- * the team works there is no button, only the line saying what is happening.
+ * the team works there is no button, only the line saying what is happening. Its results and its
+ * publishing plan (milestone 7) are a link away.
  */
 
 const CRUMB = "transition-colors duration-200 hover:text-paper";
@@ -80,6 +83,22 @@ export function CampaignHeader({
             <span>
               Briefed <RelativeTime iso={campaign.briefAt} />
             </span>
+            {campaign.client ? (
+              <span className="flex items-center gap-3">
+                <Link
+                  href={planHref(campaign.client.id, campaign.id)}
+                  className="text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+                >
+                  Publishing plan
+                </Link>
+                <Link
+                  href={resultsHref(campaign.client.id, campaign.id)}
+                  className="text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+                >
+                  Results
+                </Link>
+              </span>
+            ) : null}
           </div>
         </div>
         {state?.label ? (

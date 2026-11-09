@@ -60,6 +60,7 @@ export * from "./dto/agent-run";
 export * from "./dto/asset";
 export * from "./dto/publish-job";
 export * from "./dto/calendar";
+export * from "./dto/schedule-plan";
 export * from "./dto/oauth";
 export * from "./dto/variant";
 export * from "./dto/dashboard";

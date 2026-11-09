@@ -29,6 +29,9 @@ export const AUDIT_ACTIONS = {
   publishReschedule: "publish.reschedule",
   publishCancel: "publish.cancel",
   publishRetry: "publish.retry",
+  /** A suggested publishing time approved, or changed to another, in the publishing plan. */
+  publishScheduleApprove: "publish.schedule_approve",
+  publishScheduleChange: "publish.schedule_change",
   // Phase 2
   shareLinkCreate: "share_link.create",
   shareLinkRevoke: "share_link.revoke",

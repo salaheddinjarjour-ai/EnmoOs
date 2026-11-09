@@ -249,6 +249,10 @@ model User {
   teamTasksAssigned TeamTask[]         @relation("TeamTaskAssignee")
   teamTasksCreated  TeamTask[]         @relation("TeamTaskCreator")
   teamTaskEvents    TeamTaskActivity[] @relation("TeamTaskActor")
+
+  // Milestone 7: publishing times a person changed or approved.
+  scheduleProposalsMade    ScheduleProposal[] @relation("ScheduleProposalCreator")
+  scheduleProposalsDecided ScheduleProposal[] @relation("ScheduleProposalDecider")
 }
 
 model Session {
@@ -309,6 +313,9 @@ model Client {
   logoUrl               String?
   /// Phase 2: when true, an approved post is scheduled only once the client approved it by link.
   requireClientApproval Boolean    @default(false)
+  /// Milestone 7: a person approves the Publisher's time for each post before it is scheduled;
+  /// off, the Publisher's time is scheduled at once. On for every client by default.
+  scheduleApproval      Boolean    @default(true)
   /// Phase 2, unit J: ClientConnections (@enmo/shared), the client's ids at services not wired yet.
   connections           Json       @default("{}")
   /// Milestone 2: who created the client; null for clients made before this was recorded.
@@ -352,6 +359,9 @@ model Client {
 
   // Team tasks that are about this client.
   teamTasks TeamTask[]
+
+  // Milestone 7: suggested publishing times.
+  scheduleProposals ScheduleProposal[]
 
   @@index([archivedAt])
 }
@@ -629,12 +639,14 @@ model Post {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  variants         PostVariant[]
-  assets           Asset[]
-  tasks            AgentTask[]
-  approvalRequests ApprovalRequest[]
+  variants          PostVariant[]
+  assets            Asset[]
+  tasks             AgentTask[]
+  approvalRequests  ApprovalRequest[]
   /// Phase 2: what the client said about this post through a review link.
-  clientReviews    ClientReview[]
+  clientReviews     ClientReview[]
+  /// Milestone 7: the times suggested for it, per platform and version.
+  scheduleProposals ScheduleProposal[]
 
   @@unique([campaignId, ref])
   @@index([clientId, status])
@@ -665,9 +677,11 @@ model PostVariant {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  frames     Asset[]             @relation("VariantFrames")
-  publishJob PublishJob?
-  metrics    PerformanceMetric[]
+  frames            Asset[]             @relation("VariantFrames")
+  publishJob        PublishJob?
+  metrics           PerformanceMetric[]
+  /// Milestone 7: the times suggested for this platform, version by version.
+  scheduleProposals ScheduleProposal[]
 
   @@unique([postId, platform])
 }
@@ -723,8 +737,8 @@ model Asset {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  imageRequestsFrom ImageRequest[] @relation("ImageRequestParent")
-  imageRequest      ImageRequest?  @relation("ImageRequestResult")
+  imageRequestsFrom ImageRequest[]  @relation("ImageRequestParent")
+  imageRequest      ImageRequest?   @relation("ImageRequestResult")
   /// The OpenDesign file this version was made from, when it was brought in from Design.
   designArtifact    DesignArtifact?
 
@@ -806,10 +820,72 @@ model PublishJob {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
+  /// Milestone 7: the suggested time this job was made from, when it was approved in the plan.
+  scheduleProposal ScheduleProposal?
+
   /// tick.publish: due SCHEDULED jobs.
   @@index([status, scheduledFor])
   /// The calendar: every job on a range of days, whatever its status.
   @@index([scheduledFor])
+}
+
+/// A suggested publishing time: waiting for a person, approved, or set aside for a newer one.
+enum ScheduleProposalStatus {
+  PROPOSED
+  APPROVED
+  SUPERSEDED
+}
+
+/// Milestone 7: a time for one platform of an approved post, suggested by the Publisher (or the
+/// optimizer when the Publisher failed), or changed to by a person: a new version each time.
+/// Approving it makes the variant's PublishJob. It belongs to the approval round and content it
+/// was made for: a post that changed sets its open ones aside.
+model ScheduleProposal {
+  id               String                 @id @default(cuid())
+  postId           String
+  post             Post                   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  variantId        String
+  variant          PostVariant            @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  clientId         String
+  client           Client                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  platform         Platform
+  /// 1, then one more for each change, per variant.
+  version          Int
+  status           ScheduleProposalStatus @default(PROPOSED)
+  slotStart        DateTime
+  /// The client's IANA time zone when it was suggested.
+  timezone         String
+  /// publisher | optimizer | manual
+  source           String
+  reason           String
+  /// How much measured history backs the time; null for a time a person chose.
+  confidence       Confidence?
+  confidenceNote   String?
+  /// The approval round, and its content hash, it was suggested for.
+  round            Int
+  contentHash      String?
+  /// The person who changed it to this time; null for the Publisher's own.
+  createdById      String?
+  createdBy        User?                  @relation("ScheduleProposalCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Who approved it; null when the client's setting did (decidedBySetting), or they left.
+  decidedById      String?
+  decidedBy        User?                  @relation("ScheduleProposalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt        DateTime?
+  /// Scheduled at once because the client's setting didn't ask a person to approve it.
+  decidedBySetting Boolean                @default(false)
+  publishJobId     String?                @unique
+  publishJob       PublishJob?            @relation(fields: [publishJobId], references: [id], onDelete: SetNull)
+  /// Why it was set aside, in plain words.
+  supersededReason String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@unique([variantId, version])
+  /// The plan and the slot board: a client's open suggestions by time.
+  @@index([clientId, status, slotStart])
+  @@index([postId, status])
+  /// The calendar across every client: open suggestions by time.
+  @@index([status, slotStart])
 }
 
 /// Learned slot quality per client-local day of week (0–6) and 3-hour bucket (0–7).
@@ -1548,11 +1624,11 @@ model LogoIdea {
 /// and how far it got. It becomes an Asset (role STANDALONE) only once the file is stored. Every
 /// time on these rows comes from the API's clock, which the stale check reads.
 model ImageRequest {
-  id             String      @id @default(cuid())
+  id             String     @id @default(cuid())
   threadId       String
-  thread         ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  thread         ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   clientId       String
-  client         Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client         Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
   /// What the person typed, word for word.
   request        String
   /// What the picture is: the first request, then each change in order.
@@ -1563,7 +1639,7 @@ model ImageRequest {
   /// 9:16 | 4:5 | 1:1
   aspectRatio    String
   /// QUEUED | SUBMITTING | RENDERING | READY | FAILED
-  status         String      @default("QUEUED")
+  status         String     @default("QUEUED")
   /// mock | higgsfield. A mock render is a stand-in, never the picture.
   provider       String
   providerModel  String?
@@ -1572,18 +1648,18 @@ model ImageRequest {
   error          String?
   /// The picture this request changes; null for a new picture.
   parentAssetId  String?
-  parentAsset    Asset?      @relation("ImageRequestParent", fields: [parentAssetId], references: [id], onDelete: SetNull)
+  parentAsset    Asset?     @relation("ImageRequestParent", fields: [parentAssetId], references: [id], onDelete: SetNull)
   /// The version this request makes: 1 for a new picture.
-  version        Int         @default(1)
+  version        Int        @default(1)
   /// The asset it became, once READY.
-  assetId        String?     @unique
-  asset          Asset?      @relation("ImageRequestResult", fields: [assetId], references: [id], onDelete: SetNull)
+  assetId        String?    @unique
+  asset          Asset?     @relation("ImageRequestResult", fields: [assetId], references: [id], onDelete: SetNull)
   /// The chat message that shows it.
-  messageId      String?     @unique
+  messageId      String?    @unique
   createdById    String?
-  createdBy      User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  createdBy      User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
   @@index([threadId, createdAt])
   @@index([status, updatedAt])

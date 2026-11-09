@@ -1,4 +1,6 @@
+import type { ClientListResponse } from "@enmo/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { API_URL, WEB_URL } from "./env";
 
 /* Small page helpers shared by the browser specs. */
 
@@ -109,4 +111,26 @@ export async function briefFor(page: Page, client: string): Promise<Locator> {
 
 export function toast(page: Page, text: string | RegExp): Locator {
   return page.getByRole("region", { name: "Notifications" }).getByText(text);
+}
+
+/** The id of the client of that name, through the API (the client must exist). */
+export async function clientIdNamed(page: Page, name: string): Promise<string> {
+  const response = await page.request.get(`${API_URL}/v1/clients`);
+  expect(response.ok(), `GET /clients → ${response.status()}`).toBe(true);
+  const { items } = (await response.json()) as ClientListResponse;
+  const client = items.find((candidate) => candidate.name === name);
+  expect(client, `no client named ${name}`).toBeDefined();
+  return client!.id;
+}
+
+/**
+ * Turns the client's "Approve each publishing time first" off (milestone 7; on for every new
+ * client), so an approved post is scheduled at the Publisher's own time at once, as it was before.
+ */
+export async function scheduleAtOnce(page: Page, clientId: string): Promise<void> {
+  const response = await page.request.patch(`${API_URL}/v1/clients/${clientId}`, {
+    data: { scheduleApproval: false },
+    headers: { origin: WEB_URL },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
 }

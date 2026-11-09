@@ -86,6 +86,7 @@ export function toClientDto(row: Client): ClientDto {
     website: row.website,
     logoUrl: row.logoUrl,
     requireClientApproval: row.requireClientApproval,
+    scheduleApproval: row.scheduleApproval,
     createdById: row.createdById,
     inSetup: row.inSetup,
     archivedAt: row.archivedAt?.toISOString() ?? null,

@@ -551,3 +551,159 @@ Not done or not verified:
   table, so it is for the owner and the partner to decide.
 - At 390 px the count after "Assigned by me" sits at the edge of the switch, which scrolls sideways
   to show it.
+
+## Milestone 7: publishing plan, Calendar states, Results and learning
+
+Status: **done, committed locally; nothing pushed.**
+
+Owner decision (2026-11-09): a person approves the Publisher's time before a post is scheduled.
+It is a per-client setting, on for every client by default; a manager can switch it off for a
+client whose Publisher picks may go straight onto the calendar.
+
+Acceptance criteria, written on 2026-11-09 before building:
+
+1. Once a post's content is approved (and the client's own approval given, for a client that asks
+   for it), the Publisher's time for each platform is stored as a suggestion: the time in the
+   client's time zone, where it came from (the Publisher, or the optimizer when the Publisher
+   failed), why, and how much of the client's measured history backs it (low until there is
+   enough). With the client's setting on, nothing is scheduled yet and the post waits in the
+   publishing plan; with it off, the time is scheduled at once as before and recorded as approved
+   by the setting.
+2. Approving a suggested time (one, or every waiting time at once) makes exactly one publish job per
+   platform at that time and the post Scheduled. Refused, with the reason: the post changed since
+   the time was suggested (the suggestion is set aside and a new one comes after the new approval),
+   the client's approval is owed, the time has passed, another post is there, or the post can't
+   change any more. Two people approving at once, or approving twice, make one job.
+3. A suggested time can be changed before it is approved, to a day and time in the client's time
+   zone: that is a new version; the old one stays, set aside. Suggestions never take a slot another
+   suggestion or job holds.
+4. Approving a time never skips the checks at publishing time (approved content unchanged, the
+   client's approval, banned words, the account's access, a test run without an account). The plan
+   shows them before anyone approves: content approval of the posts, the client's approval when it
+   is on, the publishing account per platform, test or live publishing, and the time zone.
+5. The Calendar tells Planned (a day, no time yet), Suggested (a time waiting for approval),
+   Scheduled, Published, "Not posted (test)" and Failed apart, in words and colour, with a legend;
+   the publishing plan opens from it.
+6. Results say where every number comes from (Meta, TikTok, or test numbers made up for a post that
+   wasn't really published), how old the post was when it was measured, and when that was. Test
+   numbers are labelled as test numbers wherever they show (and stay hidden where test results are
+   switched off). Results can be narrowed to one campaign, and a campaign's page links to them.
+7. What the Analyst learned shows the measured fact (the metric, the lift measured and the lift
+   claimed), the suggestion, its confidence, and links to the actual posts it is based on. "Use in
+   a new Brief" opens Brief for that client with the suggestion as the first words.
+8. Approving or changing a suggested time needs `publish.reschedule` (managers and admins, the same
+   people who move a scheduled post); the client's setting needs `clients.write`. Everyone who can
+   read the calendar sees the plan.
+
+Clarified while building (criterion 1): switching the setting off schedules the Publisher's _new_
+times at once. Times already waiting when it is switched off stay in the plan for a manager, and the
+switch's message and the plan say so: a settings switch never schedules posts by itself.
+
+What works:
+
+- **Suggested, not scheduled.** For a client that approves each time (every client by default),
+  approving a post's content makes the Publisher suggest a time per platform: the time in the
+  client's zone, where it came from (the Publisher, or the optimizer when the Publisher failed), why
+  in plain words, and how much of the client's measured history backs it (low until there is
+  enough, with a sentence saying why). Nothing is scheduled; post cards and the drawer say "Time
+  suggested". A suggestion holds its slot against other suggestions and jobs. Running the Publisher
+  again for the same round pays for nothing new, and a waiting time is never replaced by a re-run.
+- **The publishing plan** (`/calendar/plan`, a Calendar tool with the waiting count) for one client,
+  or one campaign of it:
+  - The times waiting, with post, platform, campaign, why, confidence and version.
+  - The approved times: those to come, then the last 7 days. Each says who approved it, or that the
+    setting scheduled it at once, and where it was moved on the calendar since.
+  - The checks before anyone approves: posts by stage, the client's own approval and what is owed,
+    each platform's account in plain words with test or live, the time zone, and a reminder that
+    everything is checked again at publishing time.
+
+  On a phone the checks come first. Without `publish.reschedule` the plan is read-only.
+
+- **Approving** one time or every waiting time makes exactly one publish job per platform at that
+  time, under the post's locks; two people at once, or twice, make one. Refused, with the reason
+  shown as the server gives it:
+  - the post changed (the time is set aside);
+  - the client's own approval is owed;
+  - a banned word;
+  - the time is too soon or passed;
+  - another post is too close;
+  - several accounts and none chosen;
+  - the campaign or client is archived.
+
+  A failure of ours on one time refuses that time only, and the others stand.
+
+- **Changing** a time makes a new version at a day and time in the client's zone as it is now (a
+  time the clocks skip is refused); the old one stays, set aside. The plan locks its buttons while a
+  change is open, and unlocks with a note if that time is changed or approved elsewhere meanwhile.
+- **Nothing waits unseen.**
+  - A waiting time that runs out flags the post with an alert, whether the post's other platforms are
+    out or not. A later time, approving, or putting it on the calendar answers the flag.
+  - Putting a platform on a day from the calendar sets its waiting time aside.
+  - Editing the post, or archiving its campaign, sets its waiting times aside too.
+- **The client's setting** "Approve each publishing time first" (Client access, `clients.write`).
+  Off: the Publisher's new times are scheduled at once and recorded as approved by the setting.
+- **Calendar**: Planned, Suggested, Scheduled, Live, "Not posted (test)" and Failed. Each chip
+  draws exactly what its legend sample draws (one shared definition), and the "Test" tag is
+  explained. A suggestion is never draggable. Its dialog shows why, who chose it and what its
+  confidence rests on, and sends people to the plan to approve it, where the checks are.
+- **Results** say where each number comes from (Meta, TikTok, or test numbers), how old the post was
+  when it was measured and when that was:
+  - Test numbers are labelled on the tiles, the breakdowns, the highlights and every row, with a
+    banner saying the totals include them.
+  - Results can be narrowed to one campaign, and a campaign's page links to its plan and its results.
+  - At phone width every number is visible without a sideways scroll.
+- **What we learned** (`/results/insights`):
+  - Each learning shows the lift measured against the one claimed, the suggestion and its confidence.
+  - It lists the posts it rests on, with the live link only when a post really went out. Test-only
+    posts are labelled, and hidden where test results are switched off.
+  - "Use in a new Brief" fills the Brief's composer once and never sends by itself.
+
+Database: `0021_schedule_proposals` adds `ScheduleProposal`, its status enum, and
+`Client.scheduleApproval` (default on, existing clients included). Rollback is in the migration's
+header.
+
+Evidence (2026-11-09, this machine, on the committed code):
+
+- Format, lint and typecheck pass. Unit tests: shared 606, agents 350, providers 344 (7 skipped),
+  db 55, API 842, web 977.
+- API integration suite: 1,762 passed, 1 skipped, none failed. `schedule-plan.test.ts` has 27 tests
+  of the whole flow. Each fix from the reviews has a test that fails with the fix undone (checked
+  one by one, 9 of them) and passes with it.
+- Migrations match the schema (`migrate diff` empty).
+- Browser tests: the whole suite, 87 passed and 7 skipped (the screenshot runs), 9.2 minutes.
+  `phase15.publishing-plan.spec.ts` has 8 tests:
+  - suggest, change, refuse a stale or too-soon time, and approve;
+  - the plan at 390 px and an editor's read-only plan;
+  - "Approve all", and a row changed elsewhere under an open form;
+  - a change answered after the calendar dialog closed;
+  - the calendar chips against their legend;
+  - Results' test labels and headers at desktop and phone size;
+  - What we learned, and the Brief prefill sending nothing;
+  - the setting switched off.
+- Independent reviews:
+  - The API review found 7 things; its re-review found one gap and two wording points. All are fixed.
+    The serious ones: putting a post on the calendar left its suggestion holding a slot; a time that
+    ran out left the post waiting unseen; a re-run paid for the Publisher again; one failure of ours
+    failed a whole "Approve all" after some had committed.
+  - The web review found 16 things, and two re-reviews 5 and 5 more. All are fixed. The serious ones:
+    "Nothing was approved" when some were; test numbers unlabelled on the tiles; approving from the
+    calendar skipped the checks; the plan could lock until a reload.
+- Looked at: desktop and phone screenshots of every state
+  (`artifacts/full-experience-2026-11-05/m7-publishing/`).
+
+Not done or not verified:
+
+- **This changes live behaviour once released.** Every client, existing ones included, waits for a
+  manager to approve each publishing time; nothing is scheduled until someone does. Posts approved
+  before the release but not yet scheduled get suggestions. A manager can switch it off per client.
+- Only test publishing was exercised; no real Meta or TikTok account.
+- What we learned with real learnings was not seen in a browser (the Analyst needs a week of scored
+  posts); unit tests cover the cards. Hidden test evidence where test results are off is tested
+  through the API only.
+- Not checked: dark mode of the new marks; a screen reader on the Results tables (the header links
+  are checked in the page only); the client's public report page at phone width after the table
+  change; the plan's own "wasn't changed" toast for a row that left while saving (the dialog's same
+  path is tested).
+- Queued, Publishing and Cancelled chips keep their word and have no legend entry.
+- The live `auto-deploy` merge (34 conflicting files) is still owed before this branch can replace
+  live.

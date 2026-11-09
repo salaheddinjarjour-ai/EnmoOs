@@ -8,7 +8,15 @@ import { formatDayTimeIn } from "@/components/calendar/zoned-time";
  * review X-4: a card read "Scheduled · SCHEDULED · DRY RUN"). Pure, so it is unit-tested.
  */
 
-export type PublishTone = "planned" | "waiting" | "working" | "live" | "failed" | "cancelled";
+export type PublishTone =
+  | "planned"
+  /** A time the Publisher suggested, not approved yet (milestone 7): never "scheduled". */
+  | "suggested"
+  | "waiting"
+  | "working"
+  | "live"
+  | "failed"
+  | "cancelled";
 
 export interface PublishMarkStatus {
   /** The state as a word, in the pills' sentence case. */
@@ -39,9 +47,9 @@ export function onlyDryRun(entries: readonly PostPlatformPublishDto[]): boolean 
   return jobs.length > 0 && jobs.every((entry) => entry.dryRun === true);
 }
 
-/** Whether any platform of the post has a publish job yet. */
+/** Whether any platform of the post has a publish job, or a time waiting for approval, yet. */
 export function hasPublishing(entries: readonly PostPlatformPublishDto[]): boolean {
-  return entries.some((entry) => entry.status !== null);
+  return entries.some((entry) => entry.status !== null || entry.suggestedFor !== null);
 }
 
 export interface PublishLine {
@@ -54,6 +62,17 @@ export interface PublishLine {
 }
 
 export function publishLine(entry: PostPlatformPublishDto, timeZone: string): PublishLine {
+  // A time waiting for a manager in the publishing plan (milestone 7) is suggested, not scheduled;
+  // it replaces a cancelled job's word, since it says what happens next.
+  if (entry.suggestedFor !== null && (entry.status === null || entry.status === "CANCELLED")) {
+    return {
+      mark: { label: "Time suggested", tone: "suggested" },
+      when: formatDayTimeIn(entry.suggestedFor, timeZone),
+      liveUrl: null,
+      dryRun: false,
+      error: null,
+    };
+  }
   if (entry.status === null) {
     return {
       mark: { label: "Not scheduled", tone: "planned" },

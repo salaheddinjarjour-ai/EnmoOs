@@ -48,7 +48,8 @@ describe("rankSlots", () => {
       "2027-03-02T07:00:00.000Z",
     ]);
     expect(ranked.map((slot) => slot.score)).toEqual([1.25, 1.25, 1.25, 1.25, 1]);
-    expect(ranked[0]!.reasons[0]).toBe("Instagram peak hour: Tue 11:00 Asia/Riyadh (prior 1.25)");
+    // Plain words for the person reading the plan; the Publisher gets the score on its own.
+    expect(ranked[0]!.reasons[0]).toBe("Instagram peak hour: Tue 11:00 Asia/Riyadh");
   });
 
   it("follows the client's clock, not UTC", () => {

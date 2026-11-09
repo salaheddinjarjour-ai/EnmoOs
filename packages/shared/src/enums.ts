@@ -150,6 +150,10 @@ export const DesignArtifactStatus = z.enum([
 ]);
 export type DesignArtifactStatus = z.infer<typeof DesignArtifactStatus>;
 
+/** A suggested publishing time: waiting for a person, approved, or set aside for a newer one. */
+export const ScheduleProposalStatus = z.enum(["PROPOSED", "APPROVED", "SUPERSEDED"]);
+export type ScheduleProposalStatus = z.infer<typeof ScheduleProposalStatus>;
+
 export const AccountStatus = z.enum(["ACTIVE", "EXPIRED", "REVOKED", "ERROR"]);
 export type AccountStatus = z.infer<typeof AccountStatus>;
 
@@ -248,6 +252,7 @@ export const PRISMA_ENUMS = {
   ThreadKind,
   DesignArtifactKind,
   DesignArtifactStatus,
+  ScheduleProposalStatus,
   AccountStatus,
   Confidence,
   UploadKind,
