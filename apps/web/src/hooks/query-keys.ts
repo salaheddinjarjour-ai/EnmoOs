@@ -136,4 +136,5 @@ export const PHASE2_ROOT = {
   report: ["reports"],
   contract: ["contracts"],
   mediaPlan: ["media-plans"],
+  teamTask: ["team-tasks"],
 } as const satisfies Record<Phase2Entity, readonly [string]>;

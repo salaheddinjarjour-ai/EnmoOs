@@ -44,6 +44,8 @@ const ICON_PATHS: Record<NavIconName, string> = {
   team: "M4.5 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11.5 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM6 4h4M5.3 5.9 7.1 10M10.7 5.9 8.9 10",
   // Code brackets with a slash.
   developer: "M6 4 2.5 8 6 12M10 4l3.5 4-3.5 4M8.8 3.5 7.2 12.5",
+  // A checklist: two ticked lines and one still open.
+  tasks: "M2.5 4.5l1.2 1.2 2-2.2M7.5 4.5h6M2.5 9l1.2 1.2 2-2.2M7.5 9h6M3 13h2M7.5 13h6",
 };
 
 export function NavIcon({ name, className }: { name: NavIconName; className?: string }) {

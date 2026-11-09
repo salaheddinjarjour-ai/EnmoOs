@@ -198,6 +198,7 @@ export const Phase2Entity = z.enum([
   "report",
   "contract",
   "mediaPlan",
+  "teamTask",
 ]);
 export type Phase2Entity = z.infer<typeof Phase2Entity>;
 

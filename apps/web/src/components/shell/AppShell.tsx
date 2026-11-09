@@ -1,11 +1,15 @@
 "use client";
 
+import { TEAM_TASK_DONE_DAYS_DEFAULT } from "@enmo/shared";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { HiggsfieldTour } from "@/components/onboarding/HiggsfieldTour";
 import { Sidebar } from "@/components/ui/Sidebar";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Topbar } from "@/components/ui/Topbar";
 import { useApprovals } from "@/hooks/useApprovals";
+import { useTeamTasks } from "@/hooks/useTeamTasks";
+import { AssignmentNotice } from "@/components/tasks/AssignmentNotice";
+import { openTasksFor } from "@/components/tasks/tasks-model";
 import { AuthGate, useSession } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
 import { CommandPalette } from "./CommandPalette";
@@ -35,16 +39,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function SignedInLayout({ children }: { children: ReactNode }) {
-  const { capabilities } = useSession();
+  const { capabilities, user } = useSession();
   const [navOpen, setNavOpen] = useState(false);
   const openNav = useCallback(() => setNavOpen(true), []);
   const closeNav = useCallback(() => setNavOpen(false), []);
   // The same query as the Approvals Queue, so realtime approval events keep the count current.
   const approvals = useApprovals();
   const waitingOnViewer = (approvals.data ?? []).filter((request) => request.canDecide);
+  // The same query as the Tasks board, so a task given to the viewer shows on the menu at once.
+  const teamTasks = useTeamTasks(TEAM_TASK_DONE_DAYS_DEFAULT);
+  const myOpenTasks = teamTasks.data ? openTasksFor(teamTasks.data.items, user.id) : 0;
   const counts = useMemo(
-    () => ({ "/approvals": waitingOnViewer.length }),
-    [waitingOnViewer.length],
+    () => ({ "/approvals": waitingOnViewer.length, "/tasks": myOpenTasks }),
+    [waitingOnViewer.length, myOpenTasks],
   );
 
   return (
@@ -66,6 +73,7 @@ function SignedInLayout({ children }: { children: ReactNode }) {
         <NotificationBell approvals={waitingOnViewer} />
       </Topbar>
       <DryRunBanner />
+      <AssignmentNotice tasks={teamTasks.data?.items} meId={user.id} />
       <main className="flex-1 px-4 py-6 sm:px-6 lg:py-8 xl:px-8">
         <div className="mx-auto w-full max-w-7xl">{children}</div>
       </main>

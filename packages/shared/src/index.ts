@@ -66,6 +66,7 @@ export * from "./dto/share-link";
 export * from "./dto/upload";
 export * from "./dto/clip";
 export * from "./dto/brainstorm";
+export * from "./dto/team-task";
 export * from "./dto/client-profile";
 export * from "./dto/client-review";
 export * from "./dto/results";

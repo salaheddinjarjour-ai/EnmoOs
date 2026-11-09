@@ -12,7 +12,8 @@ export type NavIconName =
   | "brainstorm"
   | "results"
   | "team"
-  | "developer";
+  | "developer"
+  | "tasks";
 
 export type NavSectionId = "workspace" | "library" | "system";
 
@@ -84,6 +85,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "workspace",
     shortcut: "a",
     takesClient: true,
+  },
+  {
+    href: "/tasks",
+    label: "Tasks",
+    icon: "tasks",
+    section: "workspace",
+    shortcut: "k",
+    requires: "teamTasks.read",
   },
   {
     href: "/lab",
