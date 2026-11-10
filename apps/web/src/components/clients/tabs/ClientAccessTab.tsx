@@ -9,6 +9,7 @@ import { linkStatusLine } from "@/components/share/share-model";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
@@ -19,12 +20,18 @@ import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { EditorSection } from "../EditorFrame";
-import { switchSavedNotice } from "./access-model";
+import {
+  SCHEDULE_APPROVAL_DESCRIPTION,
+  SCHEDULE_APPROVAL_LABEL,
+  scheduleSavedNotice,
+  switchSavedNotice,
+} from "./access-model";
 
 /*
  * What the client sees and signs off (Phase 2, unit A): whether their approval is required before
- * a post is scheduled, the review links made for them, and what they answered. Review links are
- * made from a campaign's thread, where the posts are; this lists them all in one place.
+ * a post is scheduled, whether a manager approves each publishing time first (milestone 7), the
+ * review links made for them, and what they answered. Review links are made from a campaign's
+ * thread, where the posts are; this lists them all in one place.
  */
 
 export function ClientAccessTab({
@@ -36,6 +43,7 @@ export function ClientAccessTab({
   readOnlyReason: string | null;
 }) {
   const update = useUpdateClient(client.id);
+  const timing = useUpdateClient(client.id);
   const toast = useToast();
   const canManageLinks = useCan("shareLinks.manage");
   const links = useShareLinks(
@@ -65,8 +73,8 @@ export function ClientAccessTab({
   return (
     <div className="flex flex-col gap-12">
       <EditorSection
-        title="Client approval"
-        description="Decide whether a post waits for the client before it goes into the calendar."
+        title="Approval before publishing"
+        description="Decide what a post waits for before it goes into the calendar: the client's own approval, and a manager's approval of its publishing time."
       >
         <div className="flex flex-col gap-3">
           <Checkbox
@@ -86,8 +94,26 @@ export function ClientAccessTab({
               )
             }
           />
-          {readOnlyReason ? <p className="text-sm text-steel">{readOnlyReason}</p> : null}
           {update.isError ? <FormAlert>{errorMessage(update.error)}</FormAlert> : null}
+          <Checkbox
+            label={SCHEDULE_APPROVAL_LABEL}
+            description={SCHEDULE_APPROVAL_DESCRIPTION}
+            checked={client.scheduleApproval}
+            disabled={readOnlyReason !== null || timing.isPending}
+            onChange={(event) =>
+              timing.mutate(
+                { scheduleApproval: event.target.checked },
+                {
+                  onSuccess: (saved) => {
+                    const notice = scheduleSavedNotice(saved, client.name);
+                    toast.success(notice.title, notice.detail);
+                  },
+                },
+              )
+            }
+          />
+          {timing.isError ? <FormAlert>{errorMessage(timing.error)}</FormAlert> : null}
+          {readOnlyReason ? <p className="text-sm text-steel">{readOnlyReason}</p> : null}
         </div>
       </EditorSection>
 
@@ -112,7 +138,9 @@ export function ClientAccessTab({
                 ))}
               </ul>
             ) : links.data ? (
-              <p className="text-sm text-steel">No review link has been made for {client.name}.</p>
+              <p className="text-sm text-steel">
+                No review link has been made for <UserText>{client.name}</UserText>.
+              </p>
             ) : links.isError ? (
               <FormAlert>{errorMessage(links.error)}</FormAlert>
             ) : null}
@@ -142,7 +170,7 @@ export function ClientAccessTab({
                           variant="secondary"
                           size="sm"
                         >
-                          {campaign.name}
+                          <UserText>{campaign.name}</UserText>
                         </ButtonLink>
                       </li>
                     ))}
@@ -150,8 +178,8 @@ export function ClientAccessTab({
                 </div>
               ) : (
                 <p className="text-sm text-steel">
-                  No campaign of {client.name} has posts to show yet. Once one is in production, its
-                  link is made in the campaign&apos;s thread.
+                  No campaign of <UserText>{client.name}</UserText> has posts to show yet. Once one
+                  is in production, its link is made in the campaign&apos;s thread.
                 </p>
               )
             ) : null}

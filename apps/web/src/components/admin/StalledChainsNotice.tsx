@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { chainsNeedingAttention } from "@/components/clients/chain-health";
+import { UserText } from "@/components/ui/UserText";
 import { useClients } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 
@@ -45,7 +46,7 @@ export function StalledChainsNotice() {
               href={`/clients/${encodeURIComponent(client.id)}`}
               className="text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
             >
-              {client.name}
+              <UserText>{client.name}</UserText>
             </Link>
             {steps.map((line) => (
               <span key={line} className="text-xs text-steel">

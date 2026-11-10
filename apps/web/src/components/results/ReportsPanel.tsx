@@ -4,6 +4,7 @@ import type { ClientDto } from "@enmo/shared";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { useToast } from "@/components/ui/Toast";
 import { useReports, useRequestReport } from "@/hooks/useResults";
@@ -59,7 +60,8 @@ export function ReportsPanel({
         <div>
           <h2 className="font-display text-xl font-medium tracking-tight text-paper">Reports</h2>
           <p className="mt-1 text-sm text-steel">
-            What {client.name} reads: the numbers and a short summary, on a private link.
+            What <UserText>{client.name}</UserText> reads: the numbers and a short summary, on a
+            private link.
           </p>
         </div>
         {canManage ? (
@@ -107,7 +109,9 @@ export function ReportsPanel({
                   )}
                 >
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm text-paper">{report.title}</span>
+                    <span dir="auto" className="truncate text-sm text-paper text-left">
+                      {report.title}
+                    </span>
                     <span className="text-xs text-steel">{reportRowLine(report)}</span>
                   </span>
                   <Badge tone={state.tone}>{state.label}</Badge>

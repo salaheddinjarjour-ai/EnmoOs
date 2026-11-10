@@ -217,7 +217,7 @@ function DayCell({
       aria-current={isToday ? "date" : undefined}
       className={cx(
         // The month fits the window on a desktop: six weeks share what is left under the header.
-        "h-[max(5.75rem,calc((100dvh-19rem)/6))] rounded-xl border align-top transition-colors duration-200 ease-enmo",
+        "h-[max(5.75rem,calc((100dvh-22rem)/6))] rounded-xl border align-top transition-colors duration-200 ease-enmo",
         inMonth ? "border-line bg-panel" : "border-transparent bg-panel/30",
         isToday && "border-enmo/60",
         isOver && "border-paper/40 bg-paper/[0.05]",
@@ -282,7 +282,9 @@ function DayCell({
                   aria-hidden
                   className={cx("size-2 flex-none rounded-full", clientTone(chip.clientId))}
                 />
-                <span className="min-w-0 flex-1 truncate">{chip.clientName}</span>
+                <span dir="auto" className="min-w-0 flex-1 truncate text-left">
+                  {chip.clientName}
+                </span>
                 <span className="tabular-nums text-steel">{chip.count}</span>
               </button>
             </li>

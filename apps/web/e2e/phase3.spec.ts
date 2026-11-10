@@ -7,7 +7,7 @@ import type {
   PostListResponse,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * Phase 3 exit (DESIGN "Phase 3 — Eyes"): brief → approvable post card with a placeholder visual,
@@ -89,20 +89,23 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   await signIn(page, E2E_ADMIN);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Quiet, generous, lamp-lit. Tea as hospitality.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
 
   // A brief with everything in it: the Manager plans without a question.
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
-  // Until the Brief renders, the client list's "Search clients" field answers to "Client" too.
-  const composer = page.getByLabel("Brief the Manager");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
+  // It keeps the client whose page was open.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
+  // The client is chosen in the client bar, once the Brief itself has rendered.
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -121,7 +124,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
     .getByRole("tabpanel", { name: CLIENT })
     .getByRole("region", { name: "Visual column" });
 
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   // The board appears with the first posts, folded to its stage counts: open it.
   await board
@@ -182,7 +185,7 @@ test("a brief becomes approvable post cards, each with its placeholder visual", 
   shared.state = await page.context().storageState();
 });
 
-test("the post drawer lists each shot's take and opens it in ENMO Lab", async ({ browser }) => {
+test("the post drawer lists each shot's take and opens it in EnmoLab", async ({ browser }) => {
   const { context, page } = await openCampaign(browser);
   try {
     const [first] = await campaignPosts(page);
@@ -193,7 +196,7 @@ test("the post drawer lists each shot's take and opens it in ENMO Lab", async ({
     const drawer = page.getByRole("dialog", { name: new RegExp(`^${first!.ref}`) });
     const shots = drawer.getByRole("list", { name: "Shots" });
     await expect(shots.getByRole("link")).toHaveCount(first!.currentAssets.length);
-    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in ENMO Lab` }).click();
+    await shots.getByRole("link", { name: `Open ${take.shotId} · v1 in EnmoLab` }).click();
 
     await expect(page).toHaveURL(new RegExp(`/lab\\?asset=${take.id}$`));
     const takeDrawer = page.getByRole("dialog", { name: `${first!.ref} · ${take.shotId} v1` });
@@ -212,7 +215,7 @@ test("the post drawer lists each shot's take and opens it in ENMO Lab", async ({
   }
 });
 
-test("ENMO Lab narrows to one scene of the reel or one slide of the carousel", async ({
+test("EnmoLab narrows to one scene of the reel or one slide of the carousel", async ({
   browser,
 }) => {
   const { context, page } = await openCampaign(browser);
@@ -224,7 +227,7 @@ test("ENMO Lab narrows to one scene of the reel or one slide of the carousel", a
     const slideOne = carousel.currentAssets.find((take) => take.slideIndex === 0)!;
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
 
-    await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
+    await primaryNav(page).getByRole("link", { name: "EnmoLab" }).click();
     // The Lab opens on Deliverables; the takes are on Shots.
     await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
@@ -287,8 +290,8 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     const campaign = await apiGet<CampaignDto>(page, `/campaigns/${shared.campaignId!}`);
     const label = `${staticPost.ref} · ${target.shotId} · v1`;
 
-    await primaryNav(page).getByRole("link", { name: "ENMO Lab" }).click();
-    await expect(page.getByRole("heading", { name: "ENMO Lab", exact: true })).toBeVisible();
+    await primaryNav(page).getByRole("link", { name: "EnmoLab" }).click();
+    await expect(page.getByRole("heading", { name: "EnmoLab", exact: true })).toBeVisible();
     // The Lab opens on Deliverables; the takes are on Shots.
     await page.getByRole("tab", { name: /^Shots/ }).click();
     const grid = page.getByRole("list", { name: "Takes" });
@@ -303,9 +306,11 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     const tile = grid.getByRole("article", { name: label, exact: true });
     await expect(tile).toBeVisible();
     // A tile is the picture, one line (the shot) and a status chip; the version, the provider and
-    // the prompt are in the drawer it opens.
+    // the prompt are in the drawer it opens. The take is MockProvider's, so its chip says it is a
+    // stand-in that is ready, never plain "Ready".
     await expect(tile).toContainText(staticPost.ref);
-    await expect(tile).toContainText("Ready");
+    await expect(tile.getByText("Stand-in ready", { exact: true })).toBeVisible();
+    await expect(tile.getByText("Ready", { exact: true })).toHaveCount(0);
     // What the grid shows is what the API finds for the same search.
     const found = await apiGet<AssetListResponse>(page, "/assets", {
       q: phrase,
@@ -332,7 +337,7 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     await expect(drawer.getByText(v1.prompt, { exact: true })).toBeVisible();
     const versions = drawer.getByRole("list", { name: "Versions" });
     await expect(versions.getByRole("button")).toHaveCount(1);
-    await expect(versions.getByRole("button", { name: "v1, ready, current" })).toBeVisible();
+    await expect(versions.getByRole("button", { name: "v1, current, ready" })).toBeVisible();
 
     // Regenerate with a note: v2 shimmers at once, before the API has even answered.
     await drawer.getByLabel("Instruction (optional)").fill(INSTRUCTION);
@@ -342,7 +347,7 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     await expect(toast(page, "v2 is rendering")).toBeVisible();
 
     // …then, over SSE, it renders, passes review and becomes the current take.
-    await expect(versions.getByRole("button", { name: "v2, ready, current" })).toBeVisible({
+    await expect(versions.getByRole("button", { name: "v2, current, ready" })).toBeVisible({
       timeout: PIPELINE_TIMEOUT,
     });
     await expect(versions.getByRole("button", { name: /^v1, / })).not.toHaveAccessibleName(
@@ -350,7 +355,7 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     );
     await expect(drawer).toHaveAccessibleName(`${staticPost.ref} · ${target.shotId} v2`);
     await expect(drawer).toContainText("Current take");
-    await expect(drawer).toContainText("Regenerated in ENMO Lab");
+    await expect(drawer).toContainText("Regenerated in EnmoLab");
     // The revision chat answers the note, word for word, with the version it made.
     const chat = drawer.getByRole("list", { name: "Revision chat" });
     await expect(chat).toContainText(INSTRUCTION);

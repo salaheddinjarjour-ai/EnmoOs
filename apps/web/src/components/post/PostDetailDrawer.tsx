@@ -16,7 +16,7 @@ import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
-import { frameSizeOf, isVideoTake } from "@/components/vault/media";
+import { frameSizeOf, isVideoTake, playableVideoUrl } from "@/components/vault/media";
 import { TakeStatusPill } from "@/components/vault/TakeBadges";
 import { TakeFrame } from "@/components/vault/TakeFrame";
 import { vaultTakeHref } from "@/components/vault/vault-model";
@@ -266,7 +266,7 @@ function shotPlace(take: AssetThumbDto): string {
   return take.shotId ?? "Shot";
 }
 
-/** The current take of each shot, in the order the post reads; each opens in ENMO Lab. */
+/** The current take of each shot, in the order the post reads; each opens in EnmoLab. */
 function ShotsStrip({ post }: { post: PostDto }) {
   const ratio = aspectRatioFor(post.type);
   const shots = post.currentAssets;
@@ -279,7 +279,7 @@ function ShotsStrip({ post }: { post: PostDto }) {
             <li key={take.id} className="shrink-0">
               <Link
                 href={vaultTakeHref(take.id)}
-                aria-label={`Open ${name} in ENMO Lab`}
+                aria-label={`Open ${name} in EnmoLab`}
                 className="flex w-24 flex-col gap-1.5 rounded-lg border border-line p-1.5 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/25"
               >
                 <TakeFrame
@@ -300,7 +300,13 @@ function ShotsStrip({ post }: { post: PostDto }) {
                 <span className="flex items-center justify-between gap-1 tabular-nums text-xs leading-none">
                   <span className="truncate text-paper">
                     {take.shotId ?? "shot"}
-                    {isVideoTake(take) ? <span className="text-steel"> · clip</span> : null}
+                    {isVideoTake(take) ? (
+                      <span className="text-steel">
+                        {post.placeholderVisuals && playableVideoUrl(take) === null
+                          ? " · stand-in"
+                          : " · clip"}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="text-steel">v{take.version}</span>
                 </span>
@@ -338,7 +344,9 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
   return (
     <div className="flex flex-col gap-6">
       <Detail label="Caption">
-        <p className="text-sm leading-relaxed whitespace-pre-wrap text-paper/90">{copy.caption}</p>
+        <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap text-paper/90">
+          {copy.caption}
+        </p>
       </Detail>
       {copy.platformCaptions.length > 0 ? (
         <Detail label="Per platform">
@@ -348,7 +356,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
                 <p className="mb-1 text-xs text-steel font-medium">
                   {PLATFORM_LABEL[entry.platform]}
                 </p>
-                <p className="text-sm leading-relaxed whitespace-pre-wrap text-paper/85">
+                <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap text-paper/85">
                   {entry.caption}
                 </p>
               </li>

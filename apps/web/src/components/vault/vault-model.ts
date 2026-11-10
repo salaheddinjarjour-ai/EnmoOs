@@ -162,7 +162,7 @@ export function vaultSearch(filters: VaultFilters, assetId: string | null): stri
   return search ? `?${search}` : "";
 }
 
-/** Where the post drawer sends a shot: ENMO Lab, with that take's drawer open. */
+/** Where the post drawer sends a shot: EnmoLab, with that take's drawer open. */
 export function vaultTakeHref(assetId: string): string {
   return `/lab${vaultSearch(EMPTY_FILTERS, assetId)}`;
 }
@@ -245,12 +245,28 @@ export function takeLabel(asset: Placed & Pick<AssetDto, "version">): string {
 export const ORIGIN_LABEL: Readonly<Record<AssetOrigin, string>> = {
   direct: "The Visual Director's shot list",
   review: "The Visual Director's review asked for another take",
-  vault: "Regenerated in ENMO Lab",
+  vault: "Regenerated in EnmoLab",
+  conversation: "Asked for in a conversation",
+  design: "Brought in from Design",
 };
 
-/** "higgsfield · soul-v2", or the provider alone. */
+/** Providers whose stored name isn't how a person writes it. */
+const PROVIDER_NAME: Readonly<Record<string, string>> = {
+  /** A version a teammate made in OpenDesign and brought in: real bytes, not a render. */
+  opendesign: "OpenDesign",
+};
+
+/** "higgsfield · soul-v2", or the provider alone ("OpenDesign" for a version from Design). */
 export function providerLabel(asset: Pick<AssetDto, "provider" | "providerModel">): string {
-  return asset.providerModel ? `${asset.provider} · ${asset.providerModel}` : asset.provider;
+  const name = PROVIDER_NAME[asset.provider] ?? asset.provider;
+  return asset.providerModel ? `${name} · ${asset.providerModel}` : name;
+}
+
+/** A version made in Design: where it came from in OpenDesign, and its exact fingerprint. */
+export function designOriginOf(
+  asset: Pick<AssetDto, "params">,
+): NonNullable<AssetDto["params"]["design"]> | null {
+  return asset.params.origin === "design" ? asset.params.design : null;
 }
 
 /** 7 → "7", 7.25 → "7.3". */
@@ -312,16 +328,38 @@ export interface RevisionTurn {
   reply: string;
   tone: "done" | "working" | "dropped";
   at: string;
+  /** Who answers: the Visual Director renders; a version from Design was made by a person. */
+  by: "visual-director" | "design";
 }
 
 /**
  * The lineage as a chat (UI revision R16): every version after v1 answers a request, a teammate's
  * instruction (verbatim), the review asking for another take, or a revision round re-planning the
- * shot. Oldest first, like the timeline.
+ * shot. A version brought in from Design was no request to the Visual Director: it reads as the
+ * teammate who brought it in, with the file it came from. Oldest first, like the timeline.
  */
 export function revisionTurns(steps: readonly LineageStep[]): RevisionTurn[] {
   return steps.slice(1).map(({ take, current, pending }) => {
     const { origin, instruction } = take.params;
+    const design = designOriginOf(take);
+    if (design || origin === "design") {
+      const v = `v${take.version}`;
+      return {
+        id: take.id,
+        version: take.version,
+        who: take.createdBy?.name ?? "The team",
+        request: design
+          ? `Brought ${v} in from Design: ${design.path}`
+          : `Brought ${v} in from Design`,
+        verbatim: false,
+        reply: current
+          ? `${v} is now the current version, exactly as it was made in Design.`
+          : `${v} came in exactly as it was made in Design.`,
+        tone: "done",
+        at: take.createdAt,
+        by: "design",
+      } satisfies RevisionTurn;
+    }
     const who =
       take.createdBy?.name ??
       (origin === "review"
@@ -363,7 +401,8 @@ export function revisionTurns(steps: readonly LineageStep[]): RevisionTurn[] {
             ? "dropped"
             : "working",
       at: take.createdAt,
-    };
+      by: "visual-director",
+    } satisfies RevisionTurn;
   });
 }
 

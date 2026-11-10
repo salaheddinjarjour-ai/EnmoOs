@@ -80,7 +80,7 @@ function AcceptInviteForm({ token, invite }: { token: string; invite: InvitePrev
     if (!parsed.success || nextErrors.confirm) return;
 
     accept.mutate(parsed.data, {
-      onSuccess: () => router.replace("/command"),
+      onSuccess: () => router.replace("/home"),
       onError: (error) => setErrors(fieldErrors(error)),
     });
   }

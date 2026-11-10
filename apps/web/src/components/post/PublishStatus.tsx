@@ -21,6 +21,7 @@ export function PublishMark({
       className={cx(
         "inline-flex shrink-0 items-center gap-1 tabular-nums text-xs leading-none whitespace-nowrap",
         status.tone === "failed" && "text-red-300",
+        status.tone === "suggested" && "text-amber-200",
         status.tone === "live" && "text-paper",
         status.tone === "working" && "text-paper/85",
         (status.tone === "waiting" || status.tone === "planned" || status.tone === "cancelled") &&
@@ -32,6 +33,11 @@ export function PublishMark({
         <span aria-hidden className="size-1.5 shrink-0 animate-agent-pulse rounded-full bg-enmo" />
       ) : status.tone === "failed" ? (
         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-red-400" />
+      ) : status.tone === "suggested" ? (
+        <span
+          aria-hidden
+          className="size-1.5 shrink-0 rounded-full border border-amber-400 bg-transparent"
+        />
       ) : null}
       {status.label}
     </span>
@@ -42,13 +48,13 @@ export function PublishMark({
 export function DryRunTag({ long = false, className }: { long?: boolean; className?: string }) {
   return (
     <span
-      title="Dry run: validated like a real publish, with a dryrun.enmo.marketing link; nothing was posted"
+      title="Test only: checked like a real post, with a practice link; nothing was posted"
       className={cx(
         "inline-flex shrink-0 items-center rounded-sm border border-line px-1 tabular-nums text-xs leading-[14px] whitespace-nowrap text-steel",
         className,
       )}
     >
-      {long ? "Dry run" : "Dry"}
+      {long ? "Test only" : "Test"}
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { API_URL, E2E_ADMIN } from "./env";
-import { addChips, primaryNav, signIn, toast } from "./helpers";
+import { addChips, briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
  * The Team tab (docs/ROADMAP_2026-10.md, items 5 and 6), against the mock LLM with the embedded
@@ -45,19 +45,20 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
 
   // A client of its own, so the filter and the run are this spec's.
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Direct and warm. Teaching, never selling hard.");
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
 
   // Brief, answer the one question, approve the plan.
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
   await expect(page).toHaveURL(/\/brief/);
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
-  const composer = page.getByLabel("Brief the Manager");
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -67,10 +68,10 @@ test("the map shows the agent at work while a brief runs, and a click opens its 
   await answer.fill(ANSWER);
   await answer.press("Enter");
   const plan = page.getByRole("region", { name: "Plan v1" });
-  await expect(plan.getByRole("button", { name: "Approve plan" })).toBeVisible({
+  await expect(plan.getByRole("button", { name: "Start making it" })).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
   });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   shared.state = await page.context().storageState();
 

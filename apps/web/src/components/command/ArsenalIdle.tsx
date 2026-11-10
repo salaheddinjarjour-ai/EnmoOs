@@ -1,10 +1,11 @@
 import type { ClientDto } from "@enmo/shared";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { UserText } from "@/components/ui/UserText";
 import { withClient } from "@/lib/client-param";
 
 /*
- * The Command Center's empty state: what's missing, in one line, and the one action that fixes it.
+ * The Overview's empty state: what's missing, in one line, and the one action that fixes it.
  * Scoped to a client when one is selected. Work starts from a client (its discovery answers), so
  * with no active client the action is adding one rather than a brief.
  */
@@ -41,11 +42,19 @@ export function ArsenalIdle({
   const briefHref = withClient("/brief", client?.id);
   return (
     <EmptyState
-      title={client ? `No campaigns for ${client.name} yet.` : "No campaigns yet."}
+      title={
+        client ? (
+          <>
+            No campaigns for <UserText>{client.name}</UserText> yet.
+          </>
+        ) : (
+          "No campaigns yet."
+        )
+      }
       description="Write a brief. The Manager plans the campaign, and nothing is made until you approve the plan."
       action={
         <ButtonLink href={briefHref} variant="primary" size="lg">
-          Start a brief
+          Make something
         </ButtonLink>
       }
     />

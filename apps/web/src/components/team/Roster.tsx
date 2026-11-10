@@ -8,6 +8,7 @@ import {
   type AgentName,
   type TeamSkillDto,
 } from "@enmo/shared";
+import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
@@ -48,10 +49,13 @@ export function Roster({
   skills,
   selected,
   onSelect,
+  between,
 }: {
   skills: readonly TeamSkillDto[];
   selected: AgentName | null;
   onSelect: (agent: AgentName | null) => void;
+  /** Shown between who does what and the craft notes (the Team's current work). */
+  between?: ReactNode;
 }) {
   const profile = selected ? AGENT_PROFILES[selected] : null;
   const notes = selected ? skillsOfAgent(skills, selected) : skills;
@@ -99,8 +103,8 @@ export function Roster({
                   <span className="line-clamp-3 text-sm leading-relaxed text-steel">
                     {agent.role}
                   </span>
-                  <span className="mt-auto flex items-center gap-2 text-xs text-steel/80">
-                    {own.length} {own.length === 1 ? "skill" : "skills"}
+                  <span className="mt-auto flex items-center gap-2 text-xs text-steel">
+                    {own.length} {own.length === 1 ? "note" : "notes"}
                     {fresh ? (
                       <Badge tone="positive" dot>
                         Taught
@@ -155,6 +159,8 @@ export function Roster({
         </section>
       ) : null}
 
+      {between}
+
       <section aria-labelledby="craft">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="craft" className="text-xs font-medium text-steel">
@@ -192,7 +198,7 @@ export function Roster({
                       </Badge>
                     ) : null}
                   </h3>
-                  <span aria-hidden className="flex items-center -space-x-1.5">
+                  <span aria-hidden className="flex flex-wrap items-center gap-1">
                     {skill.agents.map((agent) => (
                       <AgentAvatar key={agent} agent={agent} size="sm" />
                     ))}

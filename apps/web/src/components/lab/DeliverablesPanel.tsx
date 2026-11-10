@@ -2,6 +2,7 @@
 
 import type { PostDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { isDecidable } from "@/components/post/PostActions";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -9,7 +10,9 @@ import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { errorMessage } from "@/lib/api";
+import { ConversationPictures, useConversationPictures } from "./ConversationPictures";
 import { DeliverableCard } from "./DeliverableCard";
 import {
   DELIVERABLE_SHELVES,
@@ -21,7 +24,8 @@ import {
 /*
  * The Lab's first tab (docs/LAB_STUDIO_PLAN.md): one card per post of the picked client, newest
  * first, with a shelf per kind and a switch for the ones waiting on the viewer. Each card opens
- * the Studio.
+ * the Studio. The pictures made in the client's conversations belong to no post: they show, and
+ * count, under "Everything" only.
  */
 
 export const DELIVERABLES_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
@@ -31,14 +35,25 @@ export function DeliverablesPanel({
   client,
   briefHref,
   canBrief,
+  designHref = null,
+  onOpenPicture,
 }: {
   posts: UseQueryResult<PostDto[]>;
   client: { id: string; name: string } | null;
   briefHref: string;
   canBrief: boolean;
+  /** The client's design workspace, where it is set up: a second way to make something. */
+  designHref?: string | null;
+  /** Opens a picture from a conversation in the drawer. */
+  onOpenPicture: (assetId: string) => void;
 }) {
   const [shelf, setShelf] = useState<DeliverableShelf>("all");
   const [waitingOnMe, setWaitingOnMe] = useState(false);
+  const { pictures, list: pictureList } = useConversationPictures(client?.id ?? null);
+  const pictureCount = `${pictures.length}${pictureList.hasNextPage ? "+" : ""}`;
+  const fromConversations = (
+    <ConversationPictures clientId={client?.id ?? null} onOpen={onOpenPicture} />
+  );
 
   if (posts.isPending) {
     return (
@@ -63,17 +78,37 @@ export function DeliverablesPanel({
   const all = sortDeliverables(posts.data);
   if (all.length === 0) {
     return (
-      <EmptyState
-        title={client ? `Nothing for ${client.name} yet.` : "Nothing here yet."}
-        description="Each post a brief produces lands here as one deliverable: open it, play it, change it, approve it."
-        action={
-          canBrief ? (
-            <ButtonLink href={briefHref} variant="primary" size="lg">
-              Start a brief
-            </ButtonLink>
-          ) : null
-        }
-      />
+      <>
+        <EmptyState
+          title={
+            client ? (
+              <>
+                Nothing for <UserText>{client.name}</UserText> yet.
+              </>
+            ) : (
+              "Nothing here yet."
+            )
+          }
+          description="Each post a brief produces lands here as one deliverable: open it, play it, change it, approve it."
+          action={
+            canBrief ? (
+              <ButtonLink href={briefHref} variant="primary" size="lg">
+                Make something
+              </ButtonLink>
+            ) : null
+          }
+        >
+          {designHref ? (
+            <Link
+              href={designHref}
+              className="underline underline-offset-4 transition-colors duration-200 hover:text-paper"
+            >
+              Or make something yourself in the design workspace
+            </Link>
+          ) : null}
+        </EmptyState>
+        {fromConversations}
+      </>
     );
   }
 
@@ -82,7 +117,7 @@ export function DeliverablesPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="sticky top-16 z-20 -mx-2 flex flex-wrap items-center gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
+      <div className="sticky top-[var(--shell-top)] z-20 -mx-2 flex flex-wrap items-center gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
         <div role="group" aria-label="Kind" className="flex flex-wrap gap-1.5">
           {DELIVERABLE_SHELVES.map((item) => (
             <button
@@ -120,6 +155,9 @@ export function DeliverablesPanel({
       <p className="text-xs font-medium text-steel">
         {shown.length} {shown.length === 1 ? "deliverable" : "deliverables"}
         {shown.length !== all.length ? ` of ${all.length}` : ""}
+        {shelf === "all" && !waitingOnMe && pictures.length > 0
+          ? ` · ${pictureCount} ${pictureCount === "1" ? "picture" : "pictures"} from conversations`
+          : ""}
       </p>
 
       {shown.length === 0 ? (
@@ -147,6 +185,7 @@ export function DeliverablesPanel({
           ))}
         </ul>
       )}
+      {shelf === "all" && !waitingOnMe ? fromConversations : null}
     </div>
   );
 }

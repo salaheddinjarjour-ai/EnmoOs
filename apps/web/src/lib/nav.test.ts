@@ -1,83 +1,141 @@
 import { describe, expect, it } from "vitest";
 import {
   activeNavItem,
+  activeTab,
   formatNavCount,
   isTypingTarget,
+  MAIN_TABS,
   NAV_ITEMS,
   navHref,
   navItemForShortcut,
-  navSections,
+  tabCount,
+  tabItems,
+  tabPrimary,
   visibleNavItems,
 } from "./nav";
 
-describe("navSections", () => {
-  it("groups the screens in sidebar order and hides Admin without users.manage", () => {
-    const sections = navSections(["clients.read"]);
-    expect(sections.map((section) => section.id)).toEqual(["workspace", "library"]);
-    expect(sections.flatMap((section) => section.items.map((item) => item.label))).toEqual([
-      "Command Center",
-      "The Brief",
+describe("main tabs", () => {
+  it("are the eight destinations, in order", () => {
+    expect(MAIN_TABS.map((tab) => tab.label)).toEqual([
+      "Home",
+      "Brief",
+      "EnmoLab",
+      "Tasks",
       "Calendar",
-      "Approvals",
-      "ENMO Lab",
-      "Brainstorm",
       "Results",
       "Clients",
-      "The Team",
+      "More",
     ]);
   });
 
-  it("shows the System section to admins", () => {
-    const sections = navSections(["users.manage"]);
-    expect(sections.at(-1)).toMatchObject({ id: "system", label: "System" });
-    expect(sections.at(-1)?.items.map((item) => item.href)).toEqual(["/admin/users"]);
+  it("each open one screen, except More, which opens its menu", () => {
+    expect(MAIN_TABS.map((tab) => tabPrimary(tab.id)?.href)).toEqual([
+      "/home",
+      "/brief",
+      "/lab",
+      "/tasks",
+      "/calendar",
+      "/results",
+      "/clients",
+      undefined,
+    ]);
   });
 
-  it("shows Developer in System to those who hold integrations.read, before Admin", () => {
-    const managers = navSections(["integrations.read"]);
-    expect(managers.at(-1)).toMatchObject({ id: "system", label: "System" });
-    expect(managers.at(-1)?.items.map((item) => item.href)).toEqual(["/developer"]);
-    const admins = navSections(["integrations.read", "users.manage"]);
-    expect(admins.at(-1)?.items.map((item) => item.href)).toEqual(["/developer", "/admin/users"]);
+  it("every screen belongs to exactly one of them", () => {
+    const ids = new Set(MAIN_TABS.map((tab) => tab.id));
+    for (const item of NAV_ITEMS) expect(ids.has(item.tab)).toBe(true);
+    for (const tab of MAIN_TABS) {
+      expect(NAV_ITEMS.filter((item) => item.tab === tab.id && item.primary).length).toBe(
+        tab.id === "more" ? 0 : 1,
+      );
+    }
+  });
+});
+
+describe("tabItems", () => {
+  it("lists a tab's screens in rail order", () => {
+    expect(tabItems("home", []).map((item) => item.label)).toEqual(["Home", "Overview"]);
+    expect(tabItems("brief", []).map((item) => item.label)).toEqual([
+      "Brief",
+      "Brainstorm",
+      "Logo ideas",
+    ]);
+    expect(tabItems("lab", []).map((item) => item.label)).toEqual(["EnmoLab", "Approvals"]);
   });
 
-  it("hides Developer without integrations.read", () => {
+  it("hides Developer without integrations.read and Admin without users.manage", () => {
+    expect(tabItems("more", ["clients.read"]).map((item) => item.href)).toEqual(["/team"]);
+    expect(tabItems("more", ["integrations.read"]).map((item) => item.href)).toEqual([
+      "/team",
+      "/developer",
+    ]);
     expect(
-      visibleNavItems(["clients.read", "users.manage"]).map((item) => item.href),
-    ).not.toContain("/developer");
+      tabItems("more", ["integrations.read", "users.manage"]).map((item) => item.href),
+    ).toEqual(["/team", "/developer", "/admin/users"]);
   });
 
-  it("makes Developer the last pill and keeps Admin in the account menu", () => {
-    const pills = visibleNavItems(["integrations.read", "users.manage"])
-      .filter((item) => item.placement !== "menu")
-      .map((item) => item.label);
-    expect(pills.at(-1)).toBe("Developer");
-    expect(pills).not.toContain("Admin");
+  it("keeps gated items hidden while capabilities load", () => {
+    expect(visibleNavItems(undefined).some((item) => item.requires)).toBe(false);
+  });
+
+  it("also lists Admin in the account menu", () => {
+    const menu = visibleNavItems(["users.manage"]).filter((item) => item.placement === "menu");
+    expect(menu.map((item) => item.label)).toEqual(["Admin"]);
+  });
+});
+
+describe("activeNavItem", () => {
+  it("matches nested routes and extra prefixes", () => {
+    expect(activeNavItem("/home")?.label).toBe("Home");
+    expect(activeNavItem("/brief/cm123")?.label).toBe("Brief");
+    // A quick conversation is a page of the Brief too.
+    expect(activeNavItem("/brief/c/th123")?.label).toBe("Brief");
+    expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
+    expect(activeNavItem("/clients")?.label).toBe("Clients");
+    expect(activeNavItem("/team")?.label).toBe("The Team");
+    expect(activeNavItem("/developer/anything")?.label).toBe("Developer");
+    expect(activeNavItem("/lab")?.label).toBe("EnmoLab");
+    expect(activeNavItem("/vault")?.label).toBe("EnmoLab");
   });
 
   it("treats the old /integrations address as Developer", () => {
     expect(activeNavItem("/integrations")?.href).toBe("/developer");
   });
 
-  it("keeps gated items hidden while capabilities load", () => {
-    expect(visibleNavItems(undefined).some((item) => item.requires)).toBe(false);
+  it("does not match lookalike prefixes", () => {
+    expect(activeNavItem("/briefing")).toBeUndefined();
+    expect(activeNavItem("/homework")).toBeUndefined();
+    expect(activeNavItem("/")).toBeUndefined();
   });
 });
 
-describe("activeNavItem", () => {
-  it("matches nested routes and extra prefixes", () => {
-    expect(activeNavItem("/brief/cm123")?.label).toBe("The Brief");
-    expect(activeNavItem("/admin/anything")?.label).toBe("Admin");
-    expect(activeNavItem("/clients")?.label).toBe("Clients");
-    expect(activeNavItem("/team")?.label).toBe("The Team");
-    expect(activeNavItem("/developer/anything")?.label).toBe("Developer");
-    expect(activeNavItem("/lab")?.label).toBe("ENMO Lab");
-    expect(activeNavItem("/vault")?.label).toBe("ENMO Lab");
+describe("activeTab", () => {
+  it("lights the tab a screen belongs to", () => {
+    expect(activeTab("/home")).toBe("home");
+    expect(activeTab("/command")).toBe("home");
+    expect(activeTab("/brief/cm1")).toBe("brief");
+    expect(activeTab("/brief/c/th1")).toBe("brief");
+    expect(activeTab("/brainstorm")).toBe("brief");
+    expect(activeTab("/logo")).toBe("brief");
+    expect(activeTab("/lab/studio/p1")).toBe("lab");
+    expect(activeTab("/approvals")).toBe("lab");
+    expect(activeTab("/vault")).toBe("lab");
+    expect(activeTab("/calendar")).toBe("calendar");
+    expect(activeTab("/results")).toBe("results");
+    expect(activeTab("/clients/cl1")).toBe("clients");
+    expect(activeTab("/team")).toBe("more");
+    expect(activeTab("/integrations")).toBe("more");
+    expect(activeTab("/admin/users")).toBe("more");
+    expect(activeTab("/nowhere")).toBeUndefined();
   });
+});
 
-  it("does not match lookalike prefixes", () => {
-    expect(activeNavItem("/briefing")).toBeUndefined();
-    expect(activeNavItem("/")).toBeUndefined();
+describe("tabCount", () => {
+  it("adds up what waits behind every screen of a tab", () => {
+    expect(tabCount("lab", { "/approvals": 3 })).toBe(3);
+    expect(tabCount("lab", { "/approvals": 3, "/lab": 1 })).toBe(4);
+    expect(tabCount("brief", { "/approvals": 3 })).toBe(0);
+    expect(tabCount("lab", undefined)).toBe(0);
   });
 });
 
@@ -85,7 +143,16 @@ describe("navHref", () => {
   const byHref = (href: string) => NAV_ITEMS.find((item) => item.href === href)!;
 
   it("carries the current client to the screens that work on one client, under one name", () => {
-    for (const href of ["/brief", "/calendar", "/approvals", "/lab", "/brainstorm", "/results"]) {
+    for (const href of [
+      "/home",
+      "/brief",
+      "/calendar",
+      "/approvals",
+      "/lab",
+      "/brainstorm",
+      "/logo",
+      "/results",
+    ]) {
       expect(navHref(byHref(href), "cl1")).toBe(`${href}?client=cl1`);
     }
   });
@@ -110,6 +177,7 @@ describe("shortcuts", () => {
   it("resolves a chord key case-insensitively among visible items only", () => {
     const visible = visibleNavItems([]);
     expect(navItemForShortcut("A", visible)?.href).toBe("/approvals");
+    expect(navItemForShortcut("h", visible)?.href).toBe("/home");
     expect(navItemForShortcut("u", visible)).toBeUndefined();
     expect(navItemForShortcut("u", visibleNavItems(["users.manage"]))?.href).toBe("/admin/users");
     expect(navItemForShortcut("z", visible)).toBeUndefined();

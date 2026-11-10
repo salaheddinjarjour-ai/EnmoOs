@@ -58,19 +58,33 @@ export async function createUser(input: CreateUserInput = {}): Promise<TestUser>
   return { ...user, password };
 }
 
-export type CreateTestClientInput = Partial<CreateClientInput> & { archivedAt?: Date | null };
+export type CreateTestClientInput = Partial<CreateClientInput> & {
+  archivedAt?: Date | null;
+  /**
+   * Off unless a test asks for it, unlike a real client (on by default, milestone 7): the tests
+   * of the Publisher's own scheduling go from approval straight to a job, as they always did;
+   * the publishing plan's tests turn it on.
+   */
+  scheduleApproval?: boolean;
+};
 
 /** Fills every field with the same defaults as POST /v1/clients; the slug gets a unique suffix. */
 export async function createClient(input: CreateTestClientInput = {}): Promise<Client> {
   const n = nextId();
-  const { archivedAt = null, ...request } = input;
-  const data = CreateClientRequest.parse({ name: `Test Client ${n}`, ...request });
+  const { archivedAt = null, scheduleApproval = false, ...request } = input;
+  // guidedSetup is a request field; the row carries it as inSetup.
+  const { guidedSetup, ...data } = CreateClientRequest.parse({
+    name: `Test Client ${n}`,
+    ...request,
+  });
   return testDb().client.create({
     data: {
       ...data,
+      inSetup: guidedSetup,
       slug: data.slug ?? `${slugify(data.name)}-${n}`,
       discovery: data.discovery ?? Prisma.DbNull,
       archivedAt,
+      scheduleApproval,
     },
   });
 }

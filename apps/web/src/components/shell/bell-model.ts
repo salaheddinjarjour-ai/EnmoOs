@@ -49,6 +49,17 @@ export interface BellBadge {
 
 const TONE_RANK: Readonly<Record<AlertTone, number>> = { red: 3, amber: 2, green: 1 };
 
+/**
+ * The badge's colours for its tone: a solid ground with text that keeps 4.5:1 on it in both
+ * appearances (theme-contrast.test.ts reads them). Solid, so nothing scrolling under the top bar's
+ * see-through ground changes it.
+ */
+export const BELL_BADGE_CLASS: Readonly<Record<AlertTone, string>> = {
+  red: "bg-red-700 text-white",
+  amber: "bg-amber-400 text-black",
+  green: "bg-enmo text-on-enmo",
+};
+
 function strongest(tones: readonly AlertTone[]): AlertTone | null {
   return tones.reduce<AlertTone | null>(
     (best, tone) => (best === null || TONE_RANK[tone] > TONE_RANK[best] ? tone : best),

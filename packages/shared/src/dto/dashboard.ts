@@ -84,6 +84,26 @@ export type AlertListResponse = z.infer<typeof AlertListResponse>;
 
 /* ─── Learnings ─────────────────────────────────────────────────────────────────────────────── */
 
+/** A post a learning is based on, as the team reads it (milestone 7). */
+export const LearningEvidenceDto = z.object({
+  postId: Id,
+  /** "p3": the post within its campaign. */
+  ref: z.string(),
+  /** Its hook, else its angle, else its ref. */
+  title: z.string(),
+  campaign: NamedRef,
+  type: PostType,
+  /** When it went live (its last platform out); null when it never did. */
+  liveAt: IsoDateTime.nullable(),
+  /** Its first published variant's live link; null for a test run or none. */
+  liveUrl: z.string().nullable(),
+  /** Every platform it went out on was a test run: its numbers are test numbers. */
+  testOnly: z.boolean(),
+  /** The post's score against its baseline, when scored. */
+  score: z.number().nullable(),
+});
+export type LearningEvidenceDto = z.infer<typeof LearningEvidenceDto>;
+
 export const LearningDto = z.object({
   id: Id,
   clientId: Id,
@@ -102,6 +122,8 @@ export const LearningDto = z.object({
   confidence: Confidence,
   appliesTo: LearningAppliesTo,
   evidencePostIds: z.array(Id),
+  /** The evidence posts that still exist, in evidencePostIds order. */
+  evidence: z.array(LearningEvidenceDto),
   applied: z.boolean(),
   appliedAt: IsoDateTime.nullable(),
   appliedInCampaignId: Id.nullable(),

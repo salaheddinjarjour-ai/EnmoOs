@@ -14,6 +14,7 @@ const job = (dryRun: boolean | null): PostPlatformPublishDto => ({
   liveUrl: "https://dryrun.enmo.marketing/p1",
   dryRun,
   lastError: null,
+  suggestedFor: null,
 });
 
 const scored = (publishing: PostPlatformPublishDto[]) => ({

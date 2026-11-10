@@ -86,6 +86,7 @@ describe("content changed after approval", () => {
     expect(await schedulePost(h.deps, { postId, round: round.round })).toEqual({
       status: "done",
       scheduled: 1,
+      suggested: 0,
       unscheduled: 0,
     });
     // The Publisher derived a variant, yet the approval's hash still covers only what was approved.

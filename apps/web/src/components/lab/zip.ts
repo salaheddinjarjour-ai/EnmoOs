@@ -1,5 +1,5 @@
 /*
- * A minimal ZIP writer for ENMO Lab's "Download all" (UI revision R17): stored entries only (no
+ * A minimal ZIP writer for EnmoLab's "Download all" (UI revision R17): stored entries only (no
  * compression; images and video are compressed already), UTF-8 names, no ZIP64. Written here
  * instead of adding a dependency, and pure, so it is unit-tested.
  *

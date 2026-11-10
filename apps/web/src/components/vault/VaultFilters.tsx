@@ -9,7 +9,7 @@ import { LAB_SHELVES, type LabShelf } from "@/components/lab/lab-model";
 import { PLACE_OPTIONS, placeOf, withPlace, type VaultFilters as Filters } from "./vault-model";
 
 /*
- * ENMO Lab's toolbar, one row that wraps on a narrow screen: the shelves (everything, videos,
+ * EnmoLab's toolbar, one row that wraps on a narrow screen: the shelves (everything, videos,
  * images, the Adapter's platform frames) as pills, then search, campaign, scene or slide and "show
  * all versions". The search box is controlled here and debounced by the screen, so typing stays
  * instant while the API sees one query per pause. The client comes from the Lab's client column,
@@ -40,7 +40,7 @@ export function VaultFilters({
   ];
 
   return (
-    <div role="search" aria-label="ENMO Lab" className="flex flex-wrap items-center gap-2">
+    <div role="search" aria-label="EnmoLab" className="flex flex-wrap items-center gap-2">
       <div
         role="tablist"
         aria-label="Shelves"

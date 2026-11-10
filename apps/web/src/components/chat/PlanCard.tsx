@@ -1,44 +1,28 @@
 "use client";
 
-import { VerbatimText, type BudgetDto, type TaskGraphDto } from "@enmo/shared";
-import { useState } from "react";
+import type { TaskGraphDto } from "@enmo/shared";
 import { formatCalendarDay } from "@/components/post/format";
 import { PlatformChips, PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
-import { Textarea } from "@/components/ui/Textarea";
 import { formatDateTime } from "@/components/ui/time";
-import { useToast } from "@/components/ui/Toast";
-import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
 import { useApprovePlan, useRequestPlanChanges, useTaskGraph } from "@/hooks/useTaskGraph";
 import { errorMessage } from "@/lib/api";
-import { useCan } from "@/lib/auth";
 import { deliverables, expectedOutput, PLAN_STATUS_BADGE, postingTimeline } from "./plan-model";
+import { PlanDecision, PlanEstimate } from "./plan-parts";
 
 /*
  * The plan, for a human to approve BEFORE any generation spend (DESIGN "Plan approval"): the
  * plain-language summary, the checklist (deliverables per platform, the expected output, the
  * posting timeline and the approval it waits on; UI revision R13), every planned post, and the
  * code-computed estimate against what is left of today's token budget. Approving (MANAGER+) creates the posts and starts the Arsenal; anyone
- * who can brief may ask for a new version, with their words passed to the Manager verbatim.
+ * who can brief may ask for a new version, with their words passed to the Manager verbatim. The
+ * estimate and the decision are plan-parts': the campaign's Plan view shows the same two.
  */
-
-const USD = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 3,
-});
-const RESET_TIME = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
-
-const FEEDBACK_MAX = 4000;
 
 export function PlanCard({ graphId, version }: { graphId: string; version: number }) {
   const graph = useTaskGraph(graphId);
@@ -70,7 +54,7 @@ export function PlanCard({ graphId, version }: { graphId: string; version: numbe
 }
 
 function PlanBody({ graph }: { graph: TaskGraphDto }) {
-  // Owned here, not by PlanActions: approving unmounts the actions, and the mutation must still
+  // Owned here, not by PlanDecision: approving unmounts the actions, and the mutation must still
   // hear back (its toast) after they are gone.
   const approve = useApprovePlan();
   const requestChanges = useRequestPlanChanges();
@@ -98,11 +82,13 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       {graph.changeRequest !== null ? (
         <blockquote className="border-l border-paper/20 pl-3 text-sm text-steel">
           <span className="mb-1 block text-xs font-medium">You asked</span>
-          <span className="whitespace-pre-wrap text-paper/80">{graph.changeRequest}</span>
+          <span dir="auto" className="whitespace-pre-wrap text-paper/80">
+            {graph.changeRequest}
+          </span>
         </blockquote>
       ) : null}
 
-      <p className="text-[15px] leading-relaxed whitespace-pre-line text-paper/90">
+      <p dir="auto" className="text-[15px] leading-relaxed whitespace-pre-line text-paper/90">
         {graph.summary}
       </p>
 
@@ -112,11 +98,11 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <PlanChecklist graph={graph} />
-          {proposed ? null : <EstimatePanel graph={graph} live={false} />}
+          {proposed ? null : <PlanEstimate graph={graph} live={false} />}
         </div>
       </details>
 
-      {proposed ? <EstimatePanel graph={graph} live /> : null}
+      {proposed ? <PlanEstimate graph={graph} live /> : null}
 
       <div className="flex flex-col gap-2">
         <h4 className="text-xs text-steel font-medium">
@@ -124,7 +110,8 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         </h4>
         <ol
           aria-label="Planned posts"
-          className="flex max-h-96 flex-col divide-y divide-line overflow-y-auto rounded-lg border border-line"
+          tabIndex={0}
+          className="flex max-h-96 flex-col divide-y divide-line overflow-y-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo"
         >
           {graph.posts.map((post) => (
             <li
@@ -150,7 +137,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       </div>
 
       {proposed ? (
-        <PlanActions graph={graph} approve={approve} requestChanges={requestChanges} />
+        <PlanDecision graph={graph} approve={approve} requestChanges={requestChanges} />
       ) : null}
       {graph.status === "APPROVED" && !graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">
@@ -159,7 +146,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">
-          Approved by {graph.approvedBy.name}
+          Approved by <UserText>{graph.approvedBy.name}</UserText>
           {graph.approvedAt ? ` · ${formatDateTime(graph.approvedAt)}` : ""}
         </p>
       ) : null}
@@ -210,7 +197,7 @@ function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
         {approved
           ? "Production started when this plan was approved."
           : proposed
-            ? "Nothing is made until a Manager approves. Approve below, or ask for changes."
+            ? "Nothing is made until this is started. Start it below, or ask for changes."
             : graph.status === "REJECTED"
               ? "This plan was set aside without being approved."
               : "A newer version replaced this one."}
@@ -258,164 +245,5 @@ function CheckItem({
         <span className="text-sm leading-relaxed text-steel">{children}</span>
       </span>
     </li>
-  );
-}
-
-function EstimatePanel({ graph, live }: { graph: TaskGraphDto; live: boolean }) {
-  const budget = useBudget();
-  const { estimate } = graph;
-  const tokens = estimate.inputTokens + estimate.outputTokens;
-
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-line bg-void/50 px-4 py-3.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h4 className="text-xs text-steel font-medium">Estimate</h4>
-        <p className="tabular-nums text-xs text-paper ">
-          {estimate.calls} calls · {formatTokens(estimate.inputTokens)} in ·{" "}
-          {formatTokens(estimate.outputTokens)} out · {USD.format(estimate.usd)}
-        </p>
-      </div>
-      {live && budget.data ? <BudgetComparison tokens={tokens} budget={budget.data} /> : null}
-      {live && budget.isPending ? <Skeleton className="h-1.5 w-full" /> : null}
-    </div>
-  );
-}
-
-function BudgetComparison({ tokens, budget }: { tokens: number; budget: BudgetDto }) {
-  const over = tokens > budget.remaining;
-  const used = budgetUse(budget);
-  const planShare = budget.cap > 0 ? Math.min(1 - used.fraction, tokens / budget.cap) : 0;
-  return (
-    <div className="flex flex-col gap-2">
-      <div
-        role="meter"
-        aria-label="Today's token budget with this plan"
-        aria-valuemin={0}
-        aria-valuemax={budget.cap}
-        aria-valuenow={Math.min(budget.cap, budget.used + tokens)}
-        className="flex h-1.5 w-full overflow-hidden rounded-full bg-paper/[0.06]"
-      >
-        <span className="h-full bg-steel/60" style={{ width: `${used.fraction * 100}%` }} />
-        <span
-          className={cx("h-full", over ? "bg-amber-300/80" : "bg-paper/70")}
-          style={{ width: `${planShare * 100}%` }}
-        />
-      </div>
-      <p className={cx("text-xs leading-relaxed", over ? "text-amber-100" : "text-steel")}>
-        {over ? (
-          <>
-            <strong className="font-medium">Over today&apos;s remaining budget.</strong> This plan
-            needs about {formatTokens(tokens)} tokens and {formatTokens(budget.remaining)} are left
-            of {formatTokens(budget.cap)}. Work past the cap waits for the reset at{" "}
-            {RESET_TIME.format(new Date(budget.resetsAt))} UTC.
-          </>
-        ) : (
-          <>
-            About {formatTokens(tokens)} of the {formatTokens(budget.remaining)} tokens left today (
-            {formatTokens(budget.cap)} daily cap).
-          </>
-        )}
-      </p>
-    </div>
-  );
-}
-
-function PlanActions({
-  graph,
-  approve,
-  requestChanges,
-}: {
-  graph: TaskGraphDto;
-  approve: ReturnType<typeof useApprovePlan>;
-  requestChanges: ReturnType<typeof useRequestPlanChanges>;
-}) {
-  const toast = useToast();
-  const canApprove = useCan("plan.approve");
-  const canRequest = useCan("plan.requestChanges");
-  const [editing, setEditing] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-
-  function approvePlan() {
-    approve.mutate(graph.id, {
-      onSuccess: () =>
-        toast.success("Plan approved", "Work has started. Progress shows here as it happens."),
-    });
-  }
-
-  function sendChanges() {
-    // Validated as sent: the feedback is never trimmed on its way to the Manager.
-    if (!VerbatimText.safeParse(feedback).success) {
-      setFeedbackError("Say what should change");
-      return;
-    }
-    setFeedbackError(null);
-    requestChanges.mutate(
-      { graphId: graph.id, feedback },
-      {
-        onSuccess: () => {
-          setEditing(false);
-          setFeedback("");
-          toast.success("Sent to the Manager", "A new version of the plan is on its way.");
-        },
-      },
-    );
-  }
-
-  const error = approve.error ?? requestChanges.error;
-  return (
-    <div className="flex flex-col gap-3 border-t border-line pt-4">
-      {editing ? (
-        <div className="flex flex-col gap-3">
-          <Textarea
-            label="What should change in the plan?"
-            value={feedback}
-            onChange={(event) => setFeedback(event.target.value)}
-            rows={4}
-            maxLength={FEEDBACK_MAX}
-            showCount
-            autoFocus
-            placeholder="Swap two carousels for reels and keep everything inside the first two weeks."
-            hint="Sent to the Manager exactly as you write it."
-            error={feedbackError}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" onClick={sendChanges} loading={requestChanges.isPending}>
-              Send to the Manager
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => setEditing(false)}
-              disabled={requestChanges.isPending}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          {canApprove ? (
-            <Button variant="primary" onClick={approvePlan} loading={approve.isPending}>
-              Approve plan
-            </Button>
-          ) : null}
-          {canRequest ? (
-            <Button onClick={() => setEditing(true)} disabled={approve.isPending}>
-              Request changes
-            </Button>
-          ) : null}
-        </div>
-      )}
-      {canApprove ? (
-        <p className="text-xs text-steel">
-          Nothing is generated until the plan is approved. Approving starts the spend.
-        </p>
-      ) : (
-        <p className="text-xs text-steel">
-          A Manager or Admin approves plans, because approval starts the generation spend.
-        </p>
-      )}
-      {error ? <FormAlert>{errorMessage(error)}</FormAlert> : null}
-    </div>
   );
 }

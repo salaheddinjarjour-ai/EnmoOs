@@ -5,9 +5,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { RelativeTime } from "@/components/ui/time";
 import { EditorForm, EditorSection, SaveBar } from "@/components/clients/EditorFrame";
 import { useClientSkill, useSaveSkill } from "@/hooks/useClientProfile";
@@ -96,17 +98,22 @@ function SkillForm({
           title="Skill file"
           description={
             <>
-              What every agent reads about {client.name} before it writes: what the business does,
-              who it serves, how it sounds, what to say and what to avoid. Plain Markdown. Each save
-              makes a new version, and earlier ones stay in the list below.
+              What every agent reads about <UserText>{client.name}</UserText> before it writes: what
+              the business does, who it serves, how it sounds, what to say and what to avoid. Plain
+              Markdown. Each save makes a new version, and earlier ones stay in the list below.
             </>
           }
         >
           {saved ? (
             <p className="text-xs text-steel">
               Version {saved.version} · {SKILL_SOURCE_LABEL[saved.source]}
-              {saved.createdBy ? ` · ${saved.createdBy.name}` : ""} ·{" "}
-              <RelativeTime iso={saved.createdAt} />
+              {saved.createdBy ? (
+                <>
+                  {" "}
+                  · <Name>{saved.createdBy.name}</Name>
+                </>
+              ) : null}{" "}
+              · <RelativeTime iso={saved.createdAt} />
             </p>
           ) : (
             <p className="text-xs text-steel">
@@ -116,12 +123,20 @@ function SkillForm({
           {newer && dirty ? (
             <FormAlert>
               <span className="flex flex-wrap items-center gap-3">
-                Version {newer.version}
-                {newer.createdBy
-                  ? ` (${newer.createdBy.name})`
-                  : ` (${SKILL_SOURCE_LABEL[newer.source]})`}{" "}
-                was saved while you were editing. Saving is refused until you load it, which
-                replaces your changes.
+                {/* One span, so the name's <bdi> doesn't become a flex item of its own. */}
+                <span>
+                  Version {newer.version}
+                  {newer.createdBy ? (
+                    <>
+                      {" "}
+                      (<Name>{newer.createdBy.name}</Name>)
+                    </>
+                  ) : (
+                    ` (${SKILL_SOURCE_LABEL[newer.source]})`
+                  )}{" "}
+                  was saved while you were editing. Saving is refused until you load it, which
+                  replaces your changes.
+                </span>
                 <Button size="sm" onClick={() => setEdit(null)}>
                   Load version {newer.version}
                 </Button>

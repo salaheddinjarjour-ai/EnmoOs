@@ -1,5 +1,7 @@
 import { adaptRenderProcessor } from "./processors/adapt-render";
 import { analystClientProcessor } from "./processors/analyst-client";
+import { logoMakeProcessor, logoRenderProcessor } from "./processors/logo";
+import { imageRenderProcessor, managerAnswerProcessor } from "./processors/quick";
 import { managerIntakeProcessor } from "./processors/manager-intake";
 import { managerSteerApplyProcessor, managerSteerProcessor } from "./processors/manager-steer";
 import { managerPlanProcessor } from "./processors/manager-plan";
@@ -27,6 +29,7 @@ import { brandKitExtractProcessor } from "./processors/brandkit-extract";
 import { reportBuildProcessor } from "./processors/report-build";
 import { mediaPlanDraftProcessor } from "./processors/mediaplan-draft";
 import { tickReportsProcessor } from "./processors/tick-reports";
+import { onboardingRunProcessor } from "./processors/onboarding-run";
 import { JOB, QUEUE_NAMES, type QueueName } from "./queues";
 import type { JobProcessor } from "./types";
 
@@ -47,6 +50,8 @@ export const processors: ProcessorRegistry = {
   agents: {
     [JOB.managerIntake]: managerIntakeProcessor,
     [JOB.managerSteer]: managerSteerProcessor,
+    [JOB.logoMake]: logoMakeProcessor,
+    [JOB.managerAnswer]: managerAnswerProcessor,
     [JOB.managerSteerApply]: managerSteerApplyProcessor,
     [JOB.managerPlan]: managerPlanProcessor,
     [JOB.taskRun]: taskRunProcessor,
@@ -60,9 +65,13 @@ export const processors: ProcessorRegistry = {
     [JOB.brandKitExtract]: brandKitExtractProcessor,
     [JOB.reportBuild]: reportBuildProcessor,
     [JOB.mediaPlanDraft]: mediaPlanDraftProcessor,
+    // Roadmap item 2
+    [JOB.onboardingRun]: onboardingRunProcessor,
   },
   media: {
     [JOB.renderSubmit]: renderSubmitProcessor,
+    [JOB.logoRender]: logoRenderProcessor,
+    [JOB.imageRender]: imageRenderProcessor,
     [JOB.renderPoll]: renderPollProcessor,
     [JOB.adaptRender]: adaptRenderProcessor,
     [JOB.videoAssemble]: videoAssembleProcessor,

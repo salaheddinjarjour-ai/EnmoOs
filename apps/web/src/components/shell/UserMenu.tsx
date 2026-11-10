@@ -105,7 +105,9 @@ export function UserMenu() {
         >
           {initials(user.name) || "·"}
         </span>
-        <span className="hidden max-w-40 truncate text-paper/90 2xl:inline">{user.name}</span>
+        <span dir="auto" className="hidden max-w-40 truncate text-paper/90 2xl:inline text-left">
+          {user.name}
+        </span>
         <svg
           aria-hidden
           viewBox="0 0 16 16"
@@ -124,7 +126,9 @@ export function UserMenu() {
         <div className="absolute top-11 right-0 z-40 w-64 translate-y-0 overflow-hidden rounded-2xl border border-line-strong bg-panel opacity-100 shadow-[0_24px_60px_-24px_rgb(7_10_8/0.6)] transition-[opacity,translate] duration-200 ease-enmo starting:-translate-y-1 starting:opacity-0">
           <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5">
             <div className="flex flex-col">
-              <span className="truncate text-sm text-paper">{user.name}</span>
+              <span dir="auto" className="truncate text-sm text-paper text-left">
+                {user.name}
+              </span>
               <span className="truncate tabular-nums text-xs text-steel">{user.email}</span>
             </div>
             <Badge tone="muted" className="self-start">

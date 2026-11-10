@@ -13,7 +13,13 @@ import { brandContextOf } from "../../src/orchestrator/context";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
 import { sessionCookieFor, type CookieHeader } from "../helpers/auth";
 import { testDb } from "../helpers/db";
-import { createClient, createUser, type TestUser } from "../helpers/factories";
+import {
+  createAsset,
+  createAssetVersion,
+  createClient,
+  createUser,
+  type TestUser,
+} from "../helpers/factories";
 
 let t: TestApp;
 let admin: TestUser;
@@ -74,15 +80,16 @@ describe("access control", () => {
     expect(await testDb().client.count()).toBe(0);
   });
 
-  it("lets editors read but not write", async () => {
+  it("lets editors read and start a client project, but not change one", async () => {
     const client = await createClient();
     const editor = cookies.editor;
 
     expect((await send("GET", "/v1/clients", editor)).statusCode).toBe(200);
     expect((await send("GET", `/v1/clients/${client.id}`, editor)).statusCode).toBe(200);
+    // Milestone 2: anyone on the team may create a client (test/integration/client-setup.test.ts).
+    expect((await send("POST", "/v1/clients", editor, { name: "Mine" })).statusCode).toBe(201);
 
     const writes = await Promise.all([
-      send("POST", "/v1/clients", editor, { name: "Nope" }),
       send("PATCH", `/v1/clients/${client.id}`, editor, { brandVoice: "Loud" }),
       send("PUT", `/v1/clients/${client.id}/approval-chain`, editor, DEFAULT_APPROVAL_CHAIN),
       send("POST", `/v1/clients/${client.id}/archive`, editor),
@@ -296,12 +303,43 @@ describe("GET /v1/clients", () => {
     expect(response.statusCode).toBe(200);
     const { items } = response.json<{ items: ClientListItem[] }>();
     expect(items.map((item) => item.name)).toEqual(["Alpha Beans", "Zeta Tea"]);
-    expect(items[0]?.counts).toEqual({ socialAccounts: 1, campaigns: 1, posts: 0 });
+    expect(items[0]?.counts).toEqual({
+      socialAccounts: 1,
+      campaigns: 1,
+      posts: 0,
+      takes: 0,
+      uploads: 0,
+    });
     expect(items[1]).toMatchObject({
       id: zeta.id,
-      counts: { socialAccounts: 0, campaigns: 0, posts: 0 },
+      counts: { socialAccounts: 0, campaigns: 0, posts: 0, takes: 0, uploads: 0 },
     });
     expect(items[0]?.visualStyle).toEqual(DEFAULT_VISUAL_STYLE);
+  });
+
+  it("counts what the Lab holds: current takes and the files on the Footage shelf", async () => {
+    const client = await createClient({ name: "Barada Pack" });
+    const first = await createAsset({ client, shotId: "s1" });
+    // A regenerated take counts once, and a platform frame isn't a take of its own.
+    await createAssetVersion(first);
+    await createAsset({ client, shotId: "s2", status: "RENDERING" });
+    await createAsset({ client, shotId: "s3", role: "VARIANT_FRAME" });
+    for (const archivedAt of [null, null, new Date()]) {
+      await testDb().upload.create({
+        data: {
+          clientId: client.id,
+          kind: "FOOTAGE",
+          fileName: "raw.mp4",
+          mimeType: "video/mp4",
+          archivedAt,
+        },
+      });
+    }
+
+    const response = await send("GET", "/v1/clients", cookies.editor);
+    expect(response.statusCode).toBe(200);
+    const { items } = response.json<{ items: ClientListItem[] }>();
+    expect(items[0]?.counts).toMatchObject({ posts: 0, takes: 2, uploads: 2 });
   });
 
   it("includes archived clients last when asked", async () => {

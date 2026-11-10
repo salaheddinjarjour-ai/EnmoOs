@@ -1,7 +1,7 @@
 import { MASTER_ASPECT_RATIO, aspectRatioFor, type AssetDto } from "@enmo/shared";
 import { tileLine } from "@/components/lab/lab-model";
-import { frameSizeOf, isVideoTake } from "./media";
-import { TakeStatusPill, VideoBadge } from "./TakeBadges";
+import { frameSizeOf, isStandInReady, takeMark } from "./media";
+import { StandInChip, TakeStatusPill, VideoBadge } from "./TakeBadges";
 import { TakeFrame } from "./TakeFrame";
 import { shotLabel, takeLabel } from "./vault-model";
 
@@ -10,7 +10,10 @@ import { shotLabel, takeLabel } from "./vault-model";
  * and one status chip. The prompt, provider, version and dates are in the drawer the tile opens.
  * Every cell is the same 4:5 stage, and the take sits in it at its own aspect ratio (a 9:16 master
  * reads tall; later adapted frames may be 4:5 or 1:1), so the grid stays even while the shapes
- * stay true. The whole tile opens the drawer.
+ * stay true. The whole tile opens the drawer. A take the test server drew says so on the tile: its
+ * chip reads "Stand-in ready" (or, until it is ready, it wears "Stand-in" under its status), and it
+ * never wears the play badge, which is for a clip that plays. "Placeholder", the longer word, is in
+ * the drawer: it doesn't fit a tile this small.
  */
 
 export function AssetTile({
@@ -36,6 +39,10 @@ export function AssetTile({
     asset.post ? aspectRatioFor(asset.post.type) : MASTER_ASPECT_RATIO,
   );
   const dimmed = asset.status === "REJECTED" || asset.status === "FAILED";
+  const standIn = asset.provider === "mock";
+  const mark = takeMark(asset, standIn);
+  // "Stand-in ready" already says it; any other status needs the chip to.
+  const unmarked = standIn && !isStandInReady(asset.status, standIn);
 
   return (
     <article
@@ -51,12 +58,16 @@ export function AssetTile({
         className="aspect-[4/5] w-full overflow-hidden rounded-xl bg-[radial-gradient(closest-side,var(--color-enmo-soft),transparent)]"
         frameClassName="rounded-lg"
       >
-        <div className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1.5">
-          <TakeStatusPill status={asset.status} onMedia />
+        <div className="pointer-events-none absolute inset-x-1.5 top-1.5 flex items-start justify-between gap-1.5">
+          <TakeStatusPill status={asset.status} standIn={standIn} onMedia />
         </div>
-        {isVideoTake(asset) ? (
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-end">
-            <VideoBadge durationSec={asset.durationSec} onMedia />
+        {mark === "video" || unmarked ? (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-end">
+            {mark === "video" ? (
+              <VideoBadge durationSec={asset.durationSec} onMedia />
+            ) : (
+              <StandInChip onMedia />
+            )}
           </div>
         ) : null}
       </TakeFrame>

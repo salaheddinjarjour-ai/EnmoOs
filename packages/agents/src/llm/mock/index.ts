@@ -8,6 +8,7 @@ import {
   DesignInput,
   DesignReviewInput,
   ManagerIntakeInput,
+  ManagerOnboardInput,
   ManagerPlanInput,
   ManagerProfileInput,
   ManagerQaInput,
@@ -15,7 +16,9 @@ import {
   PublisherInput,
   ReportInput,
   StrategistInput,
+  LogoInput,
   SteerInput,
+  AnswerInput,
   TeachInput,
   VisualDirectInput,
   VisualReviewInput,
@@ -45,6 +48,7 @@ import {
 } from "./designer";
 import { faultAt, parseMockFaults, type MockFault, type MockFaultKind } from "./faults";
 import { mockIntake } from "./intake";
+import { mockOnboard, onboardSubject } from "./onboarding";
 import { mockPlan } from "./plan";
 import { mockProfile, profileSubject } from "./profile";
 import { mockPublisherSchedule, publisherSubject } from "./publisher";
@@ -55,6 +59,8 @@ import { hashOf } from "./seed";
 import { mockStrategy, strategistSubject } from "./strategist";
 import { mockTeach, narrateTeach, teachSubject } from "./teach";
 import { mockSteer, narrateSteer, steerSubject } from "./steer";
+import { answerSubject, mockAnswer, narrateAnswer } from "./answer";
+import { logoSubject, mockLogo, narrateLogo } from "./logo";
 import {
   narrateAdapt,
   narrateAnalysis,
@@ -63,6 +69,7 @@ import {
   narrateDesignReview,
   narrateDirect,
   narrateIntake,
+  narrateOnboard,
   narratePlan,
   narrateProfile,
   narrateQa,
@@ -241,16 +248,32 @@ const FIXTURES: Readonly<Record<string, (rawInput: unknown, call: MockCall) => B
     weak: mockWeakDesignReview,
     narrate: narrateDesignReview,
   }),
+  // Roadmap item 2: the client onboarding agent (pictures reach the fixture through MockCall.images).
+  "MANAGER.onboard": fixture(ManagerOnboardInput, {
+    subject: onboardSubject,
+    build: mockOnboard,
+    narrate: narrateOnboard,
+  }),
   // Roadmap item 6: teach the team.
   "MANAGER.teach": fixture(TeachInput, {
     subject: teachSubject,
     build: mockTeach,
     narrate: narrateTeach,
   }),
+  "MANAGER.logo": fixture(LogoInput, {
+    subject: logoSubject,
+    build: mockLogo,
+    narrate: narrateLogo,
+  }),
   "MANAGER.steer": fixture(SteerInput, {
     subject: steerSubject,
     build: mockSteer,
     narrate: narrateSteer,
+  }),
+  "MANAGER.answer": fixture(AnswerInput, {
+    subject: answerSubject,
+    build: mockAnswer,
+    narrate: narrateAnswer,
   }),
 };
 

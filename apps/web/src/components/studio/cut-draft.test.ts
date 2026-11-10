@@ -95,6 +95,7 @@ function variant(overrides: Partial<PostVariantDto> = {}): PostVariantDto {
     format: "VERTICAL_9_16",
     caption: "Fresh every morning.",
     hashtags: [],
+    videoFailed: false,
     frames: [
       {
         assetId: "f0",

@@ -18,7 +18,7 @@ import {
 } from "../src/components/calendar/calendar-model";
 import { formatTimeIn } from "../src/components/calendar/zoned-time";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, scheduleAtOnce, signIn, toast } from "./helpers";
 
 /*
  * Phase 4 exit (DESIGN "Phase 4 — Go live (Meta)"): an approved post publishes itself, against the
@@ -158,7 +158,8 @@ function jobChipName(job: CalendarJobItem, status: string): string {
 function jobChip(page: Page, job: CalendarJobItem, date = job.date): Locator {
   return dayList(page, date).getByRole("button", {
     name: new RegExp(
-      `^${escape(CLIENT)} · ${PLATFORM_LABEL[job.platform]} · (moving|\\d{2}:\\d{2}) · Scheduled · ${escape(job.title)}$`,
+      // The name starts with what the chip shows, then describes it in full.
+      `, ${escape(CLIENT)} · ${PLATFORM_LABEL[job.platform]} · (moving|\\d{2}:\\d{2}) · Scheduled · ${escape(job.title)}$`,
     ),
   });
 }
@@ -215,24 +216,29 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await signIn(page, E2E_ADMIN);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Time zone").selectOption(TIMEZONE);
   await dialog.getByLabel("Brand voice").fill("Bright, fresh, a little cheeky. Juice as sunshine.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   const client = clients.find((candidate) => candidate.name === CLIENT);
   expect(client?.timezone).toBe(TIMEZONE);
   shared.clientId = client!.id;
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, shared.clientId);
 
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  // The client list's own search field ("Search clients") answers to "Client" until it's gone.
-  await expect(page).toHaveURL(/\/brief$/);
-  const composer = page.getByLabel("Brief the Manager");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
+  // It keeps the client whose page was open; the client is chosen in the client bar, once the
+  // Brief itself has rendered.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -240,7 +246,7 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
 
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   await expect(page.getByText("Done: all 3 posts are ready for you.")).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
@@ -273,8 +279,9 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
     // A cell lists its first VISIBLE_PER_DAY (3) items, then "+N more".
     if (perDay.get(ghost.date)! > 3) continue;
     const chip = dayList(page, ghost.date).getByRole("button", {
-      name: `${CLIENT} · ${PLATFORM_LABEL[ghost.platform]} · planned · ${ghost.title}`,
-      exact: true,
+      name: new RegExp(
+        `, ${escape(CLIENT)} · ${PLATFORM_LABEL[ghost.platform]} · planned · ${escape(ghost.title)}$`,
+      ),
     });
     await expect(chip).toBeVisible();
     // A planned slot is told apart by its dashed outline; its text stays fully readable.
@@ -387,10 +394,9 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     for (const job of jobs.filter((job) => job.date >= grid.from && job.date <= grid.to)) {
       const chip = dayList(page, job.date).getByRole("button", {
         name: jobChipName(job, "Scheduled"),
-        exact: true,
       });
       await expect(chip).toBeVisible();
-      await expect(chip).toContainText("Dry");
+      await expect(chip).toContainText("Test");
       await expect(chip).toHaveAttribute("title", /client time \(Asia\/Riyadh\)/);
     }
 
@@ -425,7 +431,7 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     await drag(page, jobChip(page, moved), dayList(page, target));
     await expect(
       dayList(page, target).getByRole("button", {
-        name: /^Sahar Juice Bar · Instagram · moving ·/,
+        name: /, Sahar Juice Bar · Instagram · moving ·/,
       }),
     ).toBeVisible();
     await expect(
@@ -440,7 +446,6 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     await expect(
       dayList(page, target).getByRole("button", {
         name: jobChipName(afterDrag, "Scheduled"),
-        exact: true,
       }),
     ).toBeVisible();
 
@@ -453,7 +458,6 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     const keyedTarget = moveTarget(keyed, current, [target]);
     const keyedChip = dayList(page, keyed.date).getByRole("button", {
       name: jobChipName(keyed, "Scheduled"),
-      exact: true,
     });
     await keyedChip.focus();
     await page.keyboard.press("Enter");
@@ -485,8 +489,7 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     await page.goto(calendarPath(monthOf(ghost.date)));
     await expect(dayList(page, ghost.date)).toBeVisible();
     const ghostChip = page.getByRole("button", {
-      name: `${CLIENT} · Instagram · planned · ${ghost.title}`,
-      exact: true,
+      name: new RegExp(`, ${escape(CLIENT)} · Instagram · planned · ${escape(ghost.title)}$`),
     });
     const showAll = page.getByRole("button", {
       name: new RegExp(`^Show all \\d+ on ${formatShortDay(ghost.date)}$`),
@@ -561,11 +564,10 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
     await expect(
       dayList(page, published.date).getByRole("button", {
         name: jobChipName(published, "Not posted (test)"),
-        exact: true,
       }),
     ).toBeVisible();
 
-    // The post card says the same, per platform, with the "Dry run" tag.
+    // The post card says the same, per platform, with the "Test only" tag.
     const post = posts.find((candidate) => candidate.id === published.postId)!;
     await page.goto(`/brief/${shared.campaignId!}`);
     const card = page.getByRole("article", { name: `Post ${post.ref}`, exact: true });
@@ -576,7 +578,7 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
       const line = publishing.getByRole("listitem", {
         name: `${PLATFORM_LABEL[entry.platform]}: Not posted (test)`,
       });
-      await expect(line).toContainText("Dry run");
+      await expect(line).toContainText("Test only");
       await expect(line.getByRole("link", { name: "View live post" })).toHaveCount(0);
     }
   } finally {

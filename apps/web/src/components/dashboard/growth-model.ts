@@ -1,5 +1,6 @@
 import { SCORE_BASELINE, type GrowthDto, type WeeklyScoreDto } from "@enmo/shared";
 import { formatCalendarDay } from "@/components/post/format";
+import { formatVsUsual } from "@/components/results/results-model";
 
 /*
  * The growth tiles and the weekly score chart (DESIGN §F "Growth dashboard v1", MASTER_PLAN §09
@@ -50,9 +51,9 @@ export function formatRate(rate: number | null): string {
   return `${percent >= 0.1 ? percent.toFixed(1) : percent.toFixed(2)}%`;
 }
 
-/** A score (engagement rate over the baseline): 1.4163 → "1.42×"; null → "—". */
+/** A score (engagement rate over the baseline), as Results writes it: 1.4163 → "1.4×"; null → "—". */
 export function formatScore(score: number | null): string {
-  return score === null ? EMPTY : `${score.toFixed(2)}×`;
+  return score === null ? EMPTY : formatVsUsual(score);
 }
 
 /** Hours saved: 4.5 → "4.5 h", 42.3 → "42 h". */

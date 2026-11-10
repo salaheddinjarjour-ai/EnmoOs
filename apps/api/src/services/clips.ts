@@ -24,6 +24,7 @@ import { conflict, notFound, unprocessable } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
+import { assertClientOpen } from "./client-setup";
 import { clipPostsOf } from "./clip-post-refs";
 
 /*
@@ -67,6 +68,7 @@ export function toClipDto(row: ClipCandidate, post: ClipPostRef | null): ClipCan
     durationSec: row.durationSec,
     bytes: row.bytes,
     error: row.error,
+    transcriptProvider: row.transcriptProvider,
     post,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -243,6 +245,7 @@ export async function findClips(
   body: ClipUploadBody,
 ): Promise<ClipListResponse> {
   const upload = await findUpload(deps, body.uploadId, body.clientId);
+  await assertClientOpen(deps.prisma, upload.clientId);
   const refusal = findRefusal(upload);
   if (refusal?.code === "unprocessable") throw unprocessable(refusal.message);
   if (refusal) throw conflict(refusal.message);
@@ -393,6 +396,7 @@ export async function renderClips(
   body: ClipUploadBody,
 ): Promise<ClipListResponse> {
   const upload = await findUpload(deps, body.uploadId, body.clientId);
+  await assertClientOpen(deps.prisma, upload.clientId);
   const note = renderNote(deps);
   if (note) throw conflict(note);
   const selected = await deps.prisma.clipCandidate.findMany({

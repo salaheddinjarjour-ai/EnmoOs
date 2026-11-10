@@ -67,6 +67,7 @@ describe("dashboard DTOs", () => {
       confidence: "HIGH",
       appliesTo: { platforms: ["INSTAGRAM"], postTypes: ["REEL"] },
       evidencePostIds: ["p_a", "p_b"],
+      evidence: [],
       applied: true,
       appliedAt: "2027-03-09T10:00:00.000Z",
       appliedInCampaignId: "camp2",

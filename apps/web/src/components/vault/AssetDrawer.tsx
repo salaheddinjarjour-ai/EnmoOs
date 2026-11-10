@@ -3,18 +3,21 @@
 import { MASTER_ASPECT_RATIO, aspectRatioFor, type AssetDetailDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { quickConversationHref } from "@/components/chat/conversation-model";
 import { PostTypeChip } from "@/components/post/PlatformChips";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { designHref } from "@/components/lab/design-model";
 import { downloadTake } from "@/components/lab/download";
 import { useAsset, useRegenerateAsset } from "@/hooks/useAssets";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
 import { LineageTimeline } from "./LineageTimeline";
-import { frameSizeOf, isVideoTake } from "./media";
+import { frameSizeOf, playableVideoUrl } from "./media";
 import { RegenerateForm } from "./RegenerateForm";
 import { RevisionChat } from "./RevisionChat";
 import { MockChip, ProviderChip, TakeStatusPill, VersionBadge, VideoBadge } from "./TakeBadges";
@@ -36,7 +39,8 @@ import {
  * One take in a side sheet (DESIGN §G vault/AssetDrawer): the large preview with Download, the
  * lineage of its shot, the revision chat (each version answering the request that made it, then
  * the box for the next one), the prompt and review. Built on the native <dialog> like
- * PostDetailDrawer.
+ * PostDetailDrawer. A picture made in a quick conversation opens here too, with its versions and
+ * a link back to its conversation; it has no shot to regenerate and no review, so neither is shown.
  * After a Regenerate the stage follows the new version: it shimmers while it renders and swaps to
  * the image when asset.updated (over SSE) refreshes the lineage.
  */
@@ -181,16 +185,34 @@ function TakeView({
       titleId={titleId}
       title={
         <>
-          <span className="tabular-nums text-base">{shotLabel(take)}</span>{" "}
+          <span className="tabular-nums text-base">
+            {take.role === "STANDALONE"
+              ? take.kind === "VIDEO"
+                ? "Video"
+                : "Picture"
+              : shotLabel(take)}
+          </span>{" "}
           <VersionBadge version={take.version} size="md" />
         </>
       }
-      eyebrow={[take.client.name, take.campaign?.name].filter(Boolean).join(" · ")}
+      eyebrow={
+        <>
+          <Name>{take.client.name}</Name>
+          {take.campaign ? (
+            <>
+              {" "}
+              · <Name>{take.campaign.name}</Name>
+            </>
+          ) : null}
+        </>
+      }
       chips={
         <>
-          <TakeStatusPill status={take.status} size="md" />
+          <TakeStatusPill status={take.status} standIn={take.provider === "mock"} size="md" />
           {take.post ? <PostTypeChip type={take.post.type} /> : null}
-          {isVideoTake(take) ? <VideoBadge durationSec={take.durationSec} size="md" /> : null}
+          {playableVideoUrl(take) !== null ? (
+            <VideoBadge durationSec={take.durationSec} size="md" />
+          ) : null}
           <ProviderChip label={providerLabel(take)} size="md" />
           {take.provider === "mock" ? <MockChip size="md" /> : null}
         </>
@@ -216,7 +238,11 @@ function TakeView({
                 current ? "bg-paper/90 text-void" : "border border-line bg-void/75 text-steel",
               )}
             >
-              {current ? "Current take" : "Rejected take"}
+              {!current
+                ? "Rejected take"
+                : take.role === "STANDALONE"
+                  ? "Newest version"
+                  : "Current take"}
             </span>
           ) : null}
         </TakeFrame>
@@ -276,6 +302,7 @@ function TakeView({
               pending={regenerate.isPending}
               error={regenerate.isError ? regenerate.error : null}
               onSubmit={startRegenerate}
+              designHref={take.params.origin === "design" ? designHref(take.client.id) : null}
             />
           </Detail>
         ) : null}
@@ -289,6 +316,11 @@ function TakeView({
           >
             Open the campaign thread
           </Link>
+        ) : null}
+        {take.threadId ? (
+          <ButtonLink href={quickConversationHref(take.threadId)} size="sm" className="self-start">
+            Ask for a change in its conversation
+          </ButtonLink>
         ) : null}
       </div>
     </Panel>
@@ -305,7 +337,7 @@ function Panel({
 }: {
   titleId: string;
   title: ReactNode;
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   chips?: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -314,7 +346,7 @@ function Panel({
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="truncate text-xs text-steel font-medium">{eyebrow || "ENMO Lab"}</p>
+          <p className="truncate text-xs text-steel font-medium">{eyebrow || "EnmoLab"}</p>
           <h2
             id={titleId}
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"

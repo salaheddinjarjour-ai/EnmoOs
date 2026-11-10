@@ -180,6 +180,7 @@ describe("GET /v1/assets", () => {
       client: { id: vault.qahwa.id, name: "Qahwa Co" },
       campaign: { id: vault.ramadanId, name: "Ramadan iced line" },
       post: { id: vault.p1.id, ref: "p1", type: "STATIC" },
+      threadId: null,
       variantId: null,
       position: null,
       role: "SHOT",

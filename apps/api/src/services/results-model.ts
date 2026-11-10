@@ -6,6 +6,7 @@ import {
   performanceSignal,
   score,
   type BaselineSource,
+  type MetricsSource,
   type ReportNumbers,
   type ReportPost,
   type ResultsBaselineDto,
@@ -25,6 +26,8 @@ import {
 export interface CaptureRow {
   capturedAt: Date;
   ageHours: number;
+  /** meta | tiktok | synthetic (test numbers for a post never really published). */
+  source: MetricsSource;
   views: number | null;
   reach: number | null;
   likes: number | null;
@@ -48,6 +51,8 @@ export interface PublishedVariant {
   platform: Platform;
   publishedAt: Date;
   liveUrl: string | null;
+  /** It went out as a test run: never really published. */
+  dryRun: boolean;
   capture: CaptureRow | null;
 }
 
@@ -90,6 +95,8 @@ export function postRowOf(
     liveUrl: variant.liveUrl,
     capturedAt: capture?.capturedAt.toISOString() ?? null,
     ageHours: capture?.ageHours ?? null,
+    source: capture?.source ?? null,
+    dryRun: variant.dryRun,
     views: capture?.views ?? null,
     reach: capture?.reach ?? null,
     likes: capture?.likes ?? null,

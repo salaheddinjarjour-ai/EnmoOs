@@ -1,4 +1,4 @@
-import type { DbTransaction, Prisma, PublishJob } from "@enmo/db";
+import type { DbTransaction, Post, PostVariant, Prisma, PublishJob } from "@enmo/db";
 import { withoutPostingMarker } from "@enmo/providers";
 import {
   AUDIT_ACTIONS,
@@ -40,6 +40,7 @@ import {
 } from "../orchestrator/publishing";
 import { activeAccountOf, copyOf, currentTakesOf } from "../publishing/context";
 import { PUBLISHING_POST_STATUSES } from "../publishing/guards";
+import { setAsideProposals } from "../publishing/proposals";
 import { announceLive } from "../publishing/outcomes";
 import { variantCopyOf } from "../publishing/payload";
 import { isUnscheduledAttention, variantProblem } from "../publishing/schedule";
@@ -255,8 +256,36 @@ async function makeMissingVariants(
   }
 }
 
+/**
+ * Why the variant can't go out on its platform as it stands now (the publishing rules, the
+ * client's banned words), or null: the Publisher's own check, run again when a person schedules
+ * a platform by hand or approves its suggested time (services/schedule-plan.ts).
+ */
+export async function variantProblemNow(
+  deps: Pick<Deps, "config" | "storage">,
+  tx: DbTransaction,
+  post: Pick<Post, "id" | "type" | "copy"> & { client: { bannedWords: string[] } },
+  variant: PostVariant,
+): Promise<string | null> {
+  const copy = copyOf(post);
+  if (!copy) return "the post has no copy to publish";
+  return variantProblem(deps, {
+    platform: variant.platform,
+    postType: post.type,
+    variantId: variant.id,
+    format: variant.format,
+    caption: variant.caption,
+    hashtags: variant.hashtags,
+    copy,
+    takes: await currentTakesOf(tx, post.id),
+    frames: await currentFramesOf(tx, variant.id),
+    video: variantVideoOf(variant),
+    bannedWords: post.client.bannedWords,
+  });
+}
+
 /** Every platform of the post that takes its type has a job that counts (not CANCELLED). */
-async function fullyScheduled(tx: DbTransaction, postId: string): Promise<boolean> {
+export async function fullyScheduled(tx: DbTransaction, postId: string): Promise<boolean> {
   const post = await tx.post.findUniqueOrThrow({
     where: { id: postId },
     select: {
@@ -379,25 +408,19 @@ export async function schedule(
         status: current.status,
       });
     }
-    const problem = copy
-      ? variantProblem(deps, {
-          platform,
-          postType: post.type,
-          variantId: variant.id,
-          format: variant.format,
-          caption: variant.caption,
-          hashtags: variant.hashtags,
-          copy,
-          takes: await currentTakesOf(tx, post.id),
-          frames: await currentFramesOf(tx, variant.id),
-          video: variantVideoOf(variant),
-          bannedWords: post.client.bannedWords,
-        })
-      : "the post has no copy to publish";
+    const problem = await variantProblemNow(deps, tx, post, variant);
     if (problem) throw unprocessable(`It can't go out on ${label}: ${problem}`, { platform });
 
     const now = deps.clock.now();
     throwIfPast(date, now, post.client.timezone);
+    // A time waiting for approval on this platform (milestone 7) gives way to the teammate's day,
+    // set aside first so it holds no slot against that day's best free hour.
+    await setAsideProposals(
+      tx,
+      events,
+      { variantId: variant.id },
+      `Set aside: ${user.name} put it on the calendar on ${date}`,
+    );
     const slot = await bestSlotOn(
       tx,
       { clientId: post.clientId, platform, timezone: post.client.timezone, now },

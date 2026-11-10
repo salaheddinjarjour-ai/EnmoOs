@@ -1,7 +1,9 @@
 import {
+  CampaignActivityResponse,
   CampaignDto,
   CampaignListQuery,
   CampaignListResponse,
+  CampaignResultsResponse,
   CreateCampaignRequest,
   IdParams,
 } from "@enmo/shared";
@@ -12,6 +14,7 @@ import {
   getCampaign,
   listCampaigns,
 } from "../services/campaigns";
+import { getCampaignActivity, getCampaignResults } from "../services/campaign-record";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
 
@@ -21,6 +24,8 @@ import { serviceUserOf } from "./context";
  *   POST /campaigns              campaigns.create   opens the campaign + thread; intake runs async
  *   GET  /campaigns/:id          campaigns.read
  *   POST /campaigns/:id/archive  campaigns.archive  stops further spend; idempotent
+ *   GET  /campaigns/:id/results  campaigns.read     what each agent produced, from stored outputs
+ *   GET  /campaigns/:id/activity campaigns.read     what happened, oldest first, from stored rows
  * (GET /campaigns/:id/tasks lives in agent-tasks.ts.)
  */
 export const campaignsRoutes: RouteModule = (app) => {
@@ -63,5 +68,23 @@ export const campaignsRoutes: RouteModule = (app) => {
       schema: { params: IdParams, response: { 200: CampaignDto } },
     },
     (request) => archiveCampaign(deps, serviceUserOf(request), request.params.id),
+  );
+
+  app.get(
+    "/campaigns/:id/results",
+    {
+      onRequest: requireCap("campaigns.read"),
+      schema: { params: IdParams, response: { 200: CampaignResultsResponse } },
+    },
+    (request) => getCampaignResults(deps, request.params.id),
+  );
+
+  app.get(
+    "/campaigns/:id/activity",
+    {
+      onRequest: requireCap("campaigns.read"),
+      schema: { params: IdParams, response: { 200: CampaignActivityResponse } },
+    },
+    (request) => getCampaignActivity(deps, request.params.id),
   );
 };

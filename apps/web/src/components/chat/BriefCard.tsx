@@ -2,6 +2,7 @@ import type { ChatMessagePayload, PostMixItem } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { formatCalendarRange } from "@/components/post/format";
 import { PlatformChips } from "@/components/post/PlatformChips";
+import { UserText } from "@/components/ui/UserText";
 
 /*
  * The locked brief, read back (manager.intake's brief branch). Assumptions are the gaps the
@@ -31,7 +32,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
     >
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <h3 className="font-display text-lg font-medium tracking-tight text-paper">
-          {brief.title}
+          <UserText>{brief.title}</UserText>
         </h3>
         <span className="text-xs text-steel font-medium">
           {formatCalendarRange(brief.window.start, brief.window.end)}
@@ -55,7 +56,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
             {brief.audience ? <Row term="Audience">{brief.audience}</Row> : null}
             {brief.cadenceNotes ? <Row term="Cadence">{brief.cadenceNotes}</Row> : null}
             {brief.keyMessages.length > 0 ? (
-              <Row term="Key messages">
+              <Row term="Main points">
                 <ul className="flex flex-col gap-1">
                   {brief.keyMessages.map((line) => (
                     <li key={line}>{line}</li>
@@ -75,7 +76,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
           </dl>
           {brief.assumptions.length > 0 ? (
             <div className="rounded-md border border-line bg-paper/[0.02] px-3.5 py-3">
-              <p className="mb-2 text-xs text-steel font-medium">Assumed, not asked</p>
+              <p className="mb-2 text-xs text-steel font-medium">What we assumed</p>
               <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-paper/80 marker:text-steel">
                 {brief.assumptions.map((line) => (
                   <li key={line}>{line}</li>

@@ -1,4 +1,5 @@
 import type { Prisma } from "@enmo/db";
+import { rendersPlaceholders } from "@enmo/providers";
 import { ManagerPlanOutput, PlanEstimate, type TaskGraphDto } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { conflict, notFound } from "../lib/errors";
@@ -20,7 +21,12 @@ const GRAPH_INCLUDE = {
 
 type GraphRow = Prisma.TaskGraphGetPayload<{ include: typeof GRAPH_INCLUDE }>;
 
-export function toTaskGraphDto(row: GraphRow): TaskGraphDto {
+/** Post types whose visual is video. */
+const VIDEO_TYPES: ReadonlySet<string> = new Set(["REEL", "TIKTOK"]);
+
+type Media = Pick<Deps, "visual" | "videoAssembler">;
+
+export function toTaskGraphDto(row: GraphRow, media: Media): TaskGraphDto {
   const plan = parseStored(ManagerPlanOutput, row.graph, `TaskGraph ${row.id}.graph`);
   return {
     id: row.id,
@@ -31,6 +37,17 @@ export function toTaskGraphDto(row: GraphRow): TaskGraphDto {
     posts: plan.posts,
     nodes: plan.nodes,
     estimate: parseStored(PlanEstimate, row.estimate, `TaskGraph ${row.id}.estimate`),
+    media: {
+      videoPosts: plan.posts.filter((post) => VIDEO_TYPES.has(post.type)).length,
+      imagePosts: plan.posts.filter((post) => !VIDEO_TYPES.has(post.type)).length,
+      provider: media.visual.name,
+      standIn: rendersPlaceholders(media.visual.name),
+      videoOutput: !media.visual.capabilities().video
+        ? "stills"
+        : media.videoAssembler.name === "noop"
+          ? "first_clip"
+          : "joined",
+    },
     changeRequest: row.changeRequest,
     approvedBy: row.approvedBy,
     approvedAt: row.approvedAt?.toISOString() ?? null,
@@ -45,7 +62,7 @@ export async function getTaskGraph(deps: Deps, graphId: string): Promise<TaskGra
     include: GRAPH_INCLUDE,
   });
   if (!row) throw notFound("Plan");
-  return toTaskGraphDto(row);
+  return toTaskGraphDto(row, deps);
 }
 
 /**
@@ -115,5 +132,5 @@ export async function requestPlanChanges(
     throw error;
   }
   if (message) await messageCreated(new EventBatch(), message).publish(deps);
-  return toTaskGraphDto(graph);
+  return toTaskGraphDto(graph, deps);
 }

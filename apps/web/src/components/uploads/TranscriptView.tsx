@@ -4,6 +4,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useTranscript } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
+import { SampleTranscriptNote } from "./SampleTranscriptNote";
 import { formatClock } from "./upload-model";
 
 /*
@@ -34,6 +35,7 @@ export function TranscriptView({ uploadId }: { uploadId: string }) {
       <p className="text-xs text-steel">
         {language ? `Language: ${language} · ` : ""}made by {provider}
       </p>
+      <SampleTranscriptNote transcript={transcript.data} />
       {segments.length > 0 ? (
         <ol className="flex flex-col gap-2">
           {segments.map((segment) => (

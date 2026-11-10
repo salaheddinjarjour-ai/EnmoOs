@@ -5,6 +5,7 @@ import { useRef, useState, type DragEvent } from "react";
 import { ClipsPanel } from "@/components/clips/ClipsPanel";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
@@ -21,6 +22,7 @@ import {
 import { errorMessage, mediaUrl } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { SampleTranscriptNote } from "./SampleTranscriptNote";
 import { TranscriptView } from "./TranscriptView";
 import {
   footageProtectionLine,
@@ -70,7 +72,10 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
     for (const file of Array.from(files ?? [])) {
       const kind = kindForFile(file);
       if (kind === null) {
-        toast.error("Can't upload that", `${file.name} isn't a video, audio, image or PDF file.`);
+        toast.error(
+          "Can't upload that",
+          `${file.name} isn't a video, audio, image or document file.`,
+        );
         continue;
       }
       void uploader.add(file, kind);
@@ -105,7 +110,7 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
           </h3>
           <p className="text-sm text-steel">
             {client
-              ? `Upload long videos and voice notes for ${client.name}: each is written out as text the team can cut short posts from. PDFs and images (decks, reports, finished posts) are kept here too, for the team to refer to.`
+              ? `Upload long videos and voice notes for ${client.name}: each is written out as text the team can cut short posts from. Documents and images (decks, guidelines, sheets, reports) are kept here too and read for the client's profile.`
               : "Pick a client to upload its footage, voice notes, PDFs and images."}
           </p>
           {protection ? <p className="text-xs text-steel">{protection}</p> : null}
@@ -116,7 +121,7 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
               ref={input}
               type="file"
               multiple
-              accept="video/*,audio/*,image/*,application/pdf"
+              accept="video/*,audio/*,image/*,application/pdf,.pdf,.docx,.pptx,.xlsx,.csv,.txt,.md"
               className="sr-only"
               aria-label="Choose files to upload"
               tabIndex={-1}
@@ -147,7 +152,9 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
           </Button>
         </div>
       ) : rows.length === 0 && tasks.length === 0 ? (
-        <p className="text-sm text-steel">Nothing uploaded for {client.name} yet.</p>
+        <p className="text-sm text-steel">
+          Nothing uploaded for <UserText>{client.name}</UserText> yet.
+        </p>
       ) : (
         <ul className="flex flex-col divide-y divide-line" aria-label={`${client.name}'s uploads`}>
           {rows.map((upload) => (
@@ -254,7 +261,7 @@ function UploadItem({
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="truncate text-sm font-medium text-paper" dir="auto">
+          <p className="truncate text-sm font-medium text-paper text-left" dir="auto">
             {upload.fileName}
           </p>
           <p className="text-xs text-steel">
@@ -287,6 +294,7 @@ function UploadItem({
           {upload.transcript.snippet}
         </p>
       ) : null}
+      <SampleTranscriptNote transcript={upload.transcript} />
 
       {upload.status === "READY" ? (
         <div className="flex flex-wrap items-center gap-1">

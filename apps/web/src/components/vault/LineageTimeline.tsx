@@ -7,7 +7,8 @@ import type { LineageStep } from "./vault-model";
 /*
  * v1 → v2 → v3: every version of one shot, oldest first. Takes the Visual Director rejected (or
  * that failed to render) stay in the line, dimmed; the version posts use now is marked current;
- * the one on the stage is outlined. A regenerate in flight is the shimmering last step.
+ * the one on the stage is outlined. A regenerate in flight is the shimmering last step. A version
+ * brought in from Design says so under its number.
  */
 
 export function LineageTimeline({
@@ -26,7 +27,20 @@ export function LineageTimeline({
       {steps.map((step, index) => {
         const { take } = step;
         const selected = take.id === selectedId;
-        const state = [take.status.toLowerCase(), step.current ? "current" : null]
+        const fromDesign = take.params.origin === "design";
+        // The word under the frame, and the rest of the version's state after it.
+        const shown = step.current
+          ? "Current"
+          : step.pending || take.status !== "READY"
+            ? take.status
+            : fromDesign
+              ? "From Design"
+              : "";
+        const state = [
+          shown ? shown.toLowerCase() : null,
+          shown === take.status ? null : take.status.toLowerCase(),
+          step.current && fromDesign ? "brought in from Design" : null,
+        ]
           .filter(Boolean)
           .join(", ");
         return (
@@ -49,7 +63,7 @@ export function LineageTimeline({
               <TakeFrame
                 take={take}
                 size={frameSizeOf(take, fallbackRatio)}
-                alt={`Version ${take.version}`}
+                alt=""
                 dimmed={step.dimmed}
                 className="h-20 w-14"
                 frameClassName="rounded-sm"
@@ -61,7 +75,7 @@ export function LineageTimeline({
                 )}
               >
                 v{take.version}
-              </span>
+              </span>{" "}
               <span
                 aria-hidden
                 className={cx(
@@ -69,11 +83,7 @@ export function LineageTimeline({
                   step.current ? "rounded-sm bg-paper/90 px-1 text-void" : "text-steel",
                 )}
               >
-                {step.current
-                  ? "Current"
-                  : step.pending || take.status !== "READY"
-                    ? take.status
-                    : ""}
+                {shown}
               </span>
             </button>
           </li>

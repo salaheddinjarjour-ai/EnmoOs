@@ -19,7 +19,7 @@ export function TableSection({
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-lg font-medium tracking-tight text-paper">{title}</h2>
+        <h2 className="font-display text-lg font-semibold tracking-tight text-paper">{title}</h2>
         {description ? <p className="text-sm text-steel">{description}</p> : null}
       </div>
       <div className="overflow-x-auto rounded-xl border border-line bg-panel">{children}</div>

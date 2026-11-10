@@ -1,7 +1,8 @@
 /*
  * The Client access tab's wording. Turning "wait for the client's approval" on takes the posts that
  * were already scheduled, and that the client hasn't approved, off the schedule; the API says how
- * many in `heldPosts` and the screen tells the person.
+ * many in `heldPosts` and the screen tells the person. "Approve each publishing time first"
+ * (milestone 7) says what it means for the Publisher's times from now on.
  */
 
 /** What to tell the person about the posts the switch held; null when no post was held. */
@@ -33,4 +34,26 @@ export function switchSavedNotice(
     title: `${clientName}'s posts no longer wait for the client`,
     detail: "Posts held for the client's approval go ahead to the Publisher.",
   };
+}
+
+/** The switch's own words, so the box and the toast say the same thing. */
+export const SCHEDULE_APPROVAL_LABEL = "Approve each publishing time first";
+export const SCHEDULE_APPROVAL_DESCRIPTION =
+  "Once a post's content is approved, the Publisher suggests a time for each platform. With this on, a manager approves each time in the publishing plan before anything is scheduled. With it off, the Publisher's time is scheduled at once.";
+
+/** The toast after "Approve each publishing time first" was saved, either way. */
+export function scheduleSavedNotice(
+  saved: { scheduleApproval: boolean },
+  clientName: string,
+): { title: string; detail: string } {
+  return saved.scheduleApproval
+    ? {
+        title: `${clientName}'s publishing times now wait for approval`,
+        detail: "The Publisher's next times show in the publishing plan for a manager to approve.",
+      }
+    : {
+        title: `${clientName}'s publishing times are scheduled at once`,
+        detail:
+          "The Publisher's new times are scheduled at once. Times already waiting stay in the publishing plan until a manager approves or changes them.",
+      };
 }

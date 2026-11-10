@@ -2,6 +2,7 @@ import type { Capability } from "@enmo/shared";
 import { withClient } from "./client-param";
 
 export type NavIconName =
+  | "home"
   | "command"
   | "brief"
   | "calendar"
@@ -10,117 +11,174 @@ export type NavIconName =
   | "clients"
   | "admin"
   | "brainstorm"
+  | "logo"
   | "results"
   | "team"
-  | "developer";
+  | "developer"
+  | "tasks";
 
-export type NavSectionId = "workspace" | "library" | "system";
+/** The main destinations of the top bar, in order. Every screen belongs to one of them. */
+export type MainTabId =
+  "home" | "brief" | "lab" | "tasks" | "calendar" | "results" | "clients" | "more";
+
+export interface MainTab {
+  id: MainTabId;
+  label: string;
+}
+
+export const MAIN_TABS: readonly MainTab[] = [
+  { id: "home", label: "Home" },
+  { id: "brief", label: "Brief" },
+  { id: "lab", label: "EnmoLab" },
+  { id: "tasks", label: "Tasks" },
+  { id: "calendar", label: "Calendar" },
+  { id: "results", label: "Results" },
+  { id: "clients", label: "Clients" },
+  { id: "more", label: "More" },
+];
 
 export interface NavItem {
   href: string;
   label: string;
   icon: NavIconName;
-  section: NavSectionId;
+  /** The main destination this screen belongs to: its tab is lit and its tools show in the rail. */
+  tab: MainTabId;
+  /** The screen its tab opens. One per tab, except More, which opens a menu. */
+  primary?: true;
   /** The second key of the "G then …" chord that jumps here (lowercase). */
   shortcut: string;
   /** Hidden unless the session holds this capability. */
   requires?: Capability;
   /** Also active on these path prefixes (e.g. /admin/* for Admin). */
   matches?: readonly string[];
-  /** Where it lives: the top bar's pills by default; "menu" is the account menu only. */
+  /** "menu" also lists the screen in the account menu. */
   placement?: "menu";
   /**
    * The screen works on one client at a time, so the navigation carries the current client to it
    * (`?client=`, see lib/client-param.ts) instead of opening it on every client.
    */
   takesClient?: true;
+  /** The screen always works on one client: the client bar offers no "All clients" there. */
+  needsClient?: true;
+  /** Filters of the screen that still mean something for another client; the rest are dropped. */
+  keeps?: readonly string[];
 }
-
-export interface NavSection {
-  id: NavSectionId;
-  label: string;
-  items: NavItem[];
-}
-
-const SECTION_LABELS: Record<NavSectionId, string> = {
-  workspace: "Workspace",
-  library: "Library",
-  system: "System",
-};
 
 /**
- * The six screens plus Admin (MASTER_PLAN §03), grouped by what they are for: the daily loop
- * (brief, schedule, sign off), what the Arsenal has made and who for, and team administration.
- * Order is the sidebar order.
+ * Every screen, grouped under the eight main destinations: Home, Brief, EnmoLab, Tasks,
+ * Calendar, Results, Clients and More. A tab's first screen is the one it opens; the others are that tab's
+ * tools in the right rail (lib/context-tools). Order is the order of the tabs and of each rail.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
-    href: "/command",
-    label: "Command Center",
-    icon: "command",
-    section: "workspace",
+    href: "/home",
+    label: "Home",
+    icon: "home",
+    tab: "home",
+    primary: true,
     shortcut: "h",
+    takesClient: true,
   },
+  { href: "/command", label: "Overview", icon: "command", tab: "home", shortcut: "o" },
   {
     href: "/brief",
-    label: "The Brief",
+    label: "Brief",
     icon: "brief",
-    section: "workspace",
+    tab: "brief",
+    primary: true,
     shortcut: "b",
     takesClient: true,
   },
   {
-    href: "/calendar",
-    label: "Calendar",
-    icon: "calendar",
-    section: "workspace",
-    shortcut: "l",
+    href: "/brainstorm",
+    label: "Brainstorm",
+    icon: "brainstorm",
+    tab: "brief",
+    shortcut: "n",
     takesClient: true,
+    keeps: ["kind"],
+  },
+  // Works without a client; with one in the client bar it starts from the client's name.
+  {
+    href: "/logo",
+    label: "Logo ideas",
+    icon: "logo",
+    tab: "brief",
+    shortcut: "i",
+    takesClient: true,
+  },
+  {
+    href: "/lab",
+    label: "EnmoLab",
+    icon: "vault",
+    tab: "lab",
+    primary: true,
+    shortcut: "v",
+    matches: ["/vault"],
+    takesClient: true,
+    // The open section, and the Design view: another client's workspace opens in its place.
+    keeps: ["tab", "view"],
   },
   {
     href: "/approvals",
     label: "Approvals",
     icon: "approvals",
-    section: "workspace",
+    tab: "lab",
     shortcut: "a",
     takesClient: true,
+    keeps: ["tab", "platform"],
+  },
+  // The team's own board (who does what, by when). It opens on everyone's tasks, not the client
+  // bar's client; a client picked in its own filter is carried on like any other `?client=`.
+  {
+    href: "/tasks",
+    label: "Tasks",
+    icon: "tasks",
+    tab: "tasks",
+    primary: true,
+    shortcut: "k",
+    requires: "teamTasks.read",
   },
   {
-    href: "/lab",
-    label: "ENMO Lab",
-    icon: "vault",
-    section: "workspace",
-    shortcut: "v",
-    matches: ["/vault"],
+    href: "/calendar",
+    label: "Calendar",
+    icon: "calendar",
+    tab: "calendar",
+    primary: true,
+    shortcut: "l",
     takesClient: true,
-  },
-  // Phase 2 (docs/PHASE_2_PLAN.md)
-  {
-    href: "/brainstorm",
-    label: "Brainstorm",
-    icon: "brainstorm",
-    section: "workspace",
-    shortcut: "n",
-    takesClient: true,
+    keeps: ["month"],
   },
   {
     href: "/results",
     label: "Results",
     icon: "results",
-    section: "workspace",
+    tab: "results",
+    primary: true,
     shortcut: "r",
     takesClient: true,
+    needsClient: true,
+    keeps: ["from", "to"],
   },
-  { href: "/clients", label: "Clients", icon: "clients", section: "library", shortcut: "c" },
+  {
+    href: "/clients",
+    label: "Clients",
+    icon: "clients",
+    tab: "clients",
+    primary: true,
+    shortcut: "c",
+    // The first sign-in prompt is the start of a client project.
+    matches: ["/welcome"],
+  },
   // Who the agents are, what each one owns and the craft notes it works from (read-only).
-  { href: "/team", label: "The Team", icon: "team", section: "library", shortcut: "t" },
+  { href: "/team", label: "The Team", icon: "team", tab: "more", shortcut: "t" },
   // Everything about the system from an IT and development point of view: its status, the outside
   // services' keys and accounts (Phase 2, unit J), usage and the changelog.
   {
     href: "/developer",
     label: "Developer",
     icon: "developer",
-    section: "system",
+    tab: "more",
     shortcut: "d",
     requires: "integrations.read",
     matches: ["/integrations"],
@@ -129,7 +187,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/admin/users",
     label: "Admin",
     icon: "admin",
-    section: "system",
+    tab: "more",
     shortcut: "u",
     requires: "users.manage",
     matches: ["/admin"],
@@ -151,9 +209,14 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
   );
 }
 
-/** The screen the pathname belongs to, if it is one of the primary navigation's. */
+/** The screen the pathname belongs to, if it is one of the navigation's. */
 export function activeNavItem(pathname: string): NavItem | undefined {
   return NAV_ITEMS.find((item) => isNavItemActive(item, pathname));
+}
+
+/** The main destination a pathname belongs to, if any. */
+export function activeTab(pathname: string): MainTabId | undefined {
+  return activeNavItem(pathname)?.tab;
 }
 
 /** Items visible to a session; gated items stay hidden until capabilities are known. */
@@ -163,16 +226,29 @@ export function visibleNavItems(capabilities: readonly Capability[] | undefined)
   );
 }
 
-/** Visible items grouped into their sections, in order; a section with nothing visible is left out. */
-export function navSections(capabilities: readonly Capability[] | undefined): NavSection[] {
-  const items = visibleNavItems(capabilities);
-  return (Object.keys(SECTION_LABELS) as NavSectionId[])
-    .map((id) => ({
-      id,
-      label: SECTION_LABELS[id],
-      items: items.filter((item) => item.section === id),
-    }))
-    .filter((section) => section.items.length > 0);
+/** A tab's screens the session can see, in rail order. */
+export function tabItems(
+  tab: MainTabId,
+  capabilities: readonly Capability[] | undefined,
+): NavItem[] {
+  return visibleNavItems(capabilities).filter((item) => item.tab === tab);
+}
+
+/** The screen a tab opens (More has none: it opens a menu of its screens). */
+export function tabPrimary(tab: MainTabId): NavItem | undefined {
+  return NAV_ITEMS.find((item) => item.tab === tab && item.primary);
+}
+
+/** What is waiting behind a tab: the counts of every screen under it, added up. */
+export function tabCount(
+  tab: MainTabId,
+  counts: Readonly<Record<string, number>> | undefined,
+): number {
+  if (!counts) return 0;
+  return NAV_ITEMS.filter((item) => item.tab === tab).reduce(
+    (sum, item) => sum + (counts[item.href] ?? 0),
+    0,
+  );
 }
 
 /*

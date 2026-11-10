@@ -28,6 +28,49 @@ export const KIND_FILTERS: ReadonlyArray<{ kind: BrainstormKind | null; label: s
   { kind: "VOICE", label: "Voice notes" },
 ];
 
+/** Said where "Capture an idea" would be while no client is chosen in the client bar. */
+export const CHOOSE_CLIENT_TO_CAPTURE =
+  "Choose a client in the bar above to capture an idea for it.";
+
+export interface IdeaStep {
+  title: string;
+  /** The sentence in pieces: a client's name is its own piece, so it can be isolated inline. */
+  parts: ReadonlyArray<string | { client: string }>;
+}
+
+/** A step's sentence as plain text. */
+export function stepText(step: IdeaStep): string {
+  return step.parts.map((part) => (typeof part === "string" ? part : part.client)).join("");
+}
+
+/**
+ * "From idea to work": what the app does with an idea, step by step, and nothing it doesn't. Ideas
+ * become the Brief composer's text (never sent by themselves); in the Brief one picture is made as
+ * soon as it is asked for, and a campaign only once its plan is approved.
+ */
+export function ideaFlow(clientName: string | null): IdeaStep[] {
+  return [
+    {
+      title: "Save an idea",
+      parts: ["A note, a link, an image or a voice note, kept with the client for the whole team."],
+    },
+    {
+      title: "Turn it into a brief",
+      parts: [
+        "Choose ideas and they open in ",
+        ...(clientName ? [{ client: clientName }, "'s"] : ["the client's"]),
+        " Brief as your message, sent only when you send it.",
+      ],
+    },
+    {
+      title: "Make it in Brief",
+      parts: [
+        "Ask for one picture and it is made right away; a campaign is made once its plan is approved.",
+      ],
+    },
+  ];
+}
+
 /** The kind named in the address (`?kind=`), or null for all kinds. */
 export function kindFromParam(value: string | null): BrainstormKind | null {
   const parsed = BrainstormKind.safeParse(value);
@@ -102,9 +145,9 @@ export function briefTarget(
   chosen: readonly BrainstormItemDto[],
 ): { ok: true; clientId: string; clientName: string } | { ok: false; reason: string } {
   const first = chosen[0];
-  if (!first) return { ok: false, reason: "Choose at least one card first." };
+  if (!first) return { ok: false, reason: "Choose at least one idea first." };
   if (chosen.some((item) => item.client.id !== first.client.id)) {
-    return { ok: false, reason: "A brief is for one client. Choose cards from one client." };
+    return { ok: false, reason: "A brief is for one client. Choose ideas from one client." };
   }
   return { ok: true, clientId: first.client.id, clientName: first.client.name };
 }

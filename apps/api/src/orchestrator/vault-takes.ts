@@ -343,13 +343,17 @@ export async function promoteVaultTake(deps: Deps, takeId: string): Promise<void
   if (reCutPostId) await requestReAdapt(deps, reCutPostId, "takeReplaced", `take-${takeId}`);
 }
 
-/** The post's open or approved round reopened on its new take (the caller holds the locks). */
-async function reopenApproval(
+/**
+ * The post's open or approved round reopened on its new take (the caller holds the locks).
+ * False when there was nothing to reopen: no round open or approved, and the post doesn't stand
+ * approved. Also for a version brought in from Design (services/design-artifacts.ts).
+ */
+export async function reopenApproval(
   tx: DbTransaction,
   postId: string,
   deps: Deps,
   events: EventBatch,
-): Promise<void> {
+): Promise<boolean> {
   const cancelled = await cancelOpenRounds(tx, postId, deps.clock.now());
   if (cancelled.length === 0) {
     // Nothing to reopen, unless the post stands approved with no round (brought in by the client
@@ -358,7 +362,7 @@ async function reopenApproval(
       where: { id: postId },
       select: { status: true },
     });
-    if (!STANDS_APPROVED.has(post.status)) return;
+    if (!STANDS_APPROVED.has(post.status)) return false;
   }
   await cancelScheduledForPost(tx, events, postId, "takeReplaced");
   const updated = await requireTransition(tx, postId, "PENDING_APPROVAL", { approvedAt: null });
@@ -367,4 +371,5 @@ async function reopenApproval(
   for (const round of cancelled) approvalResolved(events, round, context);
   approvalCreated(events, request, context);
   postUpdated(events, updated);
+  return true;
 }

@@ -4,10 +4,13 @@ import {
   fitStyle,
   frameSizeOf,
   isRendering,
+  isStandInReady,
   isVideoTake,
   playableVideoUrl,
   previewVisual,
+  STAND_IN_READY,
   stillUrlOf,
+  takeMark,
 } from "./media";
 
 function take(overrides: Partial<AssetThumbDto> = {}): AssetThumbDto {
@@ -73,6 +76,48 @@ describe("playableVideoUrl and isVideoTake", () => {
   });
 });
 
+describe("takeMark", () => {
+  const clip = take({ kind: "VIDEO", url: "https://x/a.mp4", mimeType: "video/mp4" });
+  // MockProvider's "video": a PNG, its own poster, with the planned length on it.
+  const poster = take({ kind: "VIDEO", posterUrl: take().url, durationSec: 5 });
+
+  it("badges as video only a real clip that plays", () => {
+    expect(takeMark(clip, false)).toBe("video");
+    // Even on a post flagged for placeholders, a file that plays is a video.
+    expect(takeMark(clip, true)).toBe("video");
+    expect(takeMark({ ...clip, status: "RENDERING" }, false)).toBeNull();
+  });
+
+  it("never badges a poster as a video: on a test server it is a stand-in", () => {
+    expect(takeMark(poster, true)).toBe("stand-in");
+    // Without knowing it is a stand-in, it still isn't called a video.
+    expect(takeMark(poster, false)).toBeNull();
+    expect(takeMark(poster, true)).not.toBe("video");
+  });
+
+  it("marks a picture the test server drew, and leaves a real still unmarked", () => {
+    expect(takeMark(take(), true)).toBe("stand-in");
+    expect(takeMark(take(), false)).toBeNull();
+  });
+
+  it("marks nothing while there is nothing to show", () => {
+    expect(takeMark(take({ status: "QUEUED", url: null, mimeType: null }), true)).toBeNull();
+    expect(takeMark(take({ status: "RENDERING", url: null, mimeType: null }), true)).toBeNull();
+    expect(takeMark(take({ status: "FAILED", url: null, mimeType: null }), true)).toBeNull();
+  });
+});
+
+describe("isStandInReady", () => {
+  it("is for a finished take of the test server only", () => {
+    expect(STAND_IN_READY).toBe("Stand-in ready");
+    expect(isStandInReady("READY", true)).toBe(true);
+    expect(isStandInReady("READY", false)).toBe(false);
+    for (const status of ["QUEUED", "RENDERING", "FAILED", "REJECTED"] as const) {
+      expect(isStandInReady(status, true)).toBe(false);
+    }
+  });
+});
+
 describe("frameSizeOf and fitStyle", () => {
   it("frames the planned ratio first, then the measured pixels, then the fallback", () => {
     expect(frameSizeOf({ width: 10, height: 10, aspectRatio: "9:16" }, "4:5")).toEqual({
@@ -134,5 +179,19 @@ describe("previewVisual", () => {
       count: 2,
     });
     expect(previewVisual([failed])).toEqual({ mode: "none" });
+  });
+
+  it("shows a clip with no poster (a video brought in from Design), never as a still", () => {
+    const clip = take({
+      kind: "VIDEO",
+      url: "https://files.enmo.test/clients/cl1/assets/a1.mp4",
+      mimeType: "video/mp4",
+      width: 1080,
+      height: 1920,
+      durationSec: 4,
+    });
+    expect(stillUrlOf(clip)).toBeNull();
+    expect(previewVisual([clip])).toMatchObject({ mode: "image", index: 0, take: { id: "a1" } });
+    expect(takeMark(clip, false)).toBe("video");
   });
 });

@@ -56,6 +56,9 @@ const client = {
   website: "https://qahwa.example",
   logoUrl: null,
   requireClientApproval: false,
+  scheduleApproval: true,
+  createdById: null,
+  inSetup: false,
   archivedAt: null,
   createdAt: now,
   updatedAt: now,
@@ -74,6 +77,8 @@ describe("client request schemas", () => {
       enabledPlatforms: ["INSTAGRAM", "FACEBOOK", "TIKTOK"],
       discovery: null,
       website: null,
+      // A client made without asking for guided setup is a working project at once.
+      guidedSetup: false,
     });
     expect(Object.isFrozen(parsed.approvalChain)).toBe(false);
     expect(Object.isFrozen(parsed.visualStyle.palette)).toBe(false);
@@ -229,7 +234,11 @@ describe("helpers", () => {
 // The API serialises responses with zod's encode direction, which throws on transforms.
 describe("response schemas are encodable", () => {
   const samples: [string, z.ZodType, unknown][] = [
-    ["SessionResponse", SessionResponse, { user, capabilities: capabilitiesFor("ADMIN") }],
+    [
+      "SessionResponse",
+      SessionResponse,
+      { user, capabilities: capabilitiesFor("ADMIN"), welcome: true },
+    ],
     ["UserListResponse", UserListResponse, { items: [user] }],
     [
       "TeamDirectoryResponse",
@@ -292,7 +301,9 @@ describe("response schemas are encodable", () => {
         videoAssembly: "noop",
         publish: { mode: "dry-run" },
         tiktok: { configured: false, audited: false },
+        design: { available: false, origin: null },
         storage: { driver: "local", footagePrivate: true },
+        transcription: { provider: "mock" },
         pipelineActions: [],
         integrations: {
           anthropic: false,

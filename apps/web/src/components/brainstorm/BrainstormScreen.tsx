@@ -2,10 +2,10 @@
 
 import type { BrainstormKind } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
-import { ClientRail } from "@/components/clients/ClientRail";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
@@ -15,23 +15,28 @@ import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { briefHandoffHref, setBriefHandoff } from "@/lib/brief-handoff";
-import { clientIdFromParams } from "@/lib/client-param";
+import { clientIdFromParams, withoutClient } from "@/lib/client-param";
+import { useStaleClient } from "@/lib/current-client";
 import { BrainstormCard } from "./BrainstormCard";
 import { BrainstormComposer } from "./BrainstormComposer";
 import {
   boardSearch,
   briefTarget,
   briefTextFromItems,
+  CHOOSE_CLIENT_TO_CAPTURE,
+  ideaFlow,
   KIND_FILTERS,
   kindFromParam,
 } from "./brainstorm-model";
 
 /*
- * Brainstorm (Phase 2, unit C): a notebook per client for what the team collects, links with their
- * preview, notes, images and voice notes. Pick a client on the left (or see everyone's), add to
- * it, filter by kind; pinned cards come first. Choose cards and "Turn into a brief" opens the
- * Brief for that client with the cards listed in the composer. The address carries the client and
- * the kind, so a link can open one client's notebook.
+ * Brainstorm (Phase 2, unit C; full experience plan, milestone 8): the ideas the team collects for
+ * a client, links with their preview, notes, images and voice notes. It works on the client in the
+ * client bar, like every other client screen: "Capture an idea" comes first, then that client's
+ * saved ideas, filtered by kind, pinned ones first. With no client chosen it shows every client's
+ * ideas, each saying whose it is, and asks for a client in the bar before capturing. Choose ideas
+ * and "Turn into a brief" opens that client's Brief with them in the composer, sent only when the
+ * person sends it. The address carries the client and the kind.
  */
 
 const GRID = "grid gap-4 sm:grid-cols-2 2xl:grid-cols-3";
@@ -48,10 +53,23 @@ export function BrainstormScreen() {
 
   const roster = useMemo(() => clients.data ?? [], [clients.data]);
   const requested = clientIdFromParams(params);
-  // A client that is gone (or archived) in the address is the same as none: everyone's notebook.
+  // A client archived or gone since the link was made: the address lets go of it (everyone's).
+  const staleClient = useStaleClient(requested);
+  useEffect(() => {
+    if (staleClient) {
+      router.replace(`${pathname}${withoutClient(params.toString())}`, { scroll: false });
+    }
+  }, [staleClient, params, pathname, router]);
   const client = roster.find((item) => item.id === requested) ?? null;
   const clientId = client?.id ?? null;
   const kind = kindFromParam(params.get("kind"));
+
+  // What was chosen for one client's brief is not carried to another's.
+  const [shownClient, setShownClient] = useState(clientId);
+  if (shownClient !== clientId) {
+    setShownClient(clientId);
+    setChosen(new Set());
+  }
 
   const board = useBrainstormItems({
     ...(clientId ? { clientId } : {}),
@@ -62,9 +80,9 @@ export function BrainstormScreen() {
   const picked = items.filter((item) => chosen.has(item.id));
   const target = briefTarget(picked);
 
-  function show(next: { clientId: string | null; kind: BrainstormKind | null }) {
+  function filter(next: BrainstormKind | null) {
     setChosen(new Set());
-    router.replace(`${pathname}${boardSearch(next.clientId, next.kind)}`, { scroll: false });
+    router.replace(`${pathname}${boardSearch(clientId, next)}`, { scroll: false });
   }
 
   function toggle(id: string) {
@@ -77,11 +95,13 @@ export function BrainstormScreen() {
 
   function startBrief() {
     if (!target.ok) return;
-    setBriefHandoff({
-      clientId: target.clientId,
-      text: briefTextFromItems(target.clientName, picked),
-    });
-    router.push(briefHandoffHref(target.clientId));
+    briefFrom(target.clientId, target.clientName, picked);
+  }
+
+  /** The ideas go to their client's Brief as the composer's text, sent only when the person does. */
+  function briefFrom(clientId: string, clientName: string, from: typeof picked) {
+    setBriefHandoff({ clientId, text: briefTextFromItems(clientName, from) });
+    router.push(briefHandoffHref(clientId));
   }
 
   if (clients.isSuccess && roster.length === 0) {
@@ -90,7 +110,7 @@ export function BrainstormScreen() {
         <PageHeader hidden title="Brainstorm" />
         <EmptyState
           title="No clients yet."
-          description="Brainstorm is a notebook for each client's ideas. Add a client first, then collect links, notes, images and voice notes for it."
+          description="Brainstorm keeps each client's ideas. Add a client first, then collect links, notes, images and voice notes for it."
           action={
             <ButtonLink href="/clients" variant="primary" size="lg">
               Add a client
@@ -104,135 +124,220 @@ export function BrainstormScreen() {
   return (
     <>
       <PageHeader
-        hidden
+        hidden={client === null}
+        eyebrow={
+          client ? (
+            <span>
+              <span dir="auto">{client.name}</span> / Brief
+            </span>
+          ) : undefined
+        }
         title="Brainstorm"
-        description="A notebook for each client's ideas: links, notes, images and voice notes the whole team can add to and turn into a brief."
+        description={
+          client
+            ? "Save rough ideas for this client, then turn the promising ones into a brief."
+            : "Every client's saved ideas. Choose a client in the bar above to add to its ideas."
+        }
       />
-      <div className="grid gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10">
-        <ClientRail
-          clients={roster}
-          loading={clients.isPending}
-          picked={clientId}
-          onPick={(id) => show({ clientId: id, kind })}
-          postCounts={false}
-        />
 
-        <div className="min-w-0">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-6">
           {canWrite ? (
-            <BrainstormComposer clientId={clientId} clientName={client?.name ?? null} />
+            <Card id="capture" title="Capture an idea">
+              {client ? (
+                <BrainstormComposer clientId={client.id} clientName={client.name} />
+              ) : (
+                <p className="rounded-xl border border-dashed border-line px-4 py-3 text-sm leading-relaxed text-steel">
+                  {CHOOSE_CLIENT_TO_CAPTURE}
+                </p>
+              )}
+            </Card>
           ) : null}
 
-          <div className="mb-5 flex flex-wrap items-center gap-3">
-            <div
-              role="group"
-              aria-label="Show"
-              className="flex gap-1 overflow-x-auto rounded-full border border-line bg-panel p-1"
-            >
-              {KIND_FILTERS.map((filter) => (
-                <button
-                  key={filter.label}
-                  type="button"
-                  aria-pressed={kind === filter.kind}
-                  onClick={() => show({ clientId, kind: filter.kind })}
-                  className={cx(
-                    "h-8 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200",
-                    kind === filter.kind
-                      ? "bg-paper text-void"
-                      : "text-steel hover:bg-paper/[0.05] hover:text-paper",
-                  )}
-                >
-                  {filter.label}
-                </button>
-              ))}
-            </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={showPutAway}
-              onClick={() => setShowPutAway((on) => !on)}
-            >
-              {showPutAway ? "Hide put-away cards" : "Show put-away cards"}
-            </Button>
-          </div>
-
-          {picked.length > 0 ? (
-            <div
-              role="region"
-              aria-label="Chosen cards"
-              className="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3"
-            >
-              <span className="text-sm text-paper">
-                {picked.length} {picked.length === 1 ? "card" : "cards"} chosen
-              </span>
-              {canBrief ? (
-                <Button size="sm" variant="primary" disabled={!target.ok} onClick={startBrief}>
-                  Turn into a brief
-                </Button>
-              ) : null}
-              <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
-                Clear
-              </Button>
-              {!target.ok ? <span className="text-xs text-steel">{target.reason}</span> : null}
-            </div>
-          ) : null}
-
-          {board.isPending ? (
-            <LoadingRegion label="Loading the notebook">
-              <div className={GRID}>
-                {Array.from({ length: 6 }, (_, index) => (
-                  <Skeleton key={index} className="h-48 w-full rounded-xl" />
+          <Card
+            id="saved"
+            title="Saved ideas"
+            aside={
+              client ? null : <span className="text-xs text-steel">Every client&apos;s ideas</span>
+            }
+          >
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <div
+                role="group"
+                aria-label="Show"
+                className="flex max-w-full flex-wrap gap-1 rounded-[1.25rem] border border-line bg-panel p-1"
+              >
+                {KIND_FILTERS.map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    aria-pressed={kind === option.kind}
+                    onClick={() => filter(option.kind)}
+                    className={cx(
+                      "h-8 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200",
+                      kind === option.kind
+                        ? "bg-paper text-void"
+                        : "text-steel hover:bg-paper/[0.05] hover:text-paper",
+                    )}
+                  >
+                    {option.label}
+                  </button>
                 ))}
               </div>
-            </LoadingRegion>
-          ) : board.isError ? (
-            <div className="flex flex-col items-start gap-4">
-              <FormAlert>{errorMessage(board.error)}</FormAlert>
-              <Button onClick={() => void board.refetch()}>Try again</Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={showPutAway}
+                onClick={() => setShowPutAway((on) => !on)}
+              >
+                {showPutAway ? "Hide put-away ideas" : "Show put-away ideas"}
+              </Button>
             </div>
-          ) : items.length === 0 ? (
-            <EmptyState
-              title={
-                kind
-                  ? "Nothing of that kind yet."
-                  : client
-                    ? `Nothing in ${client.name}'s notebook yet.`
-                    : "Nothing saved yet."
-              }
-              description={
-                client
-                  ? "Add a note, paste a link, or record a voice note above."
-                  : "Ideas saved in any client's notebook show up here, pinned ones first."
-              }
-            />
-          ) : (
-            <>
-              <ul className={cx(GRID, board.isPlaceholderData && "opacity-60")}>
-                {items.map((item) => (
-                  <BrainstormCard
-                    key={item.id}
-                    item={item}
-                    selected={chosen.has(item.id)}
-                    onToggleSelect={() => toggle(item.id)}
-                    showClient={clientId === null}
-                    canWrite={canWrite}
-                  />
-                ))}
-              </ul>
-              {board.hasNextPage ? (
-                <div className="mt-6 flex justify-center">
-                  <Button
-                    variant="secondary"
-                    loading={board.isFetchingNextPage}
-                    onClick={() => void board.fetchNextPage()}
-                  >
-                    Show more
+
+            {picked.length > 0 ? (
+              <div
+                role="region"
+                aria-label="Chosen ideas"
+                className="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3"
+              >
+                <span className="text-sm text-paper">
+                  {picked.length} {picked.length === 1 ? "idea" : "ideas"} chosen
+                </span>
+                {canBrief ? (
+                  <Button size="sm" variant="primary" disabled={!target.ok} onClick={startBrief}>
+                    Turn into a brief
                   </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
+                  Clear
+                </Button>
+                {!target.ok ? <span className="text-xs text-steel">{target.reason}</span> : null}
+              </div>
+            ) : null}
+
+            {board.isPending ? (
+              <LoadingRegion label="Loading the saved ideas">
+                <div className={GRID}>
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <Skeleton key={index} className="h-40 w-full rounded-xl" />
+                  ))}
                 </div>
-              ) : null}
-            </>
-          )}
+              </LoadingRegion>
+            ) : board.isError ? (
+              <div className="flex flex-col items-start gap-4">
+                <FormAlert>{errorMessage(board.error)}</FormAlert>
+                <Button onClick={() => void board.refetch()}>Try again</Button>
+              </div>
+            ) : items.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm leading-relaxed text-steel">
+                {kind
+                  ? "No ideas of that kind yet."
+                  : client
+                    ? "No ideas saved for this client yet. Capture one above."
+                    : "No ideas saved yet. Choose a client in the bar above to capture the first."}
+              </p>
+            ) : (
+              <>
+                <ul
+                  aria-label="Saved ideas"
+                  className={cx(GRID, board.isPlaceholderData && "opacity-60")}
+                >
+                  {items.map((item) => (
+                    <BrainstormCard
+                      key={item.id}
+                      item={item}
+                      selected={chosen.has(item.id)}
+                      onToggleSelect={() => toggle(item.id)}
+                      showClient={clientId === null}
+                      canWrite={canWrite}
+                      onBrief={
+                        canBrief
+                          ? () => briefFrom(item.client.id, item.client.name, [item])
+                          : undefined
+                      }
+                    />
+                  ))}
+                </ul>
+                {board.hasNextPage ? (
+                  <div className="mt-6 flex justify-center">
+                    <Button
+                      variant="secondary"
+                      loading={board.isFetchingNextPage}
+                      onClick={() => void board.fetchNextPage()}
+                    >
+                      Show more
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </Card>
         </div>
+
+        <aside
+          aria-labelledby="idea-flow"
+          className="hidden flex-col gap-4 rounded-2xl border border-line bg-panel p-5 lg:flex"
+        >
+          <h2
+            id="idea-flow"
+            className="font-display text-lg font-semibold tracking-tight text-paper"
+          >
+            From idea to work
+          </h2>
+          <ol className="flex flex-col gap-4">
+            {ideaFlow(client?.name ?? null).map((step, index) => (
+              <li key={step.title} className="flex gap-3">
+                <span
+                  aria-hidden
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line text-xs tabular-nums text-steel"
+                >
+                  {index + 1}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-sm font-medium text-paper">{step.title}</span>
+                  <span className="text-xs leading-relaxed text-steel">
+                    {step.parts.map((part, partIndex) =>
+                      typeof part === "string" ? (
+                        part
+                      ) : (
+                        <UserText key={partIndex}>{part.client}</UserText>
+                      ),
+                    )}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </aside>
       </div>
     </>
+  );
+}
+
+function Card({
+  id,
+  title,
+  aside,
+  children,
+}: {
+  id: string;
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  const headingId = `brainstorm-${id}`;
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="min-w-0 rounded-2xl border border-line bg-panel/40 p-4 sm:p-5"
+    >
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={headingId} className="font-display text-lg font-semibold tracking-tight text-paper">
+          {title}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
   );
 }

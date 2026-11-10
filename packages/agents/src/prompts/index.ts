@@ -7,6 +7,7 @@ export {
   MANAGER_INTAKE_PROMPT_VERSION,
   MANAGER_INTAKE_SYSTEM_PROMPT,
   renderIntakeUserMessage,
+  LOGO_REFERRAL,
   WEBSITE_REFERRAL,
   WEBSITE_REQUEST,
 } from "./manager-intake";
@@ -22,6 +23,13 @@ export {
   UNTRUSTED_CLOSE,
   UNTRUSTED_OPEN,
 } from "./manager-profile";
+export {
+  MANAGER_ONBOARD_PROMPT_VERSION,
+  MANAGER_ONBOARD_SYSTEM_PROMPT,
+  MATERIAL_CLOSE,
+  MATERIAL_OPEN,
+  renderOnboardUserMessage,
+} from "./manager-onboard";
 export {
   MANAGER_QA_PROMPT_VERSION,
   MANAGER_QA_SYSTEM_PROMPT,
@@ -78,10 +86,20 @@ export {
 } from "./media-buyer";
 export { renderBannedWordsBlock, renderBrandBlock } from "./shared";
 export {
+  MANAGER_LOGO_PROMPT_VERSION,
+  MANAGER_LOGO_SYSTEM_PROMPT,
+  renderLogoUserMessage,
+} from "./manager-logo";
+export {
   MANAGER_STEER_PROMPT_VERSION,
   MANAGER_STEER_SYSTEM_PROMPT,
   renderSteerUserMessage,
 } from "./manager-steer";
+export {
+  MANAGER_ANSWER_PROMPT_VERSION,
+  MANAGER_ANSWER_SYSTEM_PROMPT,
+  renderAnswerUserMessage,
+} from "./manager-answer";
 export {
   MANAGER_TEACH_PROMPT_VERSION,
   MANAGER_TEACH_SYSTEM_PROMPT,

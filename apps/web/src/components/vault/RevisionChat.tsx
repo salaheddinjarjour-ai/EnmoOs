@@ -4,8 +4,10 @@ import type { RevisionTurn } from "./vault-model";
 
 /*
  * A take's revision chat (UI revision R16): each request on the right (a teammate's instruction
- * quoted word for word), the Visual Director's answer on the left. The box for the next request is
- * the drawer's RegenerateForm, right under it.
+ * quoted word for word), the Visual Director's answer on the left. A version brought in from
+ * Design is the teammate's own: their line names the file, and what came of it is said plainly,
+ * with no Visual Director in it. The box for the next request is the drawer's RegenerateForm,
+ * right under it.
  */
 
 export function RevisionChat({ turns }: { turns: readonly RevisionTurn[] }) {
@@ -34,25 +36,31 @@ export function RevisionChat({ turns }: { turns: readonly RevisionTurn[] }) {
               {turn.request}
             </p>
           </div>
-          <div className="mr-10 flex items-start gap-2 self-start">
-            <span
-              aria-hidden
-              className="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-paper/[0.08] text-[10px] font-semibold text-paper"
-            >
-              VD
-            </span>
-            <p
-              className={cx(
-                "rounded-2xl rounded-tl-md border px-3.5 py-2 text-sm leading-snug",
-                turn.tone === "done" && "border-enmo/30 text-paper",
-                turn.tone === "working" && "border-line text-steel",
-                turn.tone === "dropped" && "border-line text-steel",
-              )}
-            >
-              <span className="sr-only">Visual Director: </span>
+          {turn.by === "design" ? (
+            <p className="mr-10 self-start rounded-2xl rounded-tl-md border border-line px-3.5 py-2 text-sm leading-snug text-paper/90">
               {turn.reply}
             </p>
-          </div>
+          ) : (
+            <div className="mr-10 flex items-start gap-2 self-start">
+              <span
+                aria-hidden
+                className="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-paper/[0.08] text-[10px] font-semibold text-paper"
+              >
+                VD
+              </span>
+              <p
+                className={cx(
+                  "rounded-2xl rounded-tl-md border px-3.5 py-2 text-sm leading-snug",
+                  turn.tone === "done" && "border-enmo/30 text-paper",
+                  turn.tone === "working" && "border-line text-steel",
+                  turn.tone === "dropped" && "border-line text-steel",
+                )}
+              >
+                <span className="sr-only">Visual Director: </span>
+                {turn.reply}
+              </p>
+            </div>
+          )}
         </li>
       ))}
     </ol>

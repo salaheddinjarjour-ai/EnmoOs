@@ -257,6 +257,29 @@ describe("runAgent: transport errors and budget", () => {
     expect(hooks.runs[0]).toMatchObject({ outcome: "API_ERROR" });
   });
 
+  it("stores why the call failed on its attempt, the provider's words included", async () => {
+    const refusal =
+      '400 {"type":"error","error":{"type":"invalid_request_error","message":"Schemas contains too many parameters with union types"}}';
+    const rejected = recordingHooks();
+    const escalation = await runAgent(copywriterWrite, input, {
+      llm: scriptedLlm([new LlmRequestRejected({ status: 400, message: refusal })]),
+      ...rejected,
+    }).catch((e: unknown) => e);
+    const why = { path: "", message: `The model provider rejected the request: ${refusal}` };
+    expect(rejected.runs[0]?.validationErrors).toEqual([why]);
+    // The attempt and the escalation say the same thing.
+    expect((escalation as AgentEscalation).issues).toEqual([why]);
+
+    const down = recordingHooks();
+    await runAgent(copywriterWrite, input, {
+      llm: scriptedLlm([new TransportError("529 overloaded_error")]),
+      ...down,
+    }).catch(() => undefined);
+    expect(down.runs[0]?.validationErrors).toEqual([
+      { path: "", message: "The model call failed: 529 overloaded_error" },
+    ]);
+  });
+
   it("throws BudgetExceeded before calling the model", async () => {
     const llm = scriptedLlm([goodText]);
     const hooks = recordingHooks(0);

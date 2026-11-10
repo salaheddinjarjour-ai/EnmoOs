@@ -1,7 +1,9 @@
 import {
+  DOCUMENT_TYPES,
   refuseUpload,
   uploadKindLabel,
   type TranscriptSegment,
+  type TranscriptSummaryDto,
   type UploadDto,
   type UploadKind,
 } from "@enmo/shared";
@@ -41,12 +43,52 @@ export function formatClock(ms: number): string {
     : `${minutes}:${seconds}`;
 }
 
-/** What a picked file is for, from its type; null for a type no kind takes. */
-export function kindForFile(file: { type: string }): UploadKind | null {
+const TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv",
+  txt: "text/plain",
+  md: "text/markdown",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  mp3: "audio/mpeg",
+  m4a: "audio/x-m4a",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  flac: "audio/flac",
+};
+
+/**
+ * The type a picked file is sent as. Browsers leave some files untyped (.md, .mkv) and Windows
+ * reports a CSV as an Excel type, so for those the extension knows better than `file.type`.
+ */
+export function fileTypeOf(file: { name?: string; type: string }): string {
   const type = file.type.toLowerCase();
+  const extension = (file.name ?? "").toLowerCase().split(".").pop() ?? "";
+  const byExtension = TYPE_BY_EXTENSION[extension];
+  if (!type || type === "application/octet-stream" || type === "application/vnd.ms-excel") {
+    return byExtension ?? type;
+  }
+  return type;
+}
+
+/** What a picked file is for, from its type; null for a type no kind takes. */
+export function kindForFile(file: { name?: string; type: string }): UploadKind | null {
+  const type = fileTypeOf(file);
   if (type.startsWith("video/")) return "FOOTAGE";
   if (type.startsWith("audio/")) return "VOICE_NOTE";
-  if (type.startsWith("image/") || type === "application/pdf") return "BRAND_FILE";
+  if (type.startsWith("image/") || (DOCUMENT_TYPES as readonly string[]).includes(type)) {
+    return "BRAND_FILE";
+  }
   return null;
 }
 
@@ -83,8 +125,11 @@ export function tusMetadata(input: {
 }
 
 /** Why this file can't be uploaded as this kind (the API enforces the same table); null if it can. */
-export function refusalFor(file: { type: string; size: number }, kind: UploadKind): string | null {
-  return refuseUpload(kind, file.type, file.size)?.message ?? null;
+export function refusalFor(
+  file: { name?: string; type: string; size: number },
+  kind: UploadKind,
+): string | null {
+  return refuseUpload(kind, fileTypeOf(file), file.size)?.message ?? null;
 }
 
 /* ── The queue of uploads in flight ── */
@@ -209,8 +254,46 @@ export function uploadStatus(upload: UploadDto): { label: string; tone: RowTone 
     case "FAILED":
       return { label: "Transcript failed", tone: "negative" };
     case "READY":
-      return { label: "Transcribed", tone: "positive" };
+      return isSampleTranscript(transcript)
+        ? { label: "Sample transcript", tone: "warning" }
+        : { label: "Transcribed", tone: "positive" };
   }
+}
+
+/*
+ * Without a transcription service (TRANSCRIPTION_PROVIDER=mock) the API's stand-in writes sample
+ * sentences without opening the file. Wherever such a transcript shows as ready, it says so, so
+ * nobody cuts posts from words that were never said.
+ */
+
+/** An older API doesn't say who wrote a transcript; not known is not called a sample. */
+type TranscriptSource = { status: TranscriptSummaryDto["status"]; provider?: string | undefined };
+
+/** A finished transcript written by the stand-in, not by a transcription service. */
+export function isSampleTranscript(transcript: TranscriptSource | null | undefined): boolean {
+  return transcript?.status === "READY" && transcript.provider === "mock";
+}
+
+/** The line a sample transcript carries; null for a real one and for one not written yet. */
+export function sampleTranscriptLine(
+  transcript: TranscriptSource | null | undefined,
+): string | null {
+  return isSampleTranscript(transcript)
+    ? "Sample text made without a transcription service, not what was said."
+    : null;
+}
+
+/**
+ * The button that puts a voice note's transcript in the brief: the first choice for a real one; for
+ * a sample, the second, saying what it is, so invented sentences don't reach the brief in one click.
+ */
+export function voiceNoteUse(transcript: TranscriptSource | null | undefined): {
+  label: string;
+  variant: "primary" | "secondary";
+} {
+  return isSampleTranscript(transcript)
+    ? { label: "Use the sample anyway", variant: "secondary" }
+    : { label: "Use in the brief", variant: "primary" };
 }
 
 /** True while the transcript is still being made, so a screen keeps asking. */

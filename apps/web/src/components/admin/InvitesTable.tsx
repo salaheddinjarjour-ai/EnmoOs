@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormAlert } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { formatDate } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
 import { useInvites, useRevokeInvite } from "@/hooks/useTeam";
@@ -67,7 +68,7 @@ export function InvitesTable() {
                       <Badge tone={STATUS[invite.status].tone}>{STATUS[invite.status].label}</Badge>
                     </Td>
                     <Td label="Invited by" className="text-steel">
-                      {invite.invitedBy.name}
+                      <UserText>{invite.invitedBy.name}</UserText>
                     </Td>
                     <Td
                       label={invite.acceptedAt ? "Joined" : "Expires"}

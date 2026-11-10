@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 
 /*
  * GET /provider-usage (Phase 2, unit I): what each provider was used for over the last `days`.
- * A slow-moving total, so it is read when Command Center opens and kept for a few minutes.
+ * A slow-moving total, so it is read when Overview opens and kept for a few minutes.
  */
 export function useProviderUsage(days: number = PROVIDER_USAGE_DEFAULT_DAYS) {
   return useQuery({

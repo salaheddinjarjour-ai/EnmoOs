@@ -12,23 +12,29 @@ import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useGrowth, useLearnings, usePipeline } from "@/hooks/useDashboard";
 import { errorMessage } from "@/lib/api";
+import { BeforeBoardList } from "./BeforeBoardList";
+import type { BeforeBoardRow } from "./command-model";
 
 /*
- * One Command Center tab, for a client or all of them (MASTER_PLAN §03): alerts, then growth (the
- * North Star tiles, the weekly score against the baseline, and the learnings feed beside it), then
- * the pipeline board. A client with nothing on the board shows the caller's empty state (the idle
- * Arsenal) under any alerts, and its growth and learnings only once there is some history: a first
- * campaign's intake or plan can fail or wait on the budget before any post exists.
+ * One Overview tab, for a client or all of them (MASTER_PLAN §03): alerts, the campaigns not
+ * on the board yet, then growth (the North Star tiles, the weekly score against the baseline, and
+ * the learnings feed beside it), then the pipeline board. A client with nothing on the board and no
+ * campaign in briefing or planning shows the caller's empty state (the idle Arsenal) under any
+ * alerts, and its growth and learnings only once there is some history: a first campaign's intake
+ * or plan can fail or wait on the budget before any post exists.
  */
 
 export function ClientDashboard({
   client,
   clientNames,
+  beforeBoard,
   empty,
 }: {
   client?: Pick<ClientDto, "id" | "name">;
   /** The roster's names, for the all-clients learnings feed. */
   clientNames?: ReadonlyMap<string, string>;
+  /** Its campaigns in briefing or planning; undefined while the campaigns load. */
+  beforeBoard: readonly BeforeBoardRow[] | undefined;
   empty: ReactNode;
 }) {
   const query = client ? { clientId: client.id } : {};
@@ -38,7 +44,7 @@ export function ClientDashboard({
 
   if (pipeline.isPending) {
     return (
-      <LoadingRegion label="Loading the Command Center">
+      <LoadingRegion label="Loading the Overview">
         <Skeleton className="mb-6 h-14 w-full rounded-xl" />
         <div className="mb-6 grid grid-cols-4 gap-3">
           {Array.from({ length: 4 }, (_, index) => (
@@ -69,7 +75,11 @@ export function ClientDashboard({
   return (
     <div className="flex flex-col gap-10">
       <AlertsPanel clientId={client?.id} hideWhenClear={idle} />
-      {idle ? empty : null}
+      {beforeBoard && beforeBoard.length > 0 ? (
+        <BeforeBoardList rows={beforeBoard} showClient={!client} />
+      ) : idle && beforeBoard ? (
+        empty
+      ) : null}
       {!idle || history ? (
         <section aria-label="Growth" className="flex flex-col gap-4">
           <h2 className="font-display text-base font-medium tracking-tight text-paper">Growth</h2>

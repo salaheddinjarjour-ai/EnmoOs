@@ -59,6 +59,7 @@ export function toAssetDto(row: AssetRow): AssetDto {
     client: row.client,
     campaign: row.campaign,
     post: row.post,
+    threadId: row.threadId,
     variantId: row.variantId,
     position: row.position,
     role: row.role,
@@ -107,6 +108,7 @@ export async function listAssets(deps: Deps, query: AssetListQuery): Promise<Ass
     clientId: query.clientId,
     campaignId: query.campaignId,
     postId: query.postId,
+    threadId: query.threadId,
     sceneIndex: query.sceneIndex,
     kind: query.kind,
     role: query.role ?? "SHOT",
@@ -182,7 +184,7 @@ export async function getAsset(deps: Deps, assetId: string): Promise<AssetDetail
 }
 
 /** Where a planned post can take a visual change: waiting on, or past, its approval. */
-const REVISABLE_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
+export const REVISABLE_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
   "PENDING_APPROVAL",
   "APPROVED",
   "SCHEDULED",
@@ -194,7 +196,7 @@ const REVISABLE_POST_STATUSES: ReadonlySet<PostStatus> = new Set([
  * is its direct task's: the task-status checks cover it, and a take its resolved task left behind
  * never blocks the shot.
  */
-function lineageInFlight(tx: Prisma.TransactionClient, rootId: string): Promise<number> {
+export function lineageInFlight(tx: Prisma.TransactionClient, rootId: string): Promise<number> {
   return tx.asset.count({
     where: {
       AND: [

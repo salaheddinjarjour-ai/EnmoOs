@@ -1,6 +1,14 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { API_URL, E2E_ADMIN, PIPELINE_ACTIONS } from "./env";
-import { addChips, primaryNav, signIn, toast } from "./helpers";
+import {
+  addChips,
+  briefFor,
+  clientIdNamed,
+  primaryNav,
+  scheduleAtOnce,
+  signIn,
+  toast,
+} from "./helpers";
 
 /*
  * Phase 2 exit (DESIGN "Phase 2 — First words"): brief → caption drafts → approve in the UI,
@@ -62,20 +70,28 @@ test("a brief gets one consolidated question, and the answer a plan before any s
 
   // A client to brief for, with a word the Arsenal must never use.
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Unhurried and warm. Coffee as a ritual.");
   await addChips(dialog.getByLabel("Banned words"), ["cheap"]);
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, await clientIdNamed(page, CLIENT));
 
-  // The Brief: nothing yet, so the empty state holds the composer.
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
-  await expect(page.getByRole("heading", { name: "No campaigns yet." })).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
-  const composer = page.getByLabel("Brief the Manager");
+  // The Brief, for the client chosen in the client bar: it has no conversation yet.
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
+  // It keeps the client whose page was open.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
+  const composer = await briefFor(page, CLIENT);
+  await expect(
+    page.getByRole("navigation", { name: "Conversations" }).getByText("No conversations yet."),
+  ).toBeVisible();
   await composer.fill(BRIEF);
   await composer.press("Enter");
 
@@ -118,7 +134,7 @@ test("a brief gets one consolidated question, and the answer a plan before any s
   await expect(
     plan.getByRole("meter", { name: "Today's token budget with this plan" }),
   ).toBeVisible();
-  await expect(plan.getByRole("button", { name: "Approve plan" })).toBeVisible();
+  await expect(plan.getByRole("button", { name: "Start making it" })).toBeVisible();
 
   // No generation spend before approval: no agent tasks exist, no progress shows.
   const tasks = await page.request.get(`${API_URL}/v1/campaigns/${campaignId(page)}/tasks`);
@@ -151,9 +167,9 @@ test("a change request re-plans verbatim; approving starts the Arsenal with live
     await expect(v2).toContainText("You asked", { timeout: PIPELINE_TIMEOUT });
     await expect(v2).toContainText(PLAN_FEEDBACK);
     await expect(v1).toContainText("Superseded");
-    await expect(v1.getByRole("button", { name: "Approve plan" })).toHaveCount(0);
+    await expect(v1.getByRole("button", { name: "Start making it" })).toHaveCount(0);
 
-    await v2.getByRole("button", { name: "Approve plan" }).click();
+    await v2.getByRole("button", { name: "Start making it" }).click();
     await expect(toast(page, "Plan approved")).toBeVisible();
     await expect(v2).toContainText("Approved");
 
@@ -262,7 +278,7 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     });
     await expect(p3).toHaveCount(1);
     await expect(p3).toContainText(POST_FEEDBACK);
-    await expect(p3).toContainText("Round 2");
+    await expect(p3).toContainText("Version 2");
     await expect(page.getByRole("article", { name: "Thumbnail of p3" })).toBeVisible();
 
     // A human edit with a banned word is flagged as typed, and the API refuses it.
@@ -283,7 +299,7 @@ test("one post is approved on its own; Request Changes reaches the Copywriter ve
     await expect(toast(page, "p1 copy saved")).toBeVisible();
     await expect(drawer).toContainText("Poured slow over ice, for Ramadan nights.");
     await drawer.getByRole("button", { name: "Close" }).click();
-    await expect(p1).toContainText("Round 2");
+    await expect(p1).toContainText("Version 2");
   } finally {
     await context.close();
   }
@@ -294,7 +310,7 @@ test("the Command Center boards the posts waiting for approval and the one appro
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
-    await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+    await page.goto("/command");
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
     const panel = page.getByRole("tabpanel", { name: CLIENT });
     // The pipeline starts folded to its stage counts.
@@ -315,7 +331,7 @@ test("approve-all is one logged click that approves the other eleven", async ({ 
   const { context, page } = await openCampaign(browser);
   try {
     const bar = page.getByRole("region", { name: "Approve all" });
-    await expect(bar).toContainText("logged as one approve-all");
+    await expect(bar).toContainText("approves them all");
     // The one click is the decision: no confirmation step in between.
     await bar.getByRole("button", { name: "Approve all 11" }).click();
     await expect(toast(page, "11 posts approved")).toBeVisible();
@@ -344,12 +360,14 @@ test("the Command Center boards the approved posts, with the budget and live sta
 }) => {
   const { context, page } = await openCampaign(browser);
   try {
-    await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-    const group = page.getByRole("region", { name: new RegExp(CLIENT) });
-    await expect(group.getByRole("link")).toHaveCount(1);
-    await expect(group.getByRole("link")).toContainText(/In production|Active/);
+    // The Brief lists the client's one conversation, the campaign's, with its status.
+    await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
+    await briefFor(page, CLIENT);
+    const listed = page.getByRole("navigation", { name: "Conversations" }).getByRole("listitem");
+    await expect(listed).toHaveCount(1);
+    await expect(listed.getByRole("link")).toContainText(/In production|Active/);
 
-    await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+    await page.goto("/command");
     await expect(page.getByRole("meter", { name: "Daily token budget" })).toBeVisible();
     await expect(page.getByRole("status", { name: "Live updates: live" })).toBeVisible();
     await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();

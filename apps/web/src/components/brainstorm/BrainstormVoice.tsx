@@ -13,9 +13,9 @@ import { useUpload } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 
 /*
- * A voice note for the notebook (Phase 2, unit C), on the Brief's uploader and recorder (unit B):
+ * A voice note for the client's ideas (Phase 2, unit C), on the Brief's uploader and recorder (unit B):
  * record in the browser or choose an audio file, it uploads for the picked client and is written
- * out as text, and "Save to the notebook" adds it as a card. The recording also stays on the
+ * out as text, and "Save the voice note" adds it as an idea. The recording also stays on the
  * client's Footage shelf. Keyed by client by the caller, so a half-made note never crosses over.
  */
 export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSaved: () => void }) {
@@ -110,7 +110,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
         <div className="flex flex-wrap gap-2">
           {ready ? (
             <Button size="sm" variant="primary" loading={create.isPending} onClick={save}>
-              Save to the notebook
+              Save the voice note
             </Button>
           ) : null}
           {task.state === "uploading" || task.state === "paused" ? (

@@ -143,6 +143,13 @@ export const POST_INCLUDE = {
           lastError: true,
         },
       },
+      // The time waiting for approval in the publishing plan (milestone 7): one at most.
+      scheduleProposals: {
+        where: { status: "PROPOSED" },
+        orderBy: { version: "desc" },
+        take: 1,
+        select: { slotStart: true },
+      },
     },
   },
   ...EDIT_STATE_INCLUDE,
@@ -231,6 +238,7 @@ function publishingOf(
       liveUrl: job?.liveUrl ?? null,
       dryRun: job?.dryRun ?? null,
       lastError: job?.lastError ?? null,
+      suggestedFor: variant?.scheduleProposals[0]?.slotStart.toISOString() ?? null,
     };
   });
 }
@@ -273,6 +281,7 @@ function toVariantDto(row: VariantRow): PostVariantDto {
       durationSec: stored.durationSec,
       overlaysBurned: stored.overlaysBurned,
     },
+    videoFailed: !stored && Boolean(overlay?.videoFailure),
     // The Designer's spec (ADR-0005): the Studio shows it, the web Player plays it live.
     design: design && {
       spec: design.spec,

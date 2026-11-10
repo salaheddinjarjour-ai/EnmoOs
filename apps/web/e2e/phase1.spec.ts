@@ -1,6 +1,15 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
-import { addChips, openAccountMenu, openClientTab, primaryNav, signIn, toast } from "./helpers";
+import {
+  BRIEF_COMPOSER,
+  addChips,
+  openAccountMenu,
+  openClientTab,
+  passWelcomePrompt,
+  primaryNav,
+  signIn,
+  toast,
+} from "./helpers";
 
 /*
  * Phase 1 exit (DESIGN "Phase 1 — Foundation"): log in, create a client, see the dashboard.
@@ -48,6 +57,8 @@ const CLIENT = "Qahwa Co";
 const CLIENT_LINK = new RegExp(CLIENT);
 const NO_CAMPAIGNS = "No campaigns yet.";
 const VIEW_ONLY = "View only · Managers and Admins edit client settings";
+/** The client project the invited Editor starts herself. */
+const EDITOR_CLIENT = "Layla Bakery";
 const EDITOR = {
   name: "Layla Haddad",
   email: "layla.editor@enmo.test",
@@ -68,9 +79,12 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
 
   await page.getByLabel("Password", { exact: true }).fill(E2E_ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/command$/);
+  // Run on its own, this is the admin's first sign-in and the prompt comes first.
+  await passWelcomePrompt(page);
+  await expect(page).toHaveURL(/\/home$/);
 
   // The Command Center shell: with no client yet, its one green action is adding one.
+  await page.goto("/command");
   await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a client" })).toHaveAttribute(
     "href",
@@ -89,12 +103,14 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Developer"]);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await expect(page).toHaveURL(/\/clients$/);
   await expect(page.getByRole("heading", { name: "No clients yet." })).toBeVisible();
 
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await expect(dialog.getByText("/qahwa-co")).toBeVisible();
   await dialog.getByLabel("Brand voice").fill("Warm, confident and rooted in Gulf coffee culture.");
   const bannedWords = dialog.getByLabel("Banned words");
@@ -103,20 +119,29 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   await expect(dialog.getByRole("button", { name: "Remove cheap" })).toBeVisible();
   await dialog.getByRole("button", { name: "Create client" }).click();
 
+  // The new client's page opens, with the confirmation.
   await expect(dialog).toBeHidden();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
-  const card = page.getByRole("link", { name: CLIENT_LINK });
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();
+  await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  const card = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("link", { name: CLIENT_LINK }) });
   await expect(card).toBeVisible();
-  await expect(card).toContainText("/qahwa-co");
+  await expect(card.getByRole("link", { name: "Open project" })).toHaveAttribute(
+    "href",
+    /^\/clients\/[^/]+$/,
+  );
 
   // The client now has its own tab in the Command Center.
-  await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
+  await page.goto("/command");
   await page.getByRole("tablist", { name: "Clients" }).getByRole("tab", { name: CLIENT }).click();
   const clientPanel = page.getByRole("tabpanel", { name: CLIENT });
   await expect(
     clientPanel.getByRole("heading", { name: `No campaigns for ${CLIENT} yet.` }),
   ).toBeVisible();
-  await expect(clientPanel.getByRole("link", { name: "Start a brief" })).toHaveAttribute(
+  await expect(clientPanel.getByRole("link", { name: "Make something" })).toHaveAttribute(
     "href",
     /\/brief\?client=/,
   );
@@ -144,6 +169,8 @@ test("Qahwa Co's settings hold its voice, style, banned words, accounts and chai
   await page.getByRole("link", { name: CLIENT_LINK }).click();
   await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Client settings" }).getByRole("tab")).toHaveText([
+    // The page opens on the project's overview.
+    "Overview",
     "Discovery",
     "Brand voice",
     "Visual style",
@@ -158,8 +185,14 @@ test("Qahwa Co's settings hold its voice, style, banned words, accounts and chai
     "Connections",
   ]);
 
+  // The overview says what the project holds and where it came from.
+  const overview = page.getByRole("tabpanel", { name: "Overview" });
+  await expect(overview.getByRole("heading", { name: "Project profile" })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "Source library" })).toBeVisible();
+  await expect(overview.getByText("No proposed profile has been accepted yet")).toBeVisible();
+
   // Brand voice
-  const voice = page.getByRole("tabpanel", { name: "Brand voice" });
+  const voice = await openClientTab(page, "Brand voice");
   const voiceField = voice.getByLabel("Brand voice");
   await expect(voiceField).toHaveValue("Warm, confident and rooted in Gulf coffee culture.");
   await voiceField.fill("Warm, confident, rooted in Gulf coffee culture. Never salesy.");
@@ -280,7 +313,52 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     await editor.getByLabel("Confirm password").fill(EDITOR.password);
     await editor.getByRole("button", { name: "Join ENMO OS" }).click();
 
-    await expect(editor).toHaveURL(/\/command$/);
+    // Her first sign-in: the prompt, with the projects that already exist one click away.
+    await expect(editor).toHaveURL(/\/welcome$/);
+    await expect(
+      editor.getByRole("heading", { level: 1, name: "Create a client project" }),
+    ).toBeVisible();
+    await expect(
+      editor.getByRole("heading", { name: "Or open an existing project" }),
+    ).toBeVisible();
+    await expect(editor.getByRole("button", { name: CLIENT })).toBeVisible();
+
+    // An Editor can start a client project: a name, then its setup, then open it.
+    const form = editor.getByRole("form", { name: "New client project" });
+    await form.getByLabel("Client name").fill(EDITOR_CLIENT);
+    await form.getByRole("button", { name: /Create client/ }).click();
+    await expect(editor).toHaveURL(/\/clients\/[^/]+\/setup$/);
+    await expect(
+      editor.getByRole("heading", { level: 1, name: `Add what you know about ${EDITOR_CLIENT}` }),
+    ).toBeVisible();
+    // While it is in setup she shapes it: the website is hers to set.
+    const site = editor.getByRole("form", { name: "Client website" });
+    await site.getByLabel("Website").fill("https://layla.example");
+    await site.getByRole("button", { name: "Save website" }).click();
+    await expect(toast(editor, "Website saved")).toBeVisible();
+    // It cannot be briefed yet.
+    const setupUrl = editor.url();
+    await editor.goto(`/brief?client=${setupUrl.split("/").at(-2)}`);
+    await expect(
+      editor.getByRole("status").filter({ hasText: "still being set up" }),
+    ).toBeVisible();
+    await expect(editor.getByLabel(BRIEF_COMPOSER)).toHaveCount(0);
+    await editor.goto(setupUrl);
+    // She is told what opening it means for her, then opens it.
+    await expect(
+      editor.getByText("a manager or an admin makes any further change to its profile"),
+    ).toBeVisible();
+    await editor.getByRole("button", { name: /Open without a profile/ }).click();
+    await expect(toast(editor, `${EDITOR_CLIENT} is ready`)).toBeVisible();
+    await expect(editor).toHaveURL(/\/clients\/[^/]+$/);
+    await expect(editor.getByRole("heading", { level: 1, name: EDITOR_CLIENT })).toBeVisible();
+    // Open, it is a client like any other: its settings are a manager's.
+    await expectReadOnly(await openClientTab(editor, "Brand voice"), VIEW_ONLY);
+    // …and it can be briefed.
+    await editor.goto(`/brief?client=${setupUrl.split("/").at(-2)}`);
+    await expect(editor.getByLabel(BRIEF_COMPOSER)).toBeVisible();
+
+    await editor.goto("/command");
     await expect(editor.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
     const nav = primaryNav(editor);
     await expect(nav.getByRole("link", { name: "Clients" })).toBeVisible();
@@ -289,9 +367,14 @@ test("an invited Editor joins through the link and gets no admin controls", asyn
     ).toHaveCount(0);
     await editor.keyboard.press("Escape");
 
-    // Editors read clients but can't create or change them, on any settings tab.
+    // Editors read clients and can start one (a name, on its own page), but can't change them,
+    // on any settings tab.
     await nav.getByRole("link", { name: "Clients" }).click();
     await expect(editor.getByRole("link", { name: CLIENT_LINK })).toBeVisible();
+    await expect(editor.getByRole("link", { name: "New client" })).toHaveAttribute(
+      "href",
+      "/clients/new",
+    );
     await expect(editor.getByRole("button", { name: "New client" })).toHaveCount(0);
     await editor.getByRole("link", { name: CLIENT_LINK }).click();
     // The header (and its actions) render with the client, so wait for it before checking.
@@ -451,8 +534,8 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
   await page.getByLabel("Email").fill(EDITOR.email);
   await page.getByLabel("Password", { exact: true }).fill(EDITOR.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/command$/);
-  await expect(page.getByRole("heading", { name: NO_CAMPAIGNS })).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole("heading", { name: "Your work, at a glance" })).toBeVisible();
 
   // Already signed in, /login forwards straight to `next`: hostile values land on the dashboard.
   for (const next of [
@@ -461,7 +544,7 @@ test("a sign-in link can't send anyone off-site", async ({ page }) => {
     "https%3A%2F%2Fevil.example",
   ]) {
     await page.goto(`/login?next=${next}`);
-    await expect(page).toHaveURL(/\/command$/);
+    await expect(page).toHaveURL(/\/home$/);
   }
   // …while a same-origin deep link is still honoured.
   await page.goto("/login?next=%2Fclients");
@@ -475,21 +558,27 @@ test("an archived client leaves the roster but stays readable; signing out ends 
 }) => {
   const { context, page } = await contextFor(browser, sessions.admin);
   try {
-    await page.goto("/clients");
-    await page.getByRole("link", { name: CLIENT_LINK }).click();
-    await page.getByRole("button", { name: "Archive client" }).click();
-    const dialog = page.getByRole("dialog", { name: `Archive ${CLIENT}?` });
-    await dialog.getByRole("button", { name: "Archive client" }).click();
-    await expect(page).toHaveURL(/\/clients$/);
-    await expect(toast(page, `${CLIENT} archived`)).toBeVisible();
+    // The roster holds two clients by now: Qahwa Co and the one the Editor started.
+    for (const name of [EDITOR_CLIENT, CLIENT]) {
+      await page.goto("/clients");
+      await page.getByRole("link", { name: new RegExp(name) }).click();
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      await page.getByRole("button", { name: "Archive client" }).click();
+      const dialog = page.getByRole("dialog", { name: `Archive ${name}?` });
+      await dialog.getByRole("button", { name: "Archive client" }).click();
+      await expect(page).toHaveURL(/\/clients$/);
+      await expect(toast(page, `${name} archived`)).toBeVisible();
+    }
 
     // No active clients is not the same as no clients.
     await expect(page.getByRole("heading", { name: "No active clients." })).toBeVisible();
-    await expect(page.getByText("1 archived client is hidden.")).toBeVisible();
+    await expect(page.getByText("2 archived clients are hidden.")).toBeVisible();
     await page.getByRole("button", { name: "Show archived" }).click();
-    const card = page.getByRole("link", { name: CLIENT_LINK });
+    const card = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("link", { name: CLIENT_LINK }) });
     await expect(card).toContainText("Archived");
-    await card.click();
+    await card.getByRole("link", { name: CLIENT_LINK }).click();
     await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();
     await expect(page.getByText("Archived", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Archive client" })).toHaveCount(0);
@@ -497,8 +586,8 @@ test("an archived client leaves the roster but stays readable; signing out ends 
       await expectReadOnly(await openClientTab(page, tab), "Archived · read-only");
     }
 
-    await primaryNav(page).getByRole("link", { name: "Command Center" }).click();
-    await expect(page.getByText("No active clients (1 archived).")).toBeVisible();
+    await page.goto("/command");
+    await expect(page.getByText("No active clients (2 archived).")).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Clients" }).getByRole("tab")).toHaveText([
       "All clients",
     ]);
@@ -507,8 +596,11 @@ test("an archived client leaves the roster but stays readable; signing out ends 
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/command");
+    await page.goto("/home");
     await expect(page).toHaveURL(/\/login$/);
+    // A deep link keeps its way back through the sign-in.
+    await page.goto("/brief");
+    await expect(page).toHaveURL(/\/login\?next=%2Fbrief$/);
   } finally {
     await context.close();
   }
@@ -521,6 +613,7 @@ test("a client is drafted from its discovery questionnaire, and keeps every answ
     "Category,Question / Information Required,Client Response / Notes",
     "Brand Overview,What is the official brand name and how should it be written across all communications?,Sahara Labs - مختبرات صحارى",
     ",What is Sahara Labs's main value proposition?,Lab-grade skincare for desert climates.",
+    'Brand Positioning,What are the 3–5 words that best describe the brand personality?,"Calm, exact, kind"',
     'Visual Identity,What fonts/typefaces should be used?,"Tajawal, Poppins"',
     'Creative Direction,"How would you describe the desired visual style? (e.g. modern, minimal)","Clean, clinical and warm."',
     ",Are there brands or visual styles that Sahara Labs wants to avoid?,Glossy beauty clichés",
@@ -539,34 +632,40 @@ test("a client is drafted from its discovery questionnaire, and keeps every answ
   });
   await expect(
     dialog.getByText(
-      "7 answers from Sahara Labs discovery.csv. Filled in: name, brand voice, visual style, fonts, platforms.",
+      "8 answers from Sahara Labs discovery.csv. Filled in: name, brand voice, visual style, fonts, platforms. Also asked for LinkedIn, which EnmoOS doesn't post to yet.",
       { exact: false },
     ),
   ).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveValue("Sahara Labs - مختبرات صحارى");
-  await expect(dialog.getByLabel("Brand voice")).toHaveValue(
-    "Value proposition: Lab-grade skincare for desert climates.",
-  );
+  // The voice comes from how the brand speaks, not from what it sells.
+  await expect(dialog.getByLabel("Brand voice")).toHaveValue("Personality: Calm, exact, kind");
   // LinkedIn isn't a platform ENMO OS posts to: only Instagram is ticked.
   await expect(dialog.getByRole("checkbox", { name: "Instagram" })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "TikTok" })).not.toBeChecked();
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(dialog).toBeHidden();
 
+  // The new client's page opens on the project overview; the questionnaire is one tab over.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Sahara Labs" })).toBeVisible();
   await page
-    .getByRole("main")
-    .getByRole("link", { name: /Sahara Labs/ })
+    .getByRole("tablist", { name: "Client settings" })
+    .getByRole("tab", { name: /Discovery/ })
     .click();
-  // A client with a questionnaire opens on it.
   const discovery = page.getByRole("tabpanel", { name: /Discovery/ });
-  await expect(discovery).toContainText("7 answers from Sahara Labs discovery.csv");
+  await expect(discovery).toContainText("8 answers from Sahara Labs discovery.csv");
+  await expect(discovery.getByRole("region", { name: "Not in the profile yet" })).toContainText(
+    "Also asked for LinkedIn.",
+  );
   await expect(discovery.getByRole("heading", { name: "Creative Direction" })).toBeVisible();
   await expect(discovery).toContainText("Glossy beauty clichés");
   await expect(discovery.getByText("No answer")).toBeVisible();
 
   const style = await openClientTab(page, "Visual style");
   await expect(style.getByRole("button", { name: "Remove Glossy beauty clichés" })).toBeVisible();
-  await expect(style.getByLabel("Display font")).toHaveValue("POPPINS");
+  // Both fonts, in the order the client named them.
+  await expect(style.getByLabel("Display font")).toHaveValue("TAJAWAL");
+  await expect(style.getByLabel("Body font")).toHaveValue("POPPINS");
 
   // Leave the roster as later specs expect it.
   await page.getByRole("button", { name: "Archive client" }).click();

@@ -31,6 +31,7 @@ export function Select<V extends string = string>({
   ...props
 }: SelectProps<V>) {
   const { controlId, describedBy, invalid } = useFieldIds(id, { hint, error });
+  const chosen = options.find((option) => option.value === props.value)?.label;
   return (
     <FieldShell
       controlId={controlId}
@@ -46,7 +47,8 @@ export function Select<V extends string = string>({
           id={controlId}
           aria-invalid={invalid}
           aria-describedby={describedBy}
-          className={cx(CONTROL_CLASS, "h-10 appearance-none pr-9 pl-3", selectClassName)}
+          className={cx(CONTROL_CLASS, "h-10 appearance-none truncate pr-9 pl-3", selectClassName)}
+          title={chosen}
           {...props}
         >
           {options.map((option) => (

@@ -113,6 +113,8 @@ enum AssetRole {
   SHOT
   MASTER
   VARIANT_FRAME
+  /// A picture made in a conversation, belonging to no post.
+  STANDALONE
 }
 
 enum AssetStatus {
@@ -164,6 +166,16 @@ enum MessageKind {
   PROGRESS
   POST_CARD
   ESCALATION
+  IMAGE
+  INTENT
+  MOVED
+  ANSWER
+}
+
+/// CAMPAIGN: a campaign's chat. QUICK: one picture or a question, with no campaign.
+enum ThreadKind {
+  CAMPAIGN
+  QUICK
 }
 
 enum AccountStatus {
@@ -191,10 +203,13 @@ model User {
   role         Role
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
+  /// Milestone 2: when the person went through the first sign-in prompt; null until then.
+  welcomedAt   DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   sessions          Session[]
+  clientsCreated    Client[]           @relation("ClientCreator")
   invitesSent       Invite[]           @relation("InviteSender")
   decisions         ApprovalDecision[]
   messages          ChatMessage[]
@@ -203,23 +218,41 @@ model User {
   graphsApproved    TaskGraph[]        @relation("GraphApprover")
   accountsConnected SocialAccount[]    @relation("AccountConnector")
   assetsCreated     Asset[]            @relation("AssetCreator")
+  threadsCreated    ChatThread[]       @relation("ThreadCreator")
+  designWorkspaces  DesignWorkspace[]  @relation("DesignWorkspaceCreator")
+  designSessions    DesignSession[]
+  designBroughtIn   DesignArtifact[]   @relation("DesignArtifactCreator")
+  designApplied     DesignArtifact[]   @relation("DesignArtifactApplier")
+  imageRequests     ImageRequest[]
 
   // Phase 2
-  uploads            Upload[]            @relation("UploadCreator")
-  brainstormItems    BrainstormItem[]    @relation("BrainstormCreator")
-  brainstormComments BrainstormComment[] @relation("BrainstormCommenter")
-  skillVersions      ClientSkill[]       @relation("SkillAuthor")
-  brandKits          BrandKitProposal[]  @relation("BrandKitRequester")
-  shareLinks         ShareLink[]         @relation("ShareLinkCreator")
-  reviewsHandled     ClientReview[]      @relation("ClientReviewHandler")
-  reports            ClientReport[]      @relation("ReportCreator")
-  contracts          Contract[]          @relation("ContractCreator")
-  mediaPlansAsked    MediaPlan[]         @relation("MediaPlanRequester")
-  mediaPlansApproved MediaPlan[]         @relation("MediaPlanApprover")
+  uploads             Upload[]             @relation("UploadCreator")
+  brainstormItems     BrainstormItem[]     @relation("BrainstormCreator")
+  brainstormComments  BrainstormComment[]  @relation("BrainstormCommenter")
+  skillVersions       ClientSkill[]        @relation("SkillAuthor")
+  brandKits           BrandKitProposal[]   @relation("BrandKitRequester")
+  onboardingsAsked    OnboardingProposal[] @relation("OnboardingRequester")
+  onboardingsAccepted OnboardingProposal[] @relation("OnboardingAcceptor")
+  shareLinks          ShareLink[]          @relation("ShareLinkCreator")
+  reviewsHandled      ClientReview[]       @relation("ClientReviewHandler")
+  reports             ClientReport[]       @relation("ReportCreator")
+  contracts           Contract[]           @relation("ContractCreator")
+  mediaPlansAsked     MediaPlan[]          @relation("MediaPlanRequester")
+  mediaPlansApproved  MediaPlan[]          @relation("MediaPlanApprover")
 
   // Roadmap item 6
   teamUploads TeamUpload[] @relation("TeamUploadCreator")
+  logoSets    LogoSet[]
   teamSkills  TeamSkill[]  @relation("TeamSkillAuthor")
+
+  // Team tasks
+  teamTasksAssigned TeamTask[]         @relation("TeamTaskAssignee")
+  teamTasksCreated  TeamTask[]         @relation("TeamTaskCreator")
+  teamTaskEvents    TeamTaskActivity[] @relation("TeamTaskActor")
+
+  // Milestone 7: publishing times a person changed or approved.
+  scheduleProposalsMade    ScheduleProposal[] @relation("ScheduleProposalCreator")
+  scheduleProposalsDecided ScheduleProposal[] @relation("ScheduleProposalDecider")
 }
 
 model Session {
@@ -233,6 +266,8 @@ model Session {
   ip         String?
   userAgent  String?
   createdAt  DateTime @default(now())
+
+  designSessions DesignSession[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -278,8 +313,16 @@ model Client {
   logoUrl               String?
   /// Phase 2: when true, an approved post is scheduled only once the client approved it by link.
   requireClientApproval Boolean    @default(false)
+  /// Milestone 7: a person approves the Publisher's time for each post before it is scheduled;
+  /// off, the Publisher's time is scheduled at once. On for every client by default.
+  scheduleApproval      Boolean    @default(true)
   /// Phase 2, unit J: ClientConnections (@enmo/shared), the client's ids at services not wired yet.
   connections           Json       @default("{}")
+  /// Milestone 2: who created the client; null for clients made before this was recorded.
+  createdById           String?
+  createdBy             User?      @relation("ClientCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Milestone 2: true while its creator is still adding material and reviewing the profile.
+  inSetup               Boolean    @default(false)
   archivedAt            DateTime?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
@@ -288,6 +331,10 @@ model Client {
   campaigns       Campaign[]
   posts           Post[]
   assets          Asset[]
+  threads         ChatThread[]
+  imageRequests   ImageRequest[]
+  designWorkspace DesignWorkspace?
+  designArtifacts DesignArtifact[]
   agentRuns       AgentRun[]
   slotScores      SlotScore[]
   baselines       AccountBaseline[]
@@ -301,6 +348,7 @@ model Client {
   brainstormItems BrainstormItem[]
   skillVersions   ClientSkill[]
   brandKits       BrandKitProposal[]
+  onboardings     OnboardingProposal[]
   shareLinks      ShareLink[]
   reports         ClientReport[]
   contracts       Contract[]
@@ -308,6 +356,12 @@ model Client {
 
   // Roadmap item 6: uploads in the Team tab that were about this client.
   teamUploads TeamUpload[] @relation("TeamUploadClient")
+
+  // Team tasks that are about this client.
+  teamTasks TeamTask[]
+
+  // Milestone 7: suggested publishing times.
+  scheduleProposals ScheduleProposal[]
 
   @@index([archivedAt])
 }
@@ -385,14 +439,29 @@ model Campaign {
   @@index([status, createdAt])
 }
 
+/// A conversation. A campaign's chat (kind CAMPAIGN) is created with its campaign and reads its
+/// client from it. A quick conversation (kind QUICK) has no campaign and names its client itself.
+/// The database holds the rule: CAMPAIGN needs campaignId, QUICK needs clientId.
 model ChatThread {
-  id         String   @id @default(cuid())
-  campaignId String   @unique
-  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          String     @id @default(cuid())
+  campaignId  String?    @unique
+  campaign    Campaign?  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  kind        ThreadKind @default(CAMPAIGN)
+  /// The client of a quick conversation; null on a campaign's chat.
+  clientId    String?
+  client      Client?    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// A quick conversation's name: the first line of its first message.
+  title       String?
+  createdById String?
+  createdBy   User?      @relation("ThreadCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
-  messages ChatMessage[]
+  messages      ChatMessage[]
+  imageRequests ImageRequest[]
+  assets        Asset[]
+
+  @@index([clientId, createdAt])
 }
 
 model ChatMessage {
@@ -512,6 +581,7 @@ model AgentRun {
   // Phase 2
   clipCandidates ClipCandidate[]
   brandKits      BrandKitProposal[]
+  onboardings    OnboardingProposal[]
   reports        ClientReport[]
   mediaPlans     MediaPlan[]
 
@@ -569,12 +639,14 @@ model Post {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  variants         PostVariant[]
-  assets           Asset[]
-  tasks            AgentTask[]
-  approvalRequests ApprovalRequest[]
+  variants          PostVariant[]
+  assets            Asset[]
+  tasks             AgentTask[]
+  approvalRequests  ApprovalRequest[]
   /// Phase 2: what the client said about this post through a review link.
-  clientReviews    ClientReview[]
+  clientReviews     ClientReview[]
+  /// Milestone 7: the times suggested for it, per platform and version.
+  scheduleProposals ScheduleProposal[]
 
   @@unique([campaignId, ref])
   @@index([clientId, status])
@@ -605,9 +677,11 @@ model PostVariant {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  frames     Asset[]             @relation("VariantFrames")
-  publishJob PublishJob?
-  metrics    PerformanceMetric[]
+  frames            Asset[]             @relation("VariantFrames")
+  publishJob        PublishJob?
+  metrics           PerformanceMetric[]
+  /// Milestone 7: the times suggested for this platform, version by version.
+  scheduleProposals ScheduleProposal[]
 
   @@unique([postId, platform])
 }
@@ -620,6 +694,9 @@ model Asset {
   campaign       Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   postId         String?
   post           Post?        @relation(fields: [postId], references: [id], onDelete: SetNull)
+  /// The conversation a STANDALONE picture was made in.
+  threadId       String?
+  thread         ChatThread?  @relation(fields: [threadId], references: [id], onDelete: SetNull)
   variantId      String?
   variant        PostVariant? @relation("VariantFrames", fields: [variantId], references: [id], onDelete: SetNull)
   /// Frame order within a variant (carousel slides).
@@ -660,6 +737,12 @@ model Asset {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  imageRequestsFrom ImageRequest[]  @relation("ImageRequestParent")
+  imageRequest      ImageRequest?   @relation("ImageRequestResult")
+  /// The OpenDesign file this version was made from, when it was brought in from Design.
+  designArtifact    DesignArtifact?
+
+  @@index([threadId, createdAt])
   @@index([clientId, createdAt])
   /// The Vault's campaign filter.
   @@index([campaignId, createdAt])
@@ -737,10 +820,72 @@ model PublishJob {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
+  /// Milestone 7: the suggested time this job was made from, when it was approved in the plan.
+  scheduleProposal ScheduleProposal?
+
   /// tick.publish: due SCHEDULED jobs.
   @@index([status, scheduledFor])
   /// The calendar: every job on a range of days, whatever its status.
   @@index([scheduledFor])
+}
+
+/// A suggested publishing time: waiting for a person, approved, or set aside for a newer one.
+enum ScheduleProposalStatus {
+  PROPOSED
+  APPROVED
+  SUPERSEDED
+}
+
+/// Milestone 7: a time for one platform of an approved post, suggested by the Publisher (or the
+/// optimizer when the Publisher failed), or changed to by a person: a new version each time.
+/// Approving it makes the variant's PublishJob. It belongs to the approval round and content it
+/// was made for: a post that changed sets its open ones aside.
+model ScheduleProposal {
+  id               String                 @id @default(cuid())
+  postId           String
+  post             Post                   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  variantId        String
+  variant          PostVariant            @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  clientId         String
+  client           Client                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  platform         Platform
+  /// 1, then one more for each change, per variant.
+  version          Int
+  status           ScheduleProposalStatus @default(PROPOSED)
+  slotStart        DateTime
+  /// The client's IANA time zone when it was suggested.
+  timezone         String
+  /// publisher | optimizer | manual
+  source           String
+  reason           String
+  /// How much measured history backs the time; null for a time a person chose.
+  confidence       Confidence?
+  confidenceNote   String?
+  /// The approval round, and its content hash, it was suggested for.
+  round            Int
+  contentHash      String?
+  /// The person who changed it to this time; null for the Publisher's own.
+  createdById      String?
+  createdBy        User?                  @relation("ScheduleProposalCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Who approved it; null when the client's setting did (decidedBySetting), or they left.
+  decidedById      String?
+  decidedBy        User?                  @relation("ScheduleProposalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt        DateTime?
+  /// Scheduled at once because the client's setting didn't ask a person to approve it.
+  decidedBySetting Boolean                @default(false)
+  publishJobId     String?                @unique
+  publishJob       PublishJob?            @relation(fields: [publishJobId], references: [id], onDelete: SetNull)
+  /// Why it was set aside, in plain words.
+  supersededReason String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@unique([variantId, version])
+  /// The plan and the slot board: a client's open suggestions by time.
+  @@index([clientId, status, slotStart])
+  @@index([postId, status])
+  /// The calendar across every client: open suggestions by time.
+  @@index([status, slotStart])
 }
 
 /// Learned slot quality per client-local day of week (0–6) and 3-hour bucket (0–7).
@@ -958,6 +1103,15 @@ enum BrandKitStatus {
   DISMISSED
 }
 
+enum OnboardingStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  ACCEPTED
+  DISMISSED
+}
+
 enum ShareKind {
   APPROVAL
   REPORT
@@ -1048,33 +1202,36 @@ model Transcript {
 
 /// One stretch of an upload proposed as a short: ranked, with the reason, rendered once chosen.
 model ClipCandidate {
-  id          String     @id @default(cuid())
-  uploadId    String
-  upload      Upload     @relation(fields: [uploadId], references: [id], onDelete: Cascade)
-  clientId    String
-  client      Client     @relation(fields: [clientId], references: [id])
+  id                 String     @id @default(cuid())
+  uploadId           String
+  upload             Upload     @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  clientId           String
+  client             Client     @relation(fields: [clientId], references: [id])
   /// 1 is the strongest candidate.
-  rank        Int
-  startMs     Int
-  endMs       Int
-  title       String
-  hook        String
+  rank               Int
+  startMs            Int
+  endMs              Int
+  title              String
+  hook               String
   /// Why this stretch works as a short, in a sentence or two.
-  reason      String
+  reason             String
   /// 0 to 10, the picker's own estimate.
-  score       Float
-  status      ClipStatus @default(PROPOSED)
+  score              Float
+  status             ClipStatus @default(PROPOSED)
+  /// Who wrote the transcript it was found in (Transcript.provider), kept when the recording is
+  /// transcribed again: "mock" means its words and times were invented. Null when not known.
+  transcriptProvider String?
   /// The rendered 9:16 clip, once made.
-  storageKey  String?
-  url         String?
-  posterUrl   String?
-  durationSec Float?
-  bytes       Int?
-  error       String?
-  agentRunId  String?
-  agentRun    AgentRun?  @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  storageKey         String?
+  url                String?
+  posterUrl          String?
+  durationSec        Float?
+  bytes              Int?
+  error              String?
+  agentRunId         String?
+  agentRun           AgentRun?  @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   @@index([uploadId, rank])
   @@index([clientId, status])
@@ -1159,6 +1316,42 @@ model BrandKitProposal {
   appliedAt    DateTime?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+
+  @@index([clientId, createdAt])
+}
+
+/// What the Manager proposed for a client's profile from its website and shelf files (roadmap
+/// item 2): one entry per field with its source, the questions left, and what a person accepted.
+/// A proposal changes nothing until it is accepted; a field a person set by hand is never written over.
+model OnboardingProposal {
+  id           String           @id @default(cuid())
+  clientId     String
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  status       OnboardingStatus @default(QUEUED)
+  /// OnboardingTrigger (@enmo/shared): create | upload | transcript | manual | answers.
+  trigger      String
+  /// OnboardingSourceEntry[] (@enmo/shared): everything the run tried to read, and how it went.
+  sources      Json             @default("[]")
+  /// The website address and upload ids the run read, sorted and joined: a run over the same set is skipped.
+  sourceKey    String           @default("")
+  /// OnboardingFields (@enmo/shared): the proposal per field, with its source and state.
+  fields       Json?
+  /// The skill file draft (Markdown) composed from the knowledge fields.
+  skillFile    String?
+  /// OnboardingQuestionDto[] (@enmo/shared), with the answers once given.
+  questions    Json             @default("[]")
+  /// OnboardingApplied (@enmo/shared): per accepted field, the value written and whether the person edited it.
+  applied      Json?
+  error        String?
+  agentRunId   String?
+  agentRun     AgentRun?        @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdBy    User?            @relation("OnboardingRequester", fields: [createdById], references: [id], onDelete: SetNull)
+  acceptedById String?
+  acceptedBy   User?            @relation("OnboardingAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
+  acceptedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   @@index([clientId, createdAt])
 }
@@ -1382,4 +1575,275 @@ model TeamSkill {
 
   @@unique([key, version])
   @@index([status, key])
+}
+
+/// One press of "Make logo ideas". A concept goes nowhere (no approval, no publishing), and it is
+/// often for a business that isn't a client yet, so it has no client and isn't an Asset, whose
+/// clientId is required.
+model LogoSet {
+  id           String     @id @default(cuid())
+  businessName String
+  /// What the business does, in the person's words; "" when they didn't say.
+  about        String     @default("")
+  /// The look they asked for; "" when they didn't say.
+  style        String     @default("")
+  /// Why no ideas were written, in plain words.
+  error        String?
+  createdById  String?
+  createdBy    User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+  ideas        LogoIdea[]
+
+  @@index([createdAt])
+}
+
+/// One of a set's three concepts, rendered on its own so the three never wait on each other.
+model LogoIdea {
+  id            String   @id @default(cuid())
+  setId         String
+  set           LogoSet  @relation(fields: [setId], references: [id], onDelete: Cascade)
+  position      Int
+  concept       String
+  prompt        String
+  /// QUEUED | SUBMITTING | RENDERING | READY | FAILED
+  status        String   @default("QUEUED")
+  /// mock | higgsfield. A mock render is a stand-in, never a logo.
+  provider      String
+  providerModel String?
+  providerJobId String?
+  storageKey    String?
+  url           String?
+  mimeType      String?
+  /// Why it failed, in plain words.
+  error         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([setId, position])
+  @@index([status])
+}
+
+/// One picture asked for in a quick conversation: what was typed, what the image model was told,
+/// and how far it got. It becomes an Asset (role STANDALONE) only once the file is stored. Every
+/// time on these rows comes from the API's clock, which the stale check reads.
+model ImageRequest {
+  id             String     @id @default(cuid())
+  threadId       String
+  thread         ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// What the person typed, word for word.
+  request        String
+  /// What the picture is: the first request, then each change in order.
+  subject        String
+  /// What the image model is told.
+  prompt         String
+  negativePrompt String
+  /// 9:16 | 4:5 | 1:1
+  aspectRatio    String
+  /// QUEUED | SUBMITTING | RENDERING | READY | FAILED
+  status         String     @default("QUEUED")
+  /// mock | higgsfield. A mock render is a stand-in, never the picture.
+  provider       String
+  providerModel  String?
+  providerJobId  String?
+  /// Why it failed, in plain words.
+  error          String?
+  /// The picture this request changes; null for a new picture.
+  parentAssetId  String?
+  parentAsset    Asset?     @relation("ImageRequestParent", fields: [parentAssetId], references: [id], onDelete: SetNull)
+  /// The version this request makes: 1 for a new picture.
+  version        Int        @default(1)
+  /// The asset it became, once READY.
+  assetId        String?    @unique
+  asset          Asset?     @relation("ImageRequestResult", fields: [assetId], references: [id], onDelete: SetNull)
+  /// The chat message that shows it.
+  messageId      String?    @unique
+  createdById    String?
+  createdBy      User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([threadId, createdAt])
+  @@index([status, updatedAt])
+  @@index([createdById, createdAt])
+}
+
+/// A client's OpenDesign project: one per client, created by ENMO on the daemon the first time
+/// someone opens the Design workspace for the client. The client's brand is written into it as a
+/// file; brandHash says what was last written, so a changed profile is written again.
+model DesignWorkspace {
+  id            String   @id @default(cuid())
+  clientId      String   @unique
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// The project's id on the daemon ("enmo-<clientId>").
+  odProjectId   String   @unique
+  odProjectName String
+  brandHash     String
+  brandSyncedAt DateTime
+  createdById   String?
+  createdBy     User?    @relation("DesignWorkspaceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions  DesignSession[]
+  artifacts DesignArtifact[]
+}
+
+/// One person's open workspace: a one-time hand-over token (hashed) that the browser's frame
+/// exchanges at the gateway for a scope cookie (hashed too), good for this client's project only.
+/// It lives no longer than the ENMO sign-in it came from, and is checked against the person's
+/// current role and account on every lookup.
+model DesignSession {
+  id             String          @id @default(cuid())
+  workspaceId    String
+  workspace      DesignWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The ENMO sign-in it was opened from: signing out, or being signed out, ends it too.
+  sessionId      String
+  enmoSession    Session         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// sha256 of the hand-over token; null once it has been used.
+  enterTokenHash String?         @unique
+  enterExpiresAt DateTime
+  /// sha256 of the cookie's secret; set when the token is used.
+  cookieHash     String?         @unique
+  /// May change the daemon's shared settings (ENMO integrations.manage).
+  admin          Boolean         @default(false)
+  expiresAt      DateTime
+  enteredAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime        @default(now())
+
+  @@index([userId, createdAt])
+  @@index([sessionId])
+  @@index([expiresAt])
+}
+
+/// What ENMO can do with a file brought in from Design: use a picture or a video as an asset;
+/// anything else (pages, decks, documents, sketches) stays a Design file, for download only.
+enum DesignArtifactKind {
+  IMAGE
+  VIDEO
+  FILE
+}
+
+enum DesignArtifactStatus {
+  /// Being copied from the daemon. One left here by a stopped import is failed by the sweeper.
+  IMPORTING
+  /// A private draft: the bytes are held, nothing in ENMO uses them yet.
+  STAGED
+  /// Used: `assetId` is the version it became, which now holds the bytes.
+  APPLIED
+  DISCARDED
+  FAILED
+}
+
+/// A file someone brought from the client's OpenDesign project into ENMO: the exact bytes as they
+/// were at that moment, copied into private storage (storageKey) and fingerprinted (digest).
+/// OpenDesign's own history of the file is its business; ENMO's record of what was used, and of
+/// what an approval covered, is this copy and the asset version it became.
+model DesignArtifact {
+  id           String               @id @default(cuid())
+  workspaceId  String
+  workspace    DesignWorkspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientId     String
+  client       Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// The file's path in the OpenDesign project when it was brought in.
+  odPath       String
+  /// When OpenDesign last changed the file, as its file list said then.
+  odModifiedAt DateTime?
+  kind         DesignArtifactKind
+  status       DesignArtifactStatus @default(IMPORTING)
+  /// The type ENMO checked the bytes to be (application/octet-stream for a Design file).
+  mimeType     String?
+  bytes        Int?
+  /// sha256 of the bytes, hex; set once they are copied.
+  digest       String?
+  width        Int?
+  height       Int?
+  durationSec  Float?
+  /// The private copy; removed once used (the asset holds the bytes), discarded or failed.
+  storageKey   String?
+  /// Why it failed, in plain words.
+  error        String?
+  /// The asset version it became.
+  assetId      String?              @unique
+  asset        Asset?               @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdBy    User?                @relation("DesignArtifactCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  appliedById  String?
+  appliedBy    User?                @relation("DesignArtifactApplier", fields: [appliedById], references: [id], onDelete: SetNull)
+  appliedAt    DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([clientId, createdAt])
+  @@index([workspaceId, odPath])
+  @@index([status, updatedAt])
+}
+
+// ── Team tasks: the team's own to-do board (who does what, by when) ──
+
+enum TeamTaskStatus {
+  TODO
+  IN_PROGRESS
+  WAITING
+  DONE
+}
+
+enum TeamTaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model TeamTask {
+  id          String            @id @default(cuid())
+  /// The short number the team says out loud ("#12"); never reused.
+  number      Int               @unique @default(autoincrement())
+  title       String
+  description String            @default("")
+  status      TeamTaskStatus    @default(TODO)
+  /// Where the card sits in its column, smallest first. A move takes a value between its new
+  /// neighbours, so no other card is rewritten.
+  position    Float
+  priority    TeamTaskPriority?
+  /// A calendar day, with no time or zone: "due Thursday" means Thursday wherever the team is.
+  dueDate     DateTime?         @db.Date
+  assigneeId  String?
+  assignee    User?             @relation("TeamTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  clientId    String?
+  client      Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?             @relation("TeamTaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  completedAt DateTime?
+  /// Deleted from the board; kept so a deletion can be undone.
+  archivedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  activity TeamTaskActivity[]
+
+  @@index([archivedAt, status, position])
+  @@index([assigneeId, status])
+}
+
+/// A task's history: comments, and what changed (created, moved, assigned, due date, priority).
+model TeamTaskActivity {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      TeamTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation("TeamTaskActor", fields: [actorId], references: [id], onDelete: SetNull)
+  /// comment | created | status | assignee | due | priority | title (TeamTaskActivityKind)
+  kind      String
+  /// A comment's words; "" for a change.
+  text      String   @default("")
+  /// A change's before and after (TeamTaskChange in @enmo/shared).
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
 }

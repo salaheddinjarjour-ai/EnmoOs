@@ -7,7 +7,7 @@ import type {
   PostListResponse,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { signIn, toast } from "./helpers";
+import { BRIEF_COMPOSER, scheduleAtOnce, signIn, toast } from "./helpers";
 
 /*
  * Phase 6 exit, in the browser (DESIGN "Phase 6 — The loop", exit check (f)): content visibly
@@ -138,7 +138,7 @@ function briefFor(week: Week, index: number): string {
 /** The brief, in the chat, and the thread it opens (the caller watches the Manager answer). */
 async function sendBrief(page: Page, text: string): Promise<string> {
   await page.goto(`/brief?clientId=${encodeURIComponent(shared.client!.id)}`);
-  const composer = page.getByLabel("Brief the Manager");
+  const composer = page.getByLabel(BRIEF_COMPOSER);
   await composer.fill(text);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -152,7 +152,7 @@ async function sendBrief(page: Page, text: string): Promise<string> {
 async function produceAndPublish(page: Page, campaignId: string): Promise<void> {
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
 
   await waitForPosts(page, campaignId, (post) => post.status === "PENDING_APPROVAL");
@@ -239,6 +239,8 @@ test("week 1: a new brief's thread keeps up with the Manager when its first read
     brandVoice: "Warm and precise. Sweet things, made slowly.",
     enabledPlatforms: ["INSTAGRAM"],
   });
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, shared.client.id);
   const first = nextMonday(await clockNow(page));
   shared.weeks = [0, 1, 2].map((offset) => ({ monday: addDays(first, offset * 7) }));
   const week = shared.weeks[0]!;
@@ -458,6 +460,12 @@ test("the alerts panel points at the fix, and only MANAGER+ may run the Analyst"
           headers: { origin: WEB_URL },
         });
         expect(accepted.ok(), await accepted.text()).toBe(true);
+        // A new account is met by the first sign-in prompt (first-time.spec.ts); this test is
+        // about the Overview, so the prompt is answered the way "not now" answers it.
+        const welcomed = await invited.request.post(`${API_URL}/v1/auth/welcomed`, {
+          headers: { origin: WEB_URL },
+        });
+        expect(welcomed.ok(), await welcomed.text()).toBe(true);
         const other = await invited.newPage();
         const theirPanel = await openClientTab(other);
         await expect(hookLearning(theirPanel)).toBeVisible();

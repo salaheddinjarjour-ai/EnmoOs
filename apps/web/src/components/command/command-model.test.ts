@@ -1,6 +1,21 @@
-import type { CalendarGhostItem, CalendarJobItem, PublishStatus } from "@enmo/shared";
+import type {
+  AlertKind,
+  CalendarGhostItem,
+  CalendarJobItem,
+  CampaignDto,
+  PublishStatus,
+} from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { clientStatusRows, resetLabel, upcomingCounts } from "./command-model";
+import {
+  campaignsBeforeBoard,
+  campaignsInFlight,
+  clientStatusRows,
+  readFailed,
+  resetLabel,
+  settledRead,
+  settledStatusRows,
+  upcomingCounts,
+} from "./command-model";
 
 const base = {
   postId: "p1",
@@ -45,13 +60,47 @@ function ghost(clientId: string): CalendarGhostItem {
   };
 }
 
+/** What the Lab counts doesn't reach the Command Center's rows. */
+const LAB = { takes: 0, uploads: 0 };
+
 const clients = [
-  { id: "a", name: "Bayt Coffee", counts: { posts: 12, campaigns: 2, socialAccounts: 2 } },
-  { id: "b", name: "Atlas Gym", counts: { posts: 4, campaigns: 1, socialAccounts: 1 } },
-  { id: "c", name: "Cedar Clinic", counts: { posts: 0, campaigns: 0, socialAccounts: 0 } },
+  { id: "a", name: "Bayt Coffee", counts: { posts: 12, campaigns: 2, socialAccounts: 2, ...LAB } },
+  { id: "b", name: "Atlas Gym", counts: { posts: 4, campaigns: 1, socialAccounts: 1, ...LAB } },
+  { id: "c", name: "Cedar Clinic", counts: { posts: 0, campaigns: 0, socialAccounts: 0, ...LAB } },
 ];
 
 const nothingElse = { held: 0, unscheduled: 0 };
+
+const BAYT = { id: "a", name: "Bayt Coffee" };
+
+/** An alert about a post (with `postId`) or a task, as the status rows read it. */
+function alert(kind: AlertKind, clientId: string | null, postId: string | null) {
+  return {
+    kind,
+    entityType: postId ? "Post" : "AgentTask",
+    clientId,
+    campaignId: clientId ? `campaign-of-${clientId}` : null,
+    postId,
+  };
+}
+
+type CampaignRow = Pick<
+  CampaignDto,
+  "id" | "name" | "client" | "status" | "clarifyCount" | "latestGraph" | "updatedAt"
+>;
+
+function campaign(id: string, overrides: Partial<CampaignRow> = {}): CampaignRow {
+  return {
+    id,
+    name: `Campaign ${id}`,
+    client: BAYT,
+    status: "BRIEFING",
+    clarifyCount: 0,
+    latestGraph: null,
+    updatedAt: "2027-02-01T09:00:00.000Z",
+    ...overrides,
+  };
+}
 
 describe("upcomingCounts", () => {
   it("counts jobs still ahead of their slot, and planned posts apart", () => {
@@ -82,10 +131,10 @@ describe("clientStatusRows", () => {
         { client: { id: "b", name: "Atlas Gym" } },
       ],
       alerts: [
-        { kind: "escalated", clientId: "b", postId: "p9" },
-        { kind: "failed", clientId: "a", postId: null },
-        { kind: "stuck", clientId: "a", postId: null },
-        { kind: "budget", clientId: null, postId: null },
+        alert("escalated", "b", "p9"),
+        alert("failed", "a", null),
+        alert("stuck", "a", null),
+        alert("budget", null, null),
       ],
     });
     expect(rows).toEqual([
@@ -135,12 +184,31 @@ describe("clientStatusRows", () => {
       rendering: [],
       alerts: [],
       campaigns: [
-        { client: { id: "a", name: "Bayt Coffee" }, status: "BRIEFING", clarifyCount: 1 },
-        { client: { id: "a", name: "Bayt Coffee" }, status: "BRIEFING", clarifyCount: 0 },
-        { client: { id: "a", name: "Bayt Coffee" }, status: "PLANNING", clarifyCount: 1 },
+        { id: "c1", client: BAYT, status: "BRIEFING", clarifyCount: 1 },
+        { id: "c2", client: BAYT, status: "BRIEFING", clarifyCount: 0 },
+        { id: "c3", client: BAYT, status: "PLANNING", clarifyCount: 1 },
       ],
     });
     expect(row).toMatchObject({ needsInput: 1, quiet: false });
+  });
+
+  it("counts a brief or plan the Manager failed on as failed, once, whatever the alert's kind", () => {
+    const [row] = clientStatusRows([clients[0]!], {
+      approvals: [],
+      calendar: [],
+      rendering: [],
+      alerts: [
+        // The provider refused the intake (escalated), and a plan job ran out of retries (failed).
+        { ...alert("escalated", "a", null), entityType: "Campaign", campaignId: "c1" },
+        { ...alert("failed", "a", null), entityType: "Campaign", campaignId: "c2" },
+      ],
+      campaigns: [
+        // c1 asked its question, then the next turn failed: it isn't waiting on an answer.
+        { id: "c1", client: BAYT, status: "BRIEFING", clarifyCount: 1 },
+        { id: "c2", client: BAYT, status: "PLANNING", clarifyCount: 1 },
+      ],
+    });
+    expect(row).toMatchObject({ needsInput: 0, failed: 2, quiet: false });
   });
 
   it("is not quiet about held posts or approved posts nobody has scheduled", () => {
@@ -149,10 +217,10 @@ describe("clientStatusRows", () => {
       calendar: [],
       rendering: [],
       alerts: [
-        { kind: "held", clientId: "a", postId: "p1" },
+        alert("held", "a", "p1"),
         // Good news and bad numbers are alerts too, but not this row's business.
-        { kind: "outperforming", clientId: "b", postId: "p2" },
-        { kind: "underperforming", clientId: "b", postId: "p3" },
+        alert("outperforming", "b", "p2"),
+        alert("underperforming", "b", "p3"),
       ],
       approvedPosts: [
         { id: "p2", clientId: "b", status: "APPROVED" },
@@ -174,7 +242,7 @@ describe("clientStatusRows", () => {
       calendar: [],
       rendering: [],
       // p1 stands approved but is held: its client hasn't approved this version.
-      alerts: [{ kind: "held", clientId: "a", postId: "p1" }],
+      alerts: [alert("held", "a", "p1")],
       approvedPosts: [
         { id: "p1", clientId: "a", status: "APPROVED" },
         { id: "p2", clientId: "a", status: "APPROVED" },
@@ -191,6 +259,108 @@ describe("clientStatusRows", () => {
       alerts: [],
     });
     expect(row).toMatchObject({ scheduled: 1, rendering: 1, quiet: true });
+  });
+});
+
+describe("campaignsInFlight and campaignsBeforeBoard", () => {
+  it("counts the campaigns the board and the list beside it show, and lists the ones before it", () => {
+    const campaigns = [
+      campaign("live", { status: "PRODUCING" }),
+      // Both briefs of the live review: stuck in Briefing, the first one's intake refused.
+      campaign("failed", { updatedAt: "2027-02-01T08:00:00.000Z" }),
+      campaign("asked", { clarifyCount: 1 }),
+      campaign("plan", {
+        status: "PLANNING",
+        latestGraph: { id: "g1", version: 1, status: "PROPOSED" },
+      }),
+      campaign("drafting", { status: "PLANNING", updatedAt: "2027-02-01T10:00:00.000Z" }),
+      // Its brief hasn't named a client yet.
+      campaign("unnamed", { client: null }),
+      campaign("shelved", { status: "ARCHIVED" }),
+      // Its client is archived: the board leaves it out, and so does the count.
+      campaign("gone", { client: { id: "z", name: "Old Client" } }),
+    ];
+    const inFlight = campaignsInFlight(campaigns, new Set(["a", "b"]));
+    expect(inFlight.map((row) => row.id)).toEqual([
+      "live",
+      "failed",
+      "asked",
+      "plan",
+      "drafting",
+      "unnamed",
+    ]);
+
+    const rows = campaignsBeforeBoard(inFlight, [
+      { ...alert("escalated", "a", null), entityType: "Campaign", campaignId: "failed" },
+      // A task's alert is about work on the board, not about a brief.
+      { ...alert("failed", "a", null), campaignId: "live" },
+    ]);
+    expect(rows.map((row) => [row.id, row.label, row.tone])).toEqual([
+      ["failed", "Brief failed", "red"],
+      ["plan", "Plan to approve", "green"],
+      ["asked", "Question for you", "amber"],
+      ["drafting", "Planning", null],
+      ["unnamed", "Briefing", null],
+    ]);
+    // Every campaign counted is on the board (it has posts) or in the list.
+    expect(rows.length + inFlight.filter((row) => row.status === "PRODUCING").length).toBe(
+      inFlight.length,
+    );
+    expect(campaignsBeforeBoard([campaign("x", { status: "PLANNING" })], [])).toEqual([
+      expect.objectContaining({ id: "x", name: "Campaign x", client: BAYT, label: "Planning" }),
+    ]);
+  });
+});
+
+describe("settledStatusRows", () => {
+  const read = {
+    approvals: [{ client: { id: "c", name: "Cedar Clinic" }, canDecide: true }],
+    calendar: [],
+    rendering: [],
+    alerts: [],
+    campaigns: [],
+    approvedPosts: [],
+  };
+
+  it("draws no rows until every read has landed, so rows never gain pills or move after", () => {
+    expect(settledStatusRows(undefined, read)).toBeNull();
+    for (const source of Object.keys(read)) {
+      expect(settledStatusRows(clients, { ...read, [source]: undefined })).toBeNull();
+    }
+  });
+
+  it("then draws them once, in their final order", () => {
+    expect(settledStatusRows(clients, read)?.map((row) => [row.id, row.waiting])).toEqual([
+      ["c", 1],
+      ["b", 0],
+      ["a", 0],
+    ]);
+  });
+});
+
+describe("settledRead and readFailed", () => {
+  const approval = { client: { id: "c", name: "Cedar Clinic" }, canDecide: true };
+
+  it("waits while a read loads, and counts a read that failed with nothing as empty", () => {
+    expect(settledRead({ data: undefined, isError: false })).toBeUndefined();
+    expect(settledRead({ data: undefined, isError: true })).toEqual([]);
+    expect(readFailed({ data: undefined, isError: true })).toBe(true);
+  });
+
+  // TanStack keeps the last data when a background refetch fails (an API restart, a 5xx).
+  it("keeps the last good data when a refetch fails, so a client's counts aren't wiped", () => {
+    expect(settledRead({ data: [approval], isError: true })).toEqual([approval]);
+    expect(readFailed({ data: { used: 1 }, isError: true })).toBe(false);
+    expect(
+      settledStatusRows(clients, {
+        approvals: settledRead({ data: [approval], isError: true }),
+        calendar: [],
+        rendering: [],
+        alerts: [],
+        campaigns: [],
+        approvedPosts: [],
+      })?.find((row) => row.id === "c"),
+    ).toMatchObject({ waiting: 1, quiet: false });
   });
 });
 

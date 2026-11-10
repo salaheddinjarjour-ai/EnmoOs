@@ -253,7 +253,9 @@ export function ContractEditor({
           <span className="text-xs text-steel">
             Declined{contract.declinedAt ? ` on ${formatDateTime(contract.declinedAt)}` : ""}
           </span>
-          <p className="whitespace-pre-line text-paper/90">{contract.declinedReason}</p>
+          <p dir="auto" className="whitespace-pre-line text-paper/90">
+            {contract.declinedReason}
+          </p>
         </div>
       ) : null}
       {contract.sentAt && contract.status !== "VOID" ? (

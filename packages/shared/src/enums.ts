@@ -85,7 +85,8 @@ export type RunOutcome = z.infer<typeof RunOutcome>;
 export const AssetKind = z.enum(["IMAGE", "VIDEO"]);
 export type AssetKind = z.infer<typeof AssetKind>;
 
-export const AssetRole = z.enum(["SHOT", "MASTER", "VARIANT_FRAME"]);
+/** STANDALONE: a picture made in a conversation, belonging to no post. */
+export const AssetRole = z.enum(["SHOT", "MASTER", "VARIANT_FRAME", "STANDALONE"]);
 export type AssetRole = z.infer<typeof AssetRole>;
 
 export const AssetStatus = z.enum(["QUEUED", "RENDERING", "READY", "FAILED", "REJECTED"]);
@@ -121,8 +122,37 @@ export const MessageKind = z.enum([
   "PROGRESS",
   "POST_CARD",
   "ESCALATION",
+  /** A picture made in a quick conversation. */
+  "IMAGE",
+  /** The Manager asking whether the person wants one image or a campaign. */
+  "INTENT",
+  /** A quick conversation handing over to the campaign conversation it started. */
+  "MOVED",
+  /** An answer about the client, with the parts of the profile it rests on. */
+  "ANSWER",
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
+
+/** CAMPAIGN: a campaign's chat. QUICK: one picture or a question, with no campaign. */
+export const ThreadKind = z.enum(["CAMPAIGN", "QUICK"]);
+export type ThreadKind = z.infer<typeof ThreadKind>;
+
+/** What ENMO can do with a file brought in from Design: use it as an asset, or keep it as a file. */
+export const DesignArtifactKind = z.enum(["IMAGE", "VIDEO", "FILE"]);
+export type DesignArtifactKind = z.infer<typeof DesignArtifactKind>;
+
+export const DesignArtifactStatus = z.enum([
+  "IMPORTING",
+  "STAGED",
+  "APPLIED",
+  "DISCARDED",
+  "FAILED",
+]);
+export type DesignArtifactStatus = z.infer<typeof DesignArtifactStatus>;
+
+/** A suggested publishing time: waiting for a person, approved, or set aside for a newer one. */
+export const ScheduleProposalStatus = z.enum(["PROPOSED", "APPROVED", "SUPERSEDED"]);
+export type ScheduleProposalStatus = z.infer<typeof ScheduleProposalStatus>;
 
 export const AccountStatus = z.enum(["ACTIVE", "EXPIRED", "REVOKED", "ERROR"]);
 export type AccountStatus = z.infer<typeof AccountStatus>;
@@ -154,6 +184,12 @@ export type ClipStatus = z.infer<typeof ClipStatus>;
 export const BrainstormKind = z.enum(["LINK", "NOTE", "IMAGE", "VOICE"]);
 export type BrainstormKind = z.infer<typeof BrainstormKind>;
 
+export const TeamTaskStatus = z.enum(["TODO", "IN_PROGRESS", "WAITING", "DONE"]);
+export type TeamTaskStatus = z.infer<typeof TeamTaskStatus>;
+
+export const TeamTaskPriority = z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]);
+export type TeamTaskPriority = z.infer<typeof TeamTaskPriority>;
+
 export const SkillSource = z.enum(["ONBOARDING", "MANUAL", "ANALYST", "BRAND_KIT"]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
@@ -166,6 +202,16 @@ export const BrandKitStatus = z.enum([
   "DISMISSED",
 ]);
 export type BrandKitStatus = z.infer<typeof BrandKitStatus>;
+
+export const OnboardingStatus = z.enum([
+  "QUEUED",
+  "RUNNING",
+  "READY",
+  "FAILED",
+  "ACCEPTED",
+  "DISMISSED",
+]);
+export type OnboardingStatus = z.infer<typeof OnboardingStatus>;
 
 export const ShareKind = z.enum(["APPROVAL", "REPORT", "CONTRACT"]);
 export type ShareKind = z.infer<typeof ShareKind>;
@@ -203,6 +249,10 @@ export const PRISMA_ENUMS = {
   PublishStatus,
   MessageRole,
   MessageKind,
+  ThreadKind,
+  DesignArtifactKind,
+  DesignArtifactStatus,
+  ScheduleProposalStatus,
   AccountStatus,
   Confidence,
   UploadKind,
@@ -217,6 +267,9 @@ export const PRISMA_ENUMS = {
   ReportStatus,
   ContractStatus,
   MediaPlanStatus,
+  OnboardingStatus,
+  TeamTaskStatus,
+  TeamTaskPriority,
 } as const;
 
 /* App-level enums with no Prisma counterpart (stored as plain strings or only used in config). */

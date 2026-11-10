@@ -7,7 +7,9 @@ import { fitStyle, isRendering, playableVideoUrl, stillUrlOf, type TakeMedia } f
  * One take, framed at its own aspect ratio inside whatever box the caller gives it (a 4:5 grid
  * cell, the drawer's stage, a 9:16 post preview): the box is a size container and the take is as
  * large as fits. While the take renders the frame shimmers in its final shape, so nothing jumps
- * when the file lands. `children` are overlays (badges) drawn over the box's corners.
+ * when the file lands. `children` are overlays (badges) drawn over the box's corners. A clip with
+ * no still (a video brought in from Design has no poster) shows its own first frame, muted and
+ * still, where it isn't played: never its file in a picture's place.
  */
 
 export interface TakeFrameProps {
@@ -101,7 +103,8 @@ function TakeContent({
     );
   }
   const still = stillUrlOf(take);
-  const clip = playable ? playableVideoUrl(take) : null;
+  const video = playableVideoUrl(take);
+  const clip = playable ? video : null;
   if (clip) {
     return (
       <video
@@ -116,6 +119,18 @@ function TakeContent({
     );
   }
   if (still) return <TakeImage src={still} alt={alt} eager={eager} />;
+  if (video) {
+    return (
+      <video
+        src={video}
+        muted
+        playsInline
+        preload="metadata"
+        aria-label={alt}
+        className="pointer-events-none absolute inset-0 size-full object-cover"
+      />
+    );
+  }
   return (
     <div
       role="img"

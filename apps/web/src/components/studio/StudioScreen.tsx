@@ -25,6 +25,7 @@ import { usePost, useRestoreCut, useSaveCut } from "@/hooks/usePosts";
 import { errorMessage, fieldErrors } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
+import { usePageClient } from "@/lib/current-client";
 import { useRealtimeThread } from "@/lib/realtime";
 import { ChangesPanel } from "./ChangesPanel";
 import {
@@ -88,7 +89,7 @@ export function StudioScreen({ postId }: { postId: string }) {
         description={errorMessage(post.error)}
         action={
           <ButtonLink href="/lab" variant="primary">
-            Back to ENMO Lab
+            Back to EnmoLab
           </ButtonLink>
         }
       />
@@ -128,6 +129,7 @@ function initialDraft(post: PostDto): CutDraft {
 
 function Studio({ post }: { post: PostDto }) {
   const client = useClient(post.clientId);
+  usePageClient(post.clientId);
   const campaign = useCampaign(post.campaignId);
   // Agent progress and the post's cards arrive on the campaign's thread channel.
   useRealtimeThread(campaign.data?.threadId);
@@ -308,7 +310,7 @@ function Studio({ post }: { post: PostDto }) {
             href={labHref}
             className="text-xs font-medium text-steel transition-colors duration-200 hover:text-paper"
           >
-            ← ENMO Lab
+            ← EnmoLab
           </Link>
           <h1 className="font-display text-2xl font-medium tracking-tight text-paper">
             <span className="tabular-nums text-steel">{post.ref}</span> · {kind}

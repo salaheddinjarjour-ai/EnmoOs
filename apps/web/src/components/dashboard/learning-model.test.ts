@@ -52,7 +52,12 @@ describe("learningStanding", () => {
 
 describe("lifts", () => {
   it("formats a lift and compares the claim with the measured lift", () => {
-    expect(formatLift(2.9437)).toBe("2.94×");
+    // As Results writes a ratio: one decimal.
+    expect(formatLift(2.9437)).toBe("2.9×");
+    expect(formatLift(1.16)).toBe("1.2×");
+    // Below 1×, two decimals, so a claim and a measure that differ never read the same.
+    expect(formatLift(0.54)).toBe("0.54×");
+    expect(formatLift(0.48)).toBe("0.48×");
     expect(liftCheck({ claimedLift: 3, computedLift: 2.95 })).toBe("matches");
     expect(liftCheck({ claimedLift: 3, computedLift: 2.2 })).toBe("overstated");
     expect(liftCheck({ claimedLift: 1.5, computedLift: 2 })).toBe("understated");

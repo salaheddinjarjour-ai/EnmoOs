@@ -2,10 +2,13 @@
 
 import {
   PLATFORM_LABEL,
+  SCHEDULE_APPROVE_CAPABILITY,
   type CalendarGhostItem,
   type CalendarItemDto,
   type CalendarJobItem,
+  type CalendarProposalItem,
 } from "@enmo/shared";
+import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { DryRunTag, PublishMark } from "@/components/post/PublishStatus";
@@ -15,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -22,6 +26,7 @@ import {
   useRetryPublishJob,
   useSchedulePublishJob,
 } from "@/hooks/usePublishJobs";
+import type { ChangeScheduleMutation } from "@/hooks/useSchedulePlan";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import {
@@ -38,27 +43,46 @@ import {
   SLOT_SOURCE_LABEL,
 } from "./calendar-model";
 import { EventThumb } from "./CalendarEvent";
+import { ChangeTimeForm } from "./ChangeTimeForm";
+import {
+  changeRefusedTitle,
+  CONFIDENCE_LABEL,
+  planHref,
+  proposalSource,
+  versionLabel,
+} from "./plan-model";
+import { formatTimeIn } from "./zoned-time";
 
 /*
  * One calendar item in full: when it goes out (client time, and the viewer's), who picked the slot
  * and why, the live link or the last error, and what can be done with it: Move to date (the
  * keyboard's drag), retry a failed publish, cancel one that hasn't started or that failed, or
  * open the post. A ghost explains why nothing is scheduled there (ghostNote); on an approved post
- * a manager can put that platform on a day ("Schedule on date").
+ * a manager can put that platform on a day ("Schedule on date"). A time the Publisher suggested
+ * (milestone 7) says when, from where and with how much history behind it; a manager may change it
+ * here (a new version), and approves it in the publishing plan, where the checks are. The change's
+ * save (`change`) belongs to the calendar, which stays: if the dialog closes while it saves (the
+ * time left the calendar, or the person closed it), the answer still arrives as a toast.
  */
 
 export function EventDialog({
   item,
   today,
   viewerZone,
+  change,
   onClose,
+  onCloseItem,
   onMove,
   onOpenPost,
 }: {
   item: CalendarItemDto | null;
   today: string;
   viewerZone: string;
+  /** useChangeSchedule(), held by the calendar so its answer outlives the dialog. */
+  change: ChangeScheduleMutation;
   onClose: () => void;
+  /** Closes the dialog if it still shows that item (not one opened since). */
+  onCloseItem: (itemId: string) => void;
   onMove: (item: CalendarJobItem, date: string) => void;
   onOpenPost: (postId: string) => void;
 }) {
@@ -66,7 +90,15 @@ export function EventDialog({
     <Dialog
       open={item !== null}
       onClose={onClose}
-      title={item ? `${item.clientName} · ${PLATFORM_LABEL[item.platform]}` : ""}
+      title={
+        item ? (
+          <>
+            <Name>{item.clientName}</Name> · {PLATFORM_LABEL[item.platform]}
+          </>
+        ) : (
+          ""
+        )
+      }
       description={item?.title}
     >
       {item ? (
@@ -81,6 +113,14 @@ export function EventDialog({
                 viewerZone={viewerZone}
                 onClose={onClose}
                 onMove={onMove}
+              />
+            ) : item.kind === "proposal" ? (
+              <ProposalDetails
+                key={`${item.id}:${item.version}`}
+                item={item}
+                viewerZone={viewerZone}
+                change={change}
+                onCloseItem={onCloseItem}
               />
             ) : (
               <GhostDetails key={item.id} item={item} today={today} onClose={onClose} />
@@ -112,6 +152,115 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-xs text-steel font-medium">{label}</dt>
       <dd className="min-w-0 text-sm text-paper/90">{children}</dd>
     </div>
+  );
+}
+
+function ProposalDetails({
+  item,
+  viewerZone,
+  change,
+  onCloseItem,
+}: {
+  item: CalendarProposalItem;
+  viewerZone: string;
+  change: ChangeScheduleMutation;
+  onCloseItem: (itemId: string) => void;
+}) {
+  const toast = useToast();
+  const canDecide = useCan(SCHEDULE_APPROVE_CAPABILITY);
+  const [changing, setChanging] = useState(false);
+  const time = eventTime(item.slotStart, item.timezone, viewerZone);
+  const platform = PLATFORM_LABEL[item.platform];
+
+  return (
+    <>
+      <dl className="flex flex-col gap-2.5">
+        <Fact label="Status">
+          <span className="flex flex-wrap items-center gap-2">
+            <PublishMark status={eventStatus(item)} />
+            <span className="text-xs text-steel">{versionLabel(item.version)}</span>
+          </span>
+        </Fact>
+        <Fact label="Suggested">
+          <span className="flex flex-col">
+            <span>
+              {formatDayTimeIn(item.slotStart, item.timezone)}{" "}
+              <span className="tabular-nums text-xs text-steel">{item.timezone}</span>
+            </span>
+            {time.viewer ? (
+              <span className="text-xs text-steel">
+                {time.viewer} your time ({viewerZone})
+              </span>
+            ) : null}
+          </span>
+        </Fact>
+        <Fact label="Why">
+          <span className="flex flex-col">
+            <span>{proposalSource({ source: item.slotSource, createdBy: item.createdBy })}</span>
+            {item.reason ? (
+              <span className="text-xs leading-relaxed text-steel">{item.reason}</span>
+            ) : null}
+          </span>
+        </Fact>
+        <Fact label="Backed by">
+          <span className="flex flex-col">
+            <span>{item.confidence ? CONFIDENCE_LABEL[item.confidence] : "A person chose it"}</span>
+            {item.confidenceNote ? (
+              <span className="text-xs leading-relaxed text-steel">{item.confidenceNote}</span>
+            ) : null}
+          </span>
+        </Fact>
+      </dl>
+      <p className="text-sm leading-relaxed text-steel">
+        Nothing is scheduled on {platform} until a manager approves this time in the publishing
+        plan, beside the checks that still stand before it.
+      </p>
+
+      {canDecide && changing ? (
+        <ChangeTimeForm
+          change={change}
+          proposalId={item.id}
+          date={item.date}
+          time={formatTimeIn(item.slotStart, item.timezone)}
+          timezone={item.timezone}
+          onCancel={() => setChanging(false)}
+          onSaved={(saved) => {
+            toast.success(
+              `${item.clientName} · ${platform}: version ${saved.version}`,
+              `${formatDayTimeIn(saved.slotStart, saved.timezone)} (${saved.timezone}), waiting for approval.`,
+            );
+            onCloseItem(item.id);
+          }}
+          onRefusedUnseen={(error) =>
+            toast.error(changeRefusedTitle(`${item.clientName} · ${platform}`), errorMessage(error))
+          }
+        />
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href={planHref(item.clientId, item.campaignId)}
+          onClick={() => onCloseItem(item.id)}
+          className={buttonClasses("primary", "sm")}
+        >
+          Open the publishing plan
+        </Link>
+        {canDecide && !changing ? (
+          <Button
+            size="sm"
+            onClick={() => {
+              change.reset();
+              setChanging(true);
+            }}
+          >
+            Change time
+          </Button>
+        ) : null}
+      </div>
+      {canDecide ? null : (
+        <p className="text-xs leading-relaxed text-steel">A manager approves publishing times.</p>
+      )}
+    </>
   );
 }
 
@@ -258,8 +407,8 @@ function JobDetails({
 
       {item.dryRun ? (
         <p className="text-xs leading-relaxed text-steel">
-          Dry run: the payload is validated exactly as for a real publish, and the live link is a
-          dryrun.enmo.marketing address. Nothing is posted to {platform}.
+          Test only: this is checked like a real post, and the link is a dryrun.enmo.marketing
+          address. Nothing is posted to {platform}.
         </p>
       ) : null}
       {item.status === "FAILED" && item.lastError ? <FormAlert>{item.lastError}</FormAlert> : null}
@@ -326,7 +475,12 @@ function JobDetails({
         open={confirmingCancel}
         onClose={() => setConfirmingCancel(false)}
         title={`Cancel publishing to ${platform}?`}
-        description={`${item.clientName}'s post won't go out on ${platform}. While none of the post is out, editing it and approving it again schedules it anew.`}
+        description={
+          <>
+            <Name>{item.clientName}</Name>&apos;s post won&apos;t go out on {platform}. While none
+            of the post is out, editing it and approving it again schedules it anew.
+          </>
+        }
         confirmLabel="Cancel publish"
         pending={cancel.isPending}
         error={cancel.isError ? errorMessage(cancel.error) : null}

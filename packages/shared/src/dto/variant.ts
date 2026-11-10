@@ -233,6 +233,11 @@ export const PostVariantDto = z.object({
   frames: z.array(VariantFrameDto),
   /** A video variant's assembled video; null for photo variants and until it is assembled. */
   video: VariantVideoDto.nullable(),
+  /**
+   * The video of its current frames could not be assembled and won't be tried again until the
+   * frames are cut again (PostVariantOverlay.videoFailure). The reason stays in the logs.
+   */
+  videoFailed: z.boolean(),
   /** A video variant's motion design (the Designer's spec); null for photo variants and before it. */
   design: VariantDesignDto.nullable(),
   /** The cut's recorded versions, newest first; [] before anyone saved one in the Studio. */

@@ -1,6 +1,11 @@
 import { videoAssemblerNameFor } from "@enmo/providers";
 import type { CapabilitiesResponse } from "@enmo/shared";
-import { configuredIntegrations, footageIsPrivate, type Config } from "../config";
+import {
+  configuredIntegrations,
+  designGatewayOrigin,
+  footageIsPrivate,
+  type Config,
+} from "../config";
 import { videoAssemblerConfigFrom } from "../deps";
 
 /*
@@ -20,7 +25,13 @@ export function describeCapabilities(config: Config): CapabilitiesResponse {
     videoAssembly: videoAssemblerNameFor(videoAssemblerConfigFrom(config)),
     publish: { mode: config.PUBLISH_MODE },
     tiktok: { configured: integrations.tiktok, audited: config.TIKTOK_APP_AUDITED },
+    design: {
+      available: config.OPEN_DESIGN_URL !== undefined,
+      origin: config.OPEN_DESIGN_URL === undefined ? null : designGatewayOrigin(config),
+    },
     storage: { driver: config.STORAGE_DRIVER, footagePrivate: footageIsPrivate(config) },
+    // The config refuses "openai" without its URL and key, so the name is the provider that runs.
+    transcription: { provider: config.TRANSCRIPTION_PROVIDER },
     pipelineActions: [...config.PIPELINE_ACTIONS],
     integrations,
     dailyTokenCap: config.DAILY_TOKEN_CAP,

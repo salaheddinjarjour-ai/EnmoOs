@@ -16,6 +16,7 @@ import {
   RESCORE_AGE_HOURS,
   SCORE_AGE_HOURS,
   StorageDriver,
+  TranscriptionProviderName,
   UPLOAD_DEFAULT_MAX_BYTES,
   VideoAssemblerName,
   VisualProviderName,
@@ -182,6 +183,19 @@ const EnvSchema = z.object({
   EDGE_PROXY_SECRET: z.string().trim().min(32).optional(),
   /** Exact web origins allowed by CORS and the CSRF origin check. The first is the web app URL. */
   APP_ORIGINS: commaList(Origin).default(["http://localhost:3000"]),
+  // ── Design workspace (OpenDesign through ENMO's gateway, apps/api/src/design) ──
+  /**
+   * The pinned OpenDesign daemon, on loopback: `http://127.0.0.1:7461`. Unset: the Design
+   * workspace is not available on this server.
+   */
+  OPEN_DESIGN_URL: HttpUrl.optional(),
+  /**
+   * The port the gateway listens on, beside the API. The OpenDesign UI must sit at the root of
+   * its own origin, so the gateway is its own listener, never a path of the API.
+   */
+  DESIGN_GATEWAY_PORT: int(1, 65_535).default(4100),
+  /** The origin the web app frames; defaults to http://localhost:DESIGN_GATEWAY_PORT. */
+  DESIGN_GATEWAY_ORIGIN: Origin.optional(),
   /** e.g. ".enmo.marketing"; unset → host-only cookie (local dev). */
   COOKIE_DOMAIN: z.string().trim().min(1).optional(),
   /** Defaults to true in production. */
@@ -387,7 +401,7 @@ const EnvSchema = z.object({
    */
   UPLOAD_STAGING_DIR: z.string().trim().min(1).optional(),
   /** Who turns speech into text: mock (a fixed script, no account) or openai (an OpenAI-compatible API). */
-  TRANSCRIPTION_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  TRANSCRIPTION_PROVIDER: TranscriptionProviderName.default("mock"),
   /**
    * The API base, e.g. https://api.openai.com/v1; ENMO appends /audio/transcriptions. The key and a
    * client's audio go there, so it must be https, except a server on this machine.
@@ -660,6 +674,7 @@ function resolveConfig(env: Env) {
       "TRUST_PROXY=true lets any client choose its IP; list the proxies instead (Render: loopback,uniquelocal,cloudflare)",
     );
   }
+  problems.push(...designProblems(env));
   problems.push(...publishingProblems(env));
   if (Boolean(env.SEED_ADMIN_EMAIL) !== Boolean(env.SEED_ADMIN_PASSWORD)) {
     problems.push("Set both SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD, or neither");
@@ -751,4 +766,52 @@ export function configuredIntegrations(config: Config) {
       config.R2_BUCKET,
     ),
   };
+}
+
+/**
+ * The Design workspace's settings. The daemon trusts every loopback peer and needs no token there,
+ * so it must listen on loopback and nowhere else. In production the browser is sent to the gateway
+ * with a one-time sign-in link, so its origin must be set, https, and a host of its own (cookies
+ * don't keep ports apart, and the gateway's must never reach the app or the API).
+ */
+function designProblems(env: {
+  NODE_ENV: string;
+  OPEN_DESIGN_URL?: string | undefined;
+  DESIGN_GATEWAY_ORIGIN?: string | undefined;
+  APP_ORIGINS: readonly string[];
+  API_PUBLIC_URL?: string | undefined;
+}): string[] {
+  if (!env.OPEN_DESIGN_URL) return [];
+  const problems: string[] = [];
+  if (!isLoopbackHost(new URL(env.OPEN_DESIGN_URL).hostname)) {
+    problems.push(
+      "OPEN_DESIGN_URL must be a loopback address (127.0.0.1): the OpenDesign daemon trusts every loopback peer and must not be reachable any other way",
+    );
+  }
+  if (env.NODE_ENV !== "production") return problems;
+  if (!env.DESIGN_GATEWAY_ORIGIN) {
+    problems.push(
+      "Set DESIGN_GATEWAY_ORIGIN when OPEN_DESIGN_URL is set: browsers are sent there to sign in",
+    );
+    return problems;
+  }
+  const gateway = new URL(env.DESIGN_GATEWAY_ORIGIN);
+  if (gateway.protocol !== "https:")
+    problems.push("DESIGN_GATEWAY_ORIGIN must be https in production");
+  const taken = [...env.APP_ORIGINS, ...(env.API_PUBLIC_URL ? [env.API_PUBLIC_URL] : [])].map(
+    (url) => new URL(url).hostname,
+  );
+  if (taken.includes(gateway.hostname)) {
+    problems.push(
+      "DESIGN_GATEWAY_ORIGIN needs a hostname of its own (for example design.enmo.marketing), not the app's or the API's",
+    );
+  }
+  return problems;
+}
+
+/** Where the web app frames the Design workspace. */
+export function designGatewayOrigin(
+  config: Pick<Config, "DESIGN_GATEWAY_ORIGIN" | "DESIGN_GATEWAY_PORT">,
+): string {
+  return config.DESIGN_GATEWAY_ORIGIN ?? `http://localhost:${config.DESIGN_GATEWAY_PORT}`;
 }

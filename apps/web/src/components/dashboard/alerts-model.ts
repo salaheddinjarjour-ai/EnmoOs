@@ -104,6 +104,6 @@ export function alertActionLabel(href: string): string {
   if (href.startsWith("/approvals")) return "Open approvals";
   if (href.startsWith("/clients")) return "Open client";
   if (href.startsWith("/results")) return "Open results";
-  if (href.startsWith("/lab") || href.startsWith("/vault")) return "Open ENMO Lab";
+  if (href.startsWith("/lab") || href.startsWith("/vault")) return "Open EnmoLab";
   return "Open";
 }

@@ -5,9 +5,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useTeamSkills } from "@/hooks/useTeamSkills";
 import { useCan } from "@/lib/auth";
+import { CURRENT_WORK_ID } from "./current-work-model";
+import { CurrentWork } from "./CurrentWork";
 import { AgentMap } from "./map/AgentMap";
 import { HOUSE_SKILLS, Roster } from "./Roster";
 import { TeachPanel } from "./teach/TeachPanel";
@@ -17,7 +20,9 @@ import { TeachPanel } from "./teach/TeachPanel";
  * are and the craft notes they carry, house and taught. Map is the live agent map: who hands work
  * to whom, who is working right now, a replay of the last brief. Teach is where the team uploads
  * notes or documents and the right agents learn from them. The address carries the tab (`?tab=`)
- * so a link opens the right one; a node clicked on the map opens its agent in the roster.
+ * so a link opens the right one; a node clicked on the map opens its agent in the roster. The
+ * roster also shows the current work (milestone 8): the campaigns in production, each leading to
+ * the agents at it.
  */
 
 export type TeamTab = "roster" | "map" | "teach";
@@ -64,7 +69,14 @@ export function TeamScreen() {
       {
         id: "roster",
         label: "Roster",
-        content: <Roster skills={catalogue} selected={selected} onSelect={setSelected} />,
+        content: (
+          <Roster
+            skills={catalogue}
+            selected={selected}
+            onSelect={setSelected}
+            between={<CurrentWork />}
+          />
+        ),
       },
       {
         id: "map",
@@ -87,16 +99,21 @@ export function TeamScreen() {
   return (
     <>
       <PageHeader
-        eyebrow="The Arsenal"
+        hidden
         title="The Team"
         description="The eight agents that run a brief, what each one knows, and how work moves between them."
         actions={
-          <Badge
-            tone="muted"
-            title="Every agent also reads the client's own profile and skill file"
-          >
-            {catalogue.length} skills{taught > 0 ? ` · ${taught} taught` : ""}
-          </Badge>
+          <>
+            <Badge
+              tone="muted"
+              title="Every agent also reads the client's own profile and skill file"
+            >
+              {catalogue.length} notes{taught > 0 ? ` · ${taught} taught` : ""}
+            </Badge>
+            <ButtonLink href={`/team#${CURRENT_WORK_ID}`} size="sm" variant="primary">
+              View current work
+            </ButtonLink>
+          </>
         }
       />
       <Tabs label="Team sections" items={items} value={tab} onValueChange={setTab} />

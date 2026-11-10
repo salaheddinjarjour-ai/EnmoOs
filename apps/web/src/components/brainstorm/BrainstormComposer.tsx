@@ -20,9 +20,10 @@ import { BrainstormVoice } from "./BrainstormVoice";
 import { KIND_LABEL, withScheme } from "./brainstorm-model";
 
 /*
- * The add box: a note, a link, an image by address, or a voice note, for the picked client. A
- * link's preview is asked of its provider while it saves, so a link takes a moment longer; a
- * provider that doesn't answer costs only the preview.
+ * "Capture an idea": a note, a link, an image by address, or a voice note, for the client in the
+ * client bar (the screen shows it only once one is chosen). A link's preview is asked of its
+ * provider while it saves, so a link takes a moment longer; a provider that doesn't answer costs
+ * only the preview.
  */
 
 const MODES: readonly BrainstormKind[] = ["NOTE", "LINK", "IMAGE", "VOICE"];
@@ -31,9 +32,9 @@ export function BrainstormComposer({
   clientId,
   clientName,
 }: {
-  /** The client to add to; null on the "All clients" board, where there is nowhere to add. */
-  clientId: string | null;
-  clientName: string | null;
+  /** The client the idea is for: the one in the client bar. */
+  clientId: string;
+  clientName: string;
 }) {
   const toast = useToast();
   const canUpload = useCan("uploads.write");
@@ -42,14 +43,6 @@ export function BrainstormComposer({
   const [address, setAddress] = useState("");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
-
-  if (clientId === null) {
-    return (
-      <p className="mb-6 rounded-xl border border-dashed border-line px-4 py-3 text-sm text-steel">
-        Pick a client on the left to add notes, links, images and voice notes to its notebook.
-      </p>
-    );
-  }
 
   const modes = MODES.filter((item) => item !== "VOICE" || canUpload);
   const needsAddress = mode === "LINK" || mode === "IMAGE";
@@ -60,12 +53,12 @@ export function BrainstormComposer({
     setTitle("");
     setText("");
     create.reset();
-    toast.success(`Saved to ${clientName ?? "the"} notebook`);
+    toast.success(`Idea saved for ${clientName}`);
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!ready || clientId === null) return;
+    if (!ready) return;
     const body: CreateBrainstormItemInput =
       mode === "NOTE"
         ? { clientId, kind: "NOTE", title, text }
@@ -76,14 +69,11 @@ export function BrainstormComposer({
   }
 
   return (
-    <section
-      aria-label="Add to the notebook"
-      className="mb-6 rounded-xl border border-line bg-panel p-4"
-    >
+    <div>
       <div
         role="tablist"
         aria-label="What to add"
-        className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line p-1"
+        className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-[1.25rem] border border-line p-1"
       >
         {modes.map((item) => (
           <button
@@ -114,6 +104,7 @@ export function BrainstormComposer({
           {needsAddress ? (
             <Input
               label={mode === "LINK" ? "Link" : "Image address"}
+              dir="ltr"
               inputMode="url"
               autoComplete="off"
               placeholder={
@@ -128,6 +119,7 @@ export function BrainstormComposer({
           {mode === "NOTE" ? (
             <Input
               label="Title (optional)"
+              dir="auto"
               value={title}
               maxLength={BRAINSTORM_TITLE_MAX_LENGTH}
               onChange={(event) => setTitle(event.target.value)}
@@ -135,6 +127,7 @@ export function BrainstormComposer({
           ) : null}
           <Textarea
             label={mode === "NOTE" ? "Note" : "Why it matters (optional)"}
+            dir="auto"
             rows={mode === "NOTE" ? 4 : 2}
             maxLength={BRAINSTORM_TEXT_MAX_LENGTH}
             value={text}
@@ -153,6 +146,6 @@ export function BrainstormComposer({
           </div>
         </form>
       )}
-    </section>
+    </div>
   );
 }

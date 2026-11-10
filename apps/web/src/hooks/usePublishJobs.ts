@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { withJob, type PendingMove } from "@/components/calendar/calendar-model";
 import { api, apiPath } from "@/lib/api";
-import { queryKeys } from "./query-keys";
+import { PHASE2_ROOT, queryKeys } from "./query-keys";
 
 /*
  * The publish-job controls behind the calendar (DESIGN §E "calendar"): schedule (a platform the
@@ -52,6 +52,8 @@ function storeJob(queryClient: QueryClient, job: PublishJobDto): void {
 function refresh(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.all });
   void queryClient.invalidateQueries({ queryKey: queryKeys.posts.all });
+  // A job moved, scheduled or cancelled here moves (or sets aside) its time in the publishing plan.
+  void queryClient.invalidateQueries({ queryKey: PHASE2_ROOT.scheduleProposal });
 }
 
 /**

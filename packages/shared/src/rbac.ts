@@ -12,6 +12,8 @@ export const CAPABILITIES = [
   "calendar.read",
   "dashboard.read",
   "budget.read",
+  "clients.create",
+  "design.use",
   "clients.write",
   "clients.archive",
   "socialAccounts.manage",
@@ -36,6 +38,7 @@ export const CAPABILITIES = [
   "brainstorm.read",
   "brainstorm.write",
   "clientProfile.write",
+  "clientProfile.setup",
   "shareLinks.manage",
   "clientReviews.handle",
   "reports.read",
@@ -46,6 +49,10 @@ export const CAPABILITIES = [
   "mediaPlans.request",
   "mediaPlans.approve",
   "integrations.read",
+  "design.manage",
+  // Team tasks: the team's own board.
+  "teamTasks.read",
+  "teamTasks.write",
 ] as const;
 
 export const Capability = z.enum(CAPABILITIES);
@@ -59,6 +66,10 @@ const EVERYONE = [
   "calendar.read",
   "dashboard.read",
   "budget.read",
+  // Anyone on the team may start a client project: a name is enough. What a client's settings,
+  // approval chain and accounts are stays with clients.write.
+  "clients.create",
+  "design.use",
   "campaigns.create",
   "chat.post",
   "plan.requestChanges",
@@ -74,10 +85,17 @@ const EVERYONE = [
   "brainstorm.read",
   "brainstorm.write",
   "clientReviews.handle",
+  // Holding this only lets a user attempt to shape a client's profile; the service allows it for
+  // clientProfile.write holders, and for the person who created the client while its setup is
+  // still open (services/client-setup.ts).
+  "clientProfile.setup",
   "reports.read",
   "contracts.read",
   "mediaPlans.read",
   "mediaPlans.request",
+  // Everyone keeps the board: adds tasks, gives them to each other, moves and comments.
+  "teamTasks.read",
+  "teamTasks.write",
 ] as const satisfies readonly Capability[];
 
 const MANAGER_AND_UP = [
@@ -107,6 +125,8 @@ const ADMIN_ONLY = [
   "audit.read",
   "clients.archive",
   "socialAccounts.manage",
+  // The Design workspace's settings, agents, providers and installs are shared by every client.
+  "design.manage",
 ] as const satisfies readonly Capability[];
 
 /** The RBAC matrix from DESIGN §E. */

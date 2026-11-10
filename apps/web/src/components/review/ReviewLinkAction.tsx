@@ -2,6 +2,7 @@
 
 import type { CampaignDto } from "@enmo/shared";
 import { ShareLinkPanel } from "@/components/share/ShareLinkPanel";
+import { UserText } from "@/components/ui/UserText";
 import { ClientAnswers } from "./ClientAnswers";
 import { canReviewByLink } from "./review-model";
 
@@ -25,8 +26,8 @@ export function ReviewLinkAction({ campaign }: { campaign: CampaignDto }) {
           Client review
         </h2>
         <p className="text-sm leading-relaxed text-steel">
-          Send {client.name} a private link to read this campaign&apos;s posts and approve them or
-          ask for changes. They need no account.
+          Send <UserText>{client.name}</UserText> a private link to read this campaign&apos;s posts
+          and approve them or ask for changes. They need no account.
         </p>
       </div>
       <ShareLinkPanel

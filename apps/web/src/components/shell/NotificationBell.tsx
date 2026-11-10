@@ -2,13 +2,14 @@
 
 import type { AlertDto, ApprovalRequestDto } from "@enmo/shared";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ALERT_KIND_LABEL,
   ALERT_KIND_TONE,
   type AlertTone,
 } from "@/components/dashboard/alerts-model";
 import { cx } from "@/components/ui/cx";
+import { Name } from "@/components/ui/Name";
 import { RelativeTime } from "@/components/ui/time";
 import { shotLabel } from "@/components/vault/vault-model";
 import { useAssetList } from "@/hooks/useAssets";
@@ -18,7 +19,7 @@ import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { formatNavCount } from "@/lib/nav";
-import { BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
+import { BELL_BADGE_CLASS, BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
 import { useDismissedAlerts } from "./useDismissedAlerts";
 
 /*
@@ -31,16 +32,10 @@ import { useDismissedAlerts } from "./useDismissedAlerts";
  * Below them, the takes still rendering, for information only.
  */
 
-/** Rendering takes listed before "and N more in ENMO Lab". */
+/** Rendering takes listed before "and N more in EnmoLab". */
 const RENDERING_SHOWN = 4;
 
 type RowTone = AlertTone | "steel";
-
-const BADGE_CLASS: Readonly<Record<AlertTone, string>> = {
-  red: "bg-red-500 text-white",
-  amber: "bg-amber-400 text-void",
-  green: "bg-enmo text-void",
-};
 
 export function NotificationBell({ approvals }: { approvals: readonly ApprovalRequestDto[] }) {
   const alerts = useDashboardAlerts();
@@ -97,7 +92,10 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
       text={alert.message}
       at={alert.createdAt}
       onNavigate={() => setOpen(false)}
-      onDismiss={() => dismiss(alert)}
+      dismissal={{
+        what: `${ALERT_KIND_LABEL[alert.kind]}, ${alert.message}`,
+        onDismiss: () => dismiss(alert),
+      }}
     />
   );
 
@@ -126,9 +124,10 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
         </svg>
         {count > 0 && badge.tone ? (
           <span
+            data-tone={badge.tone}
             className={cx(
               "absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums",
-              BADGE_CLASS[badge.tone],
+              BELL_BADGE_CLASS[badge.tone],
             )}
           >
             {formatNavCount(count)}
@@ -140,7 +139,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
           id={panelId}
           role="dialog"
           aria-label="What needs you"
-          className="animate-fade-in fixed inset-x-4 top-[4.25rem] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
+          className="animate-fade-in fixed inset-x-4 top-[calc(var(--shell-top)+0.25rem)] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
         >
           <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
             <span className="text-sm font-medium text-paper">Notifications</span>
@@ -167,7 +166,16 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 href={`/brief/${encodeURIComponent(review.campaign.id)}`}
                 tone="amber"
                 label={`${review.reviewerName || "The client"} asked for changes`}
-                text={`${review.client.name} · ${review.post.ref}${review.comment ? `: ${review.comment}` : ""}`}
+                text={
+                  <>
+                    <Name>{review.client.name}</Name> · {review.post.ref}
+                    {review.comment ? (
+                      <>
+                        : <Name>{review.comment}</Name>
+                      </>
+                    ) : null}
+                  </>
+                }
                 at={review.createdAt}
                 onNavigate={() => setOpen(false)}
               />
@@ -190,7 +198,12 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 href={withClient("/approvals", request.client.id)}
                 tone="green"
                 label="Waiting for your approval"
-                text={`${request.client.name} · ${request.campaign.name} · ${request.post.ref}`}
+                text={
+                  <>
+                    <Name>{request.client.name}</Name> · <Name>{request.campaign.name}</Name> ·{" "}
+                    {request.post.ref}
+                  </>
+                }
                 at={request.createdAt}
                 onNavigate={() => setOpen(false)}
               />
@@ -212,7 +225,11 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                     href={`/lab?asset=${encodeURIComponent(take.id)}`}
                     tone="steel"
                     label={take.status === "QUEUED" ? "Queued" : "Rendering"}
-                    text={`${take.client.name} · ${shotLabel(take)} v${take.version}`}
+                    text={
+                      <>
+                        <Name>{take.client.name}</Name> · {shotLabel(take)} v{take.version}
+                      </>
+                    }
                     at={take.createdAt}
                     onNavigate={() => setOpen(false)}
                   />
@@ -223,7 +240,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                     onClick={() => setOpen(false)}
                     className="block px-4 py-2 text-xs text-steel hover:text-paper"
                   >
-                    More rendering in ENMO Lab
+                    More rendering in EnmoLab
                   </Link>
                 ) : null}
               </div>
@@ -242,16 +259,19 @@ function Row({
   text,
   at,
   onNavigate,
-  onDismiss,
+  dismissal,
 }: {
   href: string;
   tone: RowTone;
   label: string;
-  text: string;
+  text: ReactNode;
   at: string;
   onNavigate: () => void;
-  /** Hides the row in this browser (alerts only; approvals and client asks resolve themselves). */
-  onDismiss?: () => void;
+  /**
+   * Hides the row in this browser (alerts only; approvals and client asks resolve themselves).
+   * `what` names the row for the button's label.
+   */
+  dismissal?: { what: string; onDismiss: () => void };
 }) {
   return (
     <div className="flex items-start transition-colors hover:bg-paper/[0.04]">
@@ -273,11 +293,11 @@ function Row({
           <span className="line-clamp-2 text-[13px] leading-snug text-paper">{text}</span>
         </span>
       </Link>
-      {onDismiss ? (
+      {dismissal ? (
         <button
           type="button"
-          onClick={onDismiss}
-          aria-label={`Dismiss: ${label}, ${text}`}
+          onClick={dismissal.onDismiss}
+          aria-label={`Dismiss: ${dismissal.what}`}
           title="Dismiss from this browser"
           className="mt-1 mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors hover:bg-paper/[0.06] hover:text-paper"
         >

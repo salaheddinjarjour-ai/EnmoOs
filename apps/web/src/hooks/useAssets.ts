@@ -28,9 +28,13 @@ import { queryKeys } from "./query-keys";
  * whose cards read currentAssets), so a take moves from shimmer to image without polling.
  */
 
-export function useAssetList(filters: AssetListFilters) {
+export function useAssetList(
+  filters: AssetListFilters,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   return useInfiniteQuery({
     queryKey: queryKeys.assets.list(filters),
+    enabled,
     queryFn: ({ pageParam, signal }) =>
       api("/assets", {
         query: { ...filters, cursor: pageParam },

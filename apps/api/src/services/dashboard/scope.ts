@@ -26,3 +26,15 @@ export function postInFlightScope(query: DashboardQuery): Prisma.PostWhereInput 
 export function campaignInFlightScope(query: DashboardQuery): Prisma.CampaignWhereInput {
   return { status: { not: "ARCHIVED" }, client: { is: clientScope(query) } };
 }
+
+/**
+ * campaignInFlightScope, plus, over every client, the campaigns whose brief hasn't named a client
+ * yet: an intake can fail before it does.
+ */
+export function briefInFlightScope(query: DashboardQuery): Prisma.CampaignWhereInput {
+  if (query.clientId) return campaignInFlightScope(query);
+  return {
+    status: { not: "ARCHIVED" },
+    OR: [{ clientId: null }, { client: { is: clientScope(query) } }],
+  };
+}

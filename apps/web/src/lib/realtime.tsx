@@ -11,6 +11,7 @@ import {
 } from "@enmo/shared";
 import {
   hashKey,
+  partialMatchKey,
   useQueryClient,
   type Query,
   type QueryCacheNotifyEvent,
@@ -30,6 +31,7 @@ import { patchPipeline } from "../components/kanban/pipeline-model";
 import { queryKeys } from "../hooks/query-keys";
 import { foldFrame, type LiveAttempt } from "./agent-stream";
 import { apiUrl } from "./api";
+import { useSession } from "./auth";
 import {
   effectsOf,
   patchPost,
@@ -47,8 +49,10 @@ import { SESSION_QUERY_KEY } from "./session";
  *
  * Gaps: the newest event id seen is carried into every new stream as `?lastEventId=`, so the API
  * replays whatever was published while no stream was open (and the browser's own reconnects send
- * Last-Event-ID). A stream that opens without any cursor can't know what it missed, so it refetches
- * the live queries instead; `resync` refetches everything.
+ * Last-Event-ID). The first stream starts from the session's lastEventId, read before any of the
+ * page's queries, so the replay covers whatever those reads missed. A stream that opens without any
+ * cursor (an API that doesn't send one, or live data cached before the session was read) can't know
+ * what it missed, so it refetches the live queries instead; `resync` refetches everything.
  *
  * A thread coming on screen is the hard case. Its events from before the switch never reached this
  * tab (the old stream wasn't on its channel) and they can be older than the cursor, which global
@@ -107,7 +111,6 @@ const isFirstLoad = (query: Query) =>
 export class LiveStream {
   private source: EventSource | null = null;
   private threadId: string | null = null;
-  private lastEventId: string | null = null;
   private running = false;
   private attempt = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -117,11 +120,18 @@ export class LiveStream {
   /** The watched thread's messages as streamed, the newest copy of each, oldest arrival first. */
   private readonly journal = new Map<string, ChatMessageDto>();
   private unsubscribeCache: (() => void) | null = null;
+  private lastEventId: string | null;
 
   constructor(
     private readonly queryClient: QueryClient,
     private readonly callbacks: StreamCallbacks,
-  ) {}
+    /** The session's lastEventId, when the API sent one: where the first stream replays from. */
+    sessionCursor: string | null = null,
+  ) {
+    // The cursor covers what the page reads after the session. Live data already cached (the shell
+    // mounted again over earlier reads) may be older than it, so then the first stream refetches.
+    this.lastEventId = sessionCursor && !this.hasLiveData() ? sessionCursor : null;
+  }
 
   start(): void {
     this.running = true;
@@ -258,7 +268,7 @@ export class LiveStream {
               ? { items: current.items.map((post) => patchPost(post, effect.post)) }
               : current,
         );
-        // The Command Center board moves the card to its new column at once.
+        // The Overview board moves the card to its new column at once.
         this.queryClient.setQueriesData<PipelineDto>(
           { queryKey: queryKeys.dashboard.pipelines() },
           (current) => (current ? patchPipeline(current, effect.post) : current),
@@ -331,6 +341,12 @@ export class LiveStream {
     for (const queryKey of LIVE_ROOTS) this.scheduleInvalidate(queryKey);
   }
 
+  private hasLiveData(): boolean {
+    const cache = this.queryClient.getQueryCache();
+    const loaded = (query: Query) => query.state.data !== undefined;
+    return LIVE_ROOTS.some((queryKey) => cache.findAll({ queryKey, predicate: loaded }).length > 0);
+  }
+
   private scheduleInvalidate(queryKey: QueryKey): void {
     this.pending.set(queryKeyId(queryKey), queryKey);
     // The board's cards are PostDtos: whatever makes posts stale makes the board stale too.
@@ -347,7 +363,14 @@ export class LiveStream {
     this.flushTimer = null;
     const keys = [...this.pending.values()];
     this.pending.clear();
-    for (const queryKey of keys) void this.refresh(queryKey);
+    for (const queryKey of keys) {
+      // A key that another one in the batch covers (the board's root under dashboard.all) would
+      // cancel the refetch that one started and read the same query again.
+      const covered = keys.some(
+        (other) => other.length < queryKey.length && partialMatchKey(queryKey, other),
+      );
+      if (!covered) void this.refresh(queryKey);
+    }
   }
 
   /**
@@ -383,25 +406,34 @@ const RealtimeContext = createContext<RealtimeContextValue | null>(null);
 
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  // Inside the AuthGate, which renders nothing before the session: no page query precedes it.
+  const { lastEventId } = useSession();
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
   const [alerts, setAlerts] = useState<LiveAlert[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [stream] = useState(
     () =>
-      new LiveStream(queryClient, {
-        onStatus: setStatus,
-        onAlert: (alert) =>
-          setAlerts((current) =>
-            [alert, ...current.filter((existing) => existing.id !== alert.id)].slice(0, MAX_ALERTS),
-          ),
-        onAlertResolved: (entity) =>
-          setAlerts((current) =>
-            current.filter(
-              (alert) =>
-                alert.entityType !== entity.entityType || alert.entityId !== entity.entityId,
+      new LiveStream(
+        queryClient,
+        {
+          onStatus: setStatus,
+          onAlert: (alert) =>
+            setAlerts((current) =>
+              [alert, ...current.filter((existing) => existing.id !== alert.id)].slice(
+                0,
+                MAX_ALERTS,
+              ),
             ),
-          ),
-      }),
+          onAlertResolved: (entity) =>
+            setAlerts((current) =>
+              current.filter(
+                (alert) =>
+                  alert.entityType !== entity.entityType || alert.entityId !== entity.entityId,
+              ),
+            ),
+        },
+        lastEventId ?? null,
+      ),
   );
 
   useEffect(() => {

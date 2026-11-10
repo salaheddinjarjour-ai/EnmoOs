@@ -7,7 +7,7 @@ import { cx } from "./cx";
  */
 
 export const CONTROL_CLASS =
-  "w-full rounded-xl border border-line-strong bg-raised text-sm text-paper placeholder:text-steel transition duration-200 ease-enmo hover:border-paper/25 focus:border-enmo focus:shadow-[0_0_0_3px_var(--color-enmo-soft)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-red-400/50";
+  "w-full rounded-xl border border-line-strong bg-raised text-sm text-paper placeholder:text-steel transition duration-200 ease-enmo hover:border-paper/25 focus:border-enmo focus:shadow-[0_0_0_3px_var(--color-enmo-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-red-400/50";
 
 export const LABEL_CLASS = "text-xs font-medium tracking-wide text-steel";
 

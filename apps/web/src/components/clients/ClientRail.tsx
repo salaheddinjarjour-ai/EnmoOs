@@ -6,11 +6,18 @@ import { cx } from "@/components/ui/cx";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 
 /*
- * The client column shared by the client-first screens (ENMO Lab, Brainstorm, Results): "All
- * clients", then each client with its post count. `picked` is the client id in the screen's
- * address, or null for all. A screen that isn't about posts (Brainstorm) leaves the count out,
- * so it isn't read as a count of what that screen holds.
+ * The client column shared by the client-first screens (EnmoLab, Brainstorm, Results): "All
+ * clients", then each client. `picked` is the client id in the screen's address, or null for all.
+ * A screen may put a number beside each client, and then it counts what that screen holds for the
+ * client (the Lab: its takes and footage files), named on hover; a screen with nothing to count
+ * (Brainstorm) leaves it out, so no number is read as a count of something else.
  */
+
+/** The number beside a client, and what it counts ("3 takes and 20 footage files"). */
+export interface RailCount {
+  value: number;
+  label: string;
+}
 
 /** The clients as projects: a column on wide screens, a scrolling row of chips on phones. */
 export function ClientRail({
@@ -18,20 +25,20 @@ export function ClientRail({
   loading,
   picked,
   onPick,
-  postCounts = true,
+  countOf,
 }: {
   clients: readonly ClientListItem[];
   loading: boolean;
   picked: string | null;
   onPick: (clientId: string | null) => void;
-  postCounts?: boolean;
+  countOf?: (client: ClientListItem) => RailCount;
 }) {
-  const items: Array<{ id: string | null; name: string; posts?: number }> = [
+  const items: Array<{ id: string | null; name: string; count?: RailCount }> = [
     { id: null, name: "All clients" },
     ...clients.map((client) => ({
       id: client.id,
       name: client.name,
-      ...(postCounts ? { posts: client.counts.posts } : {}),
+      ...(countOf ? { count: countOf(client) } : {}),
     })),
   ];
   return (
@@ -73,12 +80,12 @@ export function ClientRail({
                     ) : null}
                     <span className="truncate">{item.name}</span>
                   </span>
-                  {item.posts !== undefined ? (
+                  {item.count ? (
                     <span
                       className="hidden text-xs tabular-nums text-steel lg:inline"
-                      title="Posts"
+                      title={item.count.label}
                     >
-                      {item.posts}
+                      {item.count.value}
                     </span>
                   ) : null}
                 </button>

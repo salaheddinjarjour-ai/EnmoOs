@@ -3,7 +3,7 @@ import type { VaultFilters } from "@/components/vault/vault-model";
 import { onlyDryRun } from "@/components/post/publishing";
 
 /*
- * ENMO Lab's view model (UI revision R15–R18): the shelves a client's work is grouped on, how far
+ * EnmoLab's view model (UI revision R15–R18): the shelves a client's work is grouped on, how far
  * along a render probably is, and how files are named in a client's "Download all" zip. Pure, so it
  * is unit-tested.
  */
@@ -33,6 +33,22 @@ export function withShelf(filters: VaultFilters, shelf: LabShelf): VaultFilters 
     variants: shelf === "frames",
     kind: shelf === "video" ? "VIDEO" : shelf === "image" ? "IMAGE" : null,
   };
+}
+
+/**
+ * Said over the Videos shelf when what it lists are pictures the test server drew in the place of
+ * video shots: the shelf is named for what was planned, not for what these files are.
+ */
+export function videoShelfNote(
+  shelf: LabShelf,
+  takes: readonly Pick<AssetDto, "provider">[],
+): string | null {
+  if (shelf !== "video") return null;
+  const standIns = takes.filter((take) => take.provider === "mock").length;
+  if (standIns === 0) return null;
+  return standIns === takes.length
+    ? "The test server drew a picture in place of each video shot here: none of these is a video."
+    : `${standIns} of these ${takes.length} are pictures the test server drew in place of a video shot, not videos.`;
 }
 
 /** Picking a client keeps the other filters, but a campaign only while it belongs to that client. */
@@ -272,7 +288,7 @@ const SHOT_PARAMS = [
 
 /**
  * The tab an address lands on when it names none: Shots when it carries a shot filter or an open
- * take (links made before Deliverables existed, the post drawer's "open in ENMO Lab"), else
+ * take (links made before Deliverables existed, the post drawer's "open in EnmoLab"), else
  * Deliverables.
  */
 export function impliedTab(search: string): LabTab {
@@ -348,10 +364,13 @@ export const DELIVERABLE_KIND: Readonly<Record<PostType, string>> = {
   STORY: "Story",
 };
 
-/** A card's name: what the piece says, since "p1" repeats across a client's campaigns. */
+/**
+ * A card's name: what the piece says, since "p1" repeats across a client's campaigns. Its kind
+ * is said on the card already, so it is named only when there is nothing else to say.
+ */
 export function deliverableTitle(post: Pick<PostDto, "hook" | "ref">, kind: string): string {
   const hook = post.hook?.trim();
-  return hook ? `${kind}: ${hook}` : `${post.ref} · ${kind}`;
+  return hook ? hook : `${post.ref} · ${kind}`;
 }
 
 export type DeliverableShelf = "all" | "video" | "carousel" | "static" | "story";
@@ -386,11 +405,16 @@ export interface DeliverableStatus {
 }
 
 type StatusPost = Pick<PostDto, "status" | "failed" | "needsAttention" | "currentApproval"> &
-  Partial<Pick<PostDto, "publishing">>;
+  Partial<Pick<PostDto, "publishing" | "placeholderVisuals">>;
 
-/** Where a deliverable stands, in plain words, for its card and the Studio's header. */
+/**
+ * Where a deliverable stands, in plain words, for its card and the Studio's header. A post whose
+ * visuals are the test server's stand-ins says so where it would otherwise read as finished:
+ * ready to review, approved or scheduled.
+ */
 export function deliverableStatus(post: StatusPost): DeliverableStatus {
   if (post.failed || post.needsAttention) return { label: "Needs attention", tone: "warning" };
+  const standIn = post.placeholderVisuals === true;
   switch (post.status) {
     case "IDEA":
     case "DRAFTING":
@@ -408,12 +432,15 @@ export function deliverableStatus(post: StatusPost): DeliverableStatus {
       if (round?.status === "PENDING" && !round.canDecide) {
         return { label: `Waiting for ${round.stepName ?? "approval"}`, tone: "ready" };
       }
-      return { label: "Ready for your review", tone: "ready" };
+      return {
+        label: standIn ? "Test stand-ins, ready to review" : "Ready for your review",
+        tone: "ready",
+      };
     }
     case "APPROVED":
-      return { label: "Approved", tone: "done" };
+      return { label: standIn ? "Approved (test stand-ins)" : "Approved", tone: "done" };
     case "SCHEDULED":
-      return { label: "Scheduled", tone: "done" };
+      return { label: standIn ? "Scheduled (test stand-ins)" : "Scheduled", tone: "done" };
     case "PUBLISHING":
       return { label: "Going out", tone: "working" };
     case "LIVE":

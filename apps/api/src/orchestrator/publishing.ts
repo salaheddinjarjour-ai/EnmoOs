@@ -2,6 +2,7 @@ import type { DbTransaction, Post, Prisma, PublishJob } from "@enmo/db";
 import { WAITING_PUBLISH_STATUSES, type PostStatus, type PublishStatus } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueuePublisherSchedule } from "../jobs/queues";
+import { setAsideProposals } from "../publishing/proposals";
 import type { EventBatch } from "./events";
 import { lockPost } from "./locks";
 import { postUpdated, transitionPost, type PostTransitionData } from "./post-status";
@@ -33,6 +34,11 @@ export const PUBLISH_CANCEL_REASONS = {
   clientArchived: "Cancelled: the client was archived",
 } as const;
 export type PublishCancelReason = keyof typeof PUBLISH_CANCEL_REASONS;
+
+/** Why a waiting suggested time was set aside, for the same reasons (milestone 7). */
+export function setAsideReason(reason: PublishCancelReason): string {
+  return PUBLISH_CANCEL_REASONS[reason].replace(/^Cancelled( at publish time)?: /, "Set aside: ");
+}
 
 /** Reasons that stand until a person acts, like their own cancel: an archive. */
 const STANDING_CANCEL_REASONS: ReadonlySet<PublishCancelReason> = new Set([
@@ -108,8 +114,9 @@ export const NOT_YET_OUT = {
  * Inside the transaction that reopens a post's approval (or sends it back to an agent): every
  * PublishJob of the post that is NOT_YET_OUT is CANCELLED with the reason, and a `publish.updated`
  * is queued for each. Jobs PUBLISHING, resuming what reached the platform, or done are left alone:
- * the publish guard re-checks the approval and content hash before anything goes out. Returns how
- * many jobs were cancelled.
+ * the publish guard re-checks the approval and content hash before anything goes out. The post's
+ * suggested times still waiting for approval are set aside for the same reason. Returns how many
+ * jobs were cancelled.
  */
 export async function cancelScheduledForPost(
   tx: DbTransaction,
@@ -122,6 +129,7 @@ export async function cancelScheduledForPost(
     data: { status: "CANCELLED", lastError: PUBLISH_CANCEL_REASONS[reason] },
   });
   for (const job of cancelled) publishUpdated(events, job, postId);
+  await setAsideProposals(tx, events, { postId }, setAsideReason(reason));
   return cancelled.length;
 }
 
@@ -150,6 +158,8 @@ export async function cancelScheduledWhere(
     count += await cancelScheduledForPost(tx, events, id, reason);
     await syncPostPublishStatus(tx, events, id);
   }
+  // Posts that only had suggested times waiting: nothing to cancel, the times set aside.
+  await setAsideProposals(tx, events, { post: where }, setAsideReason(reason));
   return count;
 }
 

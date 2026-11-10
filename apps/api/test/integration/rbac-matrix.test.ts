@@ -58,6 +58,7 @@ const ROUTES: readonly RouteCase[] = [
   },
   { method: "POST", route: "/v1/auth/logout", access: "public" },
   { method: "GET", route: "/v1/auth/me", access: "session" },
+  { method: "POST", route: "/v1/auth/welcomed", access: "session" },
   {
     method: "POST",
     route: "/v1/auth/password",
@@ -120,8 +121,21 @@ const ROUTES: readonly RouteCase[] = [
   {
     method: "POST",
     route: "/v1/clients",
-    access: "clients.write",
+    access: "clients.create",
     payload: () => ({ name: "Matrix Co" }),
+  },
+  {
+    method: "PUT",
+    route: "/v1/clients/:id/setup/website",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/setup/website`,
+    payload: () => ({ website: "https://matrix.example" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/setup/complete",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/setup/complete`,
   },
   {
     method: "PATCH",
@@ -220,6 +234,92 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/threads/${MISSING}/messages`,
     payload: () => ({ content: "Instagram only, please." }),
   },
+  {
+    method: "POST",
+    route: "/v1/threads/:id/intent",
+    access: "chat.post",
+    url: `/v1/threads/${MISSING}/intent`,
+    payload: () => ({ messageId: MISSING, intent: "image" }),
+  },
+
+  // ── the Design workspace (full experience, milestone 5) ──
+  // Refused by the service (409: not set up on the test server) once past the guard.
+  {
+    method: "POST",
+    route: "/v1/clients/:id/design/session",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/session`,
+  },
+
+  // ── designs brought back into EnmoLab (full experience, milestone 6) ──
+  {
+    method: "GET",
+    route: "/v1/clients/:id/design/files",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/files`,
+  },
+  {
+    method: "GET",
+    route: "/v1/clients/:id/design/artifacts",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/artifacts`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/design/artifacts",
+    access: "design.use",
+    url: `/v1/clients/${MISSING}/design/artifacts`,
+    payload: () => ({ path: "poster.png" }),
+  },
+  {
+    method: "GET",
+    route: "/v1/design/artifacts/:id/file",
+    access: "design.use",
+    url: `/v1/design/artifacts/${MISSING}/file`,
+  },
+  {
+    method: "POST",
+    route: "/v1/design/artifacts/:id/apply",
+    access: "design.use",
+    url: `/v1/design/artifacts/${MISSING}/apply`,
+    payload: () => ({ as: "new" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/design/artifacts/:id/discard",
+    access: "design.use",
+    url: `/v1/design/artifacts/${MISSING}/discard`,
+  },
+
+  // ── a campaign's record (full experience, milestone 4) ──
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/results",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/results`,
+  },
+  {
+    method: "GET",
+    route: "/v1/campaigns/:id/activity",
+    access: "campaigns.read",
+    url: `/v1/campaigns/${MISSING}/activity`,
+  },
+
+  // ── a client's conversations (full experience, milestone 3) ──
+  {
+    method: "GET",
+    route: "/v1/conversations",
+    access: "campaigns.read",
+    url: `/v1/conversations?clientId=${MISSING}`,
+  },
+  {
+    method: "GET",
+    route: "/v1/conversations/:id",
+    access: "campaigns.read",
+    url: `/v1/conversations/${MISSING}`,
+  },
+  // An empty body is refused by validation (400) once past the guard: nothing is started.
+  { method: "POST", route: "/v1/conversations", access: "campaigns.create" },
 
   // ── plans and tasks (Phase 2) ──
   {
@@ -376,6 +476,28 @@ const ROUTES: readonly RouteCase[] = [
     access: "publish.cancel",
     url: `/v1/publish-jobs/${MISSING}/cancel`,
   },
+
+  // ── the publishing plan (full experience, milestone 7) ──
+  {
+    method: "GET",
+    route: "/v1/schedule-proposals",
+    access: "calendar.read",
+    url: `/v1/schedule-proposals?clientId=${MISSING}`,
+  },
+  {
+    method: "POST",
+    route: "/v1/schedule-proposals/approve",
+    access: "publish.reschedule",
+    url: "/v1/schedule-proposals/approve",
+    payload: () => ({ ids: [MISSING] }),
+  },
+  {
+    method: "POST",
+    route: "/v1/schedule-proposals/:id/change",
+    access: "publish.reschedule",
+    url: `/v1/schedule-proposals/${MISSING}/change`,
+    payload: () => ({ date: "2030-01-01", time: "18:00" }),
+  },
   {
     method: "GET",
     route: "/v1/oauth/meta/start",
@@ -454,6 +576,9 @@ const ROUTES: readonly RouteCase[] = [
   },
 
   // ── The Team tab: the agent map and teaching the team (roadmap items 5 and 6) ──
+  { method: "GET", route: "/v1/logos", access: "assets.read" },
+  // An empty body is refused by validation (400) once past the guard: no run, no row.
+  { method: "POST", route: "/v1/logos", access: "campaigns.create" },
   { method: "GET", route: "/v1/team/skills", access: "clients.read" },
   { method: "GET", route: "/v1/team/activity", access: "campaigns.read" },
   // An empty body is refused by validation (400) once past the guard: no run, no row.
@@ -700,6 +825,39 @@ const ROUTES: readonly RouteCase[] = [
     access: "clientProfile.write",
     url: `/v1/clients/${MISSING}/brand-kit/${MISSING}/dismiss`,
   },
+  // Roadmap item 2: client onboarding
+  {
+    method: "GET",
+    route: "/v1/clients/:id/onboarding",
+    access: "clients.read",
+    url: `/v1/clients/${MISSING}/onboarding`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/onboarding`,
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding/:proposalId/answers",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/onboarding/${MISSING}/answers`,
+    payload: () => ({ answers: [{ id: "q1", answer: "Parents in Dubai" }] }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding/:proposalId/accept",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/onboarding/${MISSING}/accept`,
+    payload: () => ({ brandVoice: "Warm and short." }),
+  },
+  {
+    method: "POST",
+    route: "/v1/clients/:id/onboarding/:proposalId/dismiss",
+    access: "clientProfile.setup",
+    url: `/v1/clients/${MISSING}/onboarding/${MISSING}/dismiss`,
+  },
 
   // ── Phase 2, unit C: the Brainstorm notebook ──
   { method: "GET", route: "/v1/brainstorm", access: "brainstorm.read" },
@@ -728,6 +886,43 @@ const ROUTES: readonly RouteCase[] = [
     access: "brainstorm.write",
     url: `/v1/brainstorm/${MISSING}/comments`,
     payload: () => ({ text: "Love this one" }),
+  },
+
+  // ── Team tasks ──
+  { method: "GET", route: "/v1/team-tasks", access: "teamTasks.read" },
+  {
+    method: "POST",
+    route: "/v1/team-tasks",
+    access: "teamTasks.write",
+    // A missing teammate: refused before anything is created.
+    payload: () => ({ title: "Matrix task", assigneeId: MISSING }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/team-tasks/:id",
+    access: "teamTasks.write",
+    url: `/v1/team-tasks/${MISSING}`,
+    payload: () => ({ title: "Renamed" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/team-tasks/:id/move",
+    access: "teamTasks.write",
+    url: `/v1/team-tasks/${MISSING}/move`,
+    payload: () => ({ status: "DONE" }),
+  },
+  {
+    method: "GET",
+    route: "/v1/team-tasks/:id/activity",
+    access: "teamTasks.read",
+    url: `/v1/team-tasks/${MISSING}/activity`,
+  },
+  {
+    method: "POST",
+    route: "/v1/team-tasks/:id/comments",
+    access: "teamTasks.write",
+    url: `/v1/team-tasks/${MISSING}/comments`,
+    payload: () => ({ text: "On it" }),
   },
 
   // ── Phase 2, unit F: contracts ──

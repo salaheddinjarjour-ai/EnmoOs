@@ -55,7 +55,8 @@ export function withoutClient(search: string): string {
 /** The client whose own page a pathname is (`/clients/<id>` and its tabs), else null. */
 export function clientIdFromPathname(pathname: string): string | null {
   const match = /^\/clients\/([^/?#]+)/.exec(pathname);
-  if (!match?.[1]) return null;
+  // /clients/new is the create-a-client page, not a client.
+  if (!match?.[1] || match[1] === "new") return null;
   try {
     return decodeURIComponent(match[1]);
   } catch {

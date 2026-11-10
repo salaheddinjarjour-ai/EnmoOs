@@ -10,9 +10,10 @@ import {
   type ManagerIntakeOutput,
   type PostMixItem,
   type PostType,
+  LOGO_REQUEST,
 } from "@enmo/shared";
 import { addDays, formatRange, parseWindow, type DateWindow } from "./dates";
-import { WEBSITE_REFERRAL, WEBSITE_REQUEST } from "../../prompts/manager-intake";
+import { LOGO_REFERRAL, WEBSITE_REFERRAL, WEBSITE_REQUEST } from "../../prompts/manager-intake";
 import { capitalize, countNoun, joinList, platformList, sentence, titleCase } from "./text";
 
 /*
@@ -37,6 +38,8 @@ interface Facts {
   notes: string[];
   /** The team asked for a website, which ENMO OS refers to the ENMO team. */
   website: boolean;
+  /** The team asked for a logo to be designed, which isn't a post. */
+  logo: boolean;
   /** One post, or a test, sample or trial: a one-off that is not worth a question about dates. */
   oneOff: boolean;
 }
@@ -166,6 +169,7 @@ function readFacts(input: ManagerIntakeInput): Facts {
     constraints: [],
     notes: [],
     website: false,
+    logo: false,
     oneOff: false,
   };
   const teamMessages = input.thread.filter((message) => message.role === "USER");
@@ -194,6 +198,7 @@ function readFacts(input: ManagerIntakeInput): Facts {
     const cadence = CADENCE.exec(content);
     if (cadence) facts.cadenceNotes = `${cadence[1]} posts per ${cadence[2]!.toLowerCase()}`;
     if (WEBSITE_REQUEST.test(content)) facts.website = true;
+    if (LOGO_REQUEST.test(content)) facts.logo = true;
     if (ONE_OFF.test(content)) facts.oneOff = true;
     for (const constraint of content.matchAll(CONSTRAINT)) {
       facts.constraints.push(sentence(capitalize(constraint[0].trim())));
@@ -384,6 +389,7 @@ function buildBrief(
 
   const confirmation = [
     facts.website ? WEBSITE_REFERRAL : null,
+    facts.logo ? LOGO_REFERRAL : null,
     `Brief locked for ${clientName}: ${postCount} posts (${mixText(postMix)}) on ${platformList(platforms)}, ${formatRange(window.start, window.end)}.`,
     focus ? `The ${focus} leads${occasion ? ` the ${occasion} story` : ""}.` : null,
     assumptions.length > 0 ? `Assumptions — ${assumptions.join(" ")}` : null,

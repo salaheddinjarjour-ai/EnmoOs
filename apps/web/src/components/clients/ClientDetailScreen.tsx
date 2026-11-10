@@ -2,7 +2,7 @@
 
 import type { ClientDto } from "@enmo/shared";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -13,16 +13,26 @@ import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
+import { brandKitNotice } from "@/components/profile/profile-model";
+import { useOnboarding } from "@/hooks/useClientOnboarding";
+import { useBrandKits } from "@/hooks/useClientProfile";
 import { useArchiveClient, useClient } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { ApiError, errorMessage } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useSession } from "@/lib/auth";
+import { setupPath } from "@/lib/welcome";
+import { usePageTools } from "@/lib/page-tools";
+import { withClient } from "@/lib/client-param";
 import { ApprovalChainEditor } from "./ApprovalChainEditor";
 import { BannedWordsEditor } from "./BannedWordsEditor";
 import { BrandVoiceForm } from "./BrandVoiceForm";
 import { chainTeamIssues } from "./chain-health";
+import { clientToolOf } from "./client-overview-model";
+import { ClientOverview } from "./ClientOverview";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DiscoveryPanel } from "./Discovery";
+import { proposalToReview } from "./onboarding-model";
 import { PlatformBadges } from "./platforms";
 import { VisualStyleEditor } from "./VisualStyleEditor";
 import { ClientAccessTab } from "./tabs/ClientAccessTab";
@@ -72,23 +82,95 @@ const sliceKey = (value: unknown) => JSON.stringify(value);
 
 function ClientDetail({ client }: { client: ClientDto }) {
   const router = useRouter();
-  // `?tab=accounts`: where Meta's sign-in comes back to (OAuthResultNotice reads the rest).
-  // Otherwise the questionnaire when there is one, as the profile was drafted from it.
-  const initialTab =
-    useSearchParams().get("tab") ?? (client.discovery ? "discovery" : "brand-voice");
-  // Controlled, so the Connections tab can send the reader to Accounts.
-  const [tab, setTab] = useState(initialTab);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // The open tab lives in the address (`?tab=`), so the rail's tools, a link and the page agree,
+  // and Meta's sign-in can come back to `?tab=accounts` (OAuthResultNotice reads the rest).
+  // Without one, the project's overview.
+  const tab = params.get("tab") ?? "overview";
+  // The address is rewritten in place (the router follows the History API), so the tab changes
+  // at once instead of when a navigation commits, and unsaved edits in other tabs stay mounted.
+  const setTab = (id: string) => {
+    const next = new URLSearchParams(params.toString());
+    next.set("tab", id);
+    window.history.replaceState(null, "", `${pathname}?${next.toString()}`);
+  };
+  // The rail's tools for a client: its tabs, grouped (lib/context-tools).
+  const base = `/clients/${encodeURIComponent(client.id)}`;
+  const tool = clientToolOf(tab);
+  usePageTools([
+    {
+      id: "overview",
+      label: "Overview",
+      icon: "command",
+      href: `${base}?tab=overview`,
+      active: tool === "overview",
+    },
+    {
+      id: "sources",
+      label: "Sources",
+      icon: "sources",
+      href: `${base}?tab=profile`,
+      active: tool === "sources",
+    },
+    {
+      id: "brand",
+      label: "Brand",
+      icon: "brand",
+      href: `${base}?tab=brand-voice`,
+      active: tool === "brand",
+    },
+    {
+      id: "access",
+      label: "Access",
+      icon: "access",
+      href: `${base}?tab=client-access`,
+      active: tool === "access",
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      icon: "settings",
+      href: `${base}?tab=approval-chain`,
+      active: tool === "settings",
+    },
+  ]);
   const toast = useToast();
   const canWrite = useCan("clients.write");
+  const canShapeProfile = useCan("clientProfile.write");
+  const session = useSession();
+  const canFinishSetup = canShapeProfile || client.createdById === session.user.id;
   const canArchive = useCan("clients.archive");
   const canManageAccounts = useCan("socialAccounts.manage");
   const archive = useArchiveClient(client.id);
   const team = useTeamDirectory();
+  // A proposed profile waits on the Profile tab (roadmap item 2): a dot says so.
+  const onboarding = useOnboarding(client.id);
+  const profileToReview = proposalToReview(onboarding.data ?? []) !== null;
   const [confirmingArchive, setConfirmingArchive] = useState(false);
   const chainNeedsAttention =
     team.data !== undefined && chainTeamIssues(client.approvalChain, team.data).size > 0;
+  // The Profile tab holds the website scan: say so up here while it reads and once it's ready.
+  const kits = useBrandKits(client.id);
 
   const archived = client.archivedAt !== null;
+  // A kit ready to review is said only to those who can apply it; that the site is being read,
+  // to everyone.
+  const kitFound = archived ? null : brandKitNotice(kits.data ?? []);
+  const kitNotice = kitFound?.kind === "ready" && !canShapeProfile ? null : kitFound;
+  // The Profile tab's dot: a proposed profile, a brand kit ready to review, or both.
+  const kitReady = kitNotice?.kind === "ready";
+  const profileReview =
+    profileToReview && kitReady
+      ? {
+          title: "A proposed profile and a brand kit wait for review",
+          label: "proposal and brand kit to review",
+        }
+      : profileToReview
+        ? { title: "A proposed profile waits for review", label: "proposal to review" }
+        : kitReady
+          ? { title: "A brand kit is ready to review", label: "brand kit to review" }
+          : null;
   const readOnlyReason = archived
     ? "Archived · read-only"
     : canWrite
@@ -110,31 +192,81 @@ function ClientDetail({ client }: { client: ClientDto }) {
         <span aria-hidden>←</span> Clients
       </Link>
       <PageHeader
-        title={client.name}
+        title={<UserText>{client.name}</UserText>}
         meta={
           <>
             <span className="tabular-nums text-xs text-steel">
               /{client.slug} · {client.timezone}
             </span>
             <PlatformBadges platforms={client.enabledPlatforms} />
-            {archived ? <Badge tone="muted">Archived</Badge> : null}
+            {archived ? (
+              <Badge tone="muted">Archived</Badge>
+            ) : client.inSetup ? (
+              <Badge tone="warning">In setup</Badge>
+            ) : (
+              <Badge tone="positive">Project open</Badge>
+            )}
           </>
         }
         actions={
-          canArchive && !archived ? (
-            <Button variant="danger" size="sm" onClick={() => setConfirmingArchive(true)}>
-              Archive client
-            </Button>
-          ) : null
+          <>
+            {archived || client.inSetup ? null : (
+              <ButtonLink href={withClient("/brief", client.id)} variant="primary" size="sm">
+                Open Brief
+              </ButtonLink>
+            )}
+            {canArchive && !archived ? (
+              <Button variant="danger" size="sm" onClick={() => setConfirmingArchive(true)}>
+                Archive client
+              </Button>
+            ) : null}
+          </>
         }
       />
 
+      {client.inSetup && !archived ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
+        >
+          <p className="text-sm text-paper">
+            <UserText>{client.name}</UserText> is still being set up. Nothing can be briefed for it
+            until its project is opened.
+          </p>
+          {canFinishSetup ? (
+            <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
+              Continue setup
+            </ButtonLink>
+          ) : null}
+        </div>
+      ) : null}
+
+      {kitNotice && tab !== "profile" ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper/[0.03] px-4 py-3 text-sm text-steel"
+        >
+          <span>{kitNotice.text}</span>
+          {kitNotice.kind === "ready" ? (
+            <Button size="sm" variant="secondary" onClick={() => setTab("profile")}>
+              Review the brand kit
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
       <Tabs
         label="Client settings"
+        listClassName="flex-wrap"
         keepMounted
         value={tab}
         onValueChange={setTab}
         items={[
+          {
+            id: "overview",
+            label: "Overview",
+            content: <ClientOverview client={client} onShowTab={setTab} />,
+          },
           {
             id: "discovery",
             label: "Discovery",
@@ -220,6 +352,11 @@ function ClientDetail({ client }: { client: ClientDto }) {
           {
             id: "profile",
             label: "Profile",
+            badge: profileReview ? (
+              <span title={profileReview.title} className="size-1.5 rounded-full bg-enmo">
+                <span className="sr-only">{profileReview.label}</span>
+              </span>
+            ) : undefined,
             content: <ProfileTab client={client} readOnlyReason={readOnlyReason} />,
           },
           {

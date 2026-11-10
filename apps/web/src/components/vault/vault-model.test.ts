@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   ANY_PLACE,
   canRegenerate,
+  designOriginOf,
   EMPTY_FILTERS,
   fileLine,
   filtersFromSearchParams,
@@ -23,6 +24,7 @@ import {
   lineageSteps,
   pendingTake,
   pendingTakeId,
+  ORIGIN_LABEL,
   PLACE_OPTIONS,
   revisionTurns,
   placeOf,
@@ -60,6 +62,7 @@ function asset(overrides: Partial<AssetDto> = {}): AssetDto {
     client: { id: "cl1", name: "Bayt Coffee" },
     campaign: { id: "c1", name: "Ramadan nights" },
     post: { id: "post1", ref: "p3", type: "STATIC" },
+    threadId: null,
     variantId: null,
     position: null,
     role: "SHOT",
@@ -236,6 +239,30 @@ describe("labels", () => {
     expect(formatScore(7.25)).toBe("7.3");
     expect(fileLine(v2)).toBe("1080×1350 · PNG · 402 KB");
     expect(fileLine(asset({ width: null, height: null, mimeType: null, bytes: null }))).toBeNull();
+  });
+
+  it("names a version from Design by where it came from, never as a render", () => {
+    const fromDesign = asset({
+      provider: "opendesign",
+      params: AssetParams.parse({
+        origin: "design",
+        design: {
+          artifactId: "da1",
+          projectId: "enmo-cl1",
+          path: "social/promo.png",
+          digest: "ab",
+        },
+      }),
+    });
+    expect(providerLabel(fromDesign)).toBe("OpenDesign");
+    expect(ORIGIN_LABEL.design).toBe("Brought in from Design");
+    expect(designOriginOf(fromDesign)).toEqual({
+      artifactId: "da1",
+      projectId: "enmo-cl1",
+      path: "social/promo.png",
+      digest: "ab",
+    });
+    expect(designOriginOf(v2)).toBeNull();
   });
 });
 
@@ -443,5 +470,38 @@ describe("revisionTurns", () => {
       reply: "v2 is queued.",
       tone: "working",
     });
+  });
+
+  it("reads a version from Design as brought in by the teammate, not as the Director's", () => {
+    const design = (id: string, version: number) =>
+      asset({
+        id,
+        version,
+        provider: "opendesign",
+        createdBy: { id: "u2", name: "Mona" },
+        params: AssetParams.parse({
+          origin: "design",
+          design: { artifactId: "da1", projectId: "p", path: "social/promo.png", digest: "ab" },
+        }),
+      });
+    const turns = revisionTurns(
+      lineageSteps(detail([asset(), design("a2", 2), design("a3", 3)], "a3")),
+    );
+    expect(turns).toMatchObject([
+      {
+        who: "Mona",
+        request: "Brought v2 in from Design: social/promo.png",
+        verbatim: false,
+        reply: "v2 came in exactly as it was made in Design.",
+        tone: "done",
+        by: "design",
+      },
+      {
+        who: "Mona",
+        reply: "v3 is now the current version, exactly as it was made in Design.",
+        by: "design",
+      },
+    ]);
+    expect(turns.every((turn) => !turn.reply.includes("Visual Director"))).toBe(true);
   });
 });

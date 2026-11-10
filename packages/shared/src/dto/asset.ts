@@ -18,8 +18,27 @@ export const AssetOrigin = z.enum([
   "review",
   /** A teammate pressed Regenerate in the Vault. */
   "vault",
+  /** Asked for in a conversation (a quick image, or a change to one). */
+  "conversation",
+  /** Made in the client's OpenDesign workspace and brought into EnmoLab by a teammate. */
+  "design",
 ]);
 export type AssetOrigin = z.infer<typeof AssetOrigin>;
+
+/**
+ * Where a version made in Design came from: the OpenDesign file, as it was when it was brought
+ * in (its fingerprint), and the DesignArtifact that holds that record. OpenDesign's own history of
+ * the file is not ENMO's: what was used, and approved, is this exact copy.
+ */
+export const DesignProvenance = z.object({
+  artifactId: Id,
+  /** The OpenDesign project and the file's path in it. */
+  projectId: z.string(),
+  path: z.string(),
+  /** sha256 of the bytes, hex. */
+  digest: z.string(),
+});
+export type DesignProvenance = z.infer<typeof DesignProvenance>;
 
 /**
  * Asset.params as stored: the context a take was rendered from, so a regenerate can hand the
@@ -38,6 +57,8 @@ export const AssetParams = z.looseObject({
   taskId: Id.nullable().default(null),
   /** MockProvider's VIDEO shots are poster PNGs. */
   mockVideo: z.boolean().default(false),
+  /** Set on a version made in Design (origin "design"). */
+  design: DesignProvenance.nullable().default(null),
 });
 export type AssetParams = z.infer<typeof AssetParams>;
 
@@ -61,6 +82,8 @@ export const AssetDto = z.object({
   client: NamedRef,
   campaign: NamedRef.nullable(),
   post: AssetPostRef.nullable(),
+  /** The conversation a standalone picture was made in; null on a post's assets. */
+  threadId: Id.nullable(),
   /** Set on the Adapter's frames (Phase 5), with their order in the variant. */
   variantId: Id.nullable(),
   position: z.int().nonnegative().nullable(),
@@ -74,7 +97,7 @@ export const AssetDto = z.object({
   parentAssetId: Id.nullable(),
   /** The lineage's v1 (this asset's own id when it is v1): the key GET /assets/:id groups by. */
   rootAssetId: Id,
-  /** mock | higgsfield | sharp */
+  /** mock | higgsfield | sharp | opendesign (a version brought in from Design) */
   provider: z.string(),
   providerModel: z.string().nullable(),
   prompt: z.string(),
@@ -97,7 +120,8 @@ export const AssetDto = z.object({
   review: AssetReview.nullable(),
   /** How many regenerations led to this version (0 on v1). */
   regenCount: z.int().nonnegative(),
-  /** The teammate who asked for this version (Vault regenerate); null for agent work. */
+  /** The teammate who asked for this version (Vault regenerate) or brought it in from Design;
+   * null for agent work. */
   createdBy: NamedRef.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -135,6 +159,7 @@ export const AssetListQuery = z.object({
   clientId: Id.optional(),
   campaignId: Id.optional(),
   postId: Id.optional(),
+  threadId: Id.optional(),
   sceneIndex: z.coerce.number().int().nonnegative().optional(),
   slideIndex: z.coerce.number().int().nonnegative().optional(),
   kind: AssetKind.optional(),

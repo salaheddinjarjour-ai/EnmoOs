@@ -25,6 +25,35 @@ describe("describeCapabilities videoAssembly", () => {
   });
 });
 
+describe("describeCapabilities transcription", () => {
+  const transcription = (env: EnvSource) =>
+    describeCapabilities(loadConfig({ NODE_ENV: "test", ...env })).transcription;
+
+  it("says the mock writes the transcripts until TRANSCRIPTION_PROVIDER names a service", () => {
+    expect(transcription({})).toEqual({ provider: "mock" });
+    expect(
+      transcription({
+        TRANSCRIPTION_PROVIDER: "openai",
+        TRANSCRIPTION_API_URL: "https://api.openai.com/v1",
+        TRANSCRIPTION_API_KEY: "sk-transcribe-1234",
+      }),
+    ).toEqual({ provider: "openai" });
+  });
+
+  it("never reports the service's key or address", () => {
+    const capabilities = describeCapabilities(
+      loadConfig({
+        NODE_ENV: "test",
+        TRANSCRIPTION_PROVIDER: "openai",
+        TRANSCRIPTION_API_URL: "https://whisper.example.test/v1",
+        TRANSCRIPTION_API_KEY: "sk-transcribe-1234",
+      }),
+    );
+    expect(JSON.stringify(capabilities)).not.toContain("sk-transcribe-1234");
+    expect(JSON.stringify(capabilities)).not.toContain("whisper.example.test");
+  });
+});
+
 describe("describeCapabilities footagePrivate", () => {
   const R2 = {
     STORAGE_DRIVER: "r2",

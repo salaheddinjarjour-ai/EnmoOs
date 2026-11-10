@@ -4,24 +4,40 @@ import { useDraggable } from "@dnd-kit/core";
 import { PLATFORM_LABEL, type Platform } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
-import { DryRunTag, PublishMark } from "@/components/post/PublishStatus";
+import { DryRunTag } from "@/components/post/PublishStatus";
 import { cx } from "@/components/ui/cx";
+import { UserText } from "@/components/ui/UserText";
 import { TakeImage } from "@/components/vault/TakeFrame";
 import {
+  calendarState,
+  chipTitle,
   eventLabel,
   eventStatus,
   eventTime,
+  itemTime,
   liveUrlOf,
+  STATE_SURFACE,
   type CalendarEntry,
+  type CalendarState,
 } from "./calendar-model";
+import { CalendarStateMark, STATE_WORD } from "./CalendarStateMark";
 
 /*
  * One item in a day cell: a thumbnail, the time in the client's zone (the viewer's on hover), the
  * client and a status mark, on a bar in the platform's colour. A ghost (a planned post with no job
- * yet) is dashed at 40% opacity; a LIVE item links to the live post; anything else opens its
- * details, where "Move to date" is the keyboard way to do what a drag does. Only SCHEDULED jobs
- * drag (CalendarEvent), and only with a pointer.
+ * yet) is dashed; a time the Publisher suggested (milestone 7) is dashed in amber and says
+ * "Suggested" until a person approves it. Every state draws the surface and mark its legend sample
+ * draws (calendarState, STATE_SURFACE, CalendarStateMark), so a Scheduled test run and a Not posted
+ * one differ on the chip itself (a clock, a crossed-out circle); those two leave their word out of
+ * the chip (their mark, the hover text and the chip's name say it), so the post's title keeps the
+ * room, never their mark. Every chip's hover text starts with its state. A LIVE item links to the
+ * live post;
+ * anything else opens its details, where "Move to date" is the keyboard way to do what a drag does.
+ * Only SCHEDULED jobs drag (CalendarEvent), and only with a pointer: a suggestion never does.
  */
+
+/** States whose word a chip leaves out: their mark says it, and the title needs the room. */
+const QUIET: ReadonlySet<CalendarState> = new Set(["scheduled", "not-posted"]);
 
 const PLATFORM_TINT: Readonly<Record<Platform, string>> = {
   INSTAGRAM: "bg-ig/25",
@@ -85,8 +101,9 @@ export function EventChip({
 }: EventChipProps) {
   const { item, moving } = entry;
   const status = eventStatus(item);
-  const time =
-    item.kind === "job" && !moving ? eventTime(item.scheduledFor, item.timezone, viewerZone) : null;
+  const state = calendarState(item);
+  const at = itemTime(item);
+  const time = at !== null && !moving ? eventTime(at, item.timezone, viewerZone) : null;
   const label = eventLabel(item, time?.local ?? null);
   const liveUrl = liveUrlOf(item);
   const draggable = Boolean(dragProps);
@@ -95,10 +112,12 @@ export function EventChip({
     "group/event relative flex w-full min-w-0 items-center overflow-hidden rounded-md border text-left transition duration-200 ease-enmo",
     // In a month cell every pixel counts: tight gaps, so the time, state and DRY tag all fit.
     roomy ? "min-h-11 gap-2 py-2 pr-2.5 pl-3" : "gap-1 py-0.5 pr-1 pl-2",
-    item.kind === "ghost"
-      ? "border-dashed border-paper/30 bg-transparent"
-      : "border-line bg-panel hover:border-paper/20",
-    status.tone === "failed" && "border-red-400/35",
+    STATE_SURFACE[state],
+    item.kind === "proposal"
+      ? "hover:border-amber-400"
+      : item.kind === "job" && state !== "failed"
+        ? "hover:border-paper/30"
+        : null,
     moving && "shimmer",
     draggable && "cursor-grab touch-none active:cursor-grabbing",
     lifted && "opacity-30",
@@ -117,30 +136,64 @@ export function EventChip({
         )}
       />
       <span className={cx("flex min-w-0 flex-1 items-center", roomy ? "gap-2" : "gap-1")}>
-        {item.kind === "job" ? (
+        {item.kind !== "ghost" ? (
           <span className={cx("leading-none tabular-nums text-paper", textClass)}>
             {time?.local ?? "…"}
           </span>
-        ) : null}
-        {status.tone === "waiting" ? null : <PublishMark status={status} className="min-w-0" />}
+        ) : null}{" "}
+        <span
+          className={cx(
+            "inline-flex shrink-0 items-center gap-1 leading-none whitespace-nowrap tabular-nums",
+            textClass,
+            STATE_WORD[state],
+          )}
+        >
+          <CalendarStateMark state={state} />
+          {QUIET.has(state) ? null : status.label}
+        </span>{" "}
         {roomy ? (
           <span className={cx("shrink-0 leading-none text-paper/85", textClass)}>
             {PLATFORM_LABEL[item.platform]}
           </span>
-        ) : null}
-        <span className={cx("min-w-0 flex-1 truncate leading-tight text-steel", textClass)}>
-          {roomy
-            ? `${showClient ? `${item.clientName} · ` : ""}${item.title}`
-            : showClient
-              ? item.clientName
-              : item.title}
-        </span>
+        ) : null}{" "}
+        {/* One name alone sets the direction, so a cut Arabic name loses its end; two names on a
+            line are each isolated, so the separator stays between them. */}
+        <span
+          dir="auto"
+          className={cx("min-w-0 flex-1 truncate text-left leading-tight text-steel", textClass)}
+        >
+          {roomy && showClient ? (
+            <>
+              <UserText>{item.clientName}</UserText> · <UserText>{item.title}</UserText>
+            </>
+          ) : showClient && !roomy ? (
+            item.clientName
+          ) : (
+            item.title
+          )}
+        </span>{" "}
         {item.kind === "job" && item.dryRun ? <DryRunTag /> : null}
       </span>
     </>
   );
 
-  const title = time ? `${item.title}\n${time.tooltip}` : item.title;
+  const title = chipTitle(item, time);
+  // What the chip shows, in the order it shows it, ahead of the full description: a name that
+  // begins with the visible words is the one a voice user can say (WCAG 2.5.3).
+  const shown = [
+    item.kind !== "ghost" ? (time?.local ?? "…") : null,
+    QUIET.has(state) ? null : status.label,
+    roomy ? PLATFORM_LABEL[item.platform] : null,
+    roomy
+      ? `${showClient ? `${item.clientName} · ` : ""}${item.title}`
+      : showClient
+        ? item.clientName
+        : item.title,
+    item.kind === "job" && item.dryRun ? "Test" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const name = `${shown}, ${label}`;
 
   if (liveUrl && !overlay) {
     return (
@@ -148,8 +201,9 @@ export function EventChip({
         href={liveUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`${label}, open the live post`}
+        aria-label={`${name}, open the live post`}
         title={title}
+        data-state={state}
         className={className}
       >
         {body}
@@ -161,8 +215,9 @@ export function EventChip({
       ref={dragRef}
       type="button"
       {...dragProps}
-      aria-label={label}
+      aria-label={name}
       title={title}
+      data-state={state}
       onClick={onOpen}
       className={className}
     >

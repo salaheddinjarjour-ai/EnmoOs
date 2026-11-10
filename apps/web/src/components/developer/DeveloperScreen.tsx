@@ -2,25 +2,44 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProviderUsageCard } from "@/components/command/ProviderUsageCard";
+import { RuntimeProblem } from "@/components/command/RuntimeProblem";
 import { SystemCard } from "@/components/command/SystemCard";
 import { IntegrationsScreen } from "@/components/integrations/IntegrationsScreen";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { SkeletonText } from "@/components/ui/Skeleton";
+import { FormAlert } from "@/components/ui/Field";
+import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useCan } from "@/lib/auth";
 import { CHANGELOG, type ChangeKind } from "@/lib/changelog";
-import { useRuntimeCapabilities } from "@/lib/capabilities";
-import { DEVELOPER_TABS, developerTabOf, runtimeRows } from "./developer-model";
+import { runtimeView, useRuntimeCapabilities } from "@/lib/capabilities";
+import {
+  DEVELOPER_TABS,
+  developerTabOf,
+  KEYS_NOTE,
+  readinessCards,
+  runtimeRows,
+  type Readiness,
+} from "./developer-model";
 
 /*
  * Developer: everything about the system from an IT and development point of view, so the work
  * screens stay about work. Status (how it runs), Integrations (the outside services), Usage (what
  * each provider was used for) and Updates (the changelog). The sub-tab is kept in the address
  * (`?tab=`); /integrations redirects to ?tab=integrations. Shown to those who hold
- * integrations.read, the capability the Integrations screen has always needed.
+ * integrations.read, the capability the Integrations screen has always needed. Status opens with
+ * what is ready and what isn't (milestone 8): image generation, video generation, publishing and
+ * analytics, from what the server reports; keys stay in the server's settings and never show here.
  */
+
+const READINESS_TONE: Record<Readiness, BadgeTone> = {
+  "set-up": "neutral",
+  partly: "warning",
+  limited: "warning",
+  "stand-in": "warning",
+};
 
 const KIND_TONE: Record<ChangeKind, BadgeTone> = {
   new: "positive",
@@ -57,9 +76,12 @@ export function DeveloperScreen() {
 
   const content: Record<(typeof DEVELOPER_TABS)[number]["id"], React.ReactNode> = {
     status: (
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <SystemCard />
-        <RuntimeCard />
+      <div className="flex flex-col gap-6">
+        <ReadinessCards />
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <SystemCard />
+          <RuntimeCard />
+        </div>
       </div>
     ),
     integrations: <IntegrationsScreen />,
@@ -92,6 +114,58 @@ export function DeveloperScreen() {
   );
 }
 
+/** Status's four cards: what is ready and what isn't, from GET /v1/capabilities. */
+function ReadinessCards() {
+  const runtime = useRuntimeCapabilities();
+  const view = runtimeView(runtime);
+  return (
+    <section aria-labelledby="readiness" className="flex flex-col gap-3">
+      <h2 id="readiness" className="text-xs font-medium text-steel">
+        What is ready
+      </h2>
+      {view === "loading" ? (
+        <LoadingRegion label="Loading what is ready">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((slot) => (
+              <Skeleton key={slot} className="h-28 w-full rounded-2xl" />
+            ))}
+          </div>
+        </LoadingRegion>
+      ) : view === "failed" || runtime.data === undefined ? (
+        <div className="flex flex-col items-start gap-3">
+          <FormAlert>
+            The server didn&apos;t say what is ready. Check that the API is up, then try again.
+          </FormAlert>
+          <Button
+            size="sm"
+            loading={runtime.fetchStatus === "fetching"}
+            onClick={() => void runtime.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <ul aria-label="What is ready" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {readinessCards(runtime.data).map((card) => (
+            <li
+              key={card.id}
+              aria-label={card.title}
+              className="card-shadow flex min-w-0 flex-col gap-2.5 rounded-2xl border border-line bg-panel p-4"
+            >
+              <h3 className="text-sm font-medium text-paper">{card.title}</h3>
+              <Badge tone={READINESS_TONE[card.readiness]} className="self-start">
+                {card.badge}
+              </Badge>
+              <p className="text-xs leading-relaxed text-steel">{card.note}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-steel">{KEYS_NOTE}</p>
+    </section>
+  );
+}
+
 /** What GET /v1/capabilities reports, in plain rows. */
 function RuntimeCard() {
   const runtime = useRuntimeCapabilities();
@@ -106,13 +180,7 @@ function RuntimeCard() {
       >
         Runtime
       </h2>
-      {runtime.isPending ? (
-        <SkeletonText lines={5} />
-      ) : runtime.isError ? (
-        <p className="text-sm text-steel">
-          The server didn&apos;t say how it runs. Check that the API is up.
-        </p>
-      ) : (
+      {runtime.data !== undefined ? (
         <dl className="flex flex-col gap-2">
           {runtimeRows(runtime.data).map((row) => (
             <div
@@ -124,6 +192,10 @@ function RuntimeCard() {
             </div>
           ))}
         </dl>
+      ) : runtimeView(runtime) === "failed" ? (
+        <RuntimeProblem runtime={runtime} />
+      ) : (
+        <SkeletonText lines={6} />
       )}
     </section>
   );

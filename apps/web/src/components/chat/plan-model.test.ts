@@ -1,6 +1,12 @@
 import type { PlannedPost } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { deliverables, expectedOutput, postingTimeline } from "./plan-model";
+import {
+  deliverables,
+  expectedOutput,
+  isVideoPost,
+  outputMix,
+  postingTimeline,
+} from "./plan-model";
 
 function post(overrides: Partial<PlannedPost>): PlannedPost {
   return {
@@ -52,6 +58,29 @@ describe("expectedOutput", () => {
       "5 posts: 3 videos, 1 image post and 1 story, with captions written for each platform and every visual cut to the formats it runs in.",
     );
     expect(expectedOutput([post({ type: "STATIC" })])).toMatch(/^1 post: 1 image post,/);
+  });
+});
+
+describe("outputMix", () => {
+  it("counts the posts by kind, video first", () => {
+    expect(outputMix(posts)).toBe("3 videos, 1 image post and 1 story");
+    expect(outputMix([post({ type: "TIKTOK" })])).toBe("1 video");
+    expect(outputMix([post({ type: "STATIC" }), post({ type: "CAROUSEL" })])).toBe("2 image posts");
+    expect(outputMix([])).toBe("");
+    // It is the middle of the sentence the plan card has always shown.
+    expect(expectedOutput(posts)).toContain(`5 posts: ${outputMix(posts)}, with captions`);
+  });
+
+  it("can word a post planned as video without promising a video", () => {
+    const planned = ["post planned as video", "posts planned as video"] as const;
+    expect(outputMix(posts, planned)).toBe("3 posts planned as video, 1 image post and 1 story");
+    expect(outputMix([post({ type: "REEL" })], planned)).toBe("1 post planned as video");
+  });
+
+  it("knows which post types are video", () => {
+    expect(
+      (["REEL", "TIKTOK", "CAROUSEL", "STATIC", "STORY"] as const).filter(isVideoPost),
+    ).toEqual(["REEL", "TIKTOK"]);
   });
 });
 

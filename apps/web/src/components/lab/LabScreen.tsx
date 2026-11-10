@@ -5,10 +5,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClientRail } from "@/components/clients/ClientRail";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
@@ -32,7 +34,12 @@ import { usePosts } from "@/hooks/usePosts";
 import { useUploads } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { withClient as briefFor } from "@/lib/client-param";
+import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { clientIdFromParams, withClient as briefFor } from "@/lib/client-param";
+import { usePageTools } from "@/lib/page-tools";
+import { LAB_VIEW_PARAM, labViewOf, withLabView } from "./design-model";
+import { DesignShelf } from "./DesignShelf";
+import { DesignView } from "./DesignView";
 import { downloadClientZip, type ZipProgress } from "./download";
 import { DeliverablesPanel } from "./DeliverablesPanel";
 import {
@@ -42,6 +49,7 @@ import {
   nextShown,
   shelfOf,
   tabOf,
+  videoShelfNote,
   visibleTabs,
   withClient,
   withShelf,
@@ -49,15 +57,24 @@ import {
   type LabTab,
 } from "./lab-model";
 import { RenderingNow } from "./RenderingNow";
+import { LabClientLine } from "./LabClientLine";
+import { labCount } from "./lab-count";
 
 /*
- * ENMO Lab (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
+ * EnmoLab (UI revision R15–R18, reorganised in the style refresh): one screen. The client column
  * stays on the left; the main area has pill tabs with counts (Assets, Footage, and Rendering now
  * while something renders). Assets has a sticky toolbar (shelves, search, filters) over an even
  * grid of picture-first cards, "Show more" for the next page; a take opens in the drawer, where
  * its versions read as a revision chat and the next instruction regenerates it in place. "New
  * brief" and "Download all" sit in the page header. The address carries the client, the filters,
  * the tab (`?tab=`) and the open take (`?asset=`), so old Vault links land on the same take.
+ * Under the tabs, a chosen client's pictures from its quick conversations have a section of their
+ * own (ConversationPictures): they belong to no post, so no tab lists them.
+ *
+ * The Design view (`?view=design`, DesignView) shows the client's own OpenDesign project in place
+ * of all that: the right rail's Design tool and the header's "Design workspace" open it, Close
+ * leaves it. The client is the one in the client bar, which the Lab follows while it stays open.
+ * What was brought back from it sits under the deliverables, in "From Design" (DesignShelf).
  */
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -76,6 +93,7 @@ export function LabScreen() {
   const q = useDebouncedValue(filters.q, SEARCH_DEBOUNCE_MS);
   const applied = useMemo<Filters>(() => ({ ...filters, q }), [filters, q]);
   const openId = params.get("asset");
+  const view = labViewOf(params.get(LAB_VIEW_PARAM));
 
   const list = useAssetList(toAssetListFilters(applied));
   const clients = useClients();
@@ -84,7 +102,8 @@ export function LabScreen() {
   const canBrief = useCan("campaigns.create");
   const canAddClient = useCan("clients.write");
 
-  const searchWithTab = (base: string) => withTab(base, tab.chosen ? tab.id : impliedTab(base));
+  const searchWithTab = (base: string) =>
+    withLabView(withTab(base, tab.chosen ? tab.id : impliedTab(base)), view);
   const search = searchWithTab(vaultSearch(applied, openId));
   const currentSearch = params.size > 0 ? `?${params.toString()}` : "";
   useEffect(() => {
@@ -106,6 +125,36 @@ export function LabScreen() {
         (campaignId) => campaigns.data?.find((c) => c.id === campaignId)?.client?.id,
       ),
     );
+  // The client bar, and the browser's back and forward, change the client in the address while
+  // the Lab stays mounted: the Lab follows. Its own picks reach the address through the effect
+  // above and arrive here as no change.
+  const addressClient = clientIdFromParams(params);
+  const [seenClient, setSeenClient] = useState(addressClient);
+  if (addressClient !== seenClient) {
+    setSeenClient(addressClient);
+    if (addressClient !== filters.clientId) pickClient(addressClient);
+  }
+
+  // The Design view is a real place only where the workspace is set up (or where it is open).
+  const runtime = useRuntimeCapabilities();
+  const designReady = runtime.data?.design.available === true;
+  const designLink = `${pathname}${withLabView(search, "design")}`;
+  usePageTools(
+    roster.length > 0 && (designReady || view === "design")
+      ? [
+          {
+            id: "design",
+            label: "Design",
+            icon: "design",
+            href: designLink,
+            active: view === "design",
+          },
+        ]
+      : [],
+  );
+  // Rewritten in place, as the campaign's views are: the Lab's tabs and filters stay as they were.
+  const closeDesign = () =>
+    window.history.replaceState(null, "", `${pathname}${withLabView(search, "lab")}`);
 
   // The same reads as the Rendering now and Footage panels, so the tab counts cost no extra calls.
   const rendering = useAssetList({
@@ -137,14 +186,15 @@ export function LabScreen() {
   const narrowed = hasActiveFilters({ ...applied, clientId: null, kind: null, variants: false });
   const unit = applied.variants ? ["frame", "frames"] : ["take", "takes"];
   const settling = filters.q !== q || (list.isPlaceholderData && list.isFetching);
+  const shelfNote = videoShelfNote(shelf, assets);
 
   if (clients.isSuccess && roster.length === 0) {
     return (
       <>
-        <PageHeader hidden title="ENMO Lab" />
+        <PageHeader hidden title="EnmoLab" />
         <EmptyState
           title="No clients yet."
-          description="The Lab keeps every video, image and post the team makes, client by client. Add a client, then start a brief."
+          description="Everything the team makes, client by client. Add a client, then start a brief."
           action={
             canAddClient ? (
               <ButtonLink href="/clients" variant="primary" size="lg">
@@ -157,9 +207,22 @@ export function LabScreen() {
     );
   }
 
+  if (view === "design") {
+    return (
+      <DesignView
+        client={client}
+        clients={roster}
+        clientsLoading={clients.isPending}
+        clientsError={clients.error}
+        onRetryClients={() => void clients.refetch()}
+        onClose={closeDesign}
+      />
+    );
+  }
+
   const assetsPanel = (
     <>
-      <div className="sticky top-16 z-20 -mx-2 mb-4 bg-void/90 px-2 py-2 backdrop-blur-md">
+      <div className="sticky top-[var(--shell-top)] z-20 -mx-2 mb-4 bg-void/90 px-2 py-2 backdrop-blur-md">
         <VaultFilters
           filters={filters}
           onChange={setFilters}
@@ -185,11 +248,15 @@ export function LabScreen() {
       ) : assets.length === 0 && !narrowed ? (
         <EmptyState
           title={
-            shelf === "frames"
-              ? "No platform frames yet."
-              : client
-                ? `Nothing for ${client.name} yet.`
-                : "Nothing here yet."
+            shelf === "frames" ? (
+              "No platform frames yet."
+            ) : client ? (
+              <>
+                Nothing for <Name>{client.name}</Name> yet.
+              </>
+            ) : (
+              "Nothing here yet."
+            )
           }
           description={
             shelf === "frames"
@@ -199,7 +266,7 @@ export function LabScreen() {
           action={
             canBrief ? (
               <ButtonLink href={briefFor("/brief", client?.id)} variant="primary" size="lg">
-                Start a brief
+                Make something
               </ButtonLink>
             ) : null
           }
@@ -240,6 +307,15 @@ export function LabScreen() {
             {list.hasNextPage ? "+" : ""} {assets.length === 1 ? unit[0] : unit[1]}
             {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}
           </p>
+          {shelfNote ? (
+            <p
+              role="note"
+              className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-steel"
+            >
+              <Badge tone="warning">Stand-ins</Badge>
+              <span>{shelfNote}</span>
+            </p>
+          ) : null}
           <AssetGrid
             assets={applied.variants ? assets : assets.slice(0, shown)}
             frames={applied.variants}
@@ -261,12 +337,20 @@ export function LabScreen() {
     deliverables: {
       count: deliverables.data ? String(deliverables.data.length) : undefined,
       node: (
-        <DeliverablesPanel
-          posts={deliverables}
-          client={client ? { id: client.id, name: client.name } : null}
-          briefHref={briefFor("/brief", client?.id)}
-          canBrief={canBrief}
-        />
+        <>
+          <DeliverablesPanel
+            posts={deliverables}
+            client={client ? { id: client.id, name: client.name } : null}
+            briefHref={briefFor("/brief", client?.id)}
+            canBrief={canBrief}
+            designHref={client && designReady ? designLink : null}
+            onOpenPicture={openTake}
+          />
+          <DesignShelf
+            client={client ? { id: client.id, name: client.name } : null}
+            onOpenAsset={openTake}
+          />
+        </>
       ),
     },
     assets: {
@@ -286,12 +370,12 @@ export function LabScreen() {
           <RenderingNow clientId={filters.clientId} onOpen={openTake} />
         ) : (
           <EmptyState
-            title="Nothing is rendering."
+            title="Nothing here yet."
             description="Videos and images queue here while they render, with the time each probably has left."
             action={
               canBrief ? (
                 <ButtonLink href={briefFor("/brief", client?.id)} variant="primary">
-                  Start a brief
+                  Make something
                 </ButtonLink>
               ) : null
             }
@@ -310,19 +394,30 @@ export function LabScreen() {
     <>
       <PageHeader
         hidden
-        title="ENMO Lab"
+        title="EnmoLab"
         description={
-          client
-            ? `${client.name} · ${client.counts.campaigns} ${client.counts.campaigns === 1 ? "campaign" : "campaigns"} · ${client.counts.posts} ${client.counts.posts === 1 ? "deliverable" : "deliverables"}`
-            : "Pick a client to see only its work and download it in one zip."
+          client ? (
+            <LabClientLine client={client} />
+          ) : (
+            "Pick a client to see only its work and download it in one zip."
+          )
         }
         actions={
           client ? (
             <>
               {canBrief ? (
                 <ButtonLink href={briefFor("/brief", client.id)} variant="secondary" size="sm">
-                  New brief
+                  Make something
                 </ButtonLink>
+              ) : null}
+              {/* A third button does not fit beside the others on a phone, where the rail's
+                  Design tool is the way in. */}
+              {designReady ? (
+                <span className="hidden sm:contents">
+                  <ButtonLink href={designLink} variant="secondary" size="sm">
+                    Design workspace
+                  </ButtonLink>
+                </span>
               ) : null}
               <DownloadAll key={client.id} client={{ id: client.id, name: client.name }} />
             </>
@@ -335,6 +430,7 @@ export function LabScreen() {
           loading={clients.isPending}
           picked={filters.clientId}
           onPick={pickClient}
+          countOf={(item) => labCount(item.counts)}
         />
         <div className="min-w-0">
           <Tabs
@@ -389,16 +485,24 @@ function DownloadAll({ client }: { client: NamedRef }) {
       if (result.saved === 0 && notes.length === 0) {
         toast.show({
           title: "Nothing to download yet",
-          description: `${client.name} has no finished files.`,
+          description: (
+            <>
+              <Name>{client.name}</Name> has no finished files.
+            </>
+          ),
         });
       } else if (result.saved === 0) {
         toast.error("Nothing could be saved", notes.join(" "));
       } else {
         toast.success(
           `Saved ${result.saved} ${result.saved === 1 ? "file" : "files"}`,
-          notes.length > 0
-            ? notes.join(" ")
-            : `Everything finished for ${client.name}, in one zip.`,
+          notes.length > 0 ? (
+            notes.join(" ")
+          ) : (
+            <>
+              Everything finished for <Name>{client.name}</Name>, in one zip.
+            </>
+          ),
         );
       }
     } catch (error) {

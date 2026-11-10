@@ -8,9 +8,11 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { useApprovals, useApproveAll } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
@@ -126,7 +128,10 @@ export function ApprovalsScreen() {
         const notice = approveAllNotice(result);
         toast.success(
           notice.title,
-          `${notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all by ${user.name}.`,
+          <>
+            {notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all
+            by <Name>{user.name}</Name>.
+          </>,
         );
       },
     });
@@ -162,7 +167,6 @@ export function ApprovalsScreen() {
                   <ApprovalFilters
                     filters={filters}
                     onChange={setFilters}
-                    clients={clients.data ?? []}
                     campaigns={campaigns.data ?? []}
                   />
                   {mine.length > 0 ? (
@@ -195,7 +199,7 @@ export function ApprovalsScreen() {
                     action={
                       canBrief ? (
                         <ButtonLink href="/brief" variant="primary" size="lg">
-                          Start a brief
+                          Make something
                         </ButtonLink>
                       ) : null
                     }
@@ -270,9 +274,9 @@ export function ApprovalsScreen() {
         description={
           <>
             Your step of the approval chain is approved on each selected post. It&apos;s logged to
-            the audit trail as one approve-all by {user.name}. A post whose chain has later steps,
-            or whose step needs another signature, waits for them; the rest go to the Publisher to
-            be scheduled.
+            the audit trail as one approve-all by <UserText>{user.name}</UserText>. A post whose
+            chain has later steps, or whose step needs another signature, waits for them; the rest
+            go to the Publisher to be scheduled.
           </>
         }
         confirmLabel={`Approve ${selected.size}`}

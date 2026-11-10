@@ -1,4 +1,4 @@
-import type { Client } from "@enmo/db";
+import { createPrisma, type Client } from "@enmo/db";
 import {
   calendarGhostId,
   type CalendarGhostItem,
@@ -7,10 +7,12 @@ import {
   type CalendarResponse,
 } from "@enmo/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { listCalendar } from "../../src/services/calendar";
 import { buildTestApp, type TestApp } from "../helpers/app";
 import { sessionCookieFor, type CookieHeader } from "../helpers/auth";
-import { testDb } from "../helpers/db";
+import { integrationDatabaseUrl, testDb } from "../helpers/db";
 import { createAsset, createClient, createUser, type TestUser } from "../helpers/factories";
+import { openLatencyLink } from "../helpers/latency-link";
 import { RIYADH, seedPublishPost } from "../helpers/publish-fixtures";
 import { sender } from "../helpers/route-fixtures";
 
@@ -374,5 +376,37 @@ describe("GET /v1/calendar", () => {
         .statusCode,
     ).toBe(404);
     expect((await send("GET", "/v1/calendar?from=2027-03-01&to=2027-03-31")).statusCode).toBe(401);
+  });
+
+  it("reads the month in three round trips to the database, not one per relation in turn", async () => {
+    // A job, a ghost and a take: every read has rows to follow.
+    const { post } = await seedPublishPost({
+      createdBy: admin,
+      client: riyadh,
+      jobs: [{ platform: "INSTAGRAM", scheduledFor: "2027-03-02T08:00:00.000Z" }],
+    });
+    const take = await createAsset({ client: riyadh, postId: post.id });
+    const roundTripMs = 100;
+    const link = await openLatencyLink(roundTripMs, integrationDatabaseUrl());
+    const prisma = createPrisma(link.via(integrationDatabaseUrl()));
+    try {
+      const query = { from: "2027-03-01", to: "2027-03-31", clientId: riyadh.id };
+      // The first read opens the pool's connections; the second only pays for its queries.
+      await listCalendar({ prisma }, query);
+      const started = performance.now();
+      const { items } = await listCalendar({ prisma }, query);
+      const elapsedMs = performance.now() - started;
+
+      expect(items.map((item) => [item.kind, item.platform, item.thumbUrl])).toEqual([
+        ["job", "INSTAGRAM", take.url],
+        ["ghost", "FACEBOOK", take.url],
+      ]);
+      expect(elapsedMs, `${Math.round(elapsedMs)} ms at ${roundTripMs} ms a trip`).toBeLessThan(
+        5 * roundTripMs,
+      );
+    } finally {
+      await prisma.$disconnect();
+      await link.close();
+    }
   });
 });

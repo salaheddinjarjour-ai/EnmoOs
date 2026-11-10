@@ -271,6 +271,48 @@ describe("colours and fonts", () => {
     expect(firstFamily("inherit")).toBeNull();
   });
 
+  it("never takes a weight, a keyword, a system stand-in or a fallback face for a family", () => {
+    expect(firstFamily("500")).toBeNull();
+    expect(firstFamily("normal")).toBeNull();
+    expect(firstFamily("--font-sans")).toBeNull();
+    // Everything after the system font is a fallback for it, not the site's choice.
+    expect(firstFamily('-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif')).toBe(
+      null,
+    );
+    expect(firstFamily('ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji"')).toBeNull();
+    expect(firstFamily('var(--rd-sans, "Manrope"), system-ui, "Segoe UI"')).toBeNull();
+    // next/font's stand-in face, drawn with a local font until the real one loads.
+    expect(firstFamily("Poppins Fallback")).toBeNull();
+    expect(firstFamily("Poppins, Poppins Fallback")).toBe("Poppins");
+  });
+
+  it("keeps a quoted family that starts with a digit (the 29LT Arabic faces)", () => {
+    expect(firstFamily('"29LT Bukra", sans-serif')).toBe("29LT Bukra");
+    expect(firstFamily("'29LT Zarid Sans', Tajawal, sans-serif")).toBe("29LT Zarid Sans");
+    // Unquoted, a leading digit is still a weight or a size, never a family.
+    expect(firstFamily("500, Tajawal")).toBe("Tajawal");
+  });
+
+  it("reads only families from a Tailwind theme and a next/font page (enmo.marketing's CSS)", () => {
+    // The declarations that made a live scan report "500, 600, 700 (not one we ship)".
+    const css = [
+      ":root{--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;",
+      '--font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif;',
+      '--font-display:"Clash Display","Satoshi",system-ui,sans-serif;--font-size-lg:1.125rem;',
+      '--enmo-font:var(--rd-sans,"Manrope"),system-ui,-apple-system,"Segoe UI",Roboto;',
+      "--default-font-family:var(--font-sans);--font-feature-settings:normal;",
+      "--tw-font-weight:var(--font-weight-semibold)}",
+      "h1{font-family:Poppins,Poppins Fallback;font-weight:600}",
+      'body{font-family:Manrope,Manrope Fallback}@font-face{font-family:Poppins Fallback;src:local("Arial")}',
+    ].join("");
+    const page = readPage("<html><head><title>x</title></head></html>", PAGE_URL);
+    expect(buildExtraction(page, [css]).fonts.map((font) => font.family)).toEqual([
+      "Clash Display",
+      "Manrope",
+      "Poppins",
+    ]);
+  });
+
   it("maps a family to the fonts we ship", () => {
     expect(brandFontOf("Space Grotesk")).toBe("SPACE_GROTESK");
     expect(brandFontOf("INTER")).toBe("INTER");

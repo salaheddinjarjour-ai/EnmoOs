@@ -14,7 +14,7 @@ import {
   type PostVariantDto,
 } from "@enmo/shared";
 import { API_URL, E2E_ADMIN, WEB_URL } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, scheduleAtOnce, signIn, toast } from "./helpers";
 
 /*
  * Phase 5 exit, in the browser (DESIGN "Phase 5 — Everywhere"): one brief produces posts for
@@ -29,10 +29,10 @@ import { primaryNav, signIn, toast } from "./helpers";
  *     and swipe; the TikTok video plays live in Remotion's Player with its scenes' overlays.
  *   - The top bar names the visual provider, the video assembler and TikTok's audit, and folds
  *     them into one badge on a narrow screen.
- *   - ENMO Lab's Platform frames shelf shows the frames, grouped under the master each was cut from.
+ *   - EnmoLab's Platform frames shelf shows the frames, grouped under the master each was cut from.
  *   - Approved, the posts publish themselves (the ENMO_E2E tick hook runs tick.publish at the last
  *     slot), and each platform's tab links its live post: the carousel has three LIVE links, one
- *     per platform, each with its "Dry run" tag.
+ *     per platform, each with its "Test only" tag.
  *   - Connect TikTok (admin): what the server lacks, the callback's result, and a TikTok account
  *     showing SELF_ONLY and its tokens.
  *
@@ -172,20 +172,25 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await signIn(page, E2E_ADMIN);
 
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Warm, golden and unhurried, like the first bake.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
+  // This spec tests the Publisher's own scheduling: the time is scheduled at once.
+  await scheduleAtOnce(page, shared.clientId);
 
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  await expect(page).toHaveURL(/\/brief$/);
-  const composer = page.getByLabel("Brief the Manager");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
+  // It keeps the client whose page was open.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
@@ -193,7 +198,7 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
 
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
   await expect(page.getByText("Done: all 2 posts are ready for you.")).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
@@ -342,14 +347,17 @@ test("the variant tabs preview each platform at its native ratio, and the carous
 
     // The TikTok: 9:16, played live in Remotion's Player (the Designer's composition once the
     // variant has one, else the EnmoReel with every scene's overlay) while the noop assembler
-    // sends its first clip, which the chip says.
+    // sends its first clip, which the chip says. Here that clip is MockProvider's picture, so the
+    // chip says the file is a stand-in picture and gives it no length.
     const video = variantOf(tiktok, "TIKTOK");
     drawer = await openDrawer(page, tiktok);
     const panel = await openVariantTab(drawer, "TIKTOK");
     const player = panel.getByRole("group", { name: "TikTok 9:16 video, motion preview" });
     await expectRatio(player, nativeRatio(video));
     await expect(panel.getByRole("img", { name: "TikTok 9:16 video, first clip" })).toHaveCount(0);
-    await expect(panel).toContainText("The file is only the first");
+    expect(tiktok.placeholderVisuals).toBe(true);
+    await expect(panel).toContainText("Preview. The file is a stand-in picture, not a video");
+    await expect(panel).not.toContainText("The file is only the first");
     if (video.design) {
       // A designed reel types its words letter by letter, so the chip is what stands still.
       await expect(panel).toContainText("Designed");
@@ -381,6 +389,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
       visual: { provider: "mock" },
       videoAssembly: "noop",
       tiktok: { audited: false },
+      transcription: { provider: "mock" },
     });
     await page.goto("/developer?tab=status");
     const system = page.getByRole("region", { name: "System" });
@@ -389,6 +398,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
       "Test agents",
       "Placeholder images",
       "Dry run",
+      "Sample transcripts",
       "First clip only",
       "TikTok private",
     ]) {
@@ -398,7 +408,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
 
     // The top bar no longer carries the modes: it holds the primary navigation.
     const banner = page.getByRole("banner");
-    await expect(banner.getByText("Dry run", { exact: true })).toHaveCount(0);
+    await expect(banner.getByText("Test only", { exact: true })).toHaveCount(0);
     await expect(banner.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
     // A phone still sees every mode on the card.
@@ -409,7 +419,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
   }
 });
 
-test("ENMO Lab's Platform frames shelf shows the frames, grouped under the master each was cut from", async ({
+test("EnmoLab's Platform frames shelf shows the frames, grouped under the master each was cut from", async ({
   browser,
 }) => {
   const { context, page } = await openAs(browser);
@@ -523,7 +533,7 @@ test("approved, the posts publish in dry run to all three platforms and each tab
       .toEqual(["LIVE", "LIVE"]);
 
     // The carousel has three live URLs, one per platform, each on that platform's tab with the
-    // "Dry run" tag; the TikTok has its own.
+    // "Test only" tag; the TikTok has its own.
     const posts = await campaignPosts(page);
     const { carousel } = await postsByType(page);
     const urls = carousel.publishing.map((entry) => entry.liveUrl);
@@ -547,7 +557,7 @@ test("approved, the posts publish in dry run to all three platforms and each tab
           name: `${PLATFORM_LABEL[entry.platform]} publishing`,
         });
         await expect(state).toContainText("Not posted (test)");
-        await expect(state).toContainText("Dry run");
+        await expect(state).toContainText("Test only");
         await expect(state.getByRole("link", { name: "View live post" })).toHaveCount(0);
       }
       await drawer.getByRole("button", { name: "Close" }).click();

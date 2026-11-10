@@ -106,6 +106,18 @@ export const ClientDto = z.object({
   logoUrl: z.string().nullable(),
   /** Phase 2: an approved post is scheduled only once the client approved it by link. */
   requireClientApproval: z.boolean(),
+  /**
+   * A person approves the Publisher's time for each post before it is scheduled (milestone 7;
+   * on by default). Off: the Publisher's time is scheduled at once.
+   */
+  scheduleApproval: z.boolean(),
+  /** Who created the client; null for clients made before this was recorded. */
+  createdById: Id.nullable(),
+  /**
+   * True while the person who created the client is still adding material and reviewing its
+   * profile. No creative work starts for a client in setup.
+   */
+  inSetup: z.boolean(),
   archivedAt: IsoDateTime.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -123,6 +135,10 @@ export const ClientCounts = z.object({
   socialAccounts: z.number().int().nonnegative(),
   campaigns: z.number().int().nonnegative(),
   posts: z.number().int().nonnegative(),
+  /** Current master takes, as the Lab's Assets tab lists them (old versions and frames aside). */
+  takes: z.number().int().nonnegative(),
+  /** Files on the Lab's Footage shelf: uploads not taken off it. */
+  uploads: z.number().int().nonnegative(),
 });
 export type ClientCounts = z.infer<typeof ClientCounts>;
 
@@ -146,9 +162,19 @@ export const CreateClientRequest = z.object({
   discovery: ClientDiscovery.nullable().default(null),
   /** The client's own site; when given, a brand-kit scan of it is queued (Phase 2, unit D). */
   website: HttpsUrl.nullable().default(null),
+  /**
+   * Open the client in guided setup (add material, review the proposed profile, open the project)
+   * instead of ready to work. Without clients.write only the name, website, time zone and this
+   * are taken from the request.
+   */
+  guidedSetup: z.boolean().default(false),
 });
 export type CreateClientRequest = z.infer<typeof CreateClientRequest>;
 export type CreateClientInput = z.input<typeof CreateClientRequest>;
+
+/** PUT /v1/clients/:id/setup/website → ClientDto. Null clears it. */
+export const SetupWebsiteRequest = z.object({ website: HttpsUrl.nullable() });
+export type SetupWebsiteRequest = z.infer<typeof SetupWebsiteRequest>;
 
 /**
  * PATCH /v1/clients/:id → ClientDto. `visualStyle` replaces the stored tokens (missing leaves take
@@ -169,6 +195,7 @@ export const UpdateClientRequest = z
     // a local-development storage address (http) is judged like a production one.
     logoUrl: z.string().max(2048).nullable(),
     requireClientApproval: z.boolean(),
+    scheduleApproval: z.boolean(),
   })
   .partial()
   .refine((body) => Object.values(body).some((value) => value !== undefined), {

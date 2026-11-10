@@ -1,0 +1,46 @@
+import { DryRunTag } from "@/components/post/PublishStatus";
+import { cx } from "@/components/ui/cx";
+import { CALENDAR_LEGEND, STATE_SURFACE } from "./calendar-model";
+import { CalendarStateMark } from "./CalendarStateMark";
+
+/*
+ * What each look on the calendar means (milestone 7): a small sample of each chip beside its name,
+ * with what it means on hover and for screen readers. A sample draws its state with the chip's own
+ * surface and mark (STATE_SURFACE, CalendarStateMark), so the month shows exactly what the legend
+ * does: dashed and empty (planned), dashed amber with a ring (suggested), solid with a clock
+ * (scheduled), a green dot (live), a crossed-out circle on a raised ground (not posted), a red dot
+ * (failed), and the "Test" tag every test run wears. Each sample carries its state in `data-state`,
+ * as each chip does.
+ */
+
+export function CalendarLegend({ className }: { className?: string }) {
+  return (
+    <ul
+      aria-label="What the calendar shows"
+      className={cx("flex flex-wrap items-center gap-x-4 gap-y-2", className)}
+    >
+      {CALENDAR_LEGEND.map((entry) => (
+        <li key={entry.id} title={entry.note} className="flex items-center gap-1.5">
+          {entry.id === "test-tag" ? (
+            <DryRunTag />
+          ) : (
+            <span
+              aria-hidden
+              data-state={entry.id}
+              className={cx(
+                "inline-flex h-4 w-6 items-center justify-center rounded border",
+                STATE_SURFACE[entry.id],
+              )}
+            >
+              <CalendarStateMark state={entry.id} />
+            </span>
+          )}
+          <span className="text-xs text-paper/85">
+            {entry.id === "test-tag" ? entry.note : entry.label}
+          </span>
+          {entry.id === "test-tag" ? null : <span className="sr-only">: {entry.note}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -9,7 +9,7 @@ import { activeNavItem, navHref, type NavItem } from "./nav";
  * the screens had a keyboard route ("G then a letter"); a client could be reached only by finding
  * it in a list on whichever screen was open. Choosing a client here keeps the screen and swaps the
  * client, the way the navigation carries the current client from screen to screen
- * (lib/current-client.ts). On a screen that is about every client (Command Center, Clients,
+ * (lib/current-client.ts). On a screen that is about every client (Overview, Clients,
  * Developer) there is no such screen to keep, so the client's own page opens instead.
  *
  * Pure, so it is unit-tested.

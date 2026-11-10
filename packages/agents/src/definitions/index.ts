@@ -13,6 +13,8 @@ import type {
   DesignReviewOutput,
   ManagerIntakeInput,
   ManagerIntakeOutput,
+  ManagerOnboardInput,
+  ManagerOnboardOutput,
   ManagerPlanInput,
   ManagerPlanOutput,
   ManagerProfileInput,
@@ -27,8 +29,12 @@ import type {
   ReportOutput,
   StrategistInput,
   StrategistOutput,
+  LogoInput,
+  LogoOutput,
   SteerInput,
   SteerOutput,
+  AnswerInput,
+  AnswerOutput,
   TeachInput,
   TeachOutput,
   VisualDirectInput,
@@ -45,10 +51,13 @@ import { copywriterWrite } from "./copywriter";
 import { visualDirectorDesign, visualDirectorDesignReview } from "./designer";
 import { mediaBuyerPlan } from "./media-buyer";
 import { managerIntake, managerPlan, managerProfile, managerQa } from "./manager";
+import { managerOnboard } from "./onboarding";
 import { publisherSchedule } from "./publisher";
 import { strategistPlan } from "./strategist";
 import { managerTeach } from "./teach";
 import { managerSteer } from "./steer";
+import { managerAnswer } from "./answer";
+import { managerLogo } from "./logo";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 export { adapterAdapt } from "./adapter";
@@ -66,10 +75,13 @@ export {
   managerQa,
 } from "./manager";
 export { mediaBuyerPlan } from "./media-buyer";
+export { managerOnboard } from "./onboarding";
 export { publisherSchedule } from "./publisher";
 export { strategistPlan } from "./strategist";
 export { managerTeach } from "./teach";
 export { managerSteer } from "./steer";
+export { managerAnswer } from "./answer";
+export { managerLogo } from "./logo";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
 /** Every agent action the orchestrator runs, by `${agent}.${action}`. Later phases add theirs. */
@@ -91,10 +103,16 @@ export interface AgentDefinitions {
   // Layer 3 (ADR-0005): the Designer, two actions of the Visual Director.
   "VISUAL_DIRECTOR.design": AgentDefinition<DesignInput, DesignOutput>;
   "VISUAL_DIRECTOR.designReview": AgentDefinition<DesignReviewInput, DesignReviewOutput>;
+  // Roadmap item 2: the client onboarding agent.
+  "MANAGER.onboard": AgentDefinition<ManagerOnboardInput, ManagerOnboardOutput>;
   // Roadmap item 6: teach the team from an upload in the Team tab.
   "MANAGER.teach": AgentDefinition<TeachInput, TeachOutput>;
   // A message to the Manager while the campaign is in production.
   "MANAGER.steer": AgentDefinition<SteerInput, SteerOutput>;
+  // A question about a client, asked outside any campaign.
+  "MANAGER.answer": AgentDefinition<AnswerInput, AnswerOutput>;
+  // Logo ideas: three concept marks for a business that may not be a client yet.
+  "MANAGER.logo": AgentDefinition<LogoInput, LogoOutput>;
 }
 
 export type AgentKey = keyof AgentDefinitions;
@@ -118,8 +136,11 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "MEDIA_BUYER.plan": mediaBuyerPlan,
   "VISUAL_DIRECTOR.design": visualDirectorDesign,
   "VISUAL_DIRECTOR.designReview": visualDirectorDesignReview,
+  "MANAGER.onboard": managerOnboard,
   "MANAGER.teach": managerTeach,
   "MANAGER.steer": managerSteer,
+  "MANAGER.answer": managerAnswer,
+  "MANAGER.logo": managerLogo,
 };
 
 /** The definition for `key`; throws if it hasn't been registered. */

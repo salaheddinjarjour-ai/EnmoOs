@@ -74,11 +74,8 @@ export function EscalationCard({
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-display text-base font-medium tracking-tight text-paper">
-          {AGENT_LABEL[payload.agent]} escalated {subject}
+          {subject} needs you
         </h3>
-        <span className="text-xs text-amber-200 font-medium">
-          {payload.agent.toLowerCase()}.{payload.action} · {payload.reason}
-        </span>
       </header>
       <p className="text-sm text-paper/80">{REASON[payload.reason] ?? payload.reason}.</p>
       {payload.issues.length > 0 ? (

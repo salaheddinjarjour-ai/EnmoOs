@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = {
   clientUpdate: "client.update",
   clientApprovalChain: "client.approval_chain",
   clientArchive: "client.archive",
+  clientSetupComplete: "client.setup_complete",
   socialAccountConnect: "social_account.connect",
   socialAccountDisconnect: "social_account.disconnect",
   socialAccountCheck: "social_account.check",
@@ -28,6 +29,9 @@ export const AUDIT_ACTIONS = {
   publishReschedule: "publish.reschedule",
   publishCancel: "publish.cancel",
   publishRetry: "publish.retry",
+  /** A suggested publishing time approved, or changed to another, in the publishing plan. */
+  publishScheduleApprove: "publish.schedule_approve",
+  publishScheduleChange: "publish.schedule_change",
   // Phase 2
   shareLinkCreate: "share_link.create",
   shareLinkRevoke: "share_link.revoke",
@@ -51,8 +55,16 @@ export const AUDIT_ACTIONS = {
   mediaPlanRevise: "media_plan.revise",
   clientSkillWrite: "client_skill.write",
   brandKitApply: "brand_kit.apply",
+  /** A person accepted (parts of) an onboarding proposal; the client and its skill file changed. */
+  onboardingAccept: "onboarding.accept",
   /** A save of the client's per-service ids (Client.connections). */
   clientConnections: "client.connections",
+  /**
+   * A Manager campaign step (intake, plan) that couldn't finish: it escalated, or its job ran out
+   * of retries (no actor; entityType Campaign; data: step, kind, reason, message). The Command
+   * Center lists it as an alert until the Manager answers the thread again.
+   */
+  managerFailed: "manager.failed",
 } as const;
 export type KnownAuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

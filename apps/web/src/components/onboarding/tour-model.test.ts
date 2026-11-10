@@ -21,20 +21,20 @@ const text = (steps: { title: string; body: string }[]) =>
 describe("higgsfieldTourSteps", () => {
   it("promises a dry run only when the API publishes as a dry run", () => {
     const dryRun = text(higgsfieldTourSteps({ publishMode: "dry-run", canApprovePlans: true }));
-    expect(dryRun).toContain("publishing stays a dry run");
+    expect(dryRun).toContain("nothing is posted");
 
     const live = text(higgsfieldTourSteps({ publishMode: "live", canApprovePlans: true }));
     expect(live).not.toContain("dry run");
     expect(live).toContain("published to the client's connected accounts");
   });
 
-  it("tells only people who can approve plans to press Approve plan", () => {
+  it("tells only people who can approve plans to press Start making it", () => {
     const manager = text(higgsfieldTourSteps({ publishMode: "dry-run", canApprovePlans: true }));
-    expect(manager).toContain("until you press Approve plan");
+    expect(manager).toContain("until you press Start making it");
 
     const editor = text(higgsfieldTourSteps({ publishMode: "dry-run", canApprovePlans: false }));
-    expect(editor).not.toContain("press Approve plan");
-    expect(editor).toContain("a manager on your team approves it");
+    expect(editor).not.toContain("press Start making it");
+    expect(editor).toContain("a manager on your team starts it");
   });
 
   it("leaves step numbers to the dialog's step counter", () => {

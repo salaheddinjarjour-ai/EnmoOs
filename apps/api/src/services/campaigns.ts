@@ -23,10 +23,12 @@ import {
 } from "../orchestrator/messages";
 import { enqueuePlanDraft, isPlanBeingDrafted } from "../orchestrator/plan";
 import { postUpdated } from "../orchestrator/post-status";
+import { failStaleImages } from "../orchestrator/quick-image";
 import { reportProgress } from "../orchestrator/progress";
 import { cancelScheduledWhere } from "../orchestrator/publishing";
 import { UNFINISHED_STATUSES } from "../orchestrator/tasks";
 import type { ServiceUser } from "./actor";
+import { assertClientOpen } from "./client-setup";
 
 /*
  * Campaigns and their chat thread (DESIGN §B "Campaigns and chat", §D, §E). Every stored message
@@ -93,6 +95,7 @@ export async function createCampaignFromMessage(
       select: { archivedAt: true },
     });
     if (!client || client.archivedAt) throw notFound("Client");
+    await assertClientOpen(deps.prisma, input.clientId);
   }
 
   const { campaign, message } = await deps.prisma.$transaction(async (tx) => {
@@ -165,7 +168,8 @@ export async function postUserMessage(
       },
     },
   });
-  if (!thread) throw notFound("Thread");
+  // A quick conversation has no campaign: services/conversations.ts takes its messages.
+  if (!thread?.campaign) throw notFound("Thread");
   const { campaign } = thread;
   if (campaign.status === "ARCHIVED") throw conflict("The campaign is archived");
   const replan =
@@ -366,9 +370,11 @@ export async function listMessages(
 ): Promise<ChatMessageDto[]> {
   const thread = await deps.prisma.chatThread.findUnique({
     where: { id: threadId },
-    select: { id: true },
+    select: { id: true, kind: true },
   });
   if (!thread) throw notFound("Thread");
+  // A picture nothing has moved for is told so here, where its conversation is read.
+  if (thread.kind === "QUICK") await failStaleImages(deps, threadId);
 
   let where: Prisma.ChatMessageWhereInput = { threadId };
   if (after) {

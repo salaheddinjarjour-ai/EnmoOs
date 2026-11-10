@@ -1,7 +1,17 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { API_PORT, API_URL, E2E_ADMIN, PIPELINE_ACTIONS, WEB_PORT, WEB_URL } from "./e2e/env";
+import {
+  API_PORT,
+  API_URL,
+  DESIGN_DAEMON_URL,
+  DESIGN_GATEWAY_ORIGIN,
+  DESIGN_GATEWAY_PORT,
+  E2E_ADMIN,
+  PIPELINE_ACTIONS,
+  WEB_PORT,
+  WEB_URL,
+} from "./e2e/env";
 
 /*
  * Browser e2e (DESIGN §H): `pnpm --filter @enmo/web test:e2e [-- phase1]`.
@@ -93,6 +103,12 @@ export default defineConfig({
         TOKEN_ENC_KEY: E2E_TOKEN_ENC_KEY,
         SEED_ADMIN_EMAIL: E2E_ADMIN.email,
         SEED_ADMIN_PASSWORD: E2E_ADMIN.password,
+        // The Design workspace (apps/api/src/design): the gateway starts beside the API in every
+        // run, so every spec sees the workspace as set up. Only phase12.design (and the design
+        // screenshots) start the fake OpenDesign behind it; nothing else opens the workspace.
+        OPEN_DESIGN_URL: DESIGN_DAEMON_URL,
+        DESIGN_GATEWAY_PORT: String(DESIGN_GATEWAY_PORT),
+        DESIGN_GATEWAY_ORIGIN,
       },
     },
     {

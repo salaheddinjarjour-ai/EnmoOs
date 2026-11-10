@@ -16,6 +16,7 @@ import type {
  * realtime `post.updated`), and `resync` can simply invalidate everything.
  */
 export const queryKeys = {
+  logos: ["logos"],
   clients: {
     lists: () => ["clients", "list"] as const,
     list: (includeArchived: boolean) => ["clients", "list", { includeArchived }] as const,
@@ -47,6 +48,16 @@ export const queryKeys = {
     detail: (campaignId: string) => ["campaigns", "detail", campaignId] as const,
     /** GET /campaigns/:id/tasks */
     tasks: (campaignId: string) => ["campaigns", "detail", campaignId, "tasks"] as const,
+    /**
+     * The campaign's record: what each agent produced (GET /campaigns/:id/results) and what
+     * happened (GET /campaigns/:id/activity). Both sit under one root, so the realtime events that
+     * move a campaign along refresh them with one invalidation.
+     */
+    record: (campaignId: string) => ["campaigns", "detail", campaignId, "record"] as const,
+    results: (campaignId: string) =>
+      ["campaigns", "detail", campaignId, "record", "results"] as const,
+    activity: (campaignId: string) =>
+      ["campaigns", "detail", campaignId, "record", "activity"] as const,
   },
   /**
    * The activity drawer: a campaign's stored attempts (GET /campaigns/:id/agent-runs), the
@@ -63,6 +74,13 @@ export const queryKeys = {
     all: ["threads"] as const,
     /** GET /threads/:id/messages, the whole thread (the `after` cursor only fetches the tail). */
     messages: (threadId: string) => ["threads", threadId, "messages"] as const,
+  },
+  /** A client's conversations (GET /conversations?clientId=), and one by its thread id. */
+  conversations: {
+    all: ["conversations"] as const,
+    lists: () => ["conversations", "list"] as const,
+    list: (clientId: string) => ["conversations", "list", clientId] as const,
+    detail: (threadId: string) => ["conversations", "detail", threadId] as const,
   },
   taskGraphs: {
     all: ["task-graphs"] as const,
@@ -82,6 +100,16 @@ export const queryKeys = {
     list: (filters: Partial<Omit<AssetListQuery, "cursor">> = {}) =>
       ["assets", "list", filters] as const,
     detail: (assetId: string) => ["assets", "detail", assetId] as const,
+  },
+  /**
+   * Designs brought back from a client's OpenDesign project (milestone 6): the project's files as
+   * the daemon lists them now (GET /clients/:id/design/files) and what ENMO holds of them (GET
+   * /clients/:id/design/artifacts).
+   */
+  design: {
+    all: ["design"] as const,
+    files: (clientId: string) => ["design", "files", clientId] as const,
+    artifacts: (clientId: string) => ["design", "artifacts", clientId] as const,
   },
   approvals: {
     all: ["approvals"] as const,
@@ -104,7 +132,7 @@ export const queryKeys = {
     detail: (jobId: string) => ["publish-jobs", jobId] as const,
   },
   /**
-   * The Command Center (GET /dashboard/{pipeline,alerts,learnings,growth}?clientId), one query per
+   * The Overview (GET /dashboard/{pipeline,alerts,learnings,growth}?clientId), one query per
    * client filter. Each read's second element is its root, which realtime events invalidate.
    */
   dashboard: {
@@ -136,4 +164,7 @@ export const PHASE2_ROOT = {
   report: ["reports"],
   contract: ["contracts"],
   mediaPlan: ["media-plans"],
+  teamTask: ["team-tasks"],
+  // The publishing plan (milestone 7): the Publisher's suggested times and what stands before them.
+  scheduleProposal: ["schedule-proposals"],
 } as const satisfies Record<Phase2Entity, readonly [string]>;

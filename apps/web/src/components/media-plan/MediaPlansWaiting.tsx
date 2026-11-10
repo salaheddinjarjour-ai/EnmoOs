@@ -3,6 +3,7 @@
 import { formatMinor } from "@enmo/shared";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
+import { UserText } from "@/components/ui/UserText";
 import { RelativeTime } from "@/components/ui/time";
 import { useMediaPlans } from "@/hooks/useMediaPlans";
 
@@ -34,15 +35,25 @@ export function MediaPlansWaiting({ clientId }: { clientId: string | null }) {
         {items.map((plan) => (
           <li key={plan.id} className="flex flex-wrap items-center justify-between gap-3">
             <Link
+              dir="auto"
               href={`/brief/${encodeURIComponent(plan.campaign.id)}`}
-              className="min-w-0 truncate text-[15px] text-paper underline decoration-steel/40 underline-offset-4 hover:decoration-paper"
+              className="min-w-0 truncate text-[15px] text-paper underline decoration-steel/40 underline-offset-4 hover:decoration-paper text-left"
             >
               {plan.campaign.name}
             </Link>
             <span className="flex items-center gap-3 text-xs text-steel">
-              {plan.client.name} · version {plan.version} ·{" "}
-              {formatMinor(plan.totalBudgetMinor, plan.currency)}
-              {plan.requestedBy ? ` · asked for by ${plan.requestedBy.name}` : ""} ·{" "}
+              {/* One span, so the names' <bdi>s don't each become a flex item. */}
+              <span>
+                <UserText>{plan.client.name}</UserText> · version {plan.version} ·{" "}
+                {formatMinor(plan.totalBudgetMinor, plan.currency)}
+                {plan.requestedBy ? (
+                  <>
+                    {" "}
+                    · asked for by <UserText>{plan.requestedBy.name}</UserText>
+                  </>
+                ) : null}{" "}
+                ·
+              </span>
               <RelativeTime iso={plan.createdAt} />
               <Badge tone="warning">Waiting for approval</Badge>
             </span>

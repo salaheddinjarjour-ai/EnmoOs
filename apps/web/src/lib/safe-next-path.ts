@@ -1,5 +1,5 @@
 /** Where signing in lands when there is no usable `next`. */
-export const DEFAULT_LANDING = "/command";
+export const DEFAULT_LANDING = "/home";
 
 /*
  * The URL parser silently drops ASCII tab, CR and LF, so "/\t/evil.com" parses as the

@@ -5,8 +5,10 @@ import type { TranscribeRequest, Transcription, TranscriptionProvider } from "./
 /*
  * MockTranscription: the default without an account, and what tests and the keyless demo use. The
  * text is a pure function of the file's name, size and the language asked for, so the same upload
- * always reads the same and a test can pin it. It never opens the file. It speaks Arabic when asked
- * for "ar", English otherwise, and times every word like a real service would.
+ * always reads the same and a test can pin it. It never opens the file, so the text is a sample
+ * (the web app says so) and it claims no length for the recording: the length of its own sentences
+ * used to be stored as the file's. It speaks Arabic when asked for "ar", English otherwise, and
+ * times every word like a real service would.
  */
 
 const SENTENCES: Readonly<Record<"ar" | "en", readonly string[]>> = {
@@ -60,7 +62,7 @@ export class MockTranscription implements TranscriptionProvider {
       language,
       text: segments.map((segment) => segment.text).join(" "),
       segments,
-      durationSec: Math.round((cursor - PAUSE_MS) / 100) / 10,
+      durationSec: null,
     });
   }
 }

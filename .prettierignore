@@ -4,3 +4,5 @@ pnpm-lock.yaml
 docs/*.md
 # A sample client website the brand-kit tests read: kept as a site would serve it.
 apps/api/test/fixtures/site
+# Generated engineering plans: kept as delivered, their provenance digests cover the text.
+docs/plans/*-gitnexus-plan-*.md

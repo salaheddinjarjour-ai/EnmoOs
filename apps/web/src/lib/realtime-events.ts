@@ -31,27 +31,52 @@ export type CacheEffect =
 
 const invalidate = (queryKey: QueryKey): CacheEffect => ({ kind: "invalidate", queryKey });
 
-/** Message kinds that move the campaign along (status, clarify count, latest plan). */
+/**
+ * Message kinds that move the campaign along (status, clarify count, latest plan). Every kind but
+ * the progress line also moves its conversation to the top of the client's list, which is ordered
+ * by the last message.
+ */
 function messageEffects(message: ChatMessageDto): CacheEffect[] {
+  const conversations = invalidate(queryKeys.conversations.lists());
   switch (message.kind) {
     case "PROGRESS":
       // Upserted on every task transition: the payload carries the counts the feed draws.
       return [];
     case "TEXT":
+      return [invalidate(queryKeys.campaigns.all), conversations];
     case "CLARIFY":
     case "BRIEF":
-      return [invalidate(queryKeys.campaigns.all)];
+      // The Manager answered: an open alert about a step of its that failed is closed.
+      return [
+        invalidate(queryKeys.campaigns.all),
+        conversations,
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
     case "PLAN":
-      // A new version supersedes the previous one's card.
-      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.taskGraphs.all)];
+      // A new version supersedes the previous one's card, and closes a failed planning's alert.
+      return [
+        invalidate(queryKeys.campaigns.all),
+        invalidate(queryKeys.taskGraphs.all),
+        conversations,
+        invalidate(queryKeys.dashboard.alertLists()),
+      ];
     case "POST_CARD":
       return [
         invalidate(queryKeys.campaigns.all),
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.approvals.all),
+        conversations,
       ];
     case "ESCALATION":
-      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.posts.all)];
+      return [invalidate(queryKeys.campaigns.all), invalidate(queryKeys.posts.all), conversations];
+    case "IMAGE":
+      // A quick conversation's picture: once it is ready it is listed in EnmoLab too, and it is
+      // the version a change can be asked of.
+      return [invalidate(queryKeys.assets.lists()), conversations];
+    case "INTENT":
+    case "MOVED":
+    case "ANSWER":
+      return [conversations];
   }
 }
 
@@ -64,10 +89,12 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         ...messageEffects(event.payload.message),
       ];
     case "agent.status":
-      // A task that finishes has stored its attempts; the activity drawer lists them.
+      // A task that finishes has stored its attempts; the activity drawer lists them. The
+      // campaign's record (agent results and activity) is read from the same tasks.
       return [
         invalidate(queryKeys.campaigns.tasks(event.payload.campaignId)),
         invalidate(queryKeys.agentActivity.runs(event.payload.campaignId)),
+        invalidate(queryKeys.campaigns.record(event.payload.campaignId)),
       ];
     case "agent.stream":
       // Folded into the live attempts only while a drawer holds them; an attempt's end means its
@@ -85,7 +112,7 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.taskGraphs.all),
       ];
     case "post.updated":
-      // The calendar's ghost slots show the planned post's status and hook; the Command Center's
+      // The calendar's ghost slots show the planned post's status and hook; the Overview's
       // kanban and growth tiles count posts by status (live, scored), and its alerts list flagged
       // and failed posts. The Strategist marks the learnings it acted on applied in the
       // transaction that sets its posts' angles, and those post updates are the only event it
@@ -98,33 +125,50 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
         invalidate(queryKeys.dashboard.growths()),
         invalidate(queryKeys.dashboard.learningLists()),
         invalidate(queryKeys.dashboard.alertLists()),
+        // The campaign's record lists the post being sent for approval and decided on.
+        invalidate(queryKeys.campaigns.record(event.payload.campaignId)),
       ];
     case "scores.updated":
       // Scores only show in the growth tiles' weekly series.
       return [invalidate(queryKeys.dashboard.growths())];
     case "asset.updated":
       // Cards read PostDto.currentAssets; the Vault lists and lineages read the assets; calendar
-      // items show the post's first current take.
+      // items show the post's first current take. A campaign's record lists each render. What was
+      // brought in from Design says which version it became and whether that is still current.
+      // The Lab's client column counts current takes, which only a new take (created QUEUED) or one
+      // that stopped being current changes; a batch render's other steps would refetch the client
+      // list in every tab for nothing.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.assets.all),
         invalidate(queryKeys.calendar.all),
+        invalidate(queryKeys.design.all),
+        ...(event.payload.campaignId
+          ? [invalidate(queryKeys.campaigns.record(event.payload.campaignId))]
+          : []),
+        ...(event.payload.status === "QUEUED" || !event.payload.isCurrent
+          ? [invalidate(queryKeys.clients.lists())]
+          : []),
       ];
     case "publish.updated":
       // Cards read PostDto.publishing; the calendar places the job on its day; a failed job is an
-      // alert on the Command Center.
+      // alert on the Overview.
       return [
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.calendar.all),
         invalidate(queryKeys.dashboard.alertLists()),
+        // The publishing plan's approved list shows each time where its job is now.
+        invalidate(PHASE2_ROOT.scheduleProposal),
       ];
     case "approval.created":
     case "approval.resolved":
-      // The growth tiles' approval pass rate counts resolved rounds.
+      // The growth tiles' approval pass rate counts resolved rounds. The campaign's record
+      // lists each round and each decision.
       return [
         invalidate(queryKeys.approvals.all),
         invalidate(queryKeys.posts.all),
         invalidate(queryKeys.dashboard.growths()),
+        invalidate(queryKeys.campaigns.record(event.payload.campaignId)),
       ];
     case "alert":
       return [
@@ -151,7 +195,8 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
       return [{ kind: "setBudget", budget: event.payload }];
     case "entity.updated": {
       // Phase 2: every query under the entity's root. A client's answer also shows on the posts
-      // it is about, and a changed profile (logo, site, skill) on the client itself.
+      // it is about, and a changed profile (logo, site, skill) on the client itself. The Lab's
+      // client column counts the shelf, so an upload refreshes the client list too.
       const { entity } = event.payload;
       return [
         invalidate(PHASE2_ROOT[entity]),
@@ -159,6 +204,11 @@ export function effectsOf(event: RealtimeEvent): CacheEffect[] {
           ? [invalidate(queryKeys.approvals.all), invalidate(queryKeys.posts.all)]
           : []),
         ...(entity === "clientProfile" ? [invalidate(["clients"])] : []),
+        // A suggested time sits on the calendar too, and approving one schedules the post.
+        ...(entity === "scheduleProposal"
+          ? [invalidate(queryKeys.calendar.all), invalidate(queryKeys.posts.all)]
+          : []),
+        ...(entity === "upload" ? [invalidate(queryKeys.clients.lists())] : []),
       ];
     }
     case "resync":

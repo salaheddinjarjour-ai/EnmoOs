@@ -15,6 +15,7 @@ import {
 } from "./agent-failure";
 import { brandContextOf } from "./context";
 import { EventBatch } from "./events";
+import { briefableClients } from "../services/client-setup";
 import { lockCampaign } from "./locks";
 import { createAgentMessage, messageCreated } from "./messages";
 
@@ -126,11 +127,9 @@ async function readThread(deps: Deps, job: ManagerIntakeJob): Promise<void> {
   if (!isOpenTurn(messages, job.messageId)) return;
   const turn: IntakeTurn = { messageId: job.messageId, clarifyCount: campaign.clarifyCount };
 
-  const clients = await deps.prisma.client.findMany({
-    where: { archivedAt: null },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, enabledPlatforms: true },
-  });
+  // Active clients out of setup only: the Manager can pick no other (the validator holds it to
+  // this list), so a brief that names no client cannot land on one still being set up.
+  const clients = await briefableClients(deps.prisma);
   const input: ManagerIntakeInput = {
     thread: messages.map(({ role, kind, agent, content }) => ({ role, kind, agent, content })),
     clients,

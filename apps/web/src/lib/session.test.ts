@@ -22,6 +22,7 @@ const session = SessionResponse.parse({
     createdAt: "2026-09-24T10:00:00.000Z",
   },
   capabilities: ["clients.read"],
+  welcome: false,
 });
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -149,7 +150,8 @@ describe("loginHref", () => {
   it("keeps the way back, except to the default landing", () => {
     expect(loginHref("/clients")).toBe("/login?next=%2Fclients");
     expect(loginHref("/clients/c1")).toBe("/login?next=%2Fclients%2Fc1");
-    expect(loginHref("/command")).toBe("/login");
+    expect(loginHref("/brief")).toBe("/login?next=%2Fbrief");
+    expect(loginHref("/home")).toBe("/login");
     expect(loginHref("/")).toBe("/login");
   });
 });

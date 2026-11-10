@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
+import { UserText } from "@/components/ui/UserText";
 import { applyGroups, formatDay } from "./media-plan-model";
 
 /*
@@ -236,7 +237,7 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
               href={`/clients/${encodeURIComponent(plan.client.id)}?tab=connections`}
               className="text-paper underline underline-offset-4"
             >
-              {plan.client.name}&apos;s Connections tab
+              <UserText>{plan.client.name}</UserText>&apos;s Connections tab
             </Link>{" "}
             to see it here.
           </p>

@@ -295,7 +295,7 @@ function ColourSwatch({
           }
         }}
         onBlur={() => setTyping(null)}
-        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-none font-medium aria-[invalid=true]:border-red-400/50"
+        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo font-medium aria-[invalid=true]:border-red-400/50"
       />
       {typingError ? <FieldError id={`${id}-error`}>{typingError}</FieldError> : null}
     </div>

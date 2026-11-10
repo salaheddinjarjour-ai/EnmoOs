@@ -33,7 +33,9 @@ export type ApprovalSummary = z.infer<typeof ApprovalSummary>;
 
 /**
  * Where the post stands on one of its platforms: its variant and that variant's publish job, when
- * they exist. `status` null means nothing is scheduled there yet.
+ * they exist. `status` null means nothing is scheduled there yet. `suggestedFor` is a time the
+ * Publisher (or a teammate) suggested that waits for a manager's approval in the publishing plan
+ * (milestone 7): suggested, not scheduled.
  */
 export const PostPlatformPublishDto = z.object({
   platform: Platform,
@@ -46,6 +48,7 @@ export const PostPlatformPublishDto = z.object({
   liveUrl: z.string().nullable(),
   dryRun: z.boolean().nullable(),
   lastError: z.string().nullable(),
+  suggestedFor: IsoDateTime.nullable(),
 });
 export type PostPlatformPublishDto = z.infer<typeof PostPlatformPublishDto>;
 

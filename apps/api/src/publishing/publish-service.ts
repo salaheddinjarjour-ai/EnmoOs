@@ -7,7 +7,7 @@ import {
   type PublishOutcome,
   type PublishPayload,
 } from "@enmo/providers";
-import { PLATFORM_LABEL, type Platform, type PublishStatus } from "@enmo/shared";
+import { PLATFORM_LABEL, SLOT_RULES, type Platform, type PublishStatus } from "@enmo/shared";
 import type { Deps } from "../deps";
 import {
   enqueuePublishPoll,
@@ -45,7 +45,7 @@ import {
   publishingAccountOf,
   type PublishJobWithContext,
 } from "./context";
-import { checkPublishGuards, decryptAccount } from "./guards";
+import { checkPublishGuards, decryptAccount, PUBLISHING_POST_STATUSES } from "./guards";
 import {
   failJob,
   failJobIn,
@@ -624,6 +624,8 @@ export interface PublishTickReport {
    * on, and QUEUED ones whose re-driven run gave up too.
    */
   stalled: number;
+  /** APPROVED posts whose time came while it still waited for a person, flagged (milestone 7). */
+  suggestionsPassed: number;
   /** APPROVED posts whose publisher.schedule was lost (or gave up once), queued again. */
   rescheduled: number;
 }
@@ -814,6 +816,71 @@ async function scheduleFate(deps: Deps, postId: string, round: number): Promise<
 }
 
 /**
+ * Times suggested for posts that stand approved which came too close to approve (the 30-minute
+ * lead) while they waited for a person (milestone 7): the post is flagged, with an alert, so a
+ * platform isn't left with nothing scheduled and nobody the wiser, whether the post's other
+ * platforms are scheduled or out already or not. Once per post: a post already flagged for
+ * anything is left as it is. Changing the time, approving one, or scheduling it on the calendar
+ * answers the flag.
+ */
+async function flagPassedSuggestions(deps: Deps): Promise<number> {
+  const cutoff = new Date(deps.clock.now().getTime() + SLOT_RULES.minLeadMinutes * 60_000);
+  const passed = await deps.prisma.scheduleProposal.findMany({
+    where: {
+      status: "PROPOSED",
+      slotStart: { lt: cutoff },
+      post: {
+        status: { in: [...PUBLISHING_POST_STATUSES] },
+        needsAttention: false,
+        campaign: { status: { not: "ARCHIVED" } },
+        client: { archivedAt: null },
+      },
+    },
+    orderBy: [{ postId: "asc" }, { slotStart: "asc" }],
+    select: { postId: true, platform: true },
+  });
+  let count = 0;
+  for (const postId of new Set(passed.map((row) => row.postId))) {
+    const platforms = passed
+      .filter((row) => row.postId === postId)
+      .map((row) => PLATFORM_LABEL[row.platform]);
+    const events = new EventBatch();
+    const flagged = await deps.prisma.$transaction(async (tx) => {
+      await lockPost(tx, postId);
+      const [post] = await tx.post.updateManyAndReturn({
+        where: {
+          id: postId,
+          status: { in: [...PUBLISHING_POST_STATUSES] },
+          needsAttention: false,
+          scheduleProposals: { some: { status: "PROPOSED", slotStart: { lt: cutoff } } },
+        },
+        data: {
+          needsAttention: true,
+          attentionReason: clip(
+            `${UNSCHEDULED_ATTENTION_PREFIXES[2]}the time suggested for ${platforms.join(" and ")} wasn't approved in time; change it to a later time in the publishing plan`,
+            500,
+          ),
+        },
+      });
+      if (!post) return false;
+      postUpdated(events, post);
+      events.alert({
+        kind: "stuck",
+        entityType: "Post",
+        entityId: post.id,
+        message: `${post.ref}'s suggested time for ${platforms.join(" and ")} wasn't approved in time. Change it to a later time in the publishing plan.`,
+        clientId: post.clientId,
+        campaignId: post.campaignId,
+      });
+      return true;
+    });
+    await events.publish(deps);
+    if (flagged) count += 1;
+  }
+  return count;
+}
+
+/**
  * The post's schedule gave up twice: flagged with an alert, so people see it and pick its days on
  * the calendar, and tick.publish stops looking at it (it only re-drives posts not flagged).
  */
@@ -845,7 +912,9 @@ async function flagUnscheduled(deps: Deps, postId: string, reason: string): Prom
 /**
  * APPROVED posts that nothing ever scheduled on their approved round: the post-commit enqueue was
  * lost (Redis down) or its job failed. A round that did schedule leaves jobs behind that are
- * still waiting, out, or cancelled by a person, so a teammate's cancel is never undone here.
+ * still waiting, out, or cancelled by a person, so a teammate's cancel is never undone here. A
+ * round whose times wait for a person in the publishing plan (milestone 7) was scheduled as far as
+ * the Publisher goes: running it again would only pay for the same suggestion.
  */
 async function redriveLostSchedules(deps: Deps): Promise<number> {
   const cutoff = new Date(deps.clock.now().getTime() - SCHEDULE_REDRIVE_AFTER_MS);
@@ -865,6 +934,7 @@ async function redriveLostSchedules(deps: Deps): Promise<number> {
         select: { round: true, status: true },
       },
       variants: { select: { publishJob: { select: { status: true, lastError: true } } } },
+      scheduleProposals: { where: { status: "PROPOSED" }, select: { round: true } },
     },
   });
   let count = 0;
@@ -878,6 +948,7 @@ async function redriveLostSchedules(deps: Deps): Promise<number> {
       (job) => job.status !== "CANCELLED" || !LIFECYCLE_CANCEL_MESSAGES.has(job.lastError ?? ""),
     );
     if (scheduledThisRound) continue;
+    if (post.scheduleProposals.some((proposal) => proposal.round === round.round)) continue;
     const fate = await scheduleFate(deps, post.id, round.round);
     if (fate.kind === "handled") continue;
     if (fate.kind === "gaveUp") {
@@ -900,9 +971,16 @@ async function redriveLostSchedules(deps: Deps): Promise<number> {
 
 /** tick.publish. */
 export async function publishTick(deps: Deps): Promise<PublishTickReport> {
-  const report: PublishTickReport = { queued: 0, redriven: 0, stalled: 0, rescheduled: 0 };
+  const report: PublishTickReport = {
+    queued: 0,
+    redriven: 0,
+    stalled: 0,
+    suggestionsPassed: 0,
+    rescheduled: 0,
+  };
   report.queued = await queueDue(deps);
   await driveOrphans(deps, report);
+  report.suggestionsPassed = await flagPassedSuggestions(deps);
   report.rescheduled = await redriveLostSchedules(deps);
   return report;
 }

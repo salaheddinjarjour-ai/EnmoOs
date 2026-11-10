@@ -10,6 +10,7 @@ import { calendarRoutes } from "./calendar";
 import { campaignsRoutes } from "./campaigns";
 import { capabilitiesRoutes } from "./capabilities";
 import { clientsRoutes } from "./clients";
+import { designRoutes } from "./design";
 import { dashboardRoutes } from "./dashboard";
 import { e2eHooksRoutes } from "./e2e-hooks";
 import { eventsRoutes } from "./events";
@@ -21,13 +22,16 @@ import { oauthTikTokRoutes } from "./oauth-tiktok";
 import { musicBedsRoutes } from "./music-beds";
 import { postsRoutes } from "./posts";
 import { publishJobsRoutes } from "./publish-jobs";
+import { scheduleProposalsRoutes } from "./schedule-proposals";
 import { socialAccountsRoutes } from "./social-accounts";
 import { taskGraphsRoutes } from "./task-graphs";
 import { threadsRoutes } from "./threads";
+import { conversationsRoutes } from "./conversations";
 import { uploadsRoutes } from "./uploads";
 import { clipsRoutes } from "./clips";
 import { brainstormRoutes } from "./brainstorm";
 import { clientProfileRoutes } from "./client-profile";
+import { clientOnboardingRoutes } from "./client-onboarding";
 import { clientReviewsRoutes } from "./client-reviews";
 import { publicReviewRoutes } from "./public-review";
 import { resultsRoutes } from "./results";
@@ -41,7 +45,9 @@ import { integrationsRoutes } from "./integrations";
 import { clientConnectionsRoutes } from "./client-connections";
 import { shareLinksRoutes } from "./share-links";
 import { usersRoutes } from "./users";
+import { logoRoutes } from "./logos";
 import { teamRoutes } from "./team";
+import { teamTaskRoutes } from "./team-tasks";
 
 /** Every /v1 module. Each gets its own encapsulated scope, so hooks never leak between them. */
 export const V1_ROUTES: readonly RouteModule[] = [
@@ -50,11 +56,13 @@ export const V1_ROUTES: readonly RouteModule[] = [
   usersRoutes,
   invitesRoutes,
   clientsRoutes,
+  designRoutes,
   socialAccountsRoutes,
   capabilitiesRoutes,
   // Phase 2
   campaignsRoutes,
   threadsRoutes,
+  conversationsRoutes,
   taskGraphsRoutes,
   agentTasksRoutes,
   postsRoutes,
@@ -67,6 +75,8 @@ export const V1_ROUTES: readonly RouteModule[] = [
   // Phase 4
   calendarRoutes,
   publishJobsRoutes,
+  // The publishing plan: suggested times approved before they are scheduled (milestone 7).
+  scheduleProposalsRoutes,
   oauthMetaRoutes,
   // Phase 5
   oauthTikTokRoutes,
@@ -80,6 +90,7 @@ export const V1_ROUTES: readonly RouteModule[] = [
   clipsRoutes,
   brainstormRoutes,
   clientProfileRoutes,
+  clientOnboardingRoutes,
   clientReviewsRoutes,
   publicReviewRoutes,
   resultsRoutes,
@@ -93,6 +104,9 @@ export const V1_ROUTES: readonly RouteModule[] = [
   clientConnectionsRoutes,
   // The Team tab: the agent map and teaching the team (docs/ROADMAP_2026-10.md, items 5 and 6)
   teamRoutes,
+  // Logo ideas: concept marks for a business, which may not be a client yet.
+  logoRoutes,
+  teamTaskRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

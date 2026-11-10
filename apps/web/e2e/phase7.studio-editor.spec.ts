@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { ClientListResponse, PostDto, PostListResponse } from "@enmo/shared";
 import { API_URL, E2E_ADMIN } from "./env";
-import { primaryNav, signIn, toast } from "./helpers";
+import { briefFor, primaryNav, signIn, toast } from "./helpers";
 
 /*
- * The editor in ENMO Lab's Studio (docs/ROADMAP_2026-10.md item 1), on the mock pipeline: one
+ * The editor in EnmoLab's Studio (docs/ROADMAP_2026-10.md item 1), on the mock pipeline: one
  * brief makes a reel the Visual Director composes; in the Studio a caption line is rewritten on
  * the canvas and a scene made longer on the timeline, the Player and the timeline follow the draft
  * before anything renders, Save re-cuts the platform cut in place (no agent runs), the Versions
@@ -40,28 +40,28 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
 
   // One reel, through the mock pipeline to approval.
   await primaryNav(page).getByRole("link", { name: "Clients" }).click();
+  await page.waitForURL(/\/clients/);
   await page.getByRole("button", { name: "New client" }).click();
   const dialog = page.getByRole("dialog", { name: "New client" });
   await dialog.getByLabel("Name").fill(CLIENT);
+  await dialog.getByText("More details").click();
   await dialog.getByLabel("Brand voice").fill("Generous, sunlit and unhurried.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   expect(clients.some((candidate) => candidate.name === CLIENT)).toBe(true);
 
-  await primaryNav(page).getByRole("link", { name: "The Brief" }).click();
-  const composer = page.getByLabel("Brief the Manager");
-  await expect(composer).toBeVisible();
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: CLIENT });
+  await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
+  const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
   await expect(page).toHaveURL(/\/brief\/[^/]+$/);
   const campaignId = decodeURIComponent(new URL(page.url()).pathname.split("/").at(-1)!);
   const plan = page.getByRole("region", { name: "Plan v1" });
   await expect(plan).toContainText("Awaiting approval", { timeout: PIPELINE_TIMEOUT });
-  await plan.getByRole("button", { name: "Approve plan" }).click();
+  await plan.getByRole("button", { name: "Start making it" }).click();
   await expect(toast(page, "Plan approved")).toBeVisible();
-  await expect(page.getByText(/passed QA and (is|are) waiting for approval/)).toBeVisible({
+  await expect(page.getByText(/ready for you\./)).toBeVisible({
     timeout: PIPELINE_TIMEOUT,
   });
 
@@ -132,10 +132,12 @@ test("a caption and a scene length edited in the Studio render as the new cut, a
   const tasksBefore = before.revision;
   expect(after.revision).toBe(tasksBefore);
 
-  // The new cut is what the Studio shows: the status, the timeline and the version log.
-  await expect(page.getByText("Ready for your review", { exact: true })).toBeVisible({
+  // The new cut is what the Studio shows: the status, the timeline and the version log. The
+  // post's pictures are MockProvider's, so it waits for review as the test stand-ins it is.
+  await expect(page.getByText("Test stand-ins, ready to review", { exact: true })).toBeVisible({
     timeout: 15_000,
   });
+  await expect(page.getByText("Ready for your review", { exact: true })).toHaveCount(0);
   await expect(
     timeline.getByRole("button", { name: `Scene 1, ${newLength.toFixed(1)} s` }),
   ).toBeVisible();

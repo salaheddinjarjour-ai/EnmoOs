@@ -314,7 +314,7 @@ describe("publisher.schedule", () => {
     expectSameInstant(jobs.FACEBOOK!.scheduledFor, FB_TUESDAY_0900);
     expectSameInstant(jobs.INSTAGRAM!.scheduledFor, IG_TUESDAY_1100);
     expect(jobs.INSTAGRAM!.slotReason).toBe(
-      "Top-scored slot: Instagram peak hour: Tue 11:00 Asia/Riyadh (prior 1.25).",
+      "Top-scored slot: Instagram peak hour: Tue 11:00 Asia/Riyadh.",
     );
     // Never an escalation: nobody is asked to pick a slot by hand.
     expect(await testDb().agentTask.count({ where: { status: "ESCALATED" } })).toBe(0);

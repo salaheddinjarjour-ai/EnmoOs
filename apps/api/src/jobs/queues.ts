@@ -40,6 +40,14 @@ export const JOB = {
   /** Read the thread, then ask the one clarifying question or lock the brief. */
   managerIntake: "manager.intake",
   managerSteer: "manager.steer",
+  /** The Manager writes three logo ideas. */
+  logoMake: "logo.make",
+  /** One logo idea at the image provider: submit, poll, store. */
+  logoRender: "logo.render",
+  /** One picture asked for in a conversation, at the image provider: submit, poll, store. */
+  imageRender: "image.render",
+  /** The Manager answers a question asked in a quick conversation. */
+  managerAnswer: "manager.answer",
   managerSteerApply: "manager.steerApply",
   /** Propose TaskGraph `version` for the campaign's brief (a re-plan carries the change request). */
   managerPlan: "manager.plan",
@@ -99,6 +107,8 @@ export const JOB = {
   mediaPlanDraft: "mediaplan.draft",
   /** Daily: on the first days of a month, a report.build per active client for the month before. */
   tickReports: "tick.reports",
+  /** Read a client's website and shelf files and propose its profile (OnboardingProposal). */
+  onboardingRun: "onboarding.run",
 } as const;
 export type JobName = (typeof JOB)[keyof typeof JOB];
 
@@ -117,6 +127,10 @@ export type TickJobName = (typeof TICK_JOB_NAMES)[number];
 export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "manager.intake": "agents",
   "manager.steer": "agents",
+  "logo.make": "agents",
+  "logo.render": "media",
+  "image.render": "media",
+  "manager.answer": "agents",
   "manager.steerApply": "agents",
   "manager.plan": "agents",
   "task.run": "agents",
@@ -145,6 +159,7 @@ export const JOB_QUEUE: Readonly<Record<JobName, QueueName>> = {
   "report.build": "agents",
   "mediaplan.draft": "agents",
   "tick.reports": "ops",
+  "onboarding.run": "agents",
 };
 
 /** A short token that makes a deliberate re-queue a new job, e.g. "stall1" or "budget-2026-09-25". */
@@ -157,6 +172,33 @@ export const ManagerIntakeJob = z.object({
   messageId: Id,
 });
 export type ManagerIntakeJob = z.infer<typeof ManagerIntakeJob>;
+
+export const LogoMakeJob = z.object({ setId: Id });
+export type LogoMakeJob = z.infer<typeof LogoMakeJob>;
+
+export const LogoRenderJob = z.object({
+  ideaId: Id,
+  /** 1 for the first look; each re-enqueue adds one (and backs off, see renderPollDelayMs). */
+  attempt: z.int().positive(),
+});
+export type LogoRenderJob = z.infer<typeof LogoRenderJob>;
+
+export const ImageRenderJob = z.object({
+  /** The ImageRequest. */
+  requestId: Id,
+  /** 1 for the first look; each re-enqueue adds one (and backs off, see renderPollDelayMs). */
+  attempt: z.int().positive(),
+  /** How many of those looks were spent waiting for a free slot at the provider. */
+  waited: z.int().nonnegative().default(0),
+});
+export type ImageRenderJob = z.infer<typeof ImageRenderJob>;
+
+export const ManagerAnswerJob = z.object({
+  threadId: Id,
+  /** The USER ChatMessage that asks. */
+  messageId: Id,
+});
+export type ManagerAnswerJob = z.infer<typeof ManagerAnswerJob>;
 
 export const ManagerSteerJob = z.object({
   campaignId: Id,
@@ -355,6 +397,9 @@ export type ReportBuildJob = z.infer<typeof ReportBuildJob>;
 export const MediaPlanDraftJob = z.object({ mediaPlanId: Id });
 export type MediaPlanDraftJob = z.infer<typeof MediaPlanDraftJob>;
 
+export const OnboardingRunJob = z.object({ proposalId: Id });
+export type OnboardingRunJob = z.infer<typeof OnboardingRunJob>;
+
 /** Scheduler ticks carry no data; everything they act on is read from the database. */
 export const TickJob = z.object({});
 export type TickJob = z.infer<typeof TickJob>;
@@ -362,6 +407,10 @@ export type TickJob = z.infer<typeof TickJob>;
 export const JOB_PAYLOADS = {
   "manager.intake": ManagerIntakeJob,
   "manager.steer": ManagerSteerJob,
+  "logo.make": LogoMakeJob,
+  "logo.render": LogoRenderJob,
+  "image.render": ImageRenderJob,
+  "manager.answer": ManagerAnswerJob,
   "manager.steerApply": ManagerSteerApplyJob,
   "manager.plan": ManagerPlanJob,
   "task.run": TaskRunJob,
@@ -390,6 +439,7 @@ export const JOB_PAYLOADS = {
   "report.build": ReportBuildJob,
   "mediaplan.draft": MediaPlanDraftJob,
   "tick.reports": TickJob,
+  "onboarding.run": OnboardingRunJob,
 } as const satisfies Record<JobName, z.ZodType>;
 export type JobData<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
 
@@ -417,6 +467,10 @@ export function parseJobData<N extends JobName>(name: N, data: unknown): JobData
 export const jobIds = {
   managerIntake: ({ campaignId, messageId }: ManagerIntakeJob) =>
     `intake-${campaignId}-${messageId}`,
+  logoMake: ({ setId }: LogoMakeJob) => `logo-make-${setId}`,
+  logoRender: ({ ideaId, attempt }: LogoRenderJob) => `logo-render-${ideaId}-${attempt}`,
+  imageRender: ({ requestId, attempt }: ImageRenderJob) => `image-render-${requestId}-${attempt}`,
+  managerAnswer: ({ threadId, messageId }: ManagerAnswerJob) => `answer-${threadId}-${messageId}`,
   managerSteer: ({ campaignId, messageId }: ManagerSteerJob) => `steer-${campaignId}-${messageId}`,
   managerSteerApply: ({ postId, messageId, tries }: ManagerSteerApplyJob) =>
     `steer-apply-${postId}-${messageId}-${tries}`,
@@ -479,6 +533,8 @@ export const jobIds = {
     `report-${reportId}${requeueSuffix(requeue)}`,
   mediaPlanDraft: ({ mediaPlanId }: MediaPlanDraftJob, requeue?: RequeueToken | null) =>
     `mediaplan-${mediaPlanId}${requeueSuffix(requeue)}`,
+  onboardingRun: ({ proposalId }: OnboardingRunJob, requeue?: RequeueToken | null) =>
+    `onboard-${proposalId}${requeueSuffix(requeue)}`,
 } as const;
 
 function requeueSuffix(requeue: RequeueToken | null | undefined): string {
@@ -674,6 +730,30 @@ export function createJobQueues({
 
 export function enqueueManagerIntake(queues: JobQueues, data: ManagerIntakeJob): Promise<string> {
   return queues.add(JOB.managerIntake, data, { jobId: jobIds.managerIntake(data) });
+}
+
+export function enqueueLogoMake(queues: JobQueues, data: LogoMakeJob): Promise<string> {
+  return queues.add(JOB.logoMake, data, { jobId: jobIds.logoMake(data) });
+}
+
+export function enqueueLogoRender(
+  queues: JobQueues,
+  data: LogoRenderJob,
+  options: { delayMs?: number } = {},
+): Promise<string> {
+  return queues.add(JOB.logoRender, data, { jobId: jobIds.logoRender(data), ...options });
+}
+
+export function enqueueImageRender(
+  queues: JobQueues,
+  data: ImageRenderJob,
+  options: { delayMs?: number } = {},
+): Promise<string> {
+  return queues.add(JOB.imageRender, data, { jobId: jobIds.imageRender(data), ...options });
+}
+
+export function enqueueManagerAnswer(queues: JobQueues, data: ManagerAnswerJob): Promise<string> {
+  return queues.add(JOB.managerAnswer, data, { jobId: jobIds.managerAnswer(data) });
 }
 
 export function enqueueManagerSteer(queues: JobQueues, data: ManagerSteerJob): Promise<string> {

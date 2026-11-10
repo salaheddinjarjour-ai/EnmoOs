@@ -36,6 +36,11 @@ const TYPE_ORDER: readonly PostType[] = ["REEL", "TIKTOK", "CAROUSEL", "STATIC",
 
 const VIDEO: ReadonlySet<PostType> = new Set(["REEL", "TIKTOK"]);
 
+/** Whether a post of this type is a video (a reel or a TikTok video). */
+export function isVideoPost(type: PostType): boolean {
+  return VIDEO.has(type);
+}
+
 function counted(count: number, [one, many]: readonly [string, string]): string {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -70,17 +75,28 @@ export function deliverables(
   });
 }
 
-/** "6 posts: 4 videos and 2 image posts, written for each platform and cut to its formats." */
-export function expectedOutput(posts: readonly Pick<PlannedPost, "type">[]): string {
+/**
+ * "4 videos and 2 image posts": what the posts are, counted by kind. `videoNoun` words a post
+ * planned as video where a finished video can't be promised ("post planned as video").
+ */
+export function outputMix(
+  posts: readonly Pick<PlannedPost, "type">[],
+  videoNoun: readonly [string, string] = ["video", "videos"],
+): string {
   const videos = posts.filter((post) => VIDEO.has(post.type)).length;
   const stories = posts.filter((post) => post.type === "STORY").length;
   const images = posts.length - videos - stories;
   const parts = [
-    videos > 0 ? counted(videos, ["video", "videos"]) : null,
+    videos > 0 ? counted(videos, videoNoun) : null,
     images > 0 ? counted(images, ["image post", "image posts"]) : null,
     stories > 0 ? counted(stories, ["story", "stories"]) : null,
   ].filter((part): part is string => part !== null);
-  return `${counted(posts.length, ["post", "posts"])}: ${listed(parts)}, with captions written for each platform and every visual cut to the formats it runs in.`;
+  return listed(parts);
+}
+
+/** "6 posts: 4 videos and 2 image posts, written for each platform and cut to its formats." */
+export function expectedOutput(posts: readonly Pick<PlannedPost, "type">[]): string {
+  return `${counted(posts.length, ["post", "posts"])}: ${outputMix(posts)}, with captions written for each platform and every visual cut to the formats it runs in.`;
 }
 
 export interface TimelineWeek {

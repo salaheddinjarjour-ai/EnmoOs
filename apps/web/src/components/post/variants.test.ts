@@ -8,6 +8,7 @@ import type {
 } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  assembledVideoNote,
   formatFacts,
   frameName,
   hasCutFrames,
@@ -57,6 +58,7 @@ function variant(overrides: Partial<PostVariantDto> = {}): PostVariantDto {
     format: "PORTRAIT_4_5",
     caption: "Warm from the oven.",
     hashtags: ["#saffron", "croissant"],
+    videoFailed: false,
     frames: [frame(0), frame(1), frame(2)],
     video: null,
     design: null,
@@ -96,6 +98,7 @@ function publishing(overrides: Partial<PostPlatformPublishDto> = {}): PostPlatfo
     liveUrl: "https://dryrun.enmo.marketing/instagram/variant-ig",
     dryRun: true,
     lastError: null,
+    suggestedFor: null,
     ...overrides,
   };
 }
@@ -373,6 +376,18 @@ describe("overlay geometry", () => {
       bottom: 0.06,
       left: 0.06,
     });
+  });
+
+  it("says an assembled video of stand-in pictures is a test, and nothing else", () => {
+    for (const assembler of ["ffmpeg", "remotion"] as const) {
+      expect(assembledVideoNote(assembler, true)).toBe("Test video made from stand-in pictures");
+      // Real visuals: the video is what it looks like.
+      expect(assembledVideoNote(assembler, false)).toBeNull();
+    }
+    // The first-clip-only file has its own label; before assembly there is no video to describe.
+    expect(assembledVideoNote("noop", true)).toBeNull();
+    expect(assembledVideoNote(null, true)).toBeNull();
+    expect(assembledVideoNote(null, false)).toBeNull();
   });
 
   it("writes a palette colour with alpha", () => {

@@ -27,6 +27,7 @@ export {
   type FirstTake,
 } from "./copy";
 export { validateIntake } from "./intake";
+export { validateOnboarding } from "./onboarding";
 export { validatePlan } from "./plan";
 export { validateProfile } from "./profile";
 export { validatePublisher } from "./publisher";
@@ -34,6 +35,8 @@ export { validateQa } from "./qa";
 export { validateStrategistOutput } from "./strategist";
 export { validateTeach } from "./teach";
 export { validateSteer } from "./steer";
+export { validateAnswer } from "./answer";
+export { validateLogo } from "./logo";
 export {
   SHOTS_CHECK,
   automatedShotCheck,

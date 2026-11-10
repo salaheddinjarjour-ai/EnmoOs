@@ -63,8 +63,11 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
       "Turns the approved brief into a post plan and a task graph.",
       "Reads every finished post before it reaches the approval queue.",
       "Drafts a new client's profile from its website and the discovery answers.",
+      "Reads a new client's files and website and proposes its profile, with a source per field and at most five questions.",
       "Reads what the team uploads in the Team tab and decides which agents learn from it.",
       "Answers the team during production and sends their changes to the right post.",
+      "Writes three different logo concepts for a business, for a person to choose from.",
+      "Answers questions about a client from its profile, and says which part the answer comes from.",
     ],
     actions: [
       {
@@ -84,14 +87,29 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         what: "A first profile for a new client, for a person to review.",
       },
       {
+        key: "MANAGER.onboard",
+        label: "Onboard",
+        what: "The profile proposed from the client's files and website, each field with its source, and the questions left.",
+      },
+      {
         key: "MANAGER.teach",
         label: "Teach",
         what: "Which agents learn what from an upload, as proposals.",
       },
       {
+        key: "MANAGER.logo",
+        label: "Logo ideas",
+        what: "Three different concept marks for a business, as image prompts.",
+      },
+      {
         key: "MANAGER.steer",
         label: "Chat",
         what: "A short answer during production, and the posts a message changes.",
+      },
+      {
+        key: "MANAGER.answer",
+        label: "Answer",
+        what: "An answer about a client, with the parts of its profile it rests on.",
       },
     ],
   },
@@ -284,6 +302,19 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - Write it for the next person: short sections, specific sentences, nothing that needs the website open beside it.`,
   },
   {
+    id: "logo-concepts",
+    title: "Logo concepts",
+    summary: "Three marks that differ in idea, simple enough to read at the size of a phone icon.",
+    version: "v1",
+    for: ["MANAGER.logo"],
+    body: `- Three ideas, not three styles of one idea. A letterform, a symbol drawn from what the business does, and a wordmark with one clever detail are three ideas.
+- One mark. A logo that needs two symbols to explain itself is not finished.
+- Flat shapes and at most two colours, on a plain background. If it would not survive the size of a phone icon, it is too detailed.
+- The business name goes in exactly as written. Image models misspell long words, so short names can be set in full and a long one can lean on a symbol with the name beneath it.
+- Stay inside what you were told. No tagline, no founding year, no claim, and no product the person did not mention.
+- No people in a logo: no figures, faces, hands or silhouettes. A symbol of the work does the job.`,
+  },
+  {
     id: "talking-during-production",
     title: "Talking during production",
     summary: "Answering in a sentence and acting on what was asked, without a meeting about it.",
@@ -293,6 +324,32 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - A change is a change: pass it on in the person's own words, without improving it.
 - Work out the post yourself when you can. Ask which one only when two readings would change different posts.
 - A remark isn't a request. "Looks good so far" changes nothing.`,
+  },
+  {
+    id: "answering-about-a-client",
+    title: "Answering about a client",
+    summary: "Saying what the client's profile holds, and plainly where it holds nothing.",
+    version: "v1",
+    for: ["MANAGER.answer"],
+    body: `- Lead with the answer. One or two sentences usually do; a list only when the person asked for one.
+- The profile is the source. Quote or restate what it says; do not round it up into something stronger than the client said.
+- A gap is an answer too: "the profile doesn't say" tells the team what to ask the client next.
+- Keep what the client told us apart from what is generally true in marketing, and say which is which.
+- No numbers from memory. Reach, sales and spend live in Results, with their dates.`,
+  },
+  {
+    id: "client-onboarding",
+    title: "Onboarding a client from its material",
+    summary:
+      "Reading decks, sheets, guidelines and a website into a profile that says where every line came from.",
+    version: "v1",
+    for: ["MANAGER.onboard"],
+    body: `- Every value you write points at the page it came from. A profile the team cannot check is a profile they cannot trust, and a wrong line in it reaches every post.
+- The client's own documents outrank its website: a brand guideline settles the palette and the voice; the site only shows what a web designer did with them.
+- A spreadsheet is usually the product list or the price list. Read its headings before its rows, and keep prices out of the profile unless the team asks.
+- A deck says what the client wants to be; a transcript says how the founder actually talks. Take the voice from the transcript when you have one.
+- Ask only what the material cannot answer and what changes the work: the audience, the goal, the one thing never to say. Five questions is the most anyone answers in one go.
+- Leave a field empty rather than fill it from a guess. A gap the team can see is cheaper than a wrong fact they cannot.`,
   },
   {
     id: "teaching-the-team",

@@ -91,7 +91,10 @@ export function VersionsPanel({
             </div>
             <p className="tabular-nums text-xs text-steel">{formatDateTime(entry.at)}</p>
             {entry.detail ? (
-              <blockquote className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/80">
+              <blockquote
+                dir="auto"
+                className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/80"
+              >
                 {entry.detail}
               </blockquote>
             ) : null}

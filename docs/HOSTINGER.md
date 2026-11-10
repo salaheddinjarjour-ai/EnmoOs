@@ -12,6 +12,14 @@ ENMO OS can run on a Hostinger **Business Web Hosting** plan (or any Hostinger p
 
 Not available on Hostinger web apps: a system ffmpeg and Remotion's headless Chromium. `enmo-api.zip` therefore installs a static ffmpeg (`@ffmpeg-installer/linux-x64`, about 70 MB on disk), and `start.mjs` checks that it can do a tiny real assembly with the options the real one uses, then sets `FFMPEG_PATH`: a video comes out as an MP4 of all its scenes, stills pushing slowly and the words burned in, one at a time on two threads. If the binary won't run, the API stays on the no-op assembler. If the host kills a render, a video whose first scene is real video stays that first clip, labelled as that, with an alert; a video made of stills goes to people, since a still can't stand in for it. `VIDEO_ASSEMBLER=noop` turns it off. For real renders the `media` queue runs on a separate **render worker** with Remotion and Higgsfield, and the API keeps `agents,ops`: see [`RENDER_WORKER.md`](RENDER_WORKER.md), which lists every setting to change here.
 
+## Automatic deploys
+
+Every merge to the repository's default branch goes live by itself once CI has passed on it: `.github/workflows/deploy-hostinger.yml` runs `scripts/hostinger-package.mjs`, then `scripts/hostinger-deploy.mjs`, which uploads and builds the API, checks `/readyz`, then does the same for the web app. A failed CI run deploys nothing, and a failed build leaves the running version in place and fails the workflow.
+
+It needs one repository secret, `HOSTINGER_API_TOKEN` (hPanel → [Account → API](https://hpanel.hostinger.com/profile/api)); without it the workflow skips with a notice. Environment variables stay in hPanel, and migrations run when the API starts, so a merge that needs a new variable needs it set before merging. To redeploy by hand, run the workflow from the Actions tab.
+
+Render (`render.preview.yaml`) and Cloudflare (`enmo-web` Workers Builds) are not the live site. They only follow the same branch if those services are still connected.
+
 ## Build the uploads
 
 ```bash
@@ -88,6 +96,25 @@ API_ORIGIN=https://api.enmo.marketing
 EDGE_PROXY_SECRET=…
 ```
 
+### Transcripts
+
+Without a transcription service the API uses its stand-in (`TRANSCRIPTION_PROVIDER` defaults to `mock`). It never opens the file: footage and voice notes come back "transcribed" in seconds with sample sentences nobody said. The app labels them (**Sample transcript** on the Footage shelf, and Developer → Status → Runtime → Transcripts), but clips and briefs cut from them are not real. For real transcripts, add to the API's environment and redeploy:
+
+```sh
+TRANSCRIPTION_PROVIDER=openai
+# The API base; EnmoOS appends /audio/transcriptions. OpenAI, or a Whisper server with the same API (https).
+TRANSCRIPTION_API_URL=https://api.openai.com/v1
+# secret: paste it in hPanel, never commit it
+TRANSCRIPTION_API_KEY=…
+# optional; whisper-1 when left out
+TRANSCRIPTION_MODEL=whisper-1
+```
+
+- The API refuses to start with `TRANSCRIPTION_PROVIDER=openai` and no URL or key. Once it runs, Developer → Status → Runtime → Transcripts says "OpenAI-compatible service". The recordings' sound is sent to that service.
+- Video needs ffmpeg (`FFMPEG_PATH`) to take its sound out, and Hostinger web apps have none: without it a footage transcript fails with "Transcribing video needs ffmpeg…". Voice notes and audio files up to 24 MB go to the service as they are.
+- Transcripts made before the switch stay samples. Open **Transcript, clips and note** on the recording's card and press **Transcribe again**. That also corrects the length the card shows: older versions stored the sample's length as the recording's. The length is now read from the file's header (MP4, MOV, M4A, WebM, MKV), else taken from the service. Clips found in a sample transcript keep their "sample transcript" line after that, because their times were invented.
+- GET `/v1/capabilities` reports the transcription mode, and the upload list says who wrote each transcript. Deploy the API before the web app. A web app that runs ahead of its API still loads, and Developer → Status shows Transcripts as "Not reported" until both run the same version.
+
 ## DNS (Cloudflare, the enmo.marketing zone)
 
 `app` and `api` point at the Hostinger server, **DNS only** (grey cloud), so Hostinger can issue their certificates. The marketing site's records and Cloudflare Email Routing stay as they are.
@@ -120,3 +147,15 @@ SERVE_LOCAL_FILES=true
 ```
 
 `STORAGE_LOCAL_DIR` stays as it is (the files already on this disk are still served from it); `ALLOW_LOCAL_STORAGE_IN_PRODUCTION` can go. The order of the switch, the worker's own environment and the rollback are in the worker doc.
+
+## After each deploy
+
+Send one brief and check the Manager could read it (it spends one intake call, then archives the campaign):
+
+```sh
+read -rs SMOKE_PASSWORD && export SMOKE_PASSWORD   # typed, so it stays out of the shell history
+SMOKE_API_URL=https://api.enmo.marketing SMOKE_ORIGIN=https://app.enmo.marketing \
+SMOKE_EMAIL=<an admin's email> node scripts/smoke-brief.mjs
+```
+
+`PASS` means the intake's last attempt was accepted. On `FAIL` it prints each attempt, with the provider's error when the call failed.

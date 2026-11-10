@@ -25,10 +25,11 @@ export function useCampaigns(filters: CampaignListQuery = {}) {
   });
 }
 
-export function useCampaign(campaignId: string) {
+export function useCampaign(campaignId: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.campaigns.detail(campaignId),
     queryFn: ({ signal }) => api(apiPath("campaigns", campaignId), { schema: CampaignDto, signal }),
+    enabled,
   });
 }
 
