@@ -2,6 +2,7 @@ import {
   ONBOARDING_FIELD_LABEL,
   ONBOARDING_LIMITS,
   ONBOARDING_LIST_KEYS,
+  ONBOARDING_QUESTIONS_CLOSING,
   ONBOARDING_TEXT_KEYS,
   PALETTE_SLOTS,
   type BrandFont,
@@ -573,7 +574,7 @@ export function questionsMessage(
   return [
     `${opening} ${questions.length === 1 ? "One thing" : `${questions.length} things`} the material does not say:`,
     ...asked,
-    "Answer on the Profile tab and the profile fills itself.",
+    ONBOARDING_QUESTIONS_CLOSING,
   ].join("\n");
 }
 

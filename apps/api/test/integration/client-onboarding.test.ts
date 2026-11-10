@@ -153,7 +153,7 @@ async function fiveFiles(forClient: Client) {
     data: {
       uploadId: clip.id,
       status: "READY",
-      provider: "mock",
+      provider: "openai",
       language: "en",
       text: "Imagery: Hands at the roaster, morning light, no stock photos.",
     },
@@ -405,6 +405,27 @@ describe("onboarding.run", () => {
     expect(snapshot.locked).toEqual([]);
     expect(await clientRow(client.id)).toEqual(before);
     expect(await testDb().clientSkill.count()).toBe(0);
+  });
+
+  it("doesn't read a sample transcript as what was said", async () => {
+    // Without a transcription service the stand-in writes invented sentences (provider mock).
+    const clip = await shelf(client, "founder-clip.mp4", "video/mp4", "FOOTAGE");
+    await testDb().transcript.create({
+      data: {
+        uploadId: clip.id,
+        status: "READY",
+        provider: "mock",
+        language: "en",
+        text: "Imagery: Hands at the roaster, morning light, no stock photos.",
+      },
+    });
+    await shelf(client, "notes.txt", "text/plain");
+    const proposal = await readyProposal();
+    expect(proposal.sources.find((source) => source.label === "founder-clip.mp4")).toMatchObject({
+      status: "unreadable",
+      detail: expect.stringMatching(/^Sample text/) as string,
+    });
+    expect(JSON.stringify(proposal.fields)).not.toContain("Hands at the roaster");
   });
 
   it("lists a file it cannot read and a transcript still on its way, instead of skipping them", async () => {

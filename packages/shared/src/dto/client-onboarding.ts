@@ -22,6 +22,14 @@ export type OnboardingTrigger = z.infer<typeof OnboardingTrigger>;
 
 /* ─── Sources ───────────────────────────────────────────────────────────────────────────────── */
 
+/**
+ * The last line of the Manager's message with the onboarding questions (the API's
+ * questionsMessage), posted in the client's newest campaign thread. A campaign thread tells that
+ * message from a note on a step that didn't go through by it (the web's chat/thread-model).
+ */
+export const ONBOARDING_QUESTIONS_CLOSING =
+  "Answer on the Profile tab and the profile fills itself.";
+
 export const OnboardingSourceStatus = z.enum(["read", "unreadable", "waiting", "empty", "skipped"]);
 export type OnboardingSourceStatus = z.infer<typeof OnboardingSourceStatus>;
 

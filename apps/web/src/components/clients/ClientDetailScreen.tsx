@@ -154,7 +154,10 @@ function ClientDetail({ client }: { client: ClientDto }) {
   const kits = useBrandKits(client.id);
 
   const archived = client.archivedAt !== null;
-  const kitNotice = archived ? null : brandKitNotice(kits.data ?? []);
+  // A kit ready to review is said only to those who can apply it; that the site is being read,
+  // to everyone.
+  const kitFound = archived ? null : brandKitNotice(kits.data ?? []);
+  const kitNotice = kitFound?.kind === "ready" && !canShapeProfile ? null : kitFound;
   // The Profile tab's dot: a proposed profile, a brand kit ready to review, or both.
   const kitReady = kitNotice?.kind === "ready";
   const profileReview =

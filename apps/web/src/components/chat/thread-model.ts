@@ -1,4 +1,5 @@
 import {
+  ONBOARDING_QUESTIONS_CLOSING,
   type BriefGap,
   type CampaignDto,
   type ChatMessageDto,
@@ -47,12 +48,18 @@ export function managerThinking(
  * (the call failed, or the budget paused it). Each links to the Manager's activity, where a failed
  * call keeps the provider's error: once the note is posted the thinking line is gone, and progress
  * rows only come with production. The Manager's QA lines in words follow the PROGRESS message.
+ * The onboarding questions it posts in the client's newest campaign thread are no such note.
  */
 export function managerNotes(messages: readonly ChatMessageDto[]): ReadonlySet<string> {
   const notes = new Set<string>();
   for (const message of messages) {
     if (message.kind === "PROGRESS") break;
-    if (message.role === "AGENT" && message.agent === "MANAGER" && message.kind === "TEXT") {
+    if (
+      message.role === "AGENT" &&
+      message.agent === "MANAGER" &&
+      message.kind === "TEXT" &&
+      !message.content.endsWith(ONBOARDING_QUESTIONS_CLOSING)
+    ) {
       notes.add(message.id);
     }
   }

@@ -1,9 +1,10 @@
-import type { CampaignDto, ChatMessageDto } from "@enmo/shared";
+import type { CalendarGhostItem, CampaignDto, ChatMessageDto } from "@enmo/shared";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MessageList } from "@/components/chat/MessageList";
 import { ArsenalIdle } from "@/components/command/ArsenalIdle";
+import { EventChip } from "@/components/calendar/CalendarEvent";
 import { ScanSummary } from "@/components/profile/BrandKitReview";
 
 /*
@@ -59,5 +60,36 @@ describe("a name inside a line of text", () => {
     );
     expect(html).toContain("“<bdi>بردى باك</bdi>” · 0 colours");
     expect(html).toContain("What <bdi>بردى باك</bdi> already has is kept");
+  });
+
+  it("keeps a calendar chip's two names apart, and lets one name alone take its direction", () => {
+    const item: CalendarGhostItem = {
+      kind: "ghost",
+      id: "ghost:post-1:INSTAGRAM",
+      postId: "post-1",
+      campaignId: "campaign-1",
+      clientId: "client-1",
+      clientName: "بردى باك",
+      platform: "INSTAGRAM",
+      postType: "STATIC",
+      date: "2026-10-01",
+      timezone: "Asia/Riyadh",
+      title: "عرض رمضان 2",
+      thumbUrl: null,
+      postStatus: "PENDING_APPROVAL",
+    };
+    const chip = (roomy: boolean) =>
+      renderToStaticMarkup(
+        createElement(EventChip, {
+          entry: { item, date: item.date, moving: false },
+          viewerZone: "UTC",
+          roomy,
+        }),
+      );
+    expect(chip(true)).toContain(
+      '<bdi dir="auto">بردى باك</bdi> · <bdi dir="auto">عرض رمضان 2</bdi>',
+    );
+    // Alone in a cell that cuts it short, the name sets the line's direction, so it loses its end.
+    expect(chip(false)).toMatch(/<span dir="auto" class="[^"]*truncate[^"]*">بردى باك<\/span>/);
   });
 });

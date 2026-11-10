@@ -334,6 +334,17 @@ async function gatherMaterial(deps: Deps, client: Client): Promise<Material> {
         entry("unreadable", transcript.error ?? "The transcript failed.");
         continue;
       }
+      // Without a transcription service (TRANSCRIPTION_PROVIDER=mock) the stand-in writes
+      // sample sentences without opening the file: none of them may reach the profile. The key
+      // changes once a real service writes the transcript, so the next run reads it then.
+      if (transcript.provider === "mock") {
+        keyParts[keyParts.length - 1] = `${upload.id}~sample`;
+        entry(
+          "unreadable",
+          "Sample text made without a transcription service, not what was said, so it isn't read.",
+        );
+        continue;
+      }
       const text = transcript.text.trim();
       if (!text) {
         entry("empty", "The transcript is empty.");

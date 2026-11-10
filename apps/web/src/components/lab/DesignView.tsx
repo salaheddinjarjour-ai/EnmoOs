@@ -6,7 +6,7 @@ import { Button, ButtonLink, Spinner } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { AssetDrawer } from "@/components/vault/AssetDrawer";
 import { useDesignSession } from "@/hooks/useDesignSession";
-import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { runtimeView, useRuntimeCapabilities } from "@/lib/capabilities";
 import { setupPath } from "@/lib/welcome";
 import {
   canReload,
@@ -56,11 +56,14 @@ export function DesignView({
   onClose: () => void;
 }) {
   const capabilities = useRuntimeCapabilities();
-  const available = capabilities.isSuccess
-    ? capabilities.data.design.available
-    : capabilities.isError
-      ? null
-      : undefined;
+  // A failed first read whose retry is held (a hidden tab) counts as failed, not as loading.
+  const runtime = runtimeView(capabilities);
+  const available =
+    runtime === "ready"
+      ? (capabilities.data?.design.available ?? null)
+      : runtime === "failed"
+        ? null
+        : undefined;
   const request = useDesignSession();
   const [attempt, setAttempt] = useState(0);
 

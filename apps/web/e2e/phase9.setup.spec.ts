@@ -81,12 +81,13 @@ test("a client project goes from a name, through its materials and proposed prof
 
   // The proposal: what was read, what could not be, and a source on every field.
   const status = onboarding.getByRole("status");
-  await expect(status).toContainText("4 files and the website", { timeout: 150_000 });
-  await expect(status).toContainText("1 file unreadable");
+  // The clip's transcript is only a sample here (no transcription service), so it isn't read.
+  await expect(status).toContainText("3 files and the website", { timeout: 150_000 });
+  await expect(status).toContainText("2 files unreadable");
   await expect(onboarding.getByText("from brand-guide.pdf, p. 1").first()).toBeVisible();
   await expect(onboarding.getByText(`from ${SITE}`).first()).toBeVisible();
   await expect(open.getByText("Proposed, waiting for you")).toBeVisible();
-  await expect(open.getByText("4 files read, website read")).toBeVisible();
+  await expect(open.getByText("3 files read, website read")).toBeVisible();
   // Nothing is kept yet, and the page says what opening now would mean.
   await expect(open.getByRole("button", { name: /Open without a profile/ })).toBeVisible();
   await expect(open.getByText("A proposed profile is waiting above.")).toBeVisible();

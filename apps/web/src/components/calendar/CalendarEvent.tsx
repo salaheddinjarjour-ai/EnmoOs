@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { DryRunTag } from "@/components/post/PublishStatus";
 import { cx } from "@/components/ui/cx";
+import { UserText } from "@/components/ui/UserText";
 import { TakeImage } from "@/components/vault/TakeFrame";
 import {
   calendarState,
@@ -155,12 +156,21 @@ export function EventChip({
             {PLATFORM_LABEL[item.platform]}
           </span>
         ) : null}{" "}
-        <span className={cx("min-w-0 flex-1 truncate leading-tight text-steel", textClass)}>
-          {roomy
-            ? `${showClient ? `${item.clientName} · ` : ""}${item.title}`
-            : showClient
-              ? item.clientName
-              : item.title}
+        {/* One name alone sets the direction, so a cut Arabic name loses its end; two names on a
+            line are each isolated, so the separator stays between them. */}
+        <span
+          dir="auto"
+          className={cx("min-w-0 flex-1 truncate text-left leading-tight text-steel", textClass)}
+        >
+          {roomy && showClient ? (
+            <>
+              <UserText>{item.clientName}</UserText> · <UserText>{item.title}</UserText>
+            </>
+          ) : showClient && !roomy ? (
+            item.clientName
+          ) : (
+            item.title
+          )}
         </span>{" "}
         {item.kind === "job" && item.dryRun ? <DryRunTag /> : null}
       </span>

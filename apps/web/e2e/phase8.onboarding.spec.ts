@@ -56,10 +56,11 @@ test("a client created with a URL and files gets a proposed profile, each field 
   shared.clientPath = new URL(page.url()).pathname;
 
   const region = await onboardingRegion(page);
-  // Four files read (the broken one is listed, not skipped), the website too.
+  // Three files read, the website too. The broken one is listed, not skipped, and so is the
+  // clip: with no transcription service here its transcript is only a sample.
   const status = region.getByRole("status");
-  await expect(status).toContainText("4 files and the website", { timeout: 120_000 });
-  await expect(status).toContainText("1 file unreadable");
+  await expect(status).toContainText("3 files and the website", { timeout: 120_000 });
+  await expect(status).toContainText("2 files unreadable");
 
   // Every field names where it came from: a page of the guide, the site, the picture.
   await expect(region.getByText("from brand-guide.pdf, p. 1").first()).toBeVisible();
@@ -77,7 +78,9 @@ test("a client created with a URL and files gets a proposed profile, each field 
   await expect(sources.getByRole("listitem").filter({ hasText: "brand-guide.pdf" })).toContainText(
     "Read",
   );
-  await expect(sources.getByRole("listitem").filter({ hasText: "founder-clip.mp4" })).toBeVisible();
+  await expect(sources.getByRole("listitem").filter({ hasText: "founder-clip.mp4" })).toContainText(
+    "Sample text",
+  );
 
   // One message of questions for what the material does not say; the answer fills the field.
   const questions = region.getByRole("form", { name: "Questions" });
@@ -111,7 +114,7 @@ test("files added later propose an update and never change the field the person 
   await expect(toast(page, "Files added")).toBeVisible();
 
   const status = region.getByRole("status");
-  await expect(status).toContainText("5 files and the website", { timeout: 120_000 });
+  await expect(status).toContainText("4 files and the website", { timeout: 120_000 });
   // The voice the person wrote is kept; the notes propose new keywords, not pre-ticked.
   await expect(region.getByText(/Kept · Set by/)).toBeVisible();
   await expect(region.getByLabel("Brand voice, proposed")).toHaveCount(0);

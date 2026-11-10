@@ -117,12 +117,13 @@ export function DeveloperScreen() {
 /** Status's four cards: what is ready and what isn't, from GET /v1/capabilities. */
 function ReadinessCards() {
   const runtime = useRuntimeCapabilities();
+  const view = runtimeView(runtime);
   return (
     <section aria-labelledby="readiness" className="flex flex-col gap-3">
       <h2 id="readiness" className="text-xs font-medium text-steel">
         What is ready
       </h2>
-      {runtime.isPending ? (
+      {view === "loading" ? (
         <LoadingRegion label="Loading what is ready">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((slot) => (
@@ -130,12 +131,16 @@ function ReadinessCards() {
             ))}
           </div>
         </LoadingRegion>
-      ) : runtime.isError ? (
+      ) : view === "failed" || runtime.data === undefined ? (
         <div className="flex flex-col items-start gap-3">
           <FormAlert>
             The server didn&apos;t say what is ready. Check that the API is up, then try again.
           </FormAlert>
-          <Button size="sm" onClick={() => void runtime.refetch()}>
+          <Button
+            size="sm"
+            loading={runtime.fetchStatus === "fetching"}
+            onClick={() => void runtime.refetch()}
+          >
             Try again
           </Button>
         </div>

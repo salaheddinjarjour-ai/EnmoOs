@@ -1,4 +1,4 @@
-import type { CampaignDto, ChatMessageDto } from "@enmo/shared";
+import { ONBOARDING_QUESTIONS_CLOSING, type CampaignDto, type ChatMessageDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   agentsAtWork,
@@ -152,6 +152,14 @@ describe("managerNotes", () => {
       agentText("m7"),
     ];
     expect([...managerNotes(thread)]).toEqual(["m2"]);
+  });
+
+  it("leaves the onboarding questions alone: they are the Manager's, but no failed step", () => {
+    const questions = {
+      ...agentText("m2"),
+      content: `I read 3 files for Qahwa Co and proposed its profile.\n1. Who buys it?\n${ONBOARDING_QUESTIONS_CLOSING}`,
+    };
+    expect([...managerNotes([user("m1"), questions, agentText("m3")])]).toEqual(["m3"]);
   });
 });
 
