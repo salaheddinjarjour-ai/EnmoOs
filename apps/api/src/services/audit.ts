@@ -19,6 +19,8 @@ export const AUDIT_ENTITY = {
   clientSkill: "ClientSkill",
   brandKit: "BrandKitProposal",
   onboarding: "OnboardingProposal",
+  // A Manager campaign step that couldn't finish (orchestrator/agent-failure.ts).
+  campaign: "Campaign",
   // The Team tab (roadmap item 6)
   teamUpload: "TeamUpload",
   // A design brought in from the Design workspace and used as an asset version (milestone 6)

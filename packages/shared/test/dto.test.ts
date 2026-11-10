@@ -303,6 +303,7 @@ describe("response schemas are encodable", () => {
         tiktok: { configured: false, audited: false },
         design: { available: false, origin: null },
         storage: { driver: "local", footagePrivate: true },
+        transcription: { provider: "mock" },
         pipelineActions: [],
         integrations: {
           anthropic: false,

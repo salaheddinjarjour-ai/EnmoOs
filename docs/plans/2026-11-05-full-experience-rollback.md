@@ -18,9 +18,8 @@ Seven migrations that production doesn't have, applied in this order:
 | `0020_design_artifacts`   | `DesignArtifact` and two enums                                                                          |
 | `0021_schedule_proposals` | `ScheduleProposal`, its enum, `Client.scheduleApproval` (on by default)                                 |
 
-`0016_team_tasks` is the partner's and is in production already; it is not part of this rollback.
-The live branch's `0013_clip_transcript_provider` is not in this branch yet (the live merge is
-still owed) and is not touched either.
+`0016_team_tasks` (the partner's Tasks board) and `0013_clip_transcript_provider` (from the live
+branch, merged into this one) are in production already; they are not part of this rollback.
 
 ## Roll back the app first
 

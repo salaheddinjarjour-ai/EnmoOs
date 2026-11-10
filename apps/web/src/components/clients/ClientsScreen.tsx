@@ -1,6 +1,7 @@
 "use client";
 
 import type { ClientListItem } from "@enmo/shared";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -18,6 +19,7 @@ import { useCan } from "@/lib/auth";
 import { NEW_CLIENT_PATH } from "@/lib/welcome";
 import { ProjectCard } from "./ProjectCard";
 import { CreateClientDialog } from "./CreateClientDialog";
+import { clientPath, createdNotice } from "./new-client";
 import { OAuthResultNotice } from "./OAuthResultNotice";
 
 function matches(client: ClientListItem, query: string): boolean {
@@ -26,6 +28,7 @@ function matches(client: ClientListItem, query: string): boolean {
 }
 
 export function ClientsScreen() {
+  const router = useRouter();
   const toast = useToast();
   // Managers and admins fill in a client's details in the dialog; everyone else starts one with
   // a name on the guided page (anyone on the team may create a client).
@@ -177,10 +180,10 @@ export function ClientsScreen() {
           onClose={() => setCreating(false)}
           onCreated={(client) => {
             setCreating(false);
-            toast.success(
-              `${client.name} added`,
-              "Refine its voice, look and approval chain on the client page.",
-            );
+            // The new client's page, where its profile is refined and its website scan lands.
+            const notice = createdNotice(client);
+            toast.success(notice.title, notice.description);
+            router.push(clientPath(client.id));
           }}
         />
       ) : null}

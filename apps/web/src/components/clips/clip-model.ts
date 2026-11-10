@@ -129,3 +129,25 @@ export function isClipListBusy(
 export function keptCount(items: readonly ClipCandidateDto[]): number {
   return items.filter((clip) => clip.status === "SELECTED").length;
 }
+
+/*
+ * A clip found in a sample transcript (the stand-in's invented sentences) is cut at invented times.
+ * The API keeps who wrote the transcript with each clip, so the warning stays after the recording
+ * is transcribed again.
+ */
+
+/** The line a clip found in a sample transcript carries; null otherwise or when not known. */
+export function sampleClipLine(clip: Pick<ClipCandidateDto, "transcriptProvider">): string | null {
+  return clip.transcriptProvider === "mock"
+    ? "Found in a sample transcript, so its words and times don't match the recording."
+    : null;
+}
+
+/** The line over the clips when any of them was found in a sample transcript. */
+export function sampleClipsLine(
+  items: readonly Pick<ClipCandidateDto, "transcriptProvider">[],
+): string | null {
+  const samples = items.filter((clip) => sampleClipLine(clip) !== null).length;
+  if (samples === 0) return null;
+  return `${samples === items.length ? "These" : "Some of these"} clips were found in a sample transcript, so their words and times don't match the recording.`;
+}

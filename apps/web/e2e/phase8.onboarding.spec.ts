@@ -51,7 +51,7 @@ test("a client created with a URL and files gets a proposed profile, each field 
   // The files go to the shelf before the dialog closes.
   await expect(toast(page, `${CLIENT} added`)).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole("link", { name: new RegExp(CLIENT) }).click();
+  // The new client's page opens.
   await expect(page).toHaveURL(/\/clients\/[^/]+$/);
   shared.clientPath = new URL(page.url()).pathname;
 

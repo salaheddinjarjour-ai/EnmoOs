@@ -16,6 +16,7 @@ import {
   RESCORE_AGE_HOURS,
   SCORE_AGE_HOURS,
   StorageDriver,
+  TranscriptionProviderName,
   UPLOAD_DEFAULT_MAX_BYTES,
   VideoAssemblerName,
   VisualProviderName,
@@ -400,7 +401,7 @@ const EnvSchema = z.object({
    */
   UPLOAD_STAGING_DIR: z.string().trim().min(1).optional(),
   /** Who turns speech into text: mock (a fixed script, no account) or openai (an OpenAI-compatible API). */
-  TRANSCRIPTION_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  TRANSCRIPTION_PROVIDER: TranscriptionProviderName.default("mock"),
   /**
    * The API base, e.g. https://api.openai.com/v1; ENMO appends /audio/transcriptions. The key and a
    * client's audio go there, so it must be https, except a server on this machine.

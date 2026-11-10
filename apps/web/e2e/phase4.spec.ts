@@ -225,6 +225,8 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await dialog.getByLabel("Brand voice").fill("Bright, fresh, a little cheeky. Juice as sunshine.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   const client = clients.find((candidate) => candidate.name === CLIENT);
   expect(client?.timezone).toBe(TIMEZONE);
@@ -233,8 +235,9 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
   await scheduleAtOnce(page, shared.clientId);
 
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
-  // The client is chosen in the client bar, once the Brief itself has rendered.
-  await expect(page).toHaveURL(/\/brief$/);
+  // It keeps the client whose page was open; the client is chosen in the client bar, once the
+  // Brief itself has rendered.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
   const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");

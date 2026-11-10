@@ -1,4 +1,9 @@
-import { StorageCopyError, TranscriptionError, withLocalCopy as storedFile } from "@enmo/providers";
+import {
+  StorageCopyError,
+  TranscriptionError,
+  mediaDurationSec,
+  withLocalCopy as storedFile,
+} from "@enmo/providers";
 import { TRANSCRIBED_UPLOAD_KINDS } from "@enmo/shared";
 import { UnrecoverableError } from "bullmq";
 import type { Deps } from "../../deps";
@@ -11,9 +16,9 @@ import { runAttempt, type JobProcessor } from "../types";
  * upload.transcribe (media queue): turns a READY footage or voice-note upload into its Transcript.
  * The language the team asked for (or none, to detect it) is read from the Transcript row, which
  * the upload (or a "transcribe again") queued. Marks it RUNNING, gets a readable copy of the file,
- * asks deps.transcription, and stores the text, language, segments and word timings. A busy
- * provider is retried by BullMQ; anything else ends as a FAILED transcript with a reason the team
- * can read, and the job fails with it.
+ * stores the recording's length from the file's own header, asks deps.transcription, and stores
+ * the text, language, segments and word timings. A busy provider is retried by BullMQ; anything
+ * else ends as a FAILED transcript with a reason the team can read, and the job fails with it.
  */
 export const uploadTranscribeProcessor: JobProcessor = async (job, deps) => {
   const { uploadId } = parseJobData(JOB.uploadTranscribe, job.data);
@@ -31,14 +36,20 @@ export const uploadTranscribeProcessor: JobProcessor = async (job, deps) => {
   await entityUpdated(deps, "upload", subject);
 
   try {
-    const result = await withLocalCopy(deps, upload.storageKey, (filePath) =>
-      deps.transcription.transcribe({
-        filePath,
-        fileName: upload.fileName,
-        mimeType: upload.mimeType,
-        bytes: Number(upload.bytes),
-        language: asked,
-      }),
+    const { result, fileLength } = await withLocalCopy(
+      deps,
+      upload.storageKey,
+      async (filePath) => {
+        const fileLength = await storeFileLength(deps, upload, filePath);
+        const result = await deps.transcription.transcribe({
+          filePath,
+          fileName: upload.fileName,
+          mimeType: upload.mimeType,
+          bytes: Number(upload.bytes),
+          language: asked,
+        });
+        return { result, fileLength };
+      },
     );
     await setTranscript(deps, upload.id, {
       status: "READY",
@@ -48,11 +59,16 @@ export const uploadTranscribeProcessor: JobProcessor = async (job, deps) => {
       text: result.text,
       segments: result.segments,
     });
-    if (upload.durationSec === null && result.durationSec !== null) {
-      await deps.prisma.upload.update({
-        where: { id: upload.id },
-        data: { durationSec: result.durationSec },
-      });
+    // When the header doesn't say, the service's reading of the length is kept. The mock reads
+    // none, and earlier versions stored the length of its sample sentences as the recording's, so
+    // a mock run over an earlier mock transcript clears the stored length instead of leaving an
+    // invented one on the shelf; a length a real service read stays.
+    if (fileLength === null) {
+      const invented = provider === "mock" && upload.transcript?.provider === "mock";
+      const durationSec = result.durationSec ?? (invented ? null : upload.durationSec);
+      if (durationSec !== upload.durationSec) {
+        await deps.prisma.upload.update({ where: { id: upload.id }, data: { durationSec } });
+      }
     }
     await entityUpdated(deps, "upload", subject);
     // While the client is still being onboarded, a transcript is new material (roadmap item 2).
@@ -80,6 +96,23 @@ export const uploadTranscribeProcessor: JobProcessor = async (job, deps) => {
     throw new UnrecoverableError(message);
   }
 };
+
+/**
+ * Stores how long the recording runs, as its file's header says (MP4, MOV, M4A, WebM, Matroska),
+ * before the transcript is asked for, so a failed transcript still leaves it. It replaces any
+ * length stored before. Null when the header doesn't say.
+ */
+async function storeFileLength(
+  deps: Deps,
+  upload: { id: string; durationSec: number | null },
+  filePath: string,
+): Promise<number | null> {
+  const seconds = await mediaDurationSec(filePath);
+  if (seconds !== null && seconds !== upload.durationSec) {
+    await deps.prisma.upload.update({ where: { id: upload.id }, data: { durationSec: seconds } });
+  }
+  return seconds;
+}
 
 async function setTranscript(
   deps: Deps,

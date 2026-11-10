@@ -62,9 +62,9 @@ import {
  *   Plan      the newest plan, laid out to be read before it starts.
  *   Agents    what each agent has produced, and what was decided along the way.
  *   Activity  what the system recorded, event by event.
- * The page streams the conversation's events while it is open (lib/realtime). The progress rows
- * and the Manager's thinking line open the activity drawer: what each agent is thinking and
- * writing, live.
+ * The page streams the conversation's events while it is open (lib/realtime). The progress rows,
+ * the Manager's thinking line and its note on a step that didn't go through open the activity
+ * drawer: what each agent is thinking and writing, live, and why a call failed.
  */
 
 export function CampaignThread({ campaignId }: { campaignId: string }) {

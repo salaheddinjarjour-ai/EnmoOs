@@ -12,6 +12,7 @@ import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { Select } from "@/components/ui/Select";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useCampaigns } from "@/hooks/useCampaigns";
@@ -334,7 +335,12 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
     return (
       <EmptyState
         title="Nothing was published in this range."
-        description={`${data.client.name} had no posts go out ${formatPeriod(data.from, data.to)} (${data.timezone} time). Pick other days, or wait for the next post.`}
+        description={
+          <>
+            <Name>{data.client.name}</Name> had no posts go out {formatPeriod(data.from, data.to)} (
+            {data.timezone} time). Pick other days, or wait for the next post.
+          </>
+        }
       />
     );
   }

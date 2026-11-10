@@ -1,6 +1,7 @@
 import type { DbClient, DbTransaction } from "@enmo/db";
 import { AUDIT_ACTIONS, can, type ClientDto, type Role, type SessionResponse } from "@enmo/shared";
 import { AppError, conflict, forbidden, notFound } from "../lib/errors";
+import { newestEventId } from "../realtime/sse";
 import { auditChange, clientEntity, toClientDto, type Actor } from "./clients";
 import { toSessionResponse, USER_DTO_SELECT } from "./users";
 
@@ -173,5 +174,5 @@ export async function markWelcomed(
   await db.user.updateMany({ where: { id: userId, welcomedAt: null }, data: { welcomedAt: now } });
   const user = await db.user.findUnique({ where: { id: userId }, select: USER_DTO_SELECT });
   if (!user) throw notFound("User");
-  return toSessionResponse(user);
+  return toSessionResponse(user, await newestEventId(db));
 }

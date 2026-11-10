@@ -163,6 +163,11 @@ export const TranscriptSummaryDto = z.object({
   language: z.string().nullable(),
   snippet: z.string(),
   error: z.string().nullable(),
+  /**
+   * Who wrote it (TranscriptDto.provider): "mock" text is a sample, and the shelf says so.
+   * Optional so a web app deployed before its API still reads the older list.
+   */
+  provider: z.string().optional(),
 });
 export type TranscriptSummaryDto = z.infer<typeof TranscriptSummaryDto>;
 

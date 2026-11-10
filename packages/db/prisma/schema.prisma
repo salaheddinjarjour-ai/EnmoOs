@@ -1202,33 +1202,36 @@ model Transcript {
 
 /// One stretch of an upload proposed as a short: ranked, with the reason, rendered once chosen.
 model ClipCandidate {
-  id          String     @id @default(cuid())
-  uploadId    String
-  upload      Upload     @relation(fields: [uploadId], references: [id], onDelete: Cascade)
-  clientId    String
-  client      Client     @relation(fields: [clientId], references: [id])
+  id                 String     @id @default(cuid())
+  uploadId           String
+  upload             Upload     @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  clientId           String
+  client             Client     @relation(fields: [clientId], references: [id])
   /// 1 is the strongest candidate.
-  rank        Int
-  startMs     Int
-  endMs       Int
-  title       String
-  hook        String
+  rank               Int
+  startMs            Int
+  endMs              Int
+  title              String
+  hook               String
   /// Why this stretch works as a short, in a sentence or two.
-  reason      String
+  reason             String
   /// 0 to 10, the picker's own estimate.
-  score       Float
-  status      ClipStatus @default(PROPOSED)
+  score              Float
+  status             ClipStatus @default(PROPOSED)
+  /// Who wrote the transcript it was found in (Transcript.provider), kept when the recording is
+  /// transcribed again: "mock" means its words and times were invented. Null when not known.
+  transcriptProvider String?
   /// The rendered 9:16 clip, once made.
-  storageKey  String?
-  url         String?
-  posterUrl   String?
-  durationSec Float?
-  bytes       Int?
-  error       String?
-  agentRunId  String?
-  agentRun    AgentRun?  @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  storageKey         String?
+  url                String?
+  posterUrl          String?
+  durationSec        Float?
+  bytes              Int?
+  error              String?
+  agentRunId         String?
+  agentRun           AgentRun?  @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   @@index([uploadId, rank])
   @@index([clientId, status])

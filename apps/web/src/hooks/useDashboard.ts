@@ -8,11 +8,14 @@ import {
   type DashboardQuery,
 } from "@enmo/shared";
 import {
+  infiniteQueryOptions,
   keepPreviousData,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { api, apiPath } from "@/lib/api";
 import { queryKeys } from "./query-keys";
@@ -30,13 +33,17 @@ function filterOf(query: DashboardQuery): DashboardQuery {
 }
 
 /** GET /dashboard/pipeline: the seven kanban columns with their newest cards. */
-export function usePipeline(query: DashboardQuery = {}) {
+function pipelineQuery(query: DashboardQuery) {
   const filter = filterOf(query);
-  return useQuery({
+  return queryOptions({
     queryKey: queryKeys.dashboard.pipeline(filter),
     queryFn: ({ signal }) =>
       api("/dashboard/pipeline", { query: { ...filter }, schema: PipelineDto, signal }),
   });
+}
+
+export function usePipeline(query: DashboardQuery = {}) {
+  return useQuery(pipelineQuery(query));
 }
 
 /** GET /dashboard/alerts: what needs a person now, newest first. */
@@ -51,9 +58,9 @@ export function useDashboardAlerts(query: DashboardQuery = {}) {
 }
 
 /** GET /dashboard/learnings: the LearningLog feed, newest first, a page at a time. */
-export function useLearnings(query: DashboardQuery = {}) {
+function learningsQuery(query: DashboardQuery) {
   const filter = filterOf(query);
-  return useInfiniteQuery({
+  return infiniteQueryOptions({
     queryKey: queryKeys.dashboard.learnings(filter),
     queryFn: ({ pageParam, signal }) =>
       api("/dashboard/learnings", {
@@ -63,19 +70,40 @@ export function useLearnings(query: DashboardQuery = {}) {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+}
+
+export function useLearnings(query: DashboardQuery = {}) {
+  return useInfiniteQuery({
+    ...learningsQuery(query),
     // A refetch (a new weekly report) keeps the feed on screen instead of flashing skeletons.
     placeholderData: keepPreviousData,
   });
 }
 
 /** GET /dashboard/growth: the North Star tiles and the weekly score series. */
-export function useGrowth(query: DashboardQuery = {}) {
+function growthQuery(query: DashboardQuery) {
   const filter = filterOf(query);
-  return useQuery({
+  return queryOptions({
     queryKey: queryKeys.dashboard.growth(filter),
     queryFn: ({ signal }) =>
       api("/dashboard/growth", { query: { ...filter }, schema: GrowthDto, signal }),
   });
+}
+
+export function useGrowth(query: DashboardQuery = {}) {
+  return useQuery(growthQuery(query));
+}
+
+/**
+ * Starts the all-clients tab's reads (the board, growth, learnings) with the Command Center's
+ * others. The tab renders once the clients have landed, so on its own it read them a round trip
+ * later. Fresh data is not read again (the queries' staleTime), and the tab joins reads in flight.
+ */
+export function prefetchAllClientsDashboard(queryClient: QueryClient): void {
+  void queryClient.prefetchQuery(pipelineQuery({}));
+  void queryClient.prefetchQuery(growthQuery({}));
+  void queryClient.prefetchInfiniteQuery(learningsQuery({}));
 }
 
 /**

@@ -140,9 +140,23 @@ export async function listClients(db: DbClient, query: ClientListQuery): Promise
   const rows = await db.client.findMany({
     where: query.includeArchived ? {} : { archivedAt: null },
     orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { name: "asc" }, { id: "asc" }],
-    include: { _count: { select: { socialAccounts: true, campaigns: true, posts: true } } },
+    include: {
+      _count: {
+        select: {
+          socialAccounts: true,
+          campaigns: true,
+          posts: true,
+          // What the Lab lists by default (services/assets listAssets, services/uploads listUploads).
+          assets: { where: { role: "SHOT", isCurrent: true } },
+          uploads: { where: { archivedAt: null } },
+        },
+      },
+    },
   });
-  return rows.map(({ _count, ...row }) => ({ ...toClientDto(row), counts: _count }));
+  return rows.map(({ _count: { assets, ...counts }, ...row }) => ({
+    ...toClientDto(row),
+    counts: { ...counts, takes: assets },
+  }));
 }
 
 export async function getClient(db: DbClient, id: string): Promise<ClientDto> {

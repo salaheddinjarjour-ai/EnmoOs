@@ -1,7 +1,9 @@
 import {
   AUDIT_ACTIONS,
+  GLOBAL_CHANNEL,
   SESSION_COOKIE_NAME,
   capabilitiesFor,
+  threadChannel,
   type SessionResponse,
 } from "@enmo/shared";
 import type { LightMyRequestResponse } from "fastify";
@@ -96,6 +98,7 @@ describe("POST /v1/auth/login", () => {
       capabilities: capabilitiesFor("MANAGER"),
       // A new account has not been through the first sign-in prompt yet.
       welcome: true,
+      lastEventId: "0",
     });
 
     const cookie = sessionCookieOf(response);
@@ -462,6 +465,21 @@ describe("GET /v1/auth/me", () => {
       user: { id: user.id, role: "EDITOR", lastLoginAt: null },
       capabilities: capabilitiesFor("EDITOR"),
     });
+  });
+
+  it("names the newest realtime event, which the page's first stream replays from", async () => {
+    const user = await createUser();
+    const cookie = await sessionCookieFor(user, { now: t.clock.now() });
+    expect((await me(cookie)).json<SessionResponse>().lastEventId).toBe("0");
+
+    await testDb().realtimeEvent.createMany({
+      data: [
+        { channel: GLOBAL_CHANNEL, type: "alert", payload: {} },
+        { channel: threadChannel("t1"), type: "message.created", payload: {} },
+      ],
+    });
+    const newest = await testDb().realtimeEvent.findFirstOrThrow({ orderBy: { id: "desc" } });
+    expect((await me(cookie)).json<SessionResponse>().lastEventId).toBe(newest.id.toString());
   });
 
   it("is 401 without a valid session", async () => {

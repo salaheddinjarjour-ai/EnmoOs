@@ -7,6 +7,7 @@ import {
   VideoAssemblyError,
   type ClipCutRequest,
   type ClipCutter,
+  type TranscriptionProvider,
 } from "@enmo/providers";
 import {
   CLIP_LIMITS,
@@ -20,6 +21,7 @@ import { UnrecoverableError } from "bullmq";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clipRenderProcessor } from "../../src/jobs/processors/clip-render";
 import { clipsPickProcessor } from "../../src/jobs/processors/clips-pick";
+import { uploadTranscribeProcessor } from "../../src/jobs/processors/upload-transcribe";
 import type { QueuedJob } from "../../src/jobs/types";
 import { pickState } from "../../src/services/clips";
 import { browserHeaders, buildTestApp, type TestApp } from "../helpers/app";
@@ -414,6 +416,42 @@ describe("clips.pick", () => {
       }
       expect(clip.rank).toBeGreaterThan(Math.max(kept!.rank, dropped!.rank));
     }
+  });
+
+  it("marks clips found in a sample transcript, and they keep the mark once a service transcribes again", async () => {
+    const upload = await seedFootage();
+    const [kept] = await pickClips(upload);
+    await testDb().clipCandidate.update({ where: { id: kept!.id }, data: { status: "SELECTED" } });
+
+    // A transcription service is set now, and the team transcribes the footage again.
+    const staged = path.join(t.storageDir, "staged-footage.bin");
+    await writeFile(staged, "footage");
+    await t.deps.storage.putPrivateFile(upload.storageKey!, staged, "video/mp4");
+    const segments = transcript(60);
+    const service: TranscriptionProvider = {
+      name: "openai",
+      transcribe: () => Promise.resolve({ language: "en", text: "", segments, durationSec: null }),
+    };
+    const transcribeJob: QueuedJob = {
+      name: "upload.transcribe",
+      data: { uploadId: upload.id },
+      attemptsMade: 0,
+      opts: { attempts: 3 },
+    };
+    await uploadTranscribeProcessor(transcribeJob, { ...t.deps, transcription: service });
+    const list = async () =>
+      (await get(`/v1/clips?uploadId=${upload.id}`)).json<ClipListResponse>().items;
+    const before = await list();
+    expect(before.length).toBeGreaterThan(1);
+    expect(before.every((clip) => clip.transcriptProvider === "mock")).toBe(true);
+
+    // What a new search finds is cut from the service's words; the kept clip is still a sample's.
+    await clipsPickProcessor(pickJob(upload.id), t.deps);
+    const after = await list();
+    expect(after.find((clip) => clip.id === kept!.id)?.transcriptProvider).toBe("mock");
+    const fresh = after.filter((clip) => clip.status === "PROPOSED");
+    expect(fresh.length).toBeGreaterThan(0);
+    expect(fresh.every((clip) => clip.transcriptProvider === "openai")).toBe(true);
   });
 
   it("skips what it can't read, and a recording shorter than a clip", async () => {

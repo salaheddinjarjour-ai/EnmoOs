@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
@@ -127,7 +128,10 @@ export function ApprovalsScreen() {
         const notice = approveAllNotice(result);
         toast.success(
           notice.title,
-          `${notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all by ${user.name}.`,
+          <>
+            {notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all
+            by <Name>{user.name}</Name>.
+          </>,
         );
       },
     });

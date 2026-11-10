@@ -52,7 +52,13 @@ describe("MockTranscription", () => {
     expect(again).toEqual(first);
     expect(first.language).toBe("en");
     expect(first.text).toBe(first.segments.map((segment) => segment.text).join(" "));
-    expect(first.durationSec).toBeGreaterThan(5);
+  });
+
+  it("claims no length for the recording: it never opened the file, so it can't know", async () => {
+    // The length of its sample sentences used to become the upload's: 0:21 for a 27.6 s clip.
+    const result = await mock.transcribe(request({ fileName: "clip.mp4", bytes: 9_400_000 }));
+    expect(result.segments.length).toBeGreaterThan(2);
+    expect(result.durationSec).toBeNull();
   });
 
   it("speaks Arabic when asked and times every word inside its segment", async () => {

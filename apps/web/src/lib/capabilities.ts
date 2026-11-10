@@ -1,34 +1,89 @@
 import { CapabilitiesResponse } from "@enmo/shared";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "./api";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { z } from "zod";
+import { api, ApiError } from "./api";
 
 /*
- * Runtime modes from GET /v1/capabilities (which LLM, visual provider, video engine and publish
- * mode the API runs with, and whether TikTok has audited the app). Overview's System card
- * lists them so nobody mistakes a dry run for a live post, a placeholder for a render, or a first clip
- * for the whole video, and names the engine when Remotion renders the reels. Not to be confused
- * with RBAC capabilities (useCan in lib/auth).
+ * Runtime modes from GET /v1/capabilities (which LLM, visual provider, transcription service, video
+ * engine and publish mode the API runs with, and whether TikTok has audited the app). The System
+ * card lists them so nobody mistakes a dry run for a live post, a placeholder for a render, a sample
+ * transcript for what was said, or a first clip for the whole video, and names the engine when
+ * Remotion renders the reels. Not to be confused with RBAC capabilities (useCan in lib/auth).
  */
 
 export const RUNTIME_QUERY_KEY = ["runtime-capabilities"] as const;
 
+/**
+ * The API answers GET /v1/capabilities from memory. Every card shares the one request (the shell
+ * makes it at sign-in), so one that hangs behind the proxy would keep them all loading: it is given
+ * up after this long, and then fails and is retried like a dropped connection.
+ */
+export const RUNTIME_TIMEOUT_MS = 10_000;
+
+export async function fetchRuntimeCapabilities(
+  signal?: AbortSignal,
+  timeoutMs: number = RUNTIME_TIMEOUT_MS,
+): Promise<CapabilitiesResponse> {
+  // One signal for both the query's cancel and the timeout, without AbortSignal.any (Safari 17.4+).
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  signal?.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("No answer in time", "TimeoutError")),
+    timeoutMs,
+  );
+  try {
+    return await api("/capabilities", { schema: CapabilitiesResponse, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
 export function useRuntimeCapabilities() {
   return useQuery({
     queryKey: RUNTIME_QUERY_KEY,
-    queryFn: ({ signal }) => api("/capabilities", { schema: CapabilitiesResponse, signal }),
+    queryFn: ({ signal }) => fetchRuntimeCapabilities(signal),
     staleTime: 5 * 60_000,
   });
 }
 
 /**
- * simulated: a stand-in for the real thing (mock agents or visuals, dry-run publishing).
+ * What a card reading the runtime shows. A query whose first attempt failed stays "pending" while
+ * TanStack Query waits to retry it, and it holds that retry while the tab is hidden, so waiting for
+ * isError left the cards as skeletons; a failed attempt whose retry is held shows as a failure
+ * (with Try again). While the retry is running it is still loading, so one dropped request
+ * doesn't flash an outage.
+ */
+export function runtimeView(
+  query: Pick<UseQueryResult<unknown>, "data" | "isError" | "failureCount" | "fetchStatus">,
+): "loading" | "failed" | "ready" {
+  if (query.data !== undefined) return "ready";
+  if (query.isError) return "failed";
+  return query.failureCount > 0 && query.fetchStatus !== "fetching" ? "failed" : "loading";
+}
+
+/** Why the runtime couldn't be read, in a sentence. */
+export function runtimeProblem(error: unknown): string {
+  if (error instanceof z.ZodError) {
+    return "The API answered in a form this version of the web app can't read. The two may be on different versions: deploy them together.";
+  }
+  if (error instanceof ApiError && error.status === 0) return error.message;
+  if (error instanceof ApiError)
+    return `The API didn't say how it runs (it answered ${error.status}).`;
+  return "The API didn't say how it runs.";
+}
+
+/**
+ * simulated: a stand-in for the real thing (mock agents, visuals or transcripts, dry-run publishing).
  * limited:   real, but short of the full result (the first clip only; SELF_ONLY on TikTok).
  * provider:  which real service or engine does the work, so a swap is visible.
  */
 export type ModeChipKind = "simulated" | "limited" | "provider";
 
 export interface ModeChip {
-  id: "llm" | "visual" | "publish" | "video" | "tiktok";
+  id: "llm" | "visual" | "publish" | "transcription" | "video" | "tiktok";
   kind: ModeChipKind;
   label: string;
   description: string;
@@ -59,6 +114,15 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
       kind: "simulated",
       label: "Dry run",
       description: "Nothing is posted: publishing is checked and simulated.",
+    });
+  }
+  if (capabilities.transcription?.provider === "mock") {
+    chips.push({
+      id: "transcription",
+      kind: "simulated",
+      label: "Sample transcripts",
+      description:
+        "No transcription service is set (TRANSCRIPTION_PROVIDER), so footage and voice notes get sample text, not what was said.",
     });
   }
   if (capabilities.visual.provider === "higgsfield") {

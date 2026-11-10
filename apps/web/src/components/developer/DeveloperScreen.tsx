@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProviderUsageCard } from "@/components/command/ProviderUsageCard";
+import { RuntimeProblem } from "@/components/command/RuntimeProblem";
 import { SystemCard } from "@/components/command/SystemCard";
 import { IntegrationsScreen } from "@/components/integrations/IntegrationsScreen";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -13,7 +14,7 @@ import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton"
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useCan } from "@/lib/auth";
 import { CHANGELOG, type ChangeKind } from "@/lib/changelog";
-import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { runtimeView, useRuntimeCapabilities } from "@/lib/capabilities";
 import {
   DEVELOPER_TABS,
   developerTabOf,
@@ -174,18 +175,7 @@ function RuntimeCard() {
       >
         Runtime
       </h2>
-      {runtime.isPending ? (
-        <SkeletonText lines={5} />
-      ) : runtime.isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-steel">
-            The server didn&apos;t say how it runs. Check that the API is up.
-          </p>
-          <Button size="sm" onClick={() => void runtime.refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : (
+      {runtime.data !== undefined ? (
         <dl className="flex flex-col gap-2">
           {runtimeRows(runtime.data).map((row) => (
             <div
@@ -197,6 +187,10 @@ function RuntimeCard() {
             </div>
           ))}
         </dl>
+      ) : runtimeView(runtime) === "failed" ? (
+        <RuntimeProblem runtime={runtime} />
+      ) : (
+        <SkeletonText lines={6} />
       )}
     </section>
   );

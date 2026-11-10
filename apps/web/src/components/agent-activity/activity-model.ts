@@ -15,7 +15,7 @@ import { attemptKey, type LiveAttempt } from "@/lib/agent-stream";
  * or waiting work, so an agent at 0/8 still shows what it is about to do.
  */
 
-export type WorkState = "live" | "waiting" | "queued" | "done" | "retrying" | "stopped";
+export type WorkState = "live" | "waiting" | "queued" | "done" | "retrying" | "stopped" | "failed";
 
 export type AttemptView =
   | {
@@ -94,8 +94,15 @@ function stateOf(item: Omit<WorkItem, "state">, task: AgentTaskDto | undefined):
   if (!last) return "queued";
   const outcome = outcomeOf(last);
   if (outcome === "OK") return "done";
+  // A failed call ends its run: a rejected request escalates, and a job retry is a new call.
+  if (outcome === "API_ERROR") return "failed";
   // A contract retry comes right after a failed attempt; the last of three stops.
   return last.attempt >= 3 || outcome === "REFUSED" ? "stopped" : "retrying";
+}
+
+/** What an attempt's issues are headed with: why it was sent back, or why its call failed. */
+export function issuesLabel(outcome: RunOutcome | null): string {
+  return outcome === "API_ERROR" ? "Why the call failed" : "Sent back because";
 }
 
 export function outcomeOf(view: AttemptView): RunOutcome | null {
@@ -234,6 +241,8 @@ export function summaryLine(items: readonly WorkItem[]): string {
   if (done > 0) parts.push(`${done} done`);
   const stopped = count("stopped");
   if (stopped > 0) parts.push(`${stopped} need${stopped === 1 ? "s" : ""} a human`);
+  const failed = count("failed");
+  if (failed > 0) parts.push(`${failed} call${failed === 1 ? "" : "s"} failed`);
   const queued = count("queued");
   if (queued > 0) parts.push(`${queued} queued`);
   return parts.join(" · ") || "Nothing yet";

@@ -1,5 +1,6 @@
 import type { Platform } from "@enmo/db";
 import {
+  AUDIT_ACTIONS,
   localSlotOf,
   missingMetricsScopes,
   missingPublishScopes,
@@ -15,6 +16,7 @@ import {
 import type { Deps } from "../../deps";
 import { metricsAlertMessage } from "../../learning/metrics-failures";
 import { DAY_MS, MINUTE_MS } from "../../lib/clock";
+import { MANAGER_ANSWERS, ManagerFailureData } from "../../orchestrator/agent-failure";
 import { asSentence } from "../../orchestrator/escalation";
 import { PUBLISH_CANCEL_REASONS, type PublishCancelReason } from "../../orchestrator/publishing";
 import { STALL_REQUEUE_NOTE, STUCK_AFTER_MS } from "../../orchestrator/sweeper";
@@ -22,10 +24,11 @@ import { describeTask } from "../../orchestrator/tasks";
 import { variantLabel } from "../../publishing/context";
 import { TOKEN_EXPIRY_WARNING_MS } from "../../publishing/tokens";
 import type { ServiceUser } from "../actor";
+import { AUDIT_ENTITY } from "../audit";
 import { utcDayStart } from "../budget";
 import { baselinesOf, PUBLISHED_VARIANT_SELECT, publishedVariantOf } from "../results";
 import { postRowOf } from "../results-model";
-import { campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
+import { briefInFlightScope, campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
 import { measuredJobs } from "../../learning/measured";
 
 /*
@@ -34,6 +37,8 @@ import { measuredJobs } from "../../learning/measured";
  * exactly as long as its cause and nothing has to dismiss it:
  *   - AgentTasks ESCALATED (escalated) or FAILED (failed), and those the sweeper found stalled and
  *     re-queued once (stuck), which it stops, FAILED, if they stall again;
+ *   - the Manager's campaign steps (intake, plan) that escalated (escalated) or whose job ran out
+ *     of retries (failed), until the Manager answers the thread again;
  *   - PublishJobs FAILED (failed);
  *   - posts taken off the schedule (held): every publish job of the post CANCELLED and the newest
  *     of them for a lifecycle reason the publish guard or the client's answer wrote
@@ -125,6 +130,68 @@ async function taskAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]
       action: null,
       createdAt: ((handedOff ? task.finishedAt : task.queuedAt) ?? task.updatedAt).toISOString(),
     };
+  });
+}
+
+/* ─── the Manager's campaign steps ──────────────────────────────────────────────────────────── */
+
+/**
+ * The Manager's campaign steps (intake, plan) that couldn't finish (orchestrator/agent-failure.ts):
+ * with no AgentTask to park, each is kept as a manager.failed audit row. A campaign's newest stays
+ * open while the campaign is briefing or planning and the Manager hasn't answered the thread since
+ * (its question, the brief or a plan). The alert's words name the provider's error when it was one.
+ */
+async function managerAlerts(deps: Deps, query: DashboardQuery): Promise<AlertDto[]> {
+  const campaigns = await deps.prisma.campaign.findMany({
+    where: { ...briefInFlightScope(query), status: { in: ["BRIEFING", "PLANNING"] } },
+    select: {
+      id: true,
+      clientId: true,
+      thread: {
+        select: {
+          messages: {
+            where: MANAGER_ANSWERS,
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 1,
+            select: { createdAt: true },
+          },
+        },
+      },
+    },
+  });
+  if (campaigns.length === 0) return [];
+  // Only each campaign's newest failure, picked in Postgres: a brief whose intake fails on every
+  // resend gains a row each time, nothing archives an abandoned brief, and Prisma's `distinct`
+  // would read them all and drop the rest in memory.
+  const ids = campaigns.map((campaign) => campaign.id);
+  const failures = await deps.prisma.$queryRaw<
+    { entityId: string; data: unknown; createdAt: Date }[]
+  >`SELECT DISTINCT ON ("entityId") "entityId", "data", "createdAt" FROM "AuditLog"
+    WHERE "action" = ${AUDIT_ACTIONS.managerFailed} AND "entityType" = ${AUDIT_ENTITY.campaign}
+      AND "entityId" = ANY(${ids})
+    ORDER BY "entityId", "createdAt" DESC, "id" DESC`;
+  const newest = new Map(failures.map((failure) => [failure.entityId, failure]));
+  return campaigns.flatMap((campaign): AlertDto[] => {
+    const failure = newest.get(campaign.id);
+    const answeredAt = campaign.thread?.messages[0]?.createdAt;
+    if (!failure || (answeredAt && answeredAt > failure.createdAt)) return [];
+    const stored = ManagerFailureData.safeParse(failure.data);
+    if (!stored.success) return [];
+    return [
+      {
+        id: `manager:${campaign.id}`,
+        kind: stored.data.kind,
+        entityType: "Campaign",
+        entityId: campaign.id,
+        message: stored.data.message,
+        clientId: campaign.clientId,
+        campaignId: campaign.id,
+        postId: null,
+        href: briefHref(campaign.id),
+        action: null,
+        createdAt: failure.createdAt.toISOString(),
+      },
+    ];
   });
 }
 
@@ -637,9 +704,10 @@ export async function listAlerts(
   _user: ServiceUser,
   query: DashboardQuery,
 ): Promise<AlertListResponse> {
-  const [tasks, jobs, held, flagged, metrics, analyses, budget, accounts, performance] =
+  const [tasks, manager, jobs, held, flagged, metrics, analyses, budget, accounts, performance] =
     await Promise.all([
       taskAlerts(deps, query),
+      managerAlerts(deps, query),
       publishJobAlerts(deps, query),
       heldAlerts(deps, query),
       postAlerts(deps, query),
@@ -656,6 +724,7 @@ export async function listAlerts(
   const posts = flagged.filter((alert) => !alert.postId || !explained.has(alert.postId));
   const items = [
     ...tasks,
+    ...manager,
     ...jobs,
     ...held,
     ...posts,

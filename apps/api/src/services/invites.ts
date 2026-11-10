@@ -15,6 +15,7 @@ import type { Config } from "../config";
 import { DAY_MS, type Clock } from "../lib/clock";
 import { AppError, conflict, notFound } from "../lib/errors";
 import { randomToken, sha256 } from "../lib/tokens";
+import { newestEventId } from "../realtime/sse";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
 import type { LoginResult } from "./auth";
 import { createSession, deleteSessionByToken, type RequestMeta } from "./sessions";
@@ -255,7 +256,7 @@ export async function acceptInvite(
         data: { userId: user.id, email: user.email, role: user.role, sessionId: session.id },
         ip: meta.ip,
       });
-      return { session: toSessionResponse(user), token: session.token };
+      return { session: toSessionResponse(user, await newestEventId(tx)), token: session.token };
     });
   } catch (error) {
     // Another account with this email was created between our check and insert.

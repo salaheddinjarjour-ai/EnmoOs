@@ -11,6 +11,7 @@ import { useCampaignTasks } from "@/hooks/useCampaigns";
 import {
   actionLabel,
   defaultSelection,
+  issuesLabel,
   outcomeOf,
   OUTCOME_LABEL,
   parsedReply,
@@ -25,11 +26,11 @@ import { JsonView } from "./JsonView";
 
 /*
  * What one agent is doing on a campaign (DESIGN §G "activity drawer"), opened from its progress
- * row or the Manager's thinking line. Left: its work, one entry per call (the post, what it was
- * doing, live / done / sent back), queued work last. Right: the chosen call, attempt by attempt:
- * what the agent thought, what it wrote (live, with a cursor, while it streams) and, once it
- * finished, the result as a readable tree and why an attempt was sent back. Built on the native
- * <dialog> anchored right, like PostDetailDrawer.
+ * row, the Manager's thinking line or its note on a failed step ("See what happened"). Left: its
+ * work, one entry per call (the post, what it was doing, live / done / sent back), queued work
+ * last. Right: the chosen call, attempt by attempt: what the agent thought, what it wrote (live,
+ * with a cursor, while it streams) and, once it finished, the result as a readable tree and why an
+ * attempt was sent back. Built on the native <dialog> anchored right, like PostDetailDrawer.
  */
 
 export function AgentActivityDrawer({
@@ -93,6 +94,7 @@ const STATE_BADGE: Readonly<Record<WorkState, { tone: BadgeTone; label: string }
   done: { tone: "neutral", label: "Done" },
   retrying: { tone: "warning", label: "Retrying" },
   stopped: { tone: "negative", label: "Needs a human" },
+  failed: { tone: "negative", label: "Call failed" },
 };
 
 function DrawerBody({
@@ -242,7 +244,7 @@ function StateDot({ state }: { state: WorkState }) {
         state === "queued" && "border border-steel/60",
         state === "done" && "bg-paper/35",
         state === "retrying" && "bg-amber-300/80",
-        state === "stopped" && "bg-red-400/80",
+        (state === "stopped" || state === "failed") && "bg-red-400/80",
       )}
     />
   );
@@ -391,13 +393,15 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
       </Block>
 
       {content.issues && content.issues.length > 0 ? (
-        <Block label="Sent back because">
+        <Block label={issuesLabel(outcome)}>
           <ul className="flex flex-col gap-1.5 text-sm">
             {content.issues.map((issue, index) => (
               <li key={index} className="flex gap-2.5 leading-relaxed">
-                <span className="shrink-0 tabular-nums text-[12px] text-amber-200">
-                  {issue.path || "reply"}
-                </span>
+                {issue.path || outcome !== "API_ERROR" ? (
+                  <span className="shrink-0 tabular-nums text-[12px] text-amber-200">
+                    {issue.path || "reply"}
+                  </span>
+                ) : null}
                 <span className="text-paper/85">{issue.message}</span>
               </li>
             ))}

@@ -8,6 +8,7 @@ import { PostTypeChip } from "@/components/post/PlatformChips";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { designHref } from "@/components/lab/design-model";
@@ -194,7 +195,17 @@ function TakeView({
           <VersionBadge version={take.version} size="md" />
         </>
       }
-      eyebrow={[take.client.name, take.campaign?.name].filter(Boolean).join(" · ")}
+      eyebrow={
+        <>
+          <Name>{take.client.name}</Name>
+          {take.campaign ? (
+            <>
+              {" "}
+              · <Name>{take.campaign.name}</Name>
+            </>
+          ) : null}
+        </>
+      }
       chips={
         <>
           <TakeStatusPill status={take.status} standIn={take.provider === "mock"} size="md" />
@@ -326,7 +337,7 @@ function Panel({
 }: {
   titleId: string;
   title: ReactNode;
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   chips?: ReactNode;
   onClose: () => void;
   children: ReactNode;

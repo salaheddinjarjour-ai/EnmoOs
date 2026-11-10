@@ -63,6 +63,13 @@ export const ASSEMBLY_THREADS = "2";
 
 const ASSEMBLY_THREAD_ARGS = ["-filter_complex_threads", ASSEMBLY_THREADS] as const;
 
+/**
+ * Before each input: left alone, its decoder starts a thread for every CPU the machine has, and a
+ * host that caps a web app's processes (Hostinger) refuses them ("Error while opening decoder for
+ * input stream: Resource temporarily unavailable").
+ */
+export const INPUT_THREAD_ARGS = ["-threads", "1"] as const;
+
 /** ENCODE_ARGS at the quicker preset, which also holds fewer frames in memory. */
 const ASSEMBLY_ENCODE_ARGS = [
   "-threads",
@@ -164,7 +171,9 @@ function scratchClips(clips: readonly VideoClip[]): ScratchClip[] {
 /** One input per clip: a still is one frame for zoompan; footage is read no further than its scene. */
 function inputArgs(clips: readonly ScratchClip[]): string[] {
   return clips.flatMap(({ name, clip, still }) =>
-    still ? ["-i", name] : ["-t", seconds(clip.durationSec), "-i", name],
+    still
+      ? [...INPUT_THREAD_ARGS, "-i", name]
+      : ["-t", seconds(clip.durationSec), ...INPUT_THREAD_ARGS, "-i", name],
   );
 }
 
@@ -301,11 +310,12 @@ export async function planAssembly(
     ...COMMON_ARGS,
     ...ASSEMBLY_THREAD_ARGS,
     ...inputArgs(clips),
-    ...overlays.flatMap(({ file }) => ["-i", file]),
+    ...overlays.flatMap(({ file }) => [...INPUT_THREAD_ARGS, "-i", file]),
     "-f",
     "lavfi",
     "-t",
     total,
+    ...INPUT_THREAD_ARGS,
     "-i",
     "anullsrc=channel_layout=stereo:sample_rate=48000",
     "-filter_complex",
@@ -321,8 +331,12 @@ export async function planAssembly(
   ];
   const posterArgs = [
     ...COMMON_ARGS,
+    "-filter_threads",
+    "1",
+    ...INPUT_THREAD_ARGS,
     "-i",
     OUTPUT_VIDEO,
+    ...INPUT_THREAD_ARGS,
     "-frames:v",
     "1",
     "-update",

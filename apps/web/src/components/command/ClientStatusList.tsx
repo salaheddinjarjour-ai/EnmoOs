@@ -19,11 +19,14 @@ import type { ClientStatusRow } from "./command-model";
 export function ClientStatusList({
   rows,
   loading,
+  loadingRows,
   canAddClient,
   onOpen,
 }: {
   rows: readonly ClientStatusRow[];
   loading: boolean;
+  /** How many rows are coming, once the clients are known: the skeleton draws that many. */
+  loadingRows?: number;
   canAddClient: boolean;
   /** Opens the client's dashboard tab below. */
   onOpen: (clientId: string) => void;
@@ -48,11 +51,11 @@ export function ClientStatusList({
       </header>
       {loading ? (
         <LoadingRegion label="Loading client status">
-          <div className="flex flex-col gap-3 p-5">
-            {Array.from({ length: 3 }, (_, index) => (
-              <Skeleton key={index} className="h-10 w-full rounded-xl" />
+          <ul className="divide-y divide-line">
+            {Array.from({ length: Math.max(1, loadingRows ?? 3) }, (_, index) => (
+              <RowSkeleton key={index} />
             ))}
-          </div>
+          </ul>
         </LoadingRegion>
       ) : rows.length === 0 ? (
         <p className="px-5 py-8 text-sm text-steel">
@@ -68,10 +71,7 @@ export function ClientStatusList({
       ) : (
         <ul className="divide-y divide-line">
           {rows.map((row) => (
-            <li
-              key={row.id}
-              className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2 px-5 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
-            >
+            <li key={row.id} className={ROW_CLASS}>
               <span
                 aria-hidden
                 className="grid size-9 place-items-center rounded-xl bg-enmo-soft font-display text-sm font-semibold text-enmo"
@@ -117,7 +117,7 @@ export function ClientStatusList({
                   {row.quiet && row.scheduled + row.rendering === 0 ? <Pill>All quiet</Pill> : null}
                 </span>
               </div>
-              <div className="col-start-2 flex items-center justify-between gap-4 sm:col-start-3 sm:flex-col sm:items-end sm:justify-center sm:gap-0.5">
+              <div className={ROW_END_CLASS}>
                 <span className="text-[13px] font-medium tabular-nums text-paper">
                   {row.posts} {row.posts === 1 ? "post" : "posts"}
                 </span>
@@ -135,6 +135,37 @@ export function ClientStatusList({
         </ul>
       )}
     </section>
+  );
+}
+
+const ROW_CLASS =
+  "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2 px-5 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]";
+const ROW_END_CLASS =
+  "col-start-2 flex items-center justify-between gap-4 sm:col-start-3 sm:flex-col sm:items-end sm:justify-center sm:gap-0.5";
+
+/**
+ * A row still loading, in a row's own grid with blocks in its lines (the initial, the name, one
+ * pill, the post count, the 36px shortcuts), so the list keeps its height when the rows land.
+ */
+function RowSkeleton() {
+  return (
+    <li aria-hidden className={ROW_CLASS}>
+      <Skeleton className="size-9 rounded-xl" />
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="text-sm">
+          <Skeleton className="inline-block h-3 w-32 align-middle" />
+        </div>
+        <Skeleton className="h-6 w-36 rounded-full" />
+      </div>
+      <div className={ROW_END_CLASS}>
+        <div className="text-[13px]">
+          <Skeleton className="inline-block h-2.5 w-14 align-middle" />
+        </div>
+        <div className="flex min-h-9 items-center">
+          <Skeleton className="h-2.5 w-36" />
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -162,7 +193,7 @@ function toneClass(tone?: "amber" | "red" | "green"): string {
 }
 
 /** A state word; with `href` or `onClick` it is also the way to where that state is dealt with. */
-function Pill({
+export function Pill({
   tone,
   href,
   onClick,

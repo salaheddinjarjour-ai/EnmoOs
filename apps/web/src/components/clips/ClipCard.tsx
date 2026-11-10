@@ -19,6 +19,7 @@ import {
   formatClipTime,
   parseClipTime,
   previewSrc,
+  sampleClipLine,
   scoreLabel,
   trimProblem,
 } from "./clip-model";
@@ -56,6 +57,7 @@ export function ClipCard({
 
   const clipSrc = mediaUrl(clip.url);
   const badge = clipBadge(clip.status);
+  const sample = sampleClipLine(clip);
   const actions = clipActions(clip.status);
   const startMs = parseClipTime(start);
   const endMs = parseClipTime(end);
@@ -110,6 +112,7 @@ export function ClipCard({
         “{clip.hook}”
       </p>
       <p className="text-sm text-steel">{clip.reason}</p>
+      {sample ? <p className="text-xs leading-snug text-amber-200">{sample}</p> : null}
       {clip.status === "FAILED" && clip.error ? (
         <p role="alert" className="text-sm text-red-300">
           {clip.error}

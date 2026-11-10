@@ -22,6 +22,7 @@ import {
 import { errorMessage, mediaUrl } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { SampleTranscriptNote } from "./SampleTranscriptNote";
 import { TranscriptView } from "./TranscriptView";
 import {
   footageProtectionLine,
@@ -293,6 +294,7 @@ function UploadItem({
           {upload.transcript.snippet}
         </p>
       ) : null}
+      <SampleTranscriptNote transcript={upload.transcript} />
 
       {upload.status === "READY" ? (
         <div className="flex flex-wrap items-center gap-1">

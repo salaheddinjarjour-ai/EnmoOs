@@ -28,7 +28,9 @@ async function addClient(page: Page, name: string): Promise<void> {
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("link", { name })).toBeVisible();
+  // The new client's page opens.
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(page).toHaveURL(/\/clients\/[^/]+$/);
 }
 
 test("the client bar keeps the screen, swaps the client, and never picks one for you", async ({
@@ -42,8 +44,8 @@ test("the client bar keeps the screen, swaps the client, and never picks one for
     await addClient(page, SECOND);
     const nav = primaryNav(page);
 
-    // On a client's own page the bar names that client, and picking another opens that project.
-    await page.getByRole("link", { name: SECOND }).click();
+    // On a client's own page (the new client's opens once it is created) the bar names that
+    // client, and picking another opens that project.
     await expect(page).toHaveURL(/\/clients\/[^/]+$/);
     await expect.poll(() => selectedClient(page)).toBe(SECOND);
     await clientPicker(page).selectOption({ label: FIRST });

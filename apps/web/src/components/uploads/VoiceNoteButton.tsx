@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/Button";
 import { useTranscript, useUpload } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { briefTextFromTranscript, formatClock, taskLine } from "./upload-model";
+import {
+  briefTextFromTranscript,
+  formatClock,
+  sampleTranscriptLine,
+  taskLine,
+  voiceNoteUse,
+} from "./upload-model";
 import { useUploader } from "./useUploader";
 import { useVoiceRecorder } from "./useVoiceRecorder";
 
@@ -36,6 +42,8 @@ export function VoiceNoteButton({
   const upload = useUpload(task?.uploadId ?? null);
   const transcriptReady = upload.data?.transcript?.status === "READY";
   const transcript = useTranscript(upload.data?.id ?? null, { enabled: transcriptReady });
+  const sample = sampleTranscriptLine(upload.data?.transcript);
+  const use = voiceNoteUse(upload.data?.transcript);
 
   if (!canUpload) return null;
 
@@ -89,7 +97,9 @@ export function VoiceNoteButton({
             {upload.data.transcript.error ?? "The transcript failed."}
           </span>
         ) : transcriptReady ? (
-          <span className="text-xs text-steel">The transcript is ready.</span>
+          <span className={sample ? "text-xs text-amber-200" : "text-xs text-steel"}>
+            {sample ?? "The transcript is ready."}
+          </span>
         ) : task.state === "finishing" || upload.data?.status === "READY" ? (
           <span className="text-xs text-steel">Writing out what was said…</span>
         ) : (
@@ -98,7 +108,7 @@ export function VoiceNoteButton({
         {transcriptReady ? (
           <Button
             size="sm"
-            variant="primary"
+            variant={use.variant}
             loading={transcript.isPending}
             disabled={!transcript.data}
             onClick={() => {
@@ -107,7 +117,7 @@ export function VoiceNoteButton({
               reset();
             }}
           >
-            Use in the brief
+            {use.label}
           </Button>
         ) : null}
         {transcript.isError ? (

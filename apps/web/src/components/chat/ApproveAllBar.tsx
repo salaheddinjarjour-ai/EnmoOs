@@ -3,6 +3,7 @@
 import type { ApprovalRequestDto } from "@enmo/shared";
 import { useId } from "react";
 import { Button } from "@/components/ui/Button";
+import { Name } from "@/components/ui/Name";
 import { useToast } from "@/components/ui/Toast";
 import { useApproveAll } from "@/hooks/useApprovals";
 import { errorMessage } from "@/lib/api";
@@ -44,7 +45,10 @@ export function ApproveAllBar({ requests }: { requests: readonly ApprovalRequest
             result.skippedCount > 0 ? ` ${plural(result.skippedCount, "post")} skipped.` : "";
           toast.success(
             `${plural(result.approvedCount, "post")} approved`,
-            `Logged to the audit trail as one approve-all by ${user.name}.${moved}${skipped}`,
+            <>
+              Logged to the audit trail as one approve-all by <Name>{user.name}</Name>.{moved}
+              {skipped}
+            </>,
           );
         },
         onError: (error) => toast.error("Approve all failed", errorMessage(error)),

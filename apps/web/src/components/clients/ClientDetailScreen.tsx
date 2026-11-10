@@ -14,7 +14,9 @@ import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { UserText } from "@/components/ui/UserText";
+import { brandKitNotice } from "@/components/profile/profile-model";
 import { useOnboarding } from "@/hooks/useClientOnboarding";
+import { useBrandKits } from "@/hooks/useClientProfile";
 import { useArchiveClient, useClient } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -148,8 +150,24 @@ function ClientDetail({ client }: { client: ClientDto }) {
   const [confirmingArchive, setConfirmingArchive] = useState(false);
   const chainNeedsAttention =
     team.data !== undefined && chainTeamIssues(client.approvalChain, team.data).size > 0;
+  // The Profile tab holds the website scan: say so up here while it reads and once it's ready.
+  const kits = useBrandKits(client.id);
 
   const archived = client.archivedAt !== null;
+  const kitNotice = archived ? null : brandKitNotice(kits.data ?? []);
+  // The Profile tab's dot: a proposed profile, a brand kit ready to review, or both.
+  const kitReady = kitNotice?.kind === "ready";
+  const profileReview =
+    profileToReview && kitReady
+      ? {
+          title: "A proposed profile and a brand kit wait for review",
+          label: "proposal and brand kit to review",
+        }
+      : profileToReview
+        ? { title: "A proposed profile waits for review", label: "proposal to review" }
+        : kitReady
+          ? { title: "A brand kit is ready to review", label: "brand kit to review" }
+          : null;
   const readOnlyReason = archived
     ? "Archived · read-only"
     : canWrite
@@ -216,6 +234,20 @@ function ClientDetail({ client }: { client: ClientDto }) {
             <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
               Continue setup
             </ButtonLink>
+          ) : null}
+        </div>
+      ) : null}
+
+      {kitNotice && tab !== "profile" ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper/[0.03] px-4 py-3 text-sm text-steel"
+        >
+          <span>{kitNotice.text}</span>
+          {kitNotice.kind === "ready" ? (
+            <Button size="sm" variant="secondary" onClick={() => setTab("profile")}>
+              Review the brand kit
+            </Button>
           ) : null}
         </div>
       ) : null}
@@ -317,12 +349,9 @@ function ClientDetail({ client }: { client: ClientDto }) {
           {
             id: "profile",
             label: "Profile",
-            badge: profileToReview ? (
-              <span
-                title="A proposed profile waits for review"
-                className="size-1.5 rounded-full bg-enmo"
-              >
-                <span className="sr-only">proposal to review</span>
+            badge: profileReview ? (
+              <span title={profileReview.title} className="size-1.5 rounded-full bg-enmo">
+                <span className="sr-only">{profileReview.label}</span>
               </span>
             ) : undefined,
             content: <ProfileTab client={client} readOnlyReason={readOnlyReason} />,

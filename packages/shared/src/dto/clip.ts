@@ -71,6 +71,12 @@ export const ClipCandidateDto = z.object({
   durationSec: z.number().nullable(),
   bytes: z.int().nullable(),
   error: z.string().nullable(),
+  /**
+   * Who wrote the transcript the clip was found in (TranscriptDto.provider), kept when the
+   * recording is transcribed again: "mock" means its words and times were invented. Null when not
+   * known; absent from an older API.
+   */
+  transcriptProvider: z.string().nullable().optional(),
   /** The clip's live post, once it was made a post; null before. */
   post: ClipPostRef.nullable(),
   createdAt: IsoDateTime,

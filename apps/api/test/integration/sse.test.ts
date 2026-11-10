@@ -12,6 +12,7 @@ import {
   type PlanProposedPayload,
   type RealtimeEnvelope,
   type ResyncPayload,
+  type SessionResponse,
 } from "@enmo/shared";
 import { Redis } from "ioredis";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -415,6 +416,20 @@ describe("GET /v1/events stream", () => {
     await publishAlert("four");
     await fresh.waitForEvent(alertIs("four"));
     expect(alertMessages(fresh)).toEqual(["four"]);
+  });
+
+  it("replays from the session's lastEventId what changed after the page read the session", async () => {
+    await signedIn();
+    await publishAlert("before the session");
+    const me = await t.app.inject({ method: "GET", url: "/v1/auth/me", headers: { cookie } });
+    const { lastEventId } = me.json<SessionResponse>();
+    // The page reads its data after the session and opens its first stream after that: an event
+    // in between reached neither, so the stream must replay it (the web app no longer refetches).
+    await publishAlert("after the session");
+
+    const client = await openReady(`/v1/events?lastEventId=${lastEventId}`);
+    await client.waitForEvent(alertIs("after the session"));
+    expect(alertMessages(client)).toEqual(["after the session"]);
   });
 
   it("does not send a replayed event again when its PUBLISH arrives late", async () => {

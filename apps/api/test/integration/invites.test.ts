@@ -241,6 +241,7 @@ describe("POST /v1/invites/:token/accept", () => {
       capabilities: capabilitiesFor("MANAGER"),
       // A new account is met by the first sign-in prompt.
       welcome: true,
+      lastEventId: "0",
     });
 
     const cookie = response.cookies.find(({ name }) => name === SESSION_COOKIE_NAME);

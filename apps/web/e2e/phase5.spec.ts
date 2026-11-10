@@ -180,13 +180,16 @@ test("one brief is cut for Instagram, Facebook and TikTok, each in its native fo
   await dialog.getByLabel("Brand voice").fill("Warm, golden and unhurried, like the first bake.");
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  // The new client's page opens.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
   const { items: clients } = await apiGet<ClientListResponse>(page, "/clients");
   shared.clientId = clients.find((candidate) => candidate.name === CLIENT)!.id;
   // This spec tests the Publisher's own scheduling: the time is scheduled at once.
   await scheduleAtOnce(page, shared.clientId);
 
   await primaryNav(page).getByRole("link", { name: "Brief", exact: true }).click();
-  await expect(page).toHaveURL(/\/brief$/);
+  // It keeps the client whose page was open.
+  await expect(page).toHaveURL(/\/brief\?client=[^&]+$/);
   const composer = await briefFor(page, CLIENT);
   await composer.fill(BRIEF);
   await composer.press("Enter");
@@ -386,6 +389,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
       visual: { provider: "mock" },
       videoAssembly: "noop",
       tiktok: { audited: false },
+      transcription: { provider: "mock" },
     });
     await page.goto("/developer?tab=status");
     const system = page.getByRole("region", { name: "System" });
@@ -394,6 +398,7 @@ test("Developer's Status tab: the System card names the visual provider, the vid
       "Test agents",
       "Placeholder images",
       "Dry run",
+      "Sample transcripts",
       "First clip only",
       "TikTok private",
     ]) {

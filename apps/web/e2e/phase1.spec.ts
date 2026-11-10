@@ -119,8 +119,12 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
   await expect(dialog.getByRole("button", { name: "Remove cheap" })).toBeVisible();
   await dialog.getByRole("button", { name: "Create client" }).click();
 
+  // The new client's page opens, with the confirmation.
   await expect(dialog).toBeHidden();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();
+  await primaryNav(page).getByRole("link", { name: "Clients" }).click();
   const card = page
     .getByRole("article")
     .filter({ has: page.getByRole("link", { name: CLIENT_LINK }) });
@@ -609,6 +613,7 @@ test("a client is drafted from its discovery questionnaire, and keeps every answ
     "Category,Question / Information Required,Client Response / Notes",
     "Brand Overview,What is the official brand name and how should it be written across all communications?,Sahara Labs - مختبرات صحارى",
     ",What is Sahara Labs's main value proposition?,Lab-grade skincare for desert climates.",
+    'Brand Positioning,What are the 3–5 words that best describe the brand personality?,"Calm, exact, kind"',
     'Visual Identity,What fonts/typefaces should be used?,"Tajawal, Poppins"',
     'Creative Direction,"How would you describe the desired visual style? (e.g. modern, minimal)","Clean, clinical and warm."',
     ",Are there brands or visual styles that Sahara Labs wants to avoid?,Glossy beauty clichés",
@@ -627,39 +632,40 @@ test("a client is drafted from its discovery questionnaire, and keeps every answ
   });
   await expect(
     dialog.getByText(
-      "7 answers from Sahara Labs discovery.csv. Filled in: name, brand voice, visual style, fonts, platforms.",
+      "8 answers from Sahara Labs discovery.csv. Filled in: name, brand voice, visual style, fonts, platforms. Also asked for LinkedIn, which EnmoOS doesn't post to yet.",
       { exact: false },
     ),
   ).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveValue("Sahara Labs - مختبرات صحارى");
-  await expect(dialog.getByLabel("Brand voice")).toHaveValue(
-    "Value proposition: Lab-grade skincare for desert climates.",
-  );
+  // The voice comes from how the brand speaks, not from what it sells.
+  await expect(dialog.getByLabel("Brand voice")).toHaveValue("Personality: Calm, exact, kind");
   // LinkedIn isn't a platform ENMO OS posts to: only Instagram is ticked.
   await expect(dialog.getByRole("checkbox", { name: "Instagram" })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "TikTok" })).not.toBeChecked();
   await dialog.getByRole("button", { name: "Create client" }).click();
   await expect(dialog).toBeHidden();
 
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: /Sahara Labs/ })
-    .click();
-  // The page opens on the project overview; the questionnaire is one tab over.
+  // The new client's page opens on the project overview; the questionnaire is one tab over.
+  await expect(page).toHaveURL(/\/clients\/[^/?]+$/);
   await expect(page.getByRole("heading", { level: 1, name: "Sahara Labs" })).toBeVisible();
   await page
     .getByRole("tablist", { name: "Client settings" })
     .getByRole("tab", { name: /Discovery/ })
     .click();
   const discovery = page.getByRole("tabpanel", { name: /Discovery/ });
-  await expect(discovery).toContainText("7 answers from Sahara Labs discovery.csv");
+  await expect(discovery).toContainText("8 answers from Sahara Labs discovery.csv");
+  await expect(discovery.getByRole("region", { name: "Not in the profile yet" })).toContainText(
+    "Also asked for LinkedIn.",
+  );
   await expect(discovery.getByRole("heading", { name: "Creative Direction" })).toBeVisible();
   await expect(discovery).toContainText("Glossy beauty clichés");
   await expect(discovery.getByText("No answer")).toBeVisible();
 
   const style = await openClientTab(page, "Visual style");
   await expect(style.getByRole("button", { name: "Remove Glossy beauty clichés" })).toBeVisible();
-  await expect(style.getByLabel("Display font")).toHaveValue("POPPINS");
+  // Both fonts, in the order the client named them.
+  await expect(style.getByLabel("Display font")).toHaveValue("TAJAWAL");
+  await expect(style.getByLabel("Body font")).toHaveValue("POPPINS");
 
   // Leave the roster as later specs expect it.
   await page.getByRole("button", { name: "Archive client" }).click();

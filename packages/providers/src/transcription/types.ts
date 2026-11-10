@@ -1,4 +1,4 @@
-import type { TranscriptSegment } from "@enmo/shared";
+import type { TranscriptionProviderName, TranscriptSegment } from "@enmo/shared";
 
 /*
  * Transcription (Phase 2, unit B): an upload's speech becomes text the agents can read. A provider
@@ -8,7 +8,8 @@ import type { TranscriptSegment } from "@enmo/shared";
  * OpenAI and the self-hosted servers copying it (Whisper behind a gateway) share.
  */
 
-export type TranscriptionProviderName = "mock" | "openai";
+/** TRANSCRIPTION_PROVIDER, from @enmo/shared: GET /v1/capabilities reports it too. */
+export type { TranscriptionProviderName };
 
 export interface TranscribeRequest {
   /** A readable copy of the upload on local disk. */

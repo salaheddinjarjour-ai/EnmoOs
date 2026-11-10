@@ -3,6 +3,7 @@ import {
   refuseUpload,
   uploadKindLabel,
   type TranscriptSegment,
+  type TranscriptSummaryDto,
   type UploadDto,
   type UploadKind,
 } from "@enmo/shared";
@@ -253,8 +254,46 @@ export function uploadStatus(upload: UploadDto): { label: string; tone: RowTone 
     case "FAILED":
       return { label: "Transcript failed", tone: "negative" };
     case "READY":
-      return { label: "Transcribed", tone: "positive" };
+      return isSampleTranscript(transcript)
+        ? { label: "Sample transcript", tone: "warning" }
+        : { label: "Transcribed", tone: "positive" };
   }
+}
+
+/*
+ * Without a transcription service (TRANSCRIPTION_PROVIDER=mock) the API's stand-in writes sample
+ * sentences without opening the file. Wherever such a transcript shows as ready, it says so, so
+ * nobody cuts posts from words that were never said.
+ */
+
+/** An older API doesn't say who wrote a transcript; not known is not called a sample. */
+type TranscriptSource = { status: TranscriptSummaryDto["status"]; provider?: string | undefined };
+
+/** A finished transcript written by the stand-in, not by a transcription service. */
+export function isSampleTranscript(transcript: TranscriptSource | null | undefined): boolean {
+  return transcript?.status === "READY" && transcript.provider === "mock";
+}
+
+/** The line a sample transcript carries; null for a real one and for one not written yet. */
+export function sampleTranscriptLine(
+  transcript: TranscriptSource | null | undefined,
+): string | null {
+  return isSampleTranscript(transcript)
+    ? "Sample text made without a transcription service, not what was said."
+    : null;
+}
+
+/**
+ * The button that puts a voice note's transcript in the brief: the first choice for a real one; for
+ * a sample, the second, saying what it is, so invented sentences don't reach the brief in one click.
+ */
+export function voiceNoteUse(transcript: TranscriptSource | null | undefined): {
+  label: string;
+  variant: "primary" | "secondary";
+} {
+  return isSampleTranscript(transcript)
+    ? { label: "Use the sample anyway", variant: "secondary" }
+    : { label: "Use in the brief", variant: "primary" };
 }
 
 /** True while the transcript is still being made, so a screen keeps asking. */

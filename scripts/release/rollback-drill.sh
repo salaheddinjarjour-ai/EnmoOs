@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Rollback drill for the full experience (milestone 8). On two throwaway databases it builds:
-#   before  the trunk's schema: its migrations up to 0013_team_skills, plus 0016_team_tasks, which
-#           production already has (the partner's Tasks board);
+#   before  production's schema: the trunk's migrations up to 0013_team_skills (with live's
+#           0013_clip_transcript_provider, which sorts before it), plus 0016_team_tasks (the
+#           partner's Tasks board);
 #   after   the same, with this branch's own migrations on top, then rolled back newest first by
 #           the statements in each migration's own "Rollback" header (0015_logo_ideas has none and
 #           carries its two statements here);
@@ -70,7 +71,7 @@ live_migrations() {
 
 for db in "$BEFORE" "$AFTER"; do psql "$SERVER/postgres" -qc "CREATE DATABASE $db" >/dev/null; done
 
-echo "Building the trunk's schema (and production's Tasks board) in both databases"
+echo "Building production's schema in both databases"
 while read -r name; do
   apply "$BEFORE" "$MIGRATIONS/$name/migration.sql"
   apply "$AFTER" "$MIGRATIONS/$name/migration.sql"

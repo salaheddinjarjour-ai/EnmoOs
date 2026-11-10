@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LiveAttempt } from "@/lib/agent-stream";
 import {
   defaultSelection,
+  issuesLabel,
   parsedReply,
   selectionForTask,
   summaryLine,
@@ -125,6 +126,29 @@ describe("workItems", () => {
     });
     expect(stopped[0]!.state).toBe("stopped");
     expect(summaryLine(stopped)).toBe("1 needs a human");
+  });
+
+  it("shows a call the provider failed as failed, never as retrying", () => {
+    // The Manager's intake on a brief: no task, one attempt, and the runner never retries it.
+    const items = workItems("MANAGER", {
+      tasks: [],
+      runs: [
+        run("i1", {
+          agent: "MANAGER",
+          action: "intake",
+          taskId: null,
+          postRef: null,
+          outcome: "API_ERROR",
+          stopReason: null,
+          issueCount: 1,
+        }),
+      ],
+      live: [],
+    });
+    expect(items[0]!.state).toBe("failed");
+    expect(summaryLine(items)).toBe("1 call failed");
+    expect(issuesLabel("API_ERROR")).toBe("Why the call failed");
+    expect(issuesLabel("INVALID_OUTPUT")).toBe("Sent back because");
   });
 
   it("keeps a take review's own state while its direct task waits on renders", () => {

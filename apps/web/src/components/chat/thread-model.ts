@@ -11,6 +11,7 @@ import {
  * in isolation:
  *   - the Manager is "thinking" while a job it owes an answer to is running (intake after a team
  *     message, the plan after the brief locks or after a change request);
+ *   - its notes in words before production (a step that didn't go through) link to its activity;
  *   - the composer's target follows the campaign: brief turns while briefing, change requests
  *     while a plan waits for approval, a chat with the Manager once production runs.
  */
@@ -39,6 +40,23 @@ export function managerThinking(
   if (!CONVERSING.has(campaign.status)) return false;
   // A team turn waits for intake or a re-plan; a locked brief waits for its first plan.
   return last.role === "USER" || last.kind === "BRIEF";
+}
+
+/**
+ * The Manager's notes in words before production: a brief or plan step that didn't go through
+ * (the call failed, or the budget paused it). Each links to the Manager's activity, where a failed
+ * call keeps the provider's error: once the note is posted the thinking line is gone, and progress
+ * rows only come with production. The Manager's QA lines in words follow the PROGRESS message.
+ */
+export function managerNotes(messages: readonly ChatMessageDto[]): ReadonlySet<string> {
+  const notes = new Set<string>();
+  for (const message of messages) {
+    if (message.kind === "PROGRESS") break;
+    if (message.role === "AGENT" && message.agent === "MANAGER" && message.kind === "TEXT") {
+      notes.add(message.id);
+    }
+  }
+  return notes;
 }
 
 /** When the Manager stops counting as thinking during production; null when it isn't now. */

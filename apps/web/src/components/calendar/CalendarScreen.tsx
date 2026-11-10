@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { useCalendar } from "@/hooks/useCalendar";
 import { usePost } from "@/hooks/usePosts";
 import { usePendingMoves, useReschedulePublishJob } from "@/hooks/usePublishJobs";
@@ -133,16 +134,27 @@ export function CalendarScreen() {
     router.replace(`${pathname}${calendarSearch(view, currentMonth)}`, { scroll: false });
 
   function move(item: CalendarJobItem, date: string) {
-    const what = `${item.clientName} · ${PLATFORM_LABEL[item.platform]}`;
+    const what = (
+      <>
+        <UserText>{item.clientName}</UserText> · {PLATFORM_LABEL[item.platform]}
+      </>
+    );
     // mutateAsync: every move reports back, even when several are in flight at once.
     reschedule.mutateAsync({ jobId: item.id, date }).then(
       (job) =>
         toast.success(
-          `${what} moved to ${formatDayTimeIn(job.scheduledFor, job.timezone)}`,
+          <>
+            {what} moved to {formatDayTimeIn(job.scheduledFor, job.timezone)}
+          </>,
           `${job.slotReason ?? "The optimizer's best free hour that day."} (${job.timezone} time)`,
         ),
       (error: unknown) =>
-        toast.error(`Couldn't move ${what} to ${formatShortDay(date)}`, errorMessage(error)),
+        toast.error(
+          <>
+            Couldn&apos;t move {what} to {formatShortDay(date)}
+          </>,
+          errorMessage(error),
+        ),
     );
   }
 
