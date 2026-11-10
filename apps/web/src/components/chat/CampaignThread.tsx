@@ -460,7 +460,8 @@ function ThreadBody({
           />
         </div>
       ) : null}
-      <div ref={endRef} />
+      {/* Scrolled to with the floating message box's height to spare, so it covers nothing. */}
+      <div ref={endRef} className="scroll-mb-56" />
     </>
   );
 }

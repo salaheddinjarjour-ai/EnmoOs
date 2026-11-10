@@ -228,7 +228,7 @@ function DeclinedPanel({ contract }: { contract: PublicContract }) {
         {contract.declinedAt ? ` on ${formatDateTime(contract.declinedAt)}` : ""}
       </h2>
       {contract.declinedReason ? (
-        <p className="text-sm leading-relaxed whitespace-pre-line text-paper/80">
+        <p dir="auto" className="text-sm leading-relaxed whitespace-pre-line text-paper/80">
           {contract.declinedReason}
         </p>
       ) : null}

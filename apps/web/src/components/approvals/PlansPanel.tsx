@@ -122,7 +122,9 @@ function PlanItem({ row, open, onToggle }: { row: PlanRow; open: boolean; onTogg
         className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left"
       >
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="truncate text-[15px] text-paper">{campaign.name}</span>
+          <span dir="auto" className="truncate text-[15px] text-paper text-left">
+            {campaign.name}
+          </span>
           <span className="text-xs text-steel">
             {campaign.client?.name ?? "Client to be confirmed"} · plan v{graph.version}
             {campaign.brief ? ` · ${campaign.brief.postCount} posts` : ""} · updated{" "}

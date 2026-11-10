@@ -36,7 +36,6 @@ import { useCan } from "@/lib/auth";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
 import { clientIdFromParams, withClient as briefFor } from "@/lib/client-param";
 import { usePageTools } from "@/lib/page-tools";
-import { ConversationPictures } from "./ConversationPictures";
 import { LAB_VIEW_PARAM, labViewOf, withLabView } from "./design-model";
 import { DesignShelf } from "./DesignShelf";
 import { DesignView } from "./DesignView";
@@ -338,6 +337,7 @@ export function LabScreen() {
             briefHref={briefFor("/brief", client?.id)}
             canBrief={canBrief}
             designHref={client && designReady ? designLink : null}
+            onOpenPicture={openTake}
           />
           <DesignShelf
             client={client ? { id: client.id, name: client.name } : null}
@@ -430,7 +430,6 @@ export function LabScreen() {
             items={items}
             panelClassName="pt-4"
           />
-          <ConversationPictures clientId={client?.id ?? null} onOpen={openTake} />
         </div>
       </div>
 

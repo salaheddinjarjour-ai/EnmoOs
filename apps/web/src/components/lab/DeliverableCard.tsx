@@ -38,6 +38,9 @@ const TONE: Readonly<Record<DeliverableTone, string>> = {
 /** The media box's height: the stage inside sizes itself to it at the platform's ratio. */
 const MEDIA_HEIGHT = "18rem";
 
+/** A card's player is narrow: play and the time only (the Studio has the rest). */
+const COMPACT_PLAYER = { compact: true } as const;
+
 export function DeliverableCard({
   post,
   showClient = false,
@@ -71,6 +74,7 @@ export function DeliverableCard({
             visualStyle={client.data?.visualStyle}
             clientName={client.data?.name}
             stageHeight={MEDIA_HEIGHT}
+            player={COMPACT_PLAYER}
           />
         ) : (
           <>
@@ -106,7 +110,11 @@ export function DeliverableCard({
           {post.targetDate ? (
             <span className="tabular-nums">{formatCalendarDay(post.targetDate)}</span>
           ) : null}
-          {showClient && client.data ? <span className="truncate">{client.data.name}</span> : null}
+          {showClient && client.data ? (
+            <span dir="auto" className="truncate text-left">
+              {client.data.name}
+            </span>
+          ) : null}
         </div>
         {post.placeholderVisuals ? (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
@@ -114,7 +122,10 @@ export function DeliverableCard({
             <span>Drawn by the test server, not a finished piece</span>
           </p>
         ) : null}
-        <p className="line-clamp-2 text-sm leading-snug whitespace-pre-line text-paper/80">
+        <p
+          dir="auto"
+          className="line-clamp-2 text-sm leading-snug whitespace-pre-line text-paper/80"
+        >
           {post.copy?.caption ?? post.angle ?? "The Copywriter is on it."}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">

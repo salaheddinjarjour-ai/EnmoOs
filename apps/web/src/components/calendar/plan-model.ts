@@ -6,6 +6,7 @@ import {
   type PublishingReadiness,
   type ScheduleProposalDto,
 } from "@enmo/shared";
+import { publishMark, type PublishMarkStatus } from "@/components/post/publishing";
 import { ApiError, errorMessage } from "@/lib/api";
 import { CLIENT_PARAM } from "@/lib/client-param";
 import { formatDayTimeIn, formatShortDay } from "./calendar-model";
@@ -173,6 +174,60 @@ export function changeGoneNote(where: string): string {
 /** An approved time whose slot has passed: the calendar says how it went out. */
 export function slotPassed(proposal: Pick<ScheduleProposalDto, "slotStart">, nowMs: number) {
   return Date.parse(proposal.slotStart) <= nowMs;
+}
+
+/**
+ * Where an approved time's post stands now, from its publish job (publishStatus, dryRun): a test
+ * run whose time came reads "Not posted (test)", one that went out "Live", a failed or called-off
+ * one says so. Never "Scheduled" once its job has moved on. Without the job's state (an older
+ * answer), a passed slot reads "Time passed" and the calendar says how it went.
+ */
+/** How long after its slot a job may still be on its way before it counts as late. */
+export const LATE_AFTER_MS = 5 * 60_000;
+
+export function approvedState(
+  proposal: Pick<ScheduleProposalDto, "slotStart" | "publishStatus" | "dryRun">,
+  nowMs: number,
+): { mark: PublishMarkStatus; note: string | null; test: boolean } {
+  const test = proposal.dryRun === true;
+  switch (proposal.publishStatus) {
+    case null:
+      return slotPassed(proposal, nowMs)
+        ? {
+            mark: { label: "Time passed", tone: "cancelled" },
+            note: "its slot has passed: the calendar shows how it went out.",
+            test,
+          }
+        : { mark: { label: "Scheduled", tone: "waiting" }, note: null, test };
+    case "PUBLISHED":
+      return test
+        ? {
+            mark: { label: "Not posted (test)", tone: "waiting" },
+            note: "a test run: its time came and nothing was posted.",
+            test,
+          }
+        : { mark: publishMark("PUBLISHED"), note: "it went out.", test };
+    case "FAILED":
+      return {
+        mark: publishMark("FAILED"),
+        note: "publishing failed: open it on the calendar to retry.",
+        test,
+      };
+    case "CANCELLED":
+      return { mark: publishMark("CANCELLED"), note: "its publishing was called off.", test };
+    case "SCHEDULED":
+    case "QUEUED":
+      // Still waiting to go out well after its time: publishing hasn't picked it up.
+      return nowMs > Date.parse(proposal.slotStart) + LATE_AFTER_MS
+        ? {
+            mark: { label: "Late", tone: "failed" },
+            note: "it should have gone out at its time, and publishing hasn't picked it up.",
+            test,
+          }
+        : { mark: publishMark(proposal.publishStatus), note: null, test };
+    case "PUBLISHING":
+      return { mark: publishMark(proposal.publishStatus), note: null, test };
+  }
 }
 
 /** "Approve all 3"; "Approve" for one. */

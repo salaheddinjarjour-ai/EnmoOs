@@ -173,7 +173,10 @@ export function Tabs({
             aria-labelledby={tabId(item.id)}
             hidden={!selected}
             tabIndex={0}
-            className={cx("pt-8 focus-visible:outline-none", panelClassName)}
+            className={cx(
+              "rounded-xl pt-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-enmo",
+              panelClassName,
+            )}
           >
             {item.content}
           </div>

@@ -28,10 +28,18 @@ export function LineageTimeline({
         const { take } = step;
         const selected = take.id === selectedId;
         const fromDesign = take.params.origin === "design";
+        // The word under the frame, and the rest of the version's state after it.
+        const shown = step.current
+          ? "Current"
+          : step.pending || take.status !== "READY"
+            ? take.status
+            : fromDesign
+              ? "From Design"
+              : "";
         const state = [
-          take.status.toLowerCase(),
-          step.current ? "current" : null,
-          fromDesign ? "brought in from Design" : null,
+          shown ? shown.toLowerCase() : null,
+          shown === take.status ? null : take.status.toLowerCase(),
+          step.current && fromDesign ? "brought in from Design" : null,
         ]
           .filter(Boolean)
           .join(", ");
@@ -55,7 +63,7 @@ export function LineageTimeline({
               <TakeFrame
                 take={take}
                 size={frameSizeOf(take, fallbackRatio)}
-                alt={`Version ${take.version}`}
+                alt=""
                 dimmed={step.dimmed}
                 className="h-20 w-14"
                 frameClassName="rounded-sm"
@@ -67,7 +75,7 @@ export function LineageTimeline({
                 )}
               >
                 v{take.version}
-              </span>
+              </span>{" "}
               <span
                 aria-hidden
                 className={cx(
@@ -75,13 +83,7 @@ export function LineageTimeline({
                   step.current ? "rounded-sm bg-paper/90 px-1 text-void" : "text-steel",
                 )}
               >
-                {step.current
-                  ? "Current"
-                  : step.pending || take.status !== "READY"
-                    ? take.status
-                    : fromDesign
-                      ? "Design"
-                      : ""}
+                {shown}
               </span>
             </button>
           </li>

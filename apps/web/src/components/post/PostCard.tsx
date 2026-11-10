@@ -177,7 +177,10 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
         />
         <ClientAnswerLine review={post.clientReview} />
         {post.copy ? (
-          <p className="line-clamp-4 text-sm leading-relaxed whitespace-pre-line text-paper/85">
+          <p
+            dir="auto"
+            className="line-clamp-4 text-sm leading-relaxed whitespace-pre-line text-paper/85"
+          >
             {post.copy.caption}
           </p>
         ) : (

@@ -437,7 +437,7 @@ test("from the Lab's shelf, the picture becomes the next version of the post's s
       `Brought v2 in from Design: ${STORY.path}`,
     );
     await expect(
-      drawer.getByRole("button", { name: /v2, ready, current, brought in from Design/ }),
+      drawer.getByRole("button", { name: /v2, current, ready, brought in from Design/ }),
     ).toBeVisible();
     await expect(drawer.getByRole("link", { name: "Design", exact: true })).toHaveAttribute(
       "href",

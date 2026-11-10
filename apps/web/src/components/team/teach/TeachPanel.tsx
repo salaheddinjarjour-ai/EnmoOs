@@ -13,6 +13,7 @@ import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
@@ -298,7 +299,9 @@ function UploadResult({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="flex flex-wrap items-center gap-2 text-xs text-steel">
-            <span className="truncate font-medium text-paper">{upload.title}</span>
+            <span dir="auto" className="truncate font-medium text-paper text-left">
+              {upload.title}
+            </span>
             <Badge tone={badge.tone} dot>
               {badge.label}
             </Badge>
@@ -338,7 +341,7 @@ function UploadResult({
           ) : null}
           {upload.about === "client" && upload.client ? (
             <p className="text-sm text-steel">
-              Routed to {upload.client.name}&apos;s skill file
+              Routed to <UserText>{upload.client.name}</UserText>&apos;s skill file
               {upload.routedSkillVersion ? ` (version ${upload.routedSkillVersion})` : ""}.
             </p>
           ) : null}
@@ -521,7 +524,10 @@ function RecentUploads({
                 className="flex flex-col gap-1.5 rounded-xl border border-line bg-panel px-3.5 py-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-sm font-medium text-paper">
+                  <span
+                    dir="auto"
+                    className="min-w-0 truncate text-sm font-medium text-paper text-left"
+                  >
                     {upload.title}
                   </span>
                   <Badge tone={badge.tone}>{badge.label}</Badge>

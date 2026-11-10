@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { RelativeTime } from "@/components/ui/time";
 import { useApprovals } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
@@ -88,9 +89,14 @@ export function BriefScreen({
       <PageHeader
         title="New conversation"
         description={
-          client
-            ? `Say what you want for ${client.name} in your own words. Nothing goes out until you approve it.`
-            : "Say what you want in your own words. Nothing goes out until you approve it."
+          client ? (
+            <>
+              Say what you want for <UserText>{client.name}</UserText> in your own words. Nothing
+              goes out until you approve it.
+            </>
+          ) : (
+            "Say what you want in your own words. Nothing goes out until you approve it."
+          )
         }
       />
       {clients.isPending ? (
@@ -123,7 +129,7 @@ export function BriefScreen({
           {client ? (
             <section aria-labelledby="start-conversation" className="flex flex-col gap-3">
               <h2 id="start-conversation" className="sr-only">
-                Start a conversation for {client.name}
+                Start a conversation for <UserText>{client.name}</UserText>
               </h2>
               {client.inSetup ? (
                 <div
@@ -131,8 +137,8 @@ export function BriefScreen({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
                 >
                   <p className="text-sm text-paper">
-                    {client.name} is still being set up. Open its project first, then start a
-                    conversation.
+                    <UserText>{client.name}</UserText> is still being set up. Open its project
+                    first, then start a conversation.
                   </p>
                   <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
                     Continue setup
@@ -209,7 +215,7 @@ function ChooseClient({
         {sorted.map((client) => (
           <li key={client.id} className="max-w-full min-w-0">
             <ButtonLink href={newConversationHref(client.id, start)} className="max-w-full">
-              <span dir="auto" className="truncate">
+              <span dir="auto" className="truncate text-left">
                 {client.name}
               </span>
               {client.inSetup ? (
@@ -329,7 +335,7 @@ function CampaignRow({ campaign }: { campaign: CampaignDto }) {
       className="group flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-panel/60 px-5 py-4 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/20 hover:bg-panel"
     >
       <span className="flex min-w-0 flex-col gap-1">
-        <span dir="auto" className="truncate text-[15px] text-paper">
+        <span dir="auto" className="truncate text-[15px] text-paper text-left">
           {campaign.name}
         </span>
         <span className="text-xs font-medium text-steel">

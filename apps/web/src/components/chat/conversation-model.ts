@@ -34,6 +34,17 @@ export function quickConversationHref(threadId: string): string {
   return `/brief/c/${encodeURIComponent(threadId)}`;
 }
 
+/**
+ * A quick conversation's heading. Its stored title is the first line cut short ("…by the w…"):
+ * when the first message is there, the whole of that line is the heading instead.
+ */
+export function conversationHeading(title: string, firstMessage: string | null): string {
+  if (!title.endsWith("…") || !firstMessage) return title;
+  const line = (firstMessage.trim().split(/\r?\n/, 1)[0] ?? "").replace(/\s+/g, " ").trim();
+  const stem = title.slice(0, -1).trimEnd();
+  return stem && line.startsWith(stem) ? line : title;
+}
+
 /** A campaign's conversation is the campaign's own page; a quick one has a page by its thread. */
 export function conversationHref(conversation: Listed): string {
   return conversation.campaign

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { PlatformChips, PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
@@ -248,7 +249,7 @@ function AppliedState({ learning }: { learning: LearningDto }) {
             href={`/brief/${encodeURIComponent(campaign.id)}`}
             className="text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
           >
-            {campaign.name}
+            <UserText>{campaign.name}</UserText>
           </Link>
         </>
       ) : null}

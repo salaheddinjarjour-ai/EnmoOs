@@ -344,7 +344,9 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
   return (
     <div className="flex flex-col gap-6">
       <Detail label="Caption">
-        <p className="text-sm leading-relaxed whitespace-pre-wrap text-paper/90">{copy.caption}</p>
+        <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap text-paper/90">
+          {copy.caption}
+        </p>
       </Detail>
       {copy.platformCaptions.length > 0 ? (
         <Detail label="Per platform">
@@ -354,7 +356,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
                 <p className="mb-1 text-xs text-steel font-medium">
                   {PLATFORM_LABEL[entry.platform]}
                 </p>
-                <p className="text-sm leading-relaxed whitespace-pre-wrap text-paper/85">
+                <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap text-paper/85">
                   {entry.caption}
                 </p>
               </li>

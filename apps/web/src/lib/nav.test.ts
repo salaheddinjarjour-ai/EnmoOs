@@ -150,6 +150,7 @@ describe("navHref", () => {
       "/approvals",
       "/lab",
       "/brainstorm",
+      "/logo",
       "/results",
     ]) {
       expect(navHref(byHref(href), "cl1")).toBe(`${href}?client=cl1`);
@@ -157,7 +158,7 @@ describe("navHref", () => {
   });
 
   it("leaves screens about everything, and every screen without a client, as they are", () => {
-    for (const href of ["/command", "/clients", "/logo", "/team", "/developer", "/admin/users"]) {
+    for (const href of ["/command", "/clients", "/team", "/developer", "/admin/users"]) {
       expect(navHref(byHref(href), "cl1")).toBe(href);
     }
     expect(navHref(byHref("/calendar"), null)).toBe("/calendar");

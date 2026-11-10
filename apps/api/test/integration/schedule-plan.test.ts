@@ -125,6 +125,8 @@ describe("suggested times", () => {
         createdBy: null,
         decidedBy: null,
         publishJobId: null,
+        publishStatus: null,
+        dryRun: null,
       });
       expect(["publisher", "optimizer"]).toContain(item.source);
       expect(item.reason.length).toBeGreaterThan(0);
@@ -733,6 +735,9 @@ describe("around a waiting time", () => {
       decidedBySetting: false,
       movedFrom: waiting!.slotStart,
       localDate: "2027-03-12",
+      // Where its job stands now: scheduled, as a test run (no account is connected).
+      publishStatus: "SCHEDULED",
+      dryRun: true,
     });
   });
 

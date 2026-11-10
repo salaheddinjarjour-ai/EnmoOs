@@ -269,7 +269,7 @@ function CreateClientForm({
           <ul className="flex flex-col divide-y divide-line" aria-label="Files to upload">
             {files.map((file) => (
               <li key={file.name} className="flex items-center justify-between gap-3 py-1.5">
-                <span className="truncate text-sm text-paper" dir="auto">
+                <span className="truncate text-sm text-paper text-left" dir="auto">
                   {file.name}
                 </span>
                 <Button

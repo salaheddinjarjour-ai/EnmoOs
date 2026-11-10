@@ -18,7 +18,7 @@ import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { formatNavCount } from "@/lib/nav";
-import { BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
+import { BELL_BADGE_CLASS, BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
 import { useDismissedAlerts } from "./useDismissedAlerts";
 
 /*
@@ -35,12 +35,6 @@ import { useDismissedAlerts } from "./useDismissedAlerts";
 const RENDERING_SHOWN = 4;
 
 type RowTone = AlertTone | "steel";
-
-const BADGE_CLASS: Readonly<Record<AlertTone, string>> = {
-  red: "bg-red-500 text-white",
-  amber: "bg-amber-400 text-void",
-  green: "bg-enmo text-void",
-};
 
 export function NotificationBell({ approvals }: { approvals: readonly ApprovalRequestDto[] }) {
   const alerts = useDashboardAlerts();
@@ -126,9 +120,10 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
         </svg>
         {count > 0 && badge.tone ? (
           <span
+            data-tone={badge.tone}
             className={cx(
               "absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums",
-              BADGE_CLASS[badge.tone],
+              BELL_BADGE_CLASS[badge.tone],
             )}
           >
             {formatNavCount(count)}

@@ -107,7 +107,7 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
       <Td>
         <div className="flex flex-col">
           <span className="flex items-center gap-2 text-paper">
-            {user.name}
+            <span dir="auto">{user.name}</span>
             {isSelf ? <Badge tone="muted">You</Badge> : null}
           </span>
           <span className="tabular-nums text-xs text-steel">{user.email}</span>
@@ -137,7 +137,8 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
       <Td label="Last sign-in" className="tabular-nums text-xs text-steel">
         {user.lastLoginAt ? <RelativeTime iso={user.lastLoginAt} /> : "Never"}
       </Td>
-      <Td className="text-right max-sm:justify-end">
+      {/* Your own row has no action: on a phone its empty cell would leave a gap in the card. */}
+      <Td className={`text-right max-sm:justify-end${isSelf ? " max-sm:hidden!" : ""}`}>
         {isSelf ? null : user.isActive ? (
           <Button
             size="sm"

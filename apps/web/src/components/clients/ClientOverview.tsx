@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { RelativeTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
 import { formatBytes } from "@/components/uploads/upload-model";
@@ -96,7 +97,8 @@ export function ClientOverview({
             <Skeleton className="h-16 w-full rounded-xl" />
           ) : work.length === 0 ? (
             <p className="text-sm text-steel">
-              Nothing yet. What is asked for in Brief for {client.name} shows up here.
+              Nothing yet. What is asked for in Brief for <UserText>{client.name}</UserText> shows
+              up here.
             </p>
           ) : (
             <ul className="divide-y divide-line">
@@ -107,7 +109,10 @@ export function ClientOverview({
                     className="flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:text-enmo"
                   >
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span dir="auto" className="truncate text-sm font-medium text-paper">
+                      <span
+                        dir="auto"
+                        className="truncate text-sm font-medium text-paper text-left"
+                      >
                         {campaign.name}
                       </span>
                       <span className="text-xs text-steel">
@@ -148,7 +153,7 @@ export function ClientOverview({
             {library.slice(0, SOURCES_SHOWN).map((source) => (
               <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span dir="auto" className="truncate text-sm font-medium text-paper">
+                  <span dir="auto" className="truncate text-sm font-medium text-paper text-left">
                     {source.label}
                   </span>
                   <span className="text-xs text-steel">
@@ -224,7 +229,7 @@ function ClientTasks({ client }: { client: ClientDto }) {
         <p className="text-sm text-steel">{errorMessage(tasks.error)}</p>
       ) : list.total === 0 ? (
         <p className="text-sm text-steel">
-          No open tasks for <bdi>{client.name}</bdi>.
+          No open tasks for <UserText>{client.name}</UserText>.
         </p>
       ) : (
         <TaskRows tasks={list.items} show="assignee" />

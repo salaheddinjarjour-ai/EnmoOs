@@ -8,6 +8,7 @@ import {
   formatPeriod,
   formatRate,
   formatVsUsual,
+  formatClientDateTime,
   measuredLine,
   outLabel,
   presetOf,
@@ -88,6 +89,10 @@ describe("formats", () => {
     expect(formatRate(0.0421)).toBe("4.2%");
     expect(formatRate(null)).toBe("-");
     expect(formatVsUsual(1.84)).toBe("1.8×");
+    // Below 1×, two decimals: 0.54× and 0.48× are told apart.
+    expect(formatVsUsual(0.54)).toBe("0.54×");
+    expect(formatVsUsual(0.48)).toBe("0.48×");
+    expect(formatVsUsual(1.16)).toBe("1.2×");
     expect(formatVsUsual(null)).toBe("-");
   });
 
@@ -193,6 +198,13 @@ describe("reportState and reportActions", () => {
 });
 
 describe("when a post went out", () => {
+  it("says the time in the client's zone, as the days are", () => {
+    expect(formatClientDateTime("2026-11-11T08:01:00.000Z", "Asia/Riyadh")).toBe(
+      "11 Nov 2026, 11:01",
+    );
+    expect(formatClientDateTime("2026-11-11T08:01:00.000Z", "UTC")).toBe("11 Nov 2026, 08:01");
+  });
+
   it("never calls a test run published", () => {
     expect(outLabel({ dryRun: true })).toBe("Test run");
     expect(outLabel({ dryRun: false })).toBe("Published");

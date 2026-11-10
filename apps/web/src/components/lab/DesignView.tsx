@@ -333,7 +333,7 @@ function ChooseClient({ clients }: { clients: readonly ClientListItem[] }) {
         {sorted.map((item) => (
           <li key={item.id} className="max-w-full min-w-0">
             <ButtonLink href={designHref(item.id)} className="max-w-full">
-              <span dir="auto" className="truncate">
+              <span dir="auto" className="truncate text-left">
                 {item.name}
               </span>
               {item.inSetup ? (

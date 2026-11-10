@@ -10,6 +10,7 @@ import {
 } from "@enmo/shared";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { UserText } from "@/components/ui/UserText";
 import { actionVerb, type NodeState } from "./map-model";
 
 /*
@@ -116,7 +117,7 @@ export function AgentPanel({
                       className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-1.5 text-xs"
                     >
                       <span className="min-w-0 truncate text-paper">
-                        {task.campaignName}
+                        <UserText>{task.campaignName}</UserText>
                         {task.postRef ? ` · ${task.postRef}` : ""}
                         <span className="text-steel"> · {actionVerb(task.action)}</span>
                       </span>

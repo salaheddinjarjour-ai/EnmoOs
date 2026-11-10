@@ -215,7 +215,7 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
           <span className={cx(fit.overTags && "text-red-300")}>{fit.tags}</span>
         </p>
       </div>
-      <p className="text-sm leading-relaxed whitespace-pre-wrap text-paper/90">
+      <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap text-paper/90">
         {tab.text.caption}
       </p>
       {tags ? (

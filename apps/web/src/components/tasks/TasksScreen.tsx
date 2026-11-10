@@ -10,6 +10,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
@@ -242,7 +243,7 @@ export function TasksScreen() {
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-2.5 text-sm"
         >
           <span className="text-paper">
-            Deleted #{deleted.number} “{deleted.title}”.
+            Deleted #{deleted.number} “<UserText>{deleted.title}</UserText>”.
           </span>
           <span className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={undoDelete} disabled={update.isPending}>

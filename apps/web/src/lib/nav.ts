@@ -98,7 +98,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     takesClient: true,
     keeps: ["kind"],
   },
-  { href: "/logo", label: "Logo ideas", icon: "logo", tab: "brief", shortcut: "i" },
+  // Works without a client; with one in the client bar it starts from the client's name.
+  {
+    href: "/logo",
+    label: "Logo ideas",
+    icon: "logo",
+    tab: "brief",
+    shortcut: "i",
+    takesClient: true,
+  },
   {
     href: "/lab",
     label: "EnmoLab",

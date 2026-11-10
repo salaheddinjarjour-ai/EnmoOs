@@ -113,7 +113,7 @@ function Tabs({ capabilities, counts, clientId }: TopNavProps & { clientId: stri
                 <span
                   key={badge}
                   aria-hidden
-                  className="inline-flex h-5 min-w-5 animate-badge-in items-center justify-center rounded-full bg-enmo-soft px-1.5 text-xs font-semibold tabular-nums text-enmo"
+                  className="inline-flex h-5 min-w-5 animate-badge-in items-center justify-center rounded-full bg-enmo px-1.5 text-xs font-semibold tabular-nums text-on-enmo"
                 >
                   {badge}
                 </span>

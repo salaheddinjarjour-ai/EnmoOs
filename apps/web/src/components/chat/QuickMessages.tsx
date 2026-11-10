@@ -110,7 +110,7 @@ export function QuickMessages({
               >
                 Open the campaign
               </ButtonLink>
-              <span dir="auto" className="min-w-0 truncate text-xs text-steel">
+              <span dir="auto" className="min-w-0 truncate text-xs text-steel text-left">
                 {message.payload.name}
               </span>
             </div>

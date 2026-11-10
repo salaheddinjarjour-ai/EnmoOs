@@ -10,7 +10,9 @@ import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { errorMessage } from "@/lib/api";
+import { ConversationPictures, useConversationPictures } from "./ConversationPictures";
 import { DeliverableCard } from "./DeliverableCard";
 import {
   DELIVERABLE_SHELVES,
@@ -22,7 +24,8 @@ import {
 /*
  * The Lab's first tab (docs/LAB_STUDIO_PLAN.md): one card per post of the picked client, newest
  * first, with a shelf per kind and a switch for the ones waiting on the viewer. Each card opens
- * the Studio.
+ * the Studio. The pictures made in the client's conversations belong to no post: they show, and
+ * count, under "Everything" only.
  */
 
 export const DELIVERABLES_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
@@ -33,6 +36,7 @@ export function DeliverablesPanel({
   briefHref,
   canBrief,
   designHref = null,
+  onOpenPicture,
 }: {
   posts: UseQueryResult<PostDto[]>;
   client: { id: string; name: string } | null;
@@ -40,9 +44,16 @@ export function DeliverablesPanel({
   canBrief: boolean;
   /** The client's design workspace, where it is set up: a second way to make something. */
   designHref?: string | null;
+  /** Opens a picture from a conversation in the drawer. */
+  onOpenPicture: (assetId: string) => void;
 }) {
   const [shelf, setShelf] = useState<DeliverableShelf>("all");
   const [waitingOnMe, setWaitingOnMe] = useState(false);
+  const { pictures, list: pictureList } = useConversationPictures(client?.id ?? null);
+  const pictureCount = `${pictures.length}${pictureList.hasNextPage ? "+" : ""}`;
+  const fromConversations = (
+    <ConversationPictures clientId={client?.id ?? null} onOpen={onOpenPicture} />
+  );
 
   if (posts.isPending) {
     return (
@@ -67,26 +78,37 @@ export function DeliverablesPanel({
   const all = sortDeliverables(posts.data);
   if (all.length === 0) {
     return (
-      <EmptyState
-        title={client ? `Nothing for ${client.name} yet.` : "Nothing here yet."}
-        description="Each post a brief produces lands here as one deliverable: open it, play it, change it, approve it."
-        action={
-          canBrief ? (
-            <ButtonLink href={briefHref} variant="primary" size="lg">
-              Make something
-            </ButtonLink>
-          ) : null
-        }
-      >
-        {designHref ? (
-          <Link
-            href={designHref}
-            className="underline underline-offset-4 transition-colors duration-200 hover:text-paper"
-          >
-            Or make something yourself in the design workspace
-          </Link>
-        ) : null}
-      </EmptyState>
+      <>
+        <EmptyState
+          title={
+            client ? (
+              <>
+                Nothing for <UserText>{client.name}</UserText> yet.
+              </>
+            ) : (
+              "Nothing here yet."
+            )
+          }
+          description="Each post a brief produces lands here as one deliverable: open it, play it, change it, approve it."
+          action={
+            canBrief ? (
+              <ButtonLink href={briefHref} variant="primary" size="lg">
+                Make something
+              </ButtonLink>
+            ) : null
+          }
+        >
+          {designHref ? (
+            <Link
+              href={designHref}
+              className="underline underline-offset-4 transition-colors duration-200 hover:text-paper"
+            >
+              Or make something yourself in the design workspace
+            </Link>
+          ) : null}
+        </EmptyState>
+        {fromConversations}
+      </>
     );
   }
 
@@ -133,6 +155,9 @@ export function DeliverablesPanel({
       <p className="text-xs font-medium text-steel">
         {shown.length} {shown.length === 1 ? "deliverable" : "deliverables"}
         {shown.length !== all.length ? ` of ${all.length}` : ""}
+        {shelf === "all" && !waitingOnMe && pictures.length > 0
+          ? ` · ${pictureCount} ${pictureCount === "1" ? "picture" : "pictures"} from conversations`
+          : ""}
       </p>
 
       {shown.length === 0 ? (
@@ -160,6 +185,7 @@ export function DeliverablesPanel({
           ))}
         </ul>
       )}
+      {shelf === "all" && !waitingOnMe ? fromConversations : null}
     </div>
   );
 }

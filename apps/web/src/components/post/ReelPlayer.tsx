@@ -35,6 +35,8 @@ export interface ReelPlayerProps {
   onPlayer?: (player: PlayerRef | null) => void;
   /** Every frame the Player moves to, playing or seeking. */
   onFrame?: (frame: number) => void;
+  /** A narrow player: no volume and no full screen, so the time keeps to one line. */
+  compact?: boolean;
 }
 
 /** A composition with its props, built together so the pair always matches. */
@@ -68,6 +70,7 @@ export default function ReelPlayer({
   onError,
   onPlayer,
   onFrame,
+  compact = false,
 }: ReelPlayerProps) {
   // A request the composition can't take throws here, into VariantPreview's boundary.
   const playable = useMemo(() => playableOf(composition), [composition]);
@@ -107,7 +110,8 @@ export default function ReelPlayer({
         controls
         loop
         // A designed reel carries its music bed; the template reel is silent.
-        showVolumeControls={composition.kind === "designed"}
+        showVolumeControls={!compact && composition.kind === "designed"}
+        allowFullscreen={!compact}
         spaceKeyToPlayOrPause={false}
         errorFallback={errorFallback}
         acknowledgeRemotionLicense

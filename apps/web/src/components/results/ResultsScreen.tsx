@@ -8,12 +8,12 @@ import { PostTypeChip } from "@/components/post/PlatformChips";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
-import { formatDateTime } from "@/components/ui/time";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
 import { useResults } from "@/hooks/useResults";
@@ -25,6 +25,7 @@ import { insightsHref } from "./insights-model";
 import { ReportsPanel } from "./ReportsPanel";
 import { Breakdown, Tile } from "./ResultsParts";
 import {
+  formatClientDateTime,
   formatCount,
   formatMeasured,
   formatPeriod,
@@ -115,6 +116,19 @@ export function ResultsScreen() {
   }
 
   if (clients.isPending) return <ResultsSkeleton />;
+  if (clients.isError && roster.length === 0) {
+    return (
+      <>
+        <PageHeader hidden title="Results" />
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm text-paper/80">{errorMessage(clients.error)}</p>
+          <Button variant="secondary" onClick={() => void clients.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </>
+    );
+  }
   if (roster.length === 0) {
     return (
       <>
@@ -240,7 +254,9 @@ function Provenance({ data }: { data: ResultsResponse }) {
       <p className="text-xs text-steel">
         {data.campaign ? (
           <>
-            <span className="text-paper/90">{data.campaign.name}</span>
+            <span className="text-paper/90">
+              <UserText>{data.campaign.name}</UserText>
+            </span>
             {" · "}
           </>
         ) : null}
@@ -248,7 +264,7 @@ function Provenance({ data }: { data: ResultsResponse }) {
           <>
             Last measured{" "}
             <time dateTime={data.lastCapturedAt} className="tabular-nums text-paper/90">
-              {formatDateTime(data.lastCapturedAt)}
+              {formatClientDateTime(data.lastCapturedAt, data.timezone)}
             </time>
           </>
         ) : (
@@ -268,7 +284,7 @@ function Provenance({ data }: { data: ResultsResponse }) {
 }
 
 /** Where a post's numbers come from, how old it was at that capture, and when that was. */
-function NumbersSource({ post }: { post: ResultsPostDto }) {
+function NumbersSource({ post, timeZone }: { post: ResultsPostDto; timeZone: string }) {
   const source = provenanceOf(post);
   return (
     // One line in the wide table's own column; under the post on a phone it wraps instead.
@@ -284,7 +300,9 @@ function NumbersSource({ post }: { post: ResultsPostDto }) {
         <span className="text-xs text-steel">
           {source.age}
           {source.age && source.capturedAt ? " · " : null}
-          {source.capturedAt ? `measured ${formatDateTime(source.capturedAt)}` : null}
+          {source.capturedAt
+            ? `measured ${formatClientDateTime(source.capturedAt, timeZone)}`
+            : null}
         </span>
       ) : null}
     </span>
@@ -402,7 +420,7 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
         />
       </div>
 
-      <PostsTable posts={data.posts} />
+      <PostsTable posts={data.posts} timeZone={data.timezone} />
     </>
   );
 }
@@ -415,10 +433,12 @@ function PostName({ post }: { post: ResultsPostDto }) {
         href={`/brief/${encodeURIComponent(post.campaignId)}`}
         className="flex min-h-9 max-w-full items-center text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
       >
-        <span className="truncate">{post.title}</span>
+        <span dir="auto" className="truncate text-left">
+          {post.title}
+        </span>
       </Link>
       <span className="truncate text-xs text-steel">
-        {post.campaignName} · {post.ref} · {PLATFORM_LABEL[post.platform]}
+        <UserText>{post.campaignName}</UserText> · {post.ref} · {PLATFORM_LABEL[post.platform]}
       </span>
     </span>
   );
@@ -473,7 +493,14 @@ function Highlights({
  * column shows, and what the other columns hold sits under its name: the figures, when it went out,
  * where the numbers come from and its signal, so nothing needs a sideways scroll.
  */
-function PostsTable({ posts }: { posts: readonly ResultsPostDto[] }) {
+function PostsTable({
+  posts,
+  timeZone,
+}: {
+  posts: readonly ResultsPostDto[];
+  /** The client's zone: every time here is said in it. */
+  timeZone: string;
+}) {
   const wide = "hidden sm:table-cell";
   return (
     <section aria-label="Every post" className="rounded-xl border border-line bg-panel/40">
@@ -503,12 +530,12 @@ function PostsTable({ posts }: { posts: readonly ResultsPostDto[] }) {
                 <tr key={post.variantId} className="border-t border-line align-top">
                   <td className="px-4 py-2.5 sm:max-w-72">
                     <PostName post={post} />
-                    <PostOnPhone post={post} />
+                    <PostOnPhone post={post} timeZone={timeZone} />
                   </td>
                   <td className={cx(wide, "px-2 py-2.5 whitespace-nowrap text-paper/80")}>
                     {/* A test run went out nowhere: its time is said as a test run's. */}
                     {post.dryRun ? `${outLabel(post)} ` : null}
-                    {formatDateTime(post.publishedAt)}
+                    {formatClientDateTime(post.publishedAt, timeZone)}
                   </td>
                   {post.capturedAt === null ? (
                     <td colSpan={4} className={cx(wide, "px-2 py-2.5 text-right text-steel")}>
@@ -534,7 +561,7 @@ function PostsTable({ posts }: { posts: readonly ResultsPostDto[] }) {
                     </>
                   )}
                   <td className={cx(wide, "px-2 py-2.5 text-xs")}>
-                    <NumbersSource post={post} />
+                    <NumbersSource post={post} timeZone={timeZone} />
                   </td>
                   <td className={cx(wide, "px-4 py-2.5 text-right")}>
                     {post.signal ? (
@@ -552,7 +579,7 @@ function PostsTable({ posts }: { posts: readonly ResultsPostDto[] }) {
 }
 
 /** A post's other columns, under its name on a phone: every line wraps to the screen. */
-function PostOnPhone({ post }: { post: ResultsPostDto }) {
+function PostOnPhone({ post, timeZone }: { post: ResultsPostDto; timeZone: string }) {
   const figures: ReadonlyArray<readonly [string, string]> =
     post.capturedAt === null
       ? []
@@ -577,9 +604,9 @@ function PostOnPhone({ post }: { post: ResultsPostDto }) {
         </dl>
       )}
       <p className="text-paper/80">
-        {outLabel(post)} {formatDateTime(post.publishedAt)}
+        {outLabel(post)} {formatClientDateTime(post.publishedAt, timeZone)}
       </p>
-      <NumbersSource post={post} />
+      <NumbersSource post={post} timeZone={timeZone} />
       {post.signal ? (
         <Badge tone={SIGNAL_TONE[post.signal]} className="self-start">
           {SIGNAL_LABEL[post.signal]}

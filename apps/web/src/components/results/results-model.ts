@@ -35,8 +35,13 @@ export function formatRate(rate: number | null): string {
 }
 
 /** The ratio to the account's usual rate: "1.8×", where 1× is an ordinary post. */
+/**
+ * A ratio against the usual rate, written the same everywhere: one decimal from 1× up (1.16 →
+ * "1.2×"), two below (0.54 → "0.54×"), where one decimal would hide a real difference.
+ */
 export function formatVsUsual(ratio: number | null): string {
-  return ratio === null ? "-" : `${ratio.toFixed(1)}×`;
+  if (ratio === null) return "-";
+  return `${ratio < 1 ? ratio.toFixed(2) : ratio.toFixed(1)}×`;
 }
 
 export type Standing = "above" | "usual" | "below";
@@ -270,6 +275,25 @@ export function provenanceOf(
     age: ageLabel(post.ageHours),
     capturedAt: post.capturedAt,
   };
+}
+
+const CLIENT_DATE_TIME = new Map<string, Intl.DateTimeFormat>();
+
+/** "11 Nov 2026, 11:00" in the client's zone, as Results' days are, whoever looks at it. */
+export function formatClientDateTime(iso: string, timeZone: string): string {
+  let format = CLIENT_DATE_TIME.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone,
+    });
+    CLIENT_DATE_TIME.set(timeZone, format);
+  }
+  return format.format(new Date(iso));
 }
 
 /** When a post went out, in words that never call a test run published. */

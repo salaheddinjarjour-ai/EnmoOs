@@ -47,10 +47,14 @@ export function BrainstormComments({
           {comments.data.map((comment) => (
             <li key={comment.id} className="text-sm">
               <p className="flex items-baseline gap-2 text-xs text-steel">
-                <span className="font-medium text-paper">{comment.author.name}</span>
+                <span dir="auto" className="font-medium text-paper">
+                  {comment.author.name}
+                </span>
                 <RelativeTime iso={comment.createdAt} />
               </p>
-              <p className="whitespace-pre-wrap break-words text-paper/90">{comment.text}</p>
+              <p dir="auto" className="whitespace-pre-wrap break-words text-paper/90">
+                {comment.text}
+              </p>
             </li>
           ))}
         </ul>
@@ -62,6 +66,7 @@ export function BrainstormComments({
             label="Add a comment"
             labelHidden
             placeholder="Add a comment"
+            dir="auto"
             rows={2}
             textareaClassName="min-h-16"
             maxLength={BRAINSTORM_COMMENT_MAX_LENGTH}

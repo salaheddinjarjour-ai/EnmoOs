@@ -6,6 +6,7 @@ import {
   type AnalyzeClientResponse,
   type LearningDto,
 } from "@enmo/shared";
+import { formatVsUsual } from "@/components/results/results-model";
 import { formatWeek } from "./growth-model";
 
 /*
@@ -13,9 +14,9 @@ import { formatWeek } from "./growth-model";
  * "Run analysis now" reports back. Pure, so it is unit-tested.
  */
 
-/** 2.9437 → "2.94×" */
+/** 2.9437 → "2.9×": a ratio is written as Results writes it, everywhere. */
 export function formatLift(lift: number): string {
-  return `${lift.toFixed(2)}×`;
+  return formatVsUsual(lift);
 }
 
 /**

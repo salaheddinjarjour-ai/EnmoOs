@@ -170,7 +170,7 @@ export function CalendarScreen() {
           >
             Publishing plan
             {waiting > 0 ? (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-void/25 px-1.5 text-xs tabular-nums">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-on-enmo px-1.5 text-xs font-semibold tabular-nums text-enmo">
                 {waiting}
               </span>
             ) : null}

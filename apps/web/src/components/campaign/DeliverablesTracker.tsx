@@ -160,7 +160,7 @@ export function DeliverablesTracker({
                 </div>
                 <Link
                   href={row.href}
-                  aria-label={`Open ${row.ref} in EnmoLab`}
+                  aria-label={`Open in EnmoLab: ${row.ref}`}
                   className="shrink-0 rounded-md text-xs font-medium text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
                 >
                   Open in EnmoLab

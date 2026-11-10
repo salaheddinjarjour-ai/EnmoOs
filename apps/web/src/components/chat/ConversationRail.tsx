@@ -192,7 +192,7 @@ function RailItem({ conversation, current }: { conversation: ConversationDto; cu
           : "text-paper/85 hover:bg-paper/[0.04] hover:text-paper",
       )}
     >
-      <span dir="auto" className="truncate text-[13px] font-medium">
+      <span dir="auto" className="truncate text-[13px] font-medium text-left">
         {conversation.title}
       </span>
       <span className="flex items-center gap-1.5 text-[11px] text-steel">

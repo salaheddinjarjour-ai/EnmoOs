@@ -10,6 +10,7 @@ import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
@@ -43,10 +44,13 @@ export function BrainstormCard({
   onToggleSelect,
   showClient,
   canWrite,
+  onBrief,
 }: {
   item: BrainstormItemDto;
   selected: boolean;
   onToggleSelect: () => void;
+  /** Turns this idea alone into a brief for its client; absent for those who can't brief. */
+  onBrief?: () => void;
   /** The board shows every client's cards, so each says whose it is. */
   showClient: boolean;
   canWrite: boolean;
@@ -64,7 +68,7 @@ export function BrainstormCard({
         onSuccess: () => {
           // A put-away card leaves the board: say where it went and how to get it back.
           if (body.archived === true) {
-            toast.success("Put away", "Choose “Show put-away cards” to see it and bring it back.");
+            toast.success("Put away", "Choose “Show put-away ideas” to see it and bring it back.");
           } else if (body.archived === false) {
             toast.success("Brought back");
           }
@@ -82,7 +86,11 @@ export function BrainstormCard({
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Checkbox
-          label={<span className="sr-only">Choose “{itemHeading(item)}” for a brief</span>}
+          label={
+            <span className="sr-only">
+              Choose “<UserText>{itemHeading(item)}</UserText>” for a brief
+            </span>
+          }
           checked={selected}
           onChange={onToggleSelect}
         />
@@ -90,7 +98,9 @@ export function BrainstormCard({
         {item.pinned ? <Badge>Pinned</Badge> : null}
         {archived ? <Badge tone="muted">Put away</Badge> : null}
         {showClient ? (
-          <span className="truncate text-xs text-steel">{item.client.name}</span>
+          <span dir="auto" className="truncate text-xs text-steel text-left">
+            {item.client.name}
+          </span>
         ) : null}
       </div>
 
@@ -113,11 +123,16 @@ export function BrainstormCard({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-steel">
-        <span>{item.createdBy?.name ?? "Someone on the team"}</span>
+        <span dir="auto">{item.createdBy?.name ?? "Someone on the team"}</span>
         <RelativeTime iso={item.createdAt} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {onBrief && !archived ? (
+          <Button size="sm" variant="secondary" onClick={onBrief}>
+            Turn into a brief
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="ghost"
@@ -179,7 +194,11 @@ function Body({ item }: { item: BrainstormItemDto }) {
       ) : null}
       {item.kind === "VOICE" ? <VoiceBody item={item} /> : null}
 
-      {name ? <h3 className="break-words text-sm font-medium text-paper">{name}</h3> : null}
+      {name ? (
+        <h3 dir="auto" className="break-words text-sm font-medium text-paper">
+          {name}
+        </h3>
+      ) : null}
       {item.kind === "LINK" && byline ? (
         <p className="text-xs text-steel">
           {byline}
@@ -187,7 +206,10 @@ function Body({ item }: { item: BrainstormItemDto }) {
         </p>
       ) : null}
       {words ? (
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-paper/85">
+        <p
+          dir="auto"
+          className="whitespace-pre-wrap break-words text-sm leading-relaxed text-paper/85"
+        >
           {words}
         </p>
       ) : null}
@@ -277,7 +299,7 @@ function VoiceBody({ item }: { item: BrainstormItemDto }) {
             : "Writing out what was said…"}
       </p>
       {data.transcript?.status === "READY" && data.transcript.snippet ? (
-        <p className="break-words text-sm leading-relaxed text-paper/85">
+        <p dir="auto" className="break-words text-sm leading-relaxed text-paper/85">
           {data.transcript.snippet}
         </p>
       ) : null}
@@ -311,12 +333,14 @@ function EditForm({
     <form onSubmit={submit} className="flex flex-col gap-3">
       <Input
         label="Title"
+        dir="auto"
         value={title}
         maxLength={BRAINSTORM_TITLE_MAX_LENGTH}
         onChange={(event) => setTitle(event.target.value)}
       />
       <Textarea
         label={item.kind === "NOTE" ? "Note" : "Your words about it"}
+        dir="auto"
         value={text}
         maxLength={BRAINSTORM_TEXT_MAX_LENGTH}
         rows={4}

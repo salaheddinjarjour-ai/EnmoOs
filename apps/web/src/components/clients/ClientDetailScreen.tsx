@@ -13,6 +13,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { useOnboarding } from "@/hooks/useClientOnboarding";
 import { useArchiveClient, useClient } from "@/hooks/useClients";
 import { useTeamDirectory } from "@/hooks/useTeam";
@@ -170,7 +171,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
         <span aria-hidden>←</span> Clients
       </Link>
       <PageHeader
-        title={client.name}
+        title={<UserText>{client.name}</UserText>}
         meta={
           <>
             <span className="tabular-nums text-xs text-steel">
@@ -208,8 +209,8 @@ function ClientDetail({ client }: { client: ClientDto }) {
           className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
         >
           <p className="text-sm text-paper">
-            {client.name} is still being set up. Nothing can be briefed for it until its project is
-            opened.
+            <UserText>{client.name}</UserText> is still being set up. Nothing can be briefed for it
+            until its project is opened.
           </p>
           {canFinishSetup ? (
             <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
@@ -221,6 +222,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
 
       <Tabs
         label="Client settings"
+        listClassName="flex-wrap"
         keepMounted
         value={tab}
         onValueChange={setTab}

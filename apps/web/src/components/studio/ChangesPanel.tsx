@@ -121,7 +121,10 @@ export function ChangesPanel({
                   {entry.title} · {formatDateTime(entry.at)}
                 </p>
                 {entry.detail ? (
-                  <blockquote className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85">
+                  <blockquote
+                    dir="auto"
+                    className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85"
+                  >
                     {entry.detail}
                   </blockquote>
                 ) : null}

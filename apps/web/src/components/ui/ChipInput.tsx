@@ -127,7 +127,7 @@ export function ChipInput({
       <div
         onClick={() => inputRef.current?.focus()}
         className={cx(
-          "flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-void/60 px-2 py-1.5 transition duration-200 ease-enmo focus-within:border-paper/40 focus-within:bg-void",
+          "flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-void/60 px-2 py-1.5 transition duration-200 ease-enmo focus-within:border-paper/40 focus-within:bg-void has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-enmo",
           invalid ? "border-red-400/50" : "border-line",
           disabled ? "cursor-not-allowed opacity-60" : "cursor-text hover:border-paper/15",
         )}

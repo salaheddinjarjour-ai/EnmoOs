@@ -310,7 +310,7 @@ function QuickAdd({
     }
   };
   return (
-    <div className="rounded-xl border border-enmo/40 bg-panel p-2.5">
+    <div className="rounded-xl border border-enmo/40 bg-panel p-2.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-enmo">
       <label className="sr-only" htmlFor={`quick-add-${label}`}>
         New task in {label}
       </label>

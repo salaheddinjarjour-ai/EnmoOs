@@ -4,14 +4,14 @@ import { TEAM_TASK_DONE_DAYS_DEFAULT, type CampaignDto, type ClientListItem } fr
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CampaignStatusBadge } from "@/components/chat/CampaignStatusBadge";
+import { ProjectCard } from "@/components/clients/ProjectCard";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TaskRows } from "@/components/tasks/TaskRows";
 import { openTasks } from "@/components/tasks/task-lists";
-import { initials } from "@/components/shell/UserMenu";
-import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { RelativeTime } from "@/components/ui/time";
 import { useApprovals } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
@@ -20,7 +20,7 @@ import { useTeamTasks } from "@/hooks/useTeamTasks";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
-import { NEW_CLIENT_PATH, setupPath } from "@/lib/welcome";
+import { NEW_CLIENT_PATH } from "@/lib/welcome";
 import { nextStep, recentWork, reviewTitle, type NextStep } from "./home-model";
 
 /*
@@ -83,7 +83,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
         </div>
       ) : (
         <div className="flex flex-col gap-10">
-          <section aria-label="Start here" className="grid gap-4 md:grid-cols-3">
+          <section aria-label="Start here" className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <NextStepCard
               step={nextStep({
                 approvals: approvals.data ?? [],
@@ -146,7 +146,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
             </div>
             <ul className="flex flex-col gap-3">
               {projects.map((project) => (
-                <li key={project.id}>
+                <li key={project.id} className="min-w-0">
                   <ProjectCard
                     client={project}
                     waiting={
@@ -235,81 +235,6 @@ function NextStepCard({ step }: { step: NextStep }) {
   );
 }
 
-function ProjectCard({ client, waiting }: { client: ClientListItem; waiting: number }) {
-  const { campaigns, posts } = client.counts;
-  return (
-    <article className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            aria-hidden
-            className="grid size-10 flex-none place-items-center rounded-full bg-enmo-soft text-sm font-semibold text-enmo"
-          >
-            {initials(client.name) || "·"}
-          </span>
-          <div className="min-w-0">
-            <h3 dir="auto" className="truncate font-display text-base font-semibold text-paper">
-              {client.name}
-            </h3>
-            <p className="text-xs font-medium text-steel">{client.timezone}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {client.inSetup ? (
-            <>
-              <Badge tone="warning">In setup</Badge>
-              <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
-                Continue setup
-              </ButtonLink>
-            </>
-          ) : (
-            <>
-              <Badge tone="positive">Project open</Badge>
-              <ButtonLink
-                href={`/clients/${encodeURIComponent(client.id)}`}
-                variant="secondary"
-                size="sm"
-              >
-                Open project
-              </ButtonLink>
-            </>
-          )}
-        </div>
-      </div>
-      <dl className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
-        <Fact label="Brief">
-          <Link href={withClient("/brief", client.id)} className="hover:underline">
-            {campaigns === 1 ? "1 conversation" : `${campaigns} conversations`}
-          </Link>
-        </Fact>
-        <Fact label="EnmoLab">
-          <Link href={withClient("/lab", client.id)} className="hover:underline">
-            {posts === 1 ? "1 post" : `${posts} posts`}
-          </Link>
-        </Fact>
-        <Fact label="Needs you">
-          {waiting > 0 ? (
-            <Link href={withClient("/approvals", client.id)} className="text-enmo hover:underline">
-              {waiting === 1 ? "1 post to review" : `${waiting} posts to review`}
-            </Link>
-          ) : (
-            <span className="font-normal text-steel">Nothing right now</span>
-          )}
-        </Fact>
-      </dl>
-    </article>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-xs font-medium text-steel">{label}</dt>
-      <dd className="text-sm font-semibold text-paper">{children}</dd>
-    </div>
-  );
-}
-
 const TASKS_SHOWN = 5;
 
 /**
@@ -348,7 +273,7 @@ function YourTasks({ client }: { client: ClientListItem | null }) {
           {client ? (
             <>
               {" for "}
-              <bdi>{client.name}</bdi>
+              <UserText>{client.name}</UserText>
             </>
           ) : null}
           . A task a teammate gives you shows up here.
@@ -379,7 +304,10 @@ function RecentWork({ campaigns }: { campaigns: readonly CampaignDto[] }) {
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-raised"
               >
                 <span className="flex min-w-0 flex-col gap-1">
-                  <span dir="auto" className="truncate text-[15px] font-medium text-paper">
+                  <span
+                    dir="auto"
+                    className="truncate text-[15px] font-medium text-paper text-left"
+                  >
                     {campaign.name}
                   </span>
                   <span className="text-xs font-medium text-steel">

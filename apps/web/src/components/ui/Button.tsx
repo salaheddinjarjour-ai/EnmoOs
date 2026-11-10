@@ -4,22 +4,26 @@ import { cx } from "./cx";
 
 /*
  * Enmo Green is reserved for actions, success and live states (MASTER_PLAN §04), so only the
- * primary variant carries it. Hover only changes colour: no glow, no lift.
+ * primary variant carries it. Hover only changes colour: no glow, no lift. A disabled primary
+ * button turns neutral instead of fading its green: faded green under dark text is unreadable in
+ * the dark appearance. While it works (aria-busy) it keeps its green, a little lighter.
  */
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition duration-200 ease-enmo disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40";
+  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition duration-200 ease-enmo disabled:pointer-events-none aria-disabled:pointer-events-none";
+
+/** Faded while it can't be used: every variant but the primary, which turns neutral instead. */
+const FADED = "disabled:opacity-40 aria-disabled:opacity-40";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-enmo text-on-enmo hover:bg-enmo-hover",
-  secondary:
-    "border border-line-strong bg-raised text-paper hover:border-paper/25 hover:bg-paper/[0.06]",
-  ghost: "text-steel hover:bg-raised hover:text-paper",
-  danger:
-    "border border-red-400/25 bg-red-500/10 text-red-300 hover:border-red-400/40 hover:bg-red-500/20",
+  primary:
+    "bg-enmo text-on-enmo hover:bg-enmo-hover aria-busy:opacity-80 [&:disabled:not([aria-busy])]:bg-paper/10 [&:disabled:not([aria-busy])]:text-paper/55 aria-disabled:bg-paper/10 aria-disabled:text-paper/55",
+  secondary: `border border-line-strong bg-raised text-paper hover:border-paper/25 hover:bg-paper/[0.06] ${FADED}`,
+  ghost: `text-steel hover:bg-raised hover:text-paper ${FADED}`,
+  danger: `border border-red-400/25 bg-red-500/10 text-red-300 hover:border-red-400/40 hover:bg-red-500/20 ${FADED}`,
 };
 
 const SIZES: Record<ButtonSize, string> = {

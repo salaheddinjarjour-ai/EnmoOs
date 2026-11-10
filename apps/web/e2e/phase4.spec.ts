@@ -158,7 +158,8 @@ function jobChipName(job: CalendarJobItem, status: string): string {
 function jobChip(page: Page, job: CalendarJobItem, date = job.date): Locator {
   return dayList(page, date).getByRole("button", {
     name: new RegExp(
-      `^${escape(CLIENT)} · ${PLATFORM_LABEL[job.platform]} · (moving|\\d{2}:\\d{2}) · Scheduled · ${escape(job.title)}$`,
+      // The name starts with what the chip shows, then describes it in full.
+      `, ${escape(CLIENT)} · ${PLATFORM_LABEL[job.platform]} · (moving|\\d{2}:\\d{2}) · Scheduled · ${escape(job.title)}$`,
     ),
   });
 }
@@ -275,8 +276,9 @@ test("a brief becomes posts waiting for approval, planned on the calendar as gho
     // A cell lists its first VISIBLE_PER_DAY (3) items, then "+N more".
     if (perDay.get(ghost.date)! > 3) continue;
     const chip = dayList(page, ghost.date).getByRole("button", {
-      name: `${CLIENT} · ${PLATFORM_LABEL[ghost.platform]} · planned · ${ghost.title}`,
-      exact: true,
+      name: new RegExp(
+        `, ${escape(CLIENT)} · ${PLATFORM_LABEL[ghost.platform]} · planned · ${escape(ghost.title)}$`,
+      ),
     });
     await expect(chip).toBeVisible();
     // A planned slot is told apart by its dashed outline; its text stays fully readable.
@@ -389,7 +391,6 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     for (const job of jobs.filter((job) => job.date >= grid.from && job.date <= grid.to)) {
       const chip = dayList(page, job.date).getByRole("button", {
         name: jobChipName(job, "Scheduled"),
-        exact: true,
       });
       await expect(chip).toBeVisible();
       await expect(chip).toContainText("Test");
@@ -427,7 +428,7 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     await drag(page, jobChip(page, moved), dayList(page, target));
     await expect(
       dayList(page, target).getByRole("button", {
-        name: /^Sahar Juice Bar · Instagram · moving ·/,
+        name: /, Sahar Juice Bar · Instagram · moving ·/,
       }),
     ).toBeVisible();
     await expect(
@@ -442,7 +443,6 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     await expect(
       dayList(page, target).getByRole("button", {
         name: jobChipName(afterDrag, "Scheduled"),
-        exact: true,
       }),
     ).toBeVisible();
 
@@ -455,7 +455,6 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     const keyedTarget = moveTarget(keyed, current, [target]);
     const keyedChip = dayList(page, keyed.date).getByRole("button", {
       name: jobChipName(keyed, "Scheduled"),
-      exact: true,
     });
     await keyedChip.focus();
     await page.keyboard.press("Enter");
@@ -487,8 +486,7 @@ test("the calendar shows each job at its client's time; a drag moves it, a refus
     await page.goto(calendarPath(monthOf(ghost.date)));
     await expect(dayList(page, ghost.date)).toBeVisible();
     const ghostChip = page.getByRole("button", {
-      name: `${CLIENT} · Instagram · planned · ${ghost.title}`,
-      exact: true,
+      name: new RegExp(`, ${escape(CLIENT)} · Instagram · planned · ${escape(ghost.title)}$`),
     });
     const showAll = page.getByRole("button", {
       name: new RegExp(`^Show all \\d+ on ${formatShortDay(ghost.date)}$`),
@@ -563,7 +561,6 @@ test("when the slots come, every post publishes itself in dry run and goes LIVE 
     await expect(
       dayList(page, published.date).getByRole("button", {
         name: jobChipName(published, "Not posted (test)"),
-        exact: true,
       }),
     ).toBeVisible();
 

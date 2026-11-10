@@ -7,6 +7,7 @@ import {
 } from "@enmo/shared";
 import { initials } from "@/components/shell/UserMenu";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { dueInfo, type DueTone } from "./tasks-model";
 
@@ -91,11 +92,12 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
             type="button"
             onClick={onOpen}
             className={cx(
-              "text-left text-sm leading-snug font-medium break-words text-paper after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-enmo",
+              // The ring is drawn round the whole card; the title itself is highlighted too.
+              "rounded-sm text-left text-sm leading-snug font-medium break-words text-paper after:absolute after:inset-0 after:rounded-xl focus-visible:bg-enmo-soft focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-enmo",
               done && "text-steel line-through decoration-steel/60",
             )}
           >
-            {task.title}
+            <UserText>{task.title}</UserText>
           </button>
         </div>
       </div>
@@ -113,7 +115,10 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
             </Badge>
           ) : null}
           {task.client ? (
-            <span className="max-w-full truncate rounded-full border border-line px-2 py-0.5 text-[11px] text-steel">
+            <span
+              dir="auto"
+              className="max-w-full truncate rounded-full border border-line px-2 py-0.5 text-[11px] text-steel text-left"
+            >
               {task.client.name}
             </span>
           ) : null}
@@ -124,7 +129,9 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
         {task.assignee ? (
           <span className="flex min-w-0 items-center gap-1.5">
             <Avatar name={task.assignee.name} />
-            <span className="truncate text-paper/85">{task.assignee.name}</span>
+            <span dir="auto" className="truncate text-paper/85 text-left">
+              {task.assignee.name}
+            </span>
           </span>
         ) : (
           <span className="flex items-center gap-1.5">

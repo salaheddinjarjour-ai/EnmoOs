@@ -67,6 +67,11 @@ export type VariantPreviewSize = "full" | "thumb";
 export interface PlayerHooks {
   onPlayer?: (player: PlayerRef | null) => void;
   onFrame?: (frame: number) => void;
+  /**
+   * A narrow player (an EnmoLab card): only play and the time, so "0:00 / 0:16" stays on one
+   * line; the Studio has the full controls.
+   */
+  compact?: boolean;
 }
 
 type PreviewPost = Pick<PostDto, "ref" | "copy" | "currentAssets"> &
@@ -399,6 +404,7 @@ function VideoView({
             onError={onError}
             onPlayer={hooks?.onPlayer}
             onFrame={hooks?.onFrame}
+            compact={hooks?.compact ?? false}
           />
         </ReelBoundary>
       ) : null}

@@ -5,6 +5,7 @@ import { useRef, useState, type DragEvent } from "react";
 import { ClipsPanel } from "@/components/clips/ClipsPanel";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
@@ -150,7 +151,9 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
           </Button>
         </div>
       ) : rows.length === 0 && tasks.length === 0 ? (
-        <p className="text-sm text-steel">Nothing uploaded for {client.name} yet.</p>
+        <p className="text-sm text-steel">
+          Nothing uploaded for <UserText>{client.name}</UserText> yet.
+        </p>
       ) : (
         <ul className="flex flex-col divide-y divide-line" aria-label={`${client.name}'s uploads`}>
           {rows.map((upload) => (
@@ -257,7 +260,7 @@ function UploadItem({
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="truncate text-sm font-medium text-paper" dir="auto">
+          <p className="truncate text-sm font-medium text-paper text-left" dir="auto">
             {upload.fileName}
           </p>
           <p className="text-xs text-steel">

@@ -11,10 +11,11 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PlatformChips } from "@/components/post/PlatformChips";
-import { PublishMark } from "@/components/post/PublishStatus";
+import { DryRunTag, PublishMark } from "@/components/post/PublishStatus";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
@@ -41,6 +42,7 @@ import {
   accountsHref,
   approvable,
   approveAllLabel,
+  approvedState,
   approveOutcome,
   approveFailure,
   approveSummary,
@@ -61,7 +63,6 @@ import {
   READ_ONLY_NOTE,
   scheduleSettingHref,
   settingOffNote,
-  slotPassed,
   timezoneNote,
   TOO_SOON_NOTE,
   versionLabel,
@@ -246,6 +247,19 @@ export function PlanScreen() {
   }
 
   if (clients.isPending) return <PlanSkeleton />;
+  if (clients.isError && roster.length === 0) {
+    return (
+      <>
+        <PageHeader title="Publishing plan" />
+        <div className="flex flex-col items-start gap-3">
+          <FormAlert>{errorMessage(clients.error)}</FormAlert>
+          <Button size="sm" onClick={() => void clients.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </>
+    );
+  }
   if (roster.length === 0) {
     return (
       <>
@@ -266,7 +280,7 @@ export function PlanScreen() {
       <PageHeader
         eyebrow={
           <span>
-            {client?.name}
+            <UserText>{client?.name}</UserText>
             {" / Calendar"}
             {campaign ? ` / ${campaign.name}` : ""}
           </span>
@@ -518,7 +532,9 @@ function PostLine({ proposal }: { proposal: ScheduleProposalDto }) {
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <PlatformChips platforms={[proposal.platform]} />
-          <span className="text-xs text-steel">{proposal.campaign.name}</span>
+          <span className="text-xs text-steel">
+            <UserText>{proposal.campaign.name}</UserText>
+          </span>
         </div>
       </div>
     </div>
@@ -648,7 +664,7 @@ function ApprovedRow({
   outcome: RowOutcome | null;
   nowMs: number;
 }) {
-  const passed = slotPassed(proposal, nowMs);
+  const state = approvedState(proposal, nowMs);
   return (
     <li
       aria-label={`${proposal.ref} on ${PLATFORM_LABEL[proposal.platform]}, ${proposalWhen(proposal)}`}
@@ -657,19 +673,14 @@ function ApprovedRow({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PostLine proposal={proposal} />
         <span className="flex flex-wrap items-center gap-2">
-          <PublishMark
-            status={
-              passed
-                ? { label: "Time passed", tone: "cancelled" }
-                : { label: "Scheduled", tone: "waiting" }
-            }
-          />
+          <PublishMark status={state.mark} />
+          {state.test ? <DryRunTag /> : null}
           <Badge tone="muted">{versionLabel(proposal.version)}</Badge>
         </span>
       </div>
       <p className="text-xs leading-relaxed text-steel">
         {decidedLine(proposal)}
-        {passed ? " · its slot has passed: the calendar shows how it went out." : null}
+        {state.note ? ` · ${state.note}` : null}
       </p>
       {outcome ? (
         <p role="status" className={cx("text-sm", OUTCOME_CLASS[outcome.tone])}>

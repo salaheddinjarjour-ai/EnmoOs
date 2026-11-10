@@ -7,6 +7,7 @@ import {
   canRequestChange,
   chosenClientId,
   composerPlaceholder,
+  conversationHeading,
   conversationHref,
   conversationTag,
   intentFromStart,
@@ -38,6 +39,20 @@ function conversation(
 
 const quick = conversation("th quick");
 const planned = conversation("th-campaign", { id: "cm 1", name: "Eid", status: "PRODUCING" });
+
+describe("a quick conversation's heading", () => {
+  it("is the whole first line the title was cut from", () => {
+    const said =
+      "Make a picture of an iced coffee on a wooden table by the window\nWarm light, please";
+    expect(
+      conversationHeading("Make a picture of an iced coffee on a wooden table by the w…", said),
+    ).toBe("Make a picture of an iced coffee on a wooden table by the window");
+    // A title that wasn't cut, or one that isn't the message's, stays as it is.
+    expect(conversationHeading("Iced coffee", said)).toBe("Iced coffee");
+    expect(conversationHeading("Something else…", said)).toBe("Something else…");
+    expect(conversationHeading("Make a picture…", null)).toBe("Make a picture…");
+  });
+});
 
 describe("where a conversation opens", () => {
   it("opens a campaign on the campaign's page and a quick one by its thread", () => {

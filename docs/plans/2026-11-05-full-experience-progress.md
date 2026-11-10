@@ -707,3 +707,199 @@ Not done or not verified:
 - Queued, Publishing and Cancelled chips keep their word and have no legend entry.
 - The live `auto-deploy` merge (34 conflicting files) is still owed before this branch can replace
   live.
+
+## Milestone 8: whole-product acceptance
+
+Status: **done, committed locally; nothing pushed.**
+
+The master plan's last slice: finish Brainstorm, Logo ideas, The Team, Developer and Admin in the
+shared visual system, then check the whole product against the 29-screen gallery at desktop and
+phone size, with keyboard, screen-reader semantics, Arabic and mixed text, empty, loading and error
+states, dark mode and performance, plus a rollback drill, and run every check once.
+
+Acceptance criteria, written on 2026-11-09 before building:
+
+1. **Brainstorm** works on the client in the client bar, like every other client screen: no client
+   column of its own. Capturing an idea comes first; saved ideas follow, each can be turned into a
+   Brief conversation as today. With no client chosen it shows every client's ideas, each labelled
+   with its client, and asks for a client before capturing.
+2. **Logo ideas** sits in the shared system. With a client in the bar, its name (and what it does,
+   from its profile) fill the form; any business name still works. The three ideas show as three
+   directions with the note that they are illustrative marks needing a proper design and rights
+   review; a stand-in render says it is one. Choosing one can be taken on in the client's Brief as
+   a quick conversation with the request filled in (never sent by itself). No new API: refining a
+   mark in place is not built.
+3. **The Team** keeps Roster, Map and Teach, and adds the current work from recorded state: the
+   campaigns in production, each linking to its Agents and Activity views.
+4. **Developer** opens with what is ready and what isn't, in four plain cards (image generation,
+   video generation, publishing, analytics) built from the status it already reads, and the note
+   that keys live in server settings and never show here.
+5. **Admin** stays as it is (members, roles, invites). The gallery's per-client "Project access" is
+   deliberately not built: the plan keeps per-client membership out of this release.
+6. **All 29 gallery screens** are reached in the app or deliberately mapped to one canonical screen
+   with the same task (the table below), and captured at 1440×900 and 390×844 in the light and dark
+   appearance, from a browser test that seeds what each screen needs. Every capture is looked at
+   against its gallery screen and each real gap is fixed or listed.
+7. **Accessibility:** an automated check (axe) finds no serious or critical problems on the 29
+   screens at both sizes; every screen is usable by keyboard alone (focus visible, nothing
+   trapped, dialogs return focus); interactive elements have names.
+8. **Arabic and mixed text:** a client named and briefed in Arabic shows its text in the right
+   direction (user text marked `dir="auto"`), with nothing clipped or overlapping, on the screens
+   that show client content.
+9. **States:** every screen has a real empty state, a loading state and an error state with a way
+   to try again; a test checks a representative set with the API failing.
+10. **Performance:** load times of the main screens and the JavaScript each one sends are measured
+    on a production build and recorded; anything clearly out of line is fixed and measured again.
+11. **Rollback drill:** on a throwaway copy, this branch's migrations (0015–0021) are applied over
+    the trunk's and then rolled back by their own headers, newest first, leaving the trunk's
+    schema exactly (`migrate diff` empty). The steps to roll back a release are written down.
+12. Every check runs once on the final code: format, lint, typecheck, every unit suite, the API
+    integration suite, the whole browser suite, the migration diff, and a production build.
+
+The 29 gallery screens and where each one is in the app (the acceptance spec visits every row):
+
+| Gallery screen              | In the app                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| Sign in                     | `/login`                                                                          |
+| Create client               | `/clients/new`                                                                    |
+| Add sources, Review profile | one page, `/clients/<id>/setup`: the materials, then the proposed profile         |
+| Home                        | `/home`                                                                           |
+| Client projects             | `/clients`                                                                        |
+| Client project              | `/clients/<id>`                                                                   |
+| Brief chat                  | `/brief?client=<id>`, a new conversation                                          |
+| Immediate image             | `/brief/c/<thread>`, a quick conversation with its picture                        |
+| Image editor                | the picture's drawer in EnmoLab; a change is asked in its conversation            |
+| Campaign brief              | `/brief/<campaign>`                                                               |
+| Executable plan             | `/brief/<campaign>?view=plan`                                                     |
+| Agent results               | `/brief/<campaign>?view=agents`                                                   |
+| Agent in action             | `/brief/<campaign>?view=activity`                                                 |
+| EnmoLab                     | `/lab?client=<id>`                                                                |
+| Five-video campaign         | EnmoLab's deliverables, Videos                                                    |
+| Video revision              | the post's Studio, `/lab/studio/<post>`                                           |
+| Video editor                | the Studio's Edit panel                                                           |
+| Final approval              | `/approvals`                                                                      |
+| Publishing plan             | `/calendar/plan`                                                                  |
+| Calendar                    | `/calendar`                                                                       |
+| Campaign results            | `/results?client=<id>&campaign=<campaign>`                                        |
+| Analyst learning            | `/results/insights`                                                               |
+| Project overview            | `/command`, Overview: every client at a glance (a project's next step is on Home) |
+| Brainstorm                  | `/brainstorm`                                                                     |
+| Logo ideas                  | `/logo`                                                                           |
+| The Team                    | `/team`                                                                           |
+| Developer                   | `/developer`                                                                      |
+| Admin                       | `/admin/users`                                                                    |
+
+Clarified while building:
+
+- **Criterion 2:** no client field says what the business does (the discovery answers are free
+  questions, the skill file prose), so Logo ideas fills in only the name.
+- **Criterion 3:** a campaign never leaves "in production" in the data, so Current work lists the
+  campaigns whose agents have work queued, running, waiting on a render, escalated or stopped by
+  the budget, from the task list the Map reads.
+
+What works:
+
+- **The five secondary screens** are in the shared system.
+  - **Brainstorm** works on the client in the client bar (no client column), with capture first,
+    then the saved ideas, each with its own "Turn into a brief".
+  - **Logo ideas** takes the client's name from the bar and shows three directions with the
+    rights note and stand-ins labelled. "Take it further in Brief" appears only on a set made for
+    that client, and only for people who can start a brief.
+  - **The Team** adds "Campaigns with agents at work", with each one's Agents and Activity, and
+    the ones that need someone first.
+  - **Developer** opens with four readiness cards that say "Set up", never "Ready", and describe
+    publishing per platform.
+  - **Admin** is aligned with the rest.
+- **The 29 gallery screens** are each reached (the map above) and checked by
+  `e2e/zz-acceptance.spec.ts`, which seeds what they need through the API, at 1440×900 and
+  390×844:
+  - no serious or critical axe problem (WCAG 2.1 A and AA in light; colour contrast in dark);
+  - nothing scrolls sideways;
+  - a keyboard walk through each screen's own controls (each control looks different focused,
+    nothing holds the focus, no two controls take turns);
+  - three dialogs give the focus back to what opened them;
+  - every screen photographed light and dark.
+
+  A gallery comparison of every capture found 16 defects, all fixed. Among them: Results times in
+  the viewer's zone, EnmoLab's Videos filter counting pictures, the chat box covering the newest
+  message, the Studio showing "All clients", disabled buttons unreadable in dark.
+
+- **Arabic and mixed text:**
+  - Names and titles in sentences are isolated (`UserText`, a `bdi dir="auto"`). A name on its own
+    line carries `dir="auto"`, so a long Arabic name is shortened from its end, and stays aligned
+    in its row. A person's longer words (ideas, captions, messages) carry `dir="auto"`.
+  - A long Arabic client name and idea are checked on Clients, the client page, Home, Brief and
+    Brainstorm.
+- **States:** a screen whose data fails says so in its own content with "Try again". Checked with
+  every read failing on Home, Clients, EnmoLab, Calendar, Results, Approvals and Brainstorm; the
+  publishing plan, Current work and Developer have it too.
+- **Accessibility fixes:** the muted text colour token is darker (light `#5a655d`, dark
+  `#949e98`) so small text passes contrast. Tab panels, fields, the Brief composer and starters
+  show their focus. Names were fixed so axe 4.14 matches what each control shows: calendar chips,
+  Studio places ("Scene 1 · 4s"), the drawer's versions, campaign links. A scroll box the keyboard
+  couldn't reach can be reached.
+- **The publishing plan** now reads its approved times from the job as it stands
+  (`ScheduleProposalDto.publishStatus`, `dryRun`): "Not posted (test)", "Live", "Failed",
+  "Cancelled", or "Late" when a job is still waiting 5 minutes after its time.
+- **Load times and JavaScript** are measured on the production build and held to a budget (3
+  seconds to the screen's heading, 900 KB of JavaScript as sent).
+- **Rollback:** `scripts/release/rollback-drill.sh` and
+  `docs/plans/2026-11-05-full-experience-rollback.md`.
+- **Dependency:** `@axe-core/playwright` 4.14.0 (MPL-2.0, released 2026-10-15), a dev dependency
+  of the web app for the acceptance spec. Only its own entries were added to `pnpm-lock.yaml`:
+  pnpm's own add would also have merged unrelated copies of the video bundler's build tools, so
+  the entries were put in by hand and a frozen install accepts them.
+
+Evidence (2026-11-10, this machine, on the committed code):
+
+- Format, lint and typecheck pass. Unit tests: shared 606, agents 350, providers 344 (7 skipped),
+  db 55, API 842, web 1,004. A production build of every package: 4 of 4 tasks.
+- API integration suite: 1,762 passed, 1 skipped, none failed. Migrations match the schema.
+- Browser tests: the whole suite, 104 passed and 7 skipped (the screenshot runs), 27.6 minutes,
+  run after every other spec had filled the database (dozens of clients, alerts, posts waiting).
+  - `zz-acceptance` passed in that run: every check reported nothing (axe, keyboard, sideways
+    scroll, dialogs, Arabic, error states, load budget).
+  - New specs: `phase16.secondary-screens` (the five screens), `phase17.a11y-names` (names and
+    focus against axe 4.14), `phase17.contrast` (count badges, with alerts present).
+- Load times on the production build: 457–856 ms from the address to each main screen's heading
+  (Brief fastest, the campaign page slowest), with 350–565 KB of JavaScript sent per screen
+  (1.2–1.9 MB unpacked). Measured locally, not on Hostinger.
+- Rollback drill: all seven migrations rolled back by their headers; the schema matches the
+  trunk's except the five enum values PostgreSQL can't drop.
+- Independent reviews:
+  - A gallery comparison of every capture found 16 defects.
+  - A code review found 13 problems; its re-review found 4 more, and the whole-suite run another 3.
+  - All are fixed, except the gaps listed below. The serious ones:
+    - long Arabic names shortened from their beginning;
+    - The Team listing finished campaigns as in production;
+    - Developer saying "Live" while TikTok was simulated;
+    - the bell's count failing contrast;
+    - the phone Clients list scrolling sideways with a long name.
+  - The review also showed that several of the acceptance spec's own checks couldn't fail; they
+    were rewritten until each one failed on the problem it is meant to catch.
+- Looked at: the captures of all 29 screens at both sizes, light and dark, and the Arabic ones
+  (`artifacts/full-experience-2026-11-05/m8-acceptance/final/`).
+
+Not done or not verified:
+
+- **Gallery features not built:**
+  - editing tools in the picture drawer (a change is asked in its conversation);
+  - a campaign-level deliverables view;
+  - collapsing the campaign chat, which shows each post three times;
+  - grouping or filtering the Activity view;
+  - "what was ruled out" on Agents;
+  - "Show approved" on Approvals;
+  - "Why these slots?" in the publishing plan;
+  - the calendar's readiness strip;
+  - the login page's brand panel;
+  - per-client project access in Admin;
+  - refining a logo in place.
+- **Not seen in a browser:**
+  - What we learned with real learnings (only its empty state);
+  - The Team's "Needs someone" rows (no way to escalate a task in the browser tests);
+  - the amber bell badge.
+- No screen reader was used: names and focus are checked with axe and the page's markup only.
+  Dark mode is checked for colour contrast and looked at; nothing else in it is automated.
+- The rollback drill ran on empty databases, and an older build has never run on the new schema.
+- The live `auto-deploy` merge (34 conflicting files) is still owed before this branch can
+  replace live.

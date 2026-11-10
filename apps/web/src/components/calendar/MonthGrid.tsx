@@ -282,7 +282,9 @@ function DayCell({
                   aria-hidden
                   className={cx("size-2 flex-none rounded-full", clientTone(chip.clientId))}
                 />
-                <span className="min-w-0 flex-1 truncate">{chip.clientName}</span>
+                <span dir="auto" className="min-w-0 flex-1 truncate text-left">
+                  {chip.clientName}
+                </span>
                 <span className="tabular-nums text-steel">{chip.count}</span>
               </button>
             </li>

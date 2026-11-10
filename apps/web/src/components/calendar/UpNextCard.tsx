@@ -55,7 +55,10 @@ export function UpNextCard({
                   className={cx("h-8 w-[3px] flex-none rounded-full", PLATFORM_DOT[item.platform])}
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-[13px] font-medium text-paper">
+                  <span
+                    dir="auto"
+                    className="truncate text-[13px] font-medium text-paper text-left"
+                  >
                     {item.clientName}
                   </span>
                   <span className="truncate text-xs text-steel">

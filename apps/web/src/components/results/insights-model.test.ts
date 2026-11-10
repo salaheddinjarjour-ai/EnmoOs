@@ -41,9 +41,10 @@ describe("where it lives", () => {
 
 describe("a learning", () => {
   it("puts the measured lift first, beside the claim, and says when they part ways", () => {
+    // Ratios read as Results writes them, one decimal, wherever they show.
     expect(measuredFact({ claimedLift: 1.5, computedLift: 1.48 })).toEqual({
-      measured: "1.48×",
-      claimed: "1.50×",
+      measured: "1.5×",
+      claimed: "1.5×",
       gap: null,
     });
     expect(measuredFact({ claimedLift: 2, computedLift: 1.2 }).gap).toBe(

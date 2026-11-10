@@ -55,7 +55,8 @@ describe("number formats", () => {
     expect(formatPercent(null)).toBe("—");
     expect(formatRate(0.0482)).toBe("4.8%");
     expect(formatRate(0.00042)).toBe("0.04%");
-    expect(formatScore(1.4163)).toBe("1.42×");
+    expect(formatScore(1.4163)).toBe("1.4×");
+    expect(formatScore(0.54)).toBe("0.54×");
     expect(formatHoursSaved(4.5)).toBe("4.5 h");
     expect(formatHoursSaved(42.3)).toBe("42 h");
   });
@@ -153,7 +154,7 @@ describe("scoreSummary", () => {
     expect(
       scoreSummary([week("2027-03-01", 1.4), week("2027-03-08", null), week("2027-03-15", 2.38)]),
     ).toBe(
-      "Weekly mean score against the account baseline (1.00×): 1.40× in the week of 1 Mar, 2.38× in the week of 15 Mar; it rose 70% over 2 scored weeks.",
+      "Weekly mean score against the account baseline (1.0×): 1.4× in the week of 1 Mar, 2.4× in the week of 15 Mar; it rose 70% over 2 scored weeks.",
     );
     expect(scoreSummary([week("2027-03-01", 1.4)])).toContain("the only scored week so far");
     expect(scoreSummary([week("2027-03-01", null)])).toContain("no scored weeks yet");

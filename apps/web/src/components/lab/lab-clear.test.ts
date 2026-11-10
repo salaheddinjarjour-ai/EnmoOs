@@ -4,8 +4,9 @@ import { deliverableTitle } from "./lab-model";
 
 describe("what a Lab card says", () => {
   it("names a piece by what it says, so two p1s can be told apart", () => {
+    // The card says its kind already: the title doesn't repeat it.
     expect(deliverableTitle({ ref: "p1", hook: "Rolls made here" }, "Video")).toBe(
-      "Video: Rolls made here",
+      "Rolls made here",
     );
     expect(deliverableTitle({ ref: "p1", hook: null }, "Video")).toBe("p1 · Video");
   });

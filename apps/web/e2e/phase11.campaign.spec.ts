@@ -424,7 +424,7 @@ test("approving the plan fills the tracker, post by post, and nothing is called 
         /^Checked/,
         /^Waiting for your approval/,
       ]);
-      await expect(row.getByRole("link", { name: `Open ${post.ref} in EnmoLab` })).toHaveAttribute(
+      await expect(row.getByRole("link", { name: `Open in EnmoLab: ${post.ref}` })).toHaveAttribute(
         "href",
         `/lab/studio/${post.id}`,
       );
@@ -735,7 +735,7 @@ test("EnmoLab marks the campaign's stand-ins: no deliverable reads as finished, 
   try {
     // A tracker row opens its post in EnmoLab's Studio.
     await page.goto(shared.campaignPath!);
-    await trackerRow(page, "p1").getByRole("link", { name: "Open p1 in EnmoLab" }).click();
+    await trackerRow(page, "p1").getByRole("link", { name: "Open in EnmoLab: p1" }).click();
     await expect(page).toHaveURL(/\/lab\/studio\/[^/?]+$/);
     await expect(page.getByText("Test stand-ins, ready to review", { exact: true })).toBeVisible({
       timeout: 15_000,

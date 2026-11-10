@@ -345,7 +345,7 @@ function Preview({ artifact, compact }: { artifact: DesignArtifactDto; compact: 
         <div className="flex items-center gap-4 rounded-xl border border-line bg-raised px-4 py-4">
           <FileGlyph kind="FILE" className="size-10 flex-none text-steel" />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <p dir="auto" className="truncate text-sm font-semibold text-paper">
+            <p dir="auto" className="truncate text-sm font-semibold text-paper text-left">
               {artifact.name}
             </p>
             <p className="text-xs text-steel">Design file · download only</p>

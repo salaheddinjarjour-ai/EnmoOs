@@ -100,7 +100,10 @@ export function TakeDetails({ take }: { take: AssetDto }) {
             </dl>
           ) : null}
           {instruction !== null ? (
-            <blockquote className="mt-1 border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85">
+            <blockquote
+              dir="auto"
+              className="mt-1 border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85"
+            >
               {instruction}
             </blockquote>
           ) : null}
@@ -156,7 +159,10 @@ function CutBlock({ params }: { params: VariantFrameParams }) {
         </span>
       </p>
       {overlay ? (
-        <blockquote className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85">
+        <blockquote
+          dir="auto"
+          className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85"
+        >
           {overlay.text}
           <span className="mt-1 block text-xs text-steel font-medium">
             {overlay.style} · {overlay.position} · {overlay.align} · scrim {overlay.scrim}

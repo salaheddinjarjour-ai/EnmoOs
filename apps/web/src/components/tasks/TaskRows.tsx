@@ -7,6 +7,7 @@ import {
 } from "@enmo/shared";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { DUE_TONE, PRIORITY_TONE } from "./TaskCard";
 import { taskHref } from "./task-lists";
@@ -52,7 +53,7 @@ export function TaskRows({
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex min-w-0 items-baseline gap-2">
                   <span className="font-mono text-xs text-steel">#{task.number}</span>
-                  <span dir="auto" className="truncate text-sm font-medium text-paper">
+                  <span dir="auto" className="truncate text-sm font-medium text-paper text-left">
                     {task.title}
                   </span>
                 </span>
@@ -61,7 +62,7 @@ export function TaskRows({
                   {who ? (
                     <>
                       {" · "}
-                      <bdi>{who}</bdi>
+                      <UserText>{who}</UserText>
                     </>
                   ) : null}
                 </span>

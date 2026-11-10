@@ -12,6 +12,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { useOnboarding } from "@/hooks/useClientOnboarding";
 import { useCompleteSetup, useSetSetupWebsite } from "@/hooks/useClientSetup";
 import { useClient } from "@/hooks/useClients";
@@ -103,7 +104,11 @@ function Setup({ client }: { client: ClientDto }) {
   if (!client.inSetup) {
     return (
       <EmptyState
-        title={`${client.name} is set up.`}
+        title={
+          <>
+            <UserText>{client.name}</UserText> is set up.
+          </>
+        }
         description="Its project is open: brief it, review its work in EnmoLab, and change its details on the client page."
         action={
           <ButtonLink href={projectHref} variant="primary">
@@ -141,7 +146,11 @@ function Setup({ client }: { client: ClientDto }) {
     <>
       <PageHeader
         eyebrow="Client setup"
-        title={`Add what you know about ${client.name}`}
+        title={
+          <>
+            Add what you know about <UserText>{client.name}</UserText>
+          </>
+        }
         description="Add a website or files. An agent reads them and proposes the profile, each fact with the source it came from. Nothing is kept until you accept it."
         actions={<Badge tone="muted">Steps 2 and 3 of 3</Badge>}
       />
@@ -162,14 +171,16 @@ function Setup({ client }: { client: ClientDto }) {
               Open the project
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-steel">
-              Opening the project lets the team brief {client.name}. Nothing from the files or the
-              website is added to its profile unless it was accepted; the files stay with the
-              project as evidence.
+              Opening the project lets the team brief <UserText>{client.name}</UserText>. Nothing
+              from the files or the website is added to its profile unless it was accepted; the
+              files stay with the project as evidence.
             </p>
           </div>
           <dl className="grid gap-4 border-y border-line py-4 sm:grid-cols-3">
             <Check label="Client name">
-              <Badge tone="positive">{client.name}</Badge>
+              <Badge tone="positive">
+                <UserText>{client.name}</UserText>
+              </Badge>
             </Check>
             <Check label="Materials">
               <span className="text-sm font-medium text-paper">{materials}</span>
@@ -263,7 +274,7 @@ function WebsiteCard({
       aria-label="Client website"
       className="card-shadow flex flex-col gap-4 rounded-2xl border border-line bg-panel p-6"
     >
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <Input
           label="Website"
           type="url"
@@ -279,7 +290,14 @@ function WebsiteCard({
           className="min-w-0 flex-1 basis-72"
         />
         {readOnlyReason === null ? (
-          <Button type="submit" variant="secondary" loading={save.isPending} disabled={!changed}>
+          // The label above the field is 1.375rem tall: the button starts where the field does.
+          <Button
+            type="submit"
+            variant="secondary"
+            loading={save.isPending}
+            disabled={!changed}
+            className="sm:mt-[1.375rem]"
+          >
             Save website
           </Button>
         ) : null}

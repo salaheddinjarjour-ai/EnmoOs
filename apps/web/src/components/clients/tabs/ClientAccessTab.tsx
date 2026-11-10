@@ -9,6 +9,7 @@ import { linkStatusLine } from "@/components/share/share-model";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
@@ -137,7 +138,9 @@ export function ClientAccessTab({
                 ))}
               </ul>
             ) : links.data ? (
-              <p className="text-sm text-steel">No review link has been made for {client.name}.</p>
+              <p className="text-sm text-steel">
+                No review link has been made for <UserText>{client.name}</UserText>.
+              </p>
             ) : links.isError ? (
               <FormAlert>{errorMessage(links.error)}</FormAlert>
             ) : null}
@@ -167,7 +170,7 @@ export function ClientAccessTab({
                           variant="secondary"
                           size="sm"
                         >
-                          {campaign.name}
+                          <UserText>{campaign.name}</UserText>
                         </ButtonLink>
                       </li>
                     ))}
@@ -175,8 +178,8 @@ export function ClientAccessTab({
                 </div>
               ) : (
                 <p className="text-sm text-steel">
-                  No campaign of {client.name} has posts to show yet. Once one is in production, its
-                  link is made in the campaign&apos;s thread.
+                  No campaign of <UserText>{client.name}</UserText> has posts to show yet. Once one
+                  is in production, its link is made in the campaign&apos;s thread.
                 </p>
               )
             ) : null}

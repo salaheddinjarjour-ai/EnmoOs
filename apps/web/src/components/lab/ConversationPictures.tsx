@@ -25,15 +25,8 @@ import { DownloadLink } from "./DownloadLink";
  * Design as a new one belongs to no conversation: it is listed under "From Design" instead.
  */
 
-export function ConversationPictures({
-  clientId,
-  onOpen,
-}: {
-  /** The client chosen in EnmoLab; with none chosen there is nothing to list. */
-  clientId: string | null;
-  /** Opens a picture in the drawer, with its versions. */
-  onOpen: (assetId: string) => void;
-}) {
+/** The chosen client's pictures from conversations (the same read wherever it is asked for). */
+export function useConversationPictures(clientId: string | null) {
   const list = useAssetList(
     { role: "STANDALONE", ...(clientId ? { clientId } : {}) },
     { enabled: clientId !== null },
@@ -49,6 +42,19 @@ export function ConversationPictures({
             asset.url !== null &&
             !(asset.threadId === null && asset.params.origin === "design"),
         );
+  return { list, pictures };
+}
+
+export function ConversationPictures({
+  clientId,
+  onOpen,
+}: {
+  /** The client chosen in EnmoLab; with none chosen there is nothing to list. */
+  clientId: string | null;
+  /** Opens a picture in the drawer, with its versions. */
+  onOpen: (assetId: string) => void;
+}) {
+  const { list, pictures } = useConversationPictures(clientId);
   const shown = pictures.length > 0;
 
   const section = useRef<HTMLElement>(null);
@@ -128,7 +134,8 @@ function PictureTile({
       <button
         type="button"
         onClick={() => onOpen(picture.id)}
-        aria-label={`Open picture, version ${picture.version}`}
+        // The "Test picture" mark it shows is part of its name (not in parentheses: those don't count).
+        aria-label={`Open picture, version ${picture.version}${picture.provider === "mock" ? ", Test picture" : ""}`}
         className="relative block aspect-square w-full overflow-hidden rounded-xl bg-raised"
       >
         {/* Served straight from Storage: there is no image optimiser to route it through. */}
@@ -154,7 +161,7 @@ function PictureTile({
           <RelativeTime iso={picture.createdAt} />
         </p>
         {said ? (
-          <p dir="auto" title={said} className="truncate text-xs text-steel">
+          <p dir="auto" title={said} className="truncate text-xs text-steel text-left">
             {said}
           </p>
         ) : null}

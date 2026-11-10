@@ -180,7 +180,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   index === active ? "bg-raised text-paper" : "text-paper/80 hover:bg-raised"
                 }`}
               >
-                <span className="min-w-0 truncate text-sm font-medium" dir="auto">
+                <span className="min-w-0 truncate text-sm font-medium text-left" dir="auto">
                   {entry.label}
                 </span>
                 <span className="flex-none text-xs whitespace-nowrap text-steel">{entry.hint}</span>

@@ -225,15 +225,16 @@ function PlacesRail({
         const seconds =
           place.kind === "scene" ? (scenes?.[place.index]?.durationSec ?? null) : null;
         const active = placeKey(place) === placeKey(selected);
+        const wordsId = `studio-place-${placeKey(place)}-words`;
         return (
-          <li key={placeKey(place)} className="shrink-0">
+          <li key={placeKey(place)} className="flex w-32 shrink-0 flex-col gap-1">
             <button
               type="button"
               aria-pressed={active}
-              aria-label={placeLabel(place)}
+              aria-describedby={words ? wordsId : undefined}
               onClick={() => onSelect(place)}
               className={cx(
-                "flex w-32 flex-col gap-1.5 rounded-xl border p-2 text-left transition-colors duration-200 ease-enmo",
+                "flex w-full flex-col gap-1.5 rounded-xl border p-2 text-left transition-colors duration-200 ease-enmo",
                 active ? "border-enmo/70 bg-raised" : "border-line hover:border-paper/20",
               )}
             >
@@ -241,12 +242,11 @@ function PlacesRail({
                 {still ? (
                   <TakeImage src={still} alt="" />
                 ) : place.kind === "caption" ? (
+                  // Drawn, not written: the button's text is its name.
                   <span
                     aria-hidden
-                    className="absolute inset-0 grid place-items-center font-display text-2xl text-steel"
-                  >
-                    Aa
-                  </span>
+                    className="absolute inset-0 grid place-items-center font-display text-2xl text-steel before:content-['Aa']"
+                  />
                 ) : (
                   <div aria-hidden className="shimmer absolute inset-0" />
                 )}
@@ -254,13 +254,19 @@ function PlacesRail({
               <span className="text-xs font-medium text-paper">
                 {placeLabel(place)}
                 {seconds !== null ? (
-                  <span className="ml-1 tabular-nums text-steel">{seconds}s</span>
+                  <span className="tabular-nums text-steel">{` · ${seconds}s`}</span>
                 ) : null}
               </span>
-              {words ? (
-                <span className="line-clamp-2 text-xs leading-snug text-steel">{words}</span>
-              ) : null}
             </button>
+            {words ? (
+              <p
+                id={wordsId}
+                dir="auto"
+                className="line-clamp-2 px-1 text-xs leading-snug text-steel"
+              >
+                {words}
+              </p>
+            ) : null}
           </li>
         );
       })}

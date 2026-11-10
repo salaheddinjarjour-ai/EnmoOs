@@ -9,6 +9,7 @@ import { formatWeek } from "@/components/dashboard/growth-model";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
@@ -97,7 +98,11 @@ export function InsightsScreen() {
   return (
     <>
       <PageHeader
-        eyebrow={`${client.name} / Results`}
+        eyebrow={
+          <>
+            <UserText>{client.name}</UserText> / Results
+          </>
+        }
         title="What we learned"
         description="What the Analyst measured in this client's posts, what it suggests trying next, and the posts it rests on. The suggestions are yours to use or leave."
         actions={
@@ -118,7 +123,11 @@ export function InsightsScreen() {
         </div>
       ) : items.length === 0 ? (
         <EmptyState
-          title={`Nothing learned for ${client.name} yet.`}
+          title={
+            <>
+              Nothing learned for <UserText>{client.name}</UserText> yet.
+            </>
+          }
           description="Every Monday the Analyst reads the week's scored posts and writes down what worked, with the posts it is based on. Posts are scored a day or more after they go live."
         />
       ) : (
@@ -254,7 +263,7 @@ function LearningCard({
                     <Link
                       href={link.href}
                       dir="auto"
-                      className="truncate text-sm text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
+                      className="truncate text-sm text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60 text-left"
                     >
                       {link.label}
                     </Link>
@@ -304,7 +313,7 @@ function LearningCard({
                     href={`/brief/${encodeURIComponent(learning.appliedInCampaign.id)}`}
                     className="text-paper underline decoration-paper/30 underline-offset-4 hover:decoration-paper"
                   >
-                    {learning.appliedInCampaign.name}
+                    <UserText>{learning.appliedInCampaign.name}</UserText>
                   </Link>
                 </>
               ) : null}

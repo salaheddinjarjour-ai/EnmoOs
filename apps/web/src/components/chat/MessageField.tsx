@@ -85,7 +85,7 @@ export function MessageField({
       onSubmit={onFormSubmit}
       className={cx(
         // Opaque even when disabled: the thread scrolls under the pinned composer.
-        "flex flex-col gap-2 rounded-2xl border border-line bg-panel p-3 transition duration-200 ease-enmo focus-within:border-paper/30",
+        "flex flex-col gap-2 rounded-2xl border border-line bg-panel p-3 transition duration-200 ease-enmo focus-within:border-paper/30 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-enmo",
         className,
       )}
     >

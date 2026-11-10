@@ -15,7 +15,7 @@
   /* Borders that need to be seen: the active nav pill, inputs, a hovered card. */
   --color-line-strong: rgb(226 240 231 / 0.14);
   --color-paper: #eef4f0;
-  --color-steel: #8b958f;
+  --color-steel: #949e98;
 
   /* The green ramp. */
   --color-enmo: #3ddc84;
@@ -56,14 +56,13 @@
     }
   }
 
-  /* A count badge settling in when its number changes. */
+  /* A count badge settling in when its number changes: it grows, never fades, so its number
+     always reads at full contrast. */
   @keyframes badge-in {
     from {
-      opacity: 0;
       transform: scale(0.6);
     }
     to {
-      opacity: 1;
       transform: none;
     }
   }
@@ -154,7 +153,7 @@
   --color-line: rgb(12 40 24 / 0.09);
   --color-line-strong: rgb(12 40 24 / 0.16);
   --color-paper: #14201a;
-  --color-steel: #647067;
+  --color-steel: #5a655d;
   /*
    * Deep green so white text on primary buttons, and green text on white or on its own soft tint
    * (chips, badges), meet WCAG AA's 4.5:1 (theme-contrast.test.ts checks every pairing). Hover

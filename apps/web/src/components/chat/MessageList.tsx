@@ -124,7 +124,9 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
 
 function Text({ children }: { children: ReactNode }) {
   return (
-    <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper/90">{children}</p>
+    <p dir="auto" className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper/90">
+      {children}
+    </p>
   );
 }
 
@@ -181,7 +183,7 @@ function UserMessage({ message }: { message: ChatMessageDto }) {
   return (
     <li className="flex justify-end" data-kind="USER">
       <div className="flex max-w-[min(38rem,85%)] flex-col gap-2 rounded-2xl rounded-br-md border border-line bg-paper/[0.05] px-4 py-3">
-        <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">
+        <p dir="auto" className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">
           {message.content}
         </p>
         <p className="text-right text-xs text-steel font-medium">

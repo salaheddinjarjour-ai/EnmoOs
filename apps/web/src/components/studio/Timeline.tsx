@@ -126,8 +126,13 @@ export function Timeline({
                   active ? "bg-enmo/15" : "hover:bg-paper/[0.04]",
                 )}
               >
-                <span className="absolute top-1.5 left-2 flex items-center gap-1 text-[11px] font-medium text-paper/85 whitespace-nowrap">
-                  {scene.position + 1} · {seconds(scene.durationSec)}
+                <span
+                  title={`Scene ${scene.position + 1}, ${seconds(scene.durationSec)}`}
+                  className="absolute top-1.5 right-2 left-2 flex items-center gap-1 overflow-hidden text-[11px] font-medium text-paper/85 whitespace-nowrap"
+                >
+                  <span className="truncate">
+                    {scene.position + 1} · {seconds(scene.durationSec)}
+                  </span>
                   {problem ? (
                     <span aria-hidden className="size-1.5 rounded-full bg-red-400" />
                   ) : null}
@@ -143,13 +148,14 @@ export function Timeline({
                     type="button"
                     aria-label={`Scene ${scene.position + 1} card ${card.cardIndex + 1}: ${card.text}`}
                     aria-pressed={cardActive}
+                    title={card.text}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={() => {
                       onSelect({ scene: scene.position, card: card.cardIndex });
                       onSeek(card.startSec);
                     }}
                     className={cx(
-                      "absolute bottom-2 h-6 overflow-hidden rounded-md border px-1.5 text-left text-[11px] leading-6 whitespace-nowrap transition-colors duration-200",
+                      "absolute bottom-2 h-6 overflow-hidden rounded-md border px-1.5 text-left text-[11px] leading-6 text-ellipsis whitespace-nowrap transition-colors duration-200",
                       cardActive
                         ? "border-enmo bg-enmo text-on-enmo"
                         : "border-enmo/50 bg-enmo/20 text-paper/90 hover:bg-enmo/30",
@@ -182,7 +188,10 @@ export function Timeline({
             width: pct(timeline.endCard.endSec - timeline.endCard.startSec),
           }}
         >
-          <span className="absolute top-1.5 left-2 text-[11px] font-medium text-steel whitespace-nowrap">
+          <span
+            title="End card"
+            className="absolute top-1.5 right-2 left-2 truncate text-[11px] font-medium text-steel"
+          >
             End card
           </span>
         </div>

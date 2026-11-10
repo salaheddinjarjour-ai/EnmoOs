@@ -178,7 +178,7 @@ export function MediaPlanCard({
           {plan.request.trim() ? (
             <details className="text-sm text-steel">
               <summary className="cursor-pointer">What was asked for</summary>
-              <p className="mt-2 whitespace-pre-line leading-relaxed text-paper/80">
+              <p dir="auto" className="mt-2 whitespace-pre-line leading-relaxed text-paper/80">
                 {plan.request}
               </p>
             </details>

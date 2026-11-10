@@ -245,7 +245,7 @@ function Sources({ proposal }: { proposal: OnboardingProposalDto }) {
               className="flex flex-wrap items-center gap-2 py-2"
             >
               <Badge tone={words.tone}>{words.label}</Badge>
-              <span className="truncate text-sm text-paper" dir="auto">
+              <span className="truncate text-sm text-paper text-left" dir="auto">
                 {source.label}
               </span>
               <span className="text-xs text-steel">{source.detail}</span>

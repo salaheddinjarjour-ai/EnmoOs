@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { quickConversationHref } from "@/components/chat/conversation-model";
 import { PostTypeChip } from "@/components/post/PlatformChips";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
@@ -307,12 +307,9 @@ function TakeView({
           </Link>
         ) : null}
         {take.threadId ? (
-          <Link
-            href={quickConversationHref(take.threadId)}
-            className="self-start text-sm text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
-          >
-            Open the conversation
-          </Link>
+          <ButtonLink href={quickConversationHref(take.threadId)} size="sm" className="self-start">
+            Ask for a change in its conversation
+          </ButtonLink>
         ) : null}
       </div>
     </Panel>

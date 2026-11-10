@@ -88,7 +88,7 @@ const PROPOSAL_INCLUDE = {
   client: { select: { timezone: true } },
   createdBy: { select: { id: true, name: true } },
   decidedBy: { select: { id: true, name: true } },
-  publishJob: { select: { status: true, scheduledFor: true } },
+  publishJob: { select: { status: true, scheduledFor: true, dryRun: true } },
 } as const satisfies Prisma.ScheduleProposalInclude;
 
 type ProposalRow = Prisma.ScheduleProposalGetPayload<{ include: typeof PROPOSAL_INCLUDE }>;
@@ -144,6 +144,8 @@ function toProposalDto(row: ProposalRow, thumbUrl: string | null, now: Date): Sc
       row.status === "PROPOSED" &&
       row.slotStart.getTime() < now.getTime() + SLOT_RULES.minLeadMinutes * 60_000,
     publishJobId: row.publishJobId,
+    publishStatus: job?.status ?? null,
+    dryRun: job?.dryRun ?? null,
     supersededReason: row.supersededReason,
     createdAt: row.createdAt.toISOString(),
   };

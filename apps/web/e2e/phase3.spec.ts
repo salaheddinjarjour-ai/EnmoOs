@@ -334,7 +334,7 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     await expect(drawer.getByText(v1.prompt, { exact: true })).toBeVisible();
     const versions = drawer.getByRole("list", { name: "Versions" });
     await expect(versions.getByRole("button")).toHaveCount(1);
-    await expect(versions.getByRole("button", { name: "v1, ready, current" })).toBeVisible();
+    await expect(versions.getByRole("button", { name: "v1, current, ready" })).toBeVisible();
 
     // Regenerate with a note: v2 shimmers at once, before the API has even answered.
     await drawer.getByLabel("Instruction (optional)").fill(INSTRUCTION);
@@ -344,7 +344,7 @@ test("Lab search finds a take by its prompt, and a revision adds v2 from its ori
     await expect(toast(page, "v2 is rendering")).toBeVisible();
 
     // …then, over SSE, it renders, passes review and becomes the current take.
-    await expect(versions.getByRole("button", { name: "v2, ready, current" })).toBeVisible({
+    await expect(versions.getByRole("button", { name: "v2, current, ready" })).toBeVisible({
       timeout: PIPELINE_TIMEOUT,
     });
     await expect(versions.getByRole("button", { name: /^v1, / })).not.toHaveAccessibleName(

@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { RelativeTime } from "@/components/ui/time";
 import { useBringInDesign, useDesignFiles } from "@/hooks/useDesignArtifacts";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -79,8 +80,8 @@ export function DesignFilesPanel({
           >
             {BRING_IN_TITLE}
           </h2>
-          <p dir="auto" className="truncate text-xs text-steel">
-            {client.name}&apos;s design project
+          <p dir="auto" className="truncate text-xs text-steel text-left">
+            <UserText>{client.name}</UserText>&apos;s design project
           </p>
         </div>
         <div className="flex flex-none items-center gap-1">
@@ -266,11 +267,15 @@ function FileRow({
       <div className="flex items-start gap-3">
         <FileGlyph kind={file.kind} className="mt-0.5 size-5 flex-none text-steel" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p dir="auto" title={file.path} className="truncate text-sm font-medium text-paper">
+          <p
+            dir="auto"
+            title={file.path}
+            className="truncate text-sm font-medium text-paper text-left"
+          >
             {file.name}
           </p>
           {folder ? (
-            <p dir="auto" title={folder} className="truncate text-xs text-steel/80">
+            <p dir="auto" title={folder} className="truncate text-xs text-steel/80 text-left">
               {folder}
             </p>
           ) : null}

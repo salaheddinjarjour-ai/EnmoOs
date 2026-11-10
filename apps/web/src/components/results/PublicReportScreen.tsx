@@ -161,15 +161,18 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
                     <span className="flex min-w-0 flex-col">
                       {post.liveUrl ? (
                         <a
+                          dir="auto"
                           href={post.liveUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="truncate text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
+                          className="truncate text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60 text-left"
                         >
                           {post.title}
                         </a>
                       ) : (
-                        <span className="truncate text-paper">{post.title}</span>
+                        <span dir="auto" className="truncate text-paper text-left">
+                          {post.title}
+                        </span>
                       )}
                       <span className="text-xs text-steel">
                         {PLATFORM_LABEL[post.platform]} · {formatDay(post.publishedAt.slice(0, 10))}

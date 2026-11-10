@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { initials } from "@/components/shell/UserMenu";
 import { cx } from "@/components/ui/cx";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { withClient } from "@/lib/client-param";
@@ -75,7 +76,7 @@ export function ClientStatusList({
                 aria-hidden
                 className="grid size-9 place-items-center rounded-xl bg-enmo-soft font-display text-sm font-semibold text-enmo"
               >
-                {Array.from(row.name.trim())[0]?.toUpperCase() ?? "?"}
+                {initials(row.name) || "?"}
               </span>
               <div className="flex min-w-0 flex-col gap-1.5">
                 <button

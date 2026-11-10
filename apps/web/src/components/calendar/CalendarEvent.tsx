@@ -139,7 +139,7 @@ export function EventChip({
           <span className={cx("leading-none tabular-nums text-paper", textClass)}>
             {time?.local ?? "…"}
           </span>
-        ) : null}
+        ) : null}{" "}
         <span
           className={cx(
             "inline-flex shrink-0 items-center gap-1 leading-none whitespace-nowrap tabular-nums",
@@ -149,25 +149,41 @@ export function EventChip({
         >
           <CalendarStateMark state={state} />
           {QUIET.has(state) ? null : status.label}
-        </span>
+        </span>{" "}
         {roomy ? (
           <span className={cx("shrink-0 leading-none text-paper/85", textClass)}>
             {PLATFORM_LABEL[item.platform]}
           </span>
-        ) : null}
+        ) : null}{" "}
         <span className={cx("min-w-0 flex-1 truncate leading-tight text-steel", textClass)}>
           {roomy
             ? `${showClient ? `${item.clientName} · ` : ""}${item.title}`
             : showClient
               ? item.clientName
               : item.title}
-        </span>
+        </span>{" "}
         {item.kind === "job" && item.dryRun ? <DryRunTag /> : null}
       </span>
     </>
   );
 
   const title = chipTitle(item, time);
+  // What the chip shows, in the order it shows it, ahead of the full description: a name that
+  // begins with the visible words is the one a voice user can say (WCAG 2.5.3).
+  const shown = [
+    item.kind !== "ghost" ? (time?.local ?? "…") : null,
+    QUIET.has(state) ? null : status.label,
+    roomy ? PLATFORM_LABEL[item.platform] : null,
+    roomy
+      ? `${showClient ? `${item.clientName} · ` : ""}${item.title}`
+      : showClient
+        ? item.clientName
+        : item.title,
+    item.kind === "job" && item.dryRun ? "Test" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const name = `${shown}, ${label}`;
 
   if (liveUrl && !overlay) {
     return (
@@ -175,7 +191,7 @@ export function EventChip({
         href={liveUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`${label}, open the live post`}
+        aria-label={`${name}, open the live post`}
         title={title}
         data-state={state}
         className={className}
@@ -189,7 +205,7 @@ export function EventChip({
       ref={dragRef}
       type="button"
       {...dragProps}
-      aria-label={label}
+      aria-label={name}
       title={title}
       data-state={state}
       onClick={onOpen}

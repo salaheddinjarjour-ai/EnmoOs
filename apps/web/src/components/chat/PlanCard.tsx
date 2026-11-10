@@ -5,6 +5,7 @@ import { formatCalendarDay } from "@/components/post/format";
 import { PlatformChips, PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
@@ -81,11 +82,13 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       {graph.changeRequest !== null ? (
         <blockquote className="border-l border-paper/20 pl-3 text-sm text-steel">
           <span className="mb-1 block text-xs font-medium">You asked</span>
-          <span className="whitespace-pre-wrap text-paper/80">{graph.changeRequest}</span>
+          <span dir="auto" className="whitespace-pre-wrap text-paper/80">
+            {graph.changeRequest}
+          </span>
         </blockquote>
       ) : null}
 
-      <p className="text-[15px] leading-relaxed whitespace-pre-line text-paper/90">
+      <p dir="auto" className="text-[15px] leading-relaxed whitespace-pre-line text-paper/90">
         {graph.summary}
       </p>
 
@@ -107,7 +110,8 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
         </h4>
         <ol
           aria-label="Planned posts"
-          className="flex max-h-96 flex-col divide-y divide-line overflow-y-auto rounded-lg border border-line"
+          tabIndex={0}
+          className="flex max-h-96 flex-col divide-y divide-line overflow-y-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo"
         >
           {graph.posts.map((post) => (
             <li
@@ -142,7 +146,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">
-          Approved by {graph.approvedBy.name}
+          Approved by <UserText>{graph.approvedBy.name}</UserText>
           {graph.approvedAt ? ` · ${formatDateTime(graph.approvedAt)}` : ""}
         </p>
       ) : null}

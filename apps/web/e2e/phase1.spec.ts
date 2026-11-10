@@ -121,9 +121,14 @@ test("the admin signs in, is asked for a first client and creates Qahwa Co", asy
 
   await expect(dialog).toBeHidden();
   await expect(toast(page, `${CLIENT} added`)).toBeVisible();
-  const card = page.getByRole("link", { name: CLIENT_LINK });
+  const card = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("link", { name: CLIENT_LINK }) });
   await expect(card).toBeVisible();
-  await expect(card).toContainText("/qahwa-co");
+  await expect(card.getByRole("link", { name: "Open project" })).toHaveAttribute(
+    "href",
+    /^\/clients\/[^/]+$/,
+  );
 
   // The client now has its own tab in the Command Center.
   await page.goto("/command");
@@ -565,9 +570,11 @@ test("an archived client leaves the roster but stays readable; signing out ends 
     await expect(page.getByRole("heading", { name: "No active clients." })).toBeVisible();
     await expect(page.getByText("2 archived clients are hidden.")).toBeVisible();
     await page.getByRole("button", { name: "Show archived" }).click();
-    const card = page.getByRole("link", { name: CLIENT_LINK });
+    const card = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("link", { name: CLIENT_LINK }) });
     await expect(card).toContainText("Archived");
-    await card.click();
+    await card.getByRole("link", { name: CLIENT_LINK }).click();
     await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();
     await expect(page.getByText("Archived", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Archive client" })).toHaveCount(0);

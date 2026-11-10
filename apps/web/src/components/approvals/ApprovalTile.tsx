@@ -5,6 +5,7 @@ import { PlatformChips, PostTypeChip } from "@/components/post/PlatformChips";
 import { PostActions } from "@/components/post/PostActions";
 import { PostCard } from "@/components/post/PostCard";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { RelativeTime } from "@/components/ui/time";
@@ -55,7 +56,10 @@ export function ApprovalTile({
                 className="truncate text-xs text-steel"
                 title={`${client.name} · ${campaign.name}`}
               >
-                <span className="text-paper/85">{client.name}</span> · {campaign.name}
+                <span className="text-paper/85">
+                  <UserText>{client.name}</UserText>
+                </span>{" "}
+                · <UserText>{campaign.name}</UserText>
               </p>
             </div>
             {selectable ? (
@@ -67,7 +71,7 @@ export function ApprovalTile({
               />
             ) : null}
           </header>
-          <PlatformChips platforms={post.platforms} compact />
+          <PlatformChips platforms={post.platforms} />
           <p className="line-clamp-3 text-xs leading-relaxed break-words text-paper/80">
             {post.copy?.caption ?? post.angle ?? "No caption yet."}
           </p>

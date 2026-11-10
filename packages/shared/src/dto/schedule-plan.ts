@@ -4,6 +4,7 @@ import {
   PLATFORM_LABEL,
   Platform,
   PostType,
+  PublishStatus,
   ScheduleProposalStatus,
   type Confidence as ConfidenceLevel,
 } from "../enums";
@@ -116,6 +117,12 @@ export const ScheduleProposalDto = z.object({
    */
   tooSoon: z.boolean(),
   publishJobId: Id.nullable(),
+  /**
+   * On an approved one, where its publish job stands now (it may have gone out, failed or been
+   * called off since), and whether it is a test run; null on one still waiting or set aside.
+   */
+  publishStatus: PublishStatus.nullable(),
+  dryRun: z.boolean().nullable(),
   /** Why it was set aside, in plain words; null unless SUPERSEDED. */
   supersededReason: z.string().nullable(),
   createdAt: IsoDateTime,

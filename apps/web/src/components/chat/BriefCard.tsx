@@ -2,6 +2,7 @@ import type { ChatMessagePayload, PostMixItem } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { formatCalendarRange } from "@/components/post/format";
 import { PlatformChips } from "@/components/post/PlatformChips";
+import { UserText } from "@/components/ui/UserText";
 
 /*
  * The locked brief, read back (manager.intake's brief branch). Assumptions are the gaps the
@@ -31,7 +32,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
     >
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <h3 className="font-display text-lg font-medium tracking-tight text-paper">
-          {brief.title}
+          <UserText>{brief.title}</UserText>
         </h3>
         <span className="text-xs text-steel font-medium">
           {formatCalendarRange(brief.window.start, brief.window.end)}

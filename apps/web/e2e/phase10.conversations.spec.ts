@@ -245,10 +245,9 @@ test("a picture asked for in plain words is made at once, labelled as a test pic
     await expect(drawer.getByText("Asked for in a conversation")).toBeVisible();
     await expect(drawer.getByText("Ask for a revision")).toHaveCount(0);
     await expect(drawer.getByText(/Visual Director/)).toHaveCount(0);
-    await expect(drawer.getByRole("link", { name: "Open the conversation" })).toHaveAttribute(
-      "href",
-      shared.picturePath,
-    );
+    await expect(
+      drawer.getByRole("link", { name: "Ask for a change in its conversation" }),
+    ).toHaveAttribute("href", shared.picturePath);
     await drawer.getByRole("button", { name: "Close" }).click();
     await expect(drawer).toBeHidden();
 

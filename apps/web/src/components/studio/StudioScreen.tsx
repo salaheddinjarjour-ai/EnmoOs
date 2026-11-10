@@ -25,6 +25,7 @@ import { usePost, useRestoreCut, useSaveCut } from "@/hooks/usePosts";
 import { errorMessage, fieldErrors } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
+import { usePageClient } from "@/lib/current-client";
 import { useRealtimeThread } from "@/lib/realtime";
 import { ChangesPanel } from "./ChangesPanel";
 import {
@@ -128,6 +129,7 @@ function initialDraft(post: PostDto): CutDraft {
 
 function Studio({ post }: { post: PostDto }) {
   const client = useClient(post.clientId);
+  usePageClient(post.clientId);
   const campaign = useCampaign(post.campaignId);
   // Agent progress and the post's cards arrive on the campaign's thread channel.
   useRealtimeThread(campaign.data?.threadId);

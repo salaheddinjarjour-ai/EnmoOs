@@ -4,6 +4,7 @@ import type { CampaignDto, ContractDto } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -139,7 +140,7 @@ function ContractRow({
       >
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-sm font-medium text-paper">
-            {contract.number} · {contract.title}
+            {contract.number} · <UserText>{contract.title}</UserText>
           </span>
           <span className="text-xs text-steel">
             {feeLine(contract)} · {termLine(contract)}
@@ -203,7 +204,7 @@ function NewContractForm({
     >
       <h3 className="font-display text-base font-medium text-paper">Draft a contract</h3>
       <p className="text-sm text-steel">
-        The text is filled from {client.name}
+        The text is filled from <UserText>{client.name}</UserText>
         {campaign
           ? `, the campaign's brief and its approved plan`
           : ", and a campaign's approved plan if you pick one"}

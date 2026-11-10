@@ -63,7 +63,7 @@ function Bar() {
           </span>
           <span
             dir="auto"
-            className="min-w-0 truncate font-display text-[15px] font-semibold text-paper"
+            className="min-w-0 truncate font-display text-[15px] font-semibold text-paper text-left"
           >
             {name}
           </span>

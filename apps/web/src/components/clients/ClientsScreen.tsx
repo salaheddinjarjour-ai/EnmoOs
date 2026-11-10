@@ -11,11 +11,12 @@ import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { useApprovals } from "@/hooks/useApprovals";
 import { useArchivedClientCount, useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { NEW_CLIENT_PATH } from "@/lib/welcome";
-import { ClientCard } from "./ClientCard";
+import { ProjectCard } from "./ProjectCard";
 import { CreateClientDialog } from "./CreateClientDialog";
 import { OAuthResultNotice } from "./OAuthResultNotice";
 
@@ -35,6 +36,8 @@ export function ClientsScreen() {
   const deferredQuery = useDeferredValue(query);
   const [creating, setCreating] = useState(false);
   const clients = useClients({ includeArchived: showArchived });
+  // What waits on the viewer, per client: the same read as Home's project cards.
+  const approvals = useApprovals();
 
   const visible = clients.data?.filter((client) => matches(client, deferredQuery)) ?? [];
   // With an empty roster the empty state carries the single green call to action instead.
@@ -139,10 +142,22 @@ export function ClientsScreen() {
           No client matches <span className="text-paper">“{deferredQuery.trim()}”</span>.
         </p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {visible.map((client) => (
-            <li key={client.id}>
-              <ClientCard client={client} />
+            <li key={client.id} className="min-w-0">
+              <ProjectCard
+                client={client}
+                headingLevel={2}
+                waiting={
+                  approvals.isPending
+                    ? "loading"
+                    : approvals.isError
+                      ? "error"
+                      : approvals.data.filter(
+                          (request) => request.canDecide && request.client.id === client.id,
+                        ).length
+                }
+              />
             </li>
           ))}
         </ul>

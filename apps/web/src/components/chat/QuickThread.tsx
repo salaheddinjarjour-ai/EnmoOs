@@ -28,6 +28,7 @@ import {
   replyDeadline,
   replyState,
   type ChangeTarget,
+  conversationHeading,
 } from "./conversation-model";
 import { MessageField } from "./MessageField";
 import { QuickMessages } from "./QuickMessages";
@@ -101,6 +102,8 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
     [pictures.data],
   );
   const target = activeTarget(chosen, newest);
+  const firstSaid = messages.data?.find((message) => message.role === "USER")?.content ?? null;
+  const heading = conversationHeading(conversation.title, firstSaid);
 
   function requestChange(next: ChangeTarget | null) {
     setChosen(next);
@@ -128,9 +131,10 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
         </Link>
         <h1
           dir="auto"
-          className="font-display text-2xl font-semibold tracking-tight break-words text-paper sm:text-3xl"
+          title={heading}
+          className="line-clamp-3 font-display text-2xl font-semibold tracking-tight text-paper sm:text-3xl"
         >
-          {conversation.title}
+          {heading}
         </h1>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-steel">
           <Badge tone="muted">Quick conversation</Badge>
@@ -264,7 +268,8 @@ function Messages({
           <p className="text-xs font-medium text-steel">No answer came. Ask again.</p>
         ) : null}
       </div>
-      <div ref={end} />
+      {/* Scrolled to with the floating message box's height to spare, so it covers nothing. */}
+      <div ref={end} className="scroll-mb-48" />
     </>
   );
 }

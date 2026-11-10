@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/Input";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { RelativeTime } from "@/components/ui/time";
 import { EditorForm, EditorSection, SaveBar } from "@/components/clients/EditorFrame";
 import { useClientSkill, useSaveSkill } from "@/hooks/useClientProfile";
@@ -96,9 +97,9 @@ function SkillForm({
           title="Skill file"
           description={
             <>
-              What every agent reads about {client.name} before it writes: what the business does,
-              who it serves, how it sounds, what to say and what to avoid. Plain Markdown. Each save
-              makes a new version, and earlier ones stay in the list below.
+              What every agent reads about <UserText>{client.name}</UserText> before it writes: what
+              the business does, who it serves, how it sounds, what to say and what to avoid. Plain
+              Markdown. Each save makes a new version, and earlier ones stay in the list below.
             </>
           }
         >

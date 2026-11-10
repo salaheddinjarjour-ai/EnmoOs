@@ -220,6 +220,7 @@ describe("showsClientBar", () => {
       "/calendar",
       "/results",
       "/brainstorm",
+      "/logo",
       "/clients",
       "/clients/cl1",
     ]) {
@@ -228,7 +229,7 @@ describe("showsClientBar", () => {
   });
 
   it("is off where the work is about the whole workspace", () => {
-    for (const pathname of ["/command", "/logo", "/team", "/developer", "/admin/users", "/"]) {
+    for (const pathname of ["/command", "/team", "/developer", "/admin/users", "/"]) {
       expect(showsClientBar(pathname)).toBe(false);
     }
   });

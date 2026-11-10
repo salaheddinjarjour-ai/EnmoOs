@@ -1,6 +1,7 @@
 "use client";
 
 import type { CampaignDto } from "@enmo/shared";
+import { UserText } from "@/components/ui/UserText";
 import { ContractsPanel } from "./ContractsPanel";
 import { hasApprovedPlan } from "./contract-model";
 
@@ -21,8 +22,8 @@ export function ContractAction({ campaign }: { campaign: CampaignDto }) {
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-lg font-medium tracking-tight text-paper">Contract</h2>
         <p className="text-sm leading-relaxed text-steel">
-          Draft an agreement for {client.name} from this campaign&apos;s approved plan, send it by
-          private link, and keep the accepted copy.
+          Draft an agreement for <UserText>{client.name}</UserText> from this campaign&apos;s
+          approved plan, send it by private link, and keep the accepted copy.
         </p>
       </div>
       <ContractsPanel client={client} campaign={campaign} />

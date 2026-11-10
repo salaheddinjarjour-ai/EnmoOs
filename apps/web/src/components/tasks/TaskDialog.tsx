@@ -397,7 +397,10 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
                   {activitySentence(entry)} · <RelativeTime iso={entry.createdAt} />
                 </p>
                 {entry.kind === "comment" ? (
-                  <p className="mt-1 rounded-lg bg-raised px-3 py-2 text-sm whitespace-pre-wrap break-words text-paper">
+                  <p
+                    dir="auto"
+                    className="mt-1 rounded-lg bg-raised px-3 py-2 text-sm whitespace-pre-wrap break-words text-paper"
+                  >
                     {entry.text}
                   </p>
                 ) : null}

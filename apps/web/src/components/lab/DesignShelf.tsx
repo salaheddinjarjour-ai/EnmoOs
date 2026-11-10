@@ -124,7 +124,11 @@ function ShelfCard({ artifact, onOpen }: { artifact: DesignArtifactDto; onOpen: 
         )}
       </button>
       <div className="flex min-w-0 flex-col gap-0.5 px-1 pb-1">
-        <p dir="auto" title={artifact.path} className="truncate text-xs font-semibold text-paper">
+        <p
+          dir="auto"
+          title={artifact.path}
+          className="truncate text-xs font-semibold text-paper text-left"
+        >
           {artifact.name}
         </p>
         <p className="text-xs leading-snug text-steel">{artifactStatusLine(artifact)}</p>

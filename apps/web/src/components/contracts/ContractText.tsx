@@ -39,7 +39,7 @@ export function ContractText({ body, className }: { body: string; className?: st
           }
           case "paragraph":
             return (
-              <p key={index} className="my-3 whitespace-pre-line">
+              <p dir="auto" key={index} className="my-3 whitespace-pre-line">
                 <Runs runs={block.runs} />
               </p>
             );

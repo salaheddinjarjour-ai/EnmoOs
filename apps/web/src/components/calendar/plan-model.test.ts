@@ -32,6 +32,7 @@ import {
   scheduleSettingHref,
   settingOffNote,
   slotPassed,
+  approvedState,
   timezoneNote,
   versionLabel,
 } from "./plan-model";
@@ -69,6 +70,8 @@ function proposal(overrides: Partial<ScheduleProposalDto> = {}): ScheduleProposa
     decidedBySetting: false,
     movedFrom: null,
     tooSoon: false,
+    publishStatus: null,
+    dryRun: null,
     publishJobId: null,
     supersededReason: null,
     createdAt: AT,
@@ -147,6 +150,43 @@ describe("a suggestion", () => {
     );
     expect(slotPassed(proposal(), Date.parse("2026-11-10T15:29:00.000Z"))).toBe(false);
     expect(slotPassed(proposal(), Date.parse("2026-11-10T15:30:00.000Z"))).toBe(true);
+  });
+
+  it("says where an approved time's post stands now, never Scheduled once its job moved on", () => {
+    const before = Date.parse("2026-11-10T15:00:00.000Z");
+    const after = Date.parse("2026-11-10T16:00:00.000Z");
+    const state = (fields: Partial<ScheduleProposalDto>, now = after) =>
+      approvedState(proposal({ status: "APPROVED", ...fields }), now);
+    expect(state({ publishStatus: "SCHEDULED", dryRun: true }, before)).toMatchObject({
+      mark: { label: "Scheduled" },
+      test: true,
+    });
+    expect(state({ publishStatus: "PUBLISHED", dryRun: true })).toMatchObject({
+      mark: { label: "Not posted (test)" },
+      note: "a test run: its time came and nothing was posted.",
+    });
+    expect(state({ publishStatus: "PUBLISHED", dryRun: false }).mark.label).toBe("Live");
+    expect(state({ publishStatus: "FAILED", dryRun: false }).mark).toEqual({
+      label: "Failed",
+      tone: "failed",
+    });
+    expect(state({ publishStatus: "CANCELLED", dryRun: false }).mark.label).toBe("Cancelled");
+    expect(state({ publishStatus: "PUBLISHING", dryRun: false }).mark.label).toBe("Publishing");
+    // Still scheduled or queued well after its slot: late, a stalled worker shows.
+    const slot = Date.parse("2026-11-10T15:30:00.000Z");
+    expect(state({ publishStatus: "SCHEDULED", dryRun: false }, slot + 2 * 60_000).mark.label).toBe(
+      "Scheduled",
+    );
+    expect(state({ publishStatus: "SCHEDULED", dryRun: false }, slot + 10 * 60_000)).toMatchObject({
+      mark: { label: "Late", tone: "failed" },
+      note: "it should have gone out at its time, and publishing hasn't picked it up.",
+    });
+    expect(state({ publishStatus: "QUEUED", dryRun: true }, slot + 10 * 60_000).mark.label).toBe(
+      "Late",
+    );
+    // An answer without the job's state: the slot decides.
+    expect(state({ publishStatus: null }, before).mark.label).toBe("Scheduled");
+    expect(state({ publishStatus: null }, after).mark.label).toBe("Time passed");
   });
 });
 

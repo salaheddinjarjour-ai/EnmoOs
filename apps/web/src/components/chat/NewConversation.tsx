@@ -110,37 +110,36 @@ export function NewConversation({
           {STARTERS.map((starter) => {
             const pressed = intent === starter.intent;
             return (
-              <li key={starter.intent} className="min-w-0">
-                <button
-                  type="button"
-                  aria-pressed={pressed}
-                  aria-labelledby={`${id}-starter-${starter.intent}`}
-                  aria-describedby={`${id}-starter-${starter.intent}-note`}
-                  onClick={() => setIntent(pressed ? null : starter.intent)}
-                  className={cx(
-                    "flex h-full min-h-16 w-full flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition duration-200 ease-enmo",
-                    pressed
-                      ? "border-enmo bg-enmo-soft"
-                      : "border-dashed border-line-strong bg-panel hover:border-paper/25 hover:bg-raised",
-                  )}
-                >
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <span
-                      id={`${id}-starter-${starter.intent}`}
-                      className="text-sm font-semibold text-paper"
-                    >
-                      {starter.label}
+              <li
+                key={starter.intent}
+                className={cx(
+                  // The whole card presses the button (its ::after covers the card); the button's
+                  // name is its own words, and the note under it is its description.
+                  "relative flex h-full min-h-16 min-w-0 flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition duration-200 ease-enmo has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-enmo",
+                  pressed
+                    ? "border-enmo bg-enmo-soft"
+                    : "border-dashed border-line-strong bg-panel hover:border-paper/25 hover:bg-raised",
+                )}
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={pressed}
+                    aria-describedby={`${id}-starter-${starter.intent}-note`}
+                    onClick={() => setIntent(pressed ? null : starter.intent)}
+                    className="text-left text-sm font-semibold text-paper outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+                  >
+                    {starter.label}
+                  </button>
+                  {pressed ? (
+                    <span aria-hidden className="shrink-0 text-xs font-semibold text-enmo">
+                      ✓ Chosen
                     </span>
-                    {pressed ? (
-                      <span aria-hidden className="shrink-0 text-xs font-semibold text-enmo">
-                        ✓ Chosen
-                      </span>
-                    ) : null}
-                  </span>
-                  <span id={`${id}-starter-${starter.intent}-note`} className="text-xs text-steel">
-                    {starter.note}
-                  </span>
-                </button>
+                  ) : null}
+                </span>
+                <span id={`${id}-starter-${starter.intent}-note`} className="text-xs text-steel">
+                  {starter.note}
+                </span>
               </li>
             );
           })}

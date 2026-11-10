@@ -1,6 +1,7 @@
 "use client";
 
 import { aspectRatioFor, pixelSizeFor, type PostDto, type VisualStyleTokens } from "@enmo/shared";
+import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import {
   isRendering,
@@ -208,7 +209,7 @@ function TextPreview({
           className={cx("font-display font-medium text-balance", HOOK[size])}
           style={{ color: colors.primary }}
         >
-          {text.hook}
+          <UserText>{text.hook}</UserText>
         </p>
         {size === "full" && text.lines.length > 0 ? (
           <ul className="flex flex-col gap-1">
