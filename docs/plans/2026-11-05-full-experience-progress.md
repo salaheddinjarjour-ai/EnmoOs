@@ -901,5 +901,76 @@ Not done or not verified:
 - No screen reader was used: names and focus are checked with axe and the page's markup only.
   Dark mode is checked for colour contrast and looked at; nothing else in it is automated.
 - The rollback drill ran on empty databases, and an older build has never run on the new schema.
-- The live `auto-deploy` merge (34 conflicting files) is still owed before this branch can
-  replace live.
+- The live `auto-deploy` merge (34 conflicting files) was still owed here; it is done in the
+  next section.
+
+## Live merged in (2026-11-10)
+
+Asked for by the owner on 2026-11-10 ("Merge live in"), then: push to the partner's GitHub so the
+owners can merge and deploy.
+
+Status: **done; pushed to `salaheddinjarjour-ai/EnmoOs` as `moe/full-experience` for the owners to
+merge into the deploy branch.** Nothing deployed.
+
+What came in: production runs `origin/feature/team-tasks` (`0a3a983`): the trunk (`0b8e7fe`), the 46
+commits on `live/auto-deploy` (`f44c2c2`) and the Tasks commit. This branch now contains all of it
+(0 commits behind):
+
+- `f1f7950` merges `live/auto-deploy`: failed Manager steps kept as alerts with a way into the
+  activity; sample-transcript labels and migration `0013_clip_transcript_provider`; the Lab's
+  client column counting takes and footage; the brand-kit review keeping what a client already set;
+  the questionnaire import fixes; the calendar read three queries deep; the Overview's reads started
+  at once; the first live stream replaying from the session's `lastEventId`; font, zod and shimmer
+  performance; the Lab editor; the 2026-11-03 release; one ffmpeg decoder thread per input on
+  Hostinger; the Hostinger deploy workflow (it runs only for the deploy branch). 40 files
+  conflicted and were merged by hand; the commit message says how each was decided.
+- `7677f5a` merges the Tasks commit. It was here already (cherry-picked as `a3b4f15`, improved
+  since), so the merged tree is the previous one exactly; every line the partner's commit adds was
+  checked to be here word for word or changed on purpose since.
+- The review fixes (next commit): where the two sides' work met, five things didn't fit, none of
+  them inside a resolved conflict. Onboarding read production's sample transcripts as what was
+  said (now listed as unreadable, their text never read); live's "See what happened" link caught
+  the onboarding questions; calendar chips had lost live's name isolation; two runtime readers
+  missed live's held-retry fix; a brand kit's review prompt showed to people who can't apply it.
+  Each fix's test fails on the merge without it.
+
+Behaviour that changes on the merged branch (live's): after Create client, the new client's page
+opens; the specs follow it.
+
+Evidence (2026-11-10, this machine, on the merge plus the review fixes):
+
+- Format, lint and typecheck pass. Unit tests: shared 612, agents 351, providers 350 (11 skipped),
+  db 55, API 851, web 1,065.
+- API integration: 1,775 passed, 1 skipped, none failed (the dashboard's read is 11, 12, 2 and 5
+  queries deep: this branch's learnings evidence plus live's Manager failures).
+- Browser tests: the whole suite twice, on the two merges and again on the fixes: 104 passed, 7
+  skipped (screenshot runs), none failed; every acceptance check reported nothing (axe, keyboard,
+  sideways scroll, dialogs, Arabic, error states, load budget).
+- Migrations: 22, the schema and migrations agree. The rollback drill, now on production's schema
+  (with `0013_clip_transcript_provider`), rolls this branch's seven back; only the five enum values
+  PostgreSQL can't drop remain.
+- A check that nothing was lost: for every file both sides changed, each line either side added is
+  in the merge or was replaced on purpose (114 lines, each accounted for: rewritten comments,
+  combined code, `<Name>` kept as `UserText`).
+- An independent review of both merge commits (5 findings, all fixed) and of the fixes (one style
+  point, fixed).
+
+What a release of this branch changes in production (for the owners deploying it):
+
+- Everything in milestones 0 to 8 above, with seven migrations (`0015` to `0021`); the rollback
+  steps are in `2026-11-05-full-experience-rollback.md`.
+- Every client's posts wait for a person to approve each publishing time (milestone 7, on by
+  default for existing clients too); a manager can switch it off per client.
+- The Design view in EnmoLab needs the OpenDesign daemon. Production has none configured, so the
+  view says Design isn't available there until it is hosted (owner decision still open).
+- Without a transcription service, voice notes and footage don't feed a proposed profile.
+
+Not done or not verified:
+
+- CI on the partner's repository doesn't start: every job of the last runs was refused with
+  "recent account payments have failed or your spending limit needs to be increased". So the pull
+  request's checks can't pass, and the deploy workflow (which waits for CI) won't run by itself
+  until the account's billing is fixed. The local runs above mirror CI's steps.
+- Nothing has run on Hostinger, Supabase or Redis Cloud; the migrations have never met
+  production's data.
+- `Name` (live) and `UserText` (this branch) both put a name in a `<bdi>`; both stay for now.
