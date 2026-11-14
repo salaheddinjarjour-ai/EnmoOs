@@ -1,12 +1,17 @@
 import {
   COPY_LIMITS,
   COPY_SHAPE_BY_POST_TYPE,
+  DESIGN_LIMITS,
   PLATFORM_LABEL,
   PLATFORM_LIMITS,
+  cardRoomUnits,
   compileBannedWords,
+  normalizeForCopy,
   platformSupportsPostType,
   publishedTextFit,
   scanForBannedWords,
+  sceneMinSecForCard,
+  typingUnits,
   variantTextOf,
   type AutomatedCheck,
   type BannedWordMatcher,
@@ -15,6 +20,7 @@ import {
   type CopywriterOutput,
   type Issue,
   type PostContext,
+  type Scene,
   type Script,
   type Slide,
 } from "@enmo/shared";
@@ -89,6 +95,69 @@ function shapeIssues(copy: CopywriterOutput, post: PostContext): Issue[] {
       break;
   }
   return issues;
+}
+
+/** Float slack on seconds a model or a person wrote as decimals. */
+const SECONDS_EPSILON = 1e-6;
+
+/** What one card sets of a scene's on-screen text: its first words, up to a card's worth. */
+export function firstCardText(overlayText: string): string {
+  return overlayText
+    .split(/\s+/)
+    .filter((word) => normalizeForCopy(word).length > 0)
+    .slice(0, DESIGN_LIMITS.wordsPerCardMax)
+    .join(" ");
+}
+
+/**
+ * On-screen text has to be readable in the scene that carries it. The Designer sets it as a card
+ * that starts clear of the cut, types a letter a frame, stays its floor and ends clear of the next
+ * cut (DESIGN_LIMITS, design-rules). A scene shorter than the first card of its text needs can't
+ * show it, so the Copywriter is told here, where a script is cheap to rewrite, how long the scene
+ * must be.
+ */
+function overlayRoomIssue(scene: Scene, position: number): Issue | null {
+  const text = firstCardText(scene.overlayText);
+  if (text.length === 0) return null;
+  const needed = sceneMinSecForCard(position, typingUnits(text));
+  if (scene.durationSec >= needed - SECONDS_EPSILON) return null;
+  const room = cardRoomUnits(position, scene.durationSec);
+  const otherwise =
+    room >= 1
+      ? `cut its on-screen text to ${room} character${room === 1 ? "" : "s"} or fewer (spaces count)`
+      : "merge it with a neighbouring scene";
+  return {
+    path: `script.scenes[${position}].durationSec`,
+    message: `Scene ${position} lasts ${scene.durationSec}s, too short for its on-screen text to be typed and read: "${text}" needs a scene of at least ${Math.ceil(needed * 100 - 1e-9) / 100}s. Make the scene that long (keep the scenes contiguous and the total right), or ${otherwise}.`,
+  };
+}
+
+/**
+ * The scenes too short for their on-screen text (overlayRoomIssue). It binds what the Copywriter
+ * writes: a draft, and every scene a revision changes. It is not one of the COPY_RULES, so it
+ * doesn't bind stored copy:
+ *   - a scene a revision leaves as it was (same length, same on-screen text) keeps its timing, so
+ *     reopening an older reel for its caption doesn't force its script to be rewritten;
+ *   - a person's own edit (editedCopyIssues) and the Manager's automated checks don't apply it: a
+ *     reel written before the rule would otherwise refuse a caption fix, or be sent back by QA
+ *     after its shots are rendered.
+ * Nothing breaks when a stored script has such a scene: the Designer leaves it without a card
+ * (design-rules sceneHoldsACard).
+ */
+export function overlayRoomIssues(
+  copy: Pick<CopywriterOutput, "script">,
+  revision: CopyRevision | null,
+): Issue[] {
+  const before = revision?.previous.script?.scenes ?? [];
+  return (copy.script?.scenes ?? []).flatMap((scene, position) => {
+    const was = before[position];
+    const unchanged =
+      was !== undefined &&
+      was.durationSec === scene.durationSec &&
+      was.overlayText === scene.overlayText;
+    const issue = unchanged ? null : overlayRoomIssue(scene, position);
+    return issue ? [issue] : [];
+  });
 }
 
 function scriptIssues(script: Script): Issue[] {
@@ -476,6 +545,7 @@ export function validateCopy(copy: CopywriterOutput, input: CopywriterInput): Is
   const byRule = copyIssuesByRule(copy, input);
   return [
     ...COPY_RULES.flatMap((rule) => byRule[rule]),
+    ...overlayRoomIssues(copy, input.revision),
     ...hookTargetIssues(copy, input),
     ...revisionIssues(copy, input.revision),
   ];

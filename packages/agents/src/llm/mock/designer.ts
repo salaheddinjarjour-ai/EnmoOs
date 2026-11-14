@@ -1,7 +1,9 @@
 import {
   DESIGN_LIMITS,
   MUSIC_BED_IDS,
+  firstCardWord,
   hasArabic,
+  sceneHoldsACard,
   type CaptionCard,
   type CaptionEmphasis,
   type CaptionLine,
@@ -126,7 +128,9 @@ function round2(value: number): number {
 /**
  * How many of the runs fit the scene, and the frame of each: cards share the scene's time after
  * the lead and tail, each given at least what its letters need; too many runs for the scene lose
- * the last ones, and a scene too short for even its first run's words shows fewer of them.
+ * the last ones, and a scene too short for even its first run's words shows fewer of them. Where
+ * the mock's own margins leave no room but the rules still owe the scene a card (sceneHoldsACard),
+ * its first word goes on alone, from the lead to the tail; a scene too short for that has none.
  */
 function timeCards(
   runs: string[][],
@@ -144,7 +148,17 @@ function timeCards(
     while (run.length > 1 && !fits([run])) run = run.slice(0, -1);
     kept = fits([run]) ? [run] : [];
   }
-  if (kept.length === 0) return [];
+  if (kept.length === 0) {
+    const first = firstCardWord(scene);
+    if (first === null || !sceneHoldsACard(scene, position)) return [];
+    return [
+      {
+        run: [first],
+        startSec: position === 0 ? 0 : DESIGN_LIMITS.cardLeadMinSec,
+        endSec: scene.durationSec - DESIGN_LIMITS.cardTailMinSec,
+      },
+    ];
+  }
   const mins = kept.map(minSec);
   const extra =
     (available - mins.reduce((sum, value) => sum + value, 0) - CARD_GAP_SEC * (kept.length - 1)) /

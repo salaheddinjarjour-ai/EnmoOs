@@ -19,7 +19,14 @@ export const STEER_LIMITS = {
   captionMaxChars: 300,
 } as const;
 
-export const SteerPostState = z.enum(["being made", "waiting for approval", "approved", "failed"]);
+/** "stopped": a step was handed to a person and nothing moves the post until it is retried. */
+export const SteerPostState = z.enum([
+  "being made",
+  "stopped",
+  "waiting for approval",
+  "approved",
+  "failed",
+]);
 export type SteerPostState = z.infer<typeof SteerPostState>;
 
 export const SteerPost = z.object({

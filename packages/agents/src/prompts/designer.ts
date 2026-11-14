@@ -3,6 +3,9 @@ import {
   MAX_DESIGN_ITERATIONS,
   MUSIC_BEDS,
   PLATFORM_LABEL,
+  cardRoomUnits,
+  cardWindowSec,
+  sceneTooShortForACard,
   type DesignInput,
 } from "@enmo/shared";
 import {
@@ -23,7 +26,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DESIGN_PROMPT_VERSION = `visual-director.design.v1${skillsFingerprint("VISUAL_DIRECTOR", "design")}`;
+export const VISUAL_DIRECTOR_DESIGN_PROMPT_VERSION = `visual-director.design.v2${skillsFingerprint("VISUAL_DIRECTOR", "design")}`;
 
 const BED_LINES = Object.values(MUSIC_BEDS)
   .map((bed) => `  - "${bed.id}" (${bed.title}, ${bed.bpm} bpm): ${bed.mood}.`)
@@ -48,7 +51,8 @@ The reel is judged against hand-made work by a professional Arabic reel editor: 
 - One idea per card: at most ${DESIGN_LIMITS.wordsPerCardMax} words over at most ${DESIGN_LIMITS.linesPerCardMax} lines of at most ${DESIGN_LIMITS.wordsPerLineMax} words. A long sentence is two cards, not one crowded card.
 - The words are the copy's, word for word: each line is a contiguous run of the scene's voiceover or overlay text (or of the cta or the hook). Never write new words, never paraphrase, never translate. If the copy says it, you may set it; if it doesn't, it doesn't go on screen.
 - Timing is in seconds from the scene's start. startSec and endSec stay inside the scene; cards follow each other and never overlap. No caption changes on the frame of a cut: a card starts at least ${DESIGN_LIMITS.cardLeadMinSec}s after its scene cuts in (the first scene may start at 0) and ends at least ${DESIGN_LIMITS.cardTailMinSec}s before the scene ends. A card stays at least ${DESIGN_LIMITS.cardMinSec}s plus a frame per letter (a letter a frame at 30 fps), so it can type and be read.
-- Every scene with words gets at least one card, and at most ${DESIGN_LIMITS.cardsPerSceneMax}.
+- The request works that arithmetic out for you under "Card room": how long a card may stay in each scene and how many characters (spaces included) one card can type there. Keep every card inside its scene's room.
+- Every scene with words gets at least one card, and at most ${DESIGN_LIMITS.cardsPerSceneMax}. The one exception is a scene the card room lists as too short for a card: it gets no cards (an empty list), and its words stay off screen.
 - size: "small" or "medium" for a lead line, "large" for the idea. anim: "type" types the card letter by letter; "rise" lifts the whole card in at once (for a short lead or a word that must land whole).
 - placement: "lower" sits just above the platforms' caption strip and buttons; "middle" sits in the centre band. The engine keeps both clear of the bottom safe area; never plan words there.
 - emphasis, at most ${DESIGN_LIMITS.emphasisPerLineMax} per line, by wordIndex (the word's position in the line's text, split on spaces, from 0): "key" colours the word; "stretch" grows a kashida inside it, "icon" does the same with a line icon landing on the stretch (clock, phone, heart, eye, coin), both only for an Arabic word of three letters or more (kashidaSplit is the letters before the stretch; 0 lets the engine split in the middle); "pop" lands the word bigger; "strike" crosses it out. tone is "accent" for what is good and "alert" for a warning, a trap or a "no". icon is "none" for every kind but "icon".
@@ -88,6 +92,37 @@ function languageLine(input: DesignInput): string {
   return `- The copy has Arabic letters and reads ${rtl ? "right to left" : "left to right"}; kashida stretch applies to its Arabic words.`;
 }
 
+const seconds = (value: number) => `${Math.round(value * 100) / 100}s`;
+const floorHundredths = (value: number) => Math.floor(value * 100 + 1e-6) / 100;
+/** An upper bound, to the hundredth below: a time the model copies from it is still inside. */
+const secondsAtMost = (value: number) => `${floorHundredths(value)}s`;
+
+/**
+ * The card arithmetic per scene, done in code so the model doesn't have to: the longest a card may
+ * stay and the most characters one card can type there, or that the scene is too short for a card
+ * (the rules' own test, so the request and the validator never disagree). A scene with no words
+ * owes no card and gets the plain bounds.
+ */
+export function cardRoomLines(script: DesignInput["copy"]["script"]): string[] {
+  return script.scenes.map((scene, position) => {
+    const label = `- scene ${scene.index} (${seconds(scene.durationSec)})`;
+    if (sceneTooShortForACard(scene, position)) return `${label}: too short for a card. No cards.`;
+    const from = position === 0 ? 0 : DESIGN_LIMITS.cardLeadMinSec;
+    // Every figure follows from the end as printed (to the hundredth below), so a card that
+    // takes the printed stay and the printed count is one the rules accept.
+    const until = floorHundredths(scene.durationSec - DESIGN_LIMITS.cardTailMinSec);
+    const printed = until + DESIGN_LIMITS.cardTailMinSec;
+    return `${label}: cards between ${seconds(from)} and ${seconds(until)}, so one card stays at most ${secondsAtMost(cardWindowSec(position, printed))} and types at most ${cardRoomUnits(position, printed)} characters. Two cards share that time, each with its own ${seconds(DESIGN_LIMITS.cardMinSec)} floor.`;
+  });
+}
+
+/** The script scenes that go without a card (sceneTooShortForACard), by their index. */
+export function scenesWithoutCards(script: DesignInput["copy"]["script"]): number[] {
+  return script.scenes.flatMap((scene, position) =>
+    sceneTooShortForACard(scene, position) ? [scene.index] : [],
+  );
+}
+
 export function renderDesignUserMessage(input: DesignInput): string {
   const { post, feedback, previousSpec, reviewNotes, attempt, maxAttempts, takes } = input;
   const platforms = [...new Set(post.platforms)].map((p) => PLATFORM_LABEL[p]).join(", ");
@@ -115,6 +150,9 @@ export function renderDesignUserMessage(input: DesignInput): string {
     "<takes>",
     json(takes),
     "</takes>",
+    "",
+    "Card room (seconds from each scene's start):",
+    ...cardRoomLines(input.copy.script),
   ];
   if (feedback !== null) {
     lines.push("", ...feedbackLines(feedback, "The feedback, verbatim:"));

@@ -88,8 +88,22 @@ function attentionNote(entry: ProgressEntry): string {
   return escalated + blocked;
 }
 
+/**
+ * The line an agent signs when its share settles. The tick and the "done" words are for a share
+ * that finished: one that settled because a step stopped says how much of it got done, so a line
+ * never reads "✓ 0/1 … ready" over work that did not happen.
+ */
 export function batchLine(entry: ProgressEntry): string {
-  return `${AGENT_LABEL[entry.agent]} ✓ ${entry.done}/${entry.total} — ${BATCH_DONE[entry.agent]}.${attentionNote(entry)}`;
+  const label = AGENT_LABEL[entry.agent];
+  const count = `${entry.done}/${entry.total}`;
+  if (entry.done >= entry.total) {
+    return `${label} ✓ ${count} — ${BATCH_DONE[entry.agent]}.${attentionNote(entry)}`;
+  }
+  const finished =
+    entry.done === 0
+      ? "nothing finished"
+      : `${BATCH_DONE[entry.agent]} for ${entry.done} of ${entry.total}`;
+  return `${label} ${count} — ${finished}.${attentionNote(entry)}`;
 }
 
 /** Recounts the graph after `transitions`, upserts its PROGRESS message and emits the events. */

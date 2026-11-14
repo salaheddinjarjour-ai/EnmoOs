@@ -370,4 +370,23 @@ describe("batch lines fold into one update", () => {
     if (row?.kind !== "team") throw new Error("expected the team");
     expect(teamSummary(row)).toBe("The team stopped on a problem · 1 of 2 steps done");
   });
+
+  it("folds a share that settled on a stopped step, which carries no tick", () => {
+    const stopped = "Adapter 0/1 — nothing finished. 1 task escalated to a human.";
+    expect(isBatchLine(line("a", "ADAPTER", stopped))).toBe(true);
+    const partial = "Manager 11/12 — QA complete for 11 of 12. 1 task escalated to a human.";
+    expect(isBatchLine(line("b", "MANAGER", partial))).toBe(true);
+    const items = groupThread([user("u1"), line("c", "MANAGER", partial), user("u2")]);
+    expect(items.map((item) => item.kind)).toEqual(["message", "team", "message"]);
+    // A sentence of the Manager's with a count and a dash in it is still the Manager talking:
+    // a batch line opens with an agent's name.
+    const prose = "It scored 8/10 — the hook lands late.";
+    expect(isBatchLine(line("d", "MANAGER", prose))).toBe(false);
+    expect(groupThread([line("e", "MANAGER", prose)]).map((item) => item.kind)).toEqual([
+      "message",
+    ]);
+    expect(isBatchLine(line("f", "MANAGER", "Visual Director ✓ 2/2 — visuals rendered."))).toBe(
+      true,
+    );
+  });
 });

@@ -26,7 +26,18 @@ export interface HandOff {
   message: string;
   /** Who signs the ESCALATION message: the Manager unless an agent made the call itself. */
   signedBy?: AgentName;
+  /**
+   * The step that stopped, when it is another agent's work inside the task ("the motion design"
+   * inside the Adapter's task), so the message doesn't name the task's agent for it.
+   */
+  step?: string;
 }
+
+/** Agent actions that run inside another agent's task, as the message names them. */
+const STEP_INSIDE_A_TASK: Readonly<Record<string, string>> = {
+  "VISUAL_DIRECTOR.design": "the motion design",
+  "VISUAL_DIRECTOR.designReview": "the review of the motion design",
+};
 
 const REASON_TEXT: Readonly<Record<string, string>> = {
   INVALID_OUTPUT: "kept returning output that breaks its contract",
@@ -51,10 +62,27 @@ function handOff(reason: string, why: string, issues: Issue[]): HandOff {
 }
 
 export function handOffFromEscalation(error: AgentEscalation): HandOff {
-  return handOff(
-    error.reason,
-    REASON_TEXT[error.reason] ?? error.reason.toLowerCase(),
-    error.issues,
+  const step = STEP_INSIDE_A_TASK[`${error.agent}.${error.action}`];
+  return {
+    ...handOff(error.reason, REASON_TEXT[error.reason] ?? error.reason.toLowerCase(), error.issues),
+    ...(step ? { step } : {}),
+  };
+}
+
+/** What went wrong, with the step it went wrong in when that is another agent's inside the task. */
+export function handOffWhy(handOff: Pick<HandOff, "message" | "step">): string {
+  return handOff.step ? `${handOff.step} ${handOff.message}` : handOff.message;
+}
+
+/** "Adapter (adapt, p1) kept…", or "Adapter (adapt, p1): the motion design kept…". */
+export function handOffText(
+  task: Parameters<typeof describeTask>[0],
+  handOff: Pick<HandOff, "message" | "step">,
+): string {
+  return asSentence(
+    handOff.step
+      ? `${describeTask(task)}: ${handOff.step} ${handOff.message}`
+      : `${describeTask(task)} ${handOff.message}`,
   );
 }
 
@@ -139,7 +167,7 @@ export async function handOffTaskIn(
   const { handOff } = request;
   const task = await loadTask(tx, request.taskId);
   if (!task) return null;
-  const text = asSentence(`${describeTask(task)} ${handOff.message}`);
+  const text = handOffText(task, handOff);
 
   const { count } = await tx.agentTask.updateMany({
     where: { id: task.id, status: { in: [...(request.from ?? HAND_OFF_FROM)] } },

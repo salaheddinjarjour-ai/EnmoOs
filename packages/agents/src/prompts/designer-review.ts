@@ -1,4 +1,5 @@
 import { DESIGN_LIMITS, type DesignReviewInput } from "@enmo/shared";
+import { scenesWithoutCards } from "./designer";
 import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
@@ -9,7 +10,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DESIGN_REVIEW_PROMPT_VERSION = `visual-director.designReview.v1${skillsFingerprint("VISUAL_DIRECTOR", "designReview")}`;
+export const VISUAL_DIRECTOR_DESIGN_REVIEW_PROMPT_VERSION = `visual-director.designReview.v2${skillsFingerprint("VISUAL_DIRECTOR", "designReview")}`;
 
 /** The score of a placeholder sheet whose words, order, timing and colours are right. */
 const PLACEHOLDER_SCORE = 7;
@@ -26,6 +27,7 @@ The contact sheet is the image attached to the request: a grid of frames, one pe
 - On copy: the words on each tile are the copy's words, in the copy's order, nothing added; the key word carries the colour it should.
 - On brand: the emphasis colours come from the brand's palette; the end card carries the call to action and the brand as the spec says.
 - Paced: a card's time matches where its idea falls in the scene; no card sits within a few frames of a cut (its tile would show the frame still moving, blurred or half-arrived); the reel does not type three ideas where one would land.
+- A scene too short for a card has none: when the request lists scenes that go without a card, their words can't be set on screen in the time they last, so a missing caption there is not a fault and never grounds for a revision. Only the copy can change that, and the copy is not yours to change here.
 - The end card: the hit has landed, the name and the line are in place, nothing is cut off.
 
 ## Verdict
@@ -48,6 +50,8 @@ export function renderDesignReviewUserMessage(input: DesignReviewInput): string 
   const tiles = sheet.tiles.map(
     (tile) => `  ${tile.index + 1}. ${tile.sec}s (frame ${tile.frame}): ${tile.label}`,
   );
+  // Numbered as the tiles number scenes (from 1), the count the review reads and answers in.
+  const bare = scenesWithoutCards(input.copy.script).map((index) => index + 1);
   return [
     `Review composition ${attempt} of this reel's design (${attempt >= maxAttempts ? "the last before the team decides" : `composition ${maxAttempts} is the last before the team decides`}).`,
     `- The attached contact sheet is ${sheet.width}×${sheet.height} px, ${sheet.columns} column${sheet.columns === 1 ? "" : "s"} by ${sheet.rows} row${sheet.rows === 1 ? "" : "s"}, ${sheet.tiles.length} tile${sheet.tiles.length === 1 ? "" : "s"} (at most ${DESIGN_LIMITS.sheetTilesMax}), in reading order:`,
@@ -58,6 +62,11 @@ export function renderDesignReviewUserMessage(input: DesignReviewInput): string 
         ]
       : []),
     `- The spec has ${spec.scenes.length} scene${spec.scenes.length === 1 ? "" : "s"} and ${spec.scenes.reduce((sum, scene) => sum + scene.cards.length, 0)} cards; its notes: ${JSON.stringify(spec.notes)}.`,
+    ...(bare.length > 0
+      ? [
+          `- Too short for a card, so without one by rule: scene${bare.length === 1 ? "" : "s"} ${bare.join(", ")}, counted as the tiles count them (the first scene is scene 1). Don't ask for a caption there.`,
+        ]
+      : []),
     "",
     "<spec>",
     json(spec),

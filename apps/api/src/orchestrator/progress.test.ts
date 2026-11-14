@@ -49,11 +49,18 @@ describe("batch settling", () => {
 
   it("describes a settled batch", () => {
     expect(batchLine(entry({ done: 12 }))).toBe("Copywriter ✓ 12/12 — copy drafted.");
+  });
+
+  it("drops the tick and says how much got done when a batch settles on a stopped step", () => {
+    // On live, 13 Nov 2026: "Adapter ✓ 0/1 — platform variants ready. 1 task escalated to a human."
+    expect(batchLine(entry({ agent: "ADAPTER", total: 1, escalated: 1 }))).toBe(
+      "Adapter 0/1 — nothing finished. 1 task escalated to a human.",
+    );
     expect(batchLine(entry({ agent: "MANAGER", done: 11, escalated: 1 }))).toBe(
-      "Manager ✓ 11/12 — QA complete. 1 task escalated to a human.",
+      "Manager 11/12 — QA complete for 11 of 12. 1 task escalated to a human.",
     );
     expect(batchLine(entry({ agent: "MANAGER", done: 10, blocked: 2 }))).toBe(
-      "Manager ✓ 10/12 — QA complete. 2 tasks on hold until an escalated task is resolved.",
+      "Manager 10/12 — QA complete for 10 of 12. 2 tasks on hold until an escalated task is resolved.",
     );
   });
 });

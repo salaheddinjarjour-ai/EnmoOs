@@ -1,4 +1,5 @@
 import {
+  AGENT_LABEL,
   ONBOARDING_QUESTIONS_CLOSING,
   type BriefGap,
   type CampaignDto,
@@ -172,8 +173,17 @@ export function hasPosts(campaign: ThreadCampaign): boolean {
 
 /* ── Batch lines ────────────────────────────────────────────────────────────────────────────── */
 
-/** "Copywriter ✓ 3/3 — copy drafted.": what an agent records when its share of the work settles. */
-const BATCH_LINE = /^[^\n]{1,40} ✓ \d+\/\d+ — /u;
+const AGENT_NAMES = Object.values(AGENT_LABEL)
+  .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("|");
+
+/**
+ * "Copywriter ✓ 3/3 — copy drafted.": what an agent records when its share of the work settles.
+ * A share that settled on a stopped step has no tick: "Adapter 0/1 — nothing finished." It opens
+ * with the agent's name, so a sentence of the Manager's with a count in it ("It scored 8/10 — …")
+ * is not taken for one.
+ */
+const BATCH_LINE = new RegExp(`^(?:${AGENT_NAMES}) (?:✓ )?\\d+/\\d+ — `, "u");
 
 export function isBatchLine(message: Pick<ChatMessageDto, "role" | "kind" | "content">): boolean {
   return message.role === "AGENT" && message.kind === "TEXT" && BATCH_LINE.test(message.content);
@@ -263,18 +273,35 @@ export function teamSummary(item: Extract<ThreadItem, { kind: "team" }>): string
 }
 
 const MAKING = new Set<PostDto["status"]>(["DRAFTING", "VISUALIZING", "ADAPTING", "QA"]);
+/** The statuses in which a post's pictures or clips are still to come. */
+const BEFORE_VISUALS = new Set<PostDto["status"]>(["DRAFTING", "VISUALIZING"]);
+
+/** Where a draft stands, in the words its card is headed with. */
+export type DraftStage = "stopped" | "visuals" | "finishing";
+
+export const DRAFT_STAGE_WORDS: Readonly<Record<DraftStage, string>> = {
+  stopped: "draft, work on it has stopped and needs a person",
+  visuals: "draft, the visuals are on the way",
+  finishing: "draft, being finished",
+};
+
+/** A post that needs a person is stopped, whatever step it stopped on. */
+export function draftStageOf(post: Pick<PostDto, "status" | "needsAttention">): DraftStage {
+  if (post.needsAttention) return "stopped";
+  return BEFORE_VISUALS.has(post.status) ? "visuals" : "finishing";
+}
 
 /** Posts with words written and no card in the thread yet: what the team can read already. */
 export function draftsInProgress(
   posts: readonly PostDto[],
   messages: readonly ChatMessageDto[],
-): { id: string; ref: string; caption: string }[] {
+): { id: string; ref: string; caption: string; stage: DraftStage }[] {
   const carded = JSON.stringify(
     messages.filter((message) => message.kind === "POST_CARD").map((message) => message.payload),
   );
   return posts.flatMap((post) => {
     if (!MAKING.has(post.status) || carded.includes(post.id)) return [];
     const caption = post.copy?.caption;
-    return caption ? [{ id: post.id, ref: post.ref, caption }] : [];
+    return caption ? [{ id: post.id, ref: post.ref, caption, stage: draftStageOf(post) }] : [];
   });
 }

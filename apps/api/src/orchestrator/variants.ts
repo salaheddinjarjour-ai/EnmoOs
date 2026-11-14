@@ -20,6 +20,7 @@ import {
   failTask,
   handOffFromEscalation,
   handOffFromInvalidInput,
+  handOffWhy,
   type HandOff,
 } from "./escalation";
 import { EventBatch } from "./events";
@@ -395,7 +396,7 @@ async function handleReCutError(
   if (error instanceof AgentEscalation || error instanceof InvalidAgentInput) {
     const why =
       error instanceof AgentEscalation
-        ? handOffFromEscalation(error).message
+        ? handOffWhy(handOffFromEscalation(error))
         : handOffFromInvalidInput(error).message;
     if (post) {
       await alertReCut(deps, post, job.reason, why);
