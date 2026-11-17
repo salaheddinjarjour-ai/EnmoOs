@@ -27,6 +27,27 @@ export function hasArabic(text: string): boolean {
   return ARABIC_SCRIPT.test(text);
 }
 
+/** Digit groups a reader takes as one number: a phone number, a date, a long figure, or "+20". */
+const GROUPED_NUMBER = /\+?\d+(?:[ .\-/]\d+)+|\+\d+/g;
+const LEFT_TO_RIGHT_ISOLATE = "\u2066";
+const POP_DIRECTIONAL_ISOLATE = "\u2069";
+const NO_BREAK_SPACE = "\u00A0";
+
+/**
+ * Arabic text with a number made of groups ("واتساب: +20 111 173 3833"): the spaces between the
+ * groups take the Arabic direction, so the groups show in reverse order ("173 111 20+"), and a
+ * line can break between them. Each such number is set left to right in an isolate, its spaces
+ * made no-break, so it reads as written and stays on one line. Other text is returned as it is.
+ */
+export function keepNumbersTogether(text: string): string {
+  if (!hasArabic(text) || text.includes(LEFT_TO_RIGHT_ISOLATE)) return text;
+  return text.replace(
+    GROUPED_NUMBER,
+    (number) =>
+      `${LEFT_TO_RIGHT_ISOLATE}${number.replaceAll(" ", NO_BREAK_SPACE)}${POP_DIRECTIONAL_ISOLATE}`,
+  );
+}
+
 const FIRST_STRONG =
   /[A-Za-z\u00C0-\u024F\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/u;
 

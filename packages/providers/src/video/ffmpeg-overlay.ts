@@ -2,6 +2,7 @@ import sharp from "sharp";
 import {
   brandFontForText,
   FORMAT_PIXELS,
+  keepNumbersTogether,
   type BrandFont,
   type FrameOverlay,
   type FrameOverlayAlign,
@@ -225,7 +226,8 @@ export async function layoutVideoOverlay(
   measure: TextMeasure,
   size: PixelSize = VIDEO_SIZE,
 ): Promise<OverlayLayout | null> {
-  const text = flatten(overlay.text);
+  // After flatten: its \s would turn the no-break spaces inside a number back into breaks.
+  const text = keepNumbersTogether(flatten(overlay.text));
   if (!text) return null;
   const style = VIDEO_TEXT_STYLES[overlay.style];
   const font = brandFontForText(fonts[style.font], text);

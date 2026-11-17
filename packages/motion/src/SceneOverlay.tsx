@@ -1,4 +1,4 @@
-import type { FrameOverlay, FrameOverlayPosition } from "@enmo/shared";
+import { keepNumbersTogether, type FrameOverlay, type FrameOverlayPosition } from "@enmo/shared";
 import type { CSSProperties } from "react";
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
 import { ENMO_EASE, REEL_SCRIM_OPACITY, reelSafeArea } from "./constants";
@@ -87,6 +87,7 @@ export function SceneOverlay({
   const type = overlayType(overlay, fonts);
   const safe = reelSafeArea();
   const scrimAlpha = REEL_SCRIM_OPACITY[overlay.scrim];
+  const text = keepNumbersTogether(overlay.text);
 
   let textStyle: CSSProperties = {};
   let words: string[] | null = null;
@@ -100,7 +101,8 @@ export function SceneOverlay({
       textStyle = { opacity: progress(frame, ENTER_DELAY, BODY_FRAMES) };
       break;
     case "caption":
-      words = overlay.text.split(/\s+/).filter(Boolean);
+      // Plain spaces only: a number's no-break spaces keep it one word.
+      words = text.split(/[ \t\r\n]+/).filter(Boolean);
       break;
   }
   const stagger = words ? wordStagger(words.length, sceneFrames) : 0;
@@ -162,7 +164,7 @@ export function SceneOverlay({
                   </span>
                 );
               })
-            : overlay.text}
+            : text}
         </p>
       </div>
     </AbsoluteFill>
