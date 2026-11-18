@@ -8,7 +8,7 @@ import type { RouteModule } from "../types";
  * Any signed-in user may read it: the matrix has no capability for it and it holds no secrets.
  */
 export const capabilitiesRoutes: RouteModule = (app) => {
-  const capabilities = describeCapabilities(app.deps.config);
+  const capabilities = describeCapabilities(app.deps.config, app.deps.build);
 
   app.get(
     "/capabilities",

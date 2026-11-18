@@ -7,6 +7,7 @@ import { createSiteFetcher } from "./lib/safe-fetch";
 import { onShutdown } from "./lib/shutdown";
 import { e2eClock, e2eSiteFetcher } from "./routes/e2e-hooks";
 import { bootstrapSeedAdmin } from "./services/bootstrap";
+import { recordStart } from "./services/health/system-events";
 
 /* HTTP entrypoint: `node dist/server.js` (Render web service) or `pnpm dev` (tsx watch). */
 
@@ -36,6 +37,9 @@ try {
     await worker?.close();
     await deps.close();
   });
+  // This start, what the start file checked first, and any start that never got this far. Not
+  // waited for: it is a record of the start, not a part of it, and it never rejects.
+  void recordStart(deps);
 } catch (error) {
   deps.logger.fatal({ err: error }, "API failed to start");
   await designGateway?.close();

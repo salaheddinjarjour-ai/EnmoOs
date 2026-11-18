@@ -1,4 +1,5 @@
-import type { TaskStatus } from "@enmo/shared";
+import type { DbClient, DbTransaction } from "@enmo/db";
+import type { AgentName, TaskStatus } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { enqueueTaskRun, JOB, RequeueToken } from "../jobs/queues";
 import { MINUTE_MS } from "../lib/clock";
@@ -7,6 +8,7 @@ import { failStaleDesignImports } from "../services/design-artifacts";
 import { failStaleImages } from "./quick-image";
 import { afterCommit } from "./after-commit";
 import { failTask } from "./escalation";
+import { sweepLostReplies } from "./lost-replies";
 import { advance } from "./graph";
 import { reportProgress } from "./progress";
 import { driveStaleAdapts, driveStaleReCuts } from "./variants";
@@ -25,7 +27,8 @@ import { driveStaleRenders } from "./visuals";
  *     assets) get it again (visuals.ts driveStaleRenders), and so do a WAITING adapt task's frames
  *     and videos (variants.ts driveStaleAdapts);
  *   - a post outside any plan still owed the re-cut of its frames, or the round that follows it,
- *     gets it (variants.ts driveStaleReCuts).
+ *     gets it (variants.ts driveStaleReCuts);
+ *   - a brief or plan whose Manager job was lost gets it again, once (lost-replies.ts).
  */
 
 export const STUCK_AFTER_MS = 15 * MINUTE_MS;
@@ -55,6 +58,10 @@ export interface SweepReport {
   drivenAdapts: number;
   /** Posts outside any plan whose lost re-cut was queued again, or whose round was opened. */
   drivenReCuts: number;
+  /** Manager jobs queued again for a brief or plan that had none left. */
+  requeuedLostReplies: number;
+  /** Briefs or plans lost a second time, which the Manager then said in the chat. */
+  lostRepliesToldToChat: number;
 }
 
 export async function sweep(deps: Deps): Promise<SweepReport> {
@@ -66,6 +73,8 @@ export async function sweep(deps: Deps): Promise<SweepReport> {
     drivenRenders: 0,
     drivenAdapts: 0,
     drivenReCuts: 0,
+    requeuedLostReplies: 0,
+    lostRepliesToldToChat: 0,
   };
   await sweepStuck(deps, report);
   await sweepBudget(deps, report);
@@ -78,6 +87,14 @@ export async function sweep(deps: Deps): Promise<SweepReport> {
   await failStaleImages(deps);
   // A file from Design whose import stopped part way (the API restarted): failed, its bytes removed.
   await failStaleDesignImports(deps);
+  // Last, and on its own: a fault in it must not keep any sweep above from running next time.
+  try {
+    const lost = await sweepLostReplies(deps);
+    report.requeuedLostReplies = lost.requeued;
+    report.lostRepliesToldToChat = lost.gaveUp;
+  } catch (error) {
+    deps.logger.error({ err: error }, "could not sweep for lost Manager replies");
+  }
   return report;
 }
 
@@ -181,21 +198,34 @@ export interface RequeueOptions {
   resetAttempts?: boolean;
 }
 
+/** A task as a re-queue leaves it: what its job and its progress line need. */
+export interface RequeuedTask {
+  id: string;
+  graphId: string;
+  revision: number;
+  agent: AgentName;
+  post: { ref: string } | null;
+}
+
 /**
- * Puts a task back in the queue from one of `from`: status QUEUED plus a fresh task.run job.
- * Returns false when the task was no longer in one of those statuses.
+ * The database half of a re-queue, on `db` (a transaction when the re-queue must commit together
+ * with something else, such as the audit row of a person's Retry): the task becomes QUEUED from
+ * one of `from`. Returns it, or null when it was no longer in one of those statuses. Its job is
+ * queued by enqueueRequeued, after the commit: a job queued inside a transaction that then rolls
+ * back would run a task the database says never left ESCALATED.
  */
-export async function requeueTask(
-  deps: Deps,
+export async function requeueTaskIn(
+  db: DbClient | DbTransaction,
+  now: Date,
   taskId: string,
   from: readonly TaskStatus[],
-  options: RequeueOptions,
-): Promise<boolean> {
-  const [task] = await deps.prisma.agentTask.updateManyAndReturn({
+  options: Pick<RequeueOptions, "error" | "resetAttempts">,
+): Promise<RequeuedTask | null> {
+  const [task] = await db.agentTask.updateManyAndReturn({
     where: { id: taskId, status: { in: [...from] } },
     data: {
       status: "QUEUED",
-      queuedAt: deps.clock.now(),
+      queuedAt: now,
       startedAt: null,
       finishedAt: null,
       error: options.error,
@@ -209,12 +239,20 @@ export async function requeueTask(
       post: { select: { ref: true } },
     },
   });
-  if (!task) return false;
+  return task ?? null;
+}
+
+/** The queue half of a re-queue: a fresh task.run job, then the progress line. */
+export async function enqueueRequeued(
+  deps: Deps,
+  task: RequeuedTask,
+  token: string,
+): Promise<void> {
   try {
     await enqueueTaskRun(deps.queues, {
       taskId: task.id,
       revision: task.revision,
-      requeue: RequeueToken.parse(options.token),
+      requeue: RequeueToken.parse(token),
     });
   } catch (error) {
     // Left QUEUED without a job, which the next sweep picks up again.
@@ -225,5 +263,20 @@ export async function requeueTask(
       { taskId: task.id, agent: task.agent, postRef: task.post?.ref ?? null, state: "queued" },
     ]),
   );
+}
+
+/**
+ * Puts a task back in the queue from one of `from`: status QUEUED plus a fresh task.run job.
+ * Returns false when the task was no longer in one of those statuses.
+ */
+export async function requeueTask(
+  deps: Deps,
+  taskId: string,
+  from: readonly TaskStatus[],
+  options: RequeueOptions,
+): Promise<boolean> {
+  const task = await requeueTaskIn(deps.prisma, deps.clock.now(), taskId, from, options);
+  if (!task) return false;
+  await enqueueRequeued(deps, task, options.token);
   return true;
 }

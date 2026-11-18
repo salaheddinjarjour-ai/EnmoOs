@@ -287,6 +287,14 @@ describe("POST /v1/agent-tasks/:id/resolve accept_best", () => {
 
       const response = await send("POST", url, team.cookies.manager, { action: "accept_best" });
       expect(response.statusCode, response.body).toBe(200);
+      // Keeping takes the reviewer rejected is a person's decision: it is on the record.
+      expect(
+        await testDb().auditLog.findFirstOrThrow({ where: { action: "task.accept_best" } }),
+      ).toMatchObject({
+        actorId: team.manager.id,
+        entityType: "AgentTask",
+        entityId: direct.id,
+      });
       expect(response.json<AgentTaskDto>()).toMatchObject({
         id: direct.id,
         agent: "VISUAL_DIRECTOR",

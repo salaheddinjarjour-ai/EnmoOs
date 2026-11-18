@@ -253,6 +253,9 @@ model User {
   // Milestone 7: publishing times a person changed or approved.
   scheduleProposalsMade    ScheduleProposal[] @relation("ScheduleProposalCreator")
   scheduleProposalsDecided ScheduleProposal[] @relation("ScheduleProposalDecider")
+
+  // The health list: items a person has seen and set aside.
+  healthAcknowledgements HealthAcknowledgement[] @relation("HealthAcknowledger")
 }
 
 model Session {
@@ -1846,4 +1849,39 @@ model TeamTaskActivity {
   createdAt DateTime @default(now())
 
   @@index([taskId, createdAt])
+}
+
+// ─── The health list (Fixer phase 0) ──────────────────────────────────────────────────────────
+
+/// What the server itself went through: starts, start-up checks, server errors, jobs that failed
+/// for good and the sweeper's own repairs. Until this table they went only to the host's log.
+/// It holds references (ids, job names, routes), never a copy of client text. Rows older than 30
+/// days are pruned by tick.prune.
+model SystemEvent {
+  id        String   @id @default(cuid())
+  /// api.started | boot.failed | ffmpeg.selftest | http.error | job.failed | manager.requeued |
+  /// schedulers.restored (services/health/system-events.ts)
+  kind      String
+  /// info | warn | error
+  level     String
+  message   String
+  data      Json?
+  /// The build that wrote it (build.json's id); null on a server that was not packaged.
+  build     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([kind, createdAt])
+}
+
+/// A health item someone has seen and set aside (Developer → Health). It holds only while the
+/// item's fingerprint is the one that was acknowledged: a new failure of the same thing shows
+/// again.
+model HealthAcknowledgement {
+  /// The health item's stable id, e.g. "agent-task:<id>" or "setting:video-model".
+  itemId      String   @id
+  fingerprint String
+  userId      String?
+  user        User?    @relation("HealthAcknowledger", fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
 }

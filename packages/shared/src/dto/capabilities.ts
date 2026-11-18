@@ -35,7 +35,15 @@ export type VideoAssemblerName = z.infer<typeof VideoAssemblerName>;
 /** GET /v1/capabilities — modes and which integrations have credentials; never secrets. */
 export const CapabilitiesResponse = z.object({
   llm: z.object({ provider: LlmProviderName, model: z.string() }),
-  visual: z.object({ provider: VisualProviderName }),
+  visual: z.object({
+    provider: VisualProviderName,
+    /**
+     * Whether the provider renders video clips: always for the stand-in, and for Higgsfield only
+     * with HIGGSFIELD_VIDEO_MODEL set. False means a video is made of still pictures. Optional
+     * so a web app deployed before its API still reads an older answer.
+     */
+    video: z.boolean().optional(),
+  }),
   /** VideoAssemblerName: "noop" shows as "first clip only", "remotion" as "motion · Remotion". */
   videoAssembly: VideoAssemblerName,
   publish: z.object({ mode: PublishMode }),
@@ -68,6 +76,16 @@ export const CapabilitiesResponse = z.object({
   }),
   /** DAILY_TOKEN_CAP: the input+output token budget per UTC day across all agents. */
   dailyTokenCap: z.number().int().nonnegative(),
+  /**
+   * SHOW_SIMULATED_RESULTS: whether dry-run posts and their invented numbers count in Results.
+   * A production server leaves them out. Optional for an older API.
+   */
+  simulatedResults: z.boolean().optional(),
+  /**
+   * The packaged build that is running ("<commit> · <time>"); null on a server that was not
+   * packaged. Optional for an older API.
+   */
+  build: z.string().nullable().optional(),
 });
 export type CapabilitiesResponse = z.infer<typeof CapabilitiesResponse>;
 

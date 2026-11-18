@@ -1,11 +1,15 @@
 import type { CapabilitiesResponse } from "@enmo/shared";
 
-/* The Developer tab (/developer): its sub-tabs, kept in the address as ?tab=, and the plain rows of its Status. */
+/*
+ * The Developer tab (/developer): its sub-tabs, kept in the address as ?tab=, and the plain rows of
+ * its Status. The Health tab's own words and grouping are in components/health/health-model.ts.
+ */
 
-export type DeveloperTab = "status" | "integrations" | "usage" | "updates";
+export type DeveloperTab = "status" | "health" | "integrations" | "usage" | "updates";
 
 export const DEVELOPER_TABS: ReadonlyArray<{ id: DeveloperTab; label: string }> = [
   { id: "status", label: "Status" },
+  { id: "health", label: "Health" },
   { id: "integrations", label: "Integrations" },
   { id: "usage", label: "Usage" },
   { id: "updates", label: "Updates" },
@@ -14,6 +18,16 @@ export const DEVELOPER_TABS: ReadonlyArray<{ id: DeveloperTab; label: string }> 
 /** The tab the address names; anything else is Status. */
 export function developerTabOf(value: string | null): DeveloperTab {
   return DEVELOPER_TABS.find((tab) => tab.id === value)?.id ?? "status";
+}
+
+/**
+ * Said above the changelog: which build the API runs, as GET /v1/capabilities reports it. Null
+ * (nothing is shown) while the runtime isn't read yet, or when an older API doesn't report one.
+ */
+export function runningBuildLine(capabilities: CapabilitiesResponse | undefined): string | null {
+  const build = capabilities?.build;
+  if (build === undefined) return null;
+  return `Running build: ${build ?? "not a packaged build"}`;
 }
 
 /** Said under the readiness cards: what this page shows, and what it never does. */
@@ -53,9 +67,16 @@ function listed(names: readonly string[]): string {
  * publishing and analytics, from GET /v1/capabilities only. A service the server is configured for
  * reads "Set up": the capabilities say what is configured, not that it has run. Publishing is said
  * per platform: in live mode a platform without its app keys still goes out as a test.
+ *
+ * A real image provider with no video model renders no clips, so the video card says "Stills
+ * only" and never that Higgsfield makes the clips; an older API doesn't say whether one is set, and
+ * the card stays as it was. A server that leaves test numbers out of Results doesn't say they are
+ * marked there.
  */
 export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCard[] {
   const standInImages = capabilities.visual.provider === "mock";
+  // False only when the API says so: a real provider with no video model (HIGGSFIELD_VIDEO_MODEL).
+  const stillsOnly = !standInImages && capabilities.visual.video === false;
   const assembler = capabilities.videoAssembly;
   const dryRun = capabilities.publish.mode === "dry-run";
   const { integrations, tiktok } = capabilities;
@@ -95,7 +116,9 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
           title: "Video generation",
           badge: "First clip only",
           readiness: "limited",
-          note: "No video engine on this server: a video goes out as its first scene, its text only in previews.",
+          note: stillsOnly
+            ? "No video engine on this server, and no video model is set (HIGGSFIELD_VIDEO_MODEL): a video goes out as the still picture of its first scene, its text only in previews."
+            : "No video engine on this server: a video goes out as its first scene, its text only in previews.",
         }
       : standInImages
         ? {
@@ -105,13 +128,21 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
             readiness: "stand-in",
             note: `${ENGINE[assembler]} is set up to join the scenes, but the clips are placeholders.`,
           }
-        : {
-            id: "video",
-            title: "Video generation",
-            badge: "Set up",
-            readiness: "set-up",
-            note: `Higgsfield makes the clips and ${ENGINE[assembler]} is set up to join them; nothing here shows it has run.`,
-          };
+        : stillsOnly
+          ? {
+              id: "video",
+              title: "Video generation",
+              badge: "Stills only",
+              readiness: "limited",
+              note: `No video model is set on the server (HIGGSFIELD_VIDEO_MODEL), so a video is made of still pictures, joined by ${ENGINE[assembler]}.`,
+            }
+          : {
+              id: "video",
+              title: "Video generation",
+              badge: "Set up",
+              readiness: "set-up",
+              note: `Higgsfield makes the clips and ${ENGINE[assembler]} is set up to join them; nothing here shows it has run.`,
+            };
 
   const accounts = "A client's posts go out only where its account is connected.";
   const publishing: ReadinessCard = dryRun
@@ -152,7 +183,11 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
         title: "Analytics",
         badge: "Test numbers",
         readiness: "stand-in",
-        note: "Test runs get simulated numbers, marked as test numbers in Results.",
+        // Only an API that says it leaves them out; an older one doesn't say, and showed them.
+        note:
+          capabilities.simulatedResults === false
+            ? "Test runs get simulated numbers; this server leaves them out of Results."
+            : "Test runs get simulated numbers, marked as test numbers in Results.",
       }
     : measuredBy.length > 0
       ? {

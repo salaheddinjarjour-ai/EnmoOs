@@ -48,6 +48,7 @@ import { usersRoutes } from "./users";
 import { logoRoutes } from "./logos";
 import { teamRoutes } from "./team";
 import { teamTaskRoutes } from "./team-tasks";
+import { systemRoutes } from "./system";
 
 /** Every /v1 module. Each gets its own encapsulated scope, so hooks never leak between them. */
 export const V1_ROUTES: readonly RouteModule[] = [
@@ -107,6 +108,8 @@ export const V1_ROUTES: readonly RouteModule[] = [
   // Logo ideas: concept marks for a business, which may not be a client yet.
   logoRoutes,
   teamTaskRoutes,
+  // The health list and the server's own state (Fixer phase 0)
+  systemRoutes,
   // Browser-test hooks: registers nothing unless ENMO_E2E=1 outside production.
   e2eHooksRoutes,
 ];

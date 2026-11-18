@@ -1,5 +1,6 @@
 import { createLlm, type LlmClient, type LlmConfig } from "@enmo/agents";
 import { createPrisma, type DbClient } from "@enmo/db";
+import type { BuildInfo } from "@enmo/shared";
 import {
   createClipCutter,
   createMetaOAuthProvider,
@@ -39,6 +40,7 @@ import { createTokenCipher, type TokenCipher } from "./lib/crypto";
 import { createLogger, type Logger } from "./lib/logger";
 import { createSiteFetcher, type SiteFetcher } from "./lib/safe-fetch";
 import { createRealtimePublisher, type RealtimePublisher } from "./realtime/publisher";
+import { readBuildInfo } from "./services/health/build";
 
 /*
  * The process-wide dependency container. Routes read it as `app.deps` (or `request.server.deps`),
@@ -72,6 +74,10 @@ export interface MetricsProviders {
 
 export interface Deps {
   readonly config: Config;
+  /** The packaged build that is running (ENMO_BUILD_FILE); null on a server not packaged. */
+  readonly build: BuildInfo | null;
+  /** When this process started. */
+  readonly startedAt: Date;
   readonly prisma: DbClient;
   /** General-purpose client: OAuth state, readiness, realtime PUBLISH. BullMQ has its own. */
   readonly redis: Redis;
@@ -351,6 +357,8 @@ export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps 
 
   return {
     config,
+    build: readBuildInfo(config.ENMO_BUILD_FILE, logger),
+    startedAt: new Date(),
     prisma,
     redis,
     clock,

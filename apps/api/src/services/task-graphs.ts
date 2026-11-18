@@ -1,6 +1,6 @@
 import type { Prisma } from "@enmo/db";
 import { rendersPlaceholders } from "@enmo/providers";
-import { ManagerPlanOutput, PlanEstimate, type TaskGraphDto } from "@enmo/shared";
+import { AUDIT_ACTIONS, ManagerPlanOutput, PlanEstimate, type TaskGraphDto } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { conflict, notFound } from "../lib/errors";
 import { parseStored } from "../lib/stored";
@@ -9,6 +9,7 @@ import { approveGraph } from "../orchestrator/graph";
 import { createMessage, messageCreated } from "../orchestrator/messages";
 import { enqueuePlanDraft, isPlanBeingDrafted } from "../orchestrator/plan";
 import type { ServiceUser } from "./actor";
+import { recordAudit } from "./audit";
 
 /*
  * Plans (DESIGN §D "Graph lifecycle"): the Manager's TaskGraph for a campaign, which a human
@@ -131,6 +132,19 @@ export async function requestPlanChanges(
     if (message) await deps.prisma.chatMessage.delete({ where: { id: message.id } });
     throw error;
   }
+  // Who asked, and which message carries the request. In the chat a change request and an
+  // ordinary message look the same; this row is how a lost one is told apart and picked up
+  // again (orchestrator/lost-replies.ts). Best-effort: the request itself is already queued.
+  await recordAudit(deps.prisma, {
+    actorId: user.id,
+    action: AUDIT_ACTIONS.planRequestChanges,
+    entityType: "TaskGraph",
+    entityId: graph.id,
+    data: { campaignId: graph.campaignId, version, messageId: message?.id ?? null },
+    ip: user.ip,
+  }).catch((error: unknown) => {
+    deps.logger.error({ err: error, graphId: graph.id }, "could not record a plan change request");
+  });
   if (message) await messageCreated(new EventBatch(), message).publish(deps);
   return toTaskGraphDto(graph, deps);
 }

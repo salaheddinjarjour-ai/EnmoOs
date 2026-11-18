@@ -5,6 +5,7 @@ import type {
   CalendarQuery,
   CampaignListQuery,
   DashboardQuery,
+  HealthQuery,
   Phase2Entity,
   PostListQuery,
 } from "@enmo/shared";
@@ -48,6 +49,12 @@ export const queryKeys = {
     detail: (campaignId: string) => ["campaigns", "detail", campaignId] as const,
     /** GET /campaigns/:id/tasks */
     tasks: (campaignId: string) => ["campaigns", "detail", campaignId, "tasks"] as const,
+    /**
+     * What the health list says about the campaign's stopped steps (GET
+     * /system/health?campaignId). It sits under the tasks' key on purpose: whatever reads the
+     * tasks again (a step's transition, a Retry, an alert) reads this again with them.
+     */
+    health: (campaignId: string) => ["campaigns", "detail", campaignId, "tasks", "health"] as const,
     /**
      * The campaign's record: what each agent produced (GET /campaigns/:id/results) and what
      * happened (GET /campaigns/:id/activity). Both sit under one root, so the realtime events that
@@ -146,6 +153,18 @@ export const queryKeys = {
     learnings: (query: DashboardQuery = {}) => ["dashboard", "learnings", query] as const,
     growths: () => ["dashboard", "growth"] as const,
     growth: (query: DashboardQuery = {}) => ["dashboard", "growth", query] as const,
+  },
+  /**
+   * Developer, Health: the health list (GET /system/health, one query per filter) and how the
+   * server itself is doing (GET /system/overview, /system/queues and /system/events).
+   */
+  system: {
+    all: ["system"] as const,
+    healths: () => ["system", "health"] as const,
+    health: (query: HealthQuery = {}) => ["system", "health", query] as const,
+    overview: ["system", "overview"] as const,
+    queues: ["system", "queues"] as const,
+    events: (limit: number) => ["system", "events", { limit }] as const,
   },
 };
 

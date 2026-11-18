@@ -20,15 +20,18 @@ import {
   developerTabOf,
   KEYS_NOTE,
   readinessCards,
+  runningBuildLine,
   runtimeRows,
   type Readiness,
 } from "./developer-model";
+import { HealthTab } from "./HealthTab";
 
 /*
  * Developer: everything about the system from an IT and development point of view, so the work
- * screens stay about work. Status (how it runs), Integrations (the outside services), Usage (what
- * each provider was used for) and Updates (the changelog). The sub-tab is kept in the address
- * (`?tab=`); /integrations redirects to ?tab=integrations. Shown to those who hold
+ * screens stay about work. Status (how it runs), Health (what is stopped or wrong, and this
+ * server's build and settings), Integrations (the outside services), Usage (what each provider was
+ * used for) and Updates (the changelog). The sub-tab is kept in the address (`?tab=`); Status is
+ * the one it opens on, and /integrations redirects to ?tab=integrations. Shown to those who hold
  * integrations.read, the capability the Integrations screen has always needed. Status opens with
  * what is ready and what isn't (milestone 8): image generation, video generation, publishing and
  * analytics, from what the server reports; keys stay in the server's settings and never show here.
@@ -84,6 +87,7 @@ export function DeveloperScreen() {
         </div>
       </div>
     ),
+    health: <HealthTab />,
     integrations: <IntegrationsScreen />,
     usage: <ProviderUsageCard />,
     updates: <Updates />,
@@ -201,35 +205,43 @@ function RuntimeCard() {
   );
 }
 
-/** The changelog, newest first. No running version is shown: nothing in the app exposes one. */
+/**
+ * The changelog, newest first, under the build the API runs: GET /v1/capabilities reports it, and
+ * an API from before it did shows no line. Health has both builds, the API's and this web app's.
+ */
 function Updates() {
+  const runtime = useRuntimeCapabilities();
+  const running = runningBuildLine(runtime.data);
   return (
-    <ol aria-label="Updates" className="flex flex-col gap-4">
-      {CHANGELOG.map((entry) => (
-        <li key={entry.date} className="card-shadow rounded-2xl border border-line bg-panel p-5">
-          <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 className="font-display text-[15px] font-semibold tracking-tight text-paper">
-              {entry.title}
-            </h2>
-            <time dateTime={entry.date} className="text-xs font-medium text-steel">
-              {DAY.format(new Date(`${entry.date}T00:00:00Z`))}
-            </time>
-          </header>
-          <ul className="flex flex-col gap-2">
-            {entry.items.map((item, index) => (
-              <li key={index} className="flex items-start gap-3">
-                <Badge
-                  tone={KIND_TONE[item.kind]}
-                  className="mt-0.5 w-20 justify-center capitalize"
-                >
-                  {item.kind}
-                </Badge>
-                <span className="min-w-0 text-sm leading-relaxed text-paper/90">{item.text}</span>
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-4">
+      {running ? <p className="text-xs font-medium text-steel">{running}</p> : null}
+      <ol aria-label="Updates" className="flex flex-col gap-4">
+        {CHANGELOG.map((entry) => (
+          <li key={entry.date} className="card-shadow rounded-2xl border border-line bg-panel p-5">
+            <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 className="font-display text-[15px] font-semibold tracking-tight text-paper">
+                {entry.title}
+              </h2>
+              <time dateTime={entry.date} className="text-xs font-medium text-steel">
+                {DAY.format(new Date(`${entry.date}T00:00:00Z`))}
+              </time>
+            </header>
+            <ul className="flex flex-col gap-2">
+              {entry.items.map((item, index) => (
+                <li key={index} className="flex items-start gap-3">
+                  <Badge
+                    tone={KIND_TONE[item.kind]}
+                    className="mt-0.5 w-20 justify-center capitalize"
+                  >
+                    {item.kind}
+                  </Badge>
+                  <span className="min-w-0 text-sm leading-relaxed text-paper/90">{item.text}</span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

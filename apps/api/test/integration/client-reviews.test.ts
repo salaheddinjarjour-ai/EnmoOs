@@ -1461,7 +1461,7 @@ describe("the client-approval gate holds at every step", () => {
     expect((await postDto(held.id)).clientReview).toMatchObject({ required: true, waiting: true });
     expect((await alertsAbout(held.id)).length).toBeGreaterThan(0);
     const audit = await testDb().auditLog.findFirstOrThrow({
-      where: { action: AUDIT_ACTIONS.clientUpdate },
+      where: { action: AUDIT_ACTIONS.clientPostsHeld },
       orderBy: { createdAt: "desc" },
     });
     expect(audit.data).toMatchObject({ heldPosts: 1 });
@@ -1521,7 +1521,7 @@ describe("the client-approval gate holds at every step", () => {
     );
     warned.mockRestore();
     const audit = await testDb().auditLog.findFirstOrThrow({
-      where: { action: AUDIT_ACTIONS.clientUpdate },
+      where: { action: AUDIT_ACTIONS.clientPostsHeld },
       orderBy: { createdAt: "desc" },
     });
     expect(audit.data).toMatchObject({ heldPosts: 2 });

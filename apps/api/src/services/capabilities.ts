@@ -1,19 +1,24 @@
 import { videoAssemblerNameFor } from "@enmo/providers";
-import type { CapabilitiesResponse } from "@enmo/shared";
+import type { BuildInfo, CapabilitiesResponse } from "@enmo/shared";
 import {
   configuredIntegrations,
   designGatewayOrigin,
   footageIsPrivate,
+  visualRendersVideo,
   type Config,
 } from "../config";
 import { videoAssemblerConfigFrom } from "../deps";
+import { describeBuild } from "./health/build";
 
 /*
  * GET /v1/capabilities: which runtime modes are active and which integrations have credentials,
  * so the web app can show mode chips and hide flows that cannot work yet. Never includes secrets.
  */
 
-export function describeCapabilities(config: Config): CapabilitiesResponse {
+export function describeCapabilities(
+  config: Config,
+  build: BuildInfo | null = null,
+): CapabilitiesResponse {
   const integrations = configuredIntegrations(config);
   return {
     llm: {
@@ -21,7 +26,11 @@ export function describeCapabilities(config: Config): CapabilitiesResponse {
       // The mock provider never calls ANTHROPIC_MODEL, so naming it would mislead.
       model: config.LLM_PROVIDER === "anthropic" ? config.ANTHROPIC_MODEL : "mock",
     },
-    visual: { provider: config.VISUAL_PROVIDER },
+    visual: {
+      provider: config.VISUAL_PROVIDER,
+      // Without clips a video is made of still pictures, and Developer says so.
+      video: visualRendersVideo(config),
+    },
     videoAssembly: videoAssemblerNameFor(videoAssemblerConfigFrom(config)),
     publish: { mode: config.PUBLISH_MODE },
     tiktok: { configured: integrations.tiktok, audited: config.TIKTOK_APP_AUDITED },
@@ -35,5 +44,7 @@ export function describeCapabilities(config: Config): CapabilitiesResponse {
     pipelineActions: [...config.PIPELINE_ACTIONS],
     integrations,
     dailyTokenCap: config.DAILY_TOKEN_CAP,
+    simulatedResults: config.SHOW_SIMULATED_RESULTS,
+    build: describeBuild(build),
   };
 }

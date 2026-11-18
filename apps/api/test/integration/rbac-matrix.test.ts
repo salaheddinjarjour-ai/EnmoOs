@@ -888,6 +888,24 @@ const ROUTES: readonly RouteCase[] = [
     payload: () => ({ text: "Love this one" }),
   },
 
+  // ── The health list and the server's own state (Fixer phase 0) ──
+  { method: "GET", route: "/v1/system/health", access: "dashboard.read" },
+  {
+    method: "POST",
+    route: "/v1/system/health/acknowledge",
+    access: "tasks.resolveEscalation",
+    payload: () => ({ id: `agent-task:${MISSING}`, fingerprint: "matrix" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/system/health/unacknowledge",
+    access: "tasks.resolveEscalation",
+    payload: () => ({ id: `agent-task:${MISSING}` }),
+  },
+  { method: "GET", route: "/v1/system/overview", access: "integrations.read" },
+  { method: "GET", route: "/v1/system/queues", access: "audit.read" },
+  { method: "GET", route: "/v1/system/events", access: "audit.read" },
+
   // ── Team tasks ──
   { method: "GET", route: "/v1/team-tasks", access: "teamTasks.read" },
   {

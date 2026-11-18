@@ -167,6 +167,16 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /** Defaults to "silent" under test, "info" otherwise. */
   LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
+  /**
+   * The packaged build's stamp (build.json, written by scripts/hostinger-package.mjs). The start
+   * file sets it; unset on a server that was not packaged, which then reports no build.
+   */
+  ENMO_BUILD_FILE: z.string().trim().min(1).optional(),
+  /**
+   * What the start file did before the API booted (migrations, the ffmpeg check), and the starts
+   * that never got as far as the API. The start file sets it (deploy/hostinger/api-start.mjs).
+   */
+  ENMO_BOOT_REPORT_FILE: z.string().trim().min(1).optional(),
 
   // ── Server ──
   HOST: z.string().default("0.0.0.0"),
@@ -488,6 +498,9 @@ const EnvSchema = z.object({
 
 type Env = z.output<typeof EnvSchema>;
 
+/** Every setting the server reads, in the order they are declared (the settings report). */
+export const SETTING_NAMES: readonly string[] = Object.freeze(Object.keys(EnvSchema.shape));
+
 function decodeKey(value: string): Buffer | null {
   if (/^[0-9a-fA-F]{64}$/.test(value)) return Buffer.from(value, "hex");
   if (!/^[A-Za-z0-9+/_-]{43}=?$/.test(value)) return null;
@@ -585,7 +598,7 @@ function agentEffortOverrides(env: Env): Readonly<Partial<Record<AgentName, Effo
   return Object.freeze(overrides);
 }
 
-function resolveConfig(env: Env) {
+function resolveConfig(env: Env, provided: readonly string[] = []) {
   const problems: string[] = [];
   const isTest = env.NODE_ENV === "test";
 
@@ -725,6 +738,8 @@ function resolveConfig(env: Env) {
     PUBLIC_ASSET_BASE_URL: env.PUBLIC_ASSET_BASE_URL ?? `${apiPublicUrl}${LOCAL_FILES_PATH}`,
     /** Decoded 32-byte AES-256-GCM key. */
     TOKEN_ENC_KEY: tokenEncKey,
+    /** The names of the settings that were given a value; the rest run on their defaults. */
+    PROVIDED_SETTINGS: Object.freeze([...provided]),
   });
 }
 
@@ -740,7 +755,10 @@ export function loadConfig(source: EnvSource = process.env): Config {
   if (!parsed.success) {
     throw new ConfigError(`Invalid API configuration:\n${z.prettifyError(parsed.error)}`);
   }
-  return resolveConfig(parsed.data);
+  return resolveConfig(
+    parsed.data,
+    SETTING_NAMES.filter((name) => name in env),
+  );
 }
 
 /**
@@ -750,6 +768,16 @@ export function loadConfig(source: EnvSource = process.env): Config {
  */
 export function footageIsPrivate(config: Pick<Config, "STORAGE_DRIVER" | "R2_PRIVATE_BUCKET">) {
   return config.STORAGE_DRIVER === "local" || Boolean(config.R2_PRIVATE_BUCKET);
+}
+
+/**
+ * Whether the image provider renders video clips: the stand-in always does, the real one only
+ * with a video model set. Without clips a video is made of still pictures.
+ */
+export function visualRendersVideo(
+  config: Pick<Config, "VISUAL_PROVIDER" | "HIGGSFIELD_VIDEO_MODEL">,
+): boolean {
+  return config.VISUAL_PROVIDER === "mock" || Boolean(config.HIGGSFIELD_VIDEO_MODEL);
 }
 
 /** Which external integrations have credentials (GET /v1/capabilities). Never exposes values. */

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { AgentSignature } from "@/components/agent/AgentSignature";
 import { useAgentActivity } from "@/components/agent-activity/AgentActivityProvider";
+import type { HealthReading } from "@/components/health/health-model";
 import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
 import { BriefCard } from "./BriefCard";
@@ -36,11 +37,23 @@ export interface MessageListProps {
   messages: readonly ChatMessageDto[];
   posts: ReadonlyMap<string, PostDto> | undefined;
   tasks: ReadonlyMap<string, AgentTaskDto> | undefined;
+  /**
+   * What the health list says about the steps that are stopped now, by the id of the escalation
+   * message whose card carries it (stoppedStepReadings).
+   */
+  readings?: ReadonlyMap<string, HealthReading>;
   /** Answers the open clarifying question; null when the viewer can't post. */
   clarifyReply: ClarifyReply | null;
 }
 
-export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: MessageListProps) {
+export function MessageList({
+  campaign,
+  messages,
+  posts,
+  tasks,
+  readings,
+  clarifyReply,
+}: MessageListProps) {
   const owners = latestCardMessage(messages);
   const notes = managerNotes(messages);
   const activity = useAgentActivity();
@@ -128,6 +141,7 @@ export function MessageList({ campaign, messages, posts, tasks, clarifyReply }: 
               campaignId={campaign.id}
               payload={message.payload}
               task={tasks?.get(message.payload.taskId)}
+              reading={readings?.get(message.id)}
             />
           </>
         );

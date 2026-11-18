@@ -9,7 +9,7 @@ import {
   type DesignScene,
 } from "./contracts/designer";
 import type { CopywriterOutput, Scene, Script } from "./contracts/copywriter";
-import type { Issue } from "./contracts/issues";
+import { RULE_CODE, type Issue } from "./contracts/issues";
 import { hasArabic } from "./visual-style";
 
 /*
@@ -253,12 +253,14 @@ export function designTimingIssues(spec: CompositionSpec, script: Script): Issue
       if (card.startSec < lead - EPSILON) {
         cardIssues.push({
           path: `${path}.startSec`,
+          code: RULE_CODE.designCardStartsOnCut,
           message: `The card starts ${seconds(card.startSec)} after the scene cuts in; no caption may change on the frame of a cut, so start it at least ${seconds(lead)} in.`,
         });
       }
       if (card.endSec > duration - DESIGN_LIMITS.cardTailMinSec + EPSILON) {
         cardIssues.push({
           path: `${path}.endSec`,
+          code: RULE_CODE.designCardPastSceneEnd,
           message: `The card runs to ${seconds(card.endSec)} but scene ${scene.index} lasts ${seconds(duration)}; end it at least ${seconds(DESIGN_LIMITS.cardTailMinSec)} before the scene ends (by ${seconds(duration - DESIGN_LIMITS.cardTailMinSec)}), clear of the next cut.`,
         });
       }
@@ -266,6 +268,7 @@ export function designTimingIssues(spec: CompositionSpec, script: Script): Issue
       if (card.endSec - card.startSec < least - EPSILON) {
         cardIssues.push({
           path: `${path}.endSec`,
+          code: RULE_CODE.designCardTooBrief,
           message: `The card stays ${seconds(card.endSec - card.startSec)}; with its letters typed a frame each it needs at least ${seconds(least)} to type and be read. Keep it longer or give it fewer words.`,
         });
       }
@@ -280,6 +283,7 @@ export function designTimingIssues(spec: CompositionSpec, script: Script): Issue
       // card that runs past its scene.
       issues.push({
         path: `scenes[${position}].cards[0].endSec`,
+        code: RULE_CODE.designSceneTooShortForCard,
         message: `Scene ${scene.index} lasts ${seconds(duration)}, too short for a card of its words: clear of its cuts there is ${seconds(Math.max(0, cardWindowSec(position, duration)))}, and a card stays at least ${seconds(DESIGN_LIMITS.cardMinSec)} plus a frame per letter. Give this scene no cards (an empty list).`,
       });
       return;
@@ -370,6 +374,7 @@ function cardContentIssues(
   if (entry.cards.length === 0 && sceneHoldsACard(scene, position)) {
     issues.push({
       path: `scenes[${position}].cards`,
+      code: RULE_CODE.designSceneNeedsCard,
       message: `Scene ${scene.index} has words (its voiceover or overlay) but no card; most feeds are muted, so set its idea on screen in at least one card.`,
     });
   }

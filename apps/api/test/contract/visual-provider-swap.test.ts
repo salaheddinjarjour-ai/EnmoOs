@@ -11,7 +11,8 @@ import { describe, expect, it } from "vitest";
  *   - the provider's module is imported by visual/index.ts alone, which names it in one `case`;
  *   - HiggsfieldProvider is constructed nowhere else;
  *   - no pipeline code (orchestrator, jobs, services, publishing, routes, agents) mentions it;
- *   - the only other mentions are configuration: the HIGGSFIELD_* env (config.ts), handing it to
+ *   - the only other mentions are configuration: the HIGGSFIELD_* env (config.ts) and its report
+ *     (config-report.ts), handing it to
  *     createVisualProvider (deps.ts), the provider's name in the capabilities DTO, and its row in
  *     the Integrations catalogue.
  * The web app only shows the provider's name (a badge); it runs none of the pipeline.
@@ -32,6 +33,8 @@ const SWITCH_FILE = "packages/providers/src/visual/index.ts";
 /** Configuration, not pipeline: where HIGGSFIELD_* is read and handed to the switch. */
 const CONFIG_FILES = [
   "apps/api/src/config.ts",
+  // The settings report: every setting by name, and what a missing one means.
+  "apps/api/src/config-report.ts",
   "apps/api/src/deps.ts",
   "packages/shared/src/dto/capabilities.ts",
   // The Integrations catalogue (unit J) lists every service and its settings, Higgsfield's included.

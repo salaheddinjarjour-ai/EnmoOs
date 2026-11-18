@@ -18,12 +18,24 @@ export const AUDIT_ACTIONS = {
   clientApprovalChain: "client.approval_chain",
   clientArchive: "client.archive",
   clientSetupComplete: "client.setup_complete",
+  /**
+   * How many scheduled posts were taken off the schedule when a client's approval was switched on
+   * (data: heldPosts). Its own row, after the client.update it follows: the holds happen once
+   * that change has committed, and an audit row is never changed after it is written.
+   */
+  clientPostsHeld: "client.posts_held",
   socialAccountConnect: "social_account.connect",
   socialAccountDisconnect: "social_account.disconnect",
   socialAccountCheck: "social_account.check",
   /** The account a client's posts on its platform publish through (SocialAccount.isPrimary). */
   socialAccountPrimary: "social_account.primary",
   planApprove: "plan.approve",
+  /**
+   * A change to a proposed plan was asked for (entityType TaskGraph; data: the chat message that
+   * carries the request, the version it asks for). The sweep that picks up a lost Manager reply
+   * tells a change request from ordinary conversation by this row.
+   */
+  planRequestChanges: "plan.request_changes",
   approvalApproveAll: "approval.approve_all",
   publishSchedule: "publish.schedule",
   publishReschedule: "publish.reschedule",
@@ -65,6 +77,16 @@ export const AUDIT_ACTIONS = {
    * Center lists it as an alert until the Manager answers the thread again.
    */
   managerFailed: "manager.failed",
+  /**
+   * A person pressed Retry on a stopped step (entityType AgentTask). The data keeps what the
+   * retry replaced: the status it stopped in, the stored error and the attempts it had made.
+   */
+  taskRetry: "task.retry",
+  /** A person kept the best takes of a stopped visuals step (entityType AgentTask). */
+  taskAcceptBest: "task.accept_best",
+  /** A health item set aside, or brought back (entityType HealthItem; data: fingerprint). */
+  healthAcknowledge: "health.acknowledge",
+  healthUnacknowledge: "health.unacknowledge",
 } as const;
 export type KnownAuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 

@@ -4,6 +4,7 @@ import {
   DESIGN_LIMITS,
   PLATFORM_LABEL,
   PLATFORM_LIMITS,
+  RULE_CODE,
   cardRoomUnits,
   compileBannedWords,
   normalizeForCopy,
@@ -128,6 +129,7 @@ function overlayRoomIssue(scene: Scene, position: number): Issue | null {
       : "merge it with a neighbouring scene";
   return {
     path: `script.scenes[${position}].durationSec`,
+    code: RULE_CODE.copySceneTooShortForText,
     message: `Scene ${position} lasts ${scene.durationSec}s, too short for its on-screen text to be typed and read: "${text}" needs a scene of at least ${Math.ceil(needed * 100 - 1e-9) / 100}s. Make the scene that long (keep the scenes contiguous and the total right), or ${otherwise}.`,
   };
 }

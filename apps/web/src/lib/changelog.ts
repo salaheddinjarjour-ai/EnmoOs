@@ -19,6 +19,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-11-15",
+    title: "A health list",
+    items: [
+      {
+        kind: "new",
+        text: "Developer has a Health tab that lists stopped work, settings that hold the server back and, for an admin, the server's own faults, each marked with one of four causes: stuck work, a setting, a code fault, or not known yet.",
+      },
+      {
+        kind: "new",
+        text: "A stopped step now says whether Retry can work, when the failure is one the system recognises.",
+      },
+      {
+        kind: "new",
+        text: "The Health tab also shows which build is running and how this server is set up, and says when the web app and the API are from different builds.",
+      },
+      {
+        kind: "fixed",
+        text: "Status no longer says Higgsfield makes the clips when no video model is set: it says a video is made of still pictures.",
+      },
+      {
+        kind: "fixed",
+        text: 'A brief left on "thinking" by a restart is picked up again.',
+      },
+      {
+        kind: "improved",
+        text: "Retry is recorded in the audit log, with what it replaced.",
+      },
+    ],
+  },
+  {
     date: "2026-10-26",
     title: "Briefs start again, the Team screen, Ctrl+K",
     items: [

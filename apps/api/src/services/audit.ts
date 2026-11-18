@@ -27,6 +27,8 @@ export const AUDIT_ENTITY = {
   designArtifact: "DesignArtifact",
   // A suggested publishing time approved or changed in the publishing plan (milestone 7)
   scheduleProposal: "ScheduleProposal",
+  // A stopped step a person retried, or whose best takes they kept (services/agent-tasks.ts)
+  agentTask: "AgentTask",
 } as const;
 
 export interface AuditEntry {

@@ -20,6 +20,12 @@ import {
 import { DeliverablesTracker } from "@/components/campaign/DeliverablesTracker";
 import { PlanSummaryCard } from "@/components/campaign/PlanSummaryCard";
 import { PlanView } from "@/components/campaign/PlanView";
+import {
+  hasStoppedStep,
+  stoppedStepReadings,
+  type EscalationRef,
+  type HealthReading,
+} from "@/components/health/health-model";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
@@ -28,6 +34,7 @@ import { useApprovals } from "@/hooks/useApprovals";
 import { useCampaignResults } from "@/hooks/useCampaignRecord";
 import { useCampaign, useCampaignTasks } from "@/hooks/useCampaigns";
 import { usePosts } from "@/hooks/usePosts";
+import { useCampaignHealth } from "@/hooks/useSystemHealth";
 import { useTaskGraph } from "@/hooks/useTaskGraph";
 import { usePostMessage, useThreadMessages } from "@/hooks/useThread";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -124,7 +131,17 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
   const producing = hasPosts(campaign);
   const posts = usePosts({ campaignId: campaign.id }, { enabled: producing });
   const approvals = useApprovals({ campaignId: campaign.id }, { enabled: producing });
-  const hasEscalations = messages.data?.some((message) => message.kind === "ESCALATION") ?? false;
+  // The steps the Arsenal handed to a person: each time one stopped, an escalation card in the chat.
+  const escalations = useMemo(
+    () =>
+      (messages.data ?? []).flatMap((message): EscalationRef[] =>
+        message.kind === "ESCALATION"
+          ? [{ messageId: message.id, taskId: message.payload.taskId, at: message.createdAt }]
+          : [],
+      ),
+    [messages.data],
+  );
+  const hasEscalations = escalations.length > 0;
   // The deliverables read each post's steps from its tasks; escalation cards, whether theirs is
   // still open.
   const tasks = useCampaignTasks(campaign.id, { enabled: producing || hasEscalations });
@@ -156,6 +173,19 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
         ? new Map<string, AgentTaskDto>(tasks.data.map((task) => [task.id, task]))
         : undefined,
     [tasks.data],
+  );
+  // What the health list says about the steps that are stopped now, for their cards: one read
+  // for the page, made only while a step is stopped, and read again with the tasks. A reading
+  // goes on a step's newest card, and only when it is about the stop that stands.
+  const health = useCampaignHealth(campaign.id, {
+    enabled: hasStoppedStep(
+      escalations.map((escalation) => escalation.taskId),
+      tasksById,
+    ),
+  });
+  const readings = useMemo(
+    () => stoppedStepReadings(escalations, tasksById, health.data),
+    [escalations, tasksById, health.data],
   );
 
   const clarifyReply: ClarifyReply | null = canPost
@@ -311,6 +341,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
                 messages={messages.data}
                 posts={postsById}
                 tasks={tasksById}
+                readings={readings}
                 clarifyReply={clarifyReply}
               />
             )}
@@ -407,12 +438,14 @@ function ThreadBody({
   messages,
   posts,
   tasks,
+  readings,
   clarifyReply,
 }: {
   campaign: CampaignDto;
   messages: ChatMessageDto[];
   posts: ReadonlyMap<string, PostDto> | undefined;
   tasks: ReadonlyMap<string, AgentTaskDto> | undefined;
+  readings: ReadonlyMap<string, HealthReading>;
   clarifyReply: ClarifyReply | null;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
@@ -446,6 +479,7 @@ function ThreadBody({
         messages={messages}
         posts={posts}
         tasks={tasks}
+        readings={readings}
         clarifyReply={clarifyReply}
       />
       {thinking ? (
