@@ -9,7 +9,7 @@ import {
   type DesignScene,
 } from "./contracts/designer";
 import type { CopywriterOutput, Scene, Script } from "./contracts/copywriter";
-import type { Issue } from "./contracts/issues";
+import { RULE_CODE, type Issue } from "./contracts/issues";
 import { hasArabic } from "./visual-style";
 
 /*
@@ -144,11 +144,80 @@ export function cardMinSec(card: Pick<CaptionCard, "lines">): number {
 }
 
 /**
+ * The longest a card may stay in the scene at `position` (in script order) lasting `durationSec`:
+ * what is left between the lead after its cut (none for the first scene) and the tail before the
+ * next cut.
+ */
+export function cardWindowSec(position: number, durationSec: number): number {
+  const lead = position === 0 ? 0 : DESIGN_LIMITS.cardLeadMinSec;
+  return durationSec - lead - DESIGN_LIMITS.cardTailMinSec;
+}
+
+/**
+ * How many letters one card can type in that scene: the window less the floor every card stays,
+ * at a frame a letter. 0 when the scene is too short for a card of even one letter. The slack is
+ * the per-card checks' own (designTimingIssues lets the start, the end and the stay each be off by
+ * EPSILON), so a card those checks accept is never one this says has no room.
+ */
+export function cardRoomUnits(position: number, durationSec: number): number {
+  const spare = cardWindowSec(position, durationSec) - DESIGN_LIMITS.cardMinSec;
+  return Math.max(0, Math.floor((spare + 3 * EPSILON) * FPS));
+}
+
+/** The least a scene at `position` may last to hold one card that types `units` letters. */
+export function sceneMinSecForCard(position: number, units: number): number {
+  const lead = position === 0 ? 0 : DESIGN_LIMITS.cardLeadMinSec;
+  return lead + DESIGN_LIMITS.cardMinSec + units / FPS + DESIGN_LIMITS.cardTailMinSec;
+}
+
+const EDGE_PUNCTUATION = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+
+/**
+ * The word a scene's first card opens with: the first of its on-screen text, else of what is
+ * spoken, as a card would type it (its own punctuation inside, none around it). Null for a scene
+ * with no words.
+ */
+export function firstCardWord(scene: Pick<Scene, "voiceover" | "overlayText">): string | null {
+  for (const text of [scene.overlayText, scene.voiceover]) {
+    for (const token of text.split(/\s+/)) {
+      const bare = token.replace(EDGE_PUNCTUATION, "");
+      if (bare.length > 0) return bare;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether the scene at `position` owes a card: it has words, and one card can type at least the
+ * first of them between the cuts. A scene too short for that is left without a card: the rule
+ * that every scene with words has one would otherwise ask for a card no timing allows (a 1s scene
+ * leaves 0.75s for a card that stays 0.8s), or for a stray short word from further in.
+ */
+export function sceneHoldsACard(
+  scene: Pick<Scene, "voiceover" | "overlayText" | "durationSec">,
+  position: number,
+): boolean {
+  const first = firstCardWord(scene);
+  if (first === null) return false;
+  return cardRoomUnits(position, scene.durationSec) >= typingUnits(first);
+}
+
+/** A scene with words and no room for the first of them: the one that goes without a card. */
+export function sceneTooShortForACard(
+  scene: Pick<Scene, "voiceover" | "overlayText" | "durationSec">,
+  position: number,
+): boolean {
+  return firstCardWord(scene) !== null && !sceneHoldsACard(scene, position);
+}
+
+/**
  * Where the spec's cards break the timing rules against `script`: an entry per scene in script
  * order; cards in time order, never overlapping, starting cardLeadMinSec after their scene's cut
  * (the first scene may start at 0), ending cardTailMinSec before the scene ends, and staying at
- * least cardMinSec plus a frame per letter. Reused by the API to check a stored spec against a
- * retimed script.
+ * least cardMinSec plus a frame per letter. In a scene that owes no card because it is too short
+ * (sceneTooShortForACard), a card too long to fit wherever it is put gets one issue that says to
+ * leave the scene without cards, instead of two that cannot both be met. Reused by the API to
+ * check a stored spec against a retimed script.
  */
 export function designTimingIssues(spec: CompositionSpec, script: Script): Issue[] {
   const issues: Issue[] = [];
@@ -165,42 +234,61 @@ export function designTimingIssues(spec: CompositionSpec, script: Script): Issue
     if (!scene) return;
     const duration = scene.durationSec;
     const lead = position === 0 ? 0 : DESIGN_LIMITS.cardLeadMinSec;
+    const cardIssues: Issue[] = [];
     let previous: CaptionCard | null = null;
     entry.cards.forEach((card, c) => {
       const path = `scenes[${position}].cards[${c}]`;
       if (card.endSec <= card.startSec + EPSILON) {
-        issues.push({
+        cardIssues.push({
           path: `${path}.endSec`,
           message: `The card ends (${seconds(card.endSec)}) before it starts (${seconds(card.startSec)}); endSec must be later than startSec.`,
         });
       }
       if (previous && card.startSec < previous.endSec - EPSILON) {
-        issues.push({
+        cardIssues.push({
           path: `${path}.startSec`,
           message: `The card starts at ${seconds(card.startSec)} while the card before it runs to ${seconds(previous.endSec)}; cards of a scene follow each other in time and never overlap.`,
         });
       }
       if (card.startSec < lead - EPSILON) {
-        issues.push({
+        cardIssues.push({
           path: `${path}.startSec`,
+          code: RULE_CODE.designCardStartsOnCut,
           message: `The card starts ${seconds(card.startSec)} after the scene cuts in; no caption may change on the frame of a cut, so start it at least ${seconds(lead)} in.`,
         });
       }
       if (card.endSec > duration - DESIGN_LIMITS.cardTailMinSec + EPSILON) {
-        issues.push({
+        cardIssues.push({
           path: `${path}.endSec`,
+          code: RULE_CODE.designCardPastSceneEnd,
           message: `The card runs to ${seconds(card.endSec)} but scene ${scene.index} lasts ${seconds(duration)}; end it at least ${seconds(DESIGN_LIMITS.cardTailMinSec)} before the scene ends (by ${seconds(duration - DESIGN_LIMITS.cardTailMinSec)}), clear of the next cut.`,
         });
       }
       const least = cardMinSec(card);
       if (card.endSec - card.startSec < least - EPSILON) {
-        issues.push({
+        cardIssues.push({
           path: `${path}.endSec`,
+          code: RULE_CODE.designCardTooBrief,
           message: `The card stays ${seconds(card.endSec - card.startSec)}; with its letters typed a frame each it needs at least ${seconds(least)} to type and be read. Keep it longer or give it fewer words.`,
         });
       }
       previous = card;
     });
+    // A card that could never fit this scene, wherever it is put: only then is "no cards" the
+    // answer. A card that fits and merely sits wrong keeps its own message.
+    const window = cardWindowSec(position, duration);
+    const hopeless = entry.cards.some((card) => cardMinSec(card) > window + 3 * EPSILON);
+    if (hopeless && sceneTooShortForACard(scene, position)) {
+      // One instruction that can be followed, on the first card's end, where the Studio shows a
+      // card that runs past its scene.
+      issues.push({
+        path: `scenes[${position}].cards[0].endSec`,
+        code: RULE_CODE.designSceneTooShortForCard,
+        message: `Scene ${scene.index} lasts ${seconds(duration)}, too short for a card of its words: clear of its cuts there is ${seconds(Math.max(0, cardWindowSec(position, duration)))}, and a card stays at least ${seconds(DESIGN_LIMITS.cardMinSec)} plus a frame per letter. Give this scene no cards (an empty list).`,
+      });
+      return;
+    }
+    issues.push(...cardIssues);
   });
   return issues;
 }
@@ -282,10 +370,11 @@ function cardContentIssues(
 ): Issue[] {
   const issues: Issue[] = [];
   const sources = designCopySources(copy, scene);
-  const spoken = scene.voiceover.trim().length > 0 || scene.overlayText.trim().length > 0;
-  if (spoken && entry.cards.length === 0) {
+  // A scene too short to show any of its own words is left without a card (sceneHoldsACard).
+  if (entry.cards.length === 0 && sceneHoldsACard(scene, position)) {
     issues.push({
       path: `scenes[${position}].cards`,
+      code: RULE_CODE.designSceneNeedsCard,
       message: `Scene ${scene.index} has words (its voiceover or overlay) but no card; most feeds are muted, so set its idea on screen in at least one card.`,
     });
   }
@@ -404,9 +493,10 @@ export function designBannedMatcher(rules: DesignWordRules): BannedWordMatcher {
 }
 
 /**
- * The content rules against the copy: the first scene cuts, every spoken scene has a card, lines
- * are runs of the copy, emphasis the engine can draw, cutaways from the copy's numbers, at least
- * one card in the reel, an end card the copy carries. Timing is designTimingIssues.
+ * The content rules against the copy: the first scene cuts, every spoken scene long enough for a
+ * card has one, lines are runs of the copy, emphasis the engine can draw, cutaways from the copy's
+ * numbers, at least one card in the reel (when any scene has room for one), an end card the copy
+ * carries. Timing is designTimingIssues.
  */
 export function designContentIssues(spec: CompositionSpec, copy: DesignCopy): Issue[] {
   const { script } = copy;
@@ -423,7 +513,8 @@ export function designContentIssues(spec: CompositionSpec, copy: DesignCopy): Is
     issues.push(...cardContentIssues(entry, scene, position, copy));
     issues.push(...cutawayIssues(entry, scene, position, copy));
   });
-  if (spec.scenes.every((entry) => entry.cards.length === 0)) {
+  const roomSomewhere = script.scenes.some((scene, position) => sceneHoldsACard(scene, position));
+  if (roomSomewhere && spec.scenes.every((entry) => entry.cards.length === 0)) {
     issues.push({
       path: "scenes",
       message: "The reel has no caption card at all; set each scene's idea on screen.",

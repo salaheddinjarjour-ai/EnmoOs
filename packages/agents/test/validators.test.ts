@@ -440,6 +440,136 @@ describe("firstClipIssues", () => {
   });
 });
 
+describe("on-screen text a scene is too short to show", () => {
+  const reel = copyInput("REEL");
+  const good = mockCopy(reel);
+  /**
+   * The script of the 5-second reel that stopped on live on 13 Nov 2026, with the lengths of its
+   * second and third scenes to choose. At one second each, no caption card fits either scene.
+   */
+  const fiveSeconds = (
+    second: number,
+    third: number,
+    overrides: { secondText?: string; secondVoice?: string } = {},
+  ): CopywriterOutput => ({
+    ...good,
+    script: {
+      totalDurationSec: 3 + second + third,
+      hookTimestampSec: 0.5,
+      hookText: "من الرول للصينية في 5 ثواني",
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          durationSec: 3,
+          voiceover: "",
+          overlayText: "من الرول للصينية في 5 ثواني",
+          visualNote: "رول",
+        },
+        {
+          index: 1,
+          startSec: 3,
+          durationSec: second,
+          voiceover: overrides.secondVoice ?? "",
+          overlayText: overrides.secondText ?? "من 35 لـ 150 سم | منذ 2005",
+          visualNote: "صينية",
+        },
+        {
+          index: 2,
+          startSec: 3 + second,
+          durationSec: third,
+          voiceover: "",
+          overlayText: "واتساب: +20 111 173 3833",
+          visualNote: "كارت",
+        },
+      ],
+    },
+  });
+
+  it("refuses one-second scenes that carry text, and says how long each must be", () => {
+    const issues = validateCopy(fiveSeconds(1, 1), reel);
+    expect(paths(issues)).toEqual(["script.scenes[1].durationSec", "script.scenes[2].durationSec"]);
+    expect(issues[0]!.message).toMatch(/Scene 1 lasts 1s, too short for its on-screen text/);
+    // 24 characters once the separator is dropped: 0.15s lead, 0.8s, 24 frames, 0.1s tail.
+    expect(issues[0]!.message).toContain(
+      '"من 35 لـ 150 سم منذ 2005" needs a scene of at least 1.85s',
+    );
+    expect(issues[0]!.message).toMatch(/or merge it with a neighbouring scene\.$/);
+  });
+
+  it("accepts the same text once its scenes are long enough", () => {
+    expect(validateCopy(fiveSeconds(2, 2), reel)).toEqual([]);
+    expect(validateCopy(fiveSeconds(1.85, 1.85), reel)).toEqual([]);
+  });
+
+  it("says how much text a scene that is only a little short can carry", () => {
+    const issues = validateCopy(fiveSeconds(1.5, 2), reel);
+    expect(paths(issues)).toEqual(["script.scenes[1].durationSec"]);
+    // 1.5s less the lead, the tail and the 0.8s floor leaves 0.45s: 13 characters.
+    expect(issues[0]!.message).toMatch(
+      /or cut its on-screen text to 13 characters or fewer \(spaces count\)\.$/,
+    );
+    expect(validateCopy(fiveSeconds(1.5, 2, { secondText: "منذ 2005" }), reel)).toEqual([]);
+  });
+
+  it("leaves a short scene that is only spoken to the Designer", () => {
+    const spoken = fiveSeconds(1, 2, { secondText: "", secondVoice: "منذ 2005." });
+    expect(validateCopy(spoken, reel)).toEqual([]);
+  });
+
+  it("leaves stored copy alone: a person's edit and QA's checks don't apply it", () => {
+    // A reel written before the rule (the one on live): fixing its caption must still save, and
+    // QA must not send it back to the Copywriter after its shots are rendered. Its short scenes
+    // go without a caption card instead (design-rules sceneHoldsACard).
+    const stored = fiveSeconds(1, 1);
+    expect(editedCopyIssues(stored, reel.post)).toEqual([]);
+    const checks = automatedCopyChecks(stored, reel);
+    expect(checks.find((check) => check.name === "script_timing")!.passed).toBe(true);
+    expect(checks.every((check) => check.passed)).toBe(true);
+  });
+
+  it("binds a revision only where it changes a scene", () => {
+    const previous = fiveSeconds(1, 1);
+    const revising = (source: "HUMAN" | "QA"): CopywriterInput => ({
+      ...reel,
+      revision: {
+        feedback: { verbatim: "Shorter caption.", source, decisionId: null },
+        previous,
+      },
+    });
+    // The caption changes and the old scenes stay as they were: nothing to refuse.
+    const captionOnly = { ...previous, caption: "أقصر." };
+    expect(validateCopy(captionOnly, revising("HUMAN"))).toEqual([]);
+    expect(validateCopy(captionOnly, revising("QA"))).toEqual([]);
+    // A scene the revision rewrites is held to the rule, whoever asked for the revision.
+    const rewritten = fiveSeconds(1, 1, { secondText: "من 35 لـ 150 سم" });
+    expect(paths(validateCopy(rewritten, revising("HUMAN")))).toEqual([
+      "script.scenes[1].durationSec",
+    ]);
+    // Given the time, the rewritten scene passes, and the untouched one after it is still left.
+    expect(validateCopy(fiveSeconds(2, 1), revising("HUMAN"))).toEqual([]);
+  });
+
+  it("tells the Copywriter the rule before it writes", () => {
+    expect(copywriterWrite.systemPrompt).toContain(
+      "on-screen text has to be readable in its scene",
+    );
+    expect(copywriterWrite.systemPrompt).toContain(
+      "a scene lasts at least 1.1s plus a thirtieth of a second for each character",
+    );
+    expect(copywriterWrite.systemPrompt).toContain("1.8s for 20 characters, 2.1s for 30.");
+  });
+
+  it("keeps the script MockLlm's Copywriter writes inside the rule", () => {
+    for (const ref of ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"]) {
+      for (const type of ["REEL", "TIKTOK"] as const) {
+        const input = copyInput(type, { post: post(type, { ref }) });
+        expect(validateCopy(mockCopy(input), input)).toEqual([]);
+      }
+    }
+  });
+});
+
 describe("editedCopyIssues", () => {
   const reel = copyInput("REEL");
   const good = mockCopy(reel);

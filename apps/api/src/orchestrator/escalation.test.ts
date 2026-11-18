@@ -1,6 +1,11 @@
 import { AgentEscalation, InvalidAgentInput } from "@enmo/agents";
 import { describe, expect, it } from "vitest";
-import { asSentence, handOffFromEscalation, handOffFromInvalidInput } from "./escalation";
+import {
+  asSentence,
+  handOffFromEscalation,
+  handOffFromInvalidInput,
+  handOffText,
+} from "./escalation";
 
 describe("hand-off wording", () => {
   it("ends every sentence with one full stop", () => {
@@ -50,6 +55,29 @@ describe("hand-off wording", () => {
     expect(handOff.message).toBe(
       "had its request rejected by the model provider: 400 prompt is too long.",
     );
+  });
+
+  it("names the motion design when it stops inside the Adapter's task", () => {
+    // On live, 13 Nov 2026, the Designer's failure read "Adapter (adapt, p1) kept returning…".
+    const adapt = { agent: "ADAPTER" as const, action: "adapt", post: { ref: "p1" } };
+    const design = handOffFromEscalation(
+      new AgentEscalation({
+        agent: "VISUAL_DIRECTOR",
+        action: "design",
+        reason: "INVALID_OUTPUT",
+        issues: [{ path: "scenes[1].cards[0].endSec", message: "The card runs to 1.2s." }],
+      }),
+    );
+    expect(design.step).toBe("the motion design");
+    expect(handOffText(adapt, design)).toBe(
+      "Adapter (adapt, p1): the motion design kept returning output that breaks its contract: The card runs to 1.2s.",
+    );
+    // The task's own step keeps the plain form.
+    const own = handOffFromEscalation(
+      new AgentEscalation({ agent: "ADAPTER", action: "adapt", reason: "REFUSED", issues: [] }),
+    );
+    expect(own.step).toBeUndefined();
+    expect(handOffText(adapt, own)).toBe("Adapter (adapt, p1) refused the request.");
   });
 
   it("reports an invalid input as a bug, not as the model's failure", () => {

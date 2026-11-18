@@ -3,6 +3,8 @@ import {
   COPY_SHAPE_BY_POST_TYPE,
   PLATFORM_LIMITS,
   compileBannedWords,
+  sceneMinSecForCard,
+  typingUnits,
   type CopywriterInput,
   type CopywriterOutput,
   type Platform,
@@ -11,7 +13,7 @@ import {
   type Script,
   type Slide,
 } from "@enmo/shared";
-import { COPY_BANNED_SCAN_IGNORE } from "../../validators/copy";
+import { COPY_BANNED_SCAN_IGNORE, firstCardText } from "../../validators/copy";
 import { spreadHookSec } from "./hooks";
 import { createRng, hashOf, type Rng } from "./seed";
 import { capitalize, clip, hashtag, scrubBannedWords, sentence, titleCase } from "./text";
@@ -195,15 +197,19 @@ function script(c: CopyContext, post: CopywriterInput["post"]): Script {
 
   let start = 0;
   const scenes: Scene[] = beats.map((beat, index) => {
+    // Never shorter than its on-screen text needs to be read (validators/copy overlayRoomIssues):
+    // a long product name or call to action gets the scene it takes.
+    const needed = sceneMinSecForCard(index, typingUnits(firstCardText(beat.overlay)));
+    const tenths = Math.max(beat.tenths, Math.ceil(needed * 10 - 1e-9));
     const scene = {
       index,
       startSec: start / 10,
-      durationSec: beat.tenths / 10,
+      durationSec: tenths / 10,
       voiceover: beat.voiceover,
       overlayText: beat.overlay,
       visualNote: beat.note,
     };
-    start += beat.tenths;
+    start += tenths;
     return scene;
   });
   return {

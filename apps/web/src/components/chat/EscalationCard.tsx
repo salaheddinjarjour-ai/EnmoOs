@@ -1,6 +1,8 @@
 "use client";
 
 import { AGENT_LABEL, type AgentTaskDto, type ChatMessagePayload } from "@enmo/shared";
+import { HealthReading } from "@/components/health/HealthReading";
+import type { HealthReading as Reading } from "@/components/health/health-model";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
@@ -13,6 +15,11 @@ import { useCan } from "@/lib/auth";
  * provider refused or failed, weak takes after every regeneration). The issues are listed as the
  * agent saw them; a Manager or Admin can send the task round again with fresh attempts or, for the
  * Visual Director's shots, keep the best-scored take of each shot and let the post move on.
+ *
+ * While the step is stopped, everyone who can see the campaign also reads what the health list
+ * says about that stop: what it means, whether Retry can work, and what Retry costs, in the same
+ * words as Developer's Health tab. The page decides which card carries it (stoppedStepReadings:
+ * the step's newest card, and only for the stop that stands); every other card adds nothing.
  */
 
 const REASON: Readonly<Record<string, string>> = {
@@ -30,11 +37,14 @@ export function EscalationCard({
   campaignId,
   payload,
   task,
+  reading,
 }: {
   campaignId: string;
   payload: ChatMessagePayload<"ESCALATION">;
   /** The escalated task as it stands now; undefined while loading. */
   task: AgentTaskDto | undefined;
+  /** What the health list says about the stop this card is for; undefined adds nothing. */
+  reading?: Reading;
 }) {
   const toast = useToast();
   const canResolve = useCan("tasks.resolveEscalation");
@@ -88,6 +98,7 @@ export function EscalationCard({
           ))}
         </ul>
       ) : null}
+      {reading && stillOpen ? <HealthReading reading={reading} /> : null}
       {stillOpen ? (
         canResolve ? (
           <div className="flex flex-wrap items-center gap-3">

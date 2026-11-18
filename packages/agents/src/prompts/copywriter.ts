@@ -1,8 +1,10 @@
 import {
   COPY_LIMITS,
   COPY_SHAPE_BY_POST_TYPE,
+  DESIGN_LIMITS,
   PLATFORM_LABEL,
   PLATFORM_LIMITS,
+  sceneMinSecForCard,
   type CopywriterInput,
 } from "@enmo/shared";
 import {
@@ -17,12 +19,16 @@ import {
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const COPYWRITER_PROMPT_VERSION = `copywriter.write.v9${skillsFingerprint("COPYWRITER", "write")}`;
+export const COPYWRITER_PROMPT_VERSION = `copywriter.write.v10${skillsFingerprint("COPYWRITER", "write")}`;
 
 /** Scene 0 may go out alone as the whole video (no ffmpeg): no platform takes a shorter one. */
 const FIRST_SCENE_MIN_SEC = Math.max(
   ...Object.values(PLATFORM_LIMITS).map((limits) => limits.videoMinSec),
 );
+
+/** What a scene after the first must last to show `characters` of on-screen text, to a tenth up. */
+const textSceneSec = (characters: number) =>
+  Math.ceil(sceneMinSecForCard(1, characters) * 10 - 1e-9) / 10;
 
 export const COPYWRITER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -46,6 +52,7 @@ Write the complete copy for the post described in the request, in the brand's vo
   - totalDurationSec ≤ ${COPY_LIMITS.scriptMaxSec}s; 15 to 45 seconds usually works best.
   - at most ${COPY_LIMITS.scenesMax} scenes: the Visual Director gives every scene its own shot, so a beat that shares a visual with the one before belongs in the same scene.
   - voiceover is what's spoken; overlayText is the short on-screen text (a few words); visualNote directs the Visual Director and is never shown to the audience.
+  - on-screen text has to be readable in its scene: it types on a character at a time and stays clear of the cuts, so a scene lasts at least ${textSceneSec(0)}s plus a thirtieth of a second for each character of its overlayText (spaces count; its first ${DESIGN_LIMITS.wordsPerCardMax} words when it runs longer). ${textSceneSec(20)}s for 20 characters, ${textSceneSec(30)}s for 30. A scene too short for its text is refused, so in a very short video write fewer scenes with fewer words rather than faster ones.
 - CAROUSEL: ${COPY_LIMITS.slidesMin} to ${COPY_LIMITS.slidesMax} "slides" indexed from 0; slide 0 is the cover that stops the scroll and the last slide carries the call to action. "script" and "onScreenText" are null.
 - STATIC and STORY: "onScreenText" holds the few words set on the image (a dozen words at most); "script" and "slides" are null.
 

@@ -64,6 +64,7 @@ export * from "./dto/schedule-plan";
 export * from "./dto/oauth";
 export * from "./dto/variant";
 export * from "./dto/dashboard";
+export * from "./dto/health";
 
 // Phase 2 (docs/PHASE_2_PLAN.md). Each file belongs to one unit; this list is Step A's.
 export * from "./contracts/clips";

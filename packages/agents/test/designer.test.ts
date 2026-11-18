@@ -728,3 +728,261 @@ describe("the prompts", () => {
     expect(arabic).toContain("<takes>");
   });
 });
+
+/* ─── a scene too short for a card ───────────────────────────────────────────────────────────── */
+
+/**
+ * The script of the 5-second Barada reel that stopped on live on 13 Nov 2026: two one-second
+ * scenes with on-screen text. Every scene with words had to have a card, and a card stays at least
+ * 0.8s between a 0.15s lead and a 0.1s tail, so no design of this script could pass.
+ */
+const FIVE_SECOND_SCRIPT: Script = {
+  totalDurationSec: 5,
+  hookTimestampSec: 0.5,
+  hookText: "من الرول للصينية في 5 ثواني",
+  scenes: [
+    {
+      index: 0,
+      startSec: 0,
+      durationSec: 3,
+      voiceover: "",
+      overlayText: "من الرول للصينية في 5 ثواني",
+      visualNote: "رول PET شفاف",
+    },
+    {
+      index: 1,
+      startSec: 3,
+      durationSec: 1,
+      voiceover: "",
+      overlayText: "من 35 لـ 150 سم | منذ 2005",
+      visualNote: "صينية مشكلة",
+    },
+    {
+      index: 2,
+      startSec: 4,
+      durationSec: 1,
+      voiceover: "",
+      overlayText: "واتساب: +20 111 173 3833",
+      visualNote: "كارت النهاية",
+    },
+  ],
+};
+
+const FIVE_SECOND_COPY: DesignCopy = {
+  script: FIVE_SECOND_SCRIPT,
+  cta: "ابعتلنا على واتساب: +20 111 173 3833",
+  caption: "من الرول للصينية في 5 ثواني. ابعتلنا على واتساب: +20 111 173 3833",
+};
+
+describe("a scene too short for a card", () => {
+  it("lets the Designer finish a reel whose short scenes cannot hold one", async () => {
+    const input = inputFor(FIVE_SECOND_COPY);
+    const { output } = await runAgent(visualDirectorDesign, input, {
+      llm: new MockLlm(),
+      ...recordingHooks(),
+    });
+    expect(validateDesign(output, input)).toEqual([]);
+    expect(output.scenes[0]!.cards.length).toBeGreaterThan(0);
+    expect(output.scenes[1]!.cards).toEqual([]);
+    expect(output.scenes[2]!.cards).toEqual([]);
+  });
+
+  it("answers a card in such a scene with one instruction that can be followed", () => {
+    const input = inputFor(FIVE_SECOND_COPY);
+    const valid = mockDesign(input, { images: [] });
+    const card = valid.scenes[0]!.cards[0]!;
+    const crowded: CompositionSpec = {
+      ...valid,
+      scenes: valid.scenes.map((scene, position) =>
+        position === 1
+          ? {
+              ...scene,
+              cards: [
+                {
+                  ...card,
+                  startSec: 0.15,
+                  endSec: 1.2,
+                  lines: [{ ...card.lines[0]!, text: "منذ 2005", emphasis: [] }],
+                },
+              ],
+            }
+          : scene,
+      ),
+    };
+    const issues = validateDesign(crowded, input);
+    // One issue where two used to contradict each other (end before 0.9s; stay at least 1.07s).
+    expect(paths(issues)).toEqual(["scenes[1].cards[0].endSec"]);
+    expect(issues[0]!.message).toMatch(/Scene 1 lasts 1s, too short for a card/);
+    expect(issues[0]!.message).toMatch(/Give this scene no cards/);
+  });
+
+  it("still asks for a card in a scene that has room for one", () => {
+    const input = inputFor(FIVE_SECOND_COPY);
+    const valid = mockDesign(input, { images: [] });
+    const bare: CompositionSpec = {
+      ...valid,
+      scenes: valid.scenes.map((scene) => ({ ...scene, cards: [] })),
+    };
+    const issues = validateDesign(bare, input);
+    expect(paths(issues)).toContain("scenes[0].cards");
+    expect(paths(issues)).not.toContain("scenes[1].cards");
+    expect(paths(issues)).not.toContain("scenes[2].cards");
+    // Scene 0 has room, so a reel with no card at all is still refused.
+    expect(issues.some((issue) => /no caption card at all/.test(issue.message))).toBe(true);
+  });
+
+  it("works the card room out for the Designer, scene by scene", () => {
+    const message = visualDirectorDesign.userMessage(inputFor(FIVE_SECOND_COPY)) as string;
+    expect(message).toContain("Card room (seconds from each scene's start):");
+    expect(message).toContain(
+      "- scene 0 (3s): cards between 0s and 2.9s, so one card stays at most 2.9s and types at most 63 characters.",
+    );
+    expect(message).toContain("- scene 1 (1s): too short for a card. No cards.");
+    expect(message).toContain("- scene 2 (1s): too short for a card. No cards.");
+    const roomy = visualDirectorDesign.userMessage(inputFor(ARABIC_COPY)) as string;
+    expect(roomy).toContain(
+      "- scene 1 (4s): cards between 0.15s and 3.9s, so one card stays at most 3.75s and types at most 88 characters.",
+    );
+    expect(visualDirectorDesign.systemPrompt).toContain(
+      "a scene the card room lists as too short for a card: it gets no cards",
+    );
+  });
+
+  /** FIVE_SECOND_COPY with its second scene's length and words to choose. */
+  function withSecondScene(durationSec: number, overlayText: string, voiceover = ""): DesignCopy {
+    const [first, second, third] = FIVE_SECOND_SCRIPT.scenes;
+    return {
+      ...FIVE_SECOND_COPY,
+      script: {
+        ...FIVE_SECOND_SCRIPT,
+        totalDurationSec: 3 + durationSec + 1,
+        scenes: [
+          first!,
+          { ...second!, durationSec, overlayText, voiceover },
+          { ...third!, startSec: 3 + durationSec },
+        ],
+      },
+    };
+  }
+
+  it("rounds the bounds it gives the Designer inwards, so a time copied from them still fits", () => {
+    const message = visualDirectorDesign.userMessage(
+      inputFor(withSecondScene(1.236, "منذ 2005")),
+    ) as string;
+    // The scene's last allowed moment is 1.136s and its window 0.986s: both to the hundredth below.
+    expect(message).toContain(
+      "- scene 1 (1.24s): cards between 0.15s and 1.13s, so one card stays at most 0.98s and types at most 5 characters.",
+    );
+  });
+
+  it("asks for no card, in one issue, where a scene has room for a letter or two but not for its first word", () => {
+    // 1.15s leaves room for three letters: not for "Thermoforming", so no card is owed.
+    const input = inputFor(withSecondScene(1.15, "Thermoforming now"));
+    const valid = mockDesign(input, { images: [] });
+    expect(validateDesign(valid, input)).toEqual([]);
+    expect(valid.scenes[1]!.cards).toEqual([]);
+    const card = valid.scenes[0]!.cards[0]!;
+    const withCard = (text: string): CompositionSpec => ({
+      ...valid,
+      scenes: valid.scenes.map((scene, position) =>
+        position === 1
+          ? {
+              ...scene,
+              cards: [
+                {
+                  ...card,
+                  startSec: 0.15,
+                  endSec: 1.05,
+                  lines: [{ ...card.lines[0]!, text, emphasis: [] }],
+                },
+              ],
+            }
+          : scene,
+      ),
+    });
+    const issues = validateDesign(withCard("Thermoforming"), input);
+    expect(paths(issues)).toEqual(["scenes[1].cards[0].endSec"]);
+    expect(issues[0]!.message).toMatch(/Scene 1 lasts 1\.15s, too short for a card of its words/);
+    expect(issues[0]!.message).toMatch(/Give this scene no cards/);
+    // A later word short enough to fit may go there; it is just not owed.
+    expect(validateDesign(withCard("now"), input)).toEqual([]);
+    // …and when such a card merely sits wrong, the message is about where it sits, so a person
+    // nudging it in the Studio isn't told to delete it.
+    const nudged = withCard("now");
+    const late: CompositionSpec = {
+      ...nudged,
+      scenes: nudged.scenes.map((scene, position) =>
+        position === 1
+          ? { ...scene, cards: [{ ...scene.cards[0]!, startSec: 0.2, endSec: 1.1 }] }
+          : scene,
+      ),
+    };
+    const moved = validateDesign(late, input);
+    expect(paths(moved)).toEqual(["scenes[1].cards[0].endSec"]);
+    expect(moved[0]!.message).toMatch(/The card runs to 1\.1s but scene 1 lasts 1\.15s/);
+  });
+
+  it("keeps the usual messages for a scene with no words of its own", () => {
+    // Nothing is said or shown in scene 1, so it is not "too short for its words": a card set
+    // there from the call to action that runs past the cut gets the plain timing message.
+    const input = inputFor(withSecondScene(1.5, "", ""));
+    const valid = mockDesign(input, { images: [] });
+    expect(valid.scenes[1]!.cards).toEqual([]);
+    const card = valid.scenes[0]!.cards[0]!;
+    const late: CompositionSpec = {
+      ...valid,
+      scenes: valid.scenes.map((scene, position) =>
+        position === 1
+          ? {
+              ...scene,
+              cards: [
+                {
+                  ...card,
+                  startSec: 0.15,
+                  endSec: 1.6,
+                  lines: [{ ...card.lines[0]!, text: "واتساب", emphasis: [] }],
+                },
+              ],
+            }
+          : scene,
+      ),
+    };
+    const issues = validateDesign(late, input);
+    expect(paths(issues)).toEqual(["scenes[1].cards[0].endSec"]);
+    expect(issues[0]!.message).toMatch(/The card runs to 1\.6s but scene 1 lasts 1\.5s/);
+  });
+
+  it("has MockLlm's Designer agree with the rules at every length around the limit", () => {
+    const words = [
+      ["منذ 2005", ""],
+      ["", "Don't wait."],
+      ["Thermoforming now", ""],
+    ] as const;
+    for (let hundredths = 100; hundredths <= 160; hundredths += 1) {
+      for (const [overlay, voice] of words) {
+        const input = inputFor(withSecondScene(hundredths / 100, overlay, voice));
+        const issues = validateDesign(mockDesign(input, { images: [] }), input);
+        expect(issues, `${hundredths / 100}s "${overlay || voice}"`).toEqual([]);
+      }
+    }
+  });
+
+  it("tells the design review which scenes go without a card, so it doesn't ask for one", () => {
+    const spec = mockDesign(inputFor(FIVE_SECOND_COPY), { images: [] });
+    const message = visualDirectorDesignReview.userMessage(
+      reviewInput(spec, FIVE_SECOND_COPY),
+    ) as string;
+    // The tiles count scenes from 1 ("scene 1, card 1"), so the script's scenes 1 and 2 are the
+    // review's scenes 2 and 3.
+    expect(message).toContain(
+      "- Too short for a card, so without one by rule: scenes 2, 3, counted as the tiles count them (the first scene is scene 1). Don't ask for a caption there.",
+    );
+    const roomy = visualDirectorDesignReview.userMessage(
+      reviewInput(mockDesign(inputFor(ARABIC_COPY), { images: [] }), ARABIC_COPY),
+    ) as string;
+    expect(roomy).not.toContain("Too short for a card");
+    expect(visualDirectorDesignReview.systemPrompt).toContain(
+      "A scene too short for a card has none",
+    );
+  });
+});

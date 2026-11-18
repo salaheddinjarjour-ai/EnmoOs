@@ -105,7 +105,7 @@ describe("GET /v1/capabilities", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       llm: { provider: "mock", model: "mock" },
-      visual: { provider: "mock" },
+      visual: { provider: "mock", video: true },
       videoAssembly: "noop",
       publish: { mode: "dry-run" },
       tiktok: { configured: false, audited: false },
@@ -115,6 +115,8 @@ describe("GET /v1/capabilities", () => {
       pipelineActions: ["strategy", "write", "direct", "adapt", "qa"],
       integrations: { anthropic: false, meta: false, tiktok: false, higgsfield: false, r2: false },
       dailyTokenCap: 2_000_000,
+      simulatedResults: true,
+      build: null,
     });
   });
 

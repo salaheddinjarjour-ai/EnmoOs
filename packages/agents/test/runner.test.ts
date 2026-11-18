@@ -265,7 +265,12 @@ describe("runAgent: transport errors and budget", () => {
       llm: scriptedLlm([new LlmRequestRejected({ status: 400, message: refusal })]),
       ...rejected,
     }).catch((e: unknown) => e);
-    const why = { path: "", message: `The model provider rejected the request: ${refusal}` };
+    const why = {
+      path: "",
+      message: `The model provider rejected the request: ${refusal}`,
+      // The status travels as a code, so nothing has to read it out of the words.
+      code: "provider.http_400",
+    };
     expect(rejected.runs[0]?.validationErrors).toEqual([why]);
     // The attempt and the escalation say the same thing.
     expect((escalation as AgentEscalation).issues).toEqual([why]);
@@ -276,7 +281,12 @@ describe("runAgent: transport errors and budget", () => {
       ...down,
     }).catch(() => undefined);
     expect(down.runs[0]?.validationErrors).toEqual([
-      { path: "", message: "The model call failed: 529 overloaded_error" },
+      {
+        path: "",
+        message: "The model call failed: 529 overloaded_error",
+        // The status the error object carried (this test's stand-in says 429), not its words.
+        code: "provider.http_429",
+      },
     ]);
   });
 

@@ -167,8 +167,11 @@ export function AlertsPanel({
   );
 }
 
-/** Runs a failed week's analysis again (POST /clients/:id/analyze {weekOf}). */
-function RetryAnalysis({ action }: { action: AlertAction }) {
+/**
+ * Runs a failed week's analysis again (POST /clients/:id/analyze {weekOf}). Developer's Health tab
+ * draws the same button for the same alert.
+ */
+export function RetryAnalysis({ action }: { action: AlertAction }) {
   const analyze = useAnalyzeClient(action.clientId);
   const toast = useToast();
   return (

@@ -8,6 +8,7 @@ import {
 } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { isAppError } from "../lib/errors";
+import { recordSystemEvent } from "../services/health/system-events";
 
 /*
  * One error shape for every non-2xx response: `{ error: { code, message, details? } }`.
@@ -132,7 +133,20 @@ export const errorsPlugin = fp(
   (app: FastifyInstance, _options, done) => {
     app.setErrorHandler((error, request, reply) => {
       const { status, body } = toErrorResponse(error);
-      if (status >= 500) request.log.error({ err: error }, "request failed");
+      if (status >= 500) {
+        request.log.error({ err: error }, "request failed");
+        // Kept where an Admin can see it: the route's pattern and the error's name only. An
+        // error's message can quote what was sent, and the log has it under this request id.
+        const route = request.routeOptions.url ?? "an unmatched route";
+        const name = error instanceof Error ? error.name : "Error";
+        void recordSystemEvent(request.server.deps, {
+          kind: "http.error",
+          level: "error",
+          source: `${request.method} ${route}`,
+          message: `${request.method} ${route} answered ${status} (${name}).`,
+          data: { method: request.method, route, status, error: name, requestId: request.id },
+        });
+      }
       return reply.status(status).send(body);
     });
 

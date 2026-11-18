@@ -110,6 +110,8 @@ describe("a Manager step the provider refuses", () => {
     const why = {
       path: "",
       message: `The model provider rejected the request: ${SCHEMA_REFUSAL}`,
+      // The provider's status, kept as a code for the health list's playbooks.
+      code: "provider.http_400",
     };
     expect(run.validationErrors).toEqual([why]);
     const detail = await get(h, `/v1/agent-runs/${run.id}`, asEditor);

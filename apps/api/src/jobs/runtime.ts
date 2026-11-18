@@ -6,7 +6,8 @@ import type { Logger } from "../lib/logger";
 import { closeRedis, createWorkerConnection } from "./connection";
 import { WORKER_SETTINGS, queueConcurrency, type QueueName } from "./queues";
 import { activeQueues, processorFor, processors, type ProcessorRegistry } from "./registry";
-import { registerSchedulers } from "./schedulers";
+import { recordSystemEvent } from "../services/health/system-events";
+import { registerSchedulers, restoreMissingSchedulers, SCHEDULER_CHECK_MS } from "./schedulers";
 
 /*
  * Starts the queue consumers, either in the worker process or inside the API
@@ -50,12 +51,19 @@ export async function startWorkers(
 
   const connection = createWorkerConnection(deps.config.REDIS_URL, deps.logger);
   const workers = queues.map((queue) => createWorker(deps, registry, queue, connection));
-  const close = () => closeWorkers(workers, connection, deps.logger);
+  let keeper: NodeJS.Timeout | undefined;
+  const close = () => {
+    clearInterval(keeper);
+    return closeWorkers(workers, connection, deps.logger);
+  };
   try {
     await Promise.all(workers.map((worker) => worker.waitUntilReady()));
     // The ticks run on the ops queue, so only a runtime consuming it schedules them.
     if ((options.schedulers ?? deps.config.SCHEDULERS_ENABLED) && queues.includes("ops")) {
       await registerSchedulers(deps.queues, deps.config, deps.logger);
+      // ...and keeps them: a Redis that loses its keys gets them back within minutes.
+      keeper = setInterval(() => void keepSchedulers(deps), SCHEDULER_CHECK_MS);
+      keeper.unref();
     }
   } catch (error) {
     await close();
@@ -82,12 +90,13 @@ function createWorker(
     ...WORKER_SETTINGS,
   });
   worker.on("error", (error: Error) => logger.warn({ err: error }, "queue worker error"));
-  worker.on("failed", (job: Job | undefined, error: Error) =>
+  worker.on("failed", (job: Job | undefined, error: Error) => {
     logger.warn(
       { err: error, jobId: job?.id, job: job?.name, attemptsMade: job?.attemptsMade },
       "job failed",
-    ),
-  );
+    );
+    if (job && failedForGood(job, error)) void recordFailedJob(deps, queue, job, error);
+  });
   return worker;
 }
 
@@ -108,6 +117,60 @@ async function runJob(
     return await processor(job, deps);
   } catch (error) {
     throw asUnrecoverable(error);
+  }
+}
+
+/** Whether this failure was the job's last: out of attempts, or one no retry can help. */
+export function failedForGood(job: Pick<Job, "attemptsMade" | "opts">, error: Error): boolean {
+  return error instanceof UnrecoverableError || job.attemptsMade >= (job.opts.attempts ?? 1);
+}
+
+/**
+ * A job that failed for good, kept where an Admin can read it (it was a log line only). The row
+ * names the job and the error's class, never the job's data or the error's words: a provider's
+ * error can quote what it was sent. The words are in the log and, for agent and media jobs, in
+ * the queue report for as long as BullMQ keeps the job.
+ */
+async function recordFailedJob(
+  deps: Deps,
+  queue: QueueName,
+  job: Job,
+  error: Error,
+): Promise<void> {
+  const attempts = `${job.attemptsMade} attempt${job.attemptsMade === 1 ? "" : "s"}`;
+  await recordSystemEvent(deps, {
+    kind: "job.failed",
+    level: "error",
+    source: job.name,
+    message: `${job.name} failed for good after ${attempts} (${error.name}).`,
+    data: {
+      queue,
+      job: job.name,
+      jobId: String(job.id ?? ""),
+      attempts: job.attemptsMade,
+      error: error.name,
+    },
+  });
+}
+
+/** One check that Redis still holds every scheduler; never throws (it runs on a timer). */
+export async function keepSchedulers(deps: Deps): Promise<void> {
+  try {
+    const restored = await restoreMissingSchedulers(deps.queues, deps.config);
+    if (restored.length === 0) return;
+    deps.logger.warn(
+      { schedulers: restored },
+      "job schedulers were missing and were registered again",
+    );
+    const one = restored.length === 1;
+    await recordSystemEvent(deps, {
+      kind: "schedulers.restored",
+      level: "warn",
+      message: `Redis no longer held ${restored.length} timed job${one ? "" : "s"} (${restored.join(", ")}); ${one ? "it was" : "they were"} registered again.`,
+      data: { schedulers: restored.join(",") },
+    });
+  } catch (error) {
+    deps.logger.warn({ err: error }, "could not check the job schedulers");
   }
 }
 

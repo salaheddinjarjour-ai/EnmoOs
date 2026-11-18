@@ -279,9 +279,10 @@ async function holdScheduledPosts(
 
 /**
  * PATCH /clients/:id. Turning requireClientApproval on also holds the posts already scheduled that
- * the client hasn't approved; `heldPosts` in the response and the audit row says how many. The
- * change and its audit row commit first, the holds follow one post at a time, and the audit row
- * is then completed with the count.
+ * the client hasn't approved; `heldPosts` in the response says how many. The change and its audit
+ * row commit first, the holds follow one post at a time, and a second audit row
+ * (client.posts_held) then records the count: the audit log is append-only at the database, so
+ * the first row is not completed afterwards.
  */
 export async function updateClient(
   deps: Pick<Deps, "prisma" | "realtime" | "clock" | "logger" | "storage">,
@@ -304,15 +305,15 @@ export async function updateClient(
   const changed = Object.entries(patch)
     .filter(([, value]) => value !== undefined)
     .map(([field]) => field);
-  let saved: { client: ClientDto; auditId: string };
+  let saved: { client: ClientDto };
   try {
     saved = await deps.prisma.$transaction(async (tx) => {
       await requireEditableClient(tx, id);
       const row = await updateUnarchived(tx, id, data);
-      const audit = await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(id), {
+      await auditChange(tx, actor, AUDIT_ACTIONS.clientUpdate, clientEntity(id), {
         fields: changed,
       });
-      return { client: toClientDto(row), auditId: audit.id };
+      return { client: toClientDto(row) };
     });
   } catch (error) {
     if (patch.slug !== undefined && isPrismaError(error, "P2002")) throw slugTaken(patch.slug);
@@ -321,11 +322,11 @@ export async function updateClient(
   if (patch.requireClientApproval !== true) return saved.client;
 
   const heldPosts = await holdScheduledPosts(deps, id);
-  await deps.prisma.auditLog
-    .update({ where: { id: saved.auditId }, data: { data: { fields: changed, heldPosts } } })
-    .catch((error: unknown) => {
-      deps.logger.error({ err: error, clientId: id }, "could not add the held count to the audit");
-    });
+  await auditChange(deps.prisma, actor, AUDIT_ACTIONS.clientPostsHeld, clientEntity(id), {
+    heldPosts,
+  }).catch((error: unknown) => {
+    deps.logger.error({ err: error, clientId: id }, "could not record the held count in the audit");
+  });
   return { ...saved.client, heldPosts };
 }
 

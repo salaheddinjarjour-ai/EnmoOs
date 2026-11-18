@@ -26,7 +26,8 @@ import { createAgentMessage, messageCreated } from "./messages";
  * posts a message changes; this file applies them and says what happened, so what the thread
  * reports is what the code did. A post waiting for approval goes back at once, through the same
  * decision as Request changes. A post still being made has no round to send it back in, so the
- * change waits in manager.steerApply until its draft is ready.
+ * change waits in manager.steerApply until its draft is ready. A post that stopped on a problem is
+ * neither: the person is told so at once, and told again if it stops while a change waits.
  */
 
 /** How often a waiting change looks at its post again. */
@@ -47,10 +48,40 @@ const FINISHED: ReadonlySet<PostStatus> = new Set([
   "SCORED",
 ]);
 
-export function steerStateOf(status: PostStatus): SteerPostState {
+/**
+ * `stopped`: one of the post's steps was handed to a person (stoppedPostIds). Such a post is not
+ * being made, whatever its status says, and nothing moves it until that step is retried.
+ */
+export function steerStateOf(status: PostStatus, stopped = false): SteerPostState {
   if (status === "FAILED") return "failed";
   if (status === "PENDING_APPROVAL") return "waiting for approval";
-  return FINISHED.has(status) ? "approved" : "being made";
+  if (FINISHED.has(status)) return "approved";
+  return stopped ? "stopped" : "being made";
+}
+
+/**
+ * The posts, of the campaign's `postIds`, behind a step that stopped and waits for a person to
+ * retry it: a step of their own, or one of the whole campaign (the strategy has no post), which
+ * holds every post behind it.
+ */
+export async function stoppedPostIds(
+  deps: Pick<Deps, "prisma">,
+  campaignId: string,
+  postIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (postIds.length === 0) return new Set();
+  const rows = await deps.prisma.agentTask.findMany({
+    where: {
+      status: { in: ["ESCALATED", "FAILED"] },
+      OR: [
+        { postId: { in: [...postIds] } },
+        { postId: null, graph: { campaignId, status: { in: ["APPROVED", "COMPLETED"] } } },
+      ],
+    },
+    select: { postId: true },
+  });
+  if (rows.some((row) => row.postId === null)) return new Set(postIds);
+  return new Set(rows.flatMap((row) => (row.postId ? [row.postId] : [])));
 }
 
 export async function runSteer(
@@ -106,6 +137,11 @@ async function answer(deps: Deps, job: ManagerSteerJob): Promise<void> {
     select: { role: true, content: true, threadId: true },
   });
   if (message?.role !== "USER" || message.threadId !== threadId) return;
+  const stopped = await stoppedPostIds(
+    deps,
+    campaign.id,
+    campaign.posts.map((post) => post.id),
+  );
 
   let result;
   try {
@@ -121,7 +157,7 @@ async function answer(deps: Deps, job: ManagerSteerJob): Promise<void> {
           type: post.type,
           hook: post.hook ?? "",
           caption: captionOf(post.copy).slice(0, STEER_LIMITS.captionMaxChars),
-          state: steerStateOf(post.status),
+          state: steerStateOf(post.status, stopped.has(post.id)),
         })),
       },
       { taskId: null, campaignId: campaign.id, clientId: campaign.clientId },
@@ -231,7 +267,15 @@ async function sendBack(
   if (post.status === "FAILED") {
     return `${post.ref} stopped on a problem, so it can't take a change until it is retried.`;
   }
-  if (post.status !== "PENDING_APPROVAL") return null;
+  if (post.status !== "PENDING_APPROVAL") {
+    // A stopped post has no draft on its way: saying the note "goes to the team as soon as its
+    // draft is ready" would be a promise nothing keeps (and the note would be dropped hours later).
+    const stopped = await stoppedPostIds(deps, change.campaignId, [post.id]);
+    if (stopped.has(post.id)) {
+      return `${post.ref} has stopped on a problem and is waiting for a person, so I did not send your note. Retry it from its card in this thread, then send the note again.`;
+    }
+    return null;
+  }
   const round = await deps.prisma.approvalRequest.findFirst({
     where: { postId: post.id, status: "PENDING" },
     orderBy: { round: "desc" },

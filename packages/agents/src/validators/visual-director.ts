@@ -1,5 +1,6 @@
 import {
   COPY_SHAPE_BY_POST_TYPE,
+  RULE_CODE,
   aspectRatioFor,
   compileBannedWords,
   type AutomatedCheck,
@@ -146,6 +147,7 @@ function kindIssues(shot: Shot, i: number, input: VisualDirectInput): Issue[] {
     if (!capabilities.video) {
       issues.push({
         path: `shots[${i}].kind`,
+        code: RULE_CODE.visualNoVideoProvider,
         message: "The visual provider renders no video; make this an IMAGE shot.",
       });
     } else if (!scripted) {

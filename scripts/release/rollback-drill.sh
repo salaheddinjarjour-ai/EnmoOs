@@ -30,6 +30,7 @@ BRANCH=(
   0019_design_workspaces
   0020_design_artifacts
   0021_schedule_proposals
+  0022_system_health
 )
 ROLLBACK_0015_LOGO_IDEAS='DROP TABLE "LogoIdea"; DROP TABLE "LogoSet";'
 STAMP=$(date +%s)

@@ -1,5 +1,11 @@
 import type { z } from "zod";
-import { issuesFromZodError, type AgentName, type Issue, type RunOutcome } from "@enmo/shared";
+import {
+  issuesFromZodError,
+  type AgentName,
+  type Issue,
+  type RunOutcome,
+  providerErrorCode,
+} from "@enmo/shared";
 import { agentKey, type AgentDefinition } from "./definition";
 import {
   AgentEscalation,
@@ -285,12 +291,31 @@ export async function runAgent<I, O>(
   });
 }
 
-/** Why an LLM call threw, as the API_ERROR attempt (and a rejection's escalation) states it. */
+/** The HTTP status an error from the provider carries (the SDK's errors and a rejection do). */
+function httpStatusOf(error: unknown): number | null {
+  if (typeof error !== "object" || error === null || !("status" in error)) return null;
+  const { status } = error;
+  return typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599
+    ? status
+    : null;
+}
+
+/**
+ * Why an LLM call threw, as the API_ERROR attempt (and a rejection's escalation) states it. The
+ * provider's HTTP status, when it sent one, is kept as the issue's code: what reads the attempt
+ * later (the health list's playbooks) tells a refused key from an overload by it, not by the words.
+ */
 function callFailure(error: unknown): Issue {
   const detail = (error instanceof Error ? error.message : String(error)).slice(0, CALL_ERROR_CAP);
-  return error instanceof LlmRequestRejected
-    ? { path: "", message: `The model provider rejected the request: ${detail}` }
-    : { path: "", message: `The model call failed: ${detail}` };
+  const status = httpStatusOf(error);
+  return {
+    path: "",
+    message:
+      error instanceof LlmRequestRejected
+        ? `The model provider rejected the request: ${detail}`
+        : `The model call failed: ${detail}`,
+    ...(status === null ? {} : { code: providerErrorCode(status) }),
+  };
 }
 
 /** Images first: the Messages API documents image-then-text as the order models read best. */

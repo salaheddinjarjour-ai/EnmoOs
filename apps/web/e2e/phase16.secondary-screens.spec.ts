@@ -389,6 +389,7 @@ test("Developer opens with four plain readiness cards, and says what to do when 
     await expect(page.getByText(KEYS_NOTE)).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Developer" }).getByRole("tab")).toHaveText([
       "Status",
+      "Health",
       "Integrations",
       "Usage",
       "Updates",

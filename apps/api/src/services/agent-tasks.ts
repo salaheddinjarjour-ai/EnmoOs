@@ -1,14 +1,20 @@
 import type { Prisma } from "@enmo/db";
-import { Feedback, type AgentTaskDto, type ResolveAgentTaskRequest } from "@enmo/shared";
+import {
+  AUDIT_ACTIONS,
+  Feedback,
+  type AgentTaskDto,
+  type ResolveAgentTaskRequest,
+} from "@enmo/shared";
 import type { Deps } from "../deps";
 import { conflict, notFound } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { EventBatch } from "../orchestrator/events";
 import { postUpdated } from "../orchestrator/post-status";
-import { requeueTask } from "../orchestrator/sweeper";
+import { enqueueRequeued, requeueTaskIn } from "../orchestrator/sweeper";
 import { taskAction } from "../orchestrator/tasks";
 import { acceptBestTake } from "../orchestrator/visuals";
 import type { ServiceUser } from "./actor";
+import { AUDIT_ENTITY, recordAudit } from "./audit";
 
 /*
  * AgentTasks as people see them: the campaign's task list and the escalation "resolve" action
@@ -93,11 +99,12 @@ async function getAgentTask(deps: Deps, taskId: string): Promise<AgentTaskDto> {
  * contract attempts and clears the post's needsAttention; `accept_best` (visual review
  * escalations) keeps each shot's best take so far (orchestrator/visuals.ts). CONFLICT for a task
  * in any other status, or for `accept_best` on a task that renders nothing; NOT_FOUND when
- * missing.
+ * missing. Both are audited: who did it, and for a retry what it replaced (the status the task
+ * stopped in, its stored error, the attempts it had made), which the retry itself clears.
  */
 export async function resolveTask(
   deps: Deps,
-  _user: ServiceUser,
+  user: ServiceUser,
   taskId: string,
   action: ResolveAgentTaskRequest["action"],
 ): Promise<AgentTaskDto> {
@@ -124,31 +131,81 @@ export async function resolveTask(
         throw conflict("This task has no takes to accept; retry it instead");
       }
       await acceptBestTake(deps, taskId);
+      await recordAudit(deps.prisma, {
+        actorId: user.id,
+        action: AUDIT_ACTIONS.taskAcceptBest,
+        entityType: AUDIT_ENTITY.agentTask,
+        entityId: taskId,
+        data: { agent: task.agent, action: task.action, postId: task.postId },
+        ip: user.ip,
+      });
       return getAgentTask(deps, taskId);
     case "retry":
-      await retryTask(deps, taskId, task.postId);
+      await retryTask(deps, user, taskId);
       return getAgentTask(deps, taskId);
   }
 }
 
-async function retryTask(deps: Deps, taskId: string, postId: string | null): Promise<void> {
+/**
+ * Retry, as one change: the task goes back to QUEUED, the audit row that keeps what the retry
+ * replaced is written, and the post's flag is cleared, all in one transaction. The job is queued
+ * only once that has committed.
+ */
+async function retryTask(deps: Deps, user: ServiceUser, taskId: string): Promise<void> {
   const now = deps.clock.now();
-  const requeued = await requeueTask(deps, taskId, ["ESCALATED", "FAILED"], {
-    token: `retry-${now.getTime().toString(36)}`,
-    error: null,
-    resetAttempts: true,
+  const token = `retry-${now.getTime().toString(36)}`;
+  const events = new EventBatch();
+  const requeued = await deps.prisma.$transaction(async (tx) => {
+    const before = await tx.agentTask.findUnique({
+      where: { id: taskId },
+      select: {
+        status: true,
+        error: true,
+        contractAttempts: true,
+        agent: true,
+        action: true,
+        postId: true,
+        graph: { select: { campaignId: true } },
+      },
+    });
+    if (!before) return null;
+    const task = await requeueTaskIn(tx, now, taskId, ["ESCALATED", "FAILED"], {
+      error: null,
+      resetAttempts: true,
+    });
+    if (!task) return null;
+    await recordAudit(tx, {
+      actorId: user.id,
+      action: AUDIT_ACTIONS.taskRetry,
+      entityType: AUDIT_ENTITY.agentTask,
+      entityId: taskId,
+      data: {
+        agent: before.agent,
+        action: before.action,
+        campaignId: before.graph.campaignId,
+        postId: before.postId,
+        previousStatus: before.status,
+        previousError: before.error,
+        previousAttempts: before.contractAttempts,
+      },
+      ip: user.ip,
+    });
+    if (before.postId) {
+      // The post still needs attention while another of its tasks is escalated or failed.
+      const stillStuck = await tx.agentTask.count({
+        where: { postId: before.postId, status: { in: ["ESCALATED", "FAILED"] } },
+      });
+      if (stillStuck === 0) {
+        const post = await tx.post.update({
+          where: { id: before.postId },
+          data: { needsAttention: false, attentionReason: null },
+        });
+        postUpdated(events, post);
+      }
+    }
+    return task;
   });
   if (!requeued) throw conflict("The task was resolved by someone else meanwhile");
-  if (!postId) return;
-
-  // The post still needs attention while another of its tasks is escalated or failed.
-  const stillStuck = await deps.prisma.agentTask.count({
-    where: { postId, status: { in: ["ESCALATED", "FAILED"] } },
-  });
-  if (stillStuck > 0) return;
-  const post = await deps.prisma.post.update({
-    where: { id: postId },
-    data: { needsAttention: false, attentionReason: null },
-  });
-  await postUpdated(new EventBatch(), post).publish(deps);
+  await enqueueRequeued(deps, requeued, token);
+  await events.publish(deps);
 }

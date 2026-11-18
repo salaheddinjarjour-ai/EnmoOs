@@ -31,10 +31,40 @@ const run = (cmd, args, env = {}) =>
 const readJson = async (file) => JSON.parse(await readFile(path.join(ROOT, file), "utf8"));
 const writeJson = (file, value) => writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
 
+/* ---------------- the build stamp ---------------- */
+
+// Which build this is: both uploads carry it as build.json, the API reports it (Developer shows
+// it and every server event is marked with it) and the web app has it built in, so a web and an
+// API from two different builds can be told apart. Until this nothing said what was live.
+const git = (...args) => {
+  try {
+    return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+};
+const commit = git("rev-parse", "HEAD") || "unknown";
+const dirty = git("status", "--porcelain") !== "";
+const builtAt = new Date().toISOString();
+const branchName = git("rev-parse", "--abbrev-ref", "HEAD");
+const BUILD = {
+  // With SKIP_BUILD the code being packaged was built earlier, maybe from another commit: the
+  // stamp then says it is the commit of the packaging, not of the build.
+  id: `${commit.slice(0, 7)}${dirty ? "-dirty" : ""}${process.env.SKIP_BUILD === "1" ? "-prebuilt" : ""}`,
+  commit,
+  // A detached checkout (CI) answers "HEAD", which is no branch.
+  branch: branchName && branchName !== "HEAD" ? branchName : null,
+  dirty,
+  builtAt,
+};
+
 if (process.env.SKIP_BUILD !== "1") {
   run("pnpm", ["turbo", "run", "build", "--filter=@enmo/api..."]);
   // .env.production keeps NEXT_PUBLIC_API_URL=same-origin: the browser only talks to app.
-  run("pnpm", ["--filter", "@enmo/web", "build"], { ENMO_WEB_TARGET: "node" });
+  run("pnpm", ["--filter", "@enmo/web", "build"], {
+    ENMO_WEB_TARGET: "node",
+    NEXT_PUBLIC_ENMO_BUILD: BUILD.id,
+  });
 }
 
 await rm(OUT, { recursive: true, force: true });
@@ -49,6 +79,8 @@ await cp(path.join(ROOT, "packages/db/prisma"), path.join(api, "prisma"), { recu
 await cp(path.join(DEPLOY, "api-prisma.config.mjs"), path.join(api, "prisma.config.mjs"));
 await cp(path.join(DEPLOY, "api-start.mjs"), path.join(api, "start.mjs"));
 await cp(path.join(DEPLOY, "api-ffmpeg.mjs"), path.join(api, "ffmpeg.mjs"));
+await cp(path.join(DEPLOY, "api-boot-report.mjs"), path.join(api, "boot-report.mjs"));
+await writeJson(path.join(api, "build.json"), BUILD);
 // The brand TTFs sharp sets overlay text in. The bundle finds them through @enmo/providers in the
 // monorepo; without the workspace packages it looks in a fonts directory beside dist.
 await cp(path.join(ROOT, "packages/providers/fonts"), path.join(api, "fonts"), { recursive: true });
@@ -89,6 +121,7 @@ if (existsSync(path.join(ROOT, "apps/web/public"))) {
   await cp(path.join(ROOT, "apps/web/public"), path.join(web, "public"), { recursive: true });
 }
 await cp(path.join(DEPLOY, "web-start.mjs"), path.join(web, "start.mjs"));
+await writeJson(path.join(web, "build.json"), BUILD);
 // The standalone server needs only Next and React at run time; everything else is in .next.
 const pick = (...names) =>
   Object.fromEntries(names.map((name) => [name, webPkg.dependencies[name]]));
@@ -129,6 +162,7 @@ function zipDirectory(dir, zip) {
   }
 }
 
+console.log(`build ${BUILD.id} (${BUILD.branch ?? "no branch"}), packaged ${BUILD.builtAt}`);
 for (const name of ["api", "web"]) {
   const zip = path.join(OUT, `enmo-${name}.zip`);
   zipDirectory(path.join(OUT, name), zip);

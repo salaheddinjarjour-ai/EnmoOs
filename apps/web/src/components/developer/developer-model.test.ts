@@ -1,14 +1,51 @@
 import type { CapabilitiesResponse } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
-import { developerTabOf, KEYS_NOTE, readinessCards, runtimeRows } from "./developer-model";
+import {
+  DEVELOPER_TABS,
+  developerTabOf,
+  KEYS_NOTE,
+  readinessCards,
+  runningBuildLine,
+  runtimeRows,
+} from "./developer-model";
 
 describe("developerTabOf", () => {
   it("reads the tab from the address and falls back to Status", () => {
+    expect(developerTabOf("health")).toBe("health");
     expect(developerTabOf("integrations")).toBe("integrations");
     expect(developerTabOf("usage")).toBe("usage");
     expect(developerTabOf("updates")).toBe("updates");
     expect(developerTabOf("nope")).toBe("status");
     expect(developerTabOf(null)).toBe("status");
+  });
+
+  it("puts Health second, after Status, which stays the tab Developer opens on", () => {
+    expect(DEVELOPER_TABS.map((tab) => tab.label)).toEqual([
+      "Status",
+      "Health",
+      "Integrations",
+      "Usage",
+      "Updates",
+    ]);
+  });
+});
+
+describe("runningBuildLine", () => {
+  const capabilities = (fields: Record<string, unknown>) =>
+    fields as unknown as CapabilitiesResponse;
+
+  it("names the packaged build the API runs", () => {
+    expect(runningBuildLine(capabilities({ build: "9c7d77c · 13 Nov 2026 06:14 UTC" }))).toBe(
+      "Running build: 9c7d77c · 13 Nov 2026 06:14 UTC",
+    );
+  });
+
+  it("says when the server was not packaged, and nothing for an API that doesn't report it", () => {
+    expect(runningBuildLine(capabilities({ build: null }))).toBe(
+      "Running build: not a packaged build",
+    );
+    expect(runningBuildLine(capabilities({}))).toBeNull();
+    expect(runningBuildLine(undefined)).toBeNull();
   });
 });
 
@@ -94,6 +131,50 @@ describe("readinessCards", () => {
     );
     expect(unaudited[2]).toMatchObject({ badge: "Live", readiness: "partly" });
     expect(unaudited[2]!.note).toMatch(/TikTok shows posts only to the account/);
+  });
+
+  it("says Stills only, not that Higgsfield makes the clips, when no video model is set", () => {
+    const stills = { visual: { provider: "higgsfield", video: false } };
+    const joined = readinessCards(capabilities({ ...stills, videoAssembly: "ffmpeg" }))[1]!;
+    expect(joined).toMatchObject({ badge: "Stills only", readiness: "limited" });
+    expect(joined.note).toBe(
+      "No video model is set on the server (HIGGSFIELD_VIDEO_MODEL), so a video is made of still pictures, joined by ffmpeg.",
+    );
+    expect(readinessCards(capabilities({ ...stills, videoAssembly: "remotion" }))[1]!.note).toMatch(
+      /still pictures, joined by Remotion\.$/,
+    );
+
+    // No engine either: still the first scene only, and that scene is a still picture.
+    const first = readinessCards(capabilities({ ...stills, videoAssembly: "noop" }))[1]!;
+    expect(first).toMatchObject({ badge: "First clip only", readiness: "limited" });
+    expect(first.note).toBe(
+      "No video engine on this server, and no video model is set (HIGGSFIELD_VIDEO_MODEL): a video goes out as the still picture of its first scene, its text only in previews.",
+    );
+  });
+
+  it("keeps the video card as it was with a video model, or an API that doesn't say", () => {
+    for (const visual of [{ provider: "higgsfield", video: true }, { provider: "higgsfield" }]) {
+      const card = readinessCards(capabilities({ visual, videoAssembly: "ffmpeg" }))[1]!;
+      expect(card).toMatchObject({ badge: "Set up", readiness: "set-up" });
+      expect(card.note).toMatch(/^Higgsfield makes the clips and ffmpeg is set up to join them/);
+    }
+    // The stand-in makes placeholder clips: the missing video model is not what limits it.
+    expect(
+      readinessCards(
+        capabilities({ visual: { provider: "mock", video: true }, videoAssembly: "ffmpeg" }),
+      )[1],
+    ).toMatchObject({ badge: "Stand-in clips", readiness: "stand-in" });
+  });
+
+  it("doesn't say test numbers are marked in Results on a server that leaves them out", () => {
+    const hidden = readinessCards(capabilities({ simulatedResults: false }))[3]!;
+    expect(hidden).toMatchObject({ badge: "Test numbers", readiness: "stand-in" });
+    expect(hidden.note).toBe(
+      "Test runs get simulated numbers; this server leaves them out of Results.",
+    );
+    const marked = "Test runs get simulated numbers, marked as test numbers in Results.";
+    expect(readinessCards(capabilities({ simulatedResults: true }))[3]!.note).toBe(marked);
+    expect(readinessCards(capabilities())[3]!.note).toBe(marked);
   });
 });
 

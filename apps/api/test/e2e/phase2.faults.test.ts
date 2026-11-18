@@ -301,8 +301,9 @@ describe("phase2 faults", () => {
     const copywriter = await db.chatMessage.findFirstOrThrow({
       where: { threadId: seeded.threadId, agent: "COPYWRITER", kind: "TEXT" },
     });
+    // No tick on a share that didn't finish: two of three drafts are done, one waits for a person.
     expect(copywriter.content).toBe(
-      "Copywriter ✓ 2/3 — copy drafted. 1 task escalated to a human.",
+      "Copywriter 2/3 — copy drafted for 2 of 3. 1 task escalated to a human.",
     );
 
     // Once the escalation is retried, p2 gets a card of its own.

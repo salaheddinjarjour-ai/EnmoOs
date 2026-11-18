@@ -12,7 +12,12 @@ import {
   type Team,
 } from "../helpers/route-fixtures";
 import type { ManagerSteerApplyJob, ManagerSteerJob } from "../../src/jobs/queues";
-import { runSteer, runSteerApply, STEER_APPLY_MAX_TRIES } from "../../src/orchestrator/steer";
+import {
+  runSteer,
+  runSteerApply,
+  STEER_APPLY_MAX_TRIES,
+  steerStateOf,
+} from "../../src/orchestrator/steer";
 
 /* Talking to the Manager while a campaign is in production (orchestrator/steer.ts). */
 
@@ -33,7 +38,10 @@ beforeEach(async () => {
   team = await createTeam();
 });
 
-async function pipeline(input: { postCount: number; postStatus?: "DRAFTING" | "APPROVED" }) {
+async function pipeline(input: {
+  postCount: number;
+  postStatus?: "DRAFTING" | "ADAPTING" | "APPROVED";
+}) {
   const client = await createClient({ name: "Test Cafe", timezone: "UTC" });
   return { client, ...(await seedPipeline({ createdBy: team.manager, client, ...input })) };
 }
@@ -210,5 +218,111 @@ describe("a change for a post still being made", () => {
     const { job, threadId } = await waiting();
     await runSteerApply(t.deps, { ...job, tries: STEER_APPLY_MAX_TRIES - 1 });
     expect((await lastReply(threadId))?.content).toContain("I did not send your note");
+  });
+});
+
+/*
+ * On live, 13 Nov 2026: a reel's adapt step was handed to a person, the owner wrote "Fix it", and
+ * the Manager answered "p1 is still being made, so your note goes to the team as soon as its
+ * draft is ready." Nothing was being made; two hours later the note was dropped.
+ */
+describe("a change for a post that stopped on a problem", () => {
+  const STOPPED_REPLY =
+    "p1 has stopped on a problem and is waiting for a person, so I did not send your note. Retry it from its card in this thread, then send the note again.";
+
+  async function stop(postId: string) {
+    const task = await testDb().agentTask.findFirstOrThrow({ where: { postId } });
+    await testDb().agentTask.update({
+      where: { id: task.id },
+      data: { status: "ESCALATED", error: "Adapter (adapt, p1) kept returning output." },
+    });
+  }
+
+  const applyJobs = async (messageId: string) =>
+    (await queuedJobs(t.deps)).filter(
+      (row) =>
+        row.name === "manager.steerApply" &&
+        (row.data as ManagerSteerApplyJob).messageId === messageId,
+    );
+
+  /** The states of the posts as the Manager's last steer run was given them. */
+  async function statesGiven(campaignId: string) {
+    const run = await testDb().agentRun.findFirstOrThrow({
+      where: { campaignId, agent: "MANAGER", action: "steer" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { inputSnapshot: true },
+    });
+    const { posts } = run.inputSnapshot as { posts: { ref: string; state: string }[] };
+    return posts.map((post) => `${post.ref}: ${post.state}`);
+  }
+
+  it("says at once that the post stopped, and leaves no note waiting on it", async () => {
+    const { threadId, posts, campaign } = await pipeline({ postCount: 1, postStatus: "ADAPTING" });
+    await stop(posts[0]!.id);
+    const message = await write(threadId, "p1 fix it");
+    expect((await lastReply(threadId))?.content).toBe(STOPPED_REPLY);
+    expect(await applyJobs(message.id)).toEqual([]);
+    // The Manager read the post as stopped, not as on its way.
+    expect(await statesGiven(campaign.id)).toEqual(["p1: stopped"]);
+  });
+
+  it("counts a post behind a stopped step of the whole campaign as stopped too", async () => {
+    // The strategy has no post of its own: when it stops, every post behind it waits with it.
+    const { threadId, graph, campaign } = await pipeline({ postCount: 2, postStatus: "DRAFTING" });
+    const now = new Date();
+    await testDb().agentTask.create({
+      data: {
+        graphId: graph.id,
+        nodeKey: "strategy-stopped",
+        agent: "STRATEGIST",
+        action: "strategy",
+        postId: null,
+        dependsOn: [],
+        status: "ESCALATED",
+        contractAttempts: 3,
+        error: "Strategist (strategy) refused the request.",
+        queuedAt: now,
+        startedAt: now,
+        finishedAt: now,
+      },
+    });
+    const message = await write(threadId, "p1 make the caption shorter");
+    expect((await lastReply(threadId))?.content).toBe(STOPPED_REPLY);
+    expect(await applyJobs(message.id)).toEqual([]);
+    expect(await statesGiven(campaign.id)).toEqual(["p1: stopped", "p2: stopped"]);
+  });
+
+  it("still calls a post in the works being made when nothing has stopped", async () => {
+    const { threadId, campaign } = await pipeline({ postCount: 1, postStatus: "DRAFTING" });
+    await write(threadId, "p1 make the caption shorter");
+    expect((await lastReply(threadId))?.content).toContain("as soon as its draft is ready");
+    expect(await statesGiven(campaign.id)).toEqual(["p1: being made"]);
+  });
+
+  it("tells a note that was waiting as soon as its post stops", async () => {
+    const { threadId, posts } = await pipeline({ postCount: 1, postStatus: "DRAFTING" });
+    const message = await write(threadId, "p1 make the caption shorter");
+    expect((await lastReply(threadId))?.content).toContain("as soon as its draft is ready");
+    const [job] = await applyJobs(message.id);
+    expect(job).toBeDefined();
+
+    await stop(posts[0]!.id);
+    await runSteerApply(t.deps, job!.data as ManagerSteerApplyJob);
+    expect((await lastReply(threadId))?.content).toBe(STOPPED_REPLY);
+    // It does not look again: the note was answered.
+    const tries = (await applyJobs(message.id)).map(
+      (row) => (row.data as ManagerSteerApplyJob).tries,
+    );
+    expect(tries).toEqual([0]);
+  });
+
+  it("tells the Manager the post stopped, so its own answer doesn't call it on the way", () => {
+    expect(steerStateOf("ADAPTING")).toBe("being made");
+    expect(steerStateOf("ADAPTING", true)).toBe("stopped");
+    expect(steerStateOf("DRAFTING", true)).toBe("stopped");
+    // A post past the making keeps its own state.
+    expect(steerStateOf("PENDING_APPROVAL", true)).toBe("waiting for approval");
+    expect(steerStateOf("APPROVED", true)).toBe("approved");
+    expect(steerStateOf("FAILED", true)).toBe("failed");
   });
 });
