@@ -32,6 +32,10 @@ process.env.ENMO_BUILD_FILE ??= path.join(import.meta.dirname, "build.json");
 // room for it. Read before anything loads sharp; the app's settings still win.
 process.env.VIPS_CONCURRENCY ??= "2";
 process.env.MEDIA_CONCURRENCY ??= "2";
+// Hostinger starts two processes of this app, and Supabase's free session pooler allows about 15
+// connections in all: 10 each (pg's default) ran it out on 18 Nov 2026, and the dashboard's alerts
+// answered 500 while a video was being made. Five each leaves room for the migration at start.
+process.env.DATABASE_POOL_MAX ??= "5";
 
 // Hostinger's install can leave Prisma's downloaded engine binaries without the execute bit, and
 // migrate deploy then fails with EACCES. Restore it before spawning them.

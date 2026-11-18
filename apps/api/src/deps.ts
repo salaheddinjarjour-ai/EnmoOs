@@ -293,7 +293,8 @@ function createPublishers(
 
 export function createDeps(config: Config, overrides: DepsOverrides = {}): Deps {
   const logger = overrides.logger ?? createLogger({ level: config.LOG_LEVEL, name: "enmo-api" });
-  const prisma = overrides.prisma ?? createPrisma(config.DATABASE_URL);
+  const prisma =
+    overrides.prisma ?? createPrisma(config.DATABASE_URL, { max: config.DATABASE_POOL_MAX });
   const redis = overrides.redis ?? createRedis(config.REDIS_URL, logger);
   const clock = overrides.clock ?? systemClock;
   const tokenCipher = createTokenCipher(config.TOKEN_ENC_KEY);
