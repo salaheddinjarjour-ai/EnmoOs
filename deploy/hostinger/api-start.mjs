@@ -26,6 +26,17 @@ const failedBefore = failedStarts(REPORT);
 process.env.ENMO_BOOT_REPORT_FILE ??= REPORT;
 process.env.ENMO_BUILD_FILE ??= path.join(import.meta.dirname, "build.json");
 
+// Hostinger caps the threads of the whole account (this API, ffmpeg and the web app together), and
+// libvips (sharp) otherwise starts one per core of a large shared machine: on 17 Nov 2026 ffmpeg
+// could not get a thread and a video failed. Fewer image threads and fewer media jobs at once keep
+// room for it. Read before anything loads sharp; the app's settings still win.
+process.env.VIPS_CONCURRENCY ??= "2";
+process.env.MEDIA_CONCURRENCY ??= "2";
+// Hostinger starts two processes of this app, and Supabase's free session pooler allows about 15
+// connections in all: 10 each (pg's default) ran it out on 18 Nov 2026, and the dashboard's alerts
+// answered 500 while a video was being made. Five each leaves room for the migration at start.
+process.env.DATABASE_POOL_MAX ??= "5";
+
 // Hostinger's install can leave Prisma's downloaded engine binaries without the execute bit, and
 // migrate deploy then fails with EACCES. Restore it before spawning them.
 const enginesDir = path.join(import.meta.dirname, "node_modules/@prisma/engines");

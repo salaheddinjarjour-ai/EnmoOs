@@ -233,6 +233,12 @@ const EnvSchema = z.object({
     .string()
     .regex(/^postgres(ql)?:\/\//, "Expected a postgresql:// URL")
     .default("postgresql://postgres@127.0.0.1:54329/enmo_dev"),
+  /**
+   * The most database connections this process holds. Every API process on the host counts
+   * against the database's own limit (Supabase's free session pooler allows about 15), and a host
+   * may run more than one process of the same app.
+   */
+  DATABASE_POOL_MAX: int(1, 100).default(10),
   REDIS_URL: z
     .string()
     .regex(/^rediss?:\/\//, "Expected a redis:// or rediss:// URL")
