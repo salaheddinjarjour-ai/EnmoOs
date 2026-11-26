@@ -57,6 +57,8 @@ export const TeamTaskCardDto = z.object({
   dueDate: IsoDate.nullable(),
   assignee: NamedRef.nullable(),
   client: NamedRef.nullable(),
+  /** The project it is a step of; optional so a response from an API before projects still parses. */
+  project: NamedRef.nullable().default(null),
   createdBy: NamedRef.nullable(),
   commentCount: z.int().nonnegative(),
   completedAt: IsoDateTime.nullable(),
@@ -104,6 +106,8 @@ export const CreateTeamTaskRequest = z.object({
   assigneeId: Id.nullable().default(null),
   /** An active client the task is about; null when it's general. */
   clientId: Id.nullable().default(null),
+  /** A project the task is a step of; null when it stands alone. */
+  projectId: Id.nullable().default(null),
 });
 export type CreateTeamTaskRequest = z.infer<typeof CreateTeamTaskRequest>;
 export type CreateTeamTaskInput = z.input<typeof CreateTeamTaskRequest>;
@@ -120,6 +124,7 @@ export const UpdateTeamTaskRequest = z
     dueDate: IsoDate.nullable(),
     assigneeId: Id.nullable(),
     clientId: Id.nullable(),
+    projectId: Id.nullable(),
     archived: z.boolean(),
   })
   .partial()

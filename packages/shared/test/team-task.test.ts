@@ -18,6 +18,7 @@ describe("team task requests", () => {
       dueDate: null,
       assigneeId: null,
       clientId: null,
+      projectId: null,
     });
   });
 

@@ -8,6 +8,8 @@ import { ProjectCard } from "@/components/clients/ProjectCard";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TaskRows } from "@/components/tasks/TaskRows";
 import { openTasks } from "@/components/tasks/task-lists";
+import { localDay } from "@/components/tasks/tasks-model";
+import { clientOf, nextDateLabel, projectsNeedingMe } from "@/components/projects/projects-model";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
@@ -16,6 +18,7 @@ import { RelativeTime } from "@/components/ui/time";
 import { useApprovals } from "@/hooks/useApprovals";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useClients } from "@/hooks/useClients";
+import { useProjects } from "@/hooks/useProjects";
 import { useTeamTasks } from "@/hooks/useTeamTasks";
 import { errorMessage } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
@@ -122,6 +125,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
           </section>
 
           {canSeeTasks ? <YourTasks client={client} /> : null}
+          {canSeeTasks ? <YourProjects client={client} /> : null}
 
           <section aria-labelledby="home-projects" className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -280,6 +284,79 @@ function YourTasks({ client }: { client: ClientListItem | null }) {
         </p>
       ) : (
         <TaskRows tasks={list.items} show="client" framed />
+      )}
+    </section>
+  );
+}
+
+/** The person's projects that are late or due within two weeks; shown only to project owners. */
+function YourProjects({ client }: { client: ClientListItem | null }) {
+  const { user } = useSession();
+  const projects = useProjects();
+  const today = localDay();
+  const owned = (projects.data ?? []).filter(
+    (project) =>
+      project.owner?.id === user.id &&
+      project.status !== "DONE" &&
+      (!client || project.client?.id === client.id),
+  );
+  if (owned.length === 0) return null;
+  const due = projectsNeedingMe(owned, user.id, today).slice(0, 5);
+  return (
+    <section aria-labelledby="home-your-projects" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="home-your-projects"
+          className="font-display text-xl font-semibold tracking-tight text-paper"
+        >
+          Your projects
+        </h2>
+        <ButtonLink href="/projects?mine=1" variant="secondary" size="sm">
+          {`All ${owned.length} of yours`} <span aria-hidden>→</span>
+        </ButtonLink>
+      </div>
+      {due.length === 0 ? (
+        <p className="rounded-2xl border border-line px-5 py-6 text-sm text-steel">
+          Nothing late and no next step in the next two weeks.
+        </p>
+      ) : (
+        <ul className="flex flex-col overflow-hidden rounded-2xl border border-line">
+          {due.map((project) => {
+            const next = nextDateLabel(project, today);
+            return (
+              <li key={project.id} className="border-b border-line last:border-0">
+                <Link
+                  href={`/projects?p=${encodeURIComponent(project.id)}`}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-raised"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-paper">
+                      <UserText>{project.name}</UserText>
+                    </span>
+                    <span className="block truncate text-xs text-steel">
+                      <UserText>{clientOf(project) || "No client yet"}</UserText>
+                      {project.nextStep ? (
+                        <>
+                          {" · "}
+                          <UserText>{project.nextStep}</UserText>
+                        </>
+                      ) : null}
+                    </span>
+                  </span>
+                  {next ? (
+                    <span
+                      className={
+                        next.late ? "text-xs font-semibold text-red-400" : "text-xs text-steel"
+                      }
+                    >
+                      {next.label}
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

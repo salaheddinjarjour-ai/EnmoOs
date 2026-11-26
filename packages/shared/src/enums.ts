@@ -190,6 +190,21 @@ export type TeamTaskStatus = z.infer<typeof TeamTaskStatus>;
 export const TeamTaskPriority = z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]);
 export type TeamTaskPriority = z.infer<typeof TeamTaskPriority>;
 
+export const ProjectTrack = z.enum(["SYSTEM", "MONTHLY"]);
+export type ProjectTrack = z.infer<typeof ProjectTrack>;
+
+export const ProjectStatus = z.enum([
+  "RUNNING",
+  "WAITING_START",
+  "WAITING_CLIENT",
+  "PAUSED",
+  "DONE",
+]);
+export type ProjectStatus = z.infer<typeof ProjectStatus>;
+
+export const ProjectHealth = z.enum(["GOOD", "ATTENTION", "AT_RISK"]);
+export type ProjectHealth = z.infer<typeof ProjectHealth>;
+
 export const SkillSource = z.enum(["ONBOARDING", "MANUAL", "ANALYST", "BRAND_KIT"]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
@@ -270,6 +285,9 @@ export const PRISMA_ENUMS = {
   OnboardingStatus,
   TeamTaskStatus,
   TeamTaskPriority,
+  ProjectTrack,
+  ProjectStatus,
+  ProjectHealth,
 } as const;
 
 /* App-level enums with no Prisma counterpart (stored as plain strings or only used in config). */

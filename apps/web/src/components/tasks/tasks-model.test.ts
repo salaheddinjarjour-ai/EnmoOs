@@ -32,6 +32,7 @@ function task(fields: Partial<TeamTaskCardDto> = {}): TeamTaskCardDto {
     dueDate: null,
     assignee: null,
     client: null,
+    project: null,
     createdBy: ME_REF,
     commentCount: 0,
     completedAt: null,

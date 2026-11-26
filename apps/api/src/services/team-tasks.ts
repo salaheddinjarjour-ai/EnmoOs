@@ -36,6 +36,7 @@ const MIN_GAP = 1e-6;
 const INCLUDE = {
   assignee: { select: { id: true, name: true } },
   client: { select: { id: true, name: true } },
+  project: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
   _count: { select: { activity: { where: { kind: "comment" } } } },
 } satisfies Prisma.TeamTaskInclude;
@@ -57,6 +58,7 @@ export function toTeamTaskCardDto(row: TaskRow): TeamTaskCardDto {
     dueDate: isoDay(row.dueDate),
     assignee: row.assignee,
     client: row.client,
+    project: row.project,
     createdBy: row.createdBy,
     commentCount: row._count.activity,
     completedAt: row.completedAt?.toISOString() ?? null,
@@ -84,6 +86,17 @@ async function assignee(deps: Deps, userId: string | null) {
   });
   if (!user) throw notFound("Teammate");
   return user;
+}
+
+/** A project that isn't deleted, for a task to be a step of; null for none. */
+async function project(deps: Deps, projectId: string | null) {
+  if (projectId === null) return null;
+  const row = await deps.prisma.project.findFirst({
+    where: { id: projectId, archivedAt: null },
+    select: { id: true, name: true },
+  });
+  if (!row) throw notFound("Project");
+  return row;
 }
 
 async function client(deps: Deps, clientId: string | null) {
@@ -160,7 +173,11 @@ export async function createTeamTask(
   user: ServiceUser,
   body: CreateTeamTaskRequest,
 ): Promise<TeamTaskCardDto> {
-  await Promise.all([assignee(deps, body.assigneeId), client(deps, body.clientId)]);
+  await Promise.all([
+    assignee(deps, body.assigneeId),
+    client(deps, body.clientId),
+    project(deps, body.projectId),
+  ]);
   const row = await deps.prisma.$transaction(async (tx) => {
     const created = await tx.teamTask.create({
       data: {
@@ -172,6 +189,7 @@ export async function createTeamTask(
         dueDate: dayOf(body.dueDate),
         assigneeId: body.assigneeId,
         clientId: body.clientId,
+        projectId: body.projectId,
         createdById: user.id,
         completedAt: body.status === "DONE" ? deps.clock.now() : null,
       },
@@ -203,6 +221,10 @@ export async function updateTeamTask(
     body.assigneeId === undefined || body.assigneeId === current.assigneeId
       ? undefined
       : await assignee(deps, body.assigneeId);
+  const nextProject =
+    body.projectId === undefined || body.projectId === current.projectId
+      ? undefined
+      : await project(deps, body.projectId);
   const nextClient =
     body.clientId === undefined || body.clientId === current.clientId
       ? undefined
@@ -235,6 +257,7 @@ export async function updateTeamTask(
         ...(body.dueDate !== undefined ? { dueDate: dayOf(body.dueDate) } : {}),
         ...(nextAssignee !== undefined ? { assigneeId: nextAssignee?.id ?? null } : {}),
         ...(nextClient !== undefined ? { clientId: nextClient?.id ?? null } : {}),
+        ...(nextProject !== undefined ? { projectId: nextProject?.id ?? null } : {}),
         ...(body.archived !== undefined
           ? { archivedAt: body.archived ? (current.archivedAt ?? deps.clock.now()) : null }
           : {}),

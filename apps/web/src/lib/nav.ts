@@ -15,11 +15,12 @@ export type NavIconName =
   | "results"
   | "team"
   | "developer"
-  | "tasks";
+  | "tasks"
+  | "projects";
 
 /** The main destinations of the top bar, in order. Every screen belongs to one of them. */
 export type MainTabId =
-  "home" | "brief" | "lab" | "tasks" | "calendar" | "results" | "clients" | "more";
+  "home" | "brief" | "lab" | "tasks" | "projects" | "calendar" | "results" | "clients" | "more";
 
 export interface MainTab {
   id: MainTabId;
@@ -31,6 +32,7 @@ export const MAIN_TABS: readonly MainTab[] = [
   { id: "brief", label: "Brief" },
   { id: "lab", label: "EnmoLab" },
   { id: "tasks", label: "Tasks" },
+  { id: "projects", label: "Projects" },
   { id: "calendar", label: "Calendar" },
   { id: "results", label: "Results" },
   { id: "clients", label: "Clients" },
@@ -137,6 +139,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     tab: "tasks",
     primary: true,
     shortcut: "k",
+    requires: "teamTasks.read",
+  },
+  // What ENMO is doing for each client, stage by stage. Team-wide, like the Tasks board.
+  {
+    href: "/projects",
+    label: "Projects",
+    icon: "projects",
+    tab: "projects",
+    primary: true,
+    shortcut: "p",
     requires: "teamTasks.read",
   },
   {

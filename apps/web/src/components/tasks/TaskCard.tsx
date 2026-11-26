@@ -102,7 +102,7 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
         </div>
       </div>
 
-      {task.priority || due || task.client ? (
+      {task.priority || due || task.client || task.project ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {task.priority ? (
             <Badge tone={PRIORITY_TONE[task.priority]}>
@@ -120,6 +120,15 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
               className="max-w-full truncate rounded-full border border-line px-2 py-0.5 text-[11px] text-steel text-left"
             >
               {task.client.name}
+            </span>
+          ) : null}
+          {task.project ? (
+            <span
+              dir="auto"
+              title="Project"
+              className="max-w-full truncate rounded-full border border-enmo/30 px-2 py-0.5 text-[11px] text-steel text-left"
+            >
+              {task.project.name}
             </span>
           ) : null}
         </div>

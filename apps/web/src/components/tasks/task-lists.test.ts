@@ -19,6 +19,7 @@ function task(number: number, patch: Partial<TeamTaskCardDto> = {}): TeamTaskCar
     dueDate: null,
     assignee: ME,
     client: null,
+    project: null,
     createdBy: AMINA,
     commentCount: 0,
     completedAt: null,
