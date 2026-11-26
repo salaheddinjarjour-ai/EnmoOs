@@ -179,6 +179,30 @@ export function ProjectsScreen() {
         />
       </div>
 
+      {deleted ? (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-2.5 text-sm"
+        >
+          <span className="text-paper">
+            Deleted P-{deleted.number} “<UserText>{deleted.name}</UserText>”.
+          </span>
+          <span className="flex gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={undoDelete}
+              disabled={update.isPending}
+            >
+              Undo
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setDeleted(null)}>
+              Dismiss
+            </Button>
+          </span>
+        </div>
+      ) : null}
+
       {projects.isPending ? (
         <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
           {[0, 1, 2, 3, 4].map((i) => (
@@ -204,30 +228,6 @@ export function ProjectsScreen() {
             <Chip value={summary.soon} label="next steps in the next two weeks" />
             <Chip value={summary.late} label="late" tone={summary.late > 0 ? "late" : undefined} />
           </div>
-
-          {deleted ? (
-            <div
-              role="status"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-2.5 text-sm"
-            >
-              <span className="text-paper">
-                Deleted P-{deleted.number} “<UserText>{deleted.name}</UserText>”.
-              </span>
-              <span className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={undoDelete}
-                  disabled={update.isPending}
-                >
-                  Undo
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setDeleted(null)}>
-                  Dismiss
-                </Button>
-              </span>
-            </div>
-          ) : null}
 
           {(search || mine) && shown.length === 0 ? (
             <p className="text-sm text-steel">No projects match.</p>
