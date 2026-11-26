@@ -288,18 +288,18 @@ function PanelBody({
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        onConfirm={() =>
-          update.mutate(
-            { id: project.id, archived: true },
-            {
-              onSuccess: () => {
-                setConfirmDelete(false);
-                onDeleted(project);
-                onClose();
-              },
+        onConfirm={() => {
+          // Wait on the request itself: the list drops the project on success, which closes this
+          // panel before a mutate() callback could run, and the Undo bar would never appear.
+          void update.mutateAsync({ id: project.id, archived: true }).then(
+            () => {
+              setConfirmDelete(false);
+              onDeleted(project);
+              onClose();
             },
-          )
-        }
+            () => undefined, // the dialog shows the error
+          );
+        }}
         title={`Delete P-${project.number}?`}
         description={`“${project.name}” comes off the boards. Its tasks stay on the team's board. You can bring it back from the message that follows.`}
         confirmLabel="Delete project"
