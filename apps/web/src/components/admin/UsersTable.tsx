@@ -134,6 +134,8 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
           phone={user.phone}
           label={`WhatsApp number for ${user.name}`}
           labelHidden
+          // An example number in every empty row would read as everyone's number.
+          placeholder="Add a number"
         />
       </Td>
       <Td label="Status">

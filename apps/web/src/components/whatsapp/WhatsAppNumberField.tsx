@@ -18,6 +18,7 @@ export function WhatsAppNumberField({
   label = "WhatsApp number",
   labelHidden = false,
   hint,
+  placeholder = "+20 100 123 4567",
   className,
 }: {
   userId: string;
@@ -27,6 +28,8 @@ export function WhatsAppNumberField({
   label?: string;
   labelHidden?: boolean;
   hint?: string;
+  /** What an empty field shows; the example number by default. */
+  placeholder?: string;
   className?: string;
 }) {
   const toast = useToast();
@@ -63,7 +66,7 @@ export function WhatsAppNumberField({
       inputMode="tel"
       autoComplete="tel"
       value={value}
-      placeholder="+20 100 123 4567"
+      placeholder={placeholder}
       onChange={(event) => setValue(event.target.value)}
       onBlur={save}
       onKeyDown={(event) => {

@@ -208,7 +208,9 @@ function TaskForm({
           required
         />
 
-        {task && justAdded ? <SendOnWhatsApp task={task} team={team} justAdded /> : null}
+        {task && justAdded ? (
+          <SendOnWhatsApp task={task} team={team} meId={me.id} justAdded />
+        ) : null}
 
         <AssigneesField
           chosen={draft.assigneeIds}
@@ -297,7 +299,7 @@ function TaskForm({
           placeholder="Links, steps, anything the person doing it should know"
         />
 
-        {task && !justAdded ? <SendOnWhatsApp task={task} team={team} /> : null}
+        {task && !justAdded ? <SendOnWhatsApp task={task} team={team} meId={me.id} /> : null}
 
         {error ? <FormAlert>{errorMessage(error)}</FormAlert> : null}
 
@@ -441,13 +443,16 @@ function AssigneesField({
 function SendOnWhatsApp({
   task,
   team,
+  meId,
   justAdded = false,
 }: {
   task: TeamTaskCardDto;
   team: readonly TeamMember[];
+  /** The viewer: nobody sends themself a task. */
+  meId: string;
   justAdded?: boolean;
 }) {
-  const people = assigneesOf(task);
+  const people = assigneesOf(task).filter((person) => person.id !== meId);
   if (people.length === 0) return null;
   const phoneOf = (id: string) => team.find((member) => member.id === id)?.phone ?? "";
   return (
