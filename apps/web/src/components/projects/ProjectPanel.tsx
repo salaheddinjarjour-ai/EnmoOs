@@ -15,9 +15,11 @@ import {
   type TeamMember,
   type UpdateProjectRequest,
 } from "@enmo/shared";
+import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Avatar } from "@/components/tasks/TaskCard";
-import { dueInfo, localDay } from "@/components/tasks/tasks-model";
+import { taskHref } from "@/components/tasks/task-lists";
+import { assigneesOf, dueInfo, localDay, namesOf } from "@/components/tasks/tasks-model";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -36,7 +38,9 @@ import {
   useUpdateProject,
 } from "@/hooks/useProjects";
 import { useMoveTeamTask, useTeamTasks } from "@/hooks/useTeamTasks";
+import { WhatsAppLink } from "@/components/whatsapp/WhatsAppLink";
 import { errorMessage } from "@/lib/api";
+import { appOrigin, projectMessage } from "@/lib/whatsapp";
 import { clientOf, noteSentence } from "./projects-model";
 
 /*
@@ -195,6 +199,17 @@ function PanelBody({
             onSave={(dueDate) => save({ dueDate })}
           />
         </div>
+        {project.owner && project.owner.id !== me.id ? (
+          <div className="mt-3">
+            <WhatsAppLink
+              phone={team.find((member) => member.id === project.owner?.id)?.phone}
+              name={project.owner.name}
+              text={projectMessage(project, project.owner, appOrigin())}
+            >
+              Send to {project.owner.name} on WhatsApp
+            </WhatsAppLink>
+          </div>
+        ) : null}
       </Section>
 
       <Tasks project={project} me={me} />
@@ -419,7 +434,7 @@ function Tasks({ project, me }: { project: ProjectDto; me: { id: string } }) {
     const trimmed = title.trim();
     if (!trimmed) return;
     add.mutate(
-      { projectId: project.id, title: trimmed, assigneeId: project.owner?.id ?? me.id },
+      { projectId: project.id, title: trimmed, assigneeIds: [project.owner?.id ?? me.id] },
       { onSuccess: () => setTitle("") },
     );
   };
@@ -449,20 +464,26 @@ function Tasks({ project, me }: { project: ProjectDto; me: { id: string } }) {
                   }
                   className="size-4 accent-[var(--color-enmo)]"
                 />
-                <span
+                <Link
+                  href={taskHref(task)}
+                  title="Open it on the Tasks board"
                   className={cx(
-                    "min-w-0 flex-1 text-sm break-words",
+                    "min-w-0 flex-1 text-sm break-words hover:underline",
                     done ? "text-steel line-through" : "text-paper",
                   )}
                 >
                   <UserText>{task.title}</UserText>
-                </span>
+                </Link>
                 {due ? (
                   <Badge tone={due.tone === "overdue" ? "negative" : "muted"}>{due.label}</Badge>
                 ) : null}
-                {task.assignee ? (
-                  <span title={task.assignee.name}>
-                    <Avatar name={task.assignee.name} />
+                {assigneesOf(task).length > 0 ? (
+                  <span title={namesOf(assigneesOf(task))} className="flex -space-x-1.5">
+                    {assigneesOf(task)
+                      .slice(0, 3)
+                      .map((person) => (
+                        <Avatar key={person.id} name={person.name} className="ring-2 ring-panel" />
+                      ))}
                   </span>
                 ) : null}
               </li>

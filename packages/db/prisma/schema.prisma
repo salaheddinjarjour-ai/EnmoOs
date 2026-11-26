@@ -205,6 +205,9 @@ model User {
   lastLoginAt  DateTime?
   /// Milestone 2: when the person went through the first sign-in prompt; null until then.
   welcomedAt   DateTime?
+  /// The person's WhatsApp number as typed ("+20 100 123 4567"); "" when not given. The app's
+  /// "Send on WhatsApp" buttons open a chat with it.
+  phone        String    @default("")
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -246,9 +249,10 @@ model User {
   teamSkills  TeamSkill[]  @relation("TeamSkillAuthor")
 
   // Team tasks
-  teamTasksAssigned TeamTask[]         @relation("TeamTaskAssignee")
-  teamTasksCreated  TeamTask[]         @relation("TeamTaskCreator")
-  teamTaskEvents    TeamTaskActivity[] @relation("TeamTaskActor")
+  teamTasksAssigned   TeamTask[]         @relation("TeamTaskAssignee")
+  teamTaskAssignments TeamTaskAssignee[]
+  teamTasksCreated    TeamTask[]         @relation("TeamTaskCreator")
+  teamTaskEvents      TeamTaskActivity[] @relation("TeamTaskActor")
 
   // Projects
   projectsOwned   Project[]     @relation("ProjectOwner")
@@ -1823,6 +1827,7 @@ model TeamTask {
   priority    TeamTaskPriority?
   /// A calendar day, with no time or zone: "due Thursday" means Thursday wherever the team is.
   dueDate     DateTime?         @db.Date
+  /// The first of `assignees`, kept in step with them so an older API or web app still sees one.
   assigneeId  String?
   assignee    User?             @relation("TeamTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   clientId    String?
@@ -1838,11 +1843,27 @@ model TeamTask {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  activity TeamTaskActivity[]
+  activity  TeamTaskActivity[]
+  /// Everyone the task is given to, in the order they were added.
+  assignees TeamTaskAssignee[]
 
   @@index([archivedAt, status, position])
   @@index([assigneeId, status])
   @@index([projectId])
+}
+
+/// One person a team task is given to; a task can have several.
+model TeamTaskAssignee {
+  taskId    String
+  task      TeamTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Order on the card, smallest first.
+  position  Int
+  createdAt DateTime @default(now())
+
+  @@id([taskId, userId])
+  @@index([userId])
 }
 
 /// A task's history: comments, and what changed (created, moved, assigned, due date, priority).

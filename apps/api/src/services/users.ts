@@ -10,6 +10,7 @@ import {
   capabilitiesFor,
   type Role,
   type SessionResponse,
+  type SetWhatsAppRequest,
   type TeamMember,
   type UpdateUserRequest,
   type UserDto,
@@ -67,6 +68,7 @@ export const USER_DTO_SELECT = {
   lastLoginAt: true,
   createdAt: true,
   welcomedAt: true,
+  phone: true,
 } as const satisfies Prisma.UserSelect;
 
 export type UserDtoRow = Prisma.UserGetPayload<{ select: typeof USER_DTO_SELECT }>;
@@ -80,6 +82,7 @@ export function toUserDto(user: UserDtoRow): UserDto {
     isActive: user.isActive,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
+    phone: user.phone,
   };
 }
 
@@ -108,7 +111,43 @@ export async function listUsers(db: Db): Promise<UserDto[]> {
 export function listTeamDirectory(db: Db): Promise<TeamMember[]> {
   return db.user.findMany({
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, role: true, isActive: true },
+    select: { id: true, name: true, role: true, isActive: true, phone: true },
+  });
+}
+
+/**
+ * PUT /users/:id/whatsapp: the person's own number, or anyone's for an admin (users.manage).
+ * Only the number changes; nobody is signed out.
+ */
+export async function setWhatsAppNumber(
+  prisma: DbClient,
+  actor: { id: string; role: Role },
+  userId: string,
+  body: SetWhatsAppRequest,
+  ip: string | null,
+): Promise<UserDto> {
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({ where: { id: userId }, select: USER_DTO_SELECT });
+    if (!target) throw notFound("User");
+    if (actor.id !== userId && !can(actor.role, "users.manage")) {
+      throw forbidden("You can change only your own WhatsApp number");
+    }
+    if (target.phone === body.phone) return toUserDto(target);
+    const updated = await tx.user.update({
+      where: { id: userId },
+      data: { phone: body.phone },
+      select: USER_DTO_SELECT,
+    });
+    await recordAudit(tx, {
+      actorId: actor.id,
+      action: AUDIT_ACTIONS.userUpdate,
+      entityType: AUDIT_ENTITY.user,
+      entityId: userId,
+      // Whether a number is set, not the number itself: the audit log is read more widely.
+      data: { whatsApp: { from: target.phone !== "", to: body.phone !== "" } },
+      ip,
+    });
+    return toUserDto(updated);
   });
 }
 

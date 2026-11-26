@@ -1,0 +1,78 @@
+"use client";
+
+import { WhatsAppNumber } from "@enmo/shared";
+import { useState } from "react";
+import { Input } from "@/components/ui/Input";
+import { useToast } from "@/components/ui/Toast";
+import { useSetWhatsAppNumber } from "@/hooks/useTeam";
+import { errorMessage } from "@/lib/api";
+
+/*
+ * A person's WhatsApp number, saved when the field is left or Enter is pressed. Their own (the
+ * account menu), or anyone's for an admin (the Team admin table). Empty removes it.
+ */
+export function WhatsAppNumberField({
+  userId,
+  whose,
+  phone,
+  label = "WhatsApp number",
+  labelHidden = false,
+  hint,
+  className,
+}: {
+  userId: string;
+  /** Whose number it is, for the saved message: "Sara's", or "your". */
+  whose: string;
+  phone: string;
+  label?: string;
+  labelHidden?: boolean;
+  hint?: string;
+  className?: string;
+}) {
+  const toast = useToast();
+  const set = useSetWhatsAppNumber();
+  const [value, setValue] = useState(phone);
+  // A number saved elsewhere (or by this field) replaces what is typed once it comes back.
+  const [saved, setSaved] = useState(phone);
+  if (phone !== saved) {
+    setSaved(phone);
+    setValue(phone);
+  }
+  const parsed = WhatsAppNumber.safeParse(value);
+  const error = parsed.success ? undefined : parsed.error.issues[0]?.message;
+
+  const save = () => {
+    if (!parsed.success || parsed.data === phone) return;
+    set.mutate(
+      { userId, phone: parsed.data },
+      {
+        onSuccess: () =>
+          toast.success(parsed.data ? `Saved ${whose} WhatsApp number` : `Removed ${whose} number`),
+        onError: (failure) => toast.error("The number wasn't saved", errorMessage(failure)),
+      },
+    );
+  };
+
+  return (
+    <Input
+      label={label}
+      labelHidden={labelHidden}
+      hint={error ? undefined : hint}
+      error={value.trim() !== phone ? error : undefined}
+      type="tel"
+      inputMode="tel"
+      autoComplete="tel"
+      value={value}
+      placeholder="+20 100 123 4567"
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={save}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        save();
+      }}
+      disabled={set.isPending}
+      className={className}
+    />
+  );
+}

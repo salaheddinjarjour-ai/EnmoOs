@@ -15,10 +15,12 @@ import { shotLabel } from "@/components/vault/vault-model";
 import { useAssetList } from "@/hooks/useAssets";
 import { useClientReviews } from "@/hooks/useClientReviews";
 import { useContracts } from "@/hooks/useContracts";
+import { WhatsAppPicker } from "@/components/whatsapp/WhatsAppPicker";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { formatNavCount } from "@/lib/nav";
+import { appOrigin, notificationMessage } from "@/lib/whatsapp";
 import { BELL_BADGE_CLASS, BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
 import { useDismissedAlerts } from "./useDismissedAlerts";
 
@@ -29,7 +31,8 @@ import { useDismissedAlerts } from "./useDismissedAlerts";
  * links (refetched on every `entity.updated` for a client answer), each row linking to where it
  * is handled. The badge counts only what asks for something (bell-model.ts): good news and alerts
  * older than two weeks are listed but not counted, and an alert can be dismissed from this browser.
- * Below them, the takes still rendering, for information only.
+ * Below them, the takes still rendering, for information only. Each row that asks for something can
+ * be passed on to a teammate over WhatsApp (WhatsAppPicker).
  */
 
 /** Rendering takes listed before "and N more in EnmoLab". */
@@ -92,6 +95,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
       text={alert.message}
       at={alert.createdAt}
       onNavigate={() => setOpen(false)}
+      share={{ text: alert.message }}
       dismissal={{
         what: `${ALERT_KIND_LABEL[alert.kind]}, ${alert.message}`,
         onDismiss: () => dismiss(alert),
@@ -178,6 +182,9 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 }
                 at={review.createdAt}
                 onNavigate={() => setOpen(false)}
+                share={{
+                  text: `${review.client.name} · ${review.post.ref}${review.comment ? `: ${review.comment}` : ""}`,
+                }}
               />
             ))}
             {declined.map((contract) => (
@@ -189,6 +196,9 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 text={`${contract.number}${contract.declinedReason ? `: ${contract.declinedReason}` : ""}`}
                 at={contract.declinedAt ?? contract.updatedAt}
                 onNavigate={() => setOpen(false)}
+                share={{
+                  text: `${contract.number}${contract.declinedReason ? `: ${contract.declinedReason}` : ""}`,
+                }}
               />
             ))}
             {current.map((alert) => alertRow(alert, ALERT_KIND_TONE[alert.kind]))}
@@ -206,6 +216,11 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 }
                 at={request.createdAt}
                 onNavigate={() => setOpen(false)}
+                share={{
+                  // It waits on the viewer; passed on, it is a post waiting for an approval.
+                  label: "A post waiting for approval",
+                  text: `${request.client.name} · ${request.campaign.name} · ${request.post.ref}`,
+                }}
               />
             ))}
             {older.length > 0 ? (
@@ -259,6 +274,7 @@ function Row({
   text,
   at,
   onNavigate,
+  share,
   dismissal,
 }: {
   href: string;
@@ -267,6 +283,11 @@ function Row({
   text: ReactNode;
   at: string;
   onNavigate: () => void;
+  /**
+   * The row's words as plain text (and its label, when another one reads better to whoever gets
+   * it): given, the row can be sent to a teammate on WhatsApp.
+   */
+  share?: { text: string; label?: string };
   /**
    * Hides the row in this browser (alerts only; approvals and client asks resolve themselves).
    * `what` names the row for the button's label.
@@ -293,6 +314,19 @@ function Row({
           <span className="line-clamp-2 text-[13px] leading-snug text-paper">{text}</span>
         </span>
       </Link>
+      {share ? (
+        <WhatsAppPicker
+          className="mt-1"
+          what={`${label}, ${share.text}`}
+          message={(to) =>
+            notificationMessage(
+              { label: share.label ?? label, text: share.text, href },
+              to,
+              appOrigin(),
+            )
+          }
+        />
+      ) : null}
       {dismissal ? (
         <button
           type="button"

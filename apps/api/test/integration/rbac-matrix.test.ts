@@ -80,6 +80,14 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/users/${MISSING}`,
     payload: () => ({ role: "EDITOR" }),
   },
+  // Anyone on the team may set their own number; the service lets only admins set someone else's.
+  {
+    method: "PUT",
+    route: "/v1/users/:id/whatsapp",
+    access: "teamTasks.read",
+    url: `/v1/users/${MISSING}/whatsapp`,
+    payload: () => ({ phone: "" }),
+  },
   { method: "GET", route: "/v1/audit", access: "audit.read" },
 
   // ── invites ──

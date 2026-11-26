@@ -14,6 +14,32 @@ import {
  * sentence each line of a task's history says.
  */
 
+/**
+ * Everyone a task is given to, in order. A task from an API before several assignees has only
+ * `assignee`.
+ */
+export function assigneesOf(
+  task: Pick<TeamTaskCardDto, "assignee" | "assignees">,
+): { id: string; name: string }[] {
+  if (task.assignees.length > 0) return task.assignees;
+  return task.assignee ? [task.assignee] : [];
+}
+
+/** Whether the task is (also) given to this person. */
+export function isAssignedTo(
+  task: Pick<TeamTaskCardDto, "assignee" | "assignees">,
+  userId: string,
+): boolean {
+  return assigneesOf(task).some((person) => person.id === userId);
+}
+
+/** "Sara", "Sara and Omar", "Sara, Omar and Lina". */
+export function namesOf(people: readonly { name: string }[]): string {
+  const names = people.map((person) => person.name);
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
 /** Whose tasks the board shows. */
 export type TaskView = "everyone" | "mine" | "created";
 
@@ -54,13 +80,13 @@ export function filterTasks(
 ): TeamTaskCardDto[] {
   const words = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return tasks.filter((task) => {
-    if (filters.view === "mine" && task.assignee?.id !== meId) return false;
+    if (filters.view === "mine" && !isAssignedTo(task, meId)) return false;
     if (filters.view === "created" && task.createdBy?.id !== meId) return false;
-    if (filters.assigneeId === "none" && task.assignee !== null) return false;
+    if (filters.assigneeId === "none" && assigneesOf(task).length > 0) return false;
     if (
       filters.assigneeId !== null &&
       filters.assigneeId !== "none" &&
-      task.assignee?.id !== filters.assigneeId
+      !isAssignedTo(task, filters.assigneeId)
     ) {
       return false;
     }
@@ -75,7 +101,7 @@ export function filterTasks(
       `#${task.number}`,
       task.title,
       task.description,
-      task.assignee?.name ?? "",
+      ...assigneesOf(task).map((person) => person.name),
       task.client?.name ?? "",
     ]
       .join(" ")
@@ -108,7 +134,7 @@ export function columnsOf(tasks: readonly TeamTaskCardDto[]): TaskColumn[] {
 
 /** Open tasks given to this person: the count beside Tasks in the menu. */
 export function openTasksFor(tasks: readonly TeamTaskCardDto[], userId: string): number {
-  return tasks.filter((task) => task.status !== "DONE" && task.assignee?.id === userId).length;
+  return tasks.filter((task) => task.status !== "DONE" && isAssignedTo(task, userId)).length;
 }
 
 /* ── Due dates ── */
@@ -250,7 +276,7 @@ export function activitySentence(entry: TeamTaskActivityDto): string {
 export function myOpenTaskIds(tasks: readonly TeamTaskCardDto[], meId: string): Set<string> {
   return new Set(
     tasks
-      .filter((task) => task.status !== "DONE" && task.assignee?.id === meId)
+      .filter((task) => task.status !== "DONE" && isAssignedTo(task, meId))
       .map((task) => task.id),
   );
 }
@@ -267,7 +293,7 @@ export function newlyGivenToMe(
   return tasks.filter(
     (task) =>
       task.status !== "DONE" &&
-      task.assignee?.id === meId &&
+      isAssignedTo(task, meId) &&
       task.createdBy?.id !== meId &&
       !before.has(task.id),
   );

@@ -32,6 +32,8 @@ import { TaskBoard } from "./TaskBoard";
 import { TaskDialog, type TaskDraft } from "./TaskDialog";
 import {
   filterTasks,
+  assigneesOf,
+  isAssignedTo,
   isFiltered,
   localDay,
   NO_FILTERS,
@@ -43,7 +45,8 @@ import {
 
 /*
  * The Tasks screen: the team's own board of who does what, by when. The filters live in the
- * address (?view=mine&person=…&client=…&q=…), so "my tasks" can be bookmarked and shared.
+ * address (?view=mine&person=…&client=…&q=…), so "my tasks" can be bookmarked and shared, and
+ * ?task=… opens one task (the link a WhatsApp message carries).
  */
 
 function filtersFrom(params: URLSearchParams): TaskFilters {
@@ -56,7 +59,10 @@ function filtersFrom(params: URLSearchParams): TaskFilters {
   };
 }
 
-type Editing = { task: TeamTaskCardDto } | { task: null; initial: Partial<TaskDraft> } | null;
+type Editing =
+  | { task: TeamTaskCardDto; justAdded?: boolean }
+  | { task: null; initial: Partial<TaskDraft> }
+  | null;
 
 export function TasksScreen() {
   const { user: me } = useSession();
@@ -89,18 +95,26 @@ export function TasksScreen() {
 
   const tasks = board.data?.items;
   const shown = tasks ? filterTasks(tasks, filters, me.id) : [];
+  // ?task=… opens that task, until the window is closed or another one is opened.
+  const linkedId = params.get("task");
+  const linked = linkedId ? (tasks?.find((task) => task.id === linkedId) ?? null) : null;
+  const open: Editing = editing ?? (linked ? { task: linked } : null);
+  const closeTask = () => {
+    setEditing(null);
+    if (linkedId) setFilters({});
+  };
   const today = localDay();
   const mine = tasks ? openTasksFor(tasks, me.id) : 0;
 
   /** A task added here starts with what the board is showing: the person, the client. */
   const startingValues = (status: TeamTaskStatus): Partial<TaskDraft> => ({
     status,
-    assigneeId:
+    assigneeIds:
       filters.view === "mine"
-        ? me.id
+        ? [me.id]
         : filters.assigneeId && filters.assigneeId !== "none"
-          ? filters.assigneeId
-          : "",
+          ? [filters.assigneeId]
+          : [],
     clientId: filters.clientId ?? "",
   });
 
@@ -110,7 +124,7 @@ export function TasksScreen() {
       await create.mutateAsync({
         title,
         status,
-        assigneeId: start.assigneeId || null,
+        assigneeIds: start.assigneeIds ?? [],
         clientId: start.clientId || null,
       });
     } catch (error) {
@@ -148,7 +162,7 @@ export function TasksScreen() {
   const filtered = isFiltered(filters);
   const counts: Record<TaskView, number> = {
     everyone: tasks?.length ?? 0,
-    mine: tasks?.filter((task) => task.assignee?.id === me.id).length ?? 0,
+    mine: tasks?.filter((task) => isAssignedTo(task, me.id)).length ?? 0,
     created: tasks?.filter((task) => task.createdBy?.id === me.id).length ?? 0,
   };
 
@@ -313,19 +327,22 @@ export function TasksScreen() {
       )}
 
       <TaskDialog
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        task={
-          editing?.task
-            ? (tasks?.find((task) => task.id === editing.task.id) ?? editing.task)
-            : null
-        }
-        initial={editing && editing.task === null ? editing.initial : undefined}
+        open={open !== null}
+        onClose={closeTask}
+        task={open?.task ? (tasks?.find((task) => task.id === open.task.id) ?? open.task) : null}
+        initial={open && open.task === null ? open.initial : undefined}
+        justAdded={open?.task ? open.justAdded === true : false}
         me={me}
         team={team.data ?? []}
         clients={clientList}
         onMove={(task, status) => moveTask(task, status, null)}
         onDeleted={(task) => setDeleted(task)}
+        onCreated={(task) =>
+          // Given to someone else: stay open on it, so it can be sent to them on WhatsApp.
+          assigneesOf(task).some((person) => person.id !== me.id)
+            ? setEditing({ task, justAdded: true })
+            : closeTask()
+        }
       />
     </>
   );

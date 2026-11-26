@@ -4,6 +4,27 @@ import { Email, Id, IsoDateTime, listResponse } from "./common";
 
 export const PersonName = z.string().trim().min(1).max(120);
 
+/** Digits a phone number may have, country code included (E.164 allows 15). */
+const PHONE_DIGITS = { min: 8, max: 15 } as const;
+
+/**
+ * A WhatsApp number as the person types it ("+20 100 123 4567", "00971 50 123 4567"), with its
+ * country code; "" clears it. Stored as typed, trimmed; whatsappHref() keeps only the digits.
+ */
+export const WhatsAppNumber = z
+  .string()
+  .trim()
+  .max(32)
+  .refine(
+    (value) => {
+      if (value === "") return true;
+      if (!/^\+?[\d\s().-]+$/.test(value)) return false;
+      const digits = value.replace(/\D/g, "").replace(/^00/, "").length;
+      return digits >= PHONE_DIGITS.min && digits <= PHONE_DIGITS.max;
+    },
+    { message: "Write the number with its country code, like +20 100 123 4567" },
+  );
+
 export const UserDto = z.object({
   id: Id,
   email: Email,
@@ -12,6 +33,8 @@ export const UserDto = z.object({
   isActive: z.boolean(),
   lastLoginAt: IsoDateTime.nullable(),
   createdAt: IsoDateTime,
+  /** WhatsApp number, "" when not given; optional so a session from an older API still parses. */
+  phone: z.string().default(""),
 });
 export type UserDto = z.infer<typeof UserDto>;
 
@@ -19,12 +42,17 @@ export type UserDto = z.infer<typeof UserDto>;
 export const UserListResponse = listResponse(UserDto);
 export type UserListResponse = z.infer<typeof UserListResponse>;
 
-/** A teammate as the rest of the team sees them: no email, no sign-in history. */
+/**
+ * A teammate as the rest of the team sees them: no email, no sign-in history; their WhatsApp
+ * number, so a teammate can send them a task.
+ */
 export const TeamMember = z.object({
   id: Id,
   name: z.string(),
   role: Role,
   isActive: z.boolean(),
+  /** "" when not given; optional so a directory from an older API still parses. */
+  phone: z.string().default(""),
 });
 export type TeamMember = z.infer<typeof TeamMember>;
 
@@ -49,3 +77,10 @@ export const UpdateUserRequest = z
     message: "Provide role and/or isActive",
   });
 export type UpdateUserRequest = z.infer<typeof UpdateUserRequest>;
+
+/**
+ * PUT /v1/users/:id/whatsapp → UserDto. The person sets their own number; an admin
+ * (users.manage) sets anyone's.
+ */
+export const SetWhatsAppRequest = z.object({ phone: WhatsAppNumber });
+export type SetWhatsAppRequest = z.infer<typeof SetWhatsAppRequest>;

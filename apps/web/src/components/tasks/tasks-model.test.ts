@@ -31,6 +31,7 @@ function task(fields: Partial<TeamTaskCardDto> = {}): TeamTaskCardDto {
     priority: null,
     dueDate: null,
     assignee: null,
+    assignees: [],
     client: null,
     project: null,
     createdBy: ME_REF,
@@ -65,6 +66,18 @@ describe("filterTasks", () => {
   it("narrows to a person, or to the unassigned", () => {
     expect(ids({ assigneeId: SARA.id })).toEqual(["b"]);
     expect(ids({ assigneeId: "none" })).toEqual(["c"]);
+  });
+
+  it("counts a task given to several people as each one's", () => {
+    const shared = task({ id: "s", assignee: SARA, assignees: [SARA, ME_REF] });
+    expect(filterTasks([shared], { ...NO_FILTERS, view: "mine" }, ME).map((t) => t.id)).toEqual([
+      "s",
+    ]);
+    expect(
+      filterTasks([shared], { ...NO_FILTERS, assigneeId: SARA.id }, ME).map((t) => t.id),
+    ).toEqual(["s"]);
+    expect(openTasksFor([shared], ME)).toBe(1);
+    expect(filterTasks([shared], { ...NO_FILTERS, search: "layla" }, ME)).toHaveLength(1);
   });
 
   it("narrows to a client", () => {
@@ -201,9 +214,12 @@ describe("changesOf", () => {
         ...draftOf(current),
         title: " New title ",
         priority: "",
-        assigneeId: "",
+        assigneeIds: [],
       }),
-    ).toEqual({ title: "New title", priority: null, assigneeId: null });
+    ).toEqual({ title: "New title", priority: null, assigneeIds: [] });
+    expect(changesOf(current, { ...draftOf(current), assigneeIds: [SARA.id, ME] })).toEqual({
+      assigneeIds: [SARA.id, ME],
+    });
   });
 });
 

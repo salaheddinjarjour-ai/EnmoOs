@@ -21,7 +21,7 @@ import { activeClient } from "./results";
 
 /*
  * Team tasks: the team's own board of who does what, by when. Anyone on the team adds a task,
- * gives it to an active teammate, moves it between columns and comments on it; every change but
+ * gives it to one or more active teammates, moves it between columns and comments on it; every change but
  * the description leaves a line in the task's history. Deleting a task takes it off the board
  * (archivedAt) so the deletion can be undone, and only the task's author or a manager may do it.
  * Every change tells open boards over realtime (`entity.updated`, teamTask).
@@ -35,6 +35,10 @@ const MIN_GAP = 1e-6;
 
 const INCLUDE = {
   assignee: { select: { id: true, name: true } },
+  assignees: {
+    orderBy: { position: "asc" },
+    select: { user: { select: { id: true, name: true } } },
+  },
   client: { select: { id: true, name: true } },
   project: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
@@ -46,6 +50,35 @@ type TaskRow = Prisma.TeamTaskGetPayload<{ include: typeof INCLUDE }>;
 const isoDay = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const dayOf = (day: string | null) => (day === null ? null : new Date(`${day}T00:00:00Z`));
 
+/**
+ * Everyone the task is given to, in order. A task written only through `assigneeId` (by an API
+ * from before several assignees, while both run during a deploy) still shows its one person.
+ */
+function assigneesOf(row: TaskRow): { id: string; name: string }[] {
+  if (row.assignees.length > 0) return row.assignees.map(({ user }) => user);
+  return row.assignee ? [row.assignee] : [];
+}
+
+/** "Sara", "Sara and Omar", "Sara, Omar and Lina"; null for nobody (a history line's value). */
+function namesOf(people: readonly { name: string }[]): string | null {
+  const names = people.map(({ name }) => name);
+  if (names.length === 0) return null;
+  if (names.length === 1) return names[0]!;
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** The people a request names: `assigneeIds`, else the one `assigneeId` of an older app. */
+function requestedAssignees(body: {
+  assigneeIds?: string[];
+  assigneeId?: string | null;
+}): string[] | undefined {
+  if (body.assigneeIds !== undefined && (body.assigneeIds.length > 0 || body.assigneeId == null)) {
+    return body.assigneeIds;
+  }
+  if (body.assigneeId === undefined) return undefined;
+  return body.assigneeId === null ? [] : [body.assigneeId];
+}
+
 export function toTeamTaskCardDto(row: TaskRow): TeamTaskCardDto {
   return {
     id: row.id,
@@ -56,7 +89,8 @@ export function toTeamTaskCardDto(row: TaskRow): TeamTaskCardDto {
     position: row.position,
     priority: row.priority,
     dueDate: isoDay(row.dueDate),
-    assignee: row.assignee,
+    assignee: assigneesOf(row)[0] ?? null,
+    assignees: assigneesOf(row),
     client: row.client,
     project: row.project,
     createdBy: row.createdBy,
@@ -77,16 +111,30 @@ async function findTask(deps: Deps, id: string, { archived = false } = {}): Prom
   return row;
 }
 
-/** An active teammate the task can go to, or null to leave it unassigned. */
-async function assignee(deps: Deps, userId: string | null) {
-  if (userId === null) return null;
-  const user = await deps.prisma.user.findFirst({
-    where: { id: userId, isActive: true },
-    select: { id: true, name: true },
+/**
+ * The teammates a task can go to, in the order asked. Each must be active, except someone the task
+ * already has (`keep`): taking another person on doesn't drop a teammate who has since left.
+ */
+async function assigneesFor(
+  deps: Deps,
+  userIds: readonly string[],
+  keep: readonly string[] = [],
+): Promise<{ id: string; name: string }[]> {
+  if (userIds.length === 0) return [];
+  const users = await deps.prisma.user.findMany({
+    where: { id: { in: [...userIds] } },
+    select: { id: true, name: true, isActive: true },
   });
-  if (!user) throw notFound("Teammate");
-  return user;
+  return userIds.map((id) => {
+    const user = users.find((candidate) => candidate.id === id);
+    if (!user || (!user.isActive && !keep.includes(id))) throw notFound("Teammate");
+    return { id: user.id, name: user.name };
+  });
 }
+
+/** The rows that give a task to `people`, first one first. */
+const assigneeRows = (people: readonly { id: string }[]) =>
+  people.map((person, position) => ({ userId: person.id, position }));
 
 /** A project that isn't deleted, for a task to be a step of; null for none. */
 async function project(deps: Deps, projectId: string | null) {
@@ -173,8 +221,8 @@ export async function createTeamTask(
   user: ServiceUser,
   body: CreateTeamTaskRequest,
 ): Promise<TeamTaskCardDto> {
-  await Promise.all([
-    assignee(deps, body.assigneeId),
+  const [people] = await Promise.all([
+    assigneesFor(deps, requestedAssignees(body) ?? []),
     client(deps, body.clientId),
     project(deps, body.projectId),
   ]);
@@ -187,7 +235,8 @@ export async function createTeamTask(
         position: await topOf(tx, body.status),
         priority: body.priority,
         dueDate: dayOf(body.dueDate),
-        assigneeId: body.assigneeId,
+        assigneeId: people[0]?.id ?? null,
+        assignees: { create: assigneeRows(people) },
         clientId: body.clientId,
         projectId: body.projectId,
         createdById: user.id,
@@ -217,10 +266,13 @@ export async function updateTeamTask(
   if (body.archived !== undefined && !mayDelete(user, current)) {
     throw forbidden("Only the person who added this task, or a manager, can delete it");
   }
-  const nextAssignee =
-    body.assigneeId === undefined || body.assigneeId === current.assigneeId
+  const currentPeople = assigneesOf(current);
+  const currentIds = currentPeople.map(({ id }) => id);
+  const askedIds = requestedAssignees(body);
+  const nextPeople =
+    askedIds === undefined || askedIds.join() === currentIds.join()
       ? undefined
-      : await assignee(deps, body.assigneeId);
+      : await assigneesFor(deps, askedIds, currentIds);
   const nextProject =
     body.projectId === undefined || body.projectId === current.projectId
       ? undefined
@@ -240,8 +292,8 @@ export async function updateTeamTask(
   if (body.dueDate !== undefined && body.dueDate !== isoDay(current.dueDate)) {
     entries.push(changeOf("due", isoDay(current.dueDate), body.dueDate));
   }
-  if (nextAssignee !== undefined) {
-    entries.push(changeOf("assignee", current.assignee?.name ?? null, nextAssignee?.name ?? null));
+  if (nextPeople !== undefined) {
+    entries.push(changeOf("assignee", namesOf(currentPeople), namesOf(nextPeople)));
   }
   if (nextClient !== undefined) {
     entries.push(changeOf("client", current.client?.name ?? null, nextClient?.name ?? null));
@@ -255,7 +307,12 @@ export async function updateTeamTask(
         ...(body.description !== undefined ? { description: body.description } : {}),
         ...(body.priority !== undefined ? { priority: body.priority } : {}),
         ...(body.dueDate !== undefined ? { dueDate: dayOf(body.dueDate) } : {}),
-        ...(nextAssignee !== undefined ? { assigneeId: nextAssignee?.id ?? null } : {}),
+        ...(nextPeople !== undefined
+          ? {
+              assigneeId: nextPeople[0]?.id ?? null,
+              assignees: { deleteMany: {}, create: assigneeRows(nextPeople) },
+            }
+          : {}),
         ...(nextClient !== undefined ? { clientId: nextClient?.id ?? null } : {}),
         ...(nextProject !== undefined ? { projectId: nextProject?.id ?? null } : {}),
         ...(body.archived !== undefined

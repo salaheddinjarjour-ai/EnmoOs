@@ -92,7 +92,7 @@ export function useAddProjectNote() {
 export function useAddProjectTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { projectId: string; title: string; assigneeId: string | null }) =>
+    mutationFn: (body: { projectId: string; title: string; assigneeIds: string[] }) =>
       api("/team-tasks", { method: "POST", body, schema: TeamTaskCardDto }),
     onSuccess: () =>
       Promise.all([
