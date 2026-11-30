@@ -49,6 +49,12 @@ A change that needs a new setting needs it added to `/srv/enmo/shared/api.env` b
 | `AGENT_MODEL_STRATEGIST`, `AGENT_MODEL_COPYWRITER` | `claude-opus-5-5` | The other agents stay on `ANTHROPIC_MODEL` (Sonnet 5.5). |
 | `AGENT_EFFORT_COPYWRITER` | `high` | |
 
+**Client photos as references.** Drop real product photos into the client's Footage shelf and write
+a note on each saying what it shows ("Our clear 500 micron PET roll, product photo"). Only pictures
+with a note are offered to the Visual Director, which passes up to three to a shot that shows that
+product; Flare then keeps the real product's look. Finished designs (covers, slides with words) are
+never offered, so leave their notes empty.
+
 Remotion needs a company license once more than three people work at the company
 ([remotion.dev/license](https://www.remotion.dev/license)); set `REMOTION_LICENSE_KEY` when there is one.
 
