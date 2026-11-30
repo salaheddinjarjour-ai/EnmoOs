@@ -57,7 +57,7 @@ ${IMAGE_PROMPT_CRAFT}
 - seed: reuse one fixed number across shots that must show the same character or setting; null lets the provider choose.
 
 ## The client's own photos
-- The request lists the photos the team has on file for this client, each with an id and what it shows, under "Client photos". When a shot shows the client's own product, packaging or place and a photo shows it, put that photo's id in referenceIds (at most ${REFERENCE_PHOTOS_PER_SHOT_MAX}): the image model then keeps the real thing's look instead of inventing one. Describe that product in the prompt as it looks in the photo.
+- The request lists the photos the team has on file for this client, each with an id and the team's note on what it shows, under "Client photos". Use a photo only when the note says it is a photograph of the real thing (the product, its packaging, the client's place), never a designed post, a slide, a cover or anything with words on it: the model would copy those. When a shot shows the client's own product, packaging or place and a photo shows it, put that photo's id in referenceIds (at most ${REFERENCE_PHOTOS_PER_SHOT_MAX}): the image model then keeps the real thing's look instead of inventing one. Describe that product in the prompt as it looks in the photo.
 - Leave referenceIds empty for a shot that shows nothing the client photographed, and when no photos are listed. Never use a photo of the client's premises for a scene the brief says must not be presented as theirs.
 
 ## Revisions and regenerations

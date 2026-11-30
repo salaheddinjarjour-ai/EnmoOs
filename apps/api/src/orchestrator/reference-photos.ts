@@ -8,7 +8,10 @@ type Db = DbClient | DbTransaction;
 
 /*
  * The client's own photos as references for the image model (30 Nov 2026): the pictures the team
- * dropped into the client's files (brand files and references), newest first. The Visual Director
+ * dropped into the client's files (brand files and references) AND described in the upload's note,
+ * newest first. The note is the opt-in: a client's files are mostly finished designs (covers,
+ * slides with words on them), which an image model would copy, so a picture is offered only once
+ * someone has said what it shows (the Footage shelf's note). The Visual Director
  * sees what each shows and passes up to three to a shot (Shot.referenceIds); at render time their
  * bytes go to the provider, which uploads them to its own temporary storage, so our files stay
  * private. A photo that can't be read is left out of the render, never failing it.
@@ -30,6 +33,7 @@ export async function clientReferencePhotos(db: Db, clientId: string): Promise<R
       archivedAt: null,
       mimeType: { startsWith: "image/" },
       storageKey: { not: null },
+      NOT: { note: "" },
     },
     orderBy: { createdAt: "desc" },
     take: REFERENCE_PHOTOS_OFFERED_MAX,
@@ -37,7 +41,7 @@ export async function clientReferencePhotos(db: Db, clientId: string): Promise<R
   });
   return rows.map((row) => ({
     id: row.id,
-    label: (row.note.trim() || row.fileName).replace(/\s+/g, " ").slice(0, 300),
+    label: `${row.note.trim()} (${row.fileName})`.replace(/\s+/g, " ").slice(0, 300),
   }));
 }
 
