@@ -141,6 +141,7 @@ export async function createAsset(input: CreateAssetInput): Promise<Asset> {
     negativePrompt: "",
     cameraNote: "Static, eye level",
     seed: null,
+    referenceIds: [],
   };
   // A loose object parses to an index-signature type Prisma's Json input doesn't accept.
   const params = AssetParams.parse({

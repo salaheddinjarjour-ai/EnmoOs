@@ -834,6 +834,7 @@ export async function importClient(
           negativePrompt: "",
           cameraNote: "",
           seed: null,
+          referenceIds: [],
         });
         const { url } = await storage.putFile(key!, media.file, media.info.mimeType);
         let posterUrl: string | null = null;

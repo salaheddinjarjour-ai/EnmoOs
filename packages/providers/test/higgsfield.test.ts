@@ -595,3 +595,48 @@ describe("HiggsfieldProvider model inputs (docs.higgsfield.ai, 30 Nov 2026)", ()
     });
   });
 });
+
+describe("HiggsfieldProvider reference photos", () => {
+  it("uploads the client's photos to Higgsfield's storage and passes their public URLs", async () => {
+    const { higgsfield, calls } = provider(
+      (call) => {
+        if (call.url.endsWith("/files/generate-upload-url"))
+          return json({
+            public_url: "https://cdn.test/input/roll.jpeg",
+            upload_url: "https://storage.test/presigned",
+            content_type: "image/jpeg",
+            upload_headers: {
+              "Content-Type": "image/jpeg",
+              "x-amz-tagging": "retention=temporary",
+            },
+          });
+        if (call.url === "https://storage.test/presigned")
+          return new Response(null, { status: 200 });
+        return json({ request_id: "r1" });
+      },
+      { imageModel: "marketing-studio/image/flare" },
+    );
+    await higgsfield.submit(
+      request({ referenceImages: [{ bytes: new Uint8Array([1, 2, 3]), mimeType: "image/jpeg" }] }),
+    );
+    const put = calls.find((call) => call.url === "https://storage.test/presigned")!;
+    expect(put.method).toBe("PUT");
+    // The presigned URL never gets our credentials.
+    expect(put.headers.get("authorization")).toBeNull();
+    expect(put.headers.get("x-amz-tagging")).toBe("retention=temporary");
+    const submit = calls.find((call) => call.url.endsWith("/marketing-studio/image/flare"))!;
+    expect((submit.body as { image_urls: string[] }).image_urls).toEqual([
+      "https://cdn.test/input/roll.jpeg",
+    ]);
+  });
+
+  it("sends no photos to a model that takes none", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "r1" }), {
+      imageModel: "higgsfield-ai/soul/v2/standard",
+    });
+    await higgsfield.submit(
+      request({ referenceImages: [{ bytes: new Uint8Array([1]), mimeType: "image/jpeg" }] }),
+    );
+    expect(calls).toHaveLength(1);
+  });
+});

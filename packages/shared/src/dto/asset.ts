@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AssetKind, AssetRole, AssetStatus, PostType } from "../enums";
 import { AspectRatio } from "../platform-rules";
-import { Shot, VisualConsistency, VisualReviewOutput } from "../contracts/visual-director";
+import { StoredShot, VisualConsistency, VisualReviewOutput } from "../contracts/visual-director";
 import { Id, IsoDateTime, NamedRef, VerbatimText } from "./common";
 
 /*
@@ -48,7 +48,7 @@ export type DesignProvenance = z.infer<typeof DesignProvenance>;
  */
 export const AssetParams = z.looseObject({
   /** The shot as planned for this take (its prompt is the take's prompt). */
-  shot: Shot.nullable().default(null),
+  shot: StoredShot.nullable().default(null),
   consistency: VisualConsistency.nullable().default(null),
   origin: AssetOrigin.nullable().default(null),
   /** The Vault regenerate instruction this version was made from, verbatim; null when none. */

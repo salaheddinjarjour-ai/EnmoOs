@@ -47,6 +47,11 @@ export interface VisualRequest {
    */
   referenceImageUrls?: readonly string[];
   /**
+   * The client's own photos, as bytes: providers that take references upload them to their own
+   * temporary storage (ours stays private). Ignored by models without references.
+   */
+  referenceImages?: readonly { bytes: Uint8Array; mimeType: string }[];
+  /**
    * How the clip moves (the shot's cameraNote): what an image-to-video model animates the still
    * by. VIDEO only; null for IMAGE, or when the shot says nothing about movement.
    */

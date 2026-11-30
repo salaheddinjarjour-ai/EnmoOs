@@ -52,6 +52,7 @@ const shot: Shot = {
   negativePrompt: "text, logos",
   cameraNote: "Slow push-in, eye level",
   seed: 42,
+  referenceIds: [],
 };
 
 const consistency = {

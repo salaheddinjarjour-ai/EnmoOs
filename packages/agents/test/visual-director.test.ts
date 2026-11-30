@@ -52,6 +52,7 @@ function directInput(
     feedback: null,
     previousShots: null,
     capabilities: IMAGES_ONLY,
+    references: [],
     ...overrides,
   };
 }

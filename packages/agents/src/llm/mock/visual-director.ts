@@ -121,6 +121,7 @@ function buildShot(
     sceneIndex: slot.sceneIndex,
     slideIndex: slot.slideIndex,
     kind: asVideo ? "VIDEO" : "IMAGE",
+    referenceIds: [],
     aspectRatio: aspectRatioFor(input.post.type),
     durationSec: duration,
     prompt,

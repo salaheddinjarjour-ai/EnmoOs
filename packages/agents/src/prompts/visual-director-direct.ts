@@ -1,6 +1,7 @@
 import {
   AI_LOOK_NEGATIVE_TERMS,
   COPY_SHAPE_BY_POST_TYPE,
+  REFERENCE_PHOTOS_PER_SHOT_MAX,
   MASTER_ASPECT_RATIO,
   PLATFORM_LABEL,
   VISUAL_LIMITS,
@@ -25,7 +26,7 @@ import {
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = `visual-director.direct.v5${skillsFingerprint("VISUAL_DIRECTOR", "direct")}`;
+export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = `visual-director.direct.v6${skillsFingerprint("VISUAL_DIRECTOR", "direct")}`;
 
 export const VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -54,6 +55,10 @@ ${IMAGE_PROMPT_CRAFT}
 - cameraNote says how the camera and the scene move, in one short sentence: a slow push in, a gentle pan, a locked-off frame; steam rising, film unrolling, a hand setting a tray down. For a VIDEO shot it is what an image-to-video model animates the still by, so keep the movement small and physically plausible.
 - For a VIDEO shot, the prompt describes the clip's first frame as a still photograph: the still is rendered first, reviewed, and then animated by cameraNote.
 - seed: reuse one fixed number across shots that must show the same character or setting; null lets the provider choose.
+
+## The client's own photos
+- The request lists the photos the team has on file for this client, each with an id and what it shows, under "Client photos". When a shot shows the client's own product, packaging or place and a photo shows it, put that photo's id in referenceIds (at most ${REFERENCE_PHOTOS_PER_SHOT_MAX}): the image model then keeps the real thing's look instead of inventing one. Describe that product in the prompt as it looks in the photo.
+- Leave referenceIds empty for a shot that shows nothing the client photographed, and when no photos are listed. Never use a photo of the client's premises for a scene the brief says must not be presented as theirs.
 
 ## Revisions and regenerations
 - When the request quotes feedback between <feedback> tags, it is verbatim from the team (source HUMAN), from automated QA or from a Vault regenerate. Treat it as the brief for this pass: apply every instruction in it literally and keep what it didn't ask to change. HUMAN feedback outranks QA notes.
@@ -106,6 +111,11 @@ export function renderVisualDirectUserMessage(input: VisualDirectInput): string 
     "<copy>",
     json(input.copy),
     "</copy>",
+    "",
+    "Client photos (id: what it shows):",
+    ...(input.references.length > 0
+      ? input.references.map((photo) => `- ${photo.id}: ${photo.label}`)
+      : ["- none on file: leave referenceIds empty."]),
   ];
   if (feedback !== null) {
     lines.push("", ...feedbackLines(feedback, "The feedback, verbatim:"));

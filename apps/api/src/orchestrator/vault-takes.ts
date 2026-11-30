@@ -51,6 +51,7 @@ import type { TaskWithContext } from "./tasks";
 import { holdApprovalForReCut } from "./variant-approval";
 import { CURRENT_FRAME_WHERE } from "./variant-frames";
 import { requestReAdapt } from "./variants";
+import { clientReferencePhotos } from "./reference-photos";
 
 /*
  * The Vault's regenerate (DESIGN §F, services/assets.ts): one QUEUED take waiting for direction
@@ -163,6 +164,7 @@ export async function directVaultTake(
         ? null
         : { verbatim: params.instruction, source: "HUMAN", decisionId: null },
     previousShots: [previous],
+    references: await clientReferencePhotos(deps.prisma, take.clientId),
     capabilities: deps.visual.capabilities(),
   };
   if (task) await deps.prisma.agentTask.update({ where: { id: task.id }, data: { input } });

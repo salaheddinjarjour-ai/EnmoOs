@@ -69,6 +69,12 @@ export class HiggsfieldError extends Error {
 
 const SubmitResponse = z.object({ request_id: z.string().min(1) });
 
+const UploadUrlResponse = z.object({
+  public_url: z.url(),
+  upload_url: z.url(),
+  upload_headers: z.record(z.string(), z.string()).nullish(),
+});
+
 const StatusResponse = z.object({
   status: z.string(),
   images: z
@@ -122,8 +128,49 @@ export class HiggsfieldProvider implements VisualProvider {
       const message = `Higgsfield cannot render ${request.kind}: ${variable} is not set`;
       throw new HiggsfieldError(message, { retryable: false });
     }
-    const body = requestBody(model, request, this.#maxVideoSec(), this.#quality());
+    const withReferences = await this.#withUploadedReferences(model, request);
+    const body = requestBody(model, withReferences, this.#maxVideoSec(), this.#quality());
     return { jobId: await this.#submitTo(model, body), model };
+  }
+
+  /**
+   * The request with its reference photos uploaded to Higgsfield's temporary storage (POST
+   * /files/generate-upload-url, then a PUT to the presigned URL without our credentials) and added
+   * as public URLs, for the models that read references. Others get the request as it is.
+   */
+  async #withUploadedReferences(model: string, request: VisualRequest): Promise<VisualRequest> {
+    const images = request.referenceImages ?? [];
+    const family = modelFamily(model);
+    if (images.length === 0 || (family !== "marketing-studio" && family !== "grok")) return request;
+    const urls: string[] = [];
+    for (const image of images) {
+      const response = await this.#call("upload", "POST", "files/generate-upload-url", {
+        content_type: image.mimeType,
+      });
+      const target = await parseJson(response, UploadUrlResponse, "upload");
+      let put: Response;
+      try {
+        put = await this.options.fetch(target.upload_url, {
+          method: "PUT",
+          headers: { "Content-Type": image.mimeType, ...(target.upload_headers ?? {}) },
+          body: image.bytes,
+          signal: AbortSignal.timeout(this.options.timeoutMs ?? HIGGSFIELD_DEFAULT_TIMEOUT_MS),
+        });
+      } catch (error) {
+        throw new HiggsfieldError("Higgsfield upload failed: the reference photo didn't send", {
+          retryable: true,
+          cause: error,
+        });
+      }
+      if (!put.ok) {
+        throw new HiggsfieldError(`Higgsfield upload answered ${put.status}`, {
+          status: put.status,
+          retryable: isRetryableStatus(put.status),
+        });
+      }
+      urls.push(target.public_url);
+    }
+    return { ...request, referenceImageUrls: [...(request.referenceImageUrls ?? []), ...urls] };
   }
 
   #quality(): string {
@@ -152,7 +199,11 @@ export class HiggsfieldProvider implements VisualProvider {
   async #submitStillToAnimate(request: VisualRequest): Promise<VisualSubmitResult> {
     const imageModel = this.options.imageModel as string;
     const videoModel = this.options.videoModel as string;
-    const still: VisualRequest = { ...request, kind: "IMAGE", durationSec: null };
+    const still = await this.#withUploadedReferences(imageModel, {
+      ...request,
+      kind: "IMAGE",
+      durationSec: null,
+    });
     const stillId = await this.#submitTo(
       imageModel,
       requestBody(imageModel, still, this.#maxVideoSec(), this.#quality()),

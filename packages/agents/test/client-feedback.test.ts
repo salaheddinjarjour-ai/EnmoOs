@@ -89,6 +89,7 @@ function directorMessage(feedback: Feedback): string {
     feedback,
     previousShots: null,
     capabilities: { image: true, video: false, maxVideoSec: 0 },
+    references: [],
   };
   return visualDirectorDirect.userMessage(input) as string;
 }
@@ -158,7 +159,7 @@ describe("a client's comment, in the system prompts", () => {
   it("changes each prompt's version", () => {
     expect(COPYWRITER_PROMPT_VERSION).toMatch(/^copywriter\.write\.v11\./);
     expect(ADAPTER_PROMPT_VERSION).toMatch(/^adapter\.adapt\.v6\./);
-    expect(VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION).toMatch(/^visual-director\.direct\.v5\./);
+    expect(VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION).toMatch(/^visual-director\.direct\.v6\./);
   });
 });
 

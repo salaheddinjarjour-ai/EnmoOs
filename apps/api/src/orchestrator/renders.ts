@@ -20,6 +20,7 @@ import { afterCommit } from "./after-commit";
 import { EventBatch } from "./events";
 import { assetUpdated, jsonParams, takeParams, type TakeParams } from "./takes";
 import { failTake, onRenderReady } from "./render-outcomes";
+import { referenceImagesFor } from "./reference-photos";
 
 /*
  * The provider side of the visual loop (DESIGN §D media queue, §F): render.submit hands a QUEUED
@@ -91,7 +92,7 @@ export function sceneTextFor(copy: CopywriterOutput | null, shot: Shot): string 
   return text ? text.slice(0, SCENE_TEXT_MAX) : null;
 }
 
-function visualRequest(asset: RenderAsset, shot: Shot): VisualRequest {
+async function visualRequest(deps: Deps, asset: RenderAsset, shot: Shot): Promise<VisualRequest> {
   const copy =
     asset.post?.copy === null || asset.post?.copy === undefined
       ? null
@@ -110,6 +111,7 @@ function visualRequest(asset: RenderAsset, shot: Shot): VisualRequest {
       tokens: parseStored(VisualStyleTokens, asset.client.visualStyle, `Client ${asset.clientId}`),
     },
     meta: { shotId: shot.shotId, sceneText: sceneTextFor(copy, shot), version: asset.version },
+    referenceImages: await referenceImagesFor(deps, asset.clientId, shot.referenceIds),
   };
 }
 
@@ -178,7 +180,7 @@ export async function submitRender(deps: Deps, assetId: string, wait = 0): Promi
 
 async function submitToProvider(deps: Deps, asset: RenderAsset, shot: Shot): Promise<void> {
   const assetId = asset.id;
-  const submitted = await deps.visual.submit(visualRequest(asset, shot));
+  const submitted = await deps.visual.submit(await visualRequest(deps, asset, shot));
   const [updated] = await deps.prisma.asset.updateManyAndReturn({
     where: { id: assetId, status: "QUEUED" },
     data: {
