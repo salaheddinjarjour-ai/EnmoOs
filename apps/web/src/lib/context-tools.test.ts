@@ -13,7 +13,7 @@ describe("contextRail", () => {
     expect(labels("/lab")).toEqual(["Assets", "Approvals"]);
     expect(labels("/calendar")).toEqual(["Calendar"]);
     expect(labels("/results")).toEqual(["Metrics"]);
-    expect(labels("/clients")).toEqual(["Projects"]);
+    expect(labels("/clients")).toEqual(["Clients"]);
   });
 
   it("names the rail after its tab", () => {
@@ -143,7 +143,7 @@ describe("contextRail", () => {
       ],
     });
     expect(rail?.tools.filter((tool) => tool.active).map((tool) => tool.label)).toEqual([
-      "Projects",
+      "Clients",
     ]);
   });
 

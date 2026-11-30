@@ -10,6 +10,9 @@ import {
 } from "react";
 import Link from "next/link";
 import { ChangePasswordDialog } from "@/components/auth/ChangePasswordDialog";
+import { Button } from "@/components/ui/Button";
+import { Dialog, DialogActions } from "@/components/ui/Dialog";
+import { WhatsAppNumberField } from "@/components/whatsapp/WhatsAppNumberField";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { NavIcon } from "@/components/ui/NavIcon";
@@ -48,6 +51,7 @@ export function UserMenu() {
   const logout = useLogout();
   const [open, setOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [editingWhatsApp, setEditingWhatsApp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -175,6 +179,14 @@ export function UserMenu() {
             >
               Change password
             </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                setOpen(false);
+                setEditingWhatsApp(true);
+              }}
+            >
+              WhatsApp number
+            </MenuItem>
             <MenuItem onSelect={() => logout.mutate()} disabled={logout.isPending}>
               {logout.isPending ? "Signing out…" : "Sign out"}
             </MenuItem>
@@ -183,6 +195,24 @@ export function UserMenu() {
       ) : null}
 
       <ChangePasswordDialog open={changingPassword} onClose={() => setChangingPassword(false)} />
+      <Dialog
+        open={editingWhatsApp}
+        onClose={() => setEditingWhatsApp(false)}
+        title="Your WhatsApp number"
+        description="Teammates use it to send you tasks and notifications on WhatsApp. Only the team sees it."
+      >
+        <WhatsAppNumberField
+          userId={user.id}
+          whose="your"
+          phone={user.phone}
+          hint="With the country code. Saved when you leave the field or press Enter."
+        />
+        <DialogActions>
+          <Button variant="secondary" onClick={() => setEditingWhatsApp(false)}>
+            Done
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }

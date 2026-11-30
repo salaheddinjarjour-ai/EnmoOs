@@ -74,7 +74,7 @@ const RAIL_LABELS: Readonly<Record<string, string>> = {
   "/brief": "Chat",
   "/lab": "Assets",
   "/results": "Metrics",
-  "/clients": "Projects",
+  "/clients": "Clients",
 };
 
 const RAIL_ICONS: Readonly<Record<string, ToolIconName>> = {

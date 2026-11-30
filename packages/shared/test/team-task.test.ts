@@ -16,8 +16,10 @@ describe("team task requests", () => {
       status: "TODO",
       priority: null,
       dueDate: null,
+      assigneeIds: [],
       assigneeId: null,
       clientId: null,
+      projectId: null,
     });
   });
 
@@ -35,6 +37,18 @@ describe("team task requests", () => {
       dueDate: null,
       assigneeId: null,
     });
+  });
+
+  it("gives a task to up to five different people", () => {
+    const ids = ["u1", "u2", "u3", "u4", "u5", "u6"];
+    expect(CreateTeamTaskRequest.parse({ title: "x", assigneeIds: ids.slice(0, 2) })).toMatchObject(
+      {
+        assigneeIds: ["u1", "u2"],
+      },
+    );
+    expect(CreateTeamTaskRequest.safeParse({ title: "x", assigneeIds: ids }).success).toBe(false);
+    expect(UpdateTeamTaskRequest.safeParse({ assigneeIds: ["u1", "u1"] }).success).toBe(false);
+    expect(UpdateTeamTaskRequest.parse({ assigneeIds: [] })).toEqual({ assigneeIds: [] });
   });
 
   it("moves to the bottom of a column unless told where", () => {

@@ -5,10 +5,12 @@ import {
   UserDto,
   UserListResponse,
   type CreateInviteRequest,
+  type SetWhatsAppRequest,
   type UpdateUserRequest,
 } from "@enmo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiPath } from "@/lib/api";
+import { SESSION_QUERY_KEY } from "@/lib/session";
 import { queryKeys } from "./query-keys";
 
 /*
@@ -26,11 +28,34 @@ export function useUsers({ enabled = true }: { enabled?: boolean } = {}) {
 }
 
 /** Everyone on the team by name, role and status, for picking and showing named approvers. */
-export function useTeamDirectory() {
+export function useTeamDirectory({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.teamDirectory,
     queryFn: ({ signal }) => api("/users/directory", { schema: TeamDirectoryResponse, signal }),
     select: (data) => data.items,
+    enabled,
+  });
+}
+
+/** Sets a WhatsApp number: the person's own, or anyone's for an admin. "" clears it. */
+export function useSetWhatsAppNumber() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, phone }: { userId: string; phone: string }) =>
+      api(apiPath("users", userId, "whatsapp"), {
+        method: "PUT",
+        body: { phone } satisfies SetWhatsAppRequest,
+        schema: UserDto,
+      }),
+    onSuccess: (user) => {
+      queryClient.setQueryData<UserListResponse>(queryKeys.users, (current) =>
+        current
+          ? { items: current.items.map((item) => (item.id === user.id ? user : item)) }
+          : current,
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.teamDirectory });
+      void queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
+    },
   });
 }
 

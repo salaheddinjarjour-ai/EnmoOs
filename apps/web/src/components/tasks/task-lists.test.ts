@@ -19,6 +19,8 @@ function task(number: number, patch: Partial<TeamTaskCardDto> = {}): TeamTaskCar
     dueDate: null,
     assignee: ME,
     client: null,
+    project: null,
+    assignees: [],
     createdBy: AMINA,
     commentCount: 0,
     completedAt: null,
@@ -93,7 +95,7 @@ describe("openTasks", () => {
 });
 
 describe("taskHref", () => {
-  it("opens the board searched for the task's number", () => {
-    expect(taskHref({ number: 12 })).toBe("/tasks?q=%2312");
+  it("opens the task on the board searched for its number", () => {
+    expect(taskHref({ id: "t12", number: 12 })).toBe("/tasks?q=%2312&task=t12");
   });
 });

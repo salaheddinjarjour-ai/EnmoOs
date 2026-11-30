@@ -11,7 +11,7 @@ import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
 import { DUE_TONE, PRIORITY_TONE } from "./TaskCard";
 import { taskHref } from "./task-lists";
-import { dueInfo, localDay } from "./tasks-model";
+import { assigneesOf, dueInfo, localDay, namesOf } from "./tasks-model";
 
 /*
  * A few of the board's tasks as rows on another screen (Home, a client's page): the number and
@@ -40,7 +40,9 @@ export function TaskRows({
       {tasks.map((task) => {
         const due = task.dueDate ? dueInfo(task.dueDate, task.status, today) : null;
         const who =
-          show === "client" ? (task.client?.name ?? null) : (task.assignee?.name ?? "Unassigned");
+          show === "client"
+            ? (task.client?.name ?? null)
+            : namesOf(assigneesOf(task)) || "Unassigned";
         return (
           <li key={task.id}>
             <Link

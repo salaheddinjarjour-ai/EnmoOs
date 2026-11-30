@@ -69,6 +69,8 @@ const ICON_PATHS: Record<ToolIconName, string> = {
   help: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM6.5 6.5a1.5 1.5 0 1 1 2.3 1.3c-.5.3-.8.7-.8 1.2M8 11h.01",
   // A checklist: two ticked lines and one still open.
   tasks: "M2.5 4.5l1.2 1.2 2-2.2M7.5 4.5h6M2.5 9l1.2 1.2 2-2.2M7.5 9h6M3 13h2M7.5 13h6",
+  // Three stage columns with cards in them.
+  projects: "M2.5 3h3v10h-3zM6.5 3h3v7h-3zM10.5 3h3v4h-3z",
 };
 
 export function NavIcon({ name, className }: { name: NavIconName; className?: string }) {

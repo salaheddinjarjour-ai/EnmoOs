@@ -9,7 +9,7 @@ import { initials } from "@/components/shell/UserMenu";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
-import { dueInfo, type DueTone } from "./tasks-model";
+import { assigneesOf, dueInfo, namesOf, type DueTone } from "./tasks-model";
 
 /*
  * One card on the board: its number, title, and the few things that decide what to do next
@@ -60,6 +60,7 @@ export interface TaskCardProps {
 export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay }: TaskCardProps) {
   const done = task.status === "DONE";
   const due = task.dueDate ? dueInfo(task.dueDate, task.status, today) : null;
+  const people = assigneesOf(task);
   return (
     <div
       className={cx(
@@ -102,7 +103,7 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
         </div>
       </div>
 
-      {task.priority || due || task.client ? (
+      {task.priority || due || task.client || task.project ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {task.priority ? (
             <Badge tone={PRIORITY_TONE[task.priority]}>
@@ -122,15 +123,28 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
               {task.client.name}
             </span>
           ) : null}
+          {task.project ? (
+            <span
+              dir="auto"
+              title="Project"
+              className="max-w-full truncate rounded-full border border-enmo/30 px-2 py-0.5 text-[11px] text-steel text-left"
+            >
+              {task.project.name}
+            </span>
+          ) : null}
         </div>
       ) : null}
 
       <div className="flex items-center justify-between gap-2 text-xs text-steel">
-        {task.assignee ? (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Avatar name={task.assignee.name} />
+        {people.length > 0 ? (
+          <span className="flex min-w-0 items-center gap-1.5" title={namesOf(people)}>
+            <span className="flex shrink-0 -space-x-1.5">
+              {people.slice(0, 3).map((person) => (
+                <Avatar key={person.id} name={person.name} className="ring-2 ring-panel" />
+              ))}
+            </span>
             <span dir="auto" className="truncate text-paper/85 text-left">
-              {task.assignee.name}
+              {people.length === 1 ? people[0]!.name : `${people[0]!.name} +${people.length - 1}`}
             </span>
           </span>
         ) : (

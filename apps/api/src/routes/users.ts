@@ -2,6 +2,7 @@ import {
   AuditListQuery,
   AuditListResponse,
   IdParams,
+  SetWhatsAppRequest,
   TeamDirectoryResponse,
   UpdateUserRequest,
   UserDto,
@@ -10,7 +11,7 @@ import {
 import { currentUser } from "../plugins/auth";
 import { requireCap } from "../plugins/rbac";
 import { listAuditLogs } from "../services/audit";
-import { listTeamDirectory, listUsers, updateUser } from "../services/users";
+import { listTeamDirectory, listUsers, setWhatsAppNumber, updateUser } from "../services/users";
 import type { RouteModule } from "../types";
 
 /*
@@ -18,6 +19,8 @@ import type { RouteModule } from "../types";
  *   GET /users · PATCH /users/:id {role?, isActive?} · GET /audit
  * plus the read-only team directory approval-chain editors pick named approvers from:
  *   GET /users/directory (clients.read)
+ * and a person's WhatsApp number, set by them or by an admin (the service checks which):
+ *   PUT /users/:id/whatsapp (teamTasks.read)
  */
 export const usersRoutes: RouteModule = (app) => {
   app.get(
@@ -44,6 +47,22 @@ export const usersRoutes: RouteModule = (app) => {
         ip: request.clientIp,
         now: app.deps.clock.now(),
       }),
+  );
+
+  app.put(
+    "/users/:id/whatsapp",
+    {
+      onRequest: requireCap("teamTasks.read"),
+      schema: { params: IdParams, body: SetWhatsAppRequest, response: { 200: UserDto } },
+    },
+    (request) =>
+      setWhatsAppNumber(
+        app.deps.prisma,
+        currentUser(request),
+        request.params.id,
+        request.body,
+        request.clientIp,
+      ),
   );
 
   app.get(

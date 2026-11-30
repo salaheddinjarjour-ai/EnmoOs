@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  TEAM_TASK_ASSIGNEES_MAX,
   TEAM_TASK_DESCRIPTION_MAX_LENGTH,
   TEAM_TASK_PRIORITIES,
   TEAM_TASK_PRIORITY_LABEL,
@@ -23,6 +24,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { RelativeTime } from "@/components/ui/time";
+import { WhatsAppLink } from "@/components/whatsapp/WhatsAppLink";
 import {
   useCommentOnTeamTask,
   useCreateTeamTask,
@@ -30,13 +32,15 @@ import {
   useUpdateTeamTask,
 } from "@/hooks/useTeamTasks";
 import { errorMessage } from "@/lib/api";
+import { appOrigin, taskMessage } from "@/lib/whatsapp";
 import { Avatar } from "./TaskCard";
-import { activitySentence, localDay } from "./tasks-model";
+import { activitySentence, assigneesOf, localDay, namesOf } from "./tasks-model";
 
 /*
  * One task's window: everything about it in one place. Adding a task asks for a title and,
  * optionally, the rest; an existing task saves its fields together with Save, moves column with
- * Status at once, and shows its history with a comment box under it.
+ * Status at once, and shows its history with a comment box under it. A task can go to several
+ * people, and each of them can be sent it on WhatsApp from here.
  */
 
 export interface TaskDraft {
@@ -45,7 +49,8 @@ export interface TaskDraft {
   status: TeamTaskStatus;
   priority: TeamTaskPriority | "";
   dueDate: string;
-  assigneeId: string;
+  /** Everyone it goes to, in order. */
+  assigneeIds: string[];
   clientId: string;
 }
 
@@ -56,7 +61,7 @@ export function draftOf(task: TeamTaskCardDto): TaskDraft {
     status: task.status,
     priority: task.priority ?? "",
     dueDate: task.dueDate ?? "",
-    assigneeId: task.assignee?.id ?? "",
+    assigneeIds: assigneesOf(task).map((person) => person.id),
     clientId: task.client?.id ?? "",
   };
 }
@@ -67,7 +72,7 @@ export const EMPTY_DRAFT: TaskDraft = {
   status: "TODO",
   priority: "",
   dueDate: "",
-  assigneeId: "",
+  assigneeIds: [],
   clientId: "",
 };
 
@@ -80,7 +85,8 @@ export function changesOf(task: TeamTaskCardDto, draft: TaskDraft): UpdateTeamTa
     changes.description = draft.description.trim();
   if (draft.priority !== before.priority) changes.priority = draft.priority || null;
   if (draft.dueDate !== before.dueDate) changes.dueDate = draft.dueDate || null;
-  if (draft.assigneeId !== before.assigneeId) changes.assigneeId = draft.assigneeId || null;
+  if (draft.assigneeIds.join() !== before.assigneeIds.join())
+    changes.assigneeIds = draft.assigneeIds;
   if (draft.clientId !== before.clientId) changes.clientId = draft.clientId || null;
   return changes;
 }
@@ -103,6 +109,13 @@ export interface TaskDialogProps {
   clients: readonly Pick<ClientDto, "id" | "name">[];
   onMove: (task: TeamTaskCardDto, status: TeamTaskStatus) => void;
   onDeleted: (task: TeamTaskCardDto) => void;
+  /**
+   * A task was just added. Given, the screen may keep the window open on it (to send it on
+   * WhatsApp); without it the window closes.
+   */
+  onCreated?: (task: TeamTaskCardDto) => void;
+  /** The task was added a moment ago: say so, and offer to send it to its people on WhatsApp. */
+  justAdded?: boolean;
 }
 
 export function TaskDialog(props: TaskDialogProps) {
@@ -129,6 +142,8 @@ function TaskForm({
   clients,
   onMove,
   onDeleted,
+  onCreated,
+  justAdded = false,
 }: TaskDialogProps) {
   const [draft, setDraft] = useState<TaskDraft>(() =>
     task ? draftOf(task) : { ...EMPTY_DRAFT, ...initial },
@@ -146,15 +161,10 @@ function TaskForm({
   const mayDelete = task !== null && (me.role !== "EDITOR" || task.createdBy?.id === me.id);
 
   const teammates = team
-    .filter((member) => member.isActive || member.id === draft.assigneeId)
+    .filter((member) => member.isActive || draft.assigneeIds.includes(member.id))
     .sort((a, b) => (a.id === me.id ? -1 : b.id === me.id ? 1 : a.name.localeCompare(b.name)));
-  const assigneeOptions = [
-    { value: "", label: "Unassigned" },
-    ...teammates.map((member) => ({
-      value: member.id,
-      label: member.id === me.id ? `${member.name} (me)` : member.name,
-    })),
-  ];
+  const nameOf = (member: TeamMember) =>
+    member.id === me.id ? `${member.name} (me)` : member.name;
   const clientOptions = [
     { value: "", label: "No client" },
     ...clients.map((client) => ({ value: client.id, label: client.name })),
@@ -171,10 +181,10 @@ function TaskForm({
           status: draft.status,
           priority: draft.priority || null,
           dueDate: draft.dueDate || null,
-          assigneeId: draft.assigneeId || null,
+          assigneeIds: draft.assigneeIds,
           clientId: draft.clientId || null,
         },
-        { onSuccess: onClose },
+        { onSuccess: (created) => (onCreated ? onCreated(created) : onClose()) },
       );
       return;
     }
@@ -198,13 +208,18 @@ function TaskForm({
           required
         />
 
+        {task && justAdded ? (
+          <SendOnWhatsApp task={task} team={team} meId={me.id} justAdded />
+        ) : null}
+
+        <AssigneesField
+          chosen={draft.assigneeIds}
+          teammates={teammates}
+          nameOf={nameOf}
+          onChange={(ids) => set("assigneeIds", ids)}
+        />
+
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select
-            label="Assigned to"
-            value={draft.assigneeId}
-            options={assigneeOptions}
-            onChange={(event) => set("assigneeId", event.target.value)}
-          />
           <Select
             label="Status"
             value={draft.status}
@@ -284,6 +299,8 @@ function TaskForm({
           placeholder="Links, steps, anything the person doing it should know"
         />
 
+        {task && !justAdded ? <SendOnWhatsApp task={task} team={team} meId={me.id} /> : null}
+
         {error ? <FormAlert>{errorMessage(error)}</FormAlert> : null}
 
         <DialogActions className="justify-between">
@@ -336,6 +353,135 @@ function TaskForm({
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * Who the task goes to: each person as a chip with a remove button, and a list to add another,
+ * up to TEAM_TASK_ASSIGNEES_MAX. The first person is the one older screens show.
+ */
+function AssigneesField({
+  chosen,
+  teammates,
+  nameOf,
+  onChange,
+}: {
+  chosen: readonly string[];
+  teammates: readonly TeamMember[];
+  nameOf: (member: TeamMember) => string;
+  onChange: (ids: string[]) => void;
+}) {
+  const people = chosen
+    .map((id) => teammates.find((member) => member.id === id))
+    .filter((member): member is TeamMember => member !== undefined);
+  const others = teammates.filter((member) => member.isActive && !chosen.includes(member.id));
+  const full = chosen.length >= TEAM_TASK_ASSIGNEES_MAX;
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium text-paper">Assigned to</span>
+      <div className="flex flex-wrap items-center gap-2">
+        {people.length === 0 ? <span className="text-sm text-steel">Nobody yet</span> : null}
+        {people.map((person) => (
+          <span
+            key={person.id}
+            className="flex items-center gap-1.5 rounded-full border border-line bg-raised py-0.5 ps-0.5 pe-1 text-[13px] text-paper"
+          >
+            <Avatar name={person.name} />
+            <span dir="auto">{nameOf(person)}</span>
+            <button
+              type="button"
+              onClick={() => onChange(chosen.filter((id) => id !== person.id))}
+              aria-label={`Take ${person.name} off this task`}
+              className="flex size-6 items-center justify-center rounded-full text-steel transition-colors hover:bg-paper/[0.08] hover:text-paper"
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 16 16"
+                className="size-3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+              >
+                <path d="m4 4 8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          </span>
+        ))}
+        {!full && others.length > 0 ? (
+          <Select
+            label="Add a person"
+            labelHidden
+            value=""
+            options={[
+              {
+                value: "",
+                label: people.length === 0 ? "Choose a person" : "+ Add another person",
+              },
+              ...others.map((member) => ({ value: member.id, label: nameOf(member) })),
+            ]}
+            onChange={(event) => {
+              if (event.target.value) onChange([...chosen, event.target.value]);
+            }}
+            className="w-56"
+          />
+        ) : null}
+      </div>
+      <span className="text-xs text-steel">
+        {full
+          ? `${TEAM_TASK_ASSIGNEES_MAX} people is the most one task can have`
+          : "Give it to one person or several, for example someone to do it and someone to approve it"}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * One WhatsApp button per person the task is given to, each opening a chat with them and the task
+ * typed in. Right after the task is added it leads the window, as the next thing to do.
+ */
+function SendOnWhatsApp({
+  task,
+  team,
+  meId,
+  justAdded = false,
+}: {
+  task: TeamTaskCardDto;
+  team: readonly TeamMember[];
+  /** The viewer: nobody sends themself a task. */
+  meId: string;
+  justAdded?: boolean;
+}) {
+  const people = assigneesOf(task).filter((person) => person.id !== meId);
+  if (people.length === 0) return null;
+  const phoneOf = (id: string) => team.find((member) => member.id === id)?.phone ?? "";
+  return (
+    <div
+      role={justAdded ? "status" : undefined}
+      className={
+        justAdded
+          ? "flex flex-col gap-2 rounded-xl border border-enmo/30 bg-enmo-soft px-4 py-3"
+          : "flex flex-col gap-2"
+      }
+    >
+      <span className="text-sm font-medium text-paper">
+        {justAdded
+          ? `Added #${task.number}. Let ${namesOf(people)} know on WhatsApp:`
+          : "Send on WhatsApp"}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        {people.map((person) => (
+          <WhatsAppLink
+            key={person.id}
+            phone={phoneOf(person.id)}
+            name={person.name}
+            text={taskMessage(task, person, appOrigin())}
+          >
+            {person.name}
+          </WhatsAppLink>
+        ))}
+      </div>
+    </div>
   );
 }
 

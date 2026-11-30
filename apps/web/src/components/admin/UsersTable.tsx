@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/time";
+import { WhatsAppNumberField } from "@/components/whatsapp/WhatsAppNumberField";
 import { useToast } from "@/components/ui/Toast";
 import { useUpdateUser, useUsers } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
@@ -40,6 +41,7 @@ export function UsersTable() {
             <tr>
               <Th>Member</Th>
               <Th className="w-44">Role</Th>
+              <Th className="w-48">WhatsApp</Th>
               <Th>Status</Th>
               <Th>Last sign-in</Th>
               <Th className="text-right">
@@ -54,7 +56,7 @@ export function UsersTable() {
                 ))
               : Array.from({ length: 3 }, (_, index) => (
                   <tr key={index} className={ROW_CLASS}>
-                    <Td colSpan={5}>
+                    <Td colSpan={6}>
                       <Skeleton className="h-8 w-full" />
                     </Td>
                   </tr>
@@ -123,6 +125,17 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
           onChange={(event) => changeRole(Role.parse(event.target.value))}
           selectClassName="h-9"
           title={isSelf ? "You can't change your own role" : undefined}
+        />
+      </Td>
+      <Td label="WhatsApp">
+        <WhatsAppNumberField
+          userId={user.id}
+          whose={`${user.name}'s`}
+          phone={user.phone}
+          label={`WhatsApp number for ${user.name}`}
+          labelHidden
+          // An example number in every empty row would read as everyone's number.
+          placeholder="Add a number"
         />
       </Td>
       <Td label="Status">

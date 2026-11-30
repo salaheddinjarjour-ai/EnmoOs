@@ -1,5 +1,5 @@
 import type { TeamTaskCardDto, TeamTaskPriority, TeamTaskStatus } from "@enmo/shared";
-import { localDay } from "./tasks-model";
+import { isAssignedTo, localDay } from "./tasks-model";
 
 /*
  * Short lists of the board's tasks for other screens (Home's "Your tasks", a client's page): the
@@ -47,7 +47,7 @@ export function openTasks(
     (task) =>
       task.status !== "DONE" &&
       task.archivedAt === null &&
-      (assigneeId === undefined || task.assignee?.id === assigneeId) &&
+      (assigneeId === undefined || isAssignedTo(task, assigneeId)) &&
       (clientId === undefined || task.client?.id === clientId),
   );
   const pressing = (task: TeamTaskCardDto) => task.dueDate !== null && task.dueDate <= today;
@@ -65,6 +65,6 @@ export function openTasks(
 }
 
 /** The board showing just this task: its search takes "#12" as task 12 only. */
-export function taskHref(task: Pick<TeamTaskCardDto, "number">): string {
-  return `/tasks?q=${encodeURIComponent(`#${task.number}`)}`;
+export function taskHref(task: Pick<TeamTaskCardDto, "id" | "number">): string {
+  return `/tasks?q=${encodeURIComponent(`#${task.number}`)}&task=${encodeURIComponent(task.id)}`;
 }

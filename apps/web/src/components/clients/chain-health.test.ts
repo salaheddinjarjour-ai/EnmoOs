@@ -2,9 +2,27 @@ import { ApprovalChain, defaultApprovalChain, type TeamMember } from "@enmo/shar
 import { describe, expect, it } from "vitest";
 import { DEPARTED_APPROVERS, chainTeamIssues, chainsNeedingAttention } from "./chain-health";
 
-const admin: TeamMember = { id: "u-admin", name: "Admin", role: "ADMIN", isActive: true };
-const layla: TeamMember = { id: "u-layla", name: "Layla", role: "MANAGER", isActive: true };
-const former: TeamMember = { id: "u-former", name: "Former", role: "MANAGER", isActive: false };
+const admin: TeamMember = {
+  id: "u-admin",
+  name: "Admin",
+  role: "ADMIN",
+  isActive: true,
+  phone: "",
+};
+const layla: TeamMember = {
+  id: "u-layla",
+  name: "Layla",
+  role: "MANAGER",
+  isActive: true,
+  phone: "",
+};
+const former: TeamMember = {
+  id: "u-former",
+  name: "Former",
+  role: "MANAGER",
+  isActive: false,
+  phone: "",
+};
 
 const withBrandLead = (minApprovals: number, approverUserIds: string[] = []) =>
   ApprovalChain.parse({

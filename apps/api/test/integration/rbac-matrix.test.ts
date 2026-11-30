@@ -80,6 +80,14 @@ const ROUTES: readonly RouteCase[] = [
     url: `/v1/users/${MISSING}`,
     payload: () => ({ role: "EDITOR" }),
   },
+  // Anyone on the team may set their own number; the service lets only admins set someone else's.
+  {
+    method: "PUT",
+    route: "/v1/users/:id/whatsapp",
+    access: "teamTasks.read",
+    url: `/v1/users/${MISSING}/whatsapp`,
+    payload: () => ({ phone: "" }),
+  },
   { method: "GET", route: "/v1/audit", access: "audit.read" },
 
   // ── invites ──
@@ -905,6 +913,36 @@ const ROUTES: readonly RouteCase[] = [
   { method: "GET", route: "/v1/system/overview", access: "integrations.read" },
   { method: "GET", route: "/v1/system/queues", access: "audit.read" },
   { method: "GET", route: "/v1/system/events", access: "audit.read" },
+
+  // ── Projects ──
+  { method: "GET", route: "/v1/projects", access: "teamTasks.read" },
+  {
+    method: "POST",
+    route: "/v1/projects",
+    access: "teamTasks.write",
+    // A missing owner: refused before anything is created.
+    payload: () => ({ name: "Matrix project", ownerId: MISSING }),
+  },
+  {
+    method: "PATCH",
+    route: "/v1/projects/:id",
+    access: "teamTasks.write",
+    url: `/v1/projects/${MISSING}`,
+    payload: () => ({ name: "Renamed" }),
+  },
+  {
+    method: "GET",
+    route: "/v1/projects/:id/notes",
+    access: "teamTasks.read",
+    url: `/v1/projects/${MISSING}/notes`,
+  },
+  {
+    method: "POST",
+    route: "/v1/projects/:id/notes",
+    access: "teamTasks.write",
+    url: `/v1/projects/${MISSING}/notes`,
+    payload: () => ({ text: "Met the client" }),
+  },
 
   // ── Team tasks ──
   { method: "GET", route: "/v1/team-tasks", access: "teamTasks.read" },

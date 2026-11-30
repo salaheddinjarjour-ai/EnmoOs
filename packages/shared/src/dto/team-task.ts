@@ -14,6 +14,8 @@ export const TEAM_TASK_COMMENT_MAX_LENGTH = 2_000;
 /** Done tasks stay on the board this many days after they were finished, unless asked for more. */
 export const TEAM_TASK_DONE_DAYS_DEFAULT = 30;
 export const TEAM_TASK_DONE_DAYS_MAX = 365;
+/** The most people one task can be given to. */
+export const TEAM_TASK_ASSIGNEES_MAX = 5;
 
 /** The board's columns, left to right. */
 export const TEAM_TASK_STATUSES = TeamTaskStatus.options;
@@ -21,7 +23,7 @@ export const TEAM_TASK_STATUSES = TeamTaskStatus.options;
 export const TEAM_TASK_STATUS_LABEL: Readonly<Record<TeamTaskStatus, string>> = {
   TODO: "To do",
   IN_PROGRESS: "In progress",
-  WAITING: "Waiting",
+  WAITING: "Waiting for approval",
   DONE: "Done",
 };
 
@@ -29,7 +31,7 @@ export const TEAM_TASK_STATUS_LABEL: Readonly<Record<TeamTaskStatus, string>> = 
 export const TEAM_TASK_STATUS_HINT: Readonly<Record<TeamTaskStatus, string>> = {
   TODO: "Not started yet",
   IN_PROGRESS: "Someone is on it",
-  WAITING: "Blocked, or waiting on someone else",
+  WAITING: "Done, waiting for someone to approve it",
   DONE: "Finished",
 };
 
@@ -55,8 +57,16 @@ export const TeamTaskCardDto = z.object({
   priority: TeamTaskPriority.nullable(),
   /** A calendar day (YYYY-MM-DD), with no time or time zone. */
   dueDate: IsoDate.nullable(),
+  /** The first of `assignees`, for an app from before tasks had several; use `assignees`. */
   assignee: NamedRef.nullable(),
+  /**
+   * Everyone the task is given to, in the order they were added. Optional so a response from an
+   * API before several assignees still parses (use assigneesOf() on the web, which falls back).
+   */
+  assignees: z.array(NamedRef).default([]),
   client: NamedRef.nullable(),
+  /** The project it is a step of; optional so a response from an API before projects still parses. */
+  project: NamedRef.nullable().default(null),
   createdBy: NamedRef.nullable(),
   commentCount: z.int().nonnegative(),
   completedAt: IsoDateTime.nullable(),
@@ -92,6 +102,10 @@ const TaskTitle = z
   .min(1, "Give the task a title")
   .max(TEAM_TASK_TITLE_MAX_LENGTH, `Keep the title under ${TEAM_TASK_TITLE_MAX_LENGTH} characters`);
 const TaskDescription = z.string().trim().max(TEAM_TASK_DESCRIPTION_MAX_LENGTH);
+const AssigneeIds = z
+  .array(Id)
+  .max(TEAM_TASK_ASSIGNEES_MAX, `A task can go to ${TEAM_TASK_ASSIGNEES_MAX} people at most`)
+  .refine((ids) => new Set(ids).size === ids.length, { message: "Someone is listed twice" });
 
 /** POST /v1/team-tasks → TeamTaskCardDto. A new task goes to the top of its column. */
 export const CreateTeamTaskRequest = z.object({
@@ -100,10 +114,14 @@ export const CreateTeamTaskRequest = z.object({
   status: TeamTaskStatus.default("TODO"),
   priority: TeamTaskPriority.nullable().default(null),
   dueDate: IsoDate.nullable().default(null),
-  /** An active teammate; null leaves it for whoever picks it up. */
+  /** Active teammates it goes to, in order; empty leaves it for whoever picks it up. */
+  assigneeIds: AssigneeIds.default([]),
+  /** One teammate, from an app before several assignees; used only when `assigneeIds` is empty. */
   assigneeId: Id.nullable().default(null),
   /** An active client the task is about; null when it's general. */
   clientId: Id.nullable().default(null),
+  /** A project the task is a step of; null when it stands alone. */
+  projectId: Id.nullable().default(null),
 });
 export type CreateTeamTaskRequest = z.infer<typeof CreateTeamTaskRequest>;
 export type CreateTeamTaskInput = z.input<typeof CreateTeamTaskRequest>;
@@ -118,8 +136,12 @@ export const UpdateTeamTaskRequest = z
     description: TaskDescription,
     priority: TeamTaskPriority.nullable(),
     dueDate: IsoDate.nullable(),
+    /** Everyone it goes to now, in order; [] for nobody. Wins over `assigneeId`. */
+    assigneeIds: AssigneeIds,
+    /** One teammate, from an app before several assignees. */
     assigneeId: Id.nullable(),
     clientId: Id.nullable(),
+    projectId: Id.nullable(),
     archived: z.boolean(),
   })
   .partial()

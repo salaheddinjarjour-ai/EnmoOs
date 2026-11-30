@@ -19,6 +19,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-11-26",
+    title: "Projects, WhatsApp, several people on a task",
+    items: [
+      {
+        kind: "new",
+        text: "Projects follows each client engagement stage by stage: a system from the offer to support, or a monthly service round by round, with its next step, tasks and history.",
+      },
+      {
+        kind: "new",
+        text: "A task can be given to several people, up to five, for example one to do it and one to approve it.",
+      },
+      {
+        kind: "new",
+        text: "Send on WhatsApp: a task's window has a button for each person it is given to, a project has one for its owner, and every notification in the bell can be passed to a teammate. The button opens WhatsApp with the message already written.",
+      },
+      {
+        kind: "new",
+        text: "Everyone can save their WhatsApp number from the account menu; an admin can fill in everyone's on the Admin page.",
+      },
+      {
+        kind: "improved",
+        text: "The Tasks column Waiting is now Waiting for approval.",
+      },
+    ],
+  },
+  {
     date: "2026-11-15",
     title: "A health list",
     items: [

@@ -54,6 +54,14 @@ export const FFMPEG_DEFAULT_TIMEOUT_MS = 10 * 60_000;
 const POSTER_JPEG_QUALITY = 90;
 /** How much of ffmpeg's stderr a failure quotes. */
 const STDERR_TAIL_CHARS = 1_200;
+/**
+ * What ffmpeg prints when the host refused it a thread or memory (EAGAIN, ENOMEM): a shared host
+ * that caps an account's processes does this while other work is running, and the same request
+ * passes once it is done. Live on 17 Nov 2026: "pthread_create failed: Resource temporarily
+ * unavailable", which escalated a video that a retry would have made.
+ */
+const RESOURCE_SHORTAGE =
+  /pthread_create failed|Resource temporarily unavailable|Cannot allocate memory/i;
 
 export class FfmpegAssembler implements VideoAssembler {
   readonly name = "ffmpeg" as const;
@@ -282,9 +290,9 @@ export function runFfmpeg(run: FfmpegRun): Promise<void> {
       return new VideoAssemblyError(
         `ffmpeg ${how} while ${run.doing}${printed ? `: ${printed}` : ""}`,
         {
-          // A deterministic error on the same inputs fails the same way again; a kill or ffmpeg's
-          // own interrupted exit (255) may not.
-          retryable: timedOut || signal !== null || code === 255,
+          // A deterministic error on the same inputs fails the same way again; a kill, ffmpeg's
+          // own interrupted exit (255) or a host out of threads or memory for the moment may not.
+          retryable: timedOut || signal !== null || code === 255 || RESOURCE_SHORTAGE.test(stderr),
         },
       );
     };

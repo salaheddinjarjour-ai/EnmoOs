@@ -199,6 +199,8 @@ export const Phase2Entity = z.enum([
   "contract",
   "mediaPlan",
   "teamTask",
+  // Projects: what ENMO is doing for a client, stage by stage.
+  "project",
   // A suggested publishing time (milestone 7): the publishing plan and the calendar refetch.
   "scheduleProposal",
 ]);
