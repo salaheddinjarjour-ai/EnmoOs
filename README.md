@@ -81,8 +81,8 @@ learned. Whether real content improves can only be measured once live accounts a
   is idle. Give it a brief." empty state), the Clients roster and per-client settings tabs, and
   Admin → Users. Calendar, The Vault and the Approvals Queue are labelled placeholders until their
   phases land.
-- **Ops.** `GET /healthz` (liveness) and `/readyz` (Postgres + Redis). `render.yaml` defines the
-  API, the worker and Postgres. `wrangler.jsonc` and `worker.ts` define the Cloudflare Worker with
+- **Ops.** `GET /healthz` (liveness) and `/readyz` (Postgres + Redis). `deploy/vps` holds the
+  production server's services and web server block (docs/VPS.md). `wrangler.jsonc` and `worker.ts` define the Cloudflare Worker with
   its keep-alive cron. CI runs lint, typecheck, test, build, `build:cf`, the smoke test and
   Playwright.
 
@@ -163,7 +163,7 @@ A chat brief becomes approved caption drafts, text only, end to end.
   config builds (`build:cf`, `turbo build`, and `smoke-api` boots the bundle) but hasn't been run
   against real accounts.
 - The login limit counters are kept in memory by each API process. That's correct for the single
-  `enmo-api` instance in `render.yaml`. If the API is ever scaled out, give `@fastify/rate-limit`
+  `enmo-api` process on the VPS. If the API is ever scaled out, give `@fastify/rate-limit`
   the Redis client (`apps/api/src/plugins/security.ts`).
 
 ### Phase 3: what works today
@@ -641,7 +641,7 @@ scripts/
   services.sh   local Postgres :54329 + Redis :63799 (up | down | status | env | createdb <name>)
   smoke-api.mjs boots the built API and checks /healthz, /readyz and a clean shutdown
 docs/           MASTER_PLAN.md (product spec), DESIGN.md (engineering design)
-render.yaml     Render Blueprint: enmo-api, enmo-worker, enmo-db, env group enmo-shared
+deploy/vps/     the VPS's systemd units, Caddy block and build/activate scripts (docs/VPS.md)
 docker-compose.dev.yml   Postgres 16 + Redis 7 for machines without native binaries
 .github/workflows/ci.yml verify (lint → test → build → build:cf → smoke) and web-e2e (Playwright)
 ```
@@ -813,9 +813,7 @@ names the one in use.
 **What it needs.** Remotion drives a Chromium, so a render takes roughly 1–2 GB of RAM and a few
 CPU seconds per second of video (here, the 2 s smoke render takes about 9 s, browser start
 included). Chrome Headless Shell also needs Chrome's shared libraries (libnss3 and friends) on the
-host. Render's free preview instance (512 MB) can't do that, so `render.preview.yaml` keeps the
-default engine; choose `remotion` on an instance with the memory, and a Docker image with Chrome's
-dependencies when the native runtime lacks them.
+host. The production VPS has both and runs `remotion` (docs/VPS.md).
 
 **On Hostinger.** Its web apps have neither ffmpeg nor Chromium, so there the `media` queue runs on a separate render worker with `VIDEO_ASSEMBLER=remotion`, and the API keeps `WORKER_QUEUES=agents,ops`: [`docs/RENDER_WORKER.md`](docs/RENDER_WORKER.md).
 
@@ -831,8 +829,8 @@ Everything the API reads is parsed and validated once, in
 [`apps/api/src/config.ts`](apps/api/src/config.ts). Blank values count as unset. An invalid
 combination stops the process at boot with a list of the problems, for example
 `LLM_PROVIDER=anthropic` without a key. Locally the values live in `apps/api/.env` (see
-[`apps/api/.env.example`](apps/api/.env.example)). On Render they come from `render.yaml` and the
-`enmo-secrets` group.
+[`apps/api/.env.example`](apps/api/.env.example)). On the VPS they live in `/srv/enmo/shared/api.env`
+(docs/VPS.md).
 
 ### API (`apps/api`)
 
@@ -966,7 +964,7 @@ combination stops the process at boot with a list of the problems, for example
 | Variable              | Default                   | Purpose                                                                                                                                                                                                                                                    |
 | --------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000`   | API base URL, **inlined at build time**. Production builds default to `same-origin` (`apps/web/.env.production`): the browser calls `/v1/*` on the web app's own address and the Worker forwards it to `API_ORIGIN`. The environment or `.env.local` wins. |
-| `API_ORIGIN`          | none                      | Worker variable in `apps/web/wrangler.jsonc` (`vars`): the API's origin, e.g. `https://enmo-api-preview.onrender.com`. `/v1/*` and `/files/*` are forwarded to it; without it they answer 503.                                                             |
+| `API_ORIGIN`          | none                      | Worker variable in `apps/web/wrangler.jsonc` (`vars`): the API's origin, e.g. `http://127.0.0.1:4000` on the VPS. `/v1/*` and `/files/*` are forwarded to it; without it they answer 503.                                                                  |
 | `EDGE_PROXY_SECRET`   | none                      | Worker secret (dashboard): the API's `EDGE_PROXY_SECRET`, so the API sees each visitor's address.                                                                                                                                                          |
 | `KEEPALIVE_URL`       | `API_ORIGIN` + `/healthz` | Optional Worker variable. The every-5-minutes cron pings it so a free Render service never sleeps.                                                                                                                                                         |
 
@@ -990,213 +988,15 @@ combination stops the process at boot with a list of the problems, for example
 
 ## Deploy
 
-Production has three pieces, and all of them serve from subdomains of `enmo.marketing`:
+Production runs on one Hostinger VPS: the API, the media worker and the web app behind Caddy, with
+Supabase Postgres and Redis Cloud. Deploy with `scripts/deploy-vps.sh`; the setup, the settings in
+use and how to roll back are in [docs/VPS.md](docs/VPS.md).
 
-- **The API and worker run on Render.** `render.yaml` defines `enmo-api`, `enmo-worker` and the
-  `enmo-db` Postgres 16.
-- **Redis is on Upstash.**
-- **The web app runs on Cloudflare Workers through OpenNext.** Media lives in Cloudflare R2.
-
-To run everything on a Hostinger plan instead (Node.js web apps, Supabase Postgres, Redis Cloud),
-see [docs/HOSTINGER.md](docs/HOSTINGER.md).
-
-Nothing deploys automatically from this repository until those accounts exist. Once they do,
-Render redeploys each commit after CI passes (`autoDeployTrigger: checksPass`).
-
-**DNS and cookies.** Keep the `enmo.marketing` zone on Cloudflare DNS.
-
-| Host                    | Points to                               | Created by                                                                                   |
-| ----------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `app.enmo.marketing`    | Worker `enmo-web` (custom domain)       | Workers → `enmo-web` → Settings → Domains & Routes, or `routes` in `apps/web/wrangler.jsonc` |
-| `api.enmo.marketing`    | `CNAME enmo-api.onrender.com`           | You, after Render lists the domain (`domains` in `render.yaml`)                              |
-| `assets.enmo.marketing` | R2 bucket `enmo-assets` (custom domain) | R2 → bucket → Settings → Custom Domains                                                      |
-
-The browser only ever talks to the web app. Its Worker forwards `/v1/*` (the API, the SSE stream
-included) and `/files/*` to `API_ORIGIN` (`apps/web/src/edge/api-proxy.ts`), so the `enmo_session`
-cookie is first-party on whatever host serves the web app: `app.enmo.marketing`, or the Worker's
-`workers.dev` address before any DNS exists. `APP_ORIGINS` must be exactly the web app's address.
-The Worker and the API share `EDGE_PROXY_SECRET`, which lets the API believe the visitor address the
-Worker forwards (otherwise every visitor shares Cloudflare's Workers egress address).
-
-For `api.`, start with the record **DNS only** (grey cloud) until Render has issued its
-certificate. If you proxy it afterwards, use SSL mode _Full (strict)_. The 15 s SSE heartbeat keeps
-streams alive through the Cloudflare proxy.
-
-**Client IPs.** Requests reach the API as `X-Forwarded-For: <client>, <Cloudflare edge>, <Render
-10.x hop>` with `CF-Connecting-IP: <client>`, and one more Cloudflare entry once `api.` is proxied.
-`TRUST_PROXY=loopback,uniquelocal,cloudflare` trusts two things. Render's own hops are trusted for
-`X-Forwarded-For`. A Cloudflare edge is trusted only for `CF-Connecting-IP`, which Cloudflare
-overwrites. Cloudflare addresses are never skipped in `X-Forwarded-For`: any Cloudflare customer's
-Worker sends from them with a header it wrote itself, so trusting them would let anyone pick their
-IP. Traffic from other people's Workers therefore shares one address. Don't switch to a hop count:
-`1` would make every visitor share one Render or Cloudflare address, so the per-IP sign-in limit
-would lock out whole offices and session and audit IPs would be useless. `true` is refused in
-production. After the first deploy (and after changing the cloud colour), sign in and check that
-`remoteAddress` in the API's request log is your own public IP. If it shows a `10.x` address, a
-Render hop is missing from `TRUST_PROXY`. If it shows a Cloudflare address, `cloudflare` is missing
-or `CF-Connecting-IP` is not reaching the API.
-
-### Quick preview (free: Render + the Worker's workers.dev address)
-
-`render.preview.yaml` runs the backend on Render's free plan: one web service with the queue workers
-inside and a free Key Value instance (Redis). Postgres comes from `DATABASE_URL`, and any Postgres
-14+ works, even one another app already uses: ENMO keeps its tables in its own schema
-(`?schema=enmo`). A Render workspace gets only one free database, so sharing is often the way. It
-uses the mock LLM, mock visuals and dry-run publishing, so it needs no API keys. See the file's
-header for the free plan's limits (sleeping, a disk wiped on every deploy).
-
-1. Deploy the web app first (section 4 below), so you know its address:
-   `https://<worker-name>.<your-subdomain>.workers.dev`.
-2. Render → **New → Blueprint** → this repository and branch → Blueprint path
-   `render.preview.yaml`. Fill in `APP_ORIGINS` (the workers.dev address, no trailing slash),
-   `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (12+ characters) and `DATABASE_URL`: a Postgres
-   URL followed by `?sslmode=require&schema=enmo` (for a Render database in another region, its
-   _External Database URL_), then apply.
-3. When `enmo-api-preview` is live, copy its URL (`https://enmo-api-preview.onrender.com`, or with a
-   suffix Render added) and its generated `EDGE_PROXY_SECRET` (service → Environment).
-4. Set `API_ORIGIN` in `apps/web/wrangler.jsonc` (`vars`) to the Render URL and push. Optionally add
-   `EDGE_PROXY_SECRET` (secret) = the copied value under the Worker's Settings → Variables and
-   Secrets; `keep_vars` keeps it on later deploys.
-5. Open the workers.dev address and sign in with the seed admin.
-
-### 1. Upstash Redis
-
-1. Create a Redis database in **eu-central-1 (Frankfurt)**, the same region as the Render services.
-2. Keep TLS on and **turn eviction off**. BullMQ requires `noeviction`, and evicted keys mean lost
-   jobs.
-3. Copy the `rediss://default:<password>@<host>.upstash.io:6379` URL. It goes into `REDIS_URL`.
-4. Pick a pay-as-you-go or fixed plan. Idle BullMQ workers poll continuously, which is why
-   production sets `BULLMQ_DRAIN_DELAY_SEC=20`, and that polling can exhaust a free tier's monthly
-   command quota.
-
-### 2. Cloudflare R2
-
-1. Create the bucket **`enmo-assets`**. That's the `R2_BUCKET` value in `render.yaml`.
-2. Under bucket → Settings → Custom Domains, connect **`assets.enmo.marketing`**. Meta and TikTok
-   download media from these public URLs.
-3. Create an R2 API token with _Object Read & Write_ access, scoped to that bucket. It gives you
-   `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. `R2_ACCOUNT_ID` is on the R2 overview page.
-
-### 3. Render (API, worker, Postgres)
-
-1. **Create the `enmo-secrets` environment group first** (Dashboard → Environment Groups → New).
-   A group defined in `render.yaml` can't prompt for values (`sync: false`), and any value written
-   there would be committed to git. So this group lives only in the Dashboard, and both services
-   attach it with `fromGroup: enmo-secrets`. Paste the following, keeping comments on their own
-   lines so none ends up inside a value:
-
-   ```sh
-   REDIS_URL=rediss://default:…@….upstash.io:6379
-   # openssl rand -base64 32. Store a copy in your password manager.
-   TOKEN_ENC_KEY=…
-   ANTHROPIC_API_KEY=sk-ant-…
-   R2_ACCOUNT_ID=…
-   R2_ACCESS_KEY_ID=…
-   R2_SECRET_ACCESS_KEY=…
-   # Optional, first boot only (remove afterwards). The password needs 12+ characters.
-   SEED_ADMIN_EMAIL=you@enmo.marketing
-   SEED_ADMIN_PASSWORD=…
-   ```
-
-   Later phases add `META_APP_ID`, `META_APP_SECRET`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
-   `HIGGSFIELD_CREDENTIALS` (or `HIGGSFIELD_KEY_ID` and `HIGGSFIELD_KEY_SECRET`),
-   `HIGGSFIELD_IMAGE_MODEL` and `HIGGSFIELD_VIDEO_MODEL` to this group. The services refuse to
-   boot without `TOKEN_ENC_KEY`, without the Anthropic key (because `LLM_PROVIDER=anthropic`), and
-   without the R2 credentials (because `STORAGE_DRIVER=r2`; production refuses the local driver,
-   whose files a deploy would wipe).
-
-2. **Apply the Blueprint.** Go to Blueprints → New Blueprint Instance and pick this repository.
-   Render reads `render.yaml` and creates:
-   - the env group `enmo-shared`, holding non-secret shared settings: `NODE_ENV=production`,
-     `LLM_PROVIDER=anthropic`, `ANTHROPIC_MODEL=claude-sonnet-5-5`, `DAILY_TOKEN_CAP`,
-     `PUBLISH_MODE=dry-run`, `VISUAL_PROVIDER=mock`, `STORAGE_DRIVER=r2` and so on
-   - the database `enmo-db` (Postgres 16, `basic-256mb`, private network only). Each service gets
-     `DATABASE_URL` from it.
-   - the web service **`enmo-api`**:
-     - build: `corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm turbo run build --filter=@enmo/api...`
-     - pre-deploy: `pnpm --filter @enmo/db db:deploy` (`prisma migrate deploy`)
-     - start: `node --enable-source-maps apps/api/dist/server.js`
-     - health check `/healthz`
-     - `EMBEDDED_WORKER=false`, `APP_ORIGINS=https://app.enmo.marketing`,
-       `COOKIE_DOMAIN=.enmo.marketing`, `COOKIE_SECURE=true`,
-       `TRUST_PROXY=loopback,uniquelocal,cloudflare`
-     - domain `api.enmo.marketing`
-   - the background worker **`enmo-worker`**. It uses the same build and starts with
-     `node --enable-source-maps apps/api/dist/worker.js`.
-
-   Everything runs in `frankfurt`. A database's region cannot change after creation.
-
-3. **DNS.** Add `CNAME api → enmo-api.onrender.com` in Cloudflare, then wait for Render to verify
-   the domain.
-
-4. **First admin.** Use one of these:
-   - `SEED_ADMIN_*` in `enmo-secrets`. The admin is created on the first boot against an empty
-     database. Remove the variables afterwards.
-   - From the `enmo-api` Shell: `node apps/api/dist/create-admin.js --email … --password …`.
-
-5. **Check.** `curl https://api.enmo.marketing/readyz` should return
-   `{"status":"ok","checks":{"database":true,"redis":true}}`.
-
-**Free-tier fallback.** Free instances get neither background workers nor pre-deploy commands.
-The top of `render.yaml` spells out the changes:
-
-1. Delete `enmo-worker`.
-2. On `enmo-api`, set `plan: free` and `EMBEDDED_WORKER=true`, and move `prisma migrate deploy`
-   into the start command.
-3. Put `enmo-db` on the free plan. Render deletes free databases after 30 days.
-
-A free instance sleeps after 15 idle minutes. The web Worker's cron pings `/healthz` every 5
-minutes to keep it awake.
-
-### 4. Cloudflare Workers (web)
-
-`apps/web/wrangler.jsonc` sets up the Worker `enmo-web`:
-
-- entry `worker.ts`: `/v1/*` and `/files/*` go to `API_ORIGIN`, everything else to OpenNext, plus a
-  keep-alive cron
-- the flags `nodejs_compat` and `global_fetch_strictly_public`
-- static assets from `.open-next/assets`
-- the cron `*/5 * * * *`, which pings `API_ORIGIN` + `/healthz` (or `KEEPALIVE_URL`)
-
-It serves on the Worker's `workers.dev` address. To put it on `app.enmo.marketing`, add the custom
-domain under the Worker's _Settings → Domains & Routes_, or uncomment `routes` in `wrangler.jsonc`.
-
-Deploy from a machine or CI job that has a Cloudflare API token. Create the token from the _Edit
-Cloudflare Workers_ template, with the `enmo.marketing` zone included:
-
-```sh
-export CLOUDFLARE_API_TOKEN=…  CLOUDFLARE_ACCOUNT_ID=…
-pnpm --filter @enmo/web run deploy
-```
-
-- Write `run deploy`: plain `pnpm deploy` is a built-in pnpm command, not the package script.
-- Production builds use `NEXT_PUBLIC_API_URL=same-origin` from `apps/web/.env.production`, so the
-  bundle never names the API: moving the API only means changing the Worker's `API_ORIGIN`. For a
-  local production build (`next start`) against a local API, keep
-  `NEXT_PUBLIC_API_URL=http://localhost:4000` in `apps/web/.env.local`.
-- `pnpm --filter @enmo/web run preview` builds the Worker and serves it locally in workerd.
-- The app uses no middleware and no image optimisation (`images.unoptimized`), because OpenNext on
-  Workers supports neither Node middleware nor the Next image optimiser.
-
-**Deploying from the Cloudflare dashboard (Workers Builds / Git integration).** The repo is a pnpm
-monorepo, so the dashboard's defaults (`npm run build`, then `npx wrangler deploy` at the repo root)
-fail: the root has no Wrangler config, and a plain `next build` doesn't produce the Worker. In the
-Worker's _Settings → Build_, set:
-
-| Setting        | Value                                                     |
-| -------------- | --------------------------------------------------------- |
-| Root directory | `/` (the repo root, so pnpm installs the whole workspace) |
-| Build command  | `pnpm --filter @enmo/web run build:cf`                    |
-| Deploy command | `pnpm --filter @enmo/web exec wrangler deploy`            |
-
-- Workers Builds deploys under the dashboard Worker's name, whatever `"name"` says in
-  `apps/web/wrangler.jsonc` (`enmo-web`); a mismatch only prints a warning. Nothing in the config
-  depends on the name (there is deliberately no `WORKER_SELF_REFERENCE` binding; see the comment in
-  `wrangler.jsonc`).
-- The `app.enmo.marketing` custom domain needs the `enmo.marketing` zone in the same Cloudflare
-  account and no existing DNS record for `app`.
-- Under _Settings → Variables and Secrets_, set `API_ORIGIN` and `EDGE_PROXY_SECRET` (see the
-  Web variables above). Until the API is live, the pages load but every API call answers 503.
+The browser only ever talks to the web app. It forwards `/v1/*` (the API, the SSE stream included)
+and `/files/*` to `API_ORIGIN`, so the `enmo_session` cookie is first-party on `app.enmo.marketing`.
+`APP_ORIGINS` must be exactly the web app's address. The web app and the API share
+`EDGE_PROXY_SECRET`, which lets the API believe the visitor address the web app forwards. On the VPS
+the API trusts only its own loopback proxy (`TRUST_PROXY=loopback`).
 
 ## Credentials needed later
 
@@ -1256,8 +1056,7 @@ Render `enmo-secrets` group when it arrives.
 **Adding things.**
 
 - **A new env var** goes in `apps/api/src/config.ts`, `apps/api/.env.example` and the table above.
-  If production needs it, it also goes in `render.yaml` (`enmo-shared`, or `enmo-secrets` in the
-  Dashboard).
+  If production needs it, it also goes in the VPS's `/srv/enmo/shared/api.env` (docs/VPS.md).
 - **A new API runtime dependency** goes in `apps/api/package.json`. tsup bundles only `@enmo/*`,
   and `scripts/smoke-api.mjs` fails when a dependency is missing.
 - **A schema change**: edit `packages/db/prisma/schema.prisma`, then run `pnpm db:migrate`

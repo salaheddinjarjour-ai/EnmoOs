@@ -1,0 +1,20 @@
+[Unit]
+Description=ENMO OS API (api.enmo.marketing)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=enmo
+Group=enmo
+WorkingDirectory=/srv/enmo/current/packages/db
+EnvironmentFile=/srv/enmo/shared/api.role.env
+ExecStartPre=/usr/bin/node --env-file=/srv/enmo/shared/api.env /srv/enmo/current/packages/db/node_modules/prisma/build/index.js migrate deploy
+ExecStart=/usr/bin/node --env-file=/srv/enmo/shared/api.env --enable-source-maps /srv/enmo/current/apps/api/dist/server.js
+Restart=always
+RestartSec=5
+TimeoutStartSec=180
+MemoryHigh=900M
+MemoryMax=1200M
+
+[Install]
+WantedBy=multi-user.target

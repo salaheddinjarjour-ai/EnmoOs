@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Build a shipped release in place, as the enmo user (scripts/deploy-vps.sh runs it):
+#   /srv/enmo/bin/build <release>
+set -euo pipefail
+rel=/srv/enmo/releases/$1
+cd "$rel"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 TURBO_TELEMETRY_DISABLED=1 NEXT_TELEMETRY_DISABLED=1 CI=1
+pnpm install --frozen-lockfile --reporter=silent
+# The API bundle, the Prisma client and the Remotion bundle (packages/motion/build).
+pnpm turbo run build --filter=@enmo/api... --output-logs=errors-only
+NODE_OPTIONS=--max-old-space-size=3072 ENMO_WEB_TARGET=node NEXT_PUBLIC_ENMO_BUILD="$1" \
+  pnpm --filter @enmo/web build >/dev/null
+# Chrome Headless Shell for Remotion, downloaded now so no render waits on it.
+cd apps/api
+node -e 'import("@remotion/renderer").then((r) => r.ensureBrowser({ logLevel: "error" }))'
+echo "built $1"

@@ -1,0 +1,16 @@
+[Unit]
+Description=ENMO OS web app (app.enmo.marketing)
+After=network-online.target
+
+[Service]
+User=enmo
+Group=enmo
+WorkingDirectory=/srv/enmo/current/apps/web/.next/standalone/apps/web
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node --env-file=/srv/enmo/shared/web.env server.js
+Restart=always
+RestartSec=5
+MemoryMax=700M
+
+[Install]
+WantedBy=multi-user.target
