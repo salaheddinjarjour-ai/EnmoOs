@@ -104,6 +104,7 @@ function visualRequest(asset: RenderAsset, shot: Shot): VisualRequest {
     durationSec: asset.kind === "VIDEO" ? shot.durationSec : null,
     seed: shot.seed,
     referenceImageUrl: null,
+    motionNote: asset.kind === "VIDEO" ? shot.cameraNote : null,
     brand: {
       name: asset.client.name,
       tokens: parseStored(VisualStyleTokens, asset.client.visualStyle, `Client ${asset.clientId}`),
@@ -202,6 +203,16 @@ export async function pollRender(deps: Deps, job: RenderPollJob): Promise<void> 
   if (!asset || asset.status !== "RENDERING" || !asset.providerJobId) return;
 
   const status = await deps.visual.status(asset.providerJobId);
+  if (status.state === "running" && status.continueAs) {
+    // The render moved on to its next stage (a finished still now being animated): poll that
+    // request from here, with a fresh count, since the clip takes as long again.
+    const { count } = await deps.prisma.asset.updateMany({
+      where: { id: asset.id, status: "RENDERING", providerJobId: asset.providerJobId },
+      data: { providerJobId: status.continueAs },
+    });
+    if (count > 0) await enqueuePoll(deps, { assetId: asset.id, attempt: 1 });
+    return;
+  }
   switch (status.state) {
     case "queued":
     case "running":

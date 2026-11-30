@@ -499,3 +499,99 @@ describe("HiggsfieldProvider transport", () => {
     expect(error.cause).toBeInstanceOf(TypeError);
   });
 });
+
+describe("HiggsfieldProvider model inputs (docs.higgsfield.ai, 30 Nov 2026)", () => {
+  it("asks SOUL V2 for its 1080p tier and sends only the fields it reads", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "r1" }), {
+      imageModel: "higgsfield-ai/soul/v2/standard",
+    });
+    await higgsfield.submit(request({ prompt: "A clear PET roll on a pallet." }));
+    expect(calls[0]!.body).toEqual({
+      prompt: "A clear PET roll on a pallet.",
+      aspect_ratio: "3:4",
+      resolution: "1080p",
+      enhance_prompt: false,
+      batch_size: 1,
+      seed: 42,
+    });
+  });
+
+  it("sends Marketing Studio a 2k render at the quality set, with the reference pictures", async () => {
+    const { higgsfield, calls } = provider(() => json({ request_id: "r1" }), {
+      imageModel: "marketing-studio/image/flare",
+      imageQuality: "xhigh",
+    });
+    await higgsfield.submit(
+      request({
+        prompt: "Stacked clear trays on a steel table.",
+        aspectRatio: "9:16",
+        referenceImageUrls: ["https://cdn.test/roll.jpg"],
+      }),
+    );
+    expect(calls[0]!.url).toBe(`${BASE_URL}/marketing-studio/image/flare`);
+    expect(calls[0]!.body).toEqual({
+      prompt: "Stacked clear trays on a steel table.",
+      aspect_ratio: "9:16",
+      resolution: "2k",
+      quality: "xhigh",
+      enhance_prompt: false,
+      image_urls: ["https://cdn.test/roll.jpg"],
+    });
+    // Neither model reads a negative prompt, and naming lettering draws it.
+    expect(JSON.stringify(calls[0]!.body)).not.toContain(NO_LETTERING);
+  });
+
+  it("animates a video take: the still first, then the still through the image-to-video model", async () => {
+    let stillDone = false;
+    const { higgsfield, calls } = provider(
+      (call) => {
+        if (call.url.endsWith("/marketing-studio/image/flare"))
+          return json({ request_id: "still-1" });
+        if (call.url.endsWith("/kling-video/v3.0/pro/image-to-video"))
+          return json({ request_id: "clip-1" });
+        if (call.url.endsWith("/requests/still-1/status"))
+          return json(
+            stillDone
+              ? { status: "completed", images: [{ url: "https://cdn.test/still.png" }] }
+              : { status: "in_progress" },
+          );
+        if (call.url.endsWith("/requests/clip-1/status"))
+          return json({ status: "completed", video: { url: "https://cdn.test/clip.mp4" } });
+        return json({}, 404);
+      },
+      {
+        imageModel: "marketing-studio/image/flare",
+        videoModel: "kling-video/v3.0/pro/image-to-video",
+      },
+    );
+    expect(higgsfield.capabilities()).toEqual({ image: true, video: true, maxVideoSec: 15 });
+
+    const submitted = await higgsfield.submit(
+      request({ kind: "VIDEO", durationSec: 3.5, motionNote: "Slow push in on the roll" }),
+    );
+    expect(submitted.model).toBe("kling-video/v3.0/pro/image-to-video");
+    expect(calls[0]!.url).toBe(`${BASE_URL}/marketing-studio/image/flare`);
+
+    expect(await higgsfield.status(submitted.jobId)).toEqual({ state: "running" });
+    stillDone = true;
+    const moved = await higgsfield.status(submitted.jobId);
+    expect(moved.state).toBe("running");
+    expect(moved.continueAs).toBeTruthy();
+    const animate = calls.find((call) => call.url.endsWith("/image-to-video"))!;
+    expect(animate.headers.get("idempotency-key")).toBe("enmo-animate-still-1");
+    expect(animate.body).toMatchObject({
+      image_url: "https://cdn.test/still.png",
+      duration: 4,
+      sound: "off",
+    });
+    expect((animate.body as { prompt: string }).prompt).toContain("Slow push in on the roll");
+
+    expect(await higgsfield.status(moved.continueAs!)).toEqual({
+      state: "succeeded",
+      outputs: [
+        { url: "https://cdn.test/clip.mp4", mimeType: "video/mp4" },
+        { url: "https://cdn.test/still.png", mimeType: "image/png" },
+      ],
+    });
+  });
+});

@@ -65,7 +65,7 @@ type VideoVariant = Prisma.PostVariantGetPayload<{
         type: true;
         copy: true;
         clientId: true;
-        client: { select: { name: true; visualStyle: true } };
+        client: { select: { name: true; visualStyle: true; logoUrl: true } };
         campaign: { select: { status: true } };
       };
     };
@@ -95,7 +95,7 @@ async function loadSubject(deps: Deps, job: VideoAssembleJob): Promise<Subject |
           type: true,
           copy: true,
           clientId: true,
-          client: { select: { name: true, visualStyle: true } },
+          client: { select: { name: true, visualStyle: true, logoUrl: true } },
           campaign: { select: { status: true } },
         },
       },
@@ -161,6 +161,7 @@ async function assemblyRequest(
     fonts: style.typography,
     palette: style.palette,
     brandName: post.client.name,
+    brandLogoUrl: post.client.logoUrl,
     composition: design ? { kind: "designed", spec: design.spec, musicUrl: design.musicUrl } : null,
   };
 }

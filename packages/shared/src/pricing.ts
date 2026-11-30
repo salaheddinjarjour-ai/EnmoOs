@@ -24,9 +24,18 @@ export const SONNET_5_PRICING: Readonly<ModelPricing> = Object.freeze({
   cacheWrite: 2.5,
 });
 
+/** Claude Opus 5.5 list prices (Anthropic API, 2026): $4 in / $20 out per MTok. */
+export const OPUS_5_5_PRICING: Readonly<ModelPricing> = Object.freeze({
+  input: 4,
+  output: 20,
+  cacheRead: 0.2,
+  cacheWrite: 5,
+});
+
 const MODEL_PRICING: Readonly<Record<string, Readonly<ModelPricing>>> = {
   "claude-sonnet-5": SONNET_5_PRICING,
   "claude-sonnet-5-5": SONNET_5_PRICING,
+  "claude-opus-5-5": OPUS_5_5_PRICING,
 };
 
 /** Unknown models (and the mock) are priced as Sonnet 5, so estimates never read as free. */

@@ -318,6 +318,18 @@ const EnvSchema = z.object({
   AGENT_EFFORT_ANALYST: EffortLevel.optional(),
   AGENT_EFFORT_PUBLISHER: EffortLevel.optional(),
   AGENT_EFFORT_MEDIA_BUYER: EffortLevel.optional(),
+  /**
+   * Per-agent model overrides (AGENT_MODEL_<AGENT>, e.g. claude-opus-5-5 for the Strategist and
+   * the Copywriter); unset agents use ANTHROPIC_MODEL.
+   */
+  AGENT_MODEL_MANAGER: z.string().trim().min(1).optional(),
+  AGENT_MODEL_STRATEGIST: z.string().trim().min(1).optional(),
+  AGENT_MODEL_COPYWRITER: z.string().trim().min(1).optional(),
+  AGENT_MODEL_VISUAL_DIRECTOR: z.string().trim().min(1).optional(),
+  AGENT_MODEL_ADAPTER: z.string().trim().min(1).optional(),
+  AGENT_MODEL_ANALYST: z.string().trim().min(1).optional(),
+  AGENT_MODEL_PUBLISHER: z.string().trim().min(1).optional(),
+  AGENT_MODEL_MEDIA_BUYER: z.string().trim().min(1).optional(),
 
   // ── Visuals ──
   VISUAL_PROVIDER: VisualProviderName.default("mock"),
@@ -330,6 +342,8 @@ const EnvSchema = z.object({
   HIGGSFIELD_BASE_URL: HttpUrl.default("https://api.higgsfield.ai"),
   HIGGSFIELD_IMAGE_MODEL: z.string().trim().min(1).optional(),
   HIGGSFIELD_VIDEO_MODEL: z.string().trim().min(1).optional(),
+  /** The quality tier for image models that have one (Marketing Studio). Unset: high. */
+  HIGGSFIELD_IMAGE_QUALITY: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   /**
    * How many renders the Higgsfield account runs at once (its concurrency limit, shown in the
    * Higgsfield Console; it grows with the account's recent top-ups). Renders past it wait in our
@@ -604,6 +618,16 @@ function agentEffortOverrides(env: Env): Readonly<Partial<Record<AgentName, Effo
   return Object.freeze(overrides);
 }
 
+/** The AGENT_MODEL_<AGENT> values that are set. */
+function agentModelOverrides(env: Env): Readonly<Partial<Record<AgentName, string>>> {
+  const overrides: Partial<Record<AgentName, string>> = {};
+  for (const agent of AgentName.options) {
+    const model = env[`AGENT_MODEL_${agent}`];
+    if (model) overrides[agent] = model;
+  }
+  return Object.freeze(overrides);
+}
+
 function resolveConfig(env: Env, provided: readonly string[] = []) {
   const problems: string[] = [];
   const isTest = env.NODE_ENV === "test";
@@ -735,6 +759,8 @@ function resolveConfig(env: Env, provided: readonly string[] = []) {
     METRICS_CAPTURE_AGES: captureAges.ages,
     /** AGENT_EFFORT_<AGENT> overrides by agent; unset agents keep their definition's effort. */
     AGENT_EFFORT: agentEffortOverrides(env),
+    /** AGENT_MODEL_<AGENT> overrides by agent; unset agents use ANTHROPIC_MODEL. */
+    AGENT_MODEL: agentModelOverrides(env),
     API_PUBLIC_URL: apiPublicUrl,
     APP_PUBLIC_URL: appPublicUrl,
     META_REDIRECT_URI: env.META_REDIRECT_URI ?? `${apiPublicUrl}${META_OAUTH_CALLBACK_PATH}`,

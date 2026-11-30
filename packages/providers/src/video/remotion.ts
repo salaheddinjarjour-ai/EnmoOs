@@ -604,6 +604,7 @@ function designedProps(
     brandName: request.brandName?.trim() || "ENMO",
     musicSrc,
     captionFontUrl: null,
+    logoSrc: /^https?:\/\//.test(request.brandLogoUrl ?? "") ? request.brandLogoUrl : null,
   });
 }
 

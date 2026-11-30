@@ -71,6 +71,9 @@ export async function runAgentFor<K extends AgentKey>(
       budget: budgetHooks(deps),
       recorder: { recordRun: (run) => recordAgentRun(deps, run, context) },
       effort: deps.config.AGENT_EFFORT[definition.agent],
+      ...(deps.config.AGENT_MODEL[definition.agent]
+        ? { model: deps.config.AGENT_MODEL[definition.agent] }
+        : {}),
       ...(options.images ? { images: options.images } : {}),
       ...(stream ? { observer: stream.observer } : {}),
     });

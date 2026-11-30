@@ -185,15 +185,20 @@ describe("a quick image", () => {
     expect(breaksModesty("a clip for YouTube Shorts")).toBe(false);
   });
 
-  it("always tells the model the modesty rule and to draw no lettering", () => {
-    const style = { ...defaultVisualStyle(), keywords: ["warm", "film grain"], avoid: ["alcohol"] };
+  it("always tells the model the modesty rule, and never names lettering or colour-only keywords", () => {
+    const style = {
+      ...defaultVisualStyle(),
+      keywords: ["warm", "film grain", "blue and orange"],
+      avoid: ["alcohol"],
+    };
     const prompt = quickImagePrompt("A latte on a marble table", style);
     // The rule comes before the person's words, so nothing they wrote is read ahead of it.
     expect(prompt.startsWith(QUICK_IMAGE_MODESTY_RULE)).toBe(true);
     expect(prompt).toContain("\nA latte on a marble table\n");
     expect(prompt).toContain("Style: warm, film grain.");
     expect(prompt).toContain(QUICK_IMAGE_MODESTY_RULE);
-    expect(prompt.endsWith(NO_LETTERING)).toBe(true);
+    expect(prompt).not.toContain(NO_LETTERING);
+    expect(prompt).not.toContain("blue and orange");
     const negative = quickImageNegativePrompt(style);
     expect(negative).toContain("women with uncovered hair");
     expect(negative).toContain("revealing clothing");

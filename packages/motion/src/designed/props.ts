@@ -107,6 +107,8 @@ export const DesignedProps = z.object({
   brandName: z.string().trim().min(1).max(REEL_END_CARD_NAME_MAX),
   /** Where the browser loads the music bed from; null renders silence. */
   musicSrc: MediaSrc.nullable(),
+  /** The client's logo, for the end card (on a light plate); null sets the name as a wordmark. */
+  logoSrc: MediaSrc.nullable().default(null),
   /**
    * Where the browser loads the caption face (Tajawal Black) from, when the composition has to
    * register it itself (the web Player); null when the bundle already carries it (a render).
@@ -135,6 +137,8 @@ export interface DesignedRequest {
   brandName: string;
   musicSrc: string | null;
   captionFontUrl?: string | null;
+  /** The client's logo (an https URL); absent or null sets the brand's name as the wordmark. */
+  logoSrc?: string | null;
 }
 
 function isStill(clip: ReelClipInput): boolean {
@@ -192,6 +196,7 @@ export function toDesignedProps(request: DesignedRequest): DesignedProps {
     brandName: name || "ENMO",
     musicSrc: request.musicSrc,
     captionFontUrl: request.captionFontUrl ?? null,
+    logoSrc: request.logoSrc ?? null,
   });
 }
 

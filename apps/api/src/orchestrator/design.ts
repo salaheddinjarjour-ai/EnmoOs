@@ -327,6 +327,7 @@ async function contactSheetFor(
     palette: style.palette,
     brandName: client.name,
     musicSrc: null,
+    logoSrc: client.logoUrl,
   });
   const frames = designedSheetFrames(props);
 
@@ -341,6 +342,7 @@ async function contactSheetFor(
       fonts: style.typography,
       palette: style.palette,
       brandName: client.name,
+      brandLogoUrl: client.logoUrl,
       composition: { kind: "designed", spec, musicUrl: null },
     };
     try {

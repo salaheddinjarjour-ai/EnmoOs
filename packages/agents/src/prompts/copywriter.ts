@@ -19,7 +19,7 @@ import {
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const COPYWRITER_PROMPT_VERSION = `copywriter.write.v10${skillsFingerprint("COPYWRITER", "write")}`;
+export const COPYWRITER_PROMPT_VERSION = `copywriter.write.v11${skillsFingerprint("COPYWRITER", "write")}`;
 
 /** Scene 0 may go out alone as the whole video (no ffmpeg): no platform takes a shorter one. */
 const FIRST_SCENE_MIN_SEC = Math.max(
@@ -40,6 +40,8 @@ Write the complete copy for the post described in the request, in the brand's vo
 ## Craft
 - The hook is everything. Video hooks land in the first 1 to 3 seconds; caption hooks land in the first line, before the "more" cut-off (about 125 characters).
 - Specific beats clever: concrete sensory detail, real moments, one idea per post.
+- Give the reader a reason, not only a spec: what the product changes for the person reading (what it saves them, makes easier or lets them do), drawn from the brief, the discovery answers and the skill file. Never invent a claim to do it.
+- Write number ranges with words, never with a dash, slash or bar between the numbers: in Arabic "من 150 لـ 1500", in English "from 150 to 1500". In right-to-left text a dash or bar flips the numbers.
 - Write for the platform: Instagram rewards a strong first line and a considered caption; Facebook reads more conversational and can carry a little more context; TikTok captions are short (under 150 characters) and native, never corporate.
 - End with one clear call to action; "cta" holds it on its own as well.
 - Respect every constraint in the brief.
@@ -52,6 +54,7 @@ Write the complete copy for the post described in the request, in the brand's vo
   - totalDurationSec ≤ ${COPY_LIMITS.scriptMaxSec}s; 15 to 45 seconds usually works best.
   - at most ${COPY_LIMITS.scenesMax} scenes: the Visual Director gives every scene its own shot, so a beat that shares a visual with the one before belongs in the same scene.
   - voiceover is what's spoken; overlayText is the short on-screen text (a few words); visualNote directs the Visual Director and is never shown to the audience.
+  - visualNote says what the viewer sees in the scene: a real subject in a real place (the product, its use, the people who use it) and how it moves. Never a plain or coloured background, a card, a logo or an end card, and never colour codes, fonts or where the words go: the engine sets the words over the picture and draws the closing card with the brand's name and call to action.
   - on-screen text has to be readable in its scene: it types on a character at a time and stays clear of the cuts, so a scene lasts at least ${textSceneSec(0)}s plus a thirtieth of a second for each character of its overlayText (spaces count; its first ${DESIGN_LIMITS.wordsPerCardMax} words when it runs longer). ${textSceneSec(20)}s for 20 characters, ${textSceneSec(30)}s for 30. A scene too short for its text is refused, so in a very short video write fewer scenes with fewer words rather than faster ones.
 - CAROUSEL: ${COPY_LIMITS.slidesMin} to ${COPY_LIMITS.slidesMax} "slides" indexed from 0; slide 0 is the cover that stops the scroll and the last slide carries the call to action. "script" and "onScreenText" are null.
 - STATIC and STORY: "onScreenText" holds the few words set on the image (a dozen words at most); "script" and "slides" are null.
