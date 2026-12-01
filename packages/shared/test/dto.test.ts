@@ -39,6 +39,7 @@ const user = {
   name: "Admin",
   role: "ADMIN" as const,
   isActive: true,
+  phone: "",
   lastLoginAt: null,
   createdAt: now,
 };
@@ -243,7 +244,7 @@ describe("response schemas are encodable", () => {
     [
       "TeamDirectoryResponse",
       TeamDirectoryResponse,
-      { items: [{ id: user.id, name: user.name, role: user.role, isActive: true }] },
+      { items: [{ id: user.id, name: user.name, role: user.role, isActive: true, phone: "" }] },
     ],
     ["ClientDto", ClientDto, client],
     [

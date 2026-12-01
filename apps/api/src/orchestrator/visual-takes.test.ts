@@ -28,6 +28,7 @@ function shot(overrides: Partial<Shot> = {}): Shot {
     negativePrompt: "text",
     cameraNote: "Static",
     seed: 7,
+    referenceIds: [],
     ...overrides,
   };
 }

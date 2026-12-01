@@ -74,7 +74,7 @@ export const CardAnim = z.enum(["type", "rise"]);
 export type CardAnim = z.infer<typeof CardAnim>;
 
 /** lower: just above the platforms' caption and buttons; middle: the centre band of the frame. */
-export const CardPlacement = z.enum(["lower", "middle"]);
+export const CardPlacement = z.enum(["upper", "middle", "lower"]);
 export type CardPlacement = z.infer<typeof CardPlacement>;
 
 /** A camera punch-in as the card lands: none, a soft settle, or a sharp hit with a blur. */

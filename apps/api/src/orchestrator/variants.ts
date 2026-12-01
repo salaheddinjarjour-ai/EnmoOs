@@ -27,6 +27,7 @@ import { EventBatch } from "./events";
 import { plannedGraphOf } from "./feedback";
 import { advance } from "./graph";
 import { lockPost, shareLockCampaign } from "./locks";
+import { masterImages } from "./master-images";
 import { reportProgress } from "./progress";
 import { budgetDeferral, runContextOf, storedCopy } from "./takes";
 import type { TaskWithContext } from "./tasks";
@@ -168,7 +169,10 @@ export async function runAdapt(deps: Deps, task: TaskWithContext): Promise<void>
   }
   const design = designed.kind === "designed" ? designed.design : null;
 
-  const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, runContextOf(task));
+  const images = await masterImages(deps, prepared.masters);
+  const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, runContextOf(task), {
+    ...(images ? { images } : {}),
+  });
 
   const events = new EventBatch();
   const created = await deps.prisma.$transaction(
@@ -344,7 +348,10 @@ async function reCutOnce(deps: Deps, job: VariantReAdaptJob): Promise<"done" | "
     return "done";
   }
   const design = designed.kind === "designed" ? designed.design : null;
-  const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, context);
+  const images = await masterImages(deps, prepared.masters);
+  const { output } = await runAgentFor(deps, "ADAPTER.adapt", prepared.input, context, {
+    ...(images ? { images } : {}),
+  });
 
   const events = new EventBatch();
   const written = await deps.prisma.$transaction(

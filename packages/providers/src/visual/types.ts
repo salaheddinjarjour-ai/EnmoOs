@@ -41,6 +41,21 @@ export interface VisualRequest {
   seed: number | null;
   /** Image-to-image / image-to-video source, when the provider supports one. */
   referenceImageUrl: string | null;
+  /**
+   * More reference pictures (the client's own product photos), for models that take several.
+   * Public URLs; models without references ignore them.
+   */
+  referenceImageUrls?: readonly string[];
+  /**
+   * The client's own photos, as bytes: providers that take references upload them to their own
+   * temporary storage (ours stays private). Ignored by models without references.
+   */
+  referenceImages?: readonly { bytes: Uint8Array; mimeType: string }[];
+  /**
+   * How the clip moves (the shot's cameraNote): what an image-to-video model animates the still
+   * by. VIDEO only; null for IMAGE, or when the shot says nothing about movement.
+   */
+  motionNote?: string | null;
   brand: VisualBrand;
   meta: VisualRequestMeta;
 }
@@ -70,6 +85,11 @@ export interface VisualJobStatus {
   outputs?: VisualOutput[];
   /** Why the job failed or was rejected, as the provider put it. */
   error?: string;
+  /**
+   * Set while `running` when the job moved on to its next stage under a new id (a still that is
+   * now being animated): the caller stores it as the job id and polls that from now on.
+   */
+  continueAs?: string;
 }
 
 export interface VisualProvider {

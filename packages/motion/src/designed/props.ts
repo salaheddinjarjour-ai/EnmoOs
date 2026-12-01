@@ -60,11 +60,14 @@ export const DESIGNED_END_CARD_SETTLED_FRAMES = 36;
 /**
  * Where a card's bottom edge sits, in pixels from the bottom of the 1920-tall frame. The platforms
  * cover the bottom 20% (REEL_SAFE_ZONE.bottom, 384 px): "lower" clears it by 136 px, so the words
- * end well above the caption strip; "middle" puts the card in the centre band.
+ * end well above the caption strip; "middle" puts the card in the centre band; "upper" in the band
+ * above the subject, where image models leave a wall or the sky. Its tallest card (two large lines
+ * on a plate, about 270 px) still starts below the apps' top 12% (230 px).
  */
 export const DESIGNED_CARD_BOTTOM: Readonly<Record<CardPlacement, number>> = {
-  lower: 520,
+  upper: 1360,
   middle: 840,
+  lower: 520,
 };
 
 /** Caption type sizes on the 1080-wide reel. */
@@ -107,6 +110,8 @@ export const DesignedProps = z.object({
   brandName: z.string().trim().min(1).max(REEL_END_CARD_NAME_MAX),
   /** Where the browser loads the music bed from; null renders silence. */
   musicSrc: MediaSrc.nullable(),
+  /** The client's logo, for the end card (on a light plate); null sets the name as a wordmark. */
+  logoSrc: MediaSrc.nullable().default(null),
   /**
    * Where the browser loads the caption face (Tajawal Black) from, when the composition has to
    * register it itself (the web Player); null when the bundle already carries it (a render).
@@ -135,6 +140,8 @@ export interface DesignedRequest {
   brandName: string;
   musicSrc: string | null;
   captionFontUrl?: string | null;
+  /** The client's logo (an https URL); absent or null sets the brand's name as the wordmark. */
+  logoSrc?: string | null;
 }
 
 function isStill(clip: ReelClipInput): boolean {
@@ -192,6 +199,7 @@ export function toDesignedProps(request: DesignedRequest): DesignedProps {
     brandName: name || "ENMO",
     musicSrc: request.musicSrc,
     captionFontUrl: request.captionFontUrl ?? null,
+    logoSrc: request.logoSrc ?? null,
   });
 }
 

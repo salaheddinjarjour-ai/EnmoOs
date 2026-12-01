@@ -1,6 +1,7 @@
 import {
   AI_LOOK_NEGATIVE_TERMS,
   COPY_SHAPE_BY_POST_TYPE,
+  REFERENCE_PHOTOS_PER_SHOT_MAX,
   MASTER_ASPECT_RATIO,
   PLATFORM_LABEL,
   VISUAL_LIMITS,
@@ -17,6 +18,7 @@ import {
   BANNED_WORDS_RULE,
   CLIENT_FEEDBACK_RULE,
   ENMO_PREAMBLE,
+  IMAGE_PROMPT_CRAFT,
   OUTPUT_RULES,
   feedbackLines,
   json,
@@ -24,7 +26,7 @@ import {
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = `visual-director.direct.v4${skillsFingerprint("VISUAL_DIRECTOR", "direct")}`;
+export const VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION = `visual-director.direct.v6${skillsFingerprint("VISUAL_DIRECTOR", "direct")}`;
 
 export const VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -41,17 +43,22 @@ Plan the shots for the post described in the request and write one provider prom
 - ${VISUAL_LIMITS.shotsMin} to ${VISUAL_LIMITS.shotsMax} shots in total.
 
 ## Format
-- aspectRatio: ${MASTER_ASPECT_RATIO} for every shot of every post type. It is the master each platform's frame is cropped from later (4:5 and 1:1 for the feeds), so keep the subject and the calm space for text inside the frame's central band.
-- kind: IMAGE, or VIDEO for a REEL or TIKTOK scene when the provider renders video (the request says what it can do). durationSec is the clip length for VIDEO, at most the provider's limit and close to the scene's duration; it is null for IMAGE.
+- aspectRatio: ${MASTER_ASPECT_RATIO} for every shot of every post type. It is the master each platform's frame is cropped from later (4:5 and 1:1 for the feeds), so keep the subject inside the frame's central band.
+- kind: VIDEO for every REEL or TIKTOK scene when the provider renders video (the request says what it can do), else IMAGE. durationSec is the clip length for VIDEO: the scene's duration rounded up to a whole second, at most the provider's limit; it is null for IMAGE.
 
 ## The prompt
-- Write each prompt as one self-contained paragraph the model can render without any other context: subject, action, setting, composition and framing, light, colour and style. Be concrete and visual; no marketing language.
-- Illustrate the words, don't print them: scene voiceover and overlays, slide headlines and on-screen text are set over the image later, so never ask the model to render text, letters, logos or captions. Leave calm negative space where the words will sit.
-- Make it look shot or designed by people, not generated: real materials and places, natural or motivated light, believable texture and small imperfections, simple compositions with room for the type. Steer clear of the generated look: glossy plastic skin, impossible symmetry, glowing particles and holograms, generic futuristic cityscapes, over-smoothed HDR.
-- Keep the set consistent: "consistency" holds what every shot shares (the recurring person or character, described identically each time, or null when there is none; the palette as #RRGGBB colours drawn from the brand palette; the lighting; a few style keywords), and every prompt repeats the parts of it that apply.
-- negativePrompt lists what the render must not show: always text, watermarks and logos, plus everything the brand's visual style says never to show and the giveaways of generated images (${AI_LOOK_NEGATIVE_TERMS.join(", ")}).
-- cameraNote is framing and camera movement in a few words, for the team and for video models.
+${IMAGE_PROMPT_CRAFT}
+- Illustrate the words, don't print them: the scene's voiceover and overlay, a slide's headline and the on-screen text are set over the picture later.
+- Make it look shot by people, not generated: natural or motivated light, believable texture and small imperfections. Steer clear of the generated look: glossy plastic skin, impossible symmetry, glowing particles and holograms, generic futuristic cityscapes, over-smoothed HDR.
+- Keep the set consistent: "consistency" holds what every shot shares (the recurring person or character, described identically each time, or null when there is none; the palette as #RRGGBB colours drawn from the brand palette, for the team's reference; the lighting; a few style keywords). Every prompt repeats, in words, the recurring person or setting and the lighting that apply to it. Colour codes stay in "consistency" and never go into a prompt.
+- negativePrompt lists, as short terms, what the render must not show: text, watermarks and logos, everything the brand's visual style says never to show, and the giveaways of generated images (${AI_LOOK_NEGATIVE_TERMS.join(", ")}). It reaches only the models that read one, so the prompt itself never relies on it.
+- cameraNote says how the camera and the scene move, in one short sentence: a slow push in, a gentle pan, a locked-off frame; steam rising, film unrolling, a hand setting a tray down. For a VIDEO shot it is what an image-to-video model animates the still by, so keep the movement small and physically plausible.
+- For a VIDEO shot, the prompt describes the clip's first frame as a still photograph: the still is rendered first, reviewed, and then animated by cameraNote.
 - seed: reuse one fixed number across shots that must show the same character or setting; null lets the provider choose.
+
+## The client's own photos
+- The request lists the photos the team has on file for this client, each with an id and the team's note on what it shows, under "Client photos". Use a photo only when the note says it is a photograph of the real thing (the product, its packaging, the client's place), never a designed post, a slide, a cover or anything with words on it: the model would copy those. When a shot shows the client's own product, packaging or place and a photo shows it, put that photo's id in referenceIds (at most ${REFERENCE_PHOTOS_PER_SHOT_MAX}): the image model then keeps the real thing's look instead of inventing one. Describe that product in the prompt as it looks in the photo.
+- Leave referenceIds empty for a shot that shows nothing the client photographed, and when no photos are listed. Never use a photo of the client's premises for a scene the brief says must not be presented as theirs.
 
 ## Revisions and regenerations
 - When the request quotes feedback between <feedback> tags, it is verbatim from the team (source HUMAN), from automated QA or from a Vault regenerate. Treat it as the brief for this pass: apply every instruction in it literally and keep what it didn't ask to change. HUMAN feedback outranks QA notes.
@@ -104,6 +111,11 @@ export function renderVisualDirectUserMessage(input: VisualDirectInput): string 
     "<copy>",
     json(input.copy),
     "</copy>",
+    "",
+    "Client photos (id: what it shows):",
+    ...(input.references.length > 0
+      ? input.references.map((photo) => `- ${photo.id}: ${photo.label}`)
+      : ["- none on file: leave referenceIds empty."]),
   ];
   if (feedback !== null) {
     lines.push("", ...feedbackLines(feedback, "The feedback, verbatim:"));

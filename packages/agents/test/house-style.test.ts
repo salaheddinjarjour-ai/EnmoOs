@@ -50,10 +50,15 @@ describe("house style", () => {
   });
 
   it("steers the Visual Director away from the generated look", () => {
-    expect(VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT).toContain(
-      "Make it look shot or designed by people",
-    );
+    expect(VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT).toContain("Make it look shot by people");
     for (const term of AI_LOOK_NEGATIVE_TERMS)
       expect(VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT).toContain(term);
+  });
+
+  it("asks for plain photographic prompts, never measurements, colour codes or named lettering", () => {
+    expect(VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT).toContain("One paragraph of 40 to 90 words");
+    expect(VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT).toContain("Never write percentages");
+    expect(VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT).toContain("naming a thing is how they draw it");
+    expect(VISUAL_DIRECTOR_DIRECT_SYSTEM_PROMPT).toContain('Colour codes stay in "consistency"');
   });
 });

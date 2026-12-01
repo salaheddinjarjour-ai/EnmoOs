@@ -26,7 +26,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DESIGN_PROMPT_VERSION = `visual-director.design.v2${skillsFingerprint("VISUAL_DIRECTOR", "design")}`;
+export const VISUAL_DIRECTOR_DESIGN_PROMPT_VERSION = `visual-director.design.v3${skillsFingerprint("VISUAL_DIRECTOR", "design")}`;
 
 const BED_LINES = Object.values(MUSIC_BEDS)
   .map((bed) => `  - "${bed.id}" (${bed.title}, ${bed.bpm} bpm): ${bed.mood}.`)
@@ -54,7 +54,8 @@ The reel is judged against hand-made work by a professional Arabic reel editor: 
 - The request works that arithmetic out for you under "Card room": how long a card may stay in each scene and how many characters (spaces included) one card can type there. Keep every card inside its scene's room.
 - Every scene with words gets at least one card, and at most ${DESIGN_LIMITS.cardsPerSceneMax}. The one exception is a scene the card room lists as too short for a card: it gets no cards (an empty list), and its words stay off screen.
 - size: "small" or "medium" for a lead line, "large" for the idea. anim: "type" types the card letter by letter; "rise" lifts the whole card in at once (for a short lead or a word that must land whole).
-- placement: "lower" sits just above the platforms' caption strip and buttons; "middle" sits in the centre band. The engine keeps both clear of the bottom safe area; never plan words there.
+- placement: "upper" sits in the band above the centre, where a picture usually has a wall or the sky; "middle" sits in the centre band; "lower" sits just above the platforms' caption strip and buttons. The engine keeps all three clear of the apps' own top bar and bottom safe area; never plan words there.
+- The scenes' pictures are attached in scene order, a clip as its first frame. Look at each before you place its cards: a card never covers the subject (the product, a face, hands at work). Put it in the calmest band of that picture (a wall, the floor, the sky, a table top). When the subject fills the centre, as it usually does, that is "upper" or "lower", never "middle". Keep one scene's cards in one band unless its picture calls for another, and set plate true wherever the band behind the words is light or busy.
 - emphasis, at most ${DESIGN_LIMITS.emphasisPerLineMax} per line, by wordIndex (the word's position in the line's text, split on spaces, from 0): "key" colours the word; "stretch" grows a kashida inside it, "icon" does the same with a line icon landing on the stretch (clock, phone, heart, eye, coin), both only for an Arabic word of three letters or more (kashidaSplit is the letters before the stretch; 0 lets the engine split in the middle); "pop" lands the word bigger; "strike" crosses it out. tone is "accent" for what is good and "alert" for a warning, a trap or a "no". icon is "none" for every kind but "icon".
 - stroke draws under the card's last line once it has typed: "underline" for the idea that matters, "swoosh" or "circle" sparingly, "none" otherwise; strokeTone picks its colour.
 - punch is a camera punch-in as the card lands: "hard" on the hook and the beats that hit, "soft" where a word deserves a nudge, "none" elsewhere. More than one hard punch every few seconds reads as shaking.

@@ -260,6 +260,18 @@ export function validateVisualDirect(
         message: "Write the provider prompt: subject, setting, composition, light and style.",
       });
     }
+    const offered = new Set(input.references.map((photo) => photo.id));
+    shot.referenceIds.forEach((id, j) => {
+      if (!offered.has(id)) {
+        issues.push({
+          path: `shots[${i}].referenceIds[${j}]`,
+          message:
+            offered.size === 0
+              ? "The client has no photos on file; leave referenceIds empty."
+              : `${id} isn't one of the client's photos listed in the request; use only those ids.`,
+        });
+      }
+    });
   });
 
   const missing = expected.filter((slot) => !filled.has(slotKey(slot)));

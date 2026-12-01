@@ -29,6 +29,10 @@ export const VISUAL_LIMITS = {
 /** A weak take is regenerated at most this many times (as new Asset versions), then escalated. */
 export const MAX_VISUAL_REGENERATIONS = 2;
 
+/** At most this many of the client's photos go into one render, and this many are offered. */
+export const REFERENCE_PHOTOS_PER_SHOT_MAX = 3;
+export const REFERENCE_PHOTOS_OFFERED_MAX = 12;
+
 /** Shot id within one post's shot list: "s1", "s2", … */
 export const ShotId = z.string().regex(/^s\d+$/, 'Expected a shot id like "s1"');
 export type ShotId = z.infer<typeof ShotId>;
@@ -54,8 +58,29 @@ export const Shot = z.object({
   cameraNote: z.string(),
   /** Fixed seed to keep a character or setting consistent across shots; null lets the provider pick. */
   seed: z.int().min(0).max(4_294_967_295).nullable(),
+  /**
+   * The client's own photos (VisualDirectInput.references ids) the render keeps the look of: the
+   * real product, its packaging. Empty when the shot shows nothing the client photographed.
+   */
+  referenceIds: z.array(z.string().min(1).max(64)).max(REFERENCE_PHOTOS_PER_SHOT_MAX),
 });
 export type Shot = z.infer<typeof Shot>;
+
+/**
+ * A Shot as stored (Asset.params, earlier task inputs): shots planned before referenceIds existed
+ * read as using no photos. Shot itself has no default, because it is a structured-output schema.
+ */
+export const StoredShot = Shot.extend({
+  referenceIds: Shot.shape.referenceIds.default([]),
+});
+
+/** One of the client's own photos the Visual Director may pass to a shot (an image upload). */
+export const ReferencePhoto = z.object({
+  id: z.string().min(1).max(64),
+  /** What it shows: the uploader's note, else the file's name. */
+  label: z.string().max(300),
+});
+export type ReferencePhoto = z.infer<typeof ReferencePhoto>;
 
 /** Where a shot (or an asset rendered from one) sits in its post. */
 export interface ShotPosition {
@@ -129,8 +154,10 @@ export const VisualDirectInput = z.object({
   /** Visual feedback (a reviewer's, QA's, or a Vault regenerate instruction), verbatim. */
   feedback: FeedbackInput,
   /** The shot list being revised, when this is a revision or a regenerate. */
-  previousShots: z.array(Shot).nullable(),
+  previousShots: z.array(StoredShot).nullable(),
   capabilities: VisualCapabilities,
+  /** The client's own photos (newest first) a shot may keep the look of; empty when none. */
+  references: z.array(ReferencePhoto).max(REFERENCE_PHOTOS_OFFERED_MAX).default([]),
 });
 export type VisualDirectInput = z.infer<typeof VisualDirectInput>;
 

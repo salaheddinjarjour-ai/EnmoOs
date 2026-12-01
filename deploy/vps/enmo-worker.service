@@ -1,0 +1,17 @@
+[Unit]
+Description=ENMO OS media worker (renders, frames, video with Remotion)
+After=network-online.target enmo-api.service
+Wants=network-online.target
+
+[Service]
+User=enmo
+Group=enmo
+WorkingDirectory=/srv/enmo/current/apps/api
+EnvironmentFile=/srv/enmo/shared/worker.role.env
+ExecStart=/usr/bin/node --env-file=/srv/enmo/shared/api.env --enable-source-maps /srv/enmo/current/apps/api/dist/worker.js
+Restart=always
+RestartSec=5
+MemoryMax=2800M
+
+[Install]
+WantedBy=multi-user.target

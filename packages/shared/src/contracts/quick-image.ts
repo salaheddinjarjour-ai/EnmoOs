@@ -1,5 +1,5 @@
 import { compileBannedWords } from "../banned-words";
-import { AI_LOOK_NEGATIVE_TERMS, NO_LETTERING } from "../house-style";
+import { AI_LOOK_NEGATIVE_TERMS } from "../house-style";
 import type { AspectRatio } from "../platform-rules";
 import type { VisualStyleTokens } from "../visual-style";
 import { DESIGN_MODESTY_TERMS } from "./designer";
@@ -151,14 +151,39 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** What the image model is told: the modesty rule, the picture, the client's look, no lettering. */
+const COLOUR_WORDS = new Set(
+  "and or with blue navy teal turquoise cyan orange red green yellow black white grey gray purple violet pink brown beige cream gold golden silver".split(
+    " ",
+  ),
+);
+
+/**
+ * The brand's style keywords that describe a look, without the ones that only name colours
+ * ("blue and orange"): image models paint a named colour as bands and walls of it.
+ */
+export function lookKeywords(keywords: readonly string[]): string[] {
+  return keywords.filter((keyword) => {
+    const words = keyword
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(Boolean);
+    return words.length === 0 || !words.every((word) => COLOUR_WORDS.has(word));
+  });
+}
+
+/**
+ * What the image model is told: the modesty rule, the picture and the client's look. Nothing
+ * names lettering: the image models in use read no negative prompt, so naming it draws it (the
+ * provider adds NO_LETTERING only for models that take a negative prompt as well).
+ */
 export function quickImagePrompt(subject: string, style: VisualStyleTokens): string {
+  const keywords = lookKeywords(style.keywords);
   const look = [
-    style.keywords.length > 0 ? `Style: ${style.keywords.join(", ")}.` : "",
+    keywords.length > 0 ? `Style: ${keywords.join(", ")}.` : "",
     style.lighting ? `Lighting: ${oneLine(style.lighting)}.` : "",
     style.imagery ? `Art direction: ${oneLine(style.imagery)}.` : "",
   ].filter(Boolean);
-  return [QUICK_IMAGE_MODESTY_RULE, subject.trim(), ...look, NO_LETTERING].join("\n");
+  return [QUICK_IMAGE_MODESTY_RULE, subject.trim(), ...look].join("\n");
 }
 
 export function quickImageNegativePrompt(style: VisualStyleTokens): string {

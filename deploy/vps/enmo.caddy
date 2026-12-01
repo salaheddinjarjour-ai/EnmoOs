@@ -1,0 +1,22 @@
+# ENMO OS (srv2190874). api: the API and its stored files; app: the web app, which proxies /v1 and
+# /files to the API on loopback.
+api.enmo.marketing {
+	reverse_proxy 127.0.0.1:4000 {
+		flush_interval -1
+	}
+	log {
+		output file /var/log/caddy/enmo-api-access.log
+		format json
+	}
+}
+
+app.enmo.marketing {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1
+	}
+	log {
+		output file /var/log/caddy/enmo-app-access.log
+		format json
+	}
+}

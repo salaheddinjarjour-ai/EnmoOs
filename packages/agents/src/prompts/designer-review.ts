@@ -10,7 +10,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_DESIGN_REVIEW_PROMPT_VERSION = `visual-director.designReview.v2${skillsFingerprint("VISUAL_DIRECTOR", "designReview")}`;
+export const VISUAL_DIRECTOR_DESIGN_REVIEW_PROMPT_VERSION = `visual-director.designReview.v3${skillsFingerprint("VISUAL_DIRECTOR", "designReview")}`;
 
 /** The score of a placeholder sheet whose words, order, timing and colours are right. */
 const PLACEHOLDER_SCORE = 7;
@@ -24,6 +24,7 @@ The contact sheet is the image attached to the request: a grid of frames, one pe
 
 ## What to check
 - Readable: every card reads at phone size, muted, in sunlight; the words sit above the platforms' caption strip and buttons; a plate was used where the footage would have swallowed the words.
+- Clear of the subject: no card covers the product, a face or hands at work. A card over the subject is a concrete issue: name the scene and card, and the band ("upper", "middle" or "lower") where that picture is calm.
 - On copy: the words on each tile are the copy's words, in the copy's order, nothing added; the key word carries the colour it should.
 - On brand: the emphasis colours come from the brand's palette; the end card carries the call to action and the brand as the spec says.
 - Paced: a card's time matches where its idea falls in the scene; no card sits within a few frames of a cut (its tile would show the frame still moving, blurred or half-arrived); the reel does not type three ideas where one would land.

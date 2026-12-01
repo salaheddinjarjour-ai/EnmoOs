@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Point /srv/enmo/current at a built release and restart ENMO's services.
+#   /srv/enmo/bin/activate <release>     e.g. 81b606e
+set -euo pipefail
+rel=/srv/enmo/releases/$1
+[ -f "$rel/apps/api/dist/server.js" ] || { echo "no API build in $rel"; exit 1; }
+web=$rel/apps/web/.next/standalone/apps/web
+[ -f "$web/server.js" ] || { echo "no web build in $rel"; exit 1; }
+rm -rf "$web/.next/static" "$web/public"
+cp -a "$rel/apps/web/.next/static" "$web/.next/static"
+cp -a "$rel/apps/web/public" "$web/public"
+printf '{"id":"%s","commit":"%s","branch":"%s","dirty":false,"builtAt":"%s"}\n' "$1" "$(cat $rel/.commit 2>/dev/null || echo $1)" "$(cat $rel/.branch 2>/dev/null || echo unknown)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$rel/build.json"
+chown -R enmo:enmo "$rel"
+ln -sfn "$rel" /srv/enmo/current.new && mv -T /srv/enmo/current.new /srv/enmo/current
+systemctl restart enmo-api enmo-web
+systemctl is-enabled --quiet enmo-worker && systemctl restart enmo-worker || true
+echo "active: $1"

@@ -455,41 +455,64 @@ function DesignedEndCard({ props }: { props: DesignedProps }) {
           gap: Math.round(size * 0.3),
         }}
       >
-        <div style={{ position: "relative", maxWidth: "100%", ...rise(Math.min(1, name), 40) }}>
-          <p
-            dir="auto"
+        {props.logoSrc ? (
+          <div
             style={{
-              margin: 0,
-              fontFamily: brandFontStack(nameFont),
-              fontWeight: BRAND_FONT_FACES[nameFont].weight,
-              fontSize: size,
-              lineHeight: 0.98,
-              letterSpacing: "-0.03em",
-              textTransform: "uppercase",
-              textAlign: "center",
-              textWrap: "balance",
-              overflowWrap: "anywhere",
-              color: ink,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: Math.round(safe.width * 0.62),
+              height: Math.round(safe.width * 0.34),
+              padding: Math.round(safe.width * 0.05),
+              borderRadius: Math.round(safe.width * 0.05),
+              backgroundColor: "#FFFFFF",
+              boxShadow: light ? `0 0 0 3px ${palette.primary}` : "none",
+              ...rise(Math.min(1, name), 40),
             }}
           >
-            {brandName}
-          </p>
-          <svg
-            aria-hidden
-            viewBox="0 0 25 28"
-            width={notchWidth}
-            height={Math.round((notchWidth * 28) / 25)}
-            style={{
-              position: "absolute",
-              top: -Math.round(size * 0.2),
-              right: -Math.round(size * 0.34),
-              opacity: notch,
-              transform: `translate(${(1 - notch) * -12}px, ${(1 - notch) * 12}px)`,
-            }}
-          >
-            <path d="M0 0H25V28H17V8H0Z" fill={palette.accent} />
-          </svg>
-        </div>
+            <Img
+              src={props.logoSrc}
+              alt=""
+              style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+            />
+          </div>
+        ) : (
+          <div style={{ position: "relative", maxWidth: "100%", ...rise(Math.min(1, name), 40) }}>
+            <p
+              dir="auto"
+              style={{
+                margin: 0,
+                fontFamily: brandFontStack(nameFont),
+                fontWeight: BRAND_FONT_FACES[nameFont].weight,
+                fontSize: size,
+                lineHeight: 0.98,
+                letterSpacing: "-0.03em",
+                textTransform: "uppercase",
+                textAlign: "center",
+                textWrap: "balance",
+                overflowWrap: "anywhere",
+                color: ink,
+              }}
+            >
+              {brandName}
+            </p>
+            <svg
+              aria-hidden
+              viewBox="0 0 25 28"
+              width={notchWidth}
+              height={Math.round((notchWidth * 28) / 25)}
+              style={{
+                position: "absolute",
+                top: -Math.round(size * 0.2),
+                right: -Math.round(size * 0.34),
+                opacity: notch,
+                transform: `translate(${(1 - notch) * -12}px, ${(1 - notch) * 12}px)`,
+              }}
+            >
+              <path d="M0 0H25V28H17V8H0Z" fill={palette.accent} />
+            </svg>
+          </div>
+        )}
         <div
           style={{
             width: Math.round(safe.width * 0.28),

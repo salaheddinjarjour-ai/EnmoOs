@@ -1,5 +1,5 @@
 import { VISUAL_LIMITS, type VisualReviewInput } from "@enmo/shared";
-import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, json } from "./shared";
+import { BANNED_WORDS_RULE, ENMO_PREAMBLE, IMAGE_PROMPT_CRAFT, OUTPUT_RULES, json } from "./shared";
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /*
@@ -8,7 +8,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const VISUAL_DIRECTOR_REVIEW_PROMPT_VERSION = `visual-director.review.v4${skillsFingerprint("VISUAL_DIRECTOR", "review")}`;
+export const VISUAL_DIRECTOR_REVIEW_PROMPT_VERSION = `visual-director.review.v5${skillsFingerprint("VISUAL_DIRECTOR", "review")}`;
 
 /** The score of a placeholder that gets its frame and palette right: "ready to ship" for a stand-in. */
 const PLACEHOLDER_SCORE = 7;
@@ -21,14 +21,17 @@ You are the Visual Director: you planned this shot and wrote its prompt. Now you
 The render is the image attached to the request (a video is reviewed through its poster frame). Compare it with the shot it was rendered from and with the brand, then accept it or ask for another take.
 
 ## What to check
-- On brief: the subject, action, setting and composition the prompt asks for are there and read at a glance on a phone.
-- On brand: the palette, light and style keywords of the brand block; nothing the brand says never to show.
+Judge it the way the client's audience will see it: a photograph on a phone, for a second or two.
+- Real: it reads as a photograph of a real thing in a real place, not as a generated image.
+- On brief: the subject, the action and the setting are right and read at a glance. Framing, proportions, distances and colour shades are matters of degree: never ask for another take because the subject is larger or smaller than described, or a colour is a shade off.
+- On brand: the light and mood of the brand block; brand colours only as accents; nothing the brand says never to show.
 - Clean: the requested aspect ratio; no garbled anatomy or objects, no stray text, letters, watermarks or logos, no obvious artefacts.
-- Usable: calm space where the post's words will be set over it; the subject isn't cut off awkwardly.
+- Usable: the subject isn't cut off awkwardly, and somewhere in the frame is calm enough for a line of words.
 
 ## Verdict
 - "accept" when a senior art director would send it to the client as is. Matters of taste are not grounds for another take. An accept has no revisedPrompt (null) and usually no issues.
 - "regenerate" only for concrete problems a new prompt can fix. List each problem in "issues", one per entry, and write "revisedPrompt": the complete prompt for the next take (not a diff), keeping what worked and changing what the issues describe.
+- The revised prompt follows the prompt craft below. Rewrite the description so the model gets it right, never append rules, measurements or lists of what to avoid: a prompt that grows with every take renders worse. When the model ignored a detail, simplify or drop that detail rather than insisting on it. The revised prompt is never longer than 90 words.
 - A shot gets a limited number of takes: the request says which take this is and which one is the last, after which the team decides. On the last take, ask for another only if the take is unusable.
 - score from ${VISUAL_LIMITS.scoreMin} to ${VISUAL_LIMITS.scoreMax}: 9–10 exceptional, 7–8 ready to ship, 5–6 usable with flaws, below 5 not usable. It ranks the takes when the team picks the best one.
 
@@ -37,6 +40,8 @@ Until an image model is connected, takes come from a placeholder renderer, and t
 - the frame is the aspect ratio the shot asks for;
 - its colours come from the brand palette.
 Its printed words, footer and missing subject are never issues. Accept a placeholder that gets both right, with score ${PLACEHOLDER_SCORE} and no issues; ask for another take only when the frame or the palette is wrong.
+
+${IMAGE_PROMPT_CRAFT}
 
 ${BANNED_WORDS_RULE} This includes the revised prompt and the issues.
 

@@ -54,6 +54,8 @@ export interface VideoAssembleRequest {
   palette: VisualStyleTokens["palette"];
   /** The client's name, for an assembler that closes the video on it (RemotionAssembler). */
   brandName?: string | null;
+  /** The client's logo (an https URL), for the designed reel's end card; null keeps the name. */
+  brandLogoUrl?: string | null;
   /**
    * The Designer's composition for the video (ADR-0005): the Remotion engine renders EnmoDesigned
    * from it instead of the EnmoReel template; the other engines can't and ignore it. Absent or null

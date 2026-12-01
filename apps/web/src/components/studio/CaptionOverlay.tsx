@@ -13,8 +13,9 @@ import { issueAt, type CutAction } from "./cut-draft";
 
 /** A card's bottom edge from the frame's bottom, as a share of its height (DESIGNED_CARD_BOTTOM / 1920). */
 const BOTTOM: Readonly<Record<CaptionCard["placement"], string>> = {
-  lower: "27%",
+  upper: "71%",
   middle: "44%",
+  lower: "27%",
 };
 
 export function CaptionOverlay({

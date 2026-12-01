@@ -1,4 +1,6 @@
-# ENMO OS on Hostinger
+# ENMO OS on Hostinger web apps (retired)
+
+> Retired on 30 Nov 2026: production moved to the Hostinger VPS ([VPS.md](VPS.md)). This page describes the old Node.js web app setup, kept for reference until those apps are deleted.
 
 ENMO OS can run on a Hostinger **Business Web Hosting** plan (or any Hostinger plan with Node.js web apps) instead of Render + Cloudflare Workers. The code is the same; only the packaging and settings differ.
 

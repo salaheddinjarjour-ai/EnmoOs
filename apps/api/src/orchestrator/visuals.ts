@@ -46,6 +46,7 @@ import {
 } from "./takes";
 import { loadTask, type TaskWithContext } from "./tasks";
 import { promoteVaultTake, redirectVaultTask } from "./vault-takes";
+import { clientReferencePhotos } from "./reference-photos";
 
 export { onRenderReady } from "./render-outcomes";
 export { driveStaleRenders } from "./visual-sweep";
@@ -138,6 +139,9 @@ export async function planShots(deps: Deps, task: TaskWithContext): Promise<void
       ? earlier.data.previousShots
       : previousShotList(current, post, visualCopy),
     capabilities: deps.visual.capabilities(),
+    references: earlier.success
+      ? earlier.data.references
+      : await clientReferencePhotos(deps.prisma, client.id),
   };
   await deps.prisma.agentTask.update({ where: { id: task.id }, data: { input } });
 

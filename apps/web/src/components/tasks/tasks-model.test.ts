@@ -118,7 +118,7 @@ describe("columnsOf", () => {
     expect(columns.map((column) => column.label)).toEqual([
       "To do",
       "In progress",
-      "Waiting",
+      "Waiting for approval",
       "Done",
     ]);
     expect(columns[3]!.tasks.map((t) => t.id)).toEqual(["early", "late"]);

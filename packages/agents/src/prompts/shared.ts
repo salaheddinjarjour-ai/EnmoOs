@@ -29,6 +29,22 @@ export const PLAIN_WRITING_RULE = `## Write like a person, not a model
 - No claim the brief, the brand block or the discovery answers don't support: no invented numbers, awards or superlatives.
 - At most one exclamation mark and one emoji in a caption, none in on-screen text, unless the brand voice asks for more.`;
 
+/**
+ * How the Visual Director writes a prompt an image model renders well (the direct task writes
+ * prompts, the review rewrites them). Learned on 30 Nov 2026: specification-style prompts
+ * (percentages, colour codes, "Negative:" lists) came back wrong six takes in a row, and each
+ * retry that added rules made the next take worse, while one plain sentence rendered well first
+ * time. The models we use read no negative prompt, so naming lettering is how they draw it.
+ */
+export const IMAGE_PROMPT_CRAFT = `## Prompt craft
+Image models render a plain description of a photograph. They don't measure, count or obey rules: a prompt that reads like a specification comes back wrong, and adding more rules makes it worse.
+- One paragraph of 40 to 90 words, the way a photographer briefs a shot: the subject and what is happening, a real setting, the framing and lens, the light, the mood. Concrete and visual; no marketing language.
+- Describe only what is in the picture. Never write percentages, fractions of the frame, sizes in pixels or centimetres, hex colour codes or a "Negative:" list, and never mention text, letters, numbers, labels, signs, logos or watermarks in any way: these models have no negative prompt, so naming a thing is how they draw it.
+- Prefer real places and real materials to seamless studio backdrops: a roll on a pallet in a bright warehouse, a tray on a café counter, hands at a workbench. Use a plain studio set only when the brand's imagery asks for one.
+- Frame the subject so it reads at phone size, in the middle of the frame, with some natural calm area around it (a wall, the floor, the sky, a table top). Don't ask for empty bands or thirds: the words are placed later wherever the picture is calm.
+- Brand colours appear, at most, as small natural accents in the scene (a prop, packaging, a wall, clothing), named as plain colours. Never as bands, blocks, stripes or colour fields, and never as style words like "blue and orange".
+- Every shot shows a real subject. Never ask for a plain background, a colour field, a card, an end card or a logo: the engine sets the words over the pictures and draws the end card in code.`;
+
 export function platformNames(platforms: readonly Platform[]): string {
   return platforms.length > 0 ? platforms.map((p) => PLATFORM_LABEL[p]).join(", ") : "none";
 }

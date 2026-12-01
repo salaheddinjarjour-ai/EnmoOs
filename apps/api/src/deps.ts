@@ -185,6 +185,7 @@ export function visualProviderConfigFrom(config: Config): VisualProviderConfig {
       imageModel: config.HIGGSFIELD_IMAGE_MODEL ?? null,
       videoModel: config.HIGGSFIELD_VIDEO_MODEL ?? null,
       maxInFlight: config.HIGGSFIELD_MAX_IN_FLIGHT,
+      imageQuality: config.HIGGSFIELD_IMAGE_QUALITY ?? null,
     },
   };
 }
