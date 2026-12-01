@@ -16,7 +16,7 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
 fi
 SHA="$(git rev-parse --short HEAD)"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-SSH=(ssh -o BatchMode=yes -o ServerAliveInterval=30 "$HOST")
+SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$HOST")
 
 echo "Shipping $SHA ($BRANCH) to $HOST…"
 git archive --format=tar HEAD | gzip -1 | "${SSH[@]}" "set -e
