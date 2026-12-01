@@ -41,6 +41,7 @@ import type { HandOff } from "./escalation";
 import { sceneClipsOf } from "./scene-clips";
 import { takeReview } from "./takes";
 import { isVideoPostType } from "./variant-frames";
+import { masterImages } from "./master-images";
 
 /*
  * The Designer step (ADR-0005): once a reel's takes are accepted and before the Adapter cuts, the
@@ -148,6 +149,8 @@ export async function designForPost(deps: Deps, subject: DesignSubject): Promise
 
   let previousSpec = subject.previousDesign?.spec ?? null;
   let reviewNotes: string | null = null;
+  // Each scene's picture (a clip's first frame), so the cards go where the picture is calm.
+  const scenePictures = await masterImages(deps, masters);
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const input: DesignInput = {
       brand,
@@ -161,7 +164,9 @@ export async function designForPost(deps: Deps, subject: DesignSubject): Promise
       attempt,
       maxAttempts,
     };
-    const { output: spec } = await runAgentFor(deps, "VISUAL_DIRECTOR.design", input, context);
+    const { output: spec } = await runAgentFor(deps, "VISUAL_DIRECTOR.design", input, context, {
+      ...(scenePictures ? { images: scenePictures } : {}),
+    });
 
     const sheet = await contactSheetFor(deps, subject, spec, brand, attempt);
     const reviewInput: DesignReviewInput = {

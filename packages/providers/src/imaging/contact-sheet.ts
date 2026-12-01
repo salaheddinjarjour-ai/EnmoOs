@@ -119,8 +119,9 @@ const LINE_SIZE_PX: Readonly<Record<CaptionCard["lines"][number]["size"], number
 };
 /** DESIGNED_CARD_BOTTOM at a third, in pixels from the tile's bottom. */
 const CARD_BOTTOM_PX: Readonly<Record<CaptionCard["placement"], number>> = {
-  lower: 173,
+  upper: 453,
   middle: 280,
+  lower: 173,
 };
 
 /** The card a sheet frame shows: the one whose lines read as the label's text. */
