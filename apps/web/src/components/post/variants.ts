@@ -1,7 +1,7 @@
+import { intlLocale, t } from "@/i18n";
 import {
   COPY_SHAPE_BY_POST_TYPE,
   FORMAT_PIXELS,
-  PLATFORM_LABEL,
   PLATFORM_LIMITS,
   VARIANT_FORMAT_ASPECT_RATIO,
   publishedTextFit,
@@ -22,6 +22,7 @@ import {
   type VariantText,
   type VideoAssemblerName,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { playableVideoUrl, stillUrlOf } from "@/components/vault/media";
 
 /*
@@ -116,14 +117,19 @@ export function formatFacts(format: VariantFormat, kind: VariantKind, frames: nu
 
 /** "Slide 2 of 5", "Scene 1 of 4", "Instagram 4:5 cut". */
 export function frameName(tab: VariantTab, position: number, count: number): string {
-  if (count <= 1 || tab.kind === "single") return `${tabName(tab)} cut`;
+  if (count <= 1 || tab.kind === "single") return t("{tabName} cut", { tabName: tabName(tab) });
   const unit = UNIT[tab.kind][0];
-  return `${unit[0]!.toUpperCase()}${unit.slice(1)} ${position + 1} of ${count}`;
+  return t("{upperCase}{unit} {position} of {count}", {
+    upperCase: unit[0]!.toUpperCase(),
+    unit: unit.slice(1),
+    position: position + 1,
+    count,
+  });
 }
 
 /* ── Text against the platform's limits ──────────────────────────────────────────────────────── */
 
-const COUNT = new Intl.NumberFormat("en-GB");
+const COUNT = new Intl.NumberFormat(intlLocale("en-GB"));
 
 export interface TextFit extends PublishedTextFit {
   /** "184 / 2,200" */
@@ -144,7 +150,10 @@ export function textFit(platform: Platform, text: VariantText): TextFit {
     tags:
       fit.maxHashtags === null
         ? `${fit.hashtags} ${noun}`
-        : `${fit.hashtags} / ${fit.maxHashtags} hashtags`,
+        : t("{hashtags} / {maxHashtags} hashtags", {
+            hashtags: fit.hashtags,
+            maxHashtags: fit.maxHashtags,
+          }),
     overChars: fit.length > fit.maxChars,
     overTags: fit.maxHashtags !== null && fit.hashtags > fit.maxHashtags,
   };
@@ -193,7 +202,7 @@ export interface VideoStage {
 }
 
 /** Said beside an assembled video whose scenes are the test server's stand-in pictures. */
-export const STAND_IN_VIDEO_NOTE = "Test video made from stand-in pictures";
+export const STAND_IN_VIDEO_NOTE = t("Test video made from stand-in pictures");
 
 /**
  * What an assembled video has to say about itself: a real file joined by ffmpeg or Remotion from

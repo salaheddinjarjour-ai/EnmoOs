@@ -1,6 +1,7 @@
 "use client";
 
-import { ROLE_LABEL } from "@enmo/shared";
+import { t } from "@/i18n";
+import { ROLE_LABEL } from "@/i18n/shared";
 import {
   useEffect,
   useId,
@@ -16,7 +17,8 @@ import { WhatsAppNumberField } from "@/components/whatsapp/WhatsAppNumberField";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { NavIcon } from "@/components/ui/NavIcon";
-import { useLogout, useSession } from "@/lib/auth";
+import { OTHER_LANGUAGE } from "@/i18n/LanguageSwitch";
+import { useLogout, useSession, useSetLanguage } from "@/lib/auth";
 import { visibleNavItems } from "@/lib/nav";
 import { applyTheme } from "@/lib/theme";
 import { useTheme } from "@/lib/use-theme";
@@ -56,6 +58,8 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
   const systemItems = visibleNavItems(capabilities).filter((item) => item.placement === "menu");
   const logout = useLogout();
   const dark = useTheme() === "dark";
+  const language = useSetLanguage();
+  const other = OTHER_LANGUAGE();
   const [open, setOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [editingWhatsApp, setEditingWhatsApp] = useState(false);
@@ -103,13 +107,13 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label="Account menu"
+        aria-label={t("Account menu")}
         onClick={() => setOpen((value) => !value)}
         className={cx(
           "flex items-center gap-2 rounded-full text-sm transition duration-200 ease-enmo",
           compact
             ? "size-11 justify-center"
-            : "h-9 border border-line-strong bg-raised py-1 pr-2.5 pl-1 hover:border-paper/25",
+            : "h-9 border border-line-strong bg-raised py-1 pe-2.5 ps-1 hover:border-paper/25",
           open && !compact && "border-paper/25",
         )}
       >
@@ -122,7 +126,10 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         >
           {initials(user.name) || "·"}
         </span>
-        <span dir="auto" className="hidden max-w-40 truncate text-paper/90 2xl:inline text-left">
+        <span
+          dir="auto"
+          className="hidden max-w-40 truncate text-paper/90 2xl:inline text-app-start"
+        >
           {user.name}
         </span>
         <svg
@@ -140,10 +147,10 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
       </button>
 
       {open ? (
-        <div className="absolute top-11 right-0 z-40 w-64 translate-y-0 overflow-hidden rounded-2xl border border-line-strong bg-panel opacity-100 shadow-[0_24px_60px_-24px_rgb(7_10_8/0.6)] transition-[opacity,translate] duration-200 ease-enmo starting:-translate-y-1 starting:opacity-0">
+        <div className="absolute top-11 end-0 z-40 w-64 translate-y-0 overflow-hidden rounded-2xl border border-line-strong bg-panel opacity-100 shadow-[0_24px_60px_-24px_rgb(7_10_8/0.6)] transition-[opacity,translate] duration-200 ease-enmo starting:-translate-y-1 starting:opacity-0">
           <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5">
             <div className="flex flex-col">
-              <span dir="auto" className="truncate text-sm text-paper text-left">
+              <span dir="auto" className="truncate text-sm text-paper text-app-start">
                 {user.name}
               </span>
               <span className="truncate tabular-nums text-xs text-steel">{user.email}</span>
@@ -166,7 +173,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
                   role="presentation"
                   className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-steel"
                 >
-                  System
+                  {t("System")}
                 </p>
                 {systemItems.map((item) => (
                   <Link
@@ -191,16 +198,25 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
                   applyTheme(dark ? "light" : "dark");
                 }}
               >
-                {dark ? "Use light appearance" : "Use dark appearance"}
+                {dark ? t("Use light appearance") : t("Use dark appearance")}
               </MenuItem>
             ) : null}
+            <MenuItem
+              disabled={language.isPending}
+              onSelect={() => {
+                setOpen(false);
+                language.mutate(other.locale);
+              }}
+            >
+              {other.name}
+            </MenuItem>
             <MenuItem
               onSelect={() => {
                 setOpen(false);
                 setChangingPassword(true);
               }}
             >
-              Change password
+              {t("Change password")}
             </MenuItem>
             <MenuItem
               onSelect={() => {
@@ -208,10 +224,10 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
                 setEditingWhatsApp(true);
               }}
             >
-              WhatsApp number
+              {t("WhatsApp number")}
             </MenuItem>
             <MenuItem onSelect={() => logout.mutate()} disabled={logout.isPending}>
-              {logout.isPending ? "Signing out…" : "Sign out"}
+              {logout.isPending ? t("Signing out…") : t("Sign out")}
             </MenuItem>
           </div>
         </div>
@@ -221,18 +237,20 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
       <Dialog
         open={editingWhatsApp}
         onClose={() => setEditingWhatsApp(false)}
-        title="Your WhatsApp number"
-        description="Teammates use it to send you tasks and notifications on WhatsApp. Only the team sees it."
+        title={t("Your WhatsApp number")}
+        description={t(
+          "Teammates use it to send you tasks and notifications on WhatsApp. Only the team sees it.",
+        )}
       >
         <WhatsAppNumberField
           userId={user.id}
           whose="your"
           phone={user.phone}
-          hint="With the country code. Saved when you leave the field or press Enter."
+          hint={t("With the country code. Saved when you leave the field or press Enter.")}
         />
         <DialogActions>
           <Button variant="secondary" onClick={() => setEditingWhatsApp(false)}>
-            Done
+            {t("Done")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -256,7 +274,7 @@ function MenuItem({
       tabIndex={-1}
       disabled={disabled}
       onClick={onSelect}
-      className={cx(MENU_ITEM_CLASS, "text-left disabled:opacity-50")}
+      className={cx(MENU_ITEM_CLASS, "text-start disabled:opacity-50")}
     >
       {children}
     </button>

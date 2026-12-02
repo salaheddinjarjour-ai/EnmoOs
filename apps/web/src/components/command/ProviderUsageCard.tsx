@@ -1,6 +1,8 @@
 "use client";
 
-import { PROVIDER_AREA_LABEL, PROVIDER_USAGE_DEFAULT_DAYS } from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import { PROVIDER_USAGE_DEFAULT_DAYS } from "@enmo/shared";
+import { PROVIDER_AREA_LABEL } from "@/i18n/shared";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { useProviderUsage } from "@/hooks/useProviderUsage";
 import { costLabel, countsLine, usageNote } from "./usage-model";
@@ -24,18 +26,21 @@ export function ProviderUsageCard() {
           id="provider-usage"
           className="font-display text-[15px] font-semibold tracking-tight text-paper"
         >
-          Usage
+          {t("Usage")}
         </h2>
-        <span className="text-xs text-steel">Last {PROVIDER_USAGE_DEFAULT_DAYS} days</span>
+        <span className="text-xs text-steel">
+          {rich("Last {PROVIDER_USAGE_DEFAULT_DAYS} days", { PROVIDER_USAGE_DEFAULT_DAYS })}
+        </span>
       </header>
       {usage.isPending ? (
         <SkeletonText lines={3} />
       ) : usage.isError ? (
-        <p className="text-sm text-steel">Usage couldn&apos;t be read. Refresh to try again.</p>
+        <p className="text-sm text-steel">{t("Usage couldn't be read. Refresh to try again.")}</p>
       ) : usage.data.lines.length === 0 ? (
         <p className="text-sm leading-relaxed text-steel">
-          Nothing has run in this period. Agent runs, renders, transcripts and published posts are
-          counted here as they happen.
+          {t(
+            "Nothing has run in this period. Agent runs, renders, transcripts and published posts are counted here as they happen.",
+          )}
         </p>
       ) : (
         <>
@@ -56,7 +61,7 @@ export function ProviderUsageCard() {
                       <span className="font-normal text-steel">{line.provider}</span>
                       {line.simulated ? (
                         <span className="rounded-full bg-amber-400/12 px-2 py-px text-[11px] font-medium text-amber-200">
-                          Test
+                          {t("Test")}
                         </span>
                       ) : null}
                     </span>
@@ -69,8 +74,8 @@ export function ProviderUsageCard() {
                       className="shrink-0 text-[13px] tabular-nums text-paper"
                       title={
                         line.simulated
-                          ? "What this would cost at list prices; a test run bills nothing"
-                          : "Estimate at list prices"
+                          ? t("What this would cost at list prices; a test run bills nothing")
+                          : t("Estimate at list prices")
                       }
                     >
                       {line.simulated ? `(${cost})` : cost}

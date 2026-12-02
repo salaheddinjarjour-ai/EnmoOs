@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { AgentName } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -68,7 +69,7 @@ export function TeamScreen() {
     () => [
       {
         id: "roster",
-        label: "Roster",
+        label: t("Roster"),
         content: (
           <Roster
             skills={catalogue}
@@ -80,12 +81,12 @@ export function TeamScreen() {
       },
       {
         id: "map",
-        label: "Map",
+        label: t("Map"),
         content: <AgentMap skills={catalogue} onOpenAgent={openInRoster} />,
       },
       {
         id: "teach",
-        label: "Teach",
+        label: t("Teach"),
         badge:
           uploads.length > 0 ? (
             <span className="tabular-nums text-xs text-steel">{uploads.length}</span>
@@ -100,24 +101,28 @@ export function TeamScreen() {
     <>
       <PageHeader
         hidden
-        title="The Team"
+        title={t("The Team")}
         wideActions
-        description="The eight agents that run a brief, what each one knows, and how work moves between them."
+        description={t(
+          "The eight agents that run a brief, what each one knows, and how work moves between them.",
+        )}
         actions={
           <>
             <Badge
               tone="muted"
-              title="Every agent also reads the client's own profile and skill file"
+              title={t("Every agent also reads the client's own profile and skill file")}
             >
-              {catalogue.length} notes{taught > 0 ? ` · ${taught} taught` : ""}
+              {taught > 0
+                ? rich("{count} notes · {taught} taught", { count: catalogue.length, taught })
+                : rich("{count} notes", { count: catalogue.length })}
             </Badge>
             <ButtonLink href={`/team#${CURRENT_WORK_ID}`} size="sm" variant="primary">
-              View current work
+              {t("View current work")}
             </ButtonLink>
           </>
         }
       />
-      <Tabs label="Team sections" items={items} value={tab} onValueChange={setTab} />
+      <Tabs label={t("Team sections")} items={items} value={tab} onValueChange={setTab} />
     </>
   );
 }

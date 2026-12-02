@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ApprovalRequestDto, CampaignDto } from "@enmo/shared";
 import { withClient } from "@/lib/client-param";
 
@@ -63,7 +64,7 @@ export function nextStep({
       (clientId === null || campaign.client?.id === clientId),
   );
   if (waitingPlan) {
-    const version = `plan v${waitingPlan.latestGraph?.version ?? 1}`;
+    const version = t("plan v{version}", { version: waitingPlan.latestGraph?.version ?? 1 });
     return {
       kind: "plan",
       campaignName: waitingPlan.name,
@@ -78,7 +79,9 @@ export function nextStep({
 
 /** "1 post needs your review" / "3 posts need your review". */
 export function reviewTitle(count: number): string {
-  return count === 1 ? "1 post needs your review" : `${count} posts need your review`;
+  return count === 1
+    ? t("1 post needs your review")
+    : t("{count} posts need your review", { count });
 }
 
 /** The campaigns Home lists under "Recent work": the newest few, archived ones left out. */

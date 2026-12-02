@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useStartTikTokOAuth } from "@/hooks/useOAuth";
@@ -32,22 +33,29 @@ export function ConnectTikTokButton({ clientId }: { clientId: string }) {
         onClick={() =>
           start.mutate(clientId, {
             onError: (error) =>
-              toast.error("Couldn't start the TikTok sign-in", errorMessage(error)),
+              toast.error(t("Couldn't start the TikTok sign-in"), errorMessage(error)),
           })
         }
       >
-        Connect TikTok
+        {t("Connect TikTok")}
       </Button>
       {unavailable ? (
         <p id="connect-tiktok-unavailable" className="max-w-xl text-xs leading-relaxed text-steel">
-          TikTok sign-in needs the TikTok app&apos;s credentials on the API (TIKTOK_CLIENT_KEY and
-          TIKTOK_CLIENT_SECRET). Until they are set, connect an account with a pasted token below.
+          {t(
+            "TikTok sign-in needs the TikTok app's credentials on the API (TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET). Until they are set, connect an account with a pasted token below.",
+          )}
         </p>
       ) : null}
       {unaudited ? (
         <p className="max-w-xl text-xs leading-relaxed text-steel">
-          <span className="mr-1.5 tabular-nums text-xs text-amber-200">SELF_ONLY</span>
-          TikTok hasn&apos;t audited the app yet, so posts go out visible to the account alone.
+          {rich(
+            "<span>SELF_ONLY</span>TikTok hasn't audited the app yet, so posts go out visible to the account alone.",
+            {
+              span: (text) => (
+                <span className="me-1.5 tabular-nums text-xs text-amber-200">{text}</span>
+              ),
+            },
+          )}
         </p>
       ) : null}
     </div>

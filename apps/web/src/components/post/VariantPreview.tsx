@@ -1,9 +1,9 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   brandFontForText,
   DEFAULT_VISUAL_STYLE,
-  PLATFORM_LABEL,
   type BrandFont,
   type FrameOverlay,
   type PixelSize,
@@ -11,6 +11,7 @@ import {
   type VariantFrameDto,
   type VisualStyleTokens,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import type { PlayerRef } from "@remotion/player";
 import dynamic from "next/dynamic";
 import {
@@ -134,8 +135,9 @@ export function VariantPreview({
   if (stage.mode === "unsupported" || tab.format === null) {
     return size === "thumb" ? null : (
       <p className={cx("max-w-sm text-sm text-steel", className)}>
-        {PLATFORM_LABEL[tab.platform]} can&apos;t take this kind of post, so it doesn&apos;t go out
-        there.
+        {rich("{platform} can't take this kind of post, so it doesn't go out there.", {
+          platform: PLATFORM_LABEL[tab.platform],
+        })}
       </p>
     );
   }
@@ -146,7 +148,7 @@ export function VariantPreview({
   if (stage.mode === "frames" && stage.frames.length > 1 && size === "full") {
     return (
       <CarouselViewer
-        label={`${tabName(tab)} carousel`}
+        label={t("{tabName} carousel", { tabName: tabName(tab) })}
         style={{ width: style.width }}
         viewportStyle={{ aspectRatio: style.aspectRatio }}
         viewportClassName={BOX_CLASS.full}
@@ -240,7 +242,9 @@ function StageContent({
   const full = size === "full";
   switch (stage.mode) {
     case "pending":
-      return <Shimmer label={full ? `${tabName(tab)} cut, rendering` : null} />;
+      return (
+        <Shimmer label={full ? t("{tabName} cut, rendering", { tabName: tabName(tab) }) : null} />
+      );
     case "frames": {
       const [first] = stage.frames;
       return first ? (
@@ -271,7 +275,7 @@ function StageContent({
     }
     case "master": {
       const still = stillUrlOf(stage.take)!;
-      const alt = full ? `${tabName(tab)}, the uncut master` : "";
+      const alt = full ? t("{tabName}, the uncut master", { tabName: tabName(tab) }) : "";
       return (
         <>
           {stage.fit === "contain" ? (
@@ -292,10 +296,10 @@ function StageContent({
           )}
           {full ? (
             <StageChip
-              className="absolute bottom-2 left-2"
-              title="The Adapter hasn't cut this platform: it goes out from the master"
+              className="absolute bottom-2 start-2"
+              title={t("The Adapter hasn't cut this platform: it goes out from the master")}
             >
-              Uncut master
+              {t("Uncut master")}
             </StageChip>
           ) : null}
         </>
@@ -311,7 +315,7 @@ function Shimmer({ label }: { label: string | null }) {
         aria-hidden
         className="absolute inset-x-0 bottom-3 text-center text-xs text-steel font-medium"
       >
-        Cutting…
+        {t("Cutting…")}
       </span>
     </div>
   ) : (
@@ -331,16 +335,17 @@ function FrameImage({
   labelled: boolean;
   eager?: boolean;
 }) {
-  if (isRendering(frame.status)) return <Shimmer label={labelled ? `${alt}, rendering` : null} />;
+  if (isRendering(frame.status))
+    return <Shimmer label={labelled ? t("{alt}, rendering", { alt }) : null} />;
   if (frame.status !== "READY" || !frame.url) {
     return (
       <div
         role={labelled ? "img" : undefined}
-        aria-label={labelled ? `${alt}, not cut` : undefined}
+        aria-label={labelled ? t("{alt}, not cut", { alt }) : undefined}
         className="absolute inset-0 grid place-items-center p-2 text-center"
       >
         <span aria-hidden className="text-xs text-steel font-medium">
-          {frame.status === "FAILED" ? "Cut failed" : "No cut"}
+          {frame.status === "FAILED" ? t("Cut failed") : t("No cut")}
         </span>
       </div>
     );
@@ -369,7 +374,7 @@ function VideoView({
   live: boolean;
   player?: PlayerHooks;
 }) {
-  const name = `${tabName(tab)} video`;
+  const name = t("{tabName} video", { tabName: tabName(tab) });
   const standInNote = assembledVideoNote(video.assembler, standIn);
   const variant = tab.variant;
   // A video with the overlays burned in is what goes out: it plays as it is, unless the editor
@@ -399,7 +404,7 @@ function VideoView({
         <ReelBoundary onError={onError}>
           <ReelPlayer
             composition={composition}
-            label={`${name}, motion preview`}
+            label={t("{name}, motion preview", { name })}
             onReady={onReady}
             onError={onError}
             onPlayer={hooks?.onPlayer}
@@ -413,14 +418,20 @@ function VideoView({
           {standInNote ? (
             <StageChip
               wrap
-              title="A real video file, joined from pictures the test server drew: a test, not a finished video"
+              title={t(
+                "A real video file, joined from pictures the test server drew: a test, not a finished video",
+              )}
             >
               {standInNote}
             </StageChip>
           ) : null}
           {designed ? (
-            <StageChip title="The Visual Director composed this reel's motion: its caption cards, cuts, music and end card. The preview plays that design; the Remotion engine renders the same.">
-              Designed
+            <StageChip
+              title={t(
+                "The Visual Director composed this reel's motion: its caption cards, cuts, music and end card. The preview plays that design; the Remotion engine renders the same.",
+              )}
+            >
+              {t("Designed")}
             </StageChip>
           ) : null}
           {video.assembler === "noop" ? (
@@ -428,15 +439,19 @@ function VideoView({
               wrap
               title={
                 live
-                  ? "Without a video engine on the API the video goes out as its first scene's clip; this preview plays every scene as the Remotion engine renders them"
-                  : "Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in"
+                  ? t(
+                      "Without a video engine on the API the video goes out as its first scene's clip; this preview plays every scene as the Remotion engine renders them",
+                    )
+                  : t(
+                      "Without ffmpeg the video goes out as its first scene's clip; the overlays are drawn here, not burned in",
+                    )
               }
             >
               {firstClipLabel(video.durationSec, standIn)}
             </StageChip>
           ) : video.assembler === null ? (
-            <StageChip title="The scenes are joined into one video once every frame is cut">
-              Assembling
+            <StageChip title={t("The scenes are joined into one video once every frame is cut")}>
+              {t("Assembling")}
             </StageChip>
           ) : null}
         </span>
@@ -455,10 +470,10 @@ function VideoView({
  * length would describe a video that doesn't exist.
  */
 export function firstClipLabel(durationSec: number | null | undefined, standIn = false): string {
-  if (standIn) return "Preview. The file is a stand-in picture, not a video";
+  if (standIn) return t("Preview. The file is a stand-in picture, not a video");
   return durationSec
-    ? `Preview. The file is only the first ${Math.round(durationSec)} s`
-    : "Preview. The file is only the first clip";
+    ? t("Preview. The file is only the first {round} s", { round: Math.round(durationSec) })
+    : t("Preview. The file is only the first clip");
 }
 
 /** Puts the CSS preview back when the Player's chunk or the composition fails to load. */
@@ -513,11 +528,15 @@ function CssVideo({
       ) : source.kind === "still" ? (
         <TakeImage
           src={source.url}
-          alt={`${name}, ${video.assembler === null || video.assembler === "noop" ? "first clip" : "poster"}`}
+          alt={
+            video.assembler === null || video.assembler === "noop"
+              ? t("{name}, first clip", { name })
+              : t("{name}, poster", { name })
+          }
           eager
         />
       ) : (
-        <Shimmer label={`${name}, rendering`} />
+        <Shimmer label={t("{name}, rendering", { name })} />
       )}
       {overlay ? (
         <OverlayText overlay={overlay.overlay} pixels={pixels} visualStyle={visualStyle} />
@@ -544,7 +563,7 @@ function StageChip({
       className={cx(
         "inline-flex items-center border border-paper/15 bg-void/75 px-2 text-xs text-paper/90 backdrop-blur-sm font-medium",
         wrap
-          ? "max-w-full rounded-lg py-0.5 text-left leading-tight"
+          ? "max-w-full rounded-lg py-0.5 text-start leading-tight"
           : "h-5 rounded-full whitespace-nowrap",
         className,
       )}

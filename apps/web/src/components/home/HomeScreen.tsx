@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { TEAM_TASK_DONE_DAYS_DEFAULT, type CampaignDto, type ClientListItem } from "@enmo/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -55,11 +56,11 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
     <>
       <PageHeader
         hidden
-        title="Your work, at a glance"
-        description="Pick up the next decision or start a new request for a client."
+        title={t("Your work, at a glance")}
+        description={t("Pick up the next decision or start a new request for a client.")}
       />
       {loading ? (
-        <LoadingRegion label="Loading your work">
+        <LoadingRegion label={t("Loading your work")}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Skeleton className="h-40 rounded-2xl" />
             <Skeleton className="h-40 rounded-2xl" />
@@ -77,7 +78,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
               void approvals.refetch();
             }}
           >
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : roster.length === 0 ? (
@@ -89,7 +90,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
         <div className="flex flex-col gap-8 sm:gap-10">
           {/* On a phone: what is waiting across the top, the two ways to start side by side. */}
           <section
-            aria-label="Start here"
+            aria-label={t("Start here")}
             className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 max-md:[&>:first-child]:col-span-2"
           >
             <NextStepCard
@@ -104,29 +105,36 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
               <>
                 <ActionCard
                   half
-                  eyebrow="Create"
-                  title="Ask for something"
-                  body="Describe a post, an image or a video in Brief, in your own words."
+                  eyebrow={t("Create")}
+                  title={t("Ask for something")}
+                  body={t("Describe a post, an image or a video in Brief, in your own words.")}
                   action={
                     <ButtonLink href={withClient("/brief", scope)} variant="secondary">
-                      Open Brief <span aria-hidden>→</span>
+                      {t("Open Brief")}{" "}
+                      <span aria-hidden className="flip-rtl">
+                        →
+                      </span>
                     </ButtonLink>
                   }
                 />
                 <ActionCard
                   half
-                  eyebrow="Plan"
-                  title="Start a campaign"
-                  body="Describe the goal. You get a plan to read before the work is made."
+                  eyebrow={t("Plan")}
+                  title={t("Start a campaign")}
+                  body={t("Describe the goal. You get a plan to read before the work is made.")}
                   action={
                     <ButtonLink
                       href={withClient("/brief?start=campaign", scope)}
                       variant="secondary"
                     >
                       <span>
-                        Start<span className="max-md:sr-only"> a campaign</span>
+                        {rich("Start<span> a campaign</span>", {
+                          span: (text) => <span className="max-md:sr-only">{text}</span>,
+                        })}
                       </span>
-                      <span aria-hidden>→</span>
+                      <span aria-hidden className="flip-rtl">
+                        →
+                      </span>
                     </ButtonLink>
                   }
                 />
@@ -143,17 +151,17 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
                 id="home-projects"
                 className="font-display text-xl font-semibold tracking-tight text-paper"
               >
-                Client projects
+                {t("Client projects")}
               </h2>
               <div className="flex items-center gap-2">
                 {client ? (
                   <ButtonLink href="/home" variant="ghost" size="sm">
-                    Show all clients
+                    {t("Show all clients")}
                   </ButtonLink>
                 ) : null}
                 {canAddClient ? (
                   <ButtonLink href={NEW_CLIENT_PATH} variant="secondary" size="sm">
-                    <span aria-hidden>+</span> Add client
+                    <span aria-hidden>+</span> {t("Add client")}
                   </ButtonLink>
                 ) : null}
               </div>
@@ -216,12 +224,15 @@ function NextStepCard({ step }: { step: NextStep }) {
   if (step.kind === "review") {
     return (
       <ActionCard
-        eyebrow="Continue"
+        eyebrow={t("Continue")}
         title={reviewTitle(step.count)}
         body={step.context}
         action={
           <ButtonLink href={step.href} variant="primary">
-            Review in EnmoLab <span aria-hidden>→</span>
+            {t("Review in EnmoLab")}{" "}
+            <span aria-hidden className="flip-rtl">
+              →
+            </span>
           </ButtonLink>
         }
       />
@@ -230,12 +241,15 @@ function NextStepCard({ step }: { step: NextStep }) {
   if (step.kind === "plan") {
     return (
       <ActionCard
-        eyebrow="Continue"
-        title={step.mine ? "A plan is waiting for you" : "A plan is waiting for a manager"}
+        eyebrow={t("Continue")}
+        title={step.mine ? t("A plan is waiting for you") : t("A plan is waiting for a manager")}
         body={`${step.campaignName} · ${step.context}`}
         action={
           <ButtonLink href={step.href} variant={step.mine ? "primary" : "secondary"}>
-            {step.mine ? "Read the plan" : "Open the plan"} <span aria-hidden>→</span>
+            {step.mine ? t("Read the plan") : t("Open the plan")}{" "}
+            <span aria-hidden className="flip-rtl">
+              →
+            </span>
           </ButtonLink>
         }
       />
@@ -243,12 +257,15 @@ function NextStepCard({ step }: { step: NextStep }) {
   }
   return (
     <ActionCard
-      eyebrow="Continue"
-      title="Nothing is waiting on you"
-      body="New work shows up here the moment it needs your decision."
+      eyebrow={t("Continue")}
+      title={t("Nothing is waiting on you")}
+      body={t("New work shows up here the moment it needs your decision.")}
       action={
         <ButtonLink href={step.href} variant="secondary">
-          Open EnmoLab <span aria-hidden>→</span>
+          {t("Open EnmoLab")}{" "}
+          <span aria-hidden className="flip-rtl">
+            →
+          </span>
         </ButtonLink>
       }
     />
@@ -276,11 +293,15 @@ function YourTasks({ client }: { client: ClientListItem | null }) {
           id="home-tasks"
           className="font-display text-xl font-semibold tracking-tight text-paper"
         >
-          Your tasks
+          {t("Your tasks")}
         </h2>
         <ButtonLink href={withClient("/tasks?view=mine", client?.id)} variant="secondary" size="sm">
-          {list.total > TASKS_SHOWN ? `See all ${list.total} open` : "Open the board"}{" "}
-          <span aria-hidden>→</span>
+          {list.total > TASKS_SHOWN
+            ? rich("See all {total} open", { total: list.total })
+            : t("Open the board")}{" "}
+          <span aria-hidden className="flip-rtl">
+            →
+          </span>
         </ButtonLink>
       </div>
       {tasks.isPending ? (
@@ -289,14 +310,11 @@ function YourTasks({ client }: { client: ClientListItem | null }) {
         <FormAlert>{errorMessage(tasks.error)}</FormAlert>
       ) : list.total === 0 ? (
         <p className="rounded-2xl border border-line px-5 py-6 text-sm text-steel">
-          Nothing on your list
-          {client ? (
-            <>
-              {" for "}
-              <UserText>{client.name}</UserText>
-            </>
-          ) : null}
-          . A task a teammate gives you shows up here.
+          {rich("Nothing on your list{detail}. A task a teammate gives you shows up here.", {
+            detail: client ? (
+              <> {rich("for {client}", { client: <UserText>{client.name}</UserText> })}</>
+            ) : null,
+          })}
         </p>
       ) : (
         <TaskRows tasks={list.items} show="client" framed />
@@ -325,15 +343,18 @@ function YourProjects({ client }: { client: ClientListItem | null }) {
           id="home-your-projects"
           className="font-display text-xl font-semibold tracking-tight text-paper"
         >
-          Your projects
+          {t("Your projects")}
         </h2>
         <ButtonLink href="/projects?mine=1" variant="secondary" size="sm">
-          {`All ${owned.length} of yours`} <span aria-hidden>→</span>
+          {t("All {count} of yours", { count: owned.length })}{" "}
+          <span aria-hidden className="flip-rtl">
+            →
+          </span>
         </ButtonLink>
       </div>
       {due.length === 0 ? (
         <p className="rounded-2xl border border-line px-5 py-6 text-sm text-steel">
-          Nothing late and no next step in the next two weeks.
+          {t("Nothing late and no next step in the next two weeks.")}
         </p>
       ) : (
         <ul className="flex flex-col overflow-hidden rounded-2xl border border-line">
@@ -350,7 +371,7 @@ function YourProjects({ client }: { client: ClientListItem | null }) {
                       <UserText>{project.name}</UserText>
                     </span>
                     <span className="block truncate text-xs text-steel">
-                      <UserText>{clientOf(project) || "No client yet"}</UserText>
+                      <UserText>{clientOf(project) || t("No client yet")}</UserText>
                       {project.nextStep ? (
                         <>
                           {" · "}
@@ -382,11 +403,11 @@ function RecentWork({ campaigns }: { campaigns: readonly CampaignDto[] }) {
   return (
     <section aria-labelledby="home-recent" className="flex flex-col gap-4">
       <h2 id="home-recent" className="font-display text-xl font-semibold tracking-tight text-paper">
-        Recent work
+        {t("Recent work")}
       </h2>
       {campaigns.length === 0 ? (
         <p className="rounded-2xl border border-line px-5 py-6 text-sm text-steel">
-          Nothing yet. What you ask for in Brief shows up here.
+          {t("Nothing yet. What you ask for in Brief shows up here.")}
         </p>
       ) : (
         <ul className="card-shadow divide-y divide-line rounded-2xl border border-line bg-panel">
@@ -399,7 +420,7 @@ function RecentWork({ campaigns }: { campaigns: readonly CampaignDto[] }) {
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span
                     dir="auto"
-                    className="truncate text-[15px] font-medium text-paper text-left"
+                    className="truncate text-[15px] font-medium text-paper text-app-start"
                   >
                     {campaign.name}
                   </span>
@@ -428,17 +449,21 @@ function FirstClient({ canAddClient }: { canAddClient: boolean }) {
       aria-labelledby="home-first-client"
       className={`${CARD} items-start gap-3 px-6 py-8 sm:px-8`}
     >
-      <p className={EYEBROW}>Start here</p>
+      <p className={EYEBROW}>{t("Start here")}</p>
       <h2 id="home-first-client" className={CARD_TITLE}>
-        Add your first client
+        {t("Add your first client")}
       </h2>
       <p className="max-w-xl text-sm leading-relaxed text-steel">
-        Everything in ENMO OS is made for a client: its briefs, its content, its calendar and its
-        results. Give the client a name to begin.
+        {t(
+          "Everything in ENMO OS is made for a client: its briefs, its content, its calendar and its results. Give the client a name to begin.",
+        )}
       </p>
       {canAddClient ? (
         <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
-          Add a client <span aria-hidden>→</span>
+          {t("Add a client")}{" "}
+          <span aria-hidden className="flip-rtl">
+            →
+          </span>
         </ButtonLink>
       ) : null}
     </section>

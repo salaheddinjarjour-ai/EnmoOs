@@ -1,11 +1,12 @@
+import { t } from "@/i18n";
 import {
-  BRAINSTORM_PROVIDER_LABEL,
   BrainstormKind,
   brainstormLinkHost,
   youtubeEmbedSrc,
   youtubeVideoId,
   type BrainstormItemDto,
 } from "@enmo/shared";
+import { BRAINSTORM_PROVIDER_LABEL } from "@/i18n/shared";
 
 /*
  * Brainstorm's pure logic (Phase 2, unit C): how a card names itself, which links are safe to open
@@ -14,23 +15,24 @@ import {
  */
 
 export const KIND_LABEL: Readonly<Record<BrainstormKind, string>> = {
-  LINK: "Link",
-  NOTE: "Note",
-  IMAGE: "Image",
-  VOICE: "Voice note",
+  LINK: t("Link"),
+  NOTE: t("Note"),
+  IMAGE: t("Image"),
+  VOICE: t("Voice note"),
 };
 
 export const KIND_FILTERS: ReadonlyArray<{ kind: BrainstormKind | null; label: string }> = [
-  { kind: null, label: "All" },
-  { kind: "LINK", label: "Links" },
-  { kind: "NOTE", label: "Notes" },
-  { kind: "IMAGE", label: "Images" },
-  { kind: "VOICE", label: "Voice notes" },
+  { kind: null, label: t("All") },
+  { kind: "LINK", label: t("Links") },
+  { kind: "NOTE", label: t("Notes") },
+  { kind: "IMAGE", label: t("Images") },
+  { kind: "VOICE", label: t("Voice notes") },
 ];
 
 /** Said where "Capture an idea" would be while no client is chosen in the client bar. */
-export const CHOOSE_CLIENT_TO_CAPTURE =
-  "Choose a client in the bar above to capture an idea for it.";
+export const CHOOSE_CLIENT_TO_CAPTURE = t(
+  "Choose a client in the bar above to capture an idea for it.",
+);
 
 export interface IdeaStep {
   title: string;
@@ -51,21 +53,25 @@ export function stepText(step: IdeaStep): string {
 export function ideaFlow(clientName: string | null): IdeaStep[] {
   return [
     {
-      title: "Save an idea",
-      parts: ["A note, a link, an image or a voice note, kept with the client for the whole team."],
-    },
-    {
-      title: "Turn it into a brief",
+      title: t("Save an idea"),
       parts: [
-        "Choose ideas and they open in ",
-        ...(clientName ? [{ client: clientName }, "'s"] : ["the client's"]),
-        " Brief as your message, sent only when you send it.",
+        t("A note, a link, an image or a voice note, kept with the client for the whole team."),
       ],
     },
     {
-      title: "Make it in Brief",
+      title: t("Turn it into a brief"),
       parts: [
-        "Ask for one picture and it is made right away; a campaign is made once its plan is approved.",
+        t("Choose ideas and they open in "),
+        ...(clientName ? [{ client: clientName }, "'s"] : [t("the client's")]),
+        t(" Brief as your message, sent only when you send it."),
+      ],
+    },
+    {
+      title: t("Make it in Brief"),
+      parts: [
+        t(
+          "Ask for one picture and it is made right away; a campaign is made once its plan is approved.",
+        ),
       ],
     },
   ];
@@ -145,9 +151,9 @@ export function briefTarget(
   chosen: readonly BrainstormItemDto[],
 ): { ok: true; clientId: string; clientName: string } | { ok: false; reason: string } {
   const first = chosen[0];
-  if (!first) return { ok: false, reason: "Choose at least one idea first." };
+  if (!first) return { ok: false, reason: t("Choose at least one idea first.") };
   if (chosen.some((item) => item.client.id !== first.client.id)) {
-    return { ok: false, reason: "A brief is for one client. Choose ideas from one client." };
+    return { ok: false, reason: t("A brief is for one client. Choose ideas from one client.") };
   }
   return { ok: true, clientId: first.client.id, clientName: first.client.name };
 }
@@ -168,7 +174,9 @@ export function briefTextFromItems(
     return lines.join("\n");
   });
   return [
-    `Ideas saved in Brainstorm for ${clientName}. Use them as the starting point for a brief:`,
+    t("Ideas saved in Brainstorm for {clientName}. Use them as the starting point for a brief:", {
+      clientName,
+    }),
     ...entries,
   ].join("\n\n");
 }

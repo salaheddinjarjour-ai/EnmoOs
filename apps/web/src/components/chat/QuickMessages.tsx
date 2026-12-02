@@ -1,6 +1,8 @@
 "use client";
 
-import { INTENT_LABEL, type ChatMessageDto, type CreationIntent } from "@enmo/shared";
+import { intlLocale, rich, t } from "@/i18n";
+import type { ChatMessageDto, CreationIntent } from "@enmo/shared";
+import { INTENT_LABEL } from "@/i18n/shared";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
@@ -35,7 +37,7 @@ import {
 
 type Message<K extends ChatMessageDto["kind"]> = Extract<ChatMessageDto, { kind: K }>;
 
-const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const TIME = new Intl.DateTimeFormat(intlLocale("en-GB"), { hour: "2-digit", minute: "2-digit" });
 
 export interface QuickMessagesProps {
   threadId: string;
@@ -61,7 +63,7 @@ export function QuickMessages({
   onRequestChange,
 }: QuickMessagesProps) {
   return (
-    <ol aria-label="Conversation" className="flex flex-col gap-7">
+    <ol aria-label={t("Conversation")} className="flex flex-col gap-7">
       {messages.map((message) => {
         if (message.role === "USER") return <PersonMessage key={message.id} message={message} />;
         if (message.role === "SYSTEM") {
@@ -108,9 +110,9 @@ export function QuickMessages({
                 variant="primary"
                 size="sm"
               >
-                Open the campaign
+                {t("Open the campaign")}
               </ButtonLink>
-              <span dir="auto" className="min-w-0 truncate text-xs text-steel text-left">
+              <span dir="auto" className="min-w-0 truncate text-xs text-steel text-app-start">
                 {message.payload.name}
               </span>
             </div>
@@ -148,15 +150,15 @@ function Text({ children }: { children: ReactNode }) {
 function PersonMessage({ message }: { message: ChatMessageDto }) {
   return (
     <li className="flex justify-end" data-kind="USER">
-      <div className="flex max-w-[min(38rem,85%)] flex-col gap-2 rounded-2xl rounded-br-md border border-line bg-paper/[0.05] px-4 py-3">
+      <div className="flex max-w-[min(38rem,85%)] flex-col gap-2 rounded-2xl rounded-ee-md border border-line bg-paper/[0.05] px-4 py-3">
         <p
           dir="auto"
           className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-paper"
         >
           {message.content}
         </p>
-        <p className="text-right text-xs font-medium text-steel">
-          {message.author?.name ?? "You"} ·{" "}
+        <p className="text-end text-xs font-medium text-steel">
+          {message.author?.name ?? t("You")} ·{" "}
           <time
             dateTime={message.createdAt}
             title={formatDateTime(message.createdAt)}
@@ -205,7 +207,7 @@ function PictureCard({
   if (picture.state === "failed" || !picture.url) {
     return (
       <div className="flex w-full max-w-md flex-col items-start gap-2 rounded-2xl border border-line bg-panel px-4 py-3">
-        <Badge tone="negative">Not made</Badge>
+        <Badge tone="negative">{t("Not made")}</Badge>
         <p dir="auto" className="text-sm leading-relaxed text-paper/90">
           {picture.error ?? message.content}
         </p>
@@ -234,22 +236,24 @@ function PictureCard({
           className="absolute inset-0 size-full object-cover"
         />
         {picture.standIn ? (
-          <span className="absolute top-2 left-2 rounded-full bg-void/85 px-2.5 py-1 text-xs font-semibold text-paper">
-            Test picture
+          <span className="absolute top-2 start-2 rounded-full bg-void/85 px-2.5 py-1 text-xs font-semibold text-paper">
+            {t("Test picture")}
           </span>
         ) : null}
       </div>
       <div className="flex flex-col gap-1 px-1">
-        <p className="text-xs font-semibold text-paper">Version {picture.version}</p>
+        <p className="text-xs font-semibold text-paper">
+          {rich("Version {version}", { version: picture.version })}
+        </p>
         {picture.standIn ? (
           <p className="text-xs leading-relaxed text-paper/90">
-            This is a test picture drawn by the test server, not a real render.
+            {t("This is a test picture drawn by the test server, not a real render.")}
           </p>
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
         <ButtonLink href={labPicturesHref(clientId, picture.assetId)} variant="primary" size="sm">
-          Open in EnmoLab
+          {t("Open in EnmoLab")}
         </ButtonLink>
         <DownloadLink
           url={picture.url}
@@ -267,7 +271,7 @@ function PictureCard({
               )
             }
           >
-            Request a change
+            {t("Request a change")}
           </Button>
         ) : null}
       </div>
@@ -331,9 +335,13 @@ function QuestionCard({
         ))}
       </div>
       {chosen ? (
-        <p className="text-xs font-medium text-steel">Chosen: {INTENT_LABEL[chosen]}</p>
+        <p className="text-xs font-medium text-steel">
+          {rich("Chosen: {chosen}", { chosen: INTENT_LABEL[chosen] })}
+        </p>
       ) : !canPost ? (
-        <p className="text-xs text-steel">Your account can read this, but can&apos;t answer it.</p>
+        <p className="text-xs text-steel">
+          {t("Your account can read this, but can't answer it.")}
+        </p>
       ) : null}
       {choose.isError ? <FormAlert>{errorMessage(choose.error)}</FormAlert> : null}
     </div>

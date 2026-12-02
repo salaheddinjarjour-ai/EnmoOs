@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { AssetDto, AssetKind, PostDto, PostType } from "@enmo/shared";
 import type { VaultFilters } from "@/components/vault/vault-model";
 import { onlyDryRun } from "@/components/post/publishing";
@@ -14,10 +15,10 @@ import { onlyDryRun } from "@/components/post/publishing";
 export type LabShelf = "all" | "video" | "image" | "frames";
 
 export const LAB_SHELVES: ReadonlyArray<{ id: LabShelf; label: string }> = [
-  { id: "all", label: "Everything" },
-  { id: "video", label: "Videos" },
-  { id: "image", label: "Images" },
-  { id: "frames", label: "Platform frames" },
+  { id: "all", label: t("Everything") },
+  { id: "video", label: t("Videos") },
+  { id: "image", label: t("Images") },
+  { id: "frames", label: t("Platform frames") },
 ];
 
 export function shelfOf(filters: Pick<VaultFilters, "kind" | "variants">): LabShelf {
@@ -47,8 +48,13 @@ export function videoShelfNote(
   const standIns = takes.filter((take) => take.provider === "mock").length;
   if (standIns === 0) return null;
   return standIns === takes.length
-    ? "The test server drew a picture in place of each video shot here: none of these is a video."
-    : `${standIns} of these ${takes.length} are pictures the test server drew in place of a video shot, not videos.`;
+    ? t(
+        "The test server drew a picture in place of each video shot here: none of these is a video.",
+      )
+    : t(
+        "{standIns} of these {count} are pictures the test server drew in place of a video shot, not videos.",
+        { standIns, count: takes.length },
+      );
 }
 
 /** Picking a client keeps the other filters, but a campaign only while it belongs to that client. */
@@ -93,8 +99,8 @@ export interface RenderProgress {
 export function usualRenderLabel(kind: AssetKind): string {
   const seconds = TYPICAL_RENDER_SEC[kind];
   return seconds < 60
-    ? "Usually ready in under a minute"
-    : `Usually ready in about ${Math.round(seconds / 60)} min`;
+    ? t("Usually ready in under a minute")
+    : t("Usually ready in about {round} min", { round: Math.round(seconds / 60) });
 }
 
 export function renderProgress(
@@ -104,18 +110,25 @@ export function renderProgress(
   const typical = TYPICAL_RENDER_SEC[take.kind];
   const usual = usualRenderLabel(take.kind);
   if (take.status === "QUEUED") {
-    return { fraction: QUEUED_FRACTION, label: "Waiting for a render slot", usual, overdue: false };
+    return {
+      fraction: QUEUED_FRACTION,
+      label: t("Waiting for a render slot"),
+      usual,
+      overdue: false,
+    };
   }
   const elapsed = Math.max(0, (now - new Date(take.createdAt).getTime()) / 1000);
   const remaining = typical - elapsed;
   const fraction = Math.min(MAX_FRACTION, Math.max(QUEUED_FRACTION, elapsed / typical));
   if (remaining <= 0) {
-    return { fraction: MAX_FRACTION, label: "Taking longer than usual", usual, overdue: true };
+    return { fraction: MAX_FRACTION, label: t("Taking longer than usual"), usual, overdue: true };
   }
   return {
     fraction,
     label:
-      remaining < 60 ? "Less than a minute left" : `About ${Math.ceil(remaining / 60)} min left`,
+      remaining < 60
+        ? t("Less than a minute left")
+        : t("About {ceil} min left", { ceil: Math.ceil(remaining / 60) }),
     usual,
     overdue: false,
   };
@@ -256,7 +269,9 @@ export function planZip<T extends Pick<AssetDto, "bytes">>(
 export function namesLine(takes: readonly Named[], shown = 2): string {
   const names = takes.slice(0, shown).map((take) => downloadName(take));
   const rest = takes.length - names.length;
-  return rest > 0 ? `${names.join(", ")} and ${rest} more` : names.join(" and ");
+  return rest > 0
+    ? t("{names} and {rest} more", { names: names.join(", "), rest })
+    : names.join(" and ");
 }
 
 /* ── Tabs ───────────────────────────────────────────────────────────────────────────────────── */
@@ -268,10 +283,10 @@ export function namesLine(takes: readonly Named[], shown = 2): string {
 export type LabTab = "deliverables" | "assets" | "footage" | "rendering";
 
 export const LAB_TABS: ReadonlyArray<{ id: LabTab; label: string }> = [
-  { id: "deliverables", label: "Deliverables" },
-  { id: "assets", label: "Shots" },
-  { id: "footage", label: "Footage" },
-  { id: "rendering", label: "Rendering now" },
+  { id: "deliverables", label: t("Deliverables") },
+  { id: "assets", label: t("Shots") },
+  { id: "footage", label: t("Footage") },
+  { id: "rendering", label: t("Rendering now") },
 ];
 
 /** The address parameters that only make sense on Shots: a take's filters, or an open take. */
@@ -357,11 +372,11 @@ export function studioHref(postId: string): string {
 
 /** What a deliverable is called on its card, by post type. */
 export const DELIVERABLE_KIND: Readonly<Record<PostType, string>> = {
-  REEL: "Video",
-  TIKTOK: "TikTok video",
-  CAROUSEL: "Carousel",
-  STATIC: "Post",
-  STORY: "Story",
+  REEL: t("Video"),
+  TIKTOK: t("TikTok video"),
+  CAROUSEL: t("Carousel"),
+  STATIC: t("Post"),
+  STORY: t("Story"),
 };
 
 /**
@@ -376,11 +391,11 @@ export function deliverableTitle(post: Pick<PostDto, "hook" | "ref">, kind: stri
 export type DeliverableShelf = "all" | "video" | "carousel" | "static" | "story";
 
 export const DELIVERABLE_SHELVES: ReadonlyArray<{ id: DeliverableShelf; label: string }> = [
-  { id: "all", label: "Everything" },
-  { id: "video", label: "Videos" },
-  { id: "carousel", label: "Carousels" },
-  { id: "static", label: "Posts" },
-  { id: "story", label: "Stories" },
+  { id: "all", label: t("Everything") },
+  { id: "video", label: t("Videos") },
+  { id: "carousel", label: t("Carousels") },
+  { id: "static", label: t("Posts") },
+  { id: "story", label: t("Stories") },
 ];
 
 export function deliverableShelfOf(type: PostType): Exclude<DeliverableShelf, "all"> {
@@ -413,44 +428,48 @@ type StatusPost = Pick<PostDto, "status" | "failed" | "needsAttention" | "curren
  * ready to review, approved or scheduled.
  */
 export function deliverableStatus(post: StatusPost): DeliverableStatus {
-  if (post.failed || post.needsAttention) return { label: "Needs attention", tone: "warning" };
+  if (post.failed || post.needsAttention) return { label: t("Needs attention"), tone: "warning" };
   const standIn = post.placeholderVisuals === true;
   switch (post.status) {
     case "IDEA":
     case "DRAFTING":
-      return { label: "Drafting", tone: "working" };
+      return { label: t("Drafting"), tone: "working" };
     case "VISUALIZING":
-      return { label: "Rendering", tone: "working" };
+      return { label: t("Rendering"), tone: "working" };
     case "ADAPTING":
-      return { label: "Cutting for each platform", tone: "working" };
+      return { label: t("Cutting for each platform"), tone: "working" };
     case "QA":
-      return { label: "Being checked", tone: "working" };
+      return { label: t("Being checked"), tone: "working" };
     case "CHANGES_REQUESTED":
-      return { label: "Revising", tone: "working" };
+      return { label: t("Revising"), tone: "working" };
     case "PENDING_APPROVAL": {
       const round = post.currentApproval;
       if (round?.status === "PENDING" && !round.canDecide) {
-        return { label: `Waiting for ${round.stepName ?? "approval"}`, tone: "ready" };
+        return {
+          label: t("Waiting for {stepName}", { stepName: round.stepName ?? "approval" }),
+          tone: "ready",
+        };
       }
       return {
-        label: standIn ? "Test stand-ins, ready to review" : "Ready for your review",
+        label: standIn ? t("Test stand-ins, ready to review") : t("Ready for your review"),
         tone: "ready",
       };
     }
     case "APPROVED":
-      return { label: standIn ? "Approved (test stand-ins)" : "Approved", tone: "done" };
+      return { label: standIn ? t("Approved (test stand-ins)") : t("Approved"), tone: "done" };
     case "SCHEDULED":
-      return { label: standIn ? "Scheduled (test stand-ins)" : "Scheduled", tone: "done" };
+      return { label: standIn ? t("Scheduled (test stand-ins)") : t("Scheduled"), tone: "done" };
     case "PUBLISHING":
-      return { label: "Going out", tone: "working" };
+      return { label: t("Going out"), tone: "working" };
     case "LIVE":
     case "SCORED":
-      if (onlyDryRun(post.publishing ?? [])) return { label: "Not posted (test)", tone: "ready" };
+      if (onlyDryRun(post.publishing ?? []))
+        return { label: t("Not posted (test)"), tone: "ready" };
       return post.status === "LIVE"
-        ? { label: "Live", tone: "done" }
-        : { label: "Results in", tone: "done" };
+        ? { label: t("Live"), tone: "done" }
+        : { label: t("Results in"), tone: "done" };
     case "FAILED":
-      return { label: "Needs attention", tone: "warning" };
+      return { label: t("Needs attention"), tone: "warning" };
   }
 }
 

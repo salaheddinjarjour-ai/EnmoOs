@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { DesignArtifactDto } from "@enmo/shared";
 import { useState } from "react";
 import { RelativeTime } from "@/components/ui/time";
@@ -60,7 +61,7 @@ export function DesignShelf({
             </p>
           </div>
           <ul
-            aria-label="Brought in from Design"
+            aria-label={t("Brought in from Design")}
             className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
           >
             {items.map((item) => (
@@ -93,7 +94,7 @@ function ShelfCard({ artifact, onOpen }: { artifact: DesignArtifactDto; onOpen: 
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Open ${artifact.name}`}
+        aria-label={t("Open {artifact}", { artifact: artifact.name })}
         className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-raised"
       >
         {preview.mode === "image" ? (
@@ -127,7 +128,7 @@ function ShelfCard({ artifact, onOpen }: { artifact: DesignArtifactDto; onOpen: 
         <p
           dir="auto"
           title={artifact.path}
-          className="truncate text-xs font-semibold text-paper text-left"
+          className="truncate text-xs font-semibold text-paper text-app-start"
         >
           {artifact.name}
         </p>

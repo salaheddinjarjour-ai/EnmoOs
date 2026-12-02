@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { WhatsAppNumber } from "@enmo/shared";
 import { useState } from "react";
 import { Input } from "@/components/ui/Input";
@@ -15,7 +16,7 @@ export function WhatsAppNumberField({
   userId,
   whose,
   phone,
-  label = "WhatsApp number",
+  label = t("WhatsApp number"),
   labelHidden = false,
   hint,
   placeholder = "+20 100 123 4567",
@@ -50,8 +51,12 @@ export function WhatsAppNumberField({
       { userId, phone: parsed.data },
       {
         onSuccess: () =>
-          toast.success(parsed.data ? `Saved ${whose} WhatsApp number` : `Removed ${whose} number`),
-        onError: (failure) => toast.error("The number wasn't saved", errorMessage(failure)),
+          toast.success(
+            parsed.data
+              ? t("Saved {whose} WhatsApp number", { whose })
+              : t("Removed {whose} number", { whose }),
+          ),
+        onError: (failure) => toast.error(t("The number wasn't saved"), errorMessage(failure)),
       },
     );
   };

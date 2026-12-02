@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { DesignArtifactDto, DesignFileDto } from "@enmo/shared";
 import {
   useId,
@@ -80,8 +81,8 @@ export function DesignFilesPanel({
           >
             {BRING_IN_TITLE}
           </h2>
-          <p dir="auto" className="truncate text-xs text-steel text-left">
-            <UserText>{client.name}</UserText>&apos;s design project
+          <p dir="auto" className="truncate text-xs text-steel text-app-start">
+            {rich("{client}'s design project", { client: <UserText>{client.name}</UserText> })}
           </p>
         </div>
         <div className="flex flex-none items-center gap-1">
@@ -92,12 +93,12 @@ export function DesignFilesPanel({
             disabled={!ready}
             loading={ready && files.isFetching}
           >
-            Refresh
+            {t("Refresh")}
           </Button>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close the file list"
+            aria-label={t("Close the file list")}
             className="flex size-9 items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-raised hover:text-paper"
           >
             <svg
@@ -123,7 +124,7 @@ export function DesignFilesPanel({
             {BRING_IN_WAITING}
           </p>
         ) : files.isPending ? (
-          <LoadingRegion label="Loading the project's files">
+          <LoadingRegion label={t("Loading the project's files")}>
             <div className="flex flex-col gap-2 p-2">
               {Array.from({ length: 4 }, (_, index) => (
                 <Skeleton key={index} className="h-14 w-full rounded-xl" />
@@ -135,14 +136,14 @@ export function DesignFilesPanel({
             <FormAlert>{errorMessage(files.error)}</FormAlert>
             {canRetry(files.error) ? (
               <Button size="sm" onClick={() => void files.refetch()}>
-                Try again
+                {t("Try again")}
               </Button>
             ) : null}
           </div>
         ) : files.data.files.length === 0 ? (
           <p className="px-2 py-4 text-sm leading-relaxed text-steel">{BRING_IN_EMPTY}</p>
         ) : (
-          <ul aria-label="Files in the design project" className="flex flex-col">
+          <ul aria-label={t("Files in the design project")} className="flex flex-col">
             {files.data.files.map((file) => (
               <FileRow
                 key={file.path}
@@ -232,7 +233,7 @@ function Sheet({
           onClose();
         }
       }}
-      className="flex min-h-0 w-[23.75rem] shrink-0 flex-col border-l border-line bg-panel"
+      className="flex min-h-0 w-[23.75rem] shrink-0 flex-col border-s border-line bg-panel"
     >
       {children}
     </aside>
@@ -270,22 +271,19 @@ function FileRow({
           <p
             dir="auto"
             title={file.path}
-            className="truncate text-sm font-medium text-paper text-left"
+            className="truncate text-sm font-medium text-paper text-app-start"
           >
             {file.name}
           </p>
           {folder ? (
-            <p dir="auto" title={folder} className="truncate text-xs text-steel/80 text-left">
+            <p dir="auto" title={folder} className="truncate text-xs text-steel/80 text-app-start">
               {folder}
             </p>
           ) : null}
           <p className="text-xs text-steel">
             {kindLabel(file.kind)} · {fileSize(file.bytes)}
             {file.modifiedAt ? (
-              <>
-                {" · changed "}
-                <RelativeTime iso={file.modifiedAt} />
-              </>
+              <> {rich("· changed {time}", { time: <RelativeTime iso={file.modifiedAt} /> })}</>
             ) : null}
           </p>
         </div>
@@ -303,12 +301,12 @@ function FileRow({
         ) : null}
       </div>
       {chip || file.blocked ? (
-        <div className="flex flex-wrap items-center gap-2 pl-8">
+        <div className="flex flex-wrap items-center gap-2 ps-8">
           {chip ? <Badge tone={CHIP_TONE[chip.tone]}>{chip.label}</Badge> : null}
           {file.blocked ? <p className="text-xs text-steel">{file.blocked}</p> : null}
         </div>
       ) : null}
-      {error ? <FormAlert className="ml-8">{error}</FormAlert> : null}
+      {error ? <FormAlert className="ms-8">{error}</FormAlert> : null}
     </li>
   );
 }

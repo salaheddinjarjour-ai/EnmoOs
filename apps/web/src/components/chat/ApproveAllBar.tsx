@@ -1,7 +1,9 @@
 "use client";
 
+import { rich, richPlural, t } from "@/i18n";
 import type { ApprovalRequestDto } from "@enmo/shared";
 import { useId } from "react";
+import { approvedTitle, movedNote, skippedNote } from "@/components/approvals/approvals-model";
 import { Button } from "@/components/ui/Button";
 import { Name } from "@/components/ui/Name";
 import { useToast } from "@/components/ui/Toast";
@@ -16,10 +18,6 @@ import { useCan, useSession } from "@/lib/auth";
  * API writes one approval.approve_all audit row and marks each decision as made through it.
  * MANAGER+ only.
  */
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
 
 export function ApproveAllBar({ requests }: { requests: readonly ApprovalRequestDto[] }) {
   const toast = useToast();
@@ -37,21 +35,18 @@ export function ApproveAllBar({ requests }: { requests: readonly ApprovalRequest
       eligible.map((request) => request.id),
       {
         onSuccess: (result) => {
-          const moved =
-            result.pendingCount > 0
-              ? ` ${plural(result.pendingCount, "post")} moved on to the next step of the chain.`
-              : "";
-          const skipped =
-            result.skippedCount > 0 ? ` ${plural(result.skippedCount, "post")} skipped.` : "";
+          const notes = [movedNote(result.pendingCount), skippedNote(result.skippedCount)];
           toast.success(
-            `${plural(result.approvedCount, "post")} approved`,
+            approvedTitle(result.approvedCount),
             <>
-              Logged to the audit trail as one approve-all by <Name>{user.name}</Name>.{moved}
-              {skipped}
+              {rich("Logged to the audit trail as one approve-all by {user}.", {
+                user: <Name>{user.name}</Name>,
+              })}
+              {notes.filter(Boolean).map((note) => ` ${note}`)}
             </>,
           );
         },
-        onError: (error) => toast.error("Approve all failed", errorMessage(error)),
+        onError: (error) => toast.error(t("Approve all failed"), errorMessage(error)),
       },
     );
   }
@@ -59,13 +54,22 @@ export function ApproveAllBar({ requests }: { requests: readonly ApprovalRequest
   return (
     <div
       role="region"
-      aria-label="Approve all"
+      aria-label={t("Approve all")}
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur"
     >
       <p id={noteId} className="text-sm text-paper/90">
-        <span className="tabular-nums text-paper">{count}</span>{" "}
-        {count === 1 ? "post is" : "posts are"} waiting for your approval.
-        <span className="ml-2 text-xs text-steel">One click approves them all.</span>
+        {richPlural(
+          count,
+          {
+            one: "{count} post is waiting for your approval.<span>One click approves them all.</span>",
+            other:
+              "{count} posts are waiting for your approval.<span>One click approves them all.</span>",
+          },
+          {
+            count: <span className="tabular-nums text-paper">{count}</span>,
+            span: (text) => <span className="ms-2 text-xs text-steel">{text}</span>,
+          },
+        )}
       </p>
       <Button
         variant="primary"
@@ -75,7 +79,7 @@ export function ApproveAllBar({ requests }: { requests: readonly ApprovalRequest
         disabled={count === 0}
         aria-describedby={noteId}
       >
-        Approve all {count}
+        {rich("Approve all {count}", { count })}
       </Button>
     </div>
   );

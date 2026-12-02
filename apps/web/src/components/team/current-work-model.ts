@@ -1,4 +1,6 @@
-import { AGENT_LABEL, type AgentName, type TaskStatus, type TeamTaskDto } from "@enmo/shared";
+import { t, tPlural } from "@/i18n";
+import type { AgentName, TaskStatus, TeamTaskDto } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import { campaignViewHref } from "@/components/campaign/campaign-view-model";
 
 /*
@@ -14,8 +16,9 @@ import { campaignViewHref } from "@/components/campaign/campaign-view-model";
 /** The anchor of the section, for "View current work". */
 export const CURRENT_WORK_ID = "current-work";
 
-export const CURRENT_WORK_EMPTY =
-  "No agent is working on a campaign right now. A campaign shows here while its agents have tasks in hand, from the moment its plan is approved.";
+export const CURRENT_WORK_EMPTY = t(
+  "No agent is working on a campaign right now. A campaign shows here while its agents have tasks in hand, from the moment its plan is approved.",
+);
 
 /** How often Current work reads the task list again (the Map, when open, reads it every 1.5 s). */
 export const CURRENT_WORK_POLL_MS = 15_000;
@@ -128,15 +131,25 @@ export function workLine(
     names.length === 0
       ? null
       : names.length === 1
-        ? `${names[0]} at work`
-        : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} at work`,
+        ? t("{names} at work", { names: names[0] })
+        : t("{names} and {at} at work", { names: names.slice(0, -1).join(", "), at: names.at(-1) }),
     row.queued > 0
-      ? `${count(row.queued, "task", "tasks")} waiting ${row.queued === 1 ? "its" : "their"} turn`
+      ? tPlural(
+          row.queued,
+          { one: "{count} waiting its turn", other: "{count} waiting their turn" },
+          { count: count(row.queued, "task", "tasks") },
+        )
       : null,
-    row.rendering > 0 ? `${count(row.rendering, "task", "tasks")} waiting on a render` : null,
-    row.escalated > 0 ? `${count(row.escalated, "task", "tasks")} escalated, needs someone` : null,
+    row.rendering > 0
+      ? t("{count} waiting on a render", { count: count(row.rendering, "task", "tasks") })
+      : null,
+    row.escalated > 0
+      ? t("{count} escalated, needs someone", { count: count(row.escalated, "task", "tasks") })
+      : null,
     row.blocked > 0
-      ? `${count(row.blocked, "task", "tasks")} stopped by its budget, needs someone`
+      ? t("{count} stopped by its budget, needs someone", {
+          count: count(row.blocked, "task", "tasks"),
+        })
       : null,
   ]
     .filter(Boolean)

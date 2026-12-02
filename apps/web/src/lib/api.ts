@@ -1,3 +1,4 @@
+import { t, tMessage } from "@/i18n";
 import { ApiErrorBody, type ErrorCode } from "@enmo/shared";
 import { z } from "zod";
 
@@ -110,7 +111,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     : new ApiError(
         response.status,
         response.status >= 500 ? "INTERNAL" : "BAD_REQUEST",
-        response.statusText || `Request failed (${response.status})`,
+        response.statusText || t("Request failed ({status})", { status: response.status }),
       );
 }
 
@@ -128,7 +129,7 @@ export async function api<T = void>(path: string, request: ApiRequest<T> = {}): 
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError(0, "NETWORK", "Can't reach the ENMO API. Check your connection.");
+    throw new ApiError(0, "NETWORK", t("Can't reach the ENMO API. Check your connection."));
   }
 
   if (!response.ok) {
@@ -146,17 +147,17 @@ export async function api<T = void>(path: string, request: ApiRequest<T> = {}): 
 /** A sentence to show the user for any thrown value. */
 export function errorMessage(
   error: unknown,
-  fallback = "Something went wrong. Try again.",
+  fallback = t("Something went wrong. Try again."),
 ): string {
   if (error instanceof ApiError) {
     if (error.code === "VALIDATION_FAILED") {
       const [first] = Object.values(fieldErrors(error));
-      return first ? `${error.message}: ${first}` : error.message;
+      return first ? `${tMessage(error.message)}: ${first}` : tMessage(error.message);
     }
     if (error.code === "INTERNAL") return fallback;
-    return error.message;
+    return tMessage(error.message);
   }
-  if (error instanceof z.ZodError) return error.issues[0]?.message ?? fallback;
+  if (error instanceof z.ZodError) return tMessage(error.issues[0]?.message ?? fallback);
   return fallback;
 }
 
@@ -183,6 +184,6 @@ export function fieldErrors(error: unknown): Record<string, string> {
   }
 
   const result: Record<string, string> = {};
-  for (const [path, message] of entries) result[path] ??= message;
+  for (const [path, message] of entries) result[path] ??= tMessage(message);
   return result;
 }

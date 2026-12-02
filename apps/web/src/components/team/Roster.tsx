@@ -1,13 +1,8 @@
 "use client";
 
-import {
-  AGENT_LABEL,
-  AGENT_PROFILES,
-  AGENT_SKILLS,
-  agentsForSkill,
-  type AgentName,
-  type TeamSkillDto,
-} from "@enmo/shared";
+import { rich, richPlural, t } from "@/i18n";
+import { agentsForSkill, type AgentName, type TeamSkillDto } from "@enmo/shared";
+import { AGENT_LABEL, AGENT_PROFILES, AGENT_SKILLS } from "@/i18n/shared";
 import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge } from "@/components/ui/Badge";
@@ -66,11 +61,19 @@ export function Roster({
       <section aria-labelledby="roster" className="mb-10">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="roster" className="text-xs font-medium text-steel">
-            Who does what
+            {t("Who does what")}
           </h2>
           <p className="text-xs text-steel">
-            {skills.length} notes across {AGENTS.length} agents
-            {taught > 0 ? ` · ${taught} taught by the team` : ""}
+            {taught > 0
+              ? rich("{count} notes across {count2} agents · {taught} taught by the team", {
+                  count: skills.length,
+                  count2: AGENTS.length,
+                  taught,
+                })
+              : rich("{count} notes across {count2} agents", {
+                  count: skills.length,
+                  count2: AGENTS.length,
+                })}
           </p>
         </div>
         <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
@@ -85,7 +88,7 @@ export function Roster({
                   aria-pressed={on}
                   onClick={() => onSelect(on ? null : agent.agent)}
                   className={cx(
-                    "flex size-full min-w-0 flex-col gap-3 rounded-2xl border px-4 py-4 text-left transition-colors duration-300 ease-enmo",
+                    "flex size-full min-w-0 flex-col gap-3 rounded-2xl border px-4 py-4 text-start transition-colors duration-300 ease-enmo",
                     on
                       ? "border-enmo/40 bg-enmo/[0.04]"
                       : "border-line bg-panel hover:border-line-strong",
@@ -104,12 +107,17 @@ export function Roster({
                     {agent.role}
                   </span>
                   <span className="mt-auto flex items-center gap-2 text-xs text-steel">
-                    {own.length} {own.length === 1 ? "note" : "notes"}
-                    {fresh ? (
-                      <Badge tone="positive" dot>
-                        Taught
-                      </Badge>
-                    ) : null}
+                    {richPlural(
+                      own.length,
+                      { one: "{count} note{detail}", other: "{count} notes{detail}" },
+                      {
+                        detail: fresh ? (
+                          <Badge tone="positive" dot>
+                            {t("Taught")}
+                          </Badge>
+                        ) : null,
+                      },
+                    )}
                   </span>
                 </button>
               </li>
@@ -125,7 +133,7 @@ export function Roster({
         >
           <div className="flex min-w-0 flex-col gap-3">
             <h2 id="agent-detail" className="font-display text-lg font-semibold text-paper">
-              {AGENT_LABEL[profile.agent]} in a brief
+              {rich("{agent} in a brief", { agent: AGENT_LABEL[profile.agent] })}
             </h2>
             <ul className="flex flex-col gap-2 text-sm leading-relaxed text-steel">
               {profile.does.map((line) => (
@@ -140,7 +148,7 @@ export function Roster({
             </ul>
           </div>
           <div className="flex min-w-0 flex-col gap-3">
-            <h3 className="text-xs font-medium text-steel">What it is asked for</h3>
+            <h3 className="text-xs font-medium text-steel">{t("What it is asked for")}</h3>
             <ul className="flex flex-col gap-2">
               {profile.actions.map((action) => (
                 <li
@@ -164,7 +172,9 @@ export function Roster({
       <section aria-labelledby="craft">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="craft" className="text-xs font-medium text-steel">
-            {profile ? `Craft notes the ${AGENT_LABEL[profile.agent]} carries` : "Craft notes"}
+            {profile
+              ? t("Craft notes the {agent} carries", { agent: AGENT_LABEL[profile.agent] })
+              : t("Craft notes")}
           </h2>
           <p className="text-xs text-steel">
             {profile ? (
@@ -173,10 +183,10 @@ export function Roster({
                 onClick={() => onSelect(null)}
                 className="text-enmo transition-colors hover:text-enmo-hover"
               >
-                Show all {skills.length}
+                {rich("Show all {count}", { count: skills.length })}
               </button>
             ) : (
-              "The same text the agents read, word for word"
+              t("The same text the agents read, word for word")
             )}
           </p>
         </div>
@@ -193,7 +203,7 @@ export function Roster({
                   <h3 className="flex min-w-0 flex-wrap items-center gap-2 font-display text-[15px] font-semibold text-paper">
                     {skill.title}
                     {skill.source === "team" ? (
-                      <Badge tone="positive" title="Taught in the Team tab">
+                      <Badge tone="positive" title={t("Taught in the Team tab")}>
                         {skill.version}
                       </Badge>
                     ) : null}
@@ -206,13 +216,15 @@ export function Roster({
                 </div>
                 <p className="text-sm leading-relaxed text-steel">{skill.summary}</p>
                 <p className="sr-only">
-                  Carried by {skill.agents.map((agent) => AGENT_LABEL[agent]).join(", ")}.
+                  {rich("Carried by {agents}.", {
+                    agents: skill.agents.map((agent) => AGENT_LABEL[agent]).join(", "),
+                  })}
                 </p>
               </div>
               <details className="group">
                 <summary className="w-fit cursor-pointer list-none text-xs font-medium text-steel transition-colors hover:text-paper">
-                  <span className="group-open:hidden">Read the notes</span>
-                  <span className="hidden group-open:inline">Hide the notes</span>
+                  <span className="group-open:hidden">{t("Read the notes")}</span>
+                  <span className="hidden group-open:inline">{t("Hide the notes")}</span>
                 </summary>
                 <SkillBody body={skill.body} className="mt-3" />
               </details>

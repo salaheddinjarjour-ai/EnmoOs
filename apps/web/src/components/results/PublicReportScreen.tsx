@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type PublicReportResponse } from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import type { PublicReportResponse } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { PublicLinkInvalid, PublicLinkLoading, PublicShell } from "@/components/public/PublicShell";
 import { Button } from "@/components/ui/Button";
@@ -48,11 +50,11 @@ export function PublicReportScreen({ token }: { token: string }) {
   }
   if (!page.data) {
     return page.isError ? (
-      <PublicShell header={null} title="Report">
+      <PublicShell header={null} title={t("Report")}>
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="text-sm text-paper/80">{errorMessage(page.error)}</p>
           <Button variant="secondary" onClick={() => void page.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       </PublicShell>
@@ -77,7 +79,10 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
       <style>{PRINT_CSS}</style>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-steel">
-          {formatPeriod(report.periodStart, report.periodEnd)} · {report.timezone} time
+          {rich("{period} · {timezone} time", {
+            period: formatPeriod(report.periodStart, report.periodEnd),
+            timezone: report.timezone,
+          })}
         </p>
         <Button
           variant="secondary"
@@ -85,12 +90,12 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
           className="print:hidden"
           onClick={() => window.print()}
         >
-          Print or save as PDF
+          {t("Print or save as PDF")}
         </Button>
       </div>
 
       {paragraphs.length > 0 ? (
-        <section aria-label="Summary" className="mb-8 flex flex-col gap-4">
+        <section aria-label={t("Summary")} className="mb-8 flex flex-col gap-4">
           {paragraphs.map((paragraph, index) => (
             <p key={index} className="text-[15px] leading-relaxed text-paper/90">
               {paragraph}
@@ -100,21 +105,21 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
       ) : null}
 
       {totals.variants === 0 ? (
-        <p className="text-sm text-steel">No posts were published in this period.</p>
+        <p className="text-sm text-steel">{t("No posts were published in this period.")}</p>
       ) : (
         <div className="flex flex-col gap-8">
-          <section aria-label="Totals">
+          <section aria-label={t("Totals")}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Tile label="Posts published" value={formatCount(totals.posts)} />
-              <Tile label="Views" value={formatMeasured(totals.views, totals)} />
-              <Tile label="Reach" value={formatMeasured(totals.reach, totals)} />
+              <Tile label={t("Posts published")} value={formatCount(totals.posts)} />
+              <Tile label={t("Views")} value={formatMeasured(totals.views, totals)} />
+              <Tile label={t("Reach")} value={formatMeasured(totals.reach, totals)} />
               <Tile
-                label="Likes, comments, shares and saves"
+                label={t("Likes, comments, shares and saves")}
                 value={formatMeasured(totals.engagements, totals)}
               />
-              <Tile label="Engagement rate" value={formatRate(totals.engagementRate)} />
+              <Tile label={t("Engagement rate")} value={formatRate(totals.engagementRate)} />
               <Tile
-                label="Against your usual"
+                label={t("Against your usual")}
                 value={formatVsUsual(totals.vsBaseline)}
                 note={standing ? STANDING_LABEL[standing] : null}
               />
@@ -122,23 +127,28 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
             <p className="mt-3 text-xs leading-relaxed text-steel">{VS_USUAL_HELP}</p>
             {totals.measured < totals.variants ? (
               <p className="mt-2 text-xs text-steel">
-                Numbers for {totals.variants - totals.measured} of {totals.variants} posts were not
-                in yet when this report was made, and are not counted.
+                {rich(
+                  "Numbers for {variants} of {variants2} posts were not in yet when this report was made, and are not counted.",
+                  { variants: totals.variants - totals.measured, variants2: totals.variants },
+                )}
               </p>
             ) : null}
           </section>
 
           <Breakdown
-            title="By platform"
+            title={t("By platform")}
             rows={report.byPlatform.map((row) => ({
               key: row.platform,
               label: PLATFORM_LABEL[row.platform],
-              note: row.baselineRate === null ? null : `Usual ${formatRate(row.baselineRate)}`,
+              note:
+                row.baselineRate === null
+                  ? null
+                  : t("Usual {rate}", { rate: formatRate(row.baselineRate) }),
               figures: row,
             }))}
           />
           <Breakdown
-            title="By post type"
+            title={t("By post type")}
             rows={report.byType.map((row) => ({
               key: row.type,
               label: <PostTypeChip type={row.type} />,
@@ -148,9 +158,12 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
           />
 
           {report.topPosts.length > 0 ? (
-            <section aria-label="Top posts" className="rounded-xl border border-line bg-panel/40">
+            <section
+              aria-label={t("Top posts")}
+              className="rounded-xl border border-line bg-panel/40"
+            >
               <h2 className="border-b border-line px-4 py-3 font-display text-base font-medium text-paper">
-                Top posts
+                {t("Top posts")}
               </h2>
               <ol className="divide-y divide-line">
                 {report.topPosts.map((post) => (
@@ -165,12 +178,12 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
                           href={post.liveUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="truncate text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60 text-left"
+                          className="truncate text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60 text-app-start"
                         >
                           {post.title}
                         </a>
                       ) : (
-                        <span dir="auto" className="truncate text-paper text-left">
+                        <span dir="auto" className="truncate text-paper text-app-start">
                           {post.title}
                         </span>
                       )}

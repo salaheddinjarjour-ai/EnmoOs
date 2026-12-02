@@ -1,3 +1,4 @@
+import { t, tPlural } from "@/i18n";
 import type {
   AgentName,
   AgentRunSummaryDto,
@@ -50,18 +51,18 @@ const RUN_ACTION: Readonly<Record<PipelineAction, string>> = {
 };
 
 export const ACTION_LABEL: Readonly<Record<string, string>> = {
-  "MANAGER.intake": "Reading the brief",
-  "MANAGER.plan": "Planning the campaign",
-  "MANAGER.qa": "Checking the post",
-  "STRATEGIST.plan": "Setting the strategy",
-  "COPYWRITER.write": "Writing the copy",
-  "VISUAL_DIRECTOR.direct": "Directing the shots",
-  "VISUAL_DIRECTOR.review": "Reviewing a take",
-  "ADAPTER.adapt": "Cutting for each platform",
-  "PUBLISHER.schedule": "Picking publish times",
-  "ANALYST.weekly": "Reading the week's results",
-  "ANALYST.report": "Writing the report summary",
-  "MANAGER.onboard": "Reading the client's material",
+  "MANAGER.intake": t("Reading the brief"),
+  "MANAGER.plan": t("Planning the campaign"),
+  "MANAGER.qa": t("Checking the post"),
+  "STRATEGIST.plan": t("Setting the strategy"),
+  "COPYWRITER.write": t("Writing the copy"),
+  "VISUAL_DIRECTOR.direct": t("Directing the shots"),
+  "VISUAL_DIRECTOR.review": t("Reviewing a take"),
+  "ADAPTER.adapt": t("Cutting for each platform"),
+  "PUBLISHER.schedule": t("Picking publish times"),
+  "ANALYST.weekly": t("Reading the week's results"),
+  "ANALYST.report": t("Writing the report summary"),
+  "MANAGER.onboard": t("Reading the client's material"),
 };
 
 export function actionLabel(agent: AgentName, action: string): string {
@@ -69,11 +70,11 @@ export function actionLabel(agent: AgentName, action: string): string {
 }
 
 export const OUTCOME_LABEL: Readonly<Record<RunOutcome, string>> = {
-  OK: "Accepted",
-  INVALID_OUTPUT: "Sent back",
-  REFUSED: "Refused",
-  TRUNCATED: "Cut off",
-  API_ERROR: "Call failed",
+  OK: t("Accepted"),
+  INVALID_OUTPUT: t("Sent back"),
+  REFUSED: t("Refused"),
+  TRUNCATED: t("Cut off"),
+  API_ERROR: t("Call failed"),
 };
 
 const STOPPED: ReadonlySet<TaskStatus> = new Set(["ESCALATED", "FAILED", "BLOCKED_BUDGET"]);
@@ -102,7 +103,7 @@ function stateOf(item: Omit<WorkItem, "state">, task: AgentTaskDto | undefined):
 
 /** What an attempt's issues are headed with: why it was sent back, or why its call failed. */
 export function issuesLabel(outcome: RunOutcome | null): string {
-  return outcome === "API_ERROR" ? "Why the call failed" : "Sent back because";
+  return outcome === "API_ERROR" ? t("Why the call failed") : t("Sent back because");
 }
 
 export function outcomeOf(view: AttemptView): RunOutcome | null {
@@ -232,20 +233,22 @@ export function summaryLine(items: readonly WorkItem[]): string {
   const count = (state: WorkState) => items.filter((item) => item.state === state).length;
   const parts: string[] = [];
   const live = count("live");
-  if (live > 0) parts.push(`${live} live`);
+  if (live > 0) parts.push(t("{live} live", { live }));
   const retrying = count("retrying");
-  if (retrying > 0) parts.push(`${retrying} retrying`);
+  if (retrying > 0) parts.push(t("{retrying} retrying", { retrying }));
   const waiting = count("waiting");
-  if (waiting > 0) parts.push(`${waiting} rendering`);
+  if (waiting > 0) parts.push(t("{waiting} rendering", { waiting }));
   const done = count("done");
-  if (done > 0) parts.push(`${done} done`);
+  if (done > 0) parts.push(t("{done} done", { done }));
   const stopped = count("stopped");
-  if (stopped > 0) parts.push(`${stopped} need${stopped === 1 ? "s" : ""} a human`);
+  if (stopped > 0)
+    parts.push(tPlural(stopped, { one: "{count} needs a human", other: "{count} need a human" }));
   const failed = count("failed");
-  if (failed > 0) parts.push(`${failed} call${failed === 1 ? "" : "s"} failed`);
+  if (failed > 0)
+    parts.push(tPlural(failed, { one: "{count} call failed", other: "{count} calls failed" }));
   const queued = count("queued");
-  if (queued > 0) parts.push(`${queued} queued`);
-  return parts.join(" · ") || "Nothing yet";
+  if (queued > 0) parts.push(t("{queued} queued", { queued }));
+  return parts.join(" · ") || t("Nothing yet");
 }
 
 /** The reply as data when it parses (a finished attempt), else null. */

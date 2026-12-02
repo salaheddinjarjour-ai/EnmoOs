@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { PostDto } from "@enmo/shared";
 import Link from "next/link";
 import { formatCalendarDay } from "@/components/post/format";
@@ -81,7 +82,7 @@ export function DeliverableCard({
             <PostPreview post={post} palette={client.data?.visualStyle.palette} />
             <Link
               href={href}
-              aria-label={`Open ${post.ref} in the Studio`}
+              aria-label={t("Open {ref} in the Studio", { ref: post.ref })}
               className="absolute inset-0 rounded-xl transition-colors duration-200 ease-enmo hover:bg-paper/[0.03]"
             />
           </>
@@ -111,27 +112,27 @@ export function DeliverableCard({
             <span className="tabular-nums">{formatCalendarDay(post.targetDate)}</span>
           ) : null}
           {showClient && client.data ? (
-            <span dir="auto" className="truncate text-left">
+            <span dir="auto" className="truncate text-app-start">
               {client.data.name}
             </span>
           ) : null}
         </div>
         {post.placeholderVisuals ? (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
-            <Badge tone="warning">Test stand-ins</Badge>
-            <span>Drawn by the test server, not a finished piece</span>
+            <Badge tone="warning">{t("Test stand-ins")}</Badge>
+            <span>{t("Drawn by the test server, not a finished piece")}</span>
           </p>
         ) : null}
         <p
           dir="auto"
           className="line-clamp-2 text-sm leading-snug whitespace-pre-line text-paper/80"
         >
-          {post.copy?.caption ?? post.angle ?? "The Copywriter is on it."}
+          {post.copy?.caption ?? post.angle ?? t("The Copywriter is on it.")}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <PostActions post={post} size="sm" />
-          <ButtonLink href={href} variant="ghost" size="sm" className="ml-auto">
-            Open
+          <ButtonLink href={href} variant="ghost" size="sm" className="ms-auto">
+            {t("Open")}
           </ButtonLink>
         </div>
       </div>

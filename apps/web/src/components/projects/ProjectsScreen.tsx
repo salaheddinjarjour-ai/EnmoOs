@@ -1,15 +1,14 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
-  PROJECT_HEALTH_LABEL,
-  PROJECT_STATUS_LABEL,
-  PROJECT_TRACK_LABEL,
   ProjectTrack,
   type ClientListItem,
   type ProjectDto,
   type ProjectHealth,
   type ProjectStatus,
 } from "@enmo/shared";
+import { PROJECT_HEALTH_LABEL, PROJECT_STATUS_LABEL, PROJECT_TRACK_LABEL } from "@/i18n/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -114,10 +113,10 @@ export function ProjectsScreen() {
       { id: deleted.id, archived: false },
       {
         onSuccess: () => {
-          toast.success(`P-${deleted.number} is back`);
+          toast.success(t("P-{number} is back", { number: deleted.number }));
           setDeleted(null);
         },
-        onError: (error) => toast.error("It couldn't come back", errorMessage(error)),
+        onError: (error) => toast.error(t("It couldn't come back"), errorMessage(error)),
       },
     );
   };
@@ -125,17 +124,19 @@ export function ProjectsScreen() {
   return (
     <>
       <PageHeader
-        title="Projects"
-        description="What we're doing for each client, from the first offer to support, or month by month."
+        title={t("Projects")}
+        description={t(
+          "What we're doing for each client, from the first offer to support, or month by month.",
+        )}
         actions={
           <Button variant="primary" onClick={() => setCreating(true)}>
-            + New project
+            {t("+ New project")}
           </Button>
         }
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div role="tablist" aria-label="Views" className="chip-row gap-1 border-b border-line">
+        <div role="tablist" aria-label={t("Views")} className="chip-row gap-1 border-b border-line">
           {PROJECT_VIEWS.map((option) => (
             <button
               key={option.id}
@@ -163,15 +164,15 @@ export function ProjectsScreen() {
           onClick={() => setParams({ mine: mine ? null : "1" })}
           className="max-sm:order-1 max-sm:h-11 max-sm:border max-sm:border-line-strong"
         >
-          My projects
+          {t("My projects")}
         </Button>
         <Input
-          label="Search projects"
+          label={t("Search projects")}
           labelHidden
           type="search"
           value={search}
           onChange={(e) => setParams({ q: e.target.value || null })}
-          placeholder="Search a project or client"
+          placeholder={t("Search a project or client")}
           className="w-60 max-sm:flex-1"
         />
       </div>
@@ -182,14 +183,17 @@ export function ProjectsScreen() {
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-2.5 text-sm"
         >
           <span className="text-paper">
-            Deleted P-{deleted.number} “<UserText>{deleted.name}</UserText>”.
+            {rich("Deleted P-{number} “{deleted}”.", {
+              number: deleted.number,
+              deleted: <UserText>{deleted.name}</UserText>,
+            })}
           </span>
           <span className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={undoDelete} disabled={update.isPending}>
-              Undo
+              {t("Undo")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setDeleted(null)}>
-              Dismiss
+              {t("Dismiss")}
             </Button>
           </span>
         </div>
@@ -205,11 +209,13 @@ export function ProjectsScreen() {
         <FormAlert>{errorMessage(projects.error)}</FormAlert>
       ) : all.length === 0 ? (
         <EmptyState
-          title="No projects yet"
-          description="Add the first one: a system you're building for a client, or a monthly service."
+          title={t("No projects yet")}
+          description={t(
+            "Add the first one: a system you're building for a client, or a monthly service.",
+          )}
           action={
             <Button variant="primary" onClick={() => setCreating(true)}>
-              + Add the first project
+              {t("+ Add the first project")}
             </Button>
           }
         />
@@ -217,12 +223,12 @@ export function ProjectsScreen() {
         <>
           <div className="mb-4 chip-row gap-2 text-sm whitespace-nowrap">
             <Chip value={summary.active} label="active" />
-            <Chip value={summary.soon} label="next steps in the next two weeks" />
+            <Chip value={summary.soon} label={t("next steps in the next two weeks")} />
             <Chip value={summary.late} label="late" tone={summary.late > 0 ? "late" : undefined} />
           </div>
 
           {(search || mine) && shown.length === 0 ? (
-            <p className="text-sm text-steel">No projects match.</p>
+            <p className="text-sm text-steel">{t("No projects match.")}</p>
           ) : view === "system" || view === "monthly" ? (
             <Board
               projects={shown}
@@ -301,7 +307,7 @@ function ProjectCardButton({
         <UserText>{project.name}</UserText>
       </span>
       <span className="text-xs text-steel">
-        <UserText>{clientOf(project) || "No client yet"}</UserText>
+        <UserText>{clientOf(project) || t("No client yet")}</UserText>
       </span>
       {project.nextStep ? (
         <span className="text-xs leading-relaxed text-paper/85">
@@ -317,14 +323,17 @@ function ProjectCardButton({
         {next ? (
           <span className={next.late ? "font-semibold text-red-400" : undefined}>{next.label}</span>
         ) : (
-          <span>No date</span>
+          <span>{t("No date")}</span>
         )}
         <span className="flex-1" />
         <Badge tone={STATUS_TONE[project.status]}>{PROJECT_STATUS_LABEL[project.status]}</Badge>
       </span>
       {project.taskCount > 0 ? (
         <span className="text-[11px] text-steel">
-          {project.openTaskCount} of {project.taskCount} tasks open
+          {rich("{openTaskCount} of {taskCount} tasks open", {
+            openTaskCount: project.openTaskCount,
+            taskCount: project.taskCount,
+          })}
         </span>
       ) : null}
     </button>
@@ -360,11 +369,11 @@ function Board({
           </header>
           {stage.gate ? (
             <p className="px-1 text-[11px] leading-relaxed text-steel">
-              Moves on when: {stage.gate}
+              {rich("Moves on when: {gate}", { gate: stage.gate })}
             </p>
           ) : null}
           {list.length === 0 ? (
-            <p className="py-4 text-center text-xs text-steel">Empty</p>
+            <p className="py-4 text-center text-xs text-steel">{t("Empty")}</p>
           ) : (
             list.map((project) => (
               <ProjectCardButton
@@ -405,7 +414,15 @@ function Table({
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
             <tr className="text-start text-xs text-steel">
-              {["Project", "Kind", "Stage", "Status", "Next step", "Date", "Delivery"].map((h) => (
+              {[
+                t("Project"),
+                t("Kind"),
+                t("Stage"),
+                t("Status"),
+                t("Next step"),
+                t("Date"),
+                t("Delivery"),
+              ].map((h) => (
                 <th
                   key={h}
                   scope="col"
@@ -430,7 +447,7 @@ function Table({
                       <UserText>{project.name}</UserText>
                     </button>
                     <span className="block text-xs text-steel">
-                      <UserText>{clientOf(project) || "No client yet"}</UserText>
+                      <UserText>{clientOf(project) || t("No client yet")}</UserText>
                     </span>
                   </td>
                   <td className="px-4 py-3 align-top text-steel">
@@ -504,7 +521,7 @@ function ByClient({
                 ) : null}
               </>
             ) : (
-              "No contact on record"
+              t("No contact on record")
             )}
           </div>
           <ul className="flex flex-col gap-1.5">
@@ -548,8 +565,8 @@ function NewProject({
     <Dialog
       open={open}
       onClose={onClose}
-      title="New project"
-      description="A name and who it's for. The rest can wait."
+      title={t("New project")}
+      description={t("A name and who it's for. The rest can wait.")}
     >
       {open ? (
         <NewProjectForm
@@ -599,45 +616,45 @@ function NewProjectForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <Input
-        label="Project name"
+        label={t("Project name")}
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="e.g. Ordering system for Barada"
+        placeholder={t("e.g. Ordering system for Barada")}
         // The one field it needs.
         autoFocus
         required
       />
       <Select
-        label="Kind"
+        label={t("Kind")}
         value={track}
         options={ProjectTrack.options.map((t) => ({ value: t, label: PROJECT_TRACK_LABEL[t] }))}
         onChange={(e) => setTrack(e.target.value as ProjectTrack)}
       />
       <Select
-        label="Client"
+        label={t("Client")}
         value={clientId}
         options={[
-          { value: "", label: "Not in ENMO yet (a prospect)" },
+          { value: "", label: t("Not in ENMO yet (a prospect)") },
           ...clients.map((c) => ({ value: c.id, label: c.name })),
         ]}
         onChange={(e) => setClientId(e.target.value)}
       />
       {clientId ? null : (
         <Input
-          label="Prospect's name"
+          label={t("Prospect's name")}
           value={clientName}
           onChange={(e) => setClientName(e.target.value)}
-          placeholder="Who it's for"
-          hint="Link it to the ENMO client once they're added"
+          placeholder={t("Who it's for")}
+          hint={t("Link it to the ENMO client once they're added")}
         />
       )}
       {create.isError ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}
       <DialogActions>
         <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" variant="primary" disabled={!name.trim() || create.isPending}>
-          {create.isPending ? "Adding…" : "Add project"}
+          {create.isPending ? t("Adding…") : t("Add project")}
         </Button>
       </DialogActions>
     </form>

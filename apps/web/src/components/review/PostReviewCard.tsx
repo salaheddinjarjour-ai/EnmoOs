@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type PublicReviewPost, type PublicReviewVisual } from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import type { PublicReviewPost, PublicReviewVisual } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
 import { PlatformChips, PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge } from "@/components/ui/Badge";
@@ -46,7 +48,7 @@ export function PostReviewCard({
   const [problem, setProblem] = useState<string | null>(null);
   const { answer } = post;
   const open = needsAnswer(post) || changing;
-  const label = `Post ${post.ref.replace(/^p/, "")}`;
+  const label = t("Post {replace}", { replace: post.ref.replace(/^p/, "") });
 
   function done() {
     setAsking(false);
@@ -58,12 +60,12 @@ export function PostReviewCard({
   function send(decision: "APPROVED" | "CHANGES_REQUESTED") {
     const name = reviewerName.trim();
     if (!name) {
-      setProblem("Add your name above first, so the team knows who answered.");
+      setProblem(t("Add your name above first, so the team knows who answered."));
       document.getElementById(REVIEWER_NAME_FIELD)?.focus();
       return;
     }
     if (decision === "CHANGES_REQUESTED" && comment.trim() === "") {
-      setProblem("Say what you would like changed.");
+      setProblem(t("Say what you would like changed."));
       return;
     }
     setProblem(null);
@@ -95,7 +97,9 @@ export function PostReviewCard({
             <h2 className="font-display text-xl font-medium tracking-tight text-paper">{label}</h2>
             <PostTypeChip type={post.type} />
             {post.targetDate ? (
-              <span className="text-xs text-steel">Planned for {formatDate(post.targetDate)}</span>
+              <span className="text-xs text-steel">
+                {rich("Planned for {date}", { date: formatDate(post.targetDate) })}
+              </span>
             ) : null}
           </div>
           <Badge tone={post.stage === "REVIEW" ? "warning" : "muted"}>
@@ -137,7 +141,7 @@ export function PostReviewCard({
             asking ? (
               <form onSubmit={askForChanges} className="flex flex-col gap-3">
                 <Textarea
-                  label="What would you like changed?"
+                  label={t("What would you like changed?")}
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
                   rows={4}
@@ -147,10 +151,10 @@ export function PostReviewCard({
                 />
                 <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1">
                   <Button type="submit" variant="primary" loading={submit.isPending}>
-                    Send to the team
+                    {t("Send to the team")}
                   </Button>
                   <Button variant="ghost" onClick={() => setAsking(false)}>
-                    Back
+                    {t("Back")}
                   </Button>
                 </div>
               </form>
@@ -158,22 +162,22 @@ export function PostReviewCard({
               <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1">
                 <Button
                   variant="primary"
-                  aria-label={`Approve ${label}`}
+                  aria-label={t("Approve {label}", { label })}
                   loading={submit.isPending}
                   onClick={() => send("APPROVED")}
                 >
-                  Approve
+                  {t("Approve")}
                 </Button>
                 <Button
                   variant="secondary"
-                  aria-label={`Ask for changes to ${label}`}
+                  aria-label={t("Ask for changes to {label}", { label })}
                   onClick={() => setAsking(true)}
                 >
-                  Ask for changes
+                  {t("Ask for changes")}
                 </Button>
                 {changing ? (
                   <Button variant="ghost" onClick={() => setChanging(false)}>
-                    Keep my answer
+                    {t("Keep my answer")}
                   </Button>
                 ) : null}
               </div>
@@ -181,7 +185,7 @@ export function PostReviewCard({
           ) : (
             <div>
               <Button variant="ghost" size="sm" onClick={() => setChanging(true)}>
-                Change my answer
+                {t("Change my answer")}
               </Button>
             </div>
           )}
@@ -196,7 +200,7 @@ export function PostReviewCard({
 function PlatformBlock({ group, label }: { group: PlatformGroup; label: string }) {
   const names = group.platforms.map((platform) => PLATFORM_LABEL[platform]).join(", ");
   return (
-    <section aria-label={`${label} on ${names}`} className="flex flex-col gap-3">
+    <section aria-label={t("{label} on {names}", { label, names })} className="flex flex-col gap-3">
       <PlatformChips platforms={group.platforms} />
       {group.visuals.length > 0 ? (
         <ul className="flex flex-wrap gap-3 max-sm:justify-center">
@@ -204,13 +208,18 @@ function PlatformBlock({ group, label }: { group: PlatformGroup; label: string }
             <li key={visual.id} className="max-w-full">
               <Visual
                 visual={visual}
-                alt={`${label} on ${names}, picture ${index + 1} of ${group.visuals.length}`}
+                alt={t("{label} on {names}, picture {index} of {count}", {
+                  label,
+                  names,
+                  index: index + 1,
+                  count: group.visuals.length,
+                })}
               />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-steel">The pictures are not ready to show yet.</p>
+        <p className="text-sm text-steel">{t("The pictures are not ready to show yet.")}</p>
       )}
       {group.caption ? (
         <p dir="auto" className="text-[15px] leading-relaxed whitespace-pre-wrap text-paper">

@@ -1,3 +1,5 @@
+import { tPlural } from "@/i18n";
+
 /*
  * A line diff for a rewritten craft note (roadmap item 6): the team reads what changed, not the
  * whole note twice. Longest common subsequence over trimmed lines; the bodies are a few dozen
@@ -56,6 +58,8 @@ export function diffSummary(lines: readonly DiffLine[]): string {
   const added = lines.filter((line) => line.kind === "added").length;
   const removed = lines.filter((line) => line.kind === "removed").length;
   const part = (count: number, sign: string) =>
-    count > 0 ? `${sign}${count} ${count === 1 ? "line" : "lines"}` : null;
+    count > 0
+      ? tPlural(count, { one: "{sign}{count} line", other: "{sign}{count} lines" }, { sign })
+      : null;
   return [part(added, "+"), part(removed, "-")].filter(Boolean).join(", ");
 }

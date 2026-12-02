@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ClientListItem } from "@enmo/shared";
 import { initials } from "@/components/shell/UserMenu";
 import { cx } from "@/components/ui/cx";
@@ -37,7 +38,7 @@ export function ClientRail({
   countOf?: (client: ClientListItem) => RailCount;
 }) {
   const items: Array<{ id: string | null; name: string; count?: RailCount }> = [
-    { id: null, name: "All clients" },
+    { id: null, name: t("All clients") },
     ...clients.map((client) => ({
       id: client.id,
       name: client.name,
@@ -45,10 +46,10 @@ export function ClientRail({
     })),
   ];
   return (
-    <nav aria-label="Clients" className="min-w-0 max-lg:hidden">
-      <p className="mb-2 px-2 text-xs font-medium text-steel">Clients</p>
+    <nav aria-label={t("Clients")} className="min-w-0 max-lg:hidden">
+      <p className="mb-2 px-2 text-xs font-medium text-steel">{t("Clients")}</p>
       {loading ? (
-        <LoadingRegion label="Loading clients">
+        <LoadingRegion label={t("Loading clients")}>
           <div className="flex flex-col gap-2">
             {Array.from({ length: 4 }, (_, index) => (
               <Skeleton key={index} className="h-9 w-full rounded-lg" />
@@ -66,7 +67,7 @@ export function ClientRail({
                   aria-current={active ? "true" : undefined}
                   onClick={() => onPick(item.id)}
                   className={cx(
-                    "flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-200",
+                    "flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-start text-[13px] transition-colors duration-200",
                     active
                       ? "bg-paper/[0.07] text-paper"
                       : "text-steel hover:bg-paper/[0.04] hover:text-paper",

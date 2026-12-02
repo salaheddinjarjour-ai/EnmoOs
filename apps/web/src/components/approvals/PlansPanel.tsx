@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, richPlural, t } from "@/i18n";
 import { VerbatimText, type CampaignDto } from "@enmo/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -47,7 +48,7 @@ export function PlansPanel({ clientId }: { clientId: string | null }) {
 
   if (campaigns.isPending) {
     return (
-      <LoadingRegion label="Loading plans">
+      <LoadingRegion label={t("Loading plans")}>
         <div className="flex flex-col gap-3">
           {Array.from({ length: 3 }, (_, index) => (
             <Skeleton key={index} className="h-20 w-full rounded-xl" />
@@ -60,19 +61,21 @@ export function PlansPanel({ clientId }: { clientId: string | null }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>{errorMessage(campaigns.error)}</FormAlert>
-        <Button onClick={() => void campaigns.refetch()}>Try again</Button>
+        <Button onClick={() => void campaigns.refetch()}>{t("Try again")}</Button>
       </div>
     );
   }
   if (rows.length === 0) {
     return (
       <EmptyState
-        title="No plans yet."
-        description="Each brief becomes a plan: what gets made for every platform and when it posts. Plans show here for approval and for anything you want to change later."
+        title={t("No plans yet.")}
+        description={t(
+          "Each brief becomes a plan: what gets made for every platform and when it posts. Plans show here for approval and for anything you want to change later.",
+        )}
         action={
           canBrief ? (
             <ButtonLink href="/brief" variant="primary" size="lg">
-              Make something
+              {t("Make something")}
             </ButtonLink>
           ) : null
         }
@@ -85,9 +88,16 @@ export function PlansPanel({ clientId }: { clientId: string | null }) {
     <div className="flex flex-col gap-4">
       <MediaPlansWaiting clientId={clientId} />
       <p className="text-xs font-medium text-steel">
-        {rows.length} {rows.length === 1 ? "plan" : "plans"} · {waiting} waiting for approval
+        {richPlural(
+          rows.length,
+          {
+            one: "{count} plan · {waiting} waiting for approval",
+            other: "{count} plans · {waiting} waiting for approval",
+          },
+          { waiting },
+        )}
       </p>
-      <ul aria-label="Plans" className="flex flex-col gap-3">
+      <ul aria-label={t("Plans")} className="flex flex-col gap-3">
         {rows.map((row) => (
           <PlanItem
             key={row.campaign.id}
@@ -120,17 +130,33 @@ function PlanItem({ row, open, onToggle }: { row: PlanRow; open: boolean; onTogg
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left"
+        className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-start"
       >
         <span className="flex min-w-0 flex-col gap-1">
-          <span dir="auto" className="truncate text-[15px] text-paper text-left">
+          <span dir="auto" className="truncate text-[15px] text-paper text-app-start">
             {campaign.name}
           </span>
           <span className="text-xs text-steel">
-            {campaign.client ? <Name>{campaign.client.name}</Name> : "Client to be confirmed"} ·
-            plan v{graph.version}
-            {campaign.brief ? ` · ${campaign.brief.postCount} posts` : ""} · updated{" "}
-            <RelativeTime iso={campaign.updatedAt} />
+            {campaign.brief
+              ? rich("{detail} · plan v{version} · {postCount} posts · updated {time}", {
+                  detail: campaign.client ? (
+                    <Name>{campaign.client.name}</Name>
+                  ) : (
+                    t("Client to be confirmed")
+                  ),
+                  version: graph.version,
+                  postCount: campaign.brief.postCount,
+                  time: <RelativeTime iso={campaign.updatedAt} />,
+                })
+              : rich("{detail} · plan v{version} · updated {time}", {
+                  detail: campaign.client ? (
+                    <Name>{campaign.client.name}</Name>
+                  ) : (
+                    t("Client to be confirmed")
+                  ),
+                  version: graph.version,
+                  time: <RelativeTime iso={campaign.updatedAt} />,
+                })}
           </span>
         </span>
         <span className="flex items-center gap-3">
@@ -159,7 +185,7 @@ function PlanItem({ row, open, onToggle }: { row: PlanRow; open: boolean; onTogg
             href={`/brief/${encodeURIComponent(campaign.id)}`}
             className="self-start text-sm text-steel underline decoration-steel/40 underline-offset-4 hover:text-paper"
           >
-            Open the campaign thread
+            {t("Open the campaign thread")}
           </Link>
         </div>
       ) : null}
@@ -177,7 +203,7 @@ function FollowUp({ campaign }: { campaign: CampaignDto }) {
 
   function submit() {
     if (!VerbatimText.safeParse(ask).success) {
-      setError("Say what you'd like changed or added");
+      setError(t("Say what you'd like changed or added"));
       return;
     }
     setError(null);
@@ -193,29 +219,31 @@ function FollowUp({ campaign }: { campaign: CampaignDto }) {
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-line px-4 py-4">
       <Textarea
-        label="Want more from this plan?"
+        label={t("Want more from this plan?")}
         value={ask}
         onChange={(event) => setAsk(event.target.value)}
         rows={3}
         maxLength={ASK_MAX}
-        placeholder="Make it a three-month plan, add four more reels, and target Saudi Arabia and the UAE too."
+        placeholder={t(
+          "Make it a three-month plan, add four more reels, and target Saudi Arabia and the UAE too.",
+        )}
         hint={
           <>
-            This plan is approved and running, so changes start a follow-up brief
-            {campaign.client ? (
-              <>
-                {" "}
-                for <Name>{campaign.client.name}</Name>
-              </>
-            ) : null}{" "}
-            that names it. The Manager plans the follow-up for your approval.
+            {rich(
+              "This plan is approved and running, so changes start a follow-up brief{detail} that names it. The Manager plans the follow-up for your approval.",
+              {
+                detail: campaign.client ? (
+                  <> {rich("for {client}", { client: <Name>{campaign.client.name}</Name> })}</>
+                ) : null,
+              },
+            )}
           </>
         }
         error={error}
       />
       {create.isError ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}
       <Button variant="primary" className="self-start" loading={create.isPending} onClick={submit}>
-        Start a follow-up brief
+        {t("Start a follow-up brief")}
       </Button>
     </div>
   );

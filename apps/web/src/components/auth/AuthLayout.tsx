@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/Logo";
+import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 
 /* The frame shared by /login and /invite/[token]: the wordmark, then the form panel, centred. */
 export function AuthLayout({ children }: { children: ReactNode }) {
@@ -9,6 +10,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <div className="w-full max-w-sm translate-y-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-y-3 starting:opacity-0">
         {children}
       </div>
+      <LanguageSwitch />
     </main>
   );
 }

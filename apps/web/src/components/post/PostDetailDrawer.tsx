@@ -1,13 +1,14 @@
 "use client";
 
+import { rich, richPlural, t } from "@/i18n";
 import {
   aspectRatioFor,
-  PLATFORM_LABEL,
   type AssetThumbDto,
   type CopywriterOutput,
   type Platform,
   type PostDto,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
@@ -84,9 +85,9 @@ export function PostDetailDrawer({
         if (event.target === event.currentTarget) onClose();
       }}
       className={cx(
-        "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-2xl overflow-visible bg-transparent p-0 text-paper",
+        "fixed inset-y-0 end-0 start-auto m-0 h-dvh max-h-dvh w-full max-w-2xl overflow-visible bg-transparent p-0 text-paper",
         "backdrop:bg-void/70 backdrop:backdrop-blur-sm",
-        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 max-sm:starting:translate-x-full max-sm:starting:opacity-100",
+        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 rtl:starting:-translate-x-6 max-sm:starting:translate-x-full max-sm:starting:opacity-100 max-sm:rtl:starting:-translate-x-full",
       )}
     >
       {open ? (
@@ -131,11 +132,11 @@ function DrawerBody({
   const approval = post.currentApproval;
 
   return (
-    <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
+    <div className="flex h-full flex-col border-s border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-3 border-b border-line px-4 pt-[calc(0.75rem+var(--safe-top))] pb-3 sm:gap-6 sm:px-6 sm:pt-5 sm:pb-4">
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-xs text-steel font-medium">
-            <UserText>{client.data?.name ?? "Post"}</UserText>
+            <UserText>{client.data?.name ?? t("Post")}</UserText>
             {post.targetDate ? ` · ${formatCalendarDay(post.targetDate)}` : ""}
           </p>
           <h2
@@ -144,7 +145,7 @@ function DrawerBody({
           >
             <span className="tabular-nums text-base text-steel">{post.ref}</span>
             <span className="truncate max-sm:line-clamp-2 max-sm:whitespace-normal">
-              {post.angle ?? "Untitled post"}
+              {post.angle ?? t("Untitled post")}
             </span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -158,7 +159,7 @@ function DrawerBody({
             <PlatformChips platforms={post.platforms} />
             {post.needsAttention ? (
               <Badge tone="warning" title={post.attentionReason ?? undefined}>
-                Needs attention
+                {t("Needs attention")}
               </Badge>
             ) : null}
           </div>
@@ -171,13 +172,13 @@ function DrawerBody({
             size="sm"
             className="max-sm:hidden"
           >
-            Open in Studio
+            {t("Open in Studio")}
           </ButtonLink>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="-mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
+            aria-label={t("Close")}
+            className="-me-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
           >
             <svg
               aria-hidden
@@ -215,12 +216,12 @@ function DrawerBody({
                   </p>
                 ) : null}
                 {post.qaNotes ? (
-                  <Detail label="Manager QA">
+                  <Detail label={t("Manager QA")}>
                     <p className="text-sm leading-relaxed text-paper/90">{post.qaNotes}</p>
                   </Detail>
                 ) : null}
                 {hasPublishing(post.publishing) ? (
-                  <Detail label="Publishing">
+                  <Detail label={t("Publishing")}>
                     <PublishStatusList
                       publishing={post.publishing}
                       timeZone={client.data?.timezone ?? viewerTimeZone()}
@@ -234,20 +235,24 @@ function DrawerBody({
                   className="max-sm:[&>button]:flex-1"
                 />
                 <ButtonLink href={studioHref(post.id)} variant="secondary" className="sm:hidden">
-                  Open in Studio
+                  {t("Open in Studio")}
                 </ButtonLink>
                 {showCampaignLink ? (
                   <Link
                     href={`/brief/${encodeURIComponent(post.campaignId)}`}
                     className="text-sm text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
                   >
-                    Open the campaign thread
+                    {t("Open the campaign thread")}
                   </Link>
                 ) : null}
               </div>
             </div>
             {post.variants.length > 0 || post.currentAssets.length > 0 ? (
-              <section ref={variantsRef} aria-label="Platform variants" className="scroll-mt-4">
+              <section
+                ref={variantsRef}
+                aria-label={t("Platform variants")}
+                className="scroll-mt-4"
+              >
                 <VariantTabs
                   post={post}
                   visualStyle={client.data?.visualStyle}
@@ -262,11 +267,11 @@ function DrawerBody({
               <CopyDetails copy={copy} />
             ) : (
               <p className="text-sm text-steel">
-                The Copywriter hasn&apos;t drafted this post yet.
+                {t("The Copywriter hasn't drafted this post yet.")}
               </p>
             )}
             {approval ? null : (
-              <p className="text-xs text-steel font-medium">No approval round yet</p>
+              <p className="text-xs text-steel font-medium">{t("No approval round yet")}</p>
             )}
           </div>
         )}
@@ -277,9 +282,9 @@ function DrawerBody({
 
 /** Where a shot sits in the post: "Slide 2", "Scene 3", else its shot id. */
 function shotPlace(take: AssetThumbDto): string {
-  if (take.slideIndex !== null) return `Slide ${take.slideIndex + 1}`;
-  if (take.sceneIndex !== null) return `Scene ${take.sceneIndex + 1}`;
-  return take.shotId ?? "Shot";
+  if (take.slideIndex !== null) return t("Slide {slideIndex}", { slideIndex: take.slideIndex + 1 });
+  if (take.sceneIndex !== null) return t("Scene {sceneIndex}", { sceneIndex: take.sceneIndex + 1 });
+  return take.shotId ?? t("Shot");
 }
 
 /** The current take of each shot, in the order the post reads; each opens in EnmoLab. */
@@ -287,15 +292,15 @@ function ShotsStrip({ post }: { post: PostDto }) {
   const ratio = aspectRatioFor(post.type);
   const shots = post.currentAssets;
   return (
-    <Detail label={`Shots · ${shots.length}`}>
-      <ul aria-label="Shots" className="flex gap-2.5 overflow-x-auto pb-1">
+    <Detail label={t("Shots · {count}", { count: shots.length })}>
+      <ul aria-label={t("Shots")} className="flex gap-2.5 overflow-x-auto pb-1">
         {shots.map((take) => {
           const name = [take.shotId, `v${take.version}`].filter(Boolean).join(" · ");
           return (
             <li key={take.id} className="shrink-0">
               <Link
                 href={vaultTakeHref(take.id)}
-                aria-label={`Open ${name} in EnmoLab`}
+                aria-label={t("Open {name} in EnmoLab", { name })}
                 className="flex w-24 flex-col gap-1.5 rounded-lg border border-line p-1.5 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/25"
               >
                 <TakeFrame
@@ -309,7 +314,7 @@ function ShotsStrip({ post }: { post: PostDto }) {
                     <TakeStatusPill
                       status={take.status}
                       onMedia
-                      className="pointer-events-none absolute top-1 left-1"
+                      className="pointer-events-none absolute top-1 start-1"
                     />
                   )}
                 </TakeFrame>
@@ -341,17 +346,39 @@ function ApprovalLine({ post }: { post: PostDto }) {
   if (!approval) return null;
   const step =
     approval.stepCount > 1
-      ? ` · step ${approval.currentStep + 1} of ${approval.stepCount}${approval.stepName ? `: ${approval.stepName}` : ""}`
+      ? approval.stepName
+        ? t(" · step {currentStep} of {stepCount}: {stepName}", {
+            currentStep: approval.currentStep + 1,
+            stepCount: approval.stepCount,
+            stepName: approval.stepName,
+          })
+        : t(" · step {currentStep} of {stepCount}", {
+            currentStep: approval.currentStep + 1,
+            stepCount: approval.stepCount,
+          })
       : approval.stepName
         ? ` · ${approval.stepName}`
         : "";
   return (
     <p className="text-xs text-steel font-medium">
-      Round {approval.round} · {approval.status.replace("_", " ").toLowerCase()}
-      {approval.status === "PENDING" ? step : ""}
       {post.humanEditCount > 0
-        ? ` · ${post.humanEditCount} human edit${post.humanEditCount === 1 ? "" : "s"}`
-        : ""}
+        ? richPlural(
+            post.humanEditCount,
+            {
+              one: "Round {round} · {replace}{detail} · {count} human edit",
+              other: "Round {round} · {replace}{detail} · {count} human edits",
+            },
+            {
+              round: approval.round,
+              replace: approval.status.replace("_", " ").toLowerCase(),
+              detail: approval.status === "PENDING" ? step : "",
+            },
+          )
+        : rich("Round {round} · {replace}{detail}", {
+            round: approval.round,
+            replace: approval.status.replace("_", " ").toLowerCase(),
+            detail: approval.status === "PENDING" ? step : "",
+          })}
     </p>
   );
 }
@@ -359,13 +386,13 @@ function ApprovalLine({ post }: { post: PostDto }) {
 function CopyDetails({ copy }: { copy: CopywriterOutput }) {
   return (
     <div className="flex flex-col gap-6">
-      <Detail label="Caption">
+      <Detail label={t("Caption")}>
         <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap text-paper/90">
           {copy.caption}
         </p>
       </Detail>
       {copy.platformCaptions.length > 0 ? (
-        <Detail label="Per platform">
+        <Detail label={t("Per platform")}>
           <ul className="flex flex-col gap-3">
             {copy.platformCaptions.map((entry) => (
               <li key={entry.platform} className="rounded-md border border-line px-3 py-2.5">
@@ -382,7 +409,10 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
       ) : null}
       {copy.script ? (
         <Detail
-          label={`Script · ${formatSeconds(copy.script.totalDurationSec)} · hook at ${formatSeconds(copy.script.hookTimestampSec)}`}
+          label={t("Script · {seconds} · hook at {seconds2}", {
+            seconds: formatSeconds(copy.script.totalDurationSec),
+            seconds2: formatSeconds(copy.script.hookTimestampSec),
+          })}
         >
           <ol className="flex flex-col divide-y divide-line rounded-md border border-line">
             {copy.script.scenes.map((scene) => (
@@ -397,7 +427,9 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
                 <div className="flex flex-col gap-1">
                   <p className="text-sm text-paper/90">{scene.voiceover}</p>
                   <p className="text-xs text-steel">
-                    On screen: <span className="text-paper/80">{scene.overlayText}</span>
+                    {rich("On screen: {overlayText}", {
+                      overlayText: <span className="text-paper/80">{scene.overlayText}</span>,
+                    })}
                   </p>
                   <p className="text-xs text-steel italic">{scene.visualNote}</p>
                 </div>
@@ -407,12 +439,12 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
         </Detail>
       ) : null}
       {copy.slides ? (
-        <Detail label={`Slides · ${copy.slides.length}`}>
+        <Detail label={t("Slides · {count}", { count: copy.slides.length })}>
           <ol className="flex flex-col gap-2">
             {copy.slides.map((slide, index) => (
               <li key={slide.index} className="rounded-md border border-line px-3 py-2.5">
                 <p className="text-sm font-medium text-paper">
-                  <span className="mr-2 tabular-nums text-xs text-steel">{index + 1}</span>
+                  <span className="me-2 tabular-nums text-xs text-steel">{index + 1}</span>
                   {slide.headline}
                 </p>
                 <p className="mt-1 text-sm text-steel">{slide.body}</p>
@@ -422,20 +454,20 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
         </Detail>
       ) : null}
       {copy.onScreenText ? (
-        <Detail label="On-screen text">
+        <Detail label={t("On-screen text")}>
           <p className="text-sm text-paper/90">{copy.onScreenText}</p>
         </Detail>
       ) : null}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <Detail label="Call to action">
+        <Detail label={t("Call to action")}>
           <p className="text-sm text-paper/90">{copy.cta}</p>
         </Detail>
-        <Detail label="Alt text">
+        <Detail label={t("Alt text")}>
           <p className="text-sm text-paper/90">{copy.altText}</p>
         </Detail>
       </div>
       {copy.hashtags.length > 0 ? (
-        <Detail label="Hashtags">
+        <Detail label={t("Hashtags")}>
           <p className="tabular-nums text-xs leading-relaxed text-steel">
             {copy.hashtags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`)).join(" ")}
           </p>

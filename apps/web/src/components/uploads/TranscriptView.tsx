@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { FormAlert } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useTranscript } from "@/hooks/useUploads";
@@ -28,12 +29,14 @@ export function TranscriptView({ uploadId }: { uploadId: string }) {
   const { segments, text, language, provider, error } = transcript.data;
   if (error) return <FormAlert>{error}</FormAlert>;
   if (!text && segments.length === 0) {
-    return <p className="text-sm text-steel">Nothing was said in this recording.</p>;
+    return <p className="text-sm text-steel">{t("Nothing was said in this recording.")}</p>;
   }
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-steel">
-        {language ? `Language: ${language} · ` : ""}made by {provider}
+        {language
+          ? rich("Language: {language} · made by {provider}", { language, provider })
+          : rich("made by {provider}", { provider })}
       </p>
       <SampleTranscriptNote transcript={transcript.data} />
       {segments.length > 0 ? (

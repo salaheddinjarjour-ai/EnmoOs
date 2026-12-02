@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { clampSlide, slideForKey, slidePosition, swipeStep } from "./carousel";
@@ -98,7 +99,7 @@ export function CarouselViewer({
                 key={slide.key}
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${position + 1} of ${count}`}
+                aria-label={t("{position} of {count}", { position: position + 1, count })}
                 aria-hidden={shown ? undefined : true}
                 inert={!shown}
                 className="relative size-full shrink-0"
@@ -117,13 +118,13 @@ export function CarouselViewer({
       </div>
       {controls && count > 1 ? (
         <div className="flex items-center gap-3">
-          <ol aria-label="Slides" className="flex items-center">
+          <ol aria-label={t("Slides")} className="flex items-center">
             {slides.map((slide, position) => (
               <li key={slide.key}>
                 <button
                   type="button"
                   onClick={() => go(position)}
-                  aria-label={`Go to slide ${position + 1}`}
+                  aria-label={t("Go to slide {position}", { position: position + 1 })}
                   aria-current={position === index ? "true" : undefined}
                   // A phone gets a 36px-tall, 28px-wide target (ten slides still fit); the dot stays small.
                   className="group grid h-9 w-7 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-paper/60 sm:size-5"
@@ -168,11 +169,11 @@ function EdgeButton({
       onClick={() => {
         if (!disabled) onClick();
       }}
-      aria-label={next ? "Next slide" : "Previous slide"}
+      aria-label={next ? t("Next slide") : t("Previous slide")}
       className={cx(
         "absolute top-1/2 grid size-8 -translate-y-1/2 pointer-coarse:size-11 place-items-center rounded-full border border-paper/15 bg-void/70 text-paper backdrop-blur-sm transition duration-200 ease-enmo",
         "hover:bg-void/90 focus-visible:outline-2 focus-visible:outline-paper/70 aria-disabled:cursor-default aria-disabled:opacity-25",
-        next ? "right-2" : "left-2",
+        next ? "end-2" : "start-2",
       )}
     >
       <svg

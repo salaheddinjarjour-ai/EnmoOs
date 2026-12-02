@@ -1,6 +1,5 @@
+import { t, tPlural } from "@/i18n";
 import {
-  AGENT_LABEL,
-  agentHandoffs,
   handoffKey,
   mapAgentOrder,
   type AgentHandoff,
@@ -10,6 +9,7 @@ import {
   type TeamLastRunDto,
   type TeamTaskDto,
 } from "@enmo/shared";
+import { AGENT_LABEL, agentHandoffs } from "@/i18n/shared";
 
 /*
  * The agent map's pure model (roadmap item 5): where the nodes sit, what state each is in from the
@@ -162,29 +162,51 @@ export function tasksOf(tasks: readonly TeamTaskDto[], agent: AgentName): TeamTa
 
 /** "Copywriter is writing p3 for Bayt Coffee · 2 more working" or "Quiet: nothing is running." */
 export function statusLine(activity: TeamActivityResponse | undefined): string {
-  if (!activity) return "Loading the team…";
+  if (!activity) return t("Loading the team…");
   const live = activity.tasks.filter((task) => taskState(task, activity.at) === "running");
   if (live.length === 0) {
     const queued = activity.tasks.filter((task) => task.status === "QUEUED").length;
     if (queued > 0)
-      return `${queued} ${queued === 1 ? "task" : "tasks"} queued, nothing running yet.`;
+      return tPlural(queued, {
+        one: "{count} task queued, nothing running yet.",
+        other: "{count} tasks queued, nothing running yet.",
+      });
     const stuck = activity.tasks.filter((task) => taskState(task, activity.at) === "stuck").length;
-    if (stuck > 0) return `Quiet: ${stuck} ${stuck === 1 ? "task needs" : "tasks need"} a person.`;
-    return "Quiet: nothing is running.";
+    if (stuck > 0)
+      return tPlural(stuck, {
+        one: "Quiet: {count} task needs a person.",
+        other: "Quiet: {count} tasks need a person.",
+      });
+    return t("Quiet: nothing is running.");
   }
   const agents = new Set(live.map((task) => task.agent));
   const [first] = live;
-  const where = first!.postRef ? ` on ${first!.postRef}` : "";
-  const forWhom = first!.clientName ? ` for ${first!.clientName}` : "";
+  const where = first!.postRef ? t(" on {postRef}", { postRef: first!.postRef }) : "";
+  const forWhom = first!.clientName
+    ? t(" for {clientName}", { clientName: first!.clientName })
+    : "";
   const more = agents.size - 1;
-  return `${AGENT_LABEL[first!.agent]} is working${where}${forWhom}${more > 0 ? ` · ${more} more ${more === 1 ? "agent" : "agents"} working` : ""}.`;
+  return more > 0
+    ? tPlural(
+        more,
+        {
+          one: "{agent} is working{where}{forWhom} · {count} more agent working.",
+          other: "{agent} is working{where}{forWhom} · {count} more agents working.",
+        },
+        { agent: AGENT_LABEL[first!.agent], where, forWhom },
+      )
+    : t("{agent} is working{where}{forWhom}.", {
+        agent: AGENT_LABEL[first!.agent],
+        where,
+        forWhom,
+      });
 }
 
 /** The verb for an action, for a task row. */
 export function actionVerb(action: string): string {
   switch (action) {
     case "strategy":
-      return "setting the angles";
+      return t("setting the angles");
     case "write":
       return "writing";
     case "direct":
@@ -239,7 +261,14 @@ export function replayFrames(run: TeamLastRunDto): { frames: ReplayFrame[]; fram
     agent: null,
     edges: [],
     done: [...done],
-    caption: `Done: ${steps.length} ${steps.length === 1 ? "step" : "steps"} for ${run.campaignName}.`,
+    caption: tPlural(
+      steps.length,
+      {
+        one: "Done: {count} step for {campaignName}.",
+        other: "Done: {count} steps for {campaignName}.",
+      },
+      { campaignName: run.campaignName },
+    ),
   });
   return { frames, frameMs };
 }

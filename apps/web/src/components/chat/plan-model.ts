@@ -1,10 +1,6 @@
-import {
-  PLATFORM_LABEL,
-  Platform,
-  type PlannedPost,
-  type PostType,
-  type TaskGraphDto,
-} from "@enmo/shared";
+import { t } from "@/i18n";
+import { Platform, type PlannedPost, type PostType, type TaskGraphDto } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { formatCalendarDay, formatCalendarRange } from "@/components/post/format";
 
 /*
@@ -16,18 +12,18 @@ import { formatCalendarDay, formatCalendarRange } from "@/components/post/format
 export const PLAN_STATUS_BADGE: Readonly<
   Record<TaskGraphDto["status"], { label: string; tone: "muted" | "neutral" | "positive" }>
 > = {
-  PROPOSED: { label: "Awaiting approval", tone: "neutral" },
-  APPROVED: { label: "Approved", tone: "positive" },
-  COMPLETED: { label: "Completed", tone: "positive" },
-  SUPERSEDED: { label: "Superseded", tone: "muted" },
-  REJECTED: { label: "Rejected", tone: "muted" },
+  PROPOSED: { label: t("Awaiting approval"), tone: "neutral" },
+  APPROVED: { label: t("Approved"), tone: "positive" },
+  COMPLETED: { label: t("Completed"), tone: "positive" },
+  SUPERSEDED: { label: t("Superseded"), tone: "muted" },
+  REJECTED: { label: t("Rejected"), tone: "muted" },
 };
 
 const TYPE_NOUN: Readonly<Record<PostType, readonly [string, string]>> = {
   REEL: ["reel", "reels"],
-  TIKTOK: ["TikTok video", "TikTok videos"],
+  TIKTOK: [t("TikTok video"), t("TikTok videos")],
   CAROUSEL: ["carousel", "carousels"],
-  STATIC: ["static post", "static posts"],
+  STATIC: [t("static post"), t("static posts")],
   STORY: ["story", "stories"],
 };
 
@@ -47,7 +43,7 @@ function counted(count: number, [one, many]: readonly [string, string]): string 
 
 function listed(parts: readonly string[]): string {
   if (parts.length <= 1) return parts.join("");
-  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return t("{parts} and {at}", { parts: parts.slice(0, -1).join(", "), at: parts.at(-1) });
 }
 
 export interface Deliverable {
@@ -88,7 +84,7 @@ export function outputMix(
   const images = posts.length - videos - stories;
   const parts = [
     videos > 0 ? counted(videos, videoNoun) : null,
-    images > 0 ? counted(images, ["image post", "image posts"]) : null,
+    images > 0 ? counted(images, [t("image post"), t("image posts")]) : null,
     stories > 0 ? counted(stories, ["story", "stories"]) : null,
   ].filter((part): part is string => part !== null);
   return listed(parts);
@@ -96,7 +92,10 @@ export function outputMix(
 
 /** "6 posts: 4 videos and 2 image posts, written for each platform and cut to its formats." */
 export function expectedOutput(posts: readonly Pick<PlannedPost, "type">[]): string {
-  return `${counted(posts.length, ["post", "posts"])}: ${outputMix(posts)}, with captions written for each platform and every visual cut to the formats it runs in.`;
+  return t(
+    "{counted}: {outputMix}, with captions written for each platform and every visual cut to the formats it runs in.",
+    { counted: counted(posts.length, ["post", "posts"]), outputMix: outputMix(posts) },
+  );
 }
 
 export interface TimelineWeek {
@@ -133,7 +132,7 @@ export function postingTimeline(posts: readonly Pick<PlannedPost, "targetDate">[
     range: formatCalendarRange(dates[0]!, dates.at(-1)!),
     weeks: [...counts].map(([monday, count]) => ({
       monday,
-      label: `Week of ${formatCalendarDay(monday)}`,
+      label: t("Week of {calendarDay}", { calendarDay: formatCalendarDay(monday) }),
       count,
     })),
   };

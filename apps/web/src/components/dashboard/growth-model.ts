@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { SCORE_BASELINE, type GrowthDto, type WeeklyScoreDto } from "@enmo/shared";
 import { formatCalendarDay } from "@/components/post/format";
 import { formatVsUsual } from "@/components/results/results-model";
@@ -27,16 +28,17 @@ const minutesOf = (hours: number) => Math.max(1, Math.round(hours * 60));
 export function formatDuration(hours: number | null): string {
   if (hours === null) return EMPTY;
   if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} d`;
-  if (hours < 1) return `${minutesOf(hours)} min`;
+  if (hours < 1) return t("{minutesOf} min", { minutesOf: minutesOf(hours) });
   return `${oneDecimalUnder10(hours)} h`;
 }
 
 /** The same duration in words, for screen readers and titles. */
 export function describeDuration(hours: number | null): string {
-  if (hours === null) return "not measured yet";
-  if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} days`;
-  if (hours < 1) return `${minutesOf(hours)} minutes`;
-  return `${oneDecimalUnder10(hours)} hours`;
+  if (hours === null) return t("not measured yet");
+  if (hours >= DAYS_FROM_HOURS)
+    return t("{hours} days", { hours: (hours / HOURS_PER_DAY).toFixed(1) });
+  if (hours < 1) return t("{minutesOf} minutes", { minutesOf: minutesOf(hours) });
+  return t("{oneDecimalUnder10} hours", { oneDecimalUnder10: oneDecimalUnder10(hours) });
 }
 
 /** 0.8333 → "83%"; null → "—". */
@@ -88,19 +90,36 @@ export function scoredWeeks(weeks: readonly WeeklyScoreDto[]): WeeklyScoreDto[] 
  */
 export function scoreSummary(weeks: readonly WeeklyScoreDto[]): string {
   const scored = scoredWeeks(weeks);
-  const baseline = `the account baseline (${formatScore(SCORE_BASELINE)})`;
+  const baseline = t("the account baseline ({score})", { score: formatScore(SCORE_BASELINE) });
   const first = scored[0];
   const last = scored.at(-1);
-  if (!first || !last) return `Weekly mean score against ${baseline}: no scored weeks yet.`;
+  if (!first || !last)
+    return t("Weekly mean score against {baseline}: no scored weeks yet.", { baseline });
   if (first === last) {
-    return `Weekly mean score against ${baseline}: ${formatScore(first.meanScore)} in the week of ${formatWeek(first.weekOf)}, the only scored week so far.`;
+    return t(
+      "Weekly mean score against {baseline}: {score} in the week of {week}, the only scored week so far.",
+      { baseline, score: formatScore(first.meanScore), week: formatWeek(first.weekOf) },
+    );
   }
   const change = last.meanScore! / first.meanScore! - 1;
   const trend =
     Math.abs(change) < 0.005
-      ? "held level"
-      : `${change > 0 ? "rose" : "fell"} ${Math.round(Math.abs(change) * 100)}%`;
-  return `Weekly mean score against ${baseline}: ${formatScore(first.meanScore)} in the week of ${formatWeek(first.weekOf)}, ${formatScore(last.meanScore)} in the week of ${formatWeek(last.weekOf)}; it ${trend} over ${scored.length} scored weeks.`;
+      ? t("held level")
+      : change > 0
+        ? t("rose {round}%", { round: Math.round(Math.abs(change) * 100) })
+        : t("fell {round}%", { round: Math.round(Math.abs(change) * 100) });
+  return t(
+    "Weekly mean score against {baseline}: {score} in the week of {week}, {score2} in the week of {week2}; it {trend} over {count} scored weeks.",
+    {
+      baseline,
+      score: formatScore(first.meanScore),
+      week: formatWeek(first.weekOf),
+      score2: formatScore(last.meanScore),
+      week2: formatWeek(last.weekOf),
+      trend,
+      count: scored.length,
+    },
+  );
 }
 
 /* ─── Chart geometry ────────────────────────────────────────────────────────────────────────── */

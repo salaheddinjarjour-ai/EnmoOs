@@ -1,3 +1,4 @@
+import { intlLocale, t } from "@/i18n";
 import type {
   AgentTaskDto,
   BuildInfo,
@@ -30,18 +31,18 @@ import { ApiError, errorMessage } from "@/lib/api";
 export const HEALTH_CAUSES: readonly HealthCause[] = ["work", "setting", "code", "unknown"];
 
 export const CAUSE_LABEL: Readonly<Record<HealthCause, string>> = {
-  work: "Stuck work",
-  setting: "A setting",
+  work: t("Stuck work"),
+  setting: t("A setting"),
   code: "A code fault",
-  unknown: "Not known yet",
+  unknown: t("Not known yet"),
 };
 
 /** Who can do something about it, in one line. */
 export const CAUSE_MEANING: Readonly<Record<HealthCause, string>> = {
-  work: "Something in the app moves it.",
-  setting: "Changed in the server's settings or the client's accounts.",
+  work: t("Something in the app moves it."),
+  setting: t("Changed in the server's settings or the client's accounts."),
   code: "Needs a release. Nothing here can fix it.",
-  unknown: "This kind of failure has no explanation yet.",
+  unknown: t("This kind of failure has no explanation yet."),
 };
 
 export const CAUSE_TONE: Readonly<Record<HealthCause, BadgeTone>> = {
@@ -60,10 +61,10 @@ export function causesShown(items: readonly Pick<HealthItemDto, "cause">[]): Hea
 /* ── Retry ──────────────────────────────────────────────────────────────────────────────────── */
 
 export const RETRY_LABEL: Readonly<Record<RetryVerdict, string>> = {
-  should_pass: "Retry should pass",
-  may_pass: "Retry may pass",
-  unlikely: "Retry is unlikely to pass",
-  cannot: "Retry cannot work",
+  should_pass: t("Retry should pass"),
+  may_pass: t("Retry may pass"),
+  unlikely: t("Retry is unlikely to pass"),
+  cannot: t("Retry cannot work"),
 };
 
 export const RETRY_TONE: Readonly<Record<RetryVerdict, BadgeTone>> = {
@@ -214,7 +215,7 @@ export function openHref(href: string | null): string | null {
   return href;
 }
 
-const DAY_MONTH = new Intl.DateTimeFormat("en-GB", {
+const DAY_MONTH = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
@@ -227,9 +228,9 @@ export function setAsideDay(iso: string): string {
 
 /** Why setting an item aside (or bringing it back) didn't happen, in a sentence. */
 export function acknowledgeProblem(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409) return "This changed since you looked.";
+  if (error instanceof ApiError && error.status === 409) return t("This changed since you looked.");
   if (error instanceof ApiError && error.status === 404) {
-    return "This is no longer on the list.";
+    return t("This is no longer on the list.");
   }
   return errorMessage(error);
 }
@@ -243,10 +244,12 @@ export function emptyHealthWords(seesServerFaults: boolean): {
   description: string;
 } {
   return {
-    title: "Nothing needs attention.",
+    title: t("Nothing needs attention."),
     description: seesServerFaults
-      ? "Stopped work, settings that hold the server back and the server's own faults show here."
-      : "Stopped work and settings that hold the server back show here. An admin also sees the server's own faults here.",
+      ? t("Stopped work, settings that hold the server back and the server's own faults show here.")
+      : t(
+          "Stopped work and settings that hold the server back show here. An admin also sees the server's own faults here.",
+        ),
   };
 }
 
@@ -269,7 +272,9 @@ export function refreshFailed(read: ReadState): boolean {
 
 /** Said above a list a later read couldn't replace; `readAt` is when it was last read (ms). */
 export function staleLine(readAt: number): string {
-  return `Couldn't refresh. Showing what was read at ${utcStamp(new Date(readAt).toISOString())}.`;
+  return t("Couldn't refresh. Showing what was read at {utcStamp}.", {
+    utcStamp: utcStamp(new Date(readAt).toISOString()),
+  });
 }
 
 /** An API from before the health list has no such route, and answers 404. */
@@ -285,23 +290,29 @@ export function hasNoSuchRoute(error: unknown): boolean {
  */
 export function readProblem(error: unknown, couldnt: string): string {
   if (hasNoSuchRoute(error)) {
-    return `${couldnt} The API doesn't know this request. It may be an older version than the web app: deploy them together.`;
+    return t(
+      "{couldnt} The API doesn't know this request. It may be an older version than the web app: deploy them together.",
+      { couldnt },
+    );
   }
   if (error instanceof z.ZodError) {
-    return `${couldnt} The API answered in a form this version of the web app can't read: deploy them together.`;
+    return t(
+      "{couldnt} The API answered in a form this version of the web app can't read: deploy them together.",
+      { couldnt },
+    );
   }
-  return `${couldnt} Check that the API is up, then try again.`;
+  return t("{couldnt} Check that the API is up, then try again.", { couldnt });
 }
 
 /* ── This server ────────────────────────────────────────────────────────────────────────────── */
 
-const UTC_DAY = new Intl.DateTimeFormat("en-GB", {
+const UTC_DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   year: "numeric",
   timeZone: "UTC",
 });
-const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
+const UTC_TIME = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
@@ -311,7 +322,7 @@ const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
 /** "13 Nov 2026 06:14 UTC", the way the API writes a build's time. */
 export function utcStamp(iso: string): string {
   const at = new Date(iso);
-  return `${UTC_DAY.format(at)} ${UTC_TIME.format(at)} UTC`;
+  return t("{format} {format2} UTC", { format: UTC_DAY.format(at), format2: UTC_TIME.format(at) });
 }
 
 export interface BuildLines {
@@ -323,7 +334,7 @@ export interface BuildLines {
   mismatch: boolean;
 }
 
-export const BUILD_MISMATCH_NOTE = "The web app and the API are from different builds.";
+export const BUILD_MISMATCH_NOTE = t("The web app and the API are from different builds.");
 
 /**
  * The two builds side by side. `web` is NEXT_PUBLIC_ENMO_BUILD, set when the uploads are packaged;
@@ -335,15 +346,17 @@ export function buildLines(
 ): BuildLines {
   const stamped = web?.trim() ? web.trim() : null;
   return {
-    api: api ? `${api.id}, packaged ${utcStamp(api.builtAt)}` : "Not a packaged build",
-    web: stamped ?? "not stamped",
+    api: api
+      ? t("{id}, packaged {utcStamp}", { id: api.id, utcStamp: utcStamp(api.builtAt) })
+      : t("Not a packaged build"),
+    web: stamped ?? t("not stamped"),
     mismatch: api !== null && stamped !== null && api.id !== stamped,
   };
 }
 
 export const SETTING_STATE_LABEL: Readonly<Record<SettingState, string>> = {
-  set: "Set",
-  default: "Default",
+  set: t("Set"),
+  default: t("Default"),
   stand_in: "Stand-in",
 };
 
@@ -353,8 +366,9 @@ export const SETTING_STATE_TONE: Readonly<Record<SettingState, BadgeTone>> = {
   stand_in: "warning",
 };
 
-export const SETTING_VALUES_NOTE =
-  "Values show only for modes, model names and limits. Keys, addresses and ids show only whether they are set.";
+export const SETTING_VALUES_NOTE = t(
+  "Values show only for modes, model names and limits. Keys, addresses and ids show only whether they are set.",
+);
 
 /**
  * What the Value column holds: the value when the server shows one; "hidden" for a setting that is
@@ -388,9 +402,9 @@ export function settingGroups(
 /* ── Queues and events ──────────────────────────────────────────────────────────────────────── */
 
 const QUEUE_LABEL: Readonly<Record<string, string>> = {
-  agents: "Agents",
-  media: "Pictures and video",
-  ops: "Publishing and timed jobs",
+  agents: t("Agents"),
+  media: t("Pictures and video"),
+  ops: t("Publishing and timed jobs"),
 };
 
 /** A queue's name in plain words; one this version doesn't know keeps the server's name. */
@@ -399,7 +413,7 @@ export function queueLabel(name: string): string {
 }
 
 /** The ops queue's jobs (publishing, the timed jobs) are never listed, only counted. */
-export const OPS_QUEUE_NOTE = "Publishing and timed jobs are counted, not read.";
+export const OPS_QUEUE_NOTE = t("Publishing and timed jobs are counted, not read.");
 
 export function isCountedOnly(queue: Pick<QueueDto, "name">): boolean {
   return queue.name === "ops";
@@ -410,10 +424,10 @@ export function queueCounts(
   queue: Pick<QueueDto, "counts">,
 ): Array<{ label: string; value: number; failed: boolean }> {
   return [
-    { label: "Waiting", value: queue.counts.waiting, failed: false },
-    { label: "Running", value: queue.counts.active, failed: false },
-    { label: "Delayed", value: queue.counts.delayed, failed: false },
-    { label: "Failed", value: queue.counts.failed, failed: queue.counts.failed > 0 },
+    { label: t("Waiting"), value: queue.counts.waiting, failed: false },
+    { label: t("Running"), value: queue.counts.active, failed: false },
+    { label: t("Delayed"), value: queue.counts.delayed, failed: false },
+    { label: t("Failed"), value: queue.counts.failed, failed: queue.counts.failed > 0 },
   ];
 }
 
@@ -426,18 +440,20 @@ export function schedulerLine(scheduler: Pick<SchedulerDto, "registered" | "next
   missing: boolean;
 } {
   if (!scheduler.registered) {
-    return { text: "It is put back within a few minutes.", missing: true };
+    return { text: t("It is put back within a few minutes."), missing: true };
   }
   return {
-    text: scheduler.next ? `Next at ${utcStamp(scheduler.next)}` : "No next time is set",
+    text: scheduler.next
+      ? t("Next at {utcStamp}", { utcStamp: utcStamp(scheduler.next) })
+      : t("No next time is set"),
     missing: false,
   };
 }
 
 export const EVENT_LEVEL_LABEL: Readonly<Record<SystemEventLevel, string>> = {
-  info: "Info",
-  warn: "Warning",
-  error: "Error",
+  info: t("Info"),
+  warn: t("Warning"),
+  error: t("Error"),
 };
 
 export const EVENT_LEVEL_TONE: Readonly<Record<SystemEventLevel, BadgeTone>> = {

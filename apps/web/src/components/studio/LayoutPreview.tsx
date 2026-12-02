@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import {
   FORMAT_PIXELS,
   type AdapterFrame,
@@ -67,8 +68,8 @@ export function LayoutPreview({
       {frame.overlay ? (
         <OverlayText overlay={frame.overlay} pixels={{ width, height }} visualStyle={visualStyle} />
       ) : null}
-      <span className="pointer-events-none absolute top-2 left-2 inline-flex h-5 items-center rounded-full border border-paper/15 bg-void/75 px-2 text-xs font-medium text-paper/90 backdrop-blur-sm">
-        Layout preview
+      <span className="pointer-events-none absolute top-2 start-2 inline-flex h-5 items-center rounded-full border border-paper/15 bg-void/75 px-2 text-xs font-medium text-paper/90 backdrop-blur-sm">
+        {t("Layout preview")}
       </span>
     </div>
   );

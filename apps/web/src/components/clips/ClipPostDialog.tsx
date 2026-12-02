@@ -1,6 +1,8 @@
 "use client";
 
-import { COPY_LIMITS, PLATFORM_LABEL, type ClipCandidateDto, type Platform } from "@enmo/shared";
+import { t } from "@/i18n";
+import { COPY_LIMITS, type ClipCandidateDto, type Platform } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -57,8 +59,10 @@ export function ClipPostDialog({
       open={open}
       onClose={onClose}
       dismissible={!make.isPending}
-      title="Make a post"
-      description="The finished clip, with the caption you write, becomes a reel post in one of this client's campaigns."
+      title={t("Make a post")}
+      description={t(
+        "The finished clip, with the caption you write, becomes a reel post in one of this client's campaigns.",
+      )}
     >
       <ClipPostForm
         clip={clip}
@@ -141,11 +145,11 @@ function ClipPostForm({
       {
         onSuccess: ({ post }) => {
           toast.show({
-            title: `Post ${post.ref} is waiting for approval`,
-            description: "Nothing is published until it is approved and scheduled.",
+            title: t("Post {ref} is waiting for approval", { ref: post.ref }),
+            description: t("Nothing is published until it is approved and scheduled."),
             tone: "success",
             action: {
-              label: "Open it in Approvals",
+              label: t("Open it in Approvals"),
               href: postHref({ status: post.status, campaignId: post.campaignId }, post.clientId),
             },
           });
@@ -176,10 +180,10 @@ function ClipPostForm({
               void campaigns.refetch();
             }}
           >
-            Try again
+            {t("Try again")}
           </Button>
           <Button size="sm" variant="ghost" onClick={onDone}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       </div>
@@ -194,26 +198,29 @@ function ClipPostForm({
           className="flex flex-col items-start gap-3 rounded-lg border border-line bg-paper/[0.03] px-4 py-3"
         >
           <div className="flex flex-col gap-1">
-            <p className="text-sm text-paper">This client has no campaign in production yet.</p>
+            <p className="text-sm text-paper">
+              {t("This client has no campaign in production yet.")}
+            </p>
             <p className="text-xs leading-relaxed text-steel">
-              A post belongs to a campaign. Make something, approve its plan, and then come back to
-              make a post from this clip.
+              {t(
+                "A post belongs to a campaign. Make something, approve its plan, and then come back to make a post from this clip.",
+              )}
             </p>
           </div>
           <ButtonLink href={briefHandoffHref(clip.clientId)} size="sm">
-            Make something
+            {t("Make something")}
           </ButtonLink>
         </div>
       ) : (
         <Select
-          label="Campaign"
+          label={t("Campaign")}
           value={campaignId}
           onChange={(event) => {
             setPickedCampaign(event.target.value);
             setTouched(true);
           }}
           options={[
-            { value: "", label: "Choose a campaign", disabled: true },
+            { value: "", label: t("Choose a campaign"), disabled: true },
             ...options.map((campaign) => ({ value: campaign.id, label: campaign.name })),
           ]}
           error={campaignError}
@@ -221,9 +228,9 @@ function ClipPostForm({
       )}
 
       <fieldset className="flex flex-col gap-2.5">
-        <legend className={LABEL_CLASS}>Platforms</legend>
+        <legend className={LABEL_CLASS}>{t("Platforms")}</legend>
         {choices.length === 0 ? (
-          <p className="text-sm text-steel">This client has no platform switched on.</p>
+          <p className="text-sm text-steel">{t("This client has no platform switched on.")}</p>
         ) : (
           <div className="flex flex-wrap gap-x-5 gap-y-3">
             {choices.map((choice) => (
@@ -242,7 +249,7 @@ function ClipPostForm({
       </fieldset>
 
       <Textarea
-        label="Caption"
+        label={t("Caption")}
         value={caption}
         onChange={(event) => {
           setCaption(event.target.value);
@@ -253,7 +260,7 @@ function ClipPostForm({
         showCount
         autoFocus
         dir="auto"
-        hint="Goes out on every platform you ticked. Hashtags can be written in the caption."
+        hint={t("Goes out on every platform you ticked. Hashtags can be written in the caption.")}
         error={captionError}
       />
 
@@ -264,7 +271,7 @@ function ClipPostForm({
       </p>
       <DialogActions>
         <Button variant="ghost" onClick={onDone} disabled={make.isPending}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button
           type="submit"
@@ -273,7 +280,7 @@ function ClipPostForm({
           disabled={!canSubmit(problems, options.length > 0)}
           aria-describedby={promiseId}
         >
-          Make a post
+          {t("Make a post")}
         </Button>
       </DialogActions>
     </form>

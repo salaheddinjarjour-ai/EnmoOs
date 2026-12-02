@@ -1,3 +1,4 @@
+import { tPlural } from "@/i18n";
 import {
   BannedWordsErrorDetails,
   compileBannedWords,
@@ -67,7 +68,11 @@ export function hitsByPath(hits: readonly BannedWordHitDto[]): Map<string, Banne
 export function describeHits(hits: readonly BannedWordHitDto[] | undefined): string | null {
   if (!hits || hits.length === 0) return null;
   const terms = [...new Set(hits.map((hit) => hit.match))];
-  return `Banned ${terms.length === 1 ? "word" : "words"}: ${terms.map((term) => `“${term}”`).join(", ")}`;
+  return tPlural(
+    terms.length,
+    { one: "Banned word: {terms}", other: "Banned words: {terms}" },
+    { terms: terms.map((term) => `“${term}”`).join(", ") },
+  );
 }
 
 /** Hashtags are stored with or without "#"; the editor keeps what the writer typed. */

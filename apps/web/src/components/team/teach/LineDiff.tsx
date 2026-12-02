@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { cx } from "@/components/ui/cx";
 import { diffLines, diffSummary } from "./diff";
 
@@ -35,7 +36,7 @@ export function LineDiff({
               {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
             </span>
             <span className="sr-only">
-              {line.kind === "added" ? "Added: " : line.kind === "removed" ? "Removed: " : ""}
+              {line.kind === "added" ? t("Added: ") : line.kind === "removed" ? t("Removed: ") : ""}
             </span>
             <span className="min-w-0">{line.text.replace(/^- /, "")}</span>
           </li>

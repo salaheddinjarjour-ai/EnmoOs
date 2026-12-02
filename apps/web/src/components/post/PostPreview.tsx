@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { aspectRatioFor, pixelSizeFor, type PostDto, type VisualStyleTokens } from "@enmo/shared";
 import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
@@ -77,7 +78,7 @@ export function PostPreview({
 }
 
 function altTextOf(post: PreviewPost): string {
-  return post.copy?.altText.trim() || `${post.ref} visual`;
+  return post.copy?.altText.trim() || t("{ref} visual", { ref: post.ref });
 }
 
 function VisualPreview({
@@ -105,7 +106,7 @@ function VisualPreview({
         <TakeFrame
           take={visual.lead}
           size={master}
-          alt={`${post.ref} visual`}
+          alt={t("{ref} visual", { ref: post.ref })}
           labelled={size === "full"}
           outlined={false}
           fill
@@ -127,7 +128,7 @@ function VisualPreview({
       {size === "compact" ? null : (
         <>
           {count > 1 ? (
-            <span className="absolute top-1.5 right-1.5 inline-flex h-5 items-center rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper  backdrop-blur-sm">
+            <span className="absolute top-1.5 end-1.5 inline-flex h-5 items-center rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper  backdrop-blur-sm">
               <span aria-hidden>
                 {visual.index + 1}/{count}
               </span>
@@ -148,7 +149,7 @@ function VisualPreview({
               {rendering > 0 ? (
                 <span className="inline-flex h-5 items-center gap-1 rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper backdrop-blur-sm">
                   <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
-                  {rendering} rendering
+                  {rich("{rendering} rendering", { rendering })}
                 </span>
               ) : null}
             </span>
@@ -176,7 +177,7 @@ function TextPreview({
     return (
       <div
         role="img"
-        aria-label={`${post.ref} preview, still being written`}
+        aria-label={t("{ref} preview, still being written", { ref: post.ref })}
         className={cx(
           "shimmer relative flex aspect-[9/16] shrink-0 flex-col justify-end border border-line bg-void",
           FRAME[size],
@@ -185,7 +186,7 @@ function TextPreview({
       >
         {size === "full" ? (
           <span aria-hidden className="text-xs text-steel font-medium">
-            Drafting…
+            {t("Drafting…")}
           </span>
         ) : null}
       </div>
@@ -196,7 +197,7 @@ function TextPreview({
   return (
     <div
       role="img"
-      aria-label={`${post.ref} preview: ${text.hook}`}
+      aria-label={t("{ref} preview: {hook}", { ref: post.ref, hook: text.hook })}
       className={cx(
         "relative flex aspect-[9/16] shrink-0 flex-col overflow-hidden border border-line bg-void",
         FRAME[size],

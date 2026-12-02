@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { AssetDto, DesignArtifactDto, PostStatus } from "@enmo/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -74,7 +75,7 @@ export function DesignDraftDialog({
   const list = useDesignArtifacts(artifact?.clientId ?? null);
   const clients = useClients();
   const clientName =
-    clients.data?.find((client) => client.id === artifact?.clientId)?.name ?? "this client";
+    clients.data?.find((client) => client.id === artifact?.clientId)?.name ?? t("this client");
   // The list has loaded and no longer holds it: someone set it aside (or it fell off the list).
   const gone =
     artifact !== null &&
@@ -98,12 +99,13 @@ export function DesignDraftDialog({
           {live?.name}
         </span>
       }
-      description={live ? (gone ? "No longer available" : artifactStatusLine(live)) : undefined}
+      description={live ? (gone ? t("No longer available") : artifactStatusLine(live)) : undefined}
     >
       {live && gone && !busy ? (
         <p className="text-sm leading-relaxed text-steel">
-          This draft is no longer available: someone set it aside. The file in OpenDesign is
-          untouched. Bring it in again from Design to use it.
+          {t(
+            "This draft is no longer available: someone set it aside. The file in OpenDesign is untouched. Bring it in again from Design to use it.",
+          )}
         </p>
       ) : live ? (
         <DraftBody
@@ -183,8 +185,10 @@ function DraftBody({
     discard.mutate(artifact, {
       onSuccess: () => {
         toast.success(
-          "Set aside",
-          `ENMO's copy of ${artifact.name} is removed; the file in OpenDesign is untouched.`,
+          t("Set aside"),
+          t("ENMO's copy of {artifact} is removed; the file in OpenDesign is untouched.", {
+            artifact: artifact.name,
+          }),
         );
         onClose();
       },
@@ -206,9 +210,11 @@ function DraftBody({
             {used ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-raised px-4 py-3">
                 <p className="text-sm text-paper">
-                  <span className="font-semibold">In use as {usedAs(artifact)}</span>
+                  <span className="font-semibold">
+                    {rich("In use as {usedAs}", { usedAs: usedAs(artifact) })}
+                  </span>
                   {artifact.asset?.isCurrent === false ? (
-                    <span className="text-steel"> · replaced since by a newer version</span>
+                    <span className="text-steel"> {t("· replaced since by a newer version")}</span>
                   ) : null}
                 </p>
                 {actions.openAsset ? (
@@ -224,8 +230,9 @@ function DraftBody({
             ) : null}
             {artifact.kind === "FILE" && artifact.status === "STAGED" ? (
               <p className="text-sm leading-relaxed text-steel">
-                Only pictures and videos can be used in EnmoLab. This stays a Design file: download
-                it, or set it aside.
+                {t(
+                  "Only pictures and videos can be used in EnmoLab. This stays a Design file: download it, or set it aside.",
+                )}
               </p>
             ) : null}
             {apply.isError ? <FormAlert>{errorMessage(apply.error)}</FormAlert> : null}
@@ -247,9 +254,9 @@ function DraftBody({
           />
         ) : step.kind === "confirm-new" ? (
           <Confirm
-            title={`Use as a new ${kindWord(artifact.kind)}`}
+            title={t("Use as a new {kindWord}", { kindWord: kindWord(artifact.kind) })}
             sentence={newPreview(artifact.kind, clientName)}
-            confirmLabel="Use it"
+            confirmLabel={t("Use it")}
             pending={apply.isPending}
             error={apply.isError ? apply.error : null}
             onBack={() => go({ kind: "main" })}
@@ -257,10 +264,10 @@ function DraftBody({
           />
         ) : (
           <Confirm
-            title="Set aside this draft?"
+            title={t("Set aside this draft?")}
             sentence={setAsideNote(artifact.name)}
-            confirmLabel="Set aside"
-            backLabel="Keep it"
+            confirmLabel={t("Set aside")}
+            backLabel={t("Keep it")}
             tone="danger"
             pending={discard.isPending}
             error={discard.isError ? discard.error : null}
@@ -275,7 +282,7 @@ function DraftBody({
         <div className="sticky bottom-0 z-10 -mx-6 -mb-5 flex flex-wrap items-center gap-2 border-t border-line bg-panel px-6 pt-4 pb-5 max-sm:-mx-4 max-sm:-mb-[calc(1rem+var(--safe-bottom))] max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,var(--safe-bottom))]">
           {actions.useVersion ? (
             <Button variant="primary" onClick={() => go({ kind: "pick" })}>
-              Use as the next version of…
+              {t("Use as the next version of…")}
             </Button>
           ) : null}
           {actions.useNew ? (
@@ -285,16 +292,16 @@ function DraftBody({
           ) : null}
           {download ? (
             <a href={download} download className={buttonClasses("secondary", "md")}>
-              Download
+              {t("Download")}
             </a>
           ) : null}
           {actions.setAside ? (
             <Button
               variant="ghost"
-              className="sm:ml-auto"
+              className="sm:ms-auto"
               onClick={() => go({ kind: "set-aside" })}
             >
-              Set aside
+              {t("Set aside")}
             </Button>
           ) : null}
         </div>
@@ -317,7 +324,7 @@ function Preview({ artifact, compact }: { artifact: DesignArtifactDto; compact: 
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={preview.src}
-            alt={`${artifact.name}, as brought in from Design`}
+            alt={t("{artifact}, as brought in from Design", { artifact: artifact.name })}
             decoding="async"
             draggable={false}
             className="max-h-full max-w-full object-contain"
@@ -331,7 +338,7 @@ function Preview({ artifact, compact }: { artifact: DesignArtifactDto; compact: 
           <FileGlyph kind="VIDEO" className="absolute size-10 text-steel" />
           <video
             src={preview.src}
-            aria-label={`${artifact.name}, as brought in from Design`}
+            aria-label={t("{artifact}, as brought in from Design", { artifact: artifact.name })}
             controls={!compact}
             muted
             playsInline
@@ -345,10 +352,10 @@ function Preview({ artifact, compact }: { artifact: DesignArtifactDto; compact: 
         <div className="flex items-center gap-4 rounded-xl border border-line bg-raised px-4 py-4">
           <FileGlyph kind="FILE" className="size-10 flex-none text-steel" />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <p dir="auto" className="truncate text-sm font-semibold text-paper text-left">
+            <p dir="auto" className="truncate text-sm font-semibold text-paper text-app-start">
               {artifact.name}
             </p>
-            <p className="text-xs text-steel">Design file · download only</p>
+            <p className="text-xs text-steel">{t("Design file · download only")}</p>
           </div>
         </div>
       );
@@ -361,8 +368,8 @@ function Preview({ artifact, compact }: { artifact: DesignArtifactDto; compact: 
           )}
         >
           {artifact.status === "FAILED"
-            ? "Nothing was kept of this file."
-            : "There is no copy to show any more."}
+            ? t("Nothing was kept of this file.")
+            : t("There is no copy to show any more.")}
         </p>
       );
   }
@@ -376,33 +383,33 @@ function Facts({ artifact }: { artifact: DesignArtifactDto }) {
     artifact.mimeType && artifact.kind !== "FILE" ? artifact.mimeType.split("/")[1] : null;
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-1">
-      <Fact label="In OpenDesign" wide>
+      <Fact label={t("In OpenDesign")} wide>
         <span className="tabular-nums text-xs [overflow-wrap:anywhere]">{artifact.path}</span>
       </Fact>
-      <Fact label="Kind">
+      <Fact label={t("Kind")}>
         {kindLabel(artifact.kind)}
         {type ? <span className="text-steel"> · {type.toUpperCase()}</span> : null}
       </Fact>
-      {artifact.bytes !== null ? <Fact label="Size">{fileSize(artifact.bytes)}</Fact> : null}
-      {pixels ? <Fact label="Pixels">{pixels}</Fact> : null}
-      {length ? <Fact label="Length">{length}</Fact> : null}
-      <Fact label="Brought in">
-        {artifact.createdBy?.name ?? "Not recorded"}
+      {artifact.bytes !== null ? <Fact label={t("Size")}>{fileSize(artifact.bytes)}</Fact> : null}
+      {pixels ? <Fact label={t("Pixels")}>{pixels}</Fact> : null}
+      {length ? <Fact label={t("Length")}>{length}</Fact> : null}
+      <Fact label={t("Brought in")}>
+        {artifact.createdBy?.name ?? t("Not recorded")}
         <span className="text-steel">
           {" · "}
           <time dateTime={artifact.createdAt}>{formatDateTime(artifact.createdAt)}</time>
         </span>
       </Fact>
-      <Fact label="Last changed in OpenDesign">
+      <Fact label={t("Last changed in OpenDesign")}>
         {artifact.modifiedAt ? (
           <time dateTime={artifact.modifiedAt}>{formatDateTime(artifact.modifiedAt)}</time>
         ) : (
-          "Not recorded"
+          t("Not recorded")
         )}
       </Fact>
       {artifact.appliedAt ? (
-        <Fact label="Used">
-          {artifact.appliedBy?.name ?? "Not recorded"}
+        <Fact label={t("Used")}>
+          {artifact.appliedBy?.name ?? t("Not recorded")}
           <span className="text-steel">
             {" · "}
             <time dateTime={artifact.appliedAt}>{formatDateTime(artifact.appliedAt)}</time>
@@ -410,7 +417,7 @@ function Facts({ artifact }: { artifact: DesignArtifactDto }) {
         </Fact>
       ) : null}
       {fingerprint ? (
-        <Fact label="The exact copy ENMO holds" wide>
+        <Fact label={t("The exact copy ENMO holds")} wide>
           <span title={artifact.digest ?? undefined} className="tabular-nums text-xs">
             {fingerprint}
           </span>
@@ -487,8 +494,12 @@ function TargetPicker({
   const posts = usePostStatuses(artifact.clientId);
   const word = kindWord(artifact.kind);
   const groups = [
-    { id: "shots", title: "Shots of posts", query: shots },
-    { id: "loose", title: `${word === "video" ? "Videos" : "Pictures"} on no post`, query: loose },
+    { id: "shots", title: t("Shots of posts"), query: shots },
+    {
+      id: "loose",
+      title: word === "video" ? t("Videos on no post") : t("Pictures on no post"),
+      query: loose,
+    },
   ].map((group) => ({
     ...group,
     items: targetsOf(group.query.data?.pages.flatMap((page) => page.items) ?? [], kind),
@@ -501,15 +512,17 @@ function TargetPicker({
     <section aria-labelledby="design-target-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h3 id="design-target-title" className="text-sm font-semibold text-paper">
-          Use as the next version of…
+          {t("Use as the next version of…")}
         </h3>
         <p className="text-sm leading-relaxed text-steel">
-          {clientName}&apos;s {word}s as they are now. The one you choose keeps its earlier
-          versions; this becomes the newest.
+          {rich(
+            "{clientName}'s {word}s as they are now. The one you choose keeps its earlier versions; this becomes the newest.",
+            { clientName, word },
+          )}
         </p>
       </div>
       {loading ? (
-        <LoadingRegion label="Loading what it can replace">
+        <LoadingRegion label={t("Loading what it can replace")}>
           <div className="flex flex-col gap-2">
             {Array.from({ length: 3 }, (_, index) => (
               <Skeleton key={index} className="h-20 w-full rounded-xl" />
@@ -520,12 +533,15 @@ function TargetPicker({
         <div className="flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(failed.query.error)}</FormAlert>
           <Button size="sm" onClick={() => void failed.query.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : empty ? (
         <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-steel">
-          {clientName} has no finished {word} to replace yet. Use it as a new {word} instead.
+          {rich(
+            "{clientName} has no finished {word} to replace yet. Use it as a new {word} instead.",
+            { clientName, word },
+          )}
         </p>
       ) : (
         groups.map((group) =>
@@ -541,7 +557,7 @@ function TargetPicker({
                         type="button"
                         onClick={() => onPick(asset)}
                         disabled={blocked !== null}
-                        className="flex w-full items-center gap-3 rounded-xl border border-line px-3 py-2 text-left transition-colors duration-200 ease-enmo enabled:hover:border-line-strong enabled:hover:bg-raised disabled:cursor-not-allowed"
+                        className="flex w-full items-center gap-3 rounded-xl border border-line px-3 py-2 text-start transition-colors duration-200 ease-enmo enabled:hover:border-line-strong enabled:hover:bg-raised disabled:cursor-not-allowed"
                       >
                         <span className={cx(blocked && "opacity-50")}>
                           <Thumb asset={asset} />
@@ -561,8 +577,8 @@ function TargetPicker({
                           ) : null}
                         </span>
                         {asset.provider === "mock" ? (
-                          <Badge tone="muted" className="ml-auto">
-                            Stand-in
+                          <Badge tone="muted" className="ms-auto">
+                            {t("Stand-in")}
                           </Badge>
                         ) : null}
                       </button>
@@ -578,7 +594,7 @@ function TargetPicker({
                   loading={group.query.isFetchingNextPage}
                   onClick={() => void group.query.fetchNextPage()}
                 >
-                  Show more
+                  {t("Show more")}
                 </Button>
               ) : null}
             </div>
@@ -587,7 +603,7 @@ function TargetPicker({
       )}
       <div className="flex justify-start border-t border-line pt-4">
         <Button variant="ghost" onClick={onBack}>
-          Back
+          {t("Back")}
         </Button>
       </div>
     </section>
@@ -613,7 +629,7 @@ function ConfirmVersion({
   const posts = usePostStatuses(target.client.id);
   return (
     <Confirm
-      title={`Use as the next version of ${targetLabel(target)}`}
+      title={t("Use as the next version of {targetLabel}", { targetLabel: targetLabel(target) })}
       lead={
         <div className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
           <Thumb asset={target} />
@@ -624,7 +640,7 @@ function ConfirmVersion({
         </div>
       }
       sentence={applyPreview(target, nextVersionOf(detail.data), posts.statusOf(target.post?.id))}
-      confirmLabel="Use it"
+      confirmLabel={t("Use it")}
       pending={pending}
       error={error}
       onBack={onBack}
@@ -638,7 +654,7 @@ function Confirm({
   lead,
   sentence,
   confirmLabel,
-  backLabel = "Back",
+  backLabel = t("Back"),
   tone = "primary",
   pending,
   error,

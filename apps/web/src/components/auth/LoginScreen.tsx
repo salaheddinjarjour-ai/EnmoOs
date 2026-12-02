@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { LoginRequest } from "@enmo/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -12,7 +13,7 @@ import { AuthLayout, AuthPanel } from "./AuthLayout";
 
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 401) {
-    return "That email and password don't match an active account.";
+    return t("That email and password don't match an active account.");
   }
   return errorMessage(error);
 }
@@ -35,7 +36,7 @@ export function LoginScreen() {
     event.preventDefault();
     const parsed = LoginRequest.safeParse({ email, password });
     if (!parsed.success) {
-      setFormError("Enter the email and password for your ENMO account.");
+      setFormError(t("Enter the email and password for your ENMO account."));
       return;
     }
     setFormError(null);
@@ -46,10 +47,10 @@ export function LoginScreen() {
 
   return (
     <AuthLayout>
-      <AuthPanel title="Sign in" description="Internal access for the Enmo team.">
+      <AuthPanel title={t("Sign in")} description={t("Internal access for the Enmo team.")}>
         <form onSubmit={submit} noValidate className="flex flex-col gap-5">
           <Input
-            label="Email"
+            label={t("Email")}
             type="email"
             name="email"
             autoComplete="email"
@@ -62,7 +63,7 @@ export function LoginScreen() {
             required
           />
           <Input
-            label="Password"
+            label={t("Password")}
             type="password"
             name="password"
             autoComplete="current-password"
@@ -79,15 +80,15 @@ export function LoginScreen() {
             loading={login.isPending || login.isSuccess}
             className="mt-1 w-full"
           >
-            Sign in
+            {t("Sign in")}
           </Button>
         </form>
         <div className="mt-5 flex flex-col gap-3">
           <ButtonLink href="/forgot-password" variant="ghost" className="w-full">
-            Forgot your password?
+            {t("Forgot your password?")}
           </ButtonLink>
           <p className="text-center text-xs leading-relaxed text-steel">
-            New to the team? Ask an admin for an invite link.
+            {t("New to the team? Ask an admin for an invite link.")}
           </p>
         </div>
       </AuthPanel>

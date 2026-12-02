@@ -60,6 +60,12 @@ const ROUTES: readonly RouteCase[] = [
   { method: "GET", route: "/v1/auth/me", access: "session" },
   { method: "POST", route: "/v1/auth/welcomed", access: "session" },
   {
+    method: "PUT",
+    route: "/v1/auth/language",
+    access: "session",
+    payload: () => ({ language: "ar" }),
+  },
+  {
     method: "POST",
     route: "/v1/auth/password",
     access: "session",

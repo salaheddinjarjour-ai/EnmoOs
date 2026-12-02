@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { CampaignDto, ChatMessageDto } from "@enmo/shared";
 import { usePostMessage } from "@/hooks/useThread";
 import { useRequestPlanChanges } from "@/hooks/useTaskGraph";
@@ -48,16 +49,16 @@ export function Composer({
 
   return (
     <MessageField
-      label="Message the Manager"
+      label={t("Message the Manager")}
       labelHidden
       placeholder={
         mode.kind === "closed"
           ? mode.reason
           : !allowed
-            ? "Your role can read this thread but not post to it."
+            ? t("Your role can read this thread but not post to it.")
             : mode.placeholder
       }
-      submitLabel={mode.kind === "plan-changes" ? "Request changes" : "Send"}
+      submitLabel={mode.kind === "plan-changes" ? t("Request changes") : t("Send")}
       disabled={mode.kind === "closed" || !allowed}
       pending={pending}
       error={error ? errorMessage(error) : null}

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { AspectRatio } from "@enmo/shared";
 import { cx } from "@/components/ui/cx";
 import { frameSizeOf } from "./media";
@@ -23,23 +24,23 @@ export function LineageTimeline({
   onSelect: (id: string) => void;
 }) {
   return (
-    <ol aria-label="Versions" className="flex items-start gap-2 overflow-x-auto pb-1">
+    <ol aria-label={t("Versions")} className="flex items-start gap-2 overflow-x-auto pb-1">
       {steps.map((step, index) => {
         const { take } = step;
         const selected = take.id === selectedId;
         const fromDesign = take.params.origin === "design";
         // The word under the frame, and the rest of the version's state after it.
         const shown = step.current
-          ? "Current"
+          ? t("Current")
           : step.pending || take.status !== "READY"
             ? take.status
             : fromDesign
-              ? "From Design"
+              ? t("From Design")
               : "";
         const state = [
           shown ? shown.toLowerCase() : null,
           shown === take.status ? null : take.status.toLowerCase(),
-          step.current && fromDesign ? "brought in from Design" : null,
+          step.current && fromDesign ? t("brought in from Design") : null,
         ]
           .filter(Boolean)
           .join(", ");

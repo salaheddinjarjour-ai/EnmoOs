@@ -1,12 +1,13 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   CreateInviteRequest,
   INVITE_TTL_DAYS,
   Role,
-  ROLE_LABEL,
   type CreateInviteResponse,
 } from "@enmo/shared";
+import { ROLE_LABEL } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { CopyField } from "@/components/ui/CopyField";
@@ -26,9 +27,9 @@ import { errorMessage, fieldErrors } from "@/lib/api";
 const ROLE_OPTIONS = Role.options.map((role) => ({ value: role, label: ROLE_LABEL[role] }));
 
 const ROLE_HINT: Readonly<Record<Role, string>> = {
-  ADMIN: "Everything, including the team, audit log and connected accounts.",
-  MANAGER: "Edits clients, approves plans and spend, reschedules publishing.",
-  EDITOR: "Briefs campaigns, edits copy and decides approvals where the chain allows.",
+  ADMIN: t("Everything, including the team, audit log and connected accounts."),
+  MANAGER: t("Edits clients, approves plans and spend, reschedules publishing."),
+  EDITOR: t("Briefs campaigns, edits copy and decides approvals where the chain allows."),
 };
 
 export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -36,8 +37,10 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
     <Dialog
       open={open}
       onClose={onClose}
-      title="Invite a teammate"
-      description={`They get a one-time link that expires in ${INVITE_TTL_DAYS} days.`}
+      title={t("Invite a teammate")}
+      description={t("They get a one-time link that expires in {INVITE_TTL_DAYS} days.", {
+        INVITE_TTL_DAYS,
+      })}
       size="md"
     >
       <InviteFlow onClose={onClose} />
@@ -62,7 +65,7 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
     const parsed = CreateInviteRequest.safeParse({ email, role });
     if (!parsed.success) {
       const issues = fieldErrors(parsed.error);
-      setErrors(issues.email ? { ...issues, email: "Enter a valid email address" } : issues);
+      setErrors(issues.email ? { ...issues, email: t("Enter a valid email address") } : issues);
       return;
     }
     setErrors({});
@@ -83,16 +86,21 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
         <div className="flex items-start gap-3 rounded-md border border-enmo/25 bg-enmo/[0.05] px-4 py-3">
           <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-enmo" />
           <p className="text-sm leading-relaxed text-paper">
-            Invite ready for <span className="tabular-nums text-[13px]">{invite.email}</span> as{" "}
-            {ROLE_LABEL[invite.role]}. Share the link directly; it works once and expires{" "}
-            {formatDate(invite.expiresAt)}.
+            {rich(
+              "Invite ready for {email} as {role}. Share the link directly; it works once and expires {date}.",
+              {
+                email: <span className="tabular-nums text-[13px]">{invite.email}</span>,
+                role: ROLE_LABEL[invite.role],
+                date: formatDate(invite.expiresAt),
+              },
+            )}
           </p>
         </div>
         <CopyField
-          label="Invite link"
+          label={t("Invite link")}
           value={created.link}
           buttonVariant="primary"
-          hint="This is the only time the link is shown."
+          hint={t("This is the only time the link is shown.")}
         />
         <DialogActions>
           <Button
@@ -103,10 +111,10 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
               create.reset();
             }}
           >
-            Invite another
+            {t("Invite another")}
           </Button>
           <Button variant="secondary" onClick={onClose}>
-            Done
+            {t("Done")}
           </Button>
         </DialogActions>
       </div>
@@ -119,7 +127,7 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <Input
-        label="Email"
+        label={t("Email")}
         type="email"
         inputMode="email"
         autoComplete="off"
@@ -131,7 +139,7 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
         required
       />
       <Select
-        label="Role"
+        label={t("Role")}
         value={role}
         onChange={(event) => setRole(Role.parse(event.target.value))}
         options={ROLE_OPTIONS}
@@ -141,10 +149,10 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
       {formError ? <FormAlert>{formError}</FormAlert> : null}
       <DialogActions>
         <Button variant="ghost" onClick={onClose} disabled={create.isPending}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" variant="primary" loading={create.isPending}>
-          Create invite
+          {t("Create invite")}
         </Button>
       </DialogActions>
     </form>

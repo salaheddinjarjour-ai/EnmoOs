@@ -1,5 +1,6 @@
 "use client";
 
+import { isArabic, t } from "@/i18n";
 import type { Capability } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -62,7 +63,7 @@ function Tabs({ capabilities, counts, clientId }: TopNavProps & { clientId: stri
   const current = activeTab(pathname);
 
   return (
-    <nav aria-label="Primary" className="flex min-w-0 items-stretch">
+    <nav aria-label={t("Primary")} className="flex min-w-0 items-stretch">
       {MAIN_TABS.map((tab) => {
         const primary = tabPrimary(tab.id);
         if (!primary) {
@@ -102,7 +103,7 @@ function Tabs({ capabilities, counts, clientId }: TopNavProps & { clientId: stri
                 >
                   {badge}
                 </span>
-                <span className="sr-only">{`, ${count} waiting on you`}</span>
+                <span className="sr-only">{t(", {count} waiting on you", { count })}</span>
               </>
             ) : null}
           </Link>
@@ -142,9 +143,11 @@ function MoreMenu({
     const position = () => {
       const rect = button.current?.getBoundingClientRect();
       if (!rect) return;
+      // Under the button, from the edge the language starts at.
+      const wanted = isArabic() ? rect.right - MENU_WIDTH : rect.left;
       const left = Math.max(
         MENU_MARGIN,
-        Math.min(rect.left, window.innerWidth - MENU_WIDTH - MENU_MARGIN),
+        Math.min(wanted, window.innerWidth - MENU_WIDTH - MENU_MARGIN),
       );
       setPlace({ top: rect.bottom + 6, left });
     };

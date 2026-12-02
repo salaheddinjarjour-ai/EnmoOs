@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { Capability } from "@enmo/shared";
 import { withClient } from "./client-param";
 
@@ -28,15 +29,15 @@ export interface MainTab {
 }
 
 export const MAIN_TABS: readonly MainTab[] = [
-  { id: "home", label: "Home" },
-  { id: "brief", label: "Brief" },
-  { id: "lab", label: "EnmoLab" },
-  { id: "tasks", label: "Tasks" },
-  { id: "projects", label: "Projects" },
-  { id: "calendar", label: "Calendar" },
-  { id: "results", label: "Results" },
-  { id: "clients", label: "Clients" },
-  { id: "more", label: "More" },
+  { id: "home", label: t("Home") },
+  { id: "brief", label: t("Brief") },
+  { id: "lab", label: t("EnmoLab") },
+  { id: "tasks", label: t("Tasks") },
+  { id: "projects", label: t("Projects") },
+  { id: "calendar", label: t("Calendar") },
+  { id: "results", label: t("Results") },
+  { id: "clients", label: t("Clients") },
+  { id: "more", label: t("More") },
 ];
 
 export interface NavItem {
@@ -74,17 +75,17 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   {
     href: "/home",
-    label: "Home",
+    label: t("Home"),
     icon: "home",
     tab: "home",
     primary: true,
     shortcut: "h",
     takesClient: true,
   },
-  { href: "/command", label: "Overview", icon: "command", tab: "home", shortcut: "o" },
+  { href: "/command", label: t("Overview"), icon: "command", tab: "home", shortcut: "o" },
   {
     href: "/brief",
-    label: "Brief",
+    label: t("Brief"),
     icon: "brief",
     tab: "brief",
     primary: true,
@@ -93,7 +94,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: "/brainstorm",
-    label: "Brainstorm",
+    label: t("Brainstorm"),
     icon: "brainstorm",
     tab: "brief",
     shortcut: "n",
@@ -103,7 +104,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Works without a client; with one in the client bar it starts from the client's name.
   {
     href: "/logo",
-    label: "Logo ideas",
+    label: t("Logo ideas"),
     icon: "logo",
     tab: "brief",
     shortcut: "i",
@@ -111,7 +112,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: "/lab",
-    label: "EnmoLab",
+    label: t("EnmoLab"),
     icon: "vault",
     tab: "lab",
     primary: true,
@@ -123,7 +124,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: "/approvals",
-    label: "Approvals",
+    label: t("Approvals"),
     icon: "approvals",
     tab: "lab",
     shortcut: "a",
@@ -134,7 +135,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // bar's client; a client picked in its own filter is carried on like any other `?client=`.
   {
     href: "/tasks",
-    label: "Tasks",
+    label: t("Tasks"),
     icon: "tasks",
     tab: "tasks",
     primary: true,
@@ -144,7 +145,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // What ENMO is doing for each client, stage by stage. Team-wide, like the Tasks board.
   {
     href: "/projects",
-    label: "Projects",
+    label: t("Projects"),
     icon: "projects",
     tab: "projects",
     primary: true,
@@ -153,7 +154,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: "/calendar",
-    label: "Calendar",
+    label: t("Calendar"),
     icon: "calendar",
     tab: "calendar",
     primary: true,
@@ -163,7 +164,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: "/results",
-    label: "Results",
+    label: t("Results"),
     icon: "results",
     tab: "results",
     primary: true,
@@ -174,7 +175,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: "/clients",
-    label: "Clients",
+    label: t("Clients"),
     icon: "clients",
     tab: "clients",
     primary: true,
@@ -183,12 +184,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     matches: ["/welcome"],
   },
   // Who the agents are, what each one owns and the craft notes it works from (read-only).
-  { href: "/team", label: "The Team", icon: "team", tab: "more", shortcut: "t" },
+  { href: "/team", label: t("The Team"), icon: "team", tab: "more", shortcut: "t" },
   // Everything about the system from an IT and development point of view: its status, the outside
   // services' keys and accounts (Phase 2, unit J), usage and the changelog.
   {
     href: "/developer",
-    label: "Developer",
+    label: t("Developer"),
     icon: "developer",
     tab: "more",
     shortcut: "d",
@@ -197,7 +198,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: "/admin/users",
-    label: "Admin",
+    label: t("Admin"),
     icon: "admin",
     tab: "more",
     shortcut: "u",

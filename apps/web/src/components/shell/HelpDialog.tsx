@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { Dialog } from "@/components/ui/Dialog";
 import { useCompact } from "@/lib/use-compact";
 
@@ -10,20 +11,28 @@ import { useCompact } from "@/lib/use-compact";
 
 const STEPS: readonly { title: string; body: string }[] = [
   {
-    title: "Say what you want in Brief",
-    body: "Pick the client, then type it the way you would tell a colleague. A campaign comes back as a plan to read first.",
+    title: t("Say what you want in Brief"),
+    body: t(
+      "Pick the client, then type it the way you would tell a colleague. A campaign comes back as a plan to read first.",
+    ),
   },
   {
-    title: "Read the plan",
-    body: "It lists what will be made, for which platforms and in what order. Ask for a change in the same chat and you get a new version to read.",
+    title: t("Read the plan"),
+    body: t(
+      "It lists what will be made, for which platforms and in what order. Ask for a change in the same chat and you get a new version to read.",
+    ),
   },
   {
-    title: "Review each piece in EnmoLab",
-    body: "Every image, video and post is there. Ask for a change under the piece itself; it updates in place and keeps its older versions.",
+    title: t("Review each piece in EnmoLab"),
+    body: t(
+      "Every image, video and post is there. Ask for a change under the piece itself; it updates in place and keeps its older versions.",
+    ),
   },
   {
-    title: "Approve, then publish",
-    body: "Approving a piece says it is ready. Posting it is a separate step on the Calendar, and Results show how it did.",
+    title: t("Approve, then publish"),
+    body: t(
+      "Approving a piece says it is ready. Posting it is a separate step on the Calendar, and Results show how it did.",
+    ),
   },
 ];
 
@@ -34,8 +43,8 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
       open={open}
       onClose={onClose}
       size="md"
-      title="How ENMO OS works"
-      description="Four steps, from an idea to a published post."
+      title={t("How ENMO OS works")}
+      description={t("Four steps, from an idea to a published post.")}
     >
       <ol className="flex flex-col gap-4">
         {STEPS.map((step, index) => (
@@ -56,14 +65,16 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
       <p className="mt-5 text-sm leading-relaxed text-steel">
         {compact ? (
           <>
-            The bar at the bottom has the main places, and More has the rest. The tabs under the
-            client&apos;s name change with the place you are in.
+            {t(
+              "The bar at the bottom has the main places, and More has the rest. The tabs under the client's name change with the place you are in.",
+            )}
           </>
         ) : (
           <>
-            The tabs across the top are the main places. The tools on the right change with the
-            place you are in. For the keyboard shortcuts, close this and press{" "}
-            <kbd className="rounded border border-line-strong px-1 text-xs">?</kbd>.
+            {rich(
+              "The tabs across the top are the main places. The tools on the right change with the place you are in. For the keyboard shortcuts, close this and press {kbd}.",
+              { kbd: <kbd className="rounded border border-line-strong px-1 text-xs">?</kbd> },
+            )}
           </>
         )}
       </p>

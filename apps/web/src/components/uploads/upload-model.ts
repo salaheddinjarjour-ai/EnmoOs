@@ -1,12 +1,12 @@
+import { t } from "@/i18n";
 import {
   DOCUMENT_TYPES,
-  refuseUpload,
-  uploadKindLabel,
   type TranscriptSegment,
   type TranscriptSummaryDto,
   type UploadDto,
   type UploadKind,
 } from "@enmo/shared";
+import { refuseUpload, uploadKindLabel } from "@/i18n/shared";
 
 /*
  * Pure logic of the uploader and the Footage shelf (Phase 2, unit B): which kind a picked file is,
@@ -104,7 +104,7 @@ export function recordingFileName(mimeType: string, at: Date): string {
   const stamp = `${at.getFullYear()}-${part(at.getMonth() + 1)}-${part(at.getDate())} ${part(at.getHours())}.${part(at.getMinutes())}`;
   const essence = mimeType.split(";")[0]!.trim().toLowerCase();
   const extension = essence === "audio/mp4" ? "m4a" : essence === "audio/ogg" ? "ogg" : "webm";
-  return `Voice note ${stamp}.${extension}`;
+  return t("Voice note {stamp}.{extension}", { stamp, extension });
 }
 
 /** The Upload-Metadata of a new upload (the API reads exactly these keys). */
@@ -192,8 +192,9 @@ export function tasksReducer(tasks: readonly UploadTask[], action: TaskAction): 
 }
 
 /** What the Footage shelf says when recordings sit in a public bucket (no R2_PRIVATE_BUCKET). */
-export const FOOTAGE_NOT_PRIVATE_LINE =
-  "Recordings are protected only by their link until a private bucket is set.";
+export const FOOTAGE_NOT_PRIVATE_LINE = t(
+  "Recordings are protected only by their link until a private bucket is set.",
+);
 
 /**
  * The one quiet line under the shelf's heading when footage is not private; null while the
@@ -227,13 +228,23 @@ export function visibleTasks(
 export function taskLine(task: UploadTask): string {
   switch (task.state) {
     case "uploading":
-      return `${task.resumed ? "Continuing · " : ""}${formatBytes(task.sent)} of ${formatBytes(task.total)} · ${percent(task.sent, task.total)}%`;
+      return task.resumed
+        ? t("Continuing · {bytes} of {bytes2} · {percent}%", {
+            bytes: formatBytes(task.sent),
+            bytes2: formatBytes(task.total),
+            percent: percent(task.sent, task.total),
+          })
+        : t("{bytes} of {bytes2} · {percent}%", {
+            bytes: formatBytes(task.sent),
+            bytes2: formatBytes(task.total),
+            percent: percent(task.sent, task.total),
+          });
     case "paused":
-      return `Paused at ${percent(task.sent, task.total)}%`;
+      return t("Paused at {percent}%", { percent: percent(task.sent, task.total) });
     case "finishing":
-      return "Saving the file…";
+      return t("Saving the file…");
     case "failed":
-      return task.error ?? "The upload stopped";
+      return task.error ?? t("The upload stopped");
   }
 }
 
@@ -242,21 +253,21 @@ export function taskLine(task: UploadTask): string {
 export type RowTone = "neutral" | "muted" | "positive" | "warning" | "negative";
 
 export function uploadStatus(upload: UploadDto): { label: string; tone: RowTone } {
-  if (upload.status === "FAILED") return { label: "Failed", tone: "negative" };
-  if (upload.status === "UPLOADING") return { label: "Uploading", tone: "warning" };
+  if (upload.status === "FAILED") return { label: t("Failed"), tone: "negative" };
+  if (upload.status === "UPLOADING") return { label: t("Uploading"), tone: "warning" };
   const transcript = upload.transcript;
-  if (!transcript) return { label: "Ready", tone: "positive" };
+  if (!transcript) return { label: t("Ready"), tone: "positive" };
   switch (transcript.status) {
     case "QUEUED":
-      return { label: "Waiting to transcribe", tone: "muted" };
+      return { label: t("Waiting to transcribe"), tone: "muted" };
     case "RUNNING":
-      return { label: "Transcribing", tone: "warning" };
+      return { label: t("Transcribing"), tone: "warning" };
     case "FAILED":
-      return { label: "Transcript failed", tone: "negative" };
+      return { label: t("Transcript failed"), tone: "negative" };
     case "READY":
       return isSampleTranscript(transcript)
-        ? { label: "Sample transcript", tone: "warning" }
-        : { label: "Transcribed", tone: "positive" };
+        ? { label: t("Sample transcript"), tone: "warning" }
+        : { label: t("Transcribed"), tone: "positive" };
   }
 }
 
@@ -279,7 +290,7 @@ export function sampleTranscriptLine(
   transcript: TranscriptSource | null | undefined,
 ): string | null {
   return isSampleTranscript(transcript)
-    ? "Sample text made without a transcription service, not what was said."
+    ? t("Sample text made without a transcription service, not what was said.")
     : null;
 }
 
@@ -292,8 +303,8 @@ export function voiceNoteUse(transcript: TranscriptSource | null | undefined): {
   variant: "primary" | "secondary";
 } {
   return isSampleTranscript(transcript)
-    ? { label: "Use the sample anyway", variant: "secondary" }
-    : { label: "Use in the brief", variant: "primary" };
+    ? { label: t("Use the sample anyway"), variant: "secondary" }
+    : { label: t("Use in the brief"), variant: "primary" };
 }
 
 /** True while the transcript is still being made, so a screen keeps asking. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { ChangePasswordRequest, PASSWORD_MIN_LENGTH } from "@enmo/shared";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -16,8 +17,8 @@ export function ChangePasswordDialog({ open, onClose }: { open: boolean; onClose
     <Dialog
       open={open}
       onClose={onClose}
-      title="Change password"
-      description="Setting a new password needs the current one."
+      title={t("Change password")}
+      description={t("Setting a new password needs the current one.")}
       size="sm"
     >
       <ChangePasswordForm onDone={onClose} />
@@ -37,13 +38,13 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
     event.preventDefault();
     const parsed = ChangePasswordRequest.safeParse({ currentPassword, newPassword });
     const nextErrors: Record<string, string> = parsed.success ? {} : fieldErrors(parsed.error);
-    if (confirm !== newPassword) nextErrors.confirm = "The passwords don't match";
+    if (confirm !== newPassword) nextErrors.confirm = t("The passwords don't match");
     setErrors(nextErrors);
     if (!parsed.success || nextErrors.confirm) return;
 
     change.mutate(parsed.data, {
       onSuccess: () => {
-        toast.success("Password changed");
+        toast.success(t("Password changed"));
         onDone();
       },
       onError: (error) => setErrors(fieldErrors(error)),
@@ -53,37 +54,40 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <Input
-        label="Current password"
+        label={t("Current password")}
         type="password"
         autoComplete="current-password"
         value={currentPassword}
         onChange={(event) => setCurrentPassword(event.target.value)}
         hint={
           <>
-            Forgot it?{" "}
-            <Link
-              href="/forgot-password"
-              className="text-paper underline underline-offset-4 hover:text-enmo"
-            >
-              Ask an admin for a reset link
-            </Link>
+            {rich("Forgot it? <link>Ask an admin for a reset link</link>", {
+              link: (text) => (
+                <Link
+                  href="/forgot-password"
+                  className="text-paper underline underline-offset-4 hover:text-enmo"
+                >
+                  {text}
+                </Link>
+              ),
+            })}
           </>
         }
         error={errors.currentPassword}
         required
       />
       <Input
-        label="New password"
+        label={t("New password")}
         type="password"
         autoComplete="new-password"
         value={newPassword}
         onChange={(event) => setNewPassword(event.target.value)}
-        hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
+        hint={t("At least {PASSWORD_MIN_LENGTH} characters.", { PASSWORD_MIN_LENGTH })}
         error={errors.newPassword}
         required
       />
       <Input
-        label="Confirm new password"
+        label={t("Confirm new password")}
         type="password"
         autoComplete="new-password"
         value={confirm}
@@ -94,10 +98,10 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
       {change.isError ? <FormAlert>{errorMessage(change.error)}</FormAlert> : null}
       <DialogActions>
         <Button variant="ghost" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" variant="primary" loading={change.isPending}>
-          Change password
+          {t("Change password")}
         </Button>
       </DialogActions>
     </form>

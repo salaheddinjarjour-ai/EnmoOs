@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { FormEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -92,13 +93,13 @@ export function SaveBar({
                 dirty ? "bg-paper" : "bg-steel/40",
               )}
             />
-            {dirty ? "Unsaved changes" : "All changes saved"}
+            {dirty ? t("Unsaved changes") : t("All changes saved")}
           </p>
         )}
       </div>
       <div className={cx("flex items-center gap-2", !dirty && "max-sm:hidden")}>
         <Button variant="ghost" onClick={onDiscard} disabled={!dirty || saving}>
-          Discard
+          {t("Discard")}
         </Button>
         <Button type="submit" variant="primary" loading={saving} disabled={!dirty || invalid}>
           {saveLabel}

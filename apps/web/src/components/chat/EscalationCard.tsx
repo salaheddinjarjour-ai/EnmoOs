@@ -1,6 +1,8 @@
 "use client";
 
-import { AGENT_LABEL, type AgentTaskDto, type ChatMessagePayload } from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import type { AgentTaskDto, ChatMessagePayload } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import { HealthReading } from "@/components/health/HealthReading";
 import type { HealthReading as Reading } from "@/components/health/health-model";
 import { Button } from "@/components/ui/Button";
@@ -23,12 +25,12 @@ import { useCan } from "@/lib/auth";
  */
 
 const REASON: Readonly<Record<string, string>> = {
-  INVALID_OUTPUT: "Output kept failing its contract",
-  REFUSED: "The model refused",
-  TRUNCATED: "The answer kept running out of room",
-  WEAK_TAKES: "Takes stayed weak after every regeneration",
-  RENDER_REJECTED: "The visual provider refused the render",
-  RENDER_FAILED: "The render failed",
+  INVALID_OUTPUT: t("Output kept failing its contract"),
+  REFUSED: t("The model refused"),
+  TRUNCATED: t("The answer kept running out of room"),
+  WEAK_TAKES: t("Takes stayed weak after every regeneration"),
+  RENDER_REJECTED: t("The visual provider refused the render"),
+  RENDER_FAILED: t("The render failed"),
 };
 
 const OPEN = new Set<AgentTaskDto["status"]>(["ESCALATED", "FAILED"]);
@@ -50,7 +52,7 @@ export function EscalationCard({
   const canResolve = useCan("tasks.resolveEscalation");
   const resolve = useResolveTask(campaignId);
   const stillOpen = task ? OPEN.has(task.status) : true;
-  const subject = payload.postRef ? `${payload.postRef}` : "the campaign";
+  const subject = payload.postRef ? `${payload.postRef}` : t("the campaign");
   // Only the Visual Director's shots have takes to choose between (POST /agent-tasks/:id/resolve).
   const hasTakes = payload.agent === "VISUAL_DIRECTOR" && payload.action === "direct";
 
@@ -60,8 +62,8 @@ export function EscalationCard({
       {
         onSuccess: () =>
           toast.success(
-            `${AGENT_LABEL[payload.agent]} is retrying ${subject}`,
-            "Fresh attempts, same brief.",
+            t("{agent} is retrying {subject}", { agent: AGENT_LABEL[payload.agent], subject }),
+            t("Fresh attempts, same brief."),
           ),
       },
     );
@@ -72,19 +74,25 @@ export function EscalationCard({
       { taskId: payload.taskId, action: "accept_best" },
       {
         onSuccess: () =>
-          toast.success(`Kept the best takes for ${subject}`, "The post moves on to QA."),
+          toast.success(
+            t("Kept the best takes for {subject}", { subject }),
+            t("The post moves on to QA."),
+          ),
       },
     );
   }
 
   return (
     <section
-      aria-label={`Escalation: ${AGENT_LABEL[payload.agent]} on ${subject}`}
+      aria-label={t("Escalation: {agent} on {subject}", {
+        agent: AGENT_LABEL[payload.agent],
+        subject,
+      })}
       className="flex flex-col gap-3 rounded-xl border border-amber-300/30 bg-amber-300/[0.04] px-5 py-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-display text-base font-medium tracking-tight text-paper">
-          {subject} needs you
+          {rich("{subject} needs you", { subject })}
         </h3>
       </header>
       <p className="text-sm text-paper/80">{REASON[payload.reason] ?? payload.reason}.</p>
@@ -110,7 +118,7 @@ export function EscalationCard({
                 disabled={resolve.isPending}
                 loading={resolve.isPending && resolve.variables?.action === "accept_best"}
               >
-                Accept best take
+                {t("Accept best take")}
               </Button>
             ) : null}
             <Button
@@ -120,22 +128,24 @@ export function EscalationCard({
               disabled={resolve.isPending}
               loading={resolve.isPending && resolve.variables?.action === "retry"}
             >
-              Retry
+              {t("Retry")}
             </Button>
             <span className="text-xs text-steel">
               {hasTakes
-                ? "Keep each shot's best-scored take, or run the shots again."
-                : "Runs the task again with fresh attempts."}
+                ? t("Keep each shot's best-scored take, or run the shots again.")
+                : t("Runs the task again with fresh attempts.")}
             </span>
           </div>
         ) : (
           <p className="text-xs text-steel">
-            A Manager or Admin can {hasTakes ? "accept the best take or retry it" : "retry it"}.
+            {hasTakes
+              ? t("A Manager or Admin can accept the best take or retry it.")
+              : t("A Manager or Admin can retry it.")}
           </p>
         )
       ) : (
         <p className="text-xs text-steel font-medium">
-          Back in the pipeline · {task?.status.toLowerCase()}
+          {rich("Back in the pipeline · {status}", { status: task?.status.toLowerCase() })}
         </p>
       )}
       {resolve.isError ? <FormAlert>{errorMessage(resolve.error)}</FormAlert> : null}

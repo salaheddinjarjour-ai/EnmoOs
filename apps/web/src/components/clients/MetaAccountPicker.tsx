@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type OAuthSelectionAccount } from "@enmo/shared";
+import { t, tPlural } from "@/i18n";
+import type { OAuthSelectionAccount } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -53,8 +55,10 @@ function Picker({ clientId }: { clientId: string }) {
     <Dialog
       open={selectionId !== null}
       onClose={close}
-      title="Choose what to connect"
-      description="Meta returned every Page this Facebook sign-in can manage. Tick the ones that belong to this client, and the Instagram accounts linked to them."
+      title={t("Choose what to connect")}
+      description={t(
+        "Meta returned every Page this Facebook sign-in can manage. Tick the ones that belong to this client, and the Instagram accounts linked to them.",
+      )}
       size="lg"
     >
       {selectionId ? (
@@ -80,7 +84,7 @@ function PickList({
 
   if (selection.isPending) {
     return (
-      <LoadingRegion label="Loading the accounts Meta returned">
+      <LoadingRegion label={t("Loading the accounts Meta returned")}>
         <div className="flex flex-col gap-2 p-6">
           <Skeleton className="h-14 w-full rounded-lg" />
           <Skeleton className="h-14 w-full rounded-lg" />
@@ -93,7 +97,7 @@ function PickList({
       <div className="flex flex-col items-start gap-4 p-6">
         <FormAlert>{errorMessage(selection.error)}</FormAlert>
         <Button size="sm" onClick={onDone}>
-          Close
+          {t("Close")}
         </Button>
       </div>
     );
@@ -120,8 +124,8 @@ function PickList({
             onSuccess: (result) => {
               const noun = result.connected === 1 ? "account" : "accounts";
               toast.success(
-                `${result.connected} Meta ${noun} connected`,
-                "Where several share a platform, choose the one the Publisher posts through.",
+                t("{connected} Meta {noun} connected", { connected: result.connected, noun }),
+                t("Where several share a platform, choose the one the Publisher posts through."),
               );
               onDone();
             },
@@ -129,7 +133,10 @@ function PickList({
         );
       }}
     >
-      <ul aria-label="Accounts Meta returned" className="flex flex-col gap-2 overflow-y-auto p-6">
+      <ul
+        aria-label={t("Accounts Meta returned")}
+        className="flex flex-col gap-2 overflow-y-auto p-6"
+      >
         {accounts.map((account) => (
           <PickRow
             key={account.key}
@@ -146,10 +153,12 @@ function PickList({
       ) : null}
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-6 py-4">
         <Button type="button" variant="ghost" onClick={onDone} disabled={connect.isPending}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" variant="primary" disabled={count === 0} loading={connect.isPending}>
-          {count === 0 ? "Connect" : `Connect ${count} account${count === 1 ? "" : "s"}`}
+          {count === 0
+            ? t("Connect")
+            : tPlural(count, { one: "Connect {count} account", other: "Connect {count} accounts" })}
         </Button>
       </footer>
     </form>
@@ -171,7 +180,7 @@ function PickRow({
     <li
       className={cx(
         "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-panel px-4 py-3",
-        account.platform === "INSTAGRAM" && "ml-6",
+        account.platform === "INSTAGRAM" && "ms-6",
       )}
     >
       <span
@@ -187,7 +196,7 @@ function PickRow({
         onChange={(event) => onChange(event.target.checked)}
         className="min-w-0 flex-1"
       />
-      {account.status === "connected" ? <Badge tone="muted">Connected here</Badge> : null}
+      {account.status === "connected" ? <Badge tone="muted">{t("Connected here")}</Badge> : null}
     </li>
   );
 }

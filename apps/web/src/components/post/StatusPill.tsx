@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import {
   postPlacement,
   type ActivePostStatus,
@@ -13,12 +14,12 @@ import { cx } from "@/components/ui/cx";
  */
 
 const PILL_LABEL: Readonly<Record<StatusPillValue, string>> = {
-  PLANNING: "In progress",
-  PENDING_APPROVAL: "Waiting for approval",
-  APPROVED: "Approved",
-  SCHEDULED: "Scheduled",
-  LIVE: "Live",
-  LEARNED: "Results in",
+  PLANNING: t("In progress"),
+  PENDING_APPROVAL: t("Waiting for approval"),
+  APPROVED: t("Approved"),
+  SCHEDULED: t("Scheduled"),
+  LIVE: t("Live"),
+  LEARNED: t("Results in"),
 };
 
 export interface StatusPillProps {
@@ -55,8 +56,8 @@ export function StatusPill({
       {pill === "LIVE" && !failed && !simulated ? (
         <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
       ) : null}
-      {simulated ? "Not posted (test)" : PILL_LABEL[pill]}
-      {failed ? <span className="text-red-300/80"> · Failed</span> : null}
+      {simulated ? t("Not posted (test)") : PILL_LABEL[pill]}
+      {failed ? <span className="text-red-300/80"> {t("· Failed")}</span> : null}
     </span>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { Platform, PLATFORM_LABEL, type CampaignDto } from "@enmo/shared";
+import { t } from "@/i18n";
+import { Platform, type CampaignDto } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import type { ApprovalFilters as Filters } from "./approvals-model";
 
@@ -12,7 +14,7 @@ import type { ApprovalFilters as Filters } from "./approvals-model";
 const ALL = "";
 
 const PLATFORM_OPTIONS: readonly SelectOption[] = [
-  { value: ALL, label: "All platforms" },
+  { value: ALL, label: t("All platforms") },
   ...Platform.options.map((platform) => ({ value: platform, label: PLATFORM_LABEL[platform] })),
 ];
 
@@ -26,7 +28,7 @@ export function ApprovalFilters({
   campaigns: readonly CampaignDto[];
 }) {
   const campaignOptions: SelectOption[] = [
-    { value: ALL, label: "All campaigns" },
+    { value: ALL, label: t("All campaigns") },
     ...campaigns
       .filter((campaign) => !filters.clientId || campaign.client?.id === filters.clientId)
       .map((campaign) => ({ value: campaign.id, label: campaign.name })),
@@ -35,11 +37,11 @@ export function ApprovalFilters({
   return (
     <div
       role="search"
-      aria-label="Filter approvals"
+      aria-label={t("Filter approvals")}
       className="flex flex-wrap items-end gap-3 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2"
     >
       <Select
-        label="Platform"
+        label={t("Platform")}
         options={PLATFORM_OPTIONS}
         value={filters.platform ?? ALL}
         onChange={(event) => {
@@ -49,7 +51,7 @@ export function ApprovalFilters({
         className="w-44 max-sm:w-auto"
       />
       <Select
-        label="Campaign"
+        label={t("Campaign")}
         options={campaignOptions}
         value={filters.campaignId ?? ALL}
         onChange={(event) => onChange({ ...filters, campaignId: event.target.value || null })}

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -126,7 +127,7 @@ export function ViewFailed({ error, onRetry }: { error: unknown; onRetry: () => 
     <div className="flex flex-col items-start gap-4">
       <FormAlert>{errorMessage(error)}</FormAlert>
       <Button size="sm" onClick={onRetry}>
-        Try again
+        {t("Try again")}
       </Button>
     </div>
   );

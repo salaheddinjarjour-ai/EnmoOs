@@ -1,12 +1,13 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   APPROVAL_ROUND_MINUTES,
   MANUAL_MINUTES,
-  PLATFORM_LABEL,
   type BaselineSource,
   type GrowthDto,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useId, useState, type ReactNode } from "react";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge } from "@/components/ui/Badge";
@@ -31,14 +32,20 @@ import { ScoreChart } from "./ScoreChart";
  */
 
 const BASELINE_SOURCE_LABEL: Readonly<Record<BaselineSource, string>> = {
-  platform_history: "platform history",
-  enmo_history: "ENMO history",
-  default_benchmark: "default benchmark",
+  platform_history: t("platform history"),
+  enmo_history: t("ENMO history"),
+  default_benchmark: t("default benchmark"),
 };
 
-const HOURS_SAVED_RULE = `${Object.entries(MANUAL_MINUTES)
-  .map(([type, minutes]) => `${type.toLowerCase()} ${minutes / 60} h`)
-  .join(", ")} by hand, less ${APPROVAL_ROUND_MINUTES} minutes of review per approval round`;
+const HOURS_SAVED_RULE = t(
+  "{entries} by hand, less {APPROVAL_ROUND_MINUTES} minutes of review per approval round",
+  {
+    entries: Object.entries(MANUAL_MINUTES)
+      .map(([type, minutes]) => `${type.toLowerCase()} ${minutes / 60} h`)
+      .join(", "),
+    APPROVAL_ROUND_MINUTES,
+  },
+);
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -50,49 +57,59 @@ export function GrowthTiles({ growth }: { growth: GrowthDto }) {
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Tile
-        label="Brief → Live"
+        label={t("Brief → Live")}
         value={formatDuration(live)}
         valueText={describeDuration(live)}
         badge={
           live === null ? null : (
             <Badge tone={onTarget ? "positive" : "muted"}>
-              {onTarget ? "On target" : `Target < ${BRIEF_TO_LIVE_TARGET_HOURS} h`}
+              {onTarget
+                ? t("On target")
+                : t("Target < {BRIEF_TO_LIVE_TARGET_HOURS} h", { BRIEF_TO_LIVE_TARGET_HOURS })}
             </Badge>
           )
         }
       >
         {growth.campaignsLive > 0
-          ? `Median over ${plural(growth.campaignsLive, "campaign")}, brief to last post live.`
-          : "No campaign is fully live yet."}
+          ? t("Median over {plural}, brief to last post live.", {
+              plural: plural(growth.campaignsLive, "campaign"),
+            })
+          : t("No campaign is fully live yet.")}
       </Tile>
       <Tile
-        label="Brief → Ready"
+        label={t("Brief → Ready")}
         value={formatDuration(growth.briefToReadyMedianHours)}
         valueText={describeDuration(growth.briefToReadyMedianHours)}
       >
         {growth.campaignsReady > 0
-          ? `Median over ${plural(growth.campaignsReady, "campaign")}, brief to every post approved and slotted.`
-          : "No campaign is fully approved yet."}
+          ? t("Median over {plural}, brief to every post approved and slotted.", {
+              plural: plural(growth.campaignsReady, "campaign"),
+            })
+          : t("No campaign is fully approved yet.")}
       </Tile>
       <Tile
-        label="Approval pass rate"
+        label={t("Approval pass rate")}
         value={formatPercent(growth.approvalPassRate)}
         valueText={
           growth.approvalPassRate === null
-            ? "not measured yet"
-            : `${formatPercent(growth.approvalPassRate)} of approved posts`
+            ? t("not measured yet")
+            : t("{percent} of approved posts", { percent: formatPercent(growth.approvalPassRate) })
         }
       >
         {growth.approvedPosts > 0
-          ? `Approved in round 1 with no edits, of ${plural(growth.approvedPosts, "approved post")}.`
-          : "No post has been approved yet."}
+          ? t("Approved in round 1 with no edits, of {plural}.", {
+              plural: plural(growth.approvedPosts, t("approved post")),
+            })
+          : t("No post has been approved yet.")}
       </Tile>
       <Tile
-        label="Hours saved"
+        label={t("Hours saved")}
         value={formatHoursSaved(growth.hoursSaved.value)}
-        valueText={`about ${formatHoursSaved(growth.hoursSaved.value).replace(" h", " hours")}, an estimate`}
-        badge={<Badge tone="muted">Estimate</Badge>}
-        title={`An estimate: ${HOURS_SAVED_RULE}.`}
+        valueText={t("about {replace}, an estimate", {
+          replace: formatHoursSaved(growth.hoursSaved.value).replace(" h", " hours"),
+        })}
+        badge={<Badge tone="muted">{t("Estimate")}</Badge>}
+        title={t("An estimate: {HOURS_SAVED_RULE}.", { HOURS_SAVED_RULE })}
       >
         {growth.hoursSaved.perType.length > 0 ? (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -104,7 +121,7 @@ export function GrowthTiles({ growth }: { growth: GrowthDto }) {
             ))}
           </span>
         ) : (
-          "Counts live and scored posts against making them by hand."
+          t("Counts live and scored posts against making them by hand.")
         )}
       </Tile>
     </div>
@@ -170,14 +187,19 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h3 id={headingId} className="text-xs text-steel font-medium">
-            Engagement vs baseline
+            {t("Engagement vs baseline")}
           </h3>
           <p aria-live="polite" className="text-sm text-steel tabular-nums">
             {shown === undefined
-              ? "Scores arrive 72 hours after a post goes live."
+              ? t("Scores arrive 72 hours after a post goes live.")
               : shown.meanScore === null
-                ? `Week of ${formatWeek(shown.weekOf)} · no scored posts`
-                : `Week of ${formatWeek(shown.weekOf)} · ${plural(shown.posts, "scored post")} · ${formatRate(shown.meanEngagementRate)} against ${formatRate(shown.baseline)}`}
+                ? t("Week of {week} · no scored posts", { week: formatWeek(shown.weekOf) })
+                : t("Week of {week} · {plural} · {rate} against {rate2}", {
+                    week: formatWeek(shown.weekOf),
+                    plural: plural(shown.posts, t("scored post")),
+                    rate: formatRate(shown.meanEngagementRate),
+                    rate2: formatRate(shown.baseline),
+                  })}
           </p>
         </div>
         {shown ? (
@@ -187,8 +209,15 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
             </span>
             {change !== null ? (
               <span className="tabular-nums text-xs text-steel">
-                {change >= 0 ? "+" : "−"}
-                {Math.round(Math.abs(change) * 100)}% since {formatWeek(first!.weekOf)}
+                {change >= 0
+                  ? rich("+{round}% since {week}", {
+                      round: Math.round(Math.abs(change) * 100),
+                      week: formatWeek(first!.weekOf),
+                    })
+                  : rich("−{round}% since {week}", {
+                      round: Math.round(Math.abs(change) * 100),
+                      week: formatWeek(first!.weekOf),
+                    })}
               </span>
             ) : null}
           </div>
@@ -198,12 +227,17 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
       <ScoreChart weeks={growth.weeklyScores} active={active} onActiveChange={setActive} />
 
       {growth.baselines.length > 0 ? (
-        <ul aria-label="Baselines" className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">
+        <ul
+          aria-label={t("Baselines")}
+          className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel"
+        >
           {growth.baselines.map((baseline) => (
             <li key={baseline.platform} className="tabular-nums">
-              {PLATFORM_LABEL[baseline.platform]} baseline{" "}
-              <span className="text-paper">{formatRate(baseline.engagementRate)}</span> (
-              {BASELINE_SOURCE_LABEL[baseline.source]})
+              {rich("{platform} baseline {rate} ({source})", {
+                platform: PLATFORM_LABEL[baseline.platform],
+                rate: <span className="text-paper">{formatRate(baseline.engagementRate)}</span>,
+                source: BASELINE_SOURCE_LABEL[baseline.source],
+              })}
             </li>
           ))}
         </ul>

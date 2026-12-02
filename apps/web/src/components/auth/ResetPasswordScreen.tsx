@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import {
   NewPassword,
   PASSWORD_MIN_LENGTH,
@@ -53,9 +54,12 @@ function Reset({ token, onDone }: { token: string; onDone: () => void }) {
     return isDead(preview.error) ? (
       <Unavailable />
     ) : (
-      <AuthPanel title="The link couldn't be checked" description={errorMessage(preview.error)}>
+      <AuthPanel
+        title={t("The link couldn't be checked")}
+        description={errorMessage(preview.error)}
+      >
         <Button variant="secondary" className="w-full" onClick={() => look(token)}>
-          Try again
+          {t("Try again")}
         </Button>
       </AuthPanel>
     );
@@ -65,9 +69,9 @@ function Reset({ token, onDone }: { token: string; onDone: () => void }) {
 
 function Checking() {
   return (
-    <AuthPanel title="Checking your link">
+    <AuthPanel title={t("Checking your link")}>
       <div role="status" aria-live="polite">
-        <span className="sr-only">Checking the reset link…</span>
+        <span className="sr-only">{t("Checking the reset link…")}</span>
         <SkeletonText lines={3} />
       </div>
     </AuthPanel>
@@ -95,7 +99,7 @@ function ResetForm({
     const parsed = NewPassword.safeParse(password);
     const next = {
       ...(parsed.success ? {} : { password: parsed.error.issues[0]?.message }),
-      ...(confirm === password ? {} : { confirm: "The passwords don't match" }),
+      ...(confirm === password ? {} : { confirm: t("The passwords don't match") }),
     };
     setErrors(next);
     if (next.password || next.confirm) return;
@@ -114,8 +118,8 @@ function ResetForm({
 
   return (
     <AuthPanel
-      title="Choose a new password"
-      description="You'll be signed out on every device, then sign in with this one."
+      title={t("Choose a new password")}
+      description={t("You'll be signed out on every device, then sign in with this one.")}
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <div className="flex flex-col gap-1 rounded-md border border-line bg-void/50 px-3.5 py-3">
@@ -134,7 +138,7 @@ function ResetForm({
           hidden
         />
         <Input
-          label="New password"
+          label={t("New password")}
           type="password"
           name="password"
           autoComplete="new-password"
@@ -142,12 +146,15 @@ function ResetForm({
           autoFocus
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          hint={`At least ${PASSWORD_MIN_LENGTH} characters. A few words together are easy to remember.`}
+          hint={t(
+            "At least {PASSWORD_MIN_LENGTH} characters. A few words together are easy to remember.",
+            { PASSWORD_MIN_LENGTH },
+          )}
           error={errors.password}
           required
         />
         <Input
-          label="Confirm new password"
+          label={t("Confirm new password")}
           type="password"
           name="confirm"
           autoComplete="new-password"
@@ -165,7 +172,7 @@ function ResetForm({
           loading={reset.isPending}
           className="mt-1 w-full"
         >
-          Save new password
+          {t("Save new password")}
         </Button>
       </form>
     </AuthPanel>
@@ -174,12 +181,12 @@ function ResetForm({
 
 function Done() {
   return (
-    <AuthPanel title="Your password is changed">
+    <AuthPanel title={t("Your password is changed")}>
       <p role="status" className="text-sm leading-relaxed text-steel">
-        You&apos;re signed out everywhere. Sign in with your new password to carry on.
+        {t("You're signed out everywhere. Sign in with your new password to carry on.")}
       </p>
       <ButtonLink href="/login" variant="primary" size="lg" className="mt-6 w-full">
-        Sign in
+        {t("Sign in")}
       </ButtonLink>
     </AuthPanel>
   );
@@ -189,15 +196,18 @@ function Done() {
 function Unavailable() {
   return (
     <AuthPanel
-      title="This link doesn't work"
-      description={`Reset links work once, for ${PASSWORD_RESET_TTL_MINUTES} minutes. Open the link again from the message, or ask for a new one.`}
+      title={t("This link doesn't work")}
+      description={t(
+        "Reset links work once, for {PASSWORD_RESET_TTL_MINUTES} minutes. Open the link again from the message, or ask for a new one.",
+        { PASSWORD_RESET_TTL_MINUTES },
+      )}
     >
       <div className="flex flex-col gap-2">
         <ButtonLink href="/forgot-password" variant="primary" size="lg" className="w-full">
-          Ask for a new link
+          {t("Ask for a new link")}
         </ButtonLink>
         <ButtonLink href="/login" variant="ghost" className="w-full">
-          Back to sign in
+          {t("Back to sign in")}
         </ButtonLink>
       </div>
     </AuthPanel>

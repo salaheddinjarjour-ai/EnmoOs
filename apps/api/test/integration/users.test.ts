@@ -68,7 +68,17 @@ describe("GET /v1/users", () => {
       { id: inactive.id, role: "MANAGER", isActive: false },
     ]);
     expect(Object.keys(items[0] ?? {}).sort()).toEqual(
-      ["createdAt", "email", "id", "isActive", "lastLoginAt", "name", "phone", "role"].sort(),
+      [
+        "createdAt",
+        "email",
+        "id",
+        "isActive",
+        "language",
+        "lastLoginAt",
+        "name",
+        "phone",
+        "role",
+      ].sort(),
     );
     expect(response.body).not.toContain("argon2");
   });

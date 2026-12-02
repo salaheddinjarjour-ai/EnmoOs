@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ScheduleProposalDto } from "@enmo/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
@@ -80,12 +81,12 @@ export function ChangeTimeForm({
       ref={form}
       onSubmit={submit}
       noValidate
-      aria-label="Change the time"
+      aria-label={t("Change the time")}
       className="flex flex-col gap-3 rounded-xl border border-line bg-raised/50 p-3"
     >
       <div className="flex flex-wrap items-end gap-2">
         <Input
-          label="Day"
+          label={t("Day")}
           type="date"
           value={date}
           required
@@ -93,7 +94,7 @@ export function ChangeTimeForm({
           className="w-44"
         />
         <Input
-          label={`Time (${timezone})`}
+          label={t("Time ({timezone})", { timezone })}
           type="time"
           value={time}
           required
@@ -103,18 +104,18 @@ export function ChangeTimeForm({
         />
       </div>
       <Input
-        label="Why (optional)"
+        label={t("Why (optional)")}
         value={note}
         maxLength={300}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="The client's opening hours"
-        hint="Kept with the new version."
+        placeholder={t("The client's opening hours")}
+        hint={t("Kept with the new version.")}
       />
       {tried && invalid ? <FormAlert>{invalid}</FormAlert> : null}
       {change.isError ? <FormAlert>{errorMessage(change.error)}</FormAlert> : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={change.isPending}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button
           type="submit"
@@ -123,11 +124,11 @@ export function ChangeTimeForm({
           loading={change.isPending}
           disabled={unchanged}
         >
-          Save as a new version
+          {t("Save as a new version")}
         </Button>
       </div>
       <p className="text-xs leading-relaxed text-steel">
-        The new time waits for approval like the first one: nothing is scheduled yet.
+        {t("The new time waits for approval like the first one: nothing is scheduled yet.")}
       </p>
     </form>
   );

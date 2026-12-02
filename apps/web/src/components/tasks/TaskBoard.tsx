@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import {
   DndContext,
   DragOverlay,
@@ -15,12 +16,8 @@ import {
   type DragStartEvent,
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
-import {
-  TEAM_TASK_STATUS_HINT,
-  TEAM_TASK_STATUS_LABEL,
-  type TeamTaskCardDto,
-  type TeamTaskStatus,
-} from "@enmo/shared";
+import type { TeamTaskCardDto, TeamTaskStatus } from "@enmo/shared";
+import { TEAM_TASK_STATUS_HINT, TEAM_TASK_STATUS_LABEL } from "@/i18n/shared";
 import { useState, type KeyboardEvent } from "react";
 import { cx } from "@/components/ui/cx";
 import { TaskCard } from "./TaskCard";
@@ -46,10 +43,10 @@ const COLUMN_BAR: Readonly<Record<TeamTaskStatus, string>> = {
 
 /** What fits a quarter of a phone; the column itself keeps its full name. */
 const SHORT_LABEL: Readonly<Record<TeamTaskStatus, string>> = {
-  TODO: "To do",
-  IN_PROGRESS: "In progress",
-  WAITING: "Approval",
-  DONE: "Done",
+  TODO: t("To do"),
+  IN_PROGRESS: t("In progress"),
+  WAITING: t("Approval"),
+  DONE: t("Done"),
 };
 
 const COLUMN_PREFIX = "column:";
@@ -71,8 +68,9 @@ export function dropTargetOf(
 }
 
 const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
-  draggable:
+  draggable: t(
     "Drag with a pointer to move this task. With a keyboard, open the task and change its status.",
+  ),
 };
 
 export interface TaskBoardProps {
@@ -103,19 +101,27 @@ export function TaskBoard({
   const columns = columnsOf(tasks);
 
   const titleOf = (id: string | number) =>
-    tasks.find((task) => task.id === String(id))?.title ?? "the task";
+    tasks.find((task) => task.id === String(id))?.title ?? t("the task");
   const placeOf = (overId: string | number | undefined) => {
     const target = overId === undefined ? null : dropTargetOf(String(overId), tasks);
-    if (!target) return "outside the board";
+    if (!target) return t("outside the board");
     const column = TEAM_TASK_STATUS_LABEL[target.status];
-    return target.beforeId ? `${column}, above “${titleOf(target.beforeId)}”` : column;
+    return target.beforeId
+      ? t("{column}, above “{titleOf}”", { column, titleOf: titleOf(target.beforeId) })
+      : column;
   };
   const announcements: Announcements = {
-    onDragStart: ({ active: item }) => `Picked up “${titleOf(item.id)}”.`,
-    onDragOver: ({ over }) => (over ? `Over ${placeOf(over.id)}.` : undefined),
+    onDragStart: ({ active: item }) => t("Picked up “{titleOf}”.", { titleOf: titleOf(item.id) }),
+    onDragOver: ({ over }) =>
+      over ? t("Over {placeOf}.", { placeOf: placeOf(over.id) }) : undefined,
     onDragEnd: ({ active: item, over }) =>
-      over ? `Moved “${titleOf(item.id)}” to ${placeOf(over.id)}.` : "Not moved.",
-    onDragCancel: () => "Not moved.",
+      over
+        ? t("Moved “{titleOf}” to {placeOf}.", {
+            titleOf: titleOf(item.id),
+            placeOf: placeOf(over.id),
+          })
+        : t("Not moved."),
+    onDragCancel: () => t("Not moved."),
   };
 
   const start = ({ active: item }: DragStartEvent) => setActiveId(String(item.id));
@@ -138,7 +144,7 @@ export function TaskBoard({
     >
       <div
         role="group"
-        aria-label="Column"
+        aria-label={t("Column")}
         className="mb-4 grid grid-cols-4 gap-1 rounded-2xl border border-line bg-panel p-1 md:hidden"
       >
         {columns.map((column) => {
@@ -222,7 +228,11 @@ function Column({
   return (
     <section
       ref={setNodeRef}
-      aria-label={`${label}, ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
+      aria-label={tPlural(
+        tasks.length,
+        { one: "{label}, {count} task", other: "{label}, {count} tasks" },
+        { label },
+      )}
       className={cx(
         "flex min-h-40 flex-col gap-3 rounded-2xl border p-3 transition-colors duration-200 max-md:rounded-none max-md:border-0 max-md:bg-transparent! max-md:p-0",
         !shownOnPhone && "max-md:hidden",
@@ -234,13 +244,13 @@ function Column({
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-paper">
             {label}
-            <span className="ml-2 font-mono text-xs font-normal text-steel">{tasks.length}</span>
+            <span className="ms-2 font-mono text-xs font-normal text-steel">{tasks.length}</span>
           </h2>
           <button
             type="button"
             onClick={() => setAdding(true)}
-            aria-label={`Add a task to ${label}`}
-            title={`Add a task to ${label}`}
+            aria-label={t("Add a task to {label}", { label })}
+            title={t("Add a task to {label}", { label })}
             className="inline-flex size-7 max-md:hidden items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:bg-raised hover:text-paper"
           >
             <svg
@@ -282,7 +292,7 @@ function Column({
           onClick={() => setAdding(true)}
           className="rounded-xl border border-dashed border-line-strong px-3 py-6 text-center text-xs text-steel transition-colors duration-200 hover:border-enmo/60 hover:text-paper"
         >
-          {activeId ? "Drop here" : `No tasks. Add one`}
+          {activeId ? t("Drop here") : t("No tasks. Add one")}
         </button>
       ) : null}
       {tasks.length > 0 && !adding ? (
@@ -291,7 +301,7 @@ function Column({
           onClick={() => setAdding(true)}
           className="min-h-12 rounded-xl border border-dashed border-line-strong text-sm font-medium text-steel md:hidden"
         >
-          + Add to {label}
+          {rich("+ Add to {label}", { label })}
         </button>
       ) : null}
 
@@ -376,7 +386,7 @@ function QuickAdd({
   return (
     <div className="rounded-xl border border-enmo/40 bg-panel p-2.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-enmo">
       <label className="sr-only" htmlFor={`quick-add-${label}`}>
-        New task in {label}
+        {rich("New task in {label}", { label })}
       </label>
       <textarea
         id={`quick-add-${label}`}
@@ -390,12 +400,12 @@ function QuickAdd({
         onBlur={() => {
           if (!title.trim()) onClose();
         }}
-        placeholder="What needs doing?"
+        placeholder={t("What needs doing?")}
         enterKeyHint="done"
         className="w-full resize-none bg-transparent text-sm text-paper placeholder:text-steel focus:outline-none"
       />
       <div className="flex items-center justify-between gap-2 text-[11px] text-steel">
-        <span className="pointer-coarse:invisible">Enter to add · Esc to close</span>
+        <span className="pointer-coarse:invisible">{t("Enter to add · Esc to close")}</span>
         <button
           type="button"
           onMouseDown={(event) => event.preventDefault()}
@@ -403,7 +413,7 @@ function QuickAdd({
           disabled={saving || !title.trim()}
           className="rounded-lg bg-enmo px-2.5 py-1 font-medium text-on-enmo disabled:opacity-50 pointer-coarse:min-h-10 pointer-coarse:px-4 pointer-coarse:text-sm"
         >
-          Add
+          {t("Add")}
         </button>
       </div>
     </div>

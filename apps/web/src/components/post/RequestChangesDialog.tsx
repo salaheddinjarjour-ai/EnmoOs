@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { VerbatimText, type FeedbackTarget, type PostDto } from "@enmo/shared";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
@@ -24,16 +25,20 @@ import { useRuntimeCapabilities } from "@/lib/capabilities";
 const FEEDBACK_MAX = 4000;
 
 const TARGETS: ReadonlyArray<{ value: FeedbackTarget; label: string; description: string }> = [
-  { value: "COPY", label: "Copy", description: "The Copywriter redrafts captions and script." },
-  { value: "VISUAL", label: "Visual", description: "The Visual Director reshoots." },
-  { value: "BOTH", label: "Both", description: "Copy first, then new visuals." },
+  {
+    value: "COPY",
+    label: t("Copy"),
+    description: t("The Copywriter redrafts captions and script."),
+  },
+  { value: "VISUAL", label: t("Visual"), description: t("The Visual Director reshoots.") },
+  { value: "BOTH", label: t("Both"), description: t("Copy first, then new visuals.") },
 ];
 
 /** Who the toast says has the note. */
 const RECIPIENT: Readonly<Record<FeedbackTarget, string>> = {
-  COPY: "The Copywriter has your note, word for word.",
-  VISUAL: "The Visual Director has your note, word for word.",
-  BOTH: "The Copywriter and the Visual Director have your note, word for word.",
+  COPY: t("The Copywriter has your note, word for word."),
+  VISUAL: t("The Visual Director has your note, word for word."),
+  BOTH: t("The Copywriter and the Visual Director have your note, word for word."),
 };
 
 export function RequestChangesDialog({
@@ -49,8 +54,10 @@ export function RequestChangesDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Request changes to ${post.ref}`}
-      description="Say what should change. Your note goes to the agent exactly as you write it, and the post comes back for a new approval round."
+      title={t("Request changes to {ref}", { ref: post.ref })}
+      description={t(
+        "Say what should change. Your note goes to the agent exactly as you write it, and the post comes back for a new approval round.",
+      )}
     >
       <RequestChangesForm post={post} onDone={onClose} />
     </Dialog>
@@ -74,7 +81,7 @@ function RequestChangesForm({ post, onDone }: { post: PostDto; onDone: () => voi
     if (!requestId) return;
     const parsed = VerbatimText.safeParse(feedback);
     if (!parsed.success) {
-      setError("Say what should change");
+      setError(t("Say what should change"));
       return;
     }
     setError(null);
@@ -82,7 +89,7 @@ function RequestChangesForm({ post, onDone }: { post: PostDto; onDone: () => voi
       { requestId, postId: post.id, decision: "REQUEST_CHANGES", feedback, target },
       {
         onSuccess: () => {
-          toast.success(`Changes requested on ${post.ref}`, RECIPIENT[target]);
+          toast.success(t("Changes requested on {ref}", { ref: post.ref }), RECIPIENT[target]);
           onDone();
         },
       },
@@ -92,22 +99,24 @@ function RequestChangesForm({ post, onDone }: { post: PostDto; onDone: () => voi
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <Textarea
-        label="What should change?"
+        label={t("What should change?")}
         value={feedback}
         onChange={(event) => setFeedback(event.target.value)}
         rows={5}
         maxLength={FEEDBACK_MAX}
         showCount
         autoFocus
-        placeholder="Lead with the iced cardamom latte, and land the hook in under two seconds."
-        hint="Sent verbatim: nothing is trimmed or rewritten on the way."
+        placeholder={t(
+          "Lead with the iced cardamom latte, and land the hook in under two seconds.",
+        )}
+        hint={t("Sent verbatim: nothing is trimmed or rewritten on the way.")}
         error={error}
       />
       <fieldset
         className="flex flex-col gap-2.5"
         aria-describedby={visualsEnabled ? undefined : `${groupId}-hint`}
       >
-        <legend className={cx(LABEL_CLASS, "mb-2.5")}>What needs the work</legend>
+        <legend className={cx(LABEL_CLASS, "mb-2.5")}>{t("What needs the work")}</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {TARGETS.map((option) => {
             const disabled = option.value !== "COPY" && !visualsEnabled;
@@ -148,19 +157,21 @@ function RequestChangesForm({ post, onDone }: { post: PostDto; onDone: () => voi
         {visualsEnabled ? null : (
           <p id={`${groupId}-hint`} className="text-xs leading-relaxed text-steel">
             {runtime.data
-              ? "This pipeline runs without the Visual Director, so the Copywriter takes the note."
-              : "Visual and Both open once the pipeline's agents are known."}
+              ? t(
+                  "This pipeline runs without the Visual Director, so the Copywriter takes the note.",
+                )
+              : t("Visual and Both open once the pipeline's agents are known.")}
           </p>
         )}
       </fieldset>
-      {!requestId ? <FieldError>This post has no open approval round.</FieldError> : null}
+      {!requestId ? <FieldError>{t("This post has no open approval round.")}</FieldError> : null}
       {decide.isError ? <FormAlert>{errorMessage(decide.error)}</FormAlert> : null}
       <DialogActions>
         <Button variant="ghost" onClick={onDone} disabled={decide.isPending}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" variant="primary" loading={decide.isPending} disabled={!requestId}>
-          Request changes
+          {t("Request changes")}
         </Button>
       </DialogActions>
     </form>

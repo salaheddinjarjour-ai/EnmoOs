@@ -1,3 +1,4 @@
+import { rich, t } from "@/i18n";
 import type { ClientDto } from "@enmo/shared";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -26,13 +27,15 @@ export function ArsenalIdle({
       <EmptyState
         title={
           noActiveClients.archived === 0
-            ? "No clients yet."
-            : `No active clients (${noActiveClients.archived} archived).`
+            ? t("No clients yet.")
+            : t("No active clients ({archived} archived).", { archived: noActiveClients.archived })
         }
-        description="Add a client from its discovery questionnaire, then write its first brief."
+        description={t(
+          "Add a client from its discovery questionnaire, then write its first brief.",
+        )}
         action={
           <ButtonLink href="/clients" variant="primary" size="lg">
-            Add a client
+            {t("Add a client")}
           </ButtonLink>
         }
       />
@@ -45,16 +48,18 @@ export function ArsenalIdle({
       title={
         client ? (
           <>
-            No campaigns for <UserText>{client.name}</UserText> yet.
+            {rich("No campaigns for {client} yet.", { client: <UserText>{client.name}</UserText> })}
           </>
         ) : (
-          "No campaigns yet."
+          t("No campaigns yet.")
         )
       }
-      description="Write a brief. The Manager plans the campaign, and nothing is made until you approve the plan."
+      description={t(
+        "Write a brief. The Manager plans the campaign, and nothing is made until you approve the plan.",
+      )}
       action={
         <ButtonLink href={briefHref} variant="primary" size="lg">
-          Make something
+          {t("Make something")}
         </ButtonLink>
       }
     />

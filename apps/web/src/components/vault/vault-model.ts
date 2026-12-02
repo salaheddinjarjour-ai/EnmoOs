@@ -1,8 +1,8 @@
+import { t } from "@/i18n";
 import {
   ASSET_SEARCH_MAX_LENGTH,
   AssetKind,
   COPY_LIMITS,
-  PLATFORM_LABEL,
   VARIANT_FORMAT_ASPECT_RATIO,
   type Platform,
   type PostDto,
@@ -13,6 +13,7 @@ import {
   type AssetOrigin,
   type NamedRef,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 import { isRendering } from "./media";
 
@@ -118,14 +119,14 @@ export const ANY_PLACE = "";
  * can have (COPY_LIMITS), labelled 1-based as the post drawer and the take details label them.
  */
 export const PLACE_OPTIONS: readonly PlaceOption[] = [
-  { value: ANY_PLACE, label: "Any scene or slide" },
+  { value: ANY_PLACE, label: t("Any scene or slide") },
   ...Array.from({ length: COPY_LIMITS.scenesMax }, (_, index) => ({
     value: `scene:${index}`,
-    label: `Scene ${index + 1}`,
+    label: t("Scene {index}", { index: index + 1 }),
   })),
   ...Array.from({ length: COPY_LIMITS.slidesMax }, (_, index) => ({
     value: `slide:${index}`,
-    label: `Slide ${index + 1}`,
+    label: t("Slide {index}", { index: index + 1 }),
   })),
 ];
 
@@ -215,7 +216,11 @@ export function framePlaceLabel(
   const where = place
     ? `${PLATFORM_LABEL[place.platform]} ${VARIANT_FORMAT_ASPECT_RATIO[place.format]}`
     : frame.aspectRatio;
-  return [frame.post?.ref, where, frame.position === null ? null : `frame ${frame.position + 1}`]
+  return [
+    frame.post?.ref,
+    where,
+    frame.position === null ? null : t("frame {position}", { position: frame.position + 1 }),
+  ]
     .filter(Boolean)
     .join(" · ");
 }
@@ -234,7 +239,7 @@ type Placed = Pick<AssetDto, "post" | "shotId">;
 
 /** "p3 · s2": where the take sits; "Take" for one outside any post. */
 export function shotLabel(asset: Placed): string {
-  return [asset.post?.ref, asset.shotId].filter(Boolean).join(" · ") || "Take";
+  return [asset.post?.ref, asset.shotId].filter(Boolean).join(" · ") || t("Take");
 }
 
 /** "p3 · s2 · v2": one version of one shot. */
@@ -243,11 +248,11 @@ export function takeLabel(asset: Placed & Pick<AssetDto, "version">): string {
 }
 
 export const ORIGIN_LABEL: Readonly<Record<AssetOrigin, string>> = {
-  direct: "The Visual Director's shot list",
-  review: "The Visual Director's review asked for another take",
-  vault: "Regenerated in EnmoLab",
-  conversation: "Asked for in a conversation",
-  design: "Brought in from Design",
+  direct: t("The Visual Director's shot list"),
+  review: t("The Visual Director's review asked for another take"),
+  vault: t("Regenerated in EnmoLab"),
+  conversation: t("Asked for in a conversation"),
+  design: t("Brought in from Design"),
 };
 
 /** Providers whose stored name isn't how a person writes it. */
@@ -288,8 +293,8 @@ export function fileLine(
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return t("{round} KB", { round: Math.round(bytes / 1024) });
+  return t("{bytes} MB", { bytes: (bytes / (1024 * 1024)).toFixed(1) });
 }
 
 /* ── Lineage ─────────────────────────────────────────────────────────────────────────────────── */
@@ -347,14 +352,14 @@ export function revisionTurns(steps: readonly LineageStep[]): RevisionTurn[] {
       return {
         id: take.id,
         version: take.version,
-        who: take.createdBy?.name ?? "The team",
+        who: take.createdBy?.name ?? t("The team"),
         request: design
-          ? `Brought ${v} in from Design: ${design.path}`
-          : `Brought ${v} in from Design`,
+          ? t("Brought {v} in from Design: {path}", { v, path: design.path })
+          : t("Brought {v} in from Design", { v }),
         verbatim: false,
         reply: current
-          ? `${v} is now the current version, exactly as it was made in Design.`
-          : `${v} came in exactly as it was made in Design.`,
+          ? t("{v} is now the current version, exactly as it was made in Design.", { v })
+          : t("{v} came in exactly as it was made in Design.", { v }),
         tone: "done",
         at: take.createdAt,
         by: "design",
@@ -363,30 +368,30 @@ export function revisionTurns(steps: readonly LineageStep[]): RevisionTurn[] {
     const who =
       take.createdBy?.name ??
       (origin === "review"
-        ? "Visual Director's review"
+        ? t("Visual Director's review")
         : origin === "direct"
-          ? "Revision round"
-          : "The team");
+          ? t("Revision round")
+          : t("The team"));
     const request =
       instruction ??
       (origin === "review"
-        ? "Asked for another take after reviewing the last one."
+        ? t("Asked for another take after reviewing the last one.")
         : origin === "direct"
-          ? "The plan changed, so the shot was planned again."
-          : "Another take, no note.");
+          ? t("The plan changed, so the shot was planned again.")
+          : t("Another take, no note."));
     const v = `v${take.version}`;
     const reply =
       pending || take.status === "QUEUED"
-        ? `${v} is queued.`
+        ? t("{v} is queued.", { v })
         : take.status === "RENDERING"
-          ? `Rendering ${v}…`
+          ? t("Rendering {v}…", { v })
           : take.status === "READY"
             ? current
-              ? `${v} is ready and is now the current take.`
-              : `${v} is ready.`
+              ? t("{v} is ready and is now the current take.", { v })
+              : t("{v} is ready.", { v })
             : take.status === "REJECTED"
-              ? `${v} didn't pass review, so the last good take stays.`
-              : `${v} failed to render.`;
+              ? t("{v} didn't pass review, so the last good take stays.", { v })
+              : t("{v} failed to render.", { v });
     return {
       id: take.id,
       version: take.version,

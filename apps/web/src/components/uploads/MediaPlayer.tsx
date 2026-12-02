@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState, type ReactEventHandler, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -63,7 +64,7 @@ export function MediaPlayer({
             setPhase("idle");
           }}
         >
-          Try again
+          {t("Try again")}
         </Button>
       </div>
     );

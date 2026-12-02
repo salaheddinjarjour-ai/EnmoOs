@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, richPlural, t } from "@/i18n";
 import {
   APPROVAL_CHAIN_MAX_STEPS,
   APPROVAL_STEP_MAX_APPROVALS,
@@ -7,11 +8,11 @@ import {
   defaultApprovalChain,
   eligibleApprovers,
   Role,
-  ROLE_LABEL,
   type ApprovalStep,
   type ClientDto,
   type TeamMember,
 } from "@enmo/shared";
+import { ROLE_LABEL } from "@/i18n/shared";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -53,7 +54,7 @@ const toChain = (steps: readonly DraftStep[]): ApprovalChain => ({
 });
 
 const STEP_FIELD_MESSAGES: Readonly<Record<string, string>> = {
-  name: "Give the step a name",
+  name: t("Give the step a name"),
 };
 
 /**
@@ -86,7 +87,7 @@ function issuesByStep(chain: ApprovalChain, team: readonly TeamMember[] | undefi
 
 const APPROVAL_OPTIONS = Array.from({ length: APPROVAL_STEP_MAX_APPROVALS }, (_, index) => ({
   value: String(index + 1),
-  label: index === 0 ? "1 approval" : `${index + 1} approvals`,
+  label: index === 0 ? "1 approval" : t("{index} approvals", { index: index + 1 }),
 }));
 
 export function ApprovalChainEditor({
@@ -139,8 +140,8 @@ export function ApprovalChainEditor({
         setSaved(next.approvalChain);
         setSteps(toDraft(next.approvalChain, crypto.randomUUID()));
         toast.success(
-          "Approval chain saved",
-          "New approval requests follow it; ones already open keep theirs.",
+          t("Approval chain saved"),
+          t("New approval requests follow it; ones already open keep theirs."),
         );
       },
     });
@@ -154,9 +155,9 @@ export function ApprovalChainEditor({
         title="Sign-off"
         description={
           <>
-            Every post walks these steps in order. A step completes once it collects its approvals;
-            a change request at any step sends the post back to the agents. Approve-all never skips
-            a step.
+            {t(
+              "Every post walks these steps in order. A step completes once it collects its approvals; a change request at any step sends the post back to the agents. Approve-all never skips a step.",
+            )}
           </>
         }
       >
@@ -168,7 +169,7 @@ export function ApprovalChainEditor({
               {index > 0 ? (
                 <span
                   aria-hidden
-                  className="ml-8 h-6 w-px bg-linear-to-b from-paper/5 via-paper/25 to-paper/5"
+                  className="ms-8 h-6 w-px bg-linear-to-b from-paper/5 via-paper/25 to-paper/5"
                 />
               ) : null}
               <StepCard
@@ -192,16 +193,19 @@ export function ApprovalChainEditor({
         {readOnly ? null : (
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={addStep} disabled={steps.length >= APPROVAL_CHAIN_MAX_STEPS}>
-              Add step
+              {t("Add step")}
             </Button>
             <Button
               variant="ghost"
               onClick={() => setSteps(toDraft(defaultApprovalChain(), crypto.randomUUID()))}
             >
-              Restore default
+              {t("Restore default")}
             </Button>
             <span className="tabular-nums text-xs text-steel">
-              {steps.length} / {APPROVAL_CHAIN_MAX_STEPS} steps
+              {rich("{count} / {APPROVAL_CHAIN_MAX_STEPS} steps", {
+                count: steps.length,
+                APPROVAL_CHAIN_MAX_STEPS,
+              })}
             </span>
           </div>
         )}
@@ -213,12 +217,12 @@ export function ApprovalChainEditor({
         invalid={issues.size > 0}
         error={
           issues.size > 0
-            ? "Fix the highlighted steps to save."
+            ? t("Fix the highlighted steps to save.")
             : replace.isError
               ? errorMessage(replace.error)
               : null
         }
-        saveLabel="Save approval chain"
+        saveLabel={t("Save approval chain")}
         onDiscard={() => setSteps(toDraft(saved, crypto.randomUUID()))}
         readOnlyReason={readOnlyReason}
       />
@@ -229,17 +233,21 @@ export function ApprovalChainEditor({
 function ChainSummary({ steps }: { steps: readonly DraftStep[] }) {
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel font-medium">
-      <span className="text-paper/75">Draft</span>
+      <span className="text-paper/75">{t("Draft")}</span>
       {steps.map((step) => (
         <span key={step.key} className="flex items-center gap-2">
-          <span aria-hidden>→</span>
-          <span className="text-paper/90">{step.name.trim() || "Untitled step"}</span>
+          <span aria-hidden className="flip-rtl">
+            →
+          </span>
+          <span className="text-paper/90">{step.name.trim() || t("Untitled step")}</span>
         </span>
       ))}
-      <span aria-hidden>→</span>
+      <span aria-hidden className="flip-rtl">
+        →
+      </span>
       <span className="flex items-center gap-1.5">
         <span aria-hidden className="size-1.5 rounded-full bg-enmo" />
-        Approved
+        {t("Approved")}
       </span>
     </p>
   );
@@ -303,25 +311,31 @@ function StepCard({
           <span className="flex size-7 items-center justify-center rounded-full border border-line tabular-nums text-xs text-paper">
             {number}
           </span>
-          <span className="text-xs text-steel font-medium">Step {number}</span>
+          <span className="text-xs text-steel font-medium">
+            {rich("Step {number}", { number })}
+          </span>
         </h3>
         {readOnly ? null : (
           <div className="flex items-center gap-1">
             <IconButton
-              label={`Move step ${number} up`}
+              label={t("Move step {number} up", { number })}
               disabled={index === 0}
               onClick={() => onMove(-1)}
             >
               <path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" />
             </IconButton>
             <IconButton
-              label={`Move step ${number} down`}
+              label={t("Move step {number} down", { number })}
               disabled={index === total - 1}
               onClick={() => onMove(1)}
             >
               <path d="M8 3.5v9M4.5 9 8 12.5 11.5 9" />
             </IconButton>
-            <IconButton label={`Remove step ${number}`} disabled={total === 1} onClick={onRemove}>
+            <IconButton
+              label={t("Remove step {number}", { number })}
+              disabled={total === 1}
+              onClick={onRemove}
+            >
               <path d="M3.5 4.5h9M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8" />
             </IconButton>
           </div>
@@ -330,15 +344,15 @@ function StepCard({
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_12rem]">
         <Input
-          label="Step name"
+          label={t("Step name")}
           value={step.name}
           onChange={(event) => onChange({ name: event.target.value })}
           readOnly={readOnly}
           maxLength={80}
-          placeholder="Manager review"
+          placeholder={t("Manager review")}
         />
         <Select
-          label="Approvals needed"
+          label={t("Approvals needed")}
           value={String(step.minApprovals)}
           onChange={(event) => onChange({ minApprovals: Number(event.target.value) })}
           options={APPROVAL_OPTIONS}
@@ -349,7 +363,7 @@ function StepCard({
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-[12rem_1fr]">
         <fieldset disabled={readOnly} className="flex flex-col gap-2.5">
           <legend className="mb-2.5 text-xs font-medium tracking-wide text-steel">
-            Approver roles
+            {t("Approver roles")}
           </legend>
           {Role.options.map((role) => (
             <Checkbox
@@ -363,7 +377,7 @@ function StepCard({
 
         <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-2.5">
           <legend className="mb-2.5 text-xs font-medium tracking-wide text-steel">
-            Named approvers
+            {t("Named approvers")}
           </legend>
           <NamedApprovers
             selected={step.approverUserIds}
@@ -406,7 +420,7 @@ function NamedApprovers({
   if (loading) return <Skeleton className="h-16 w-full" />;
 
   const none = (
-    <span className="text-sm text-steel">None: anyone in the roles above can decide.</span>
+    <span className="text-sm text-steel">{t("None: anyone in the roles above can decide.")}</span>
   );
 
   if (!team) {
@@ -422,7 +436,7 @@ function NamedApprovers({
                 onChange={() => onToggle(userId, false)}
               />
             ))}
-        <span className="text-xs text-steel">The team list couldn&apos;t be loaded.</span>
+        <span className="text-xs text-steel">{t("The team list couldn't be loaded.")}</span>
       </div>
     );
   }
@@ -436,7 +450,7 @@ function NamedApprovers({
   if (listed.length === 0 && unknown.length === 0) return none;
 
   return (
-    <div className="flex max-h-56 flex-col gap-2.5 overflow-y-auto pr-1">
+    <div className="flex max-h-56 flex-col gap-2.5 overflow-y-auto pe-1">
       {listed.map((member) => (
         <Checkbox
           key={member.id}
@@ -450,7 +464,7 @@ function NamedApprovers({
         <Checkbox
           key={userId}
           label={<span className="tabular-nums text-xs">{userId}</span>}
-          description="No longer on the team"
+          description={t("No longer on the team")}
           checked
           onChange={() => onToggle(userId, false)}
         />
@@ -473,14 +487,26 @@ function EligibleApprovers({ step, team }: { step: ApprovalStep; team: readonly 
         eligible.length < step.minApprovals ? "text-red-300" : "text-steel",
       )}
     >
-      {eligible.length} eligible {eligible.length === 1 ? "approver" : "approvers"}
-      {names.length > 0 ? (
-        <span className="normal-case tracking-normal text-steel">
-          {" · "}
-          {names.join(", ")}
-          {more > 0 ? ` and ${more} more` : ""}
-        </span>
-      ) : null}
+      {richPlural(
+        eligible.length,
+        { one: "{count} eligible approver{detail}", other: "{count} eligible approvers{detail}" },
+        {
+          detail:
+            names.length > 0 ? (
+              <span className="normal-case tracking-normal text-steel">
+                {" "}
+                {more > 0 ? (
+                  rich("· {names} and {more} more", { names: names.join(", "), more })
+                ) : (
+                  <>
+                    {"· "}
+                    {names.join(", ")}
+                  </>
+                )}
+              </span>
+            ) : null,
+        },
+      )}
     </p>
   );
 }

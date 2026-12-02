@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { LiveStatus } from "@/components/dashboard/LiveStatus";
 import { cx } from "@/components/ui/cx";
 import { SkeletonText } from "@/components/ui/Skeleton";
@@ -28,7 +29,7 @@ export function SystemCard() {
           id="system-card"
           className="font-display text-[15px] font-semibold tracking-tight text-paper"
         >
-          System
+          {t("System")}
         </h2>
         <LiveStatus />
       </header>
@@ -38,8 +39,9 @@ export function SystemCard() {
         <RuntimeProblem runtime={runtime} />
       ) : chips.length === 0 ? (
         <p className="text-sm leading-relaxed text-steel">
-          Everything runs for real: Claude writes, the visual provider renders, and posts go live on
-          the connected accounts.
+          {t(
+            "Everything runs for real: Claude writes, the visual provider renders, and posts go live on the connected accounts.",
+          )}
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -65,9 +67,9 @@ export function SystemCard() {
           ))}
         </ul>
       )}
-      {summary === "Simulated" ? (
+      {summary === "simulated" ? (
         <p className="rounded-xl bg-amber-400/10 px-3 py-2 text-xs leading-snug text-amber-200">
-          Test mode: what you see here doesn&apos;t reach a real client account.
+          {t("Test mode: what you see here doesn't reach a real client account.")}
         </p>
       ) : null}
     </section>

@@ -1,3 +1,4 @@
+import { intlLocale } from "@/i18n";
 import type { TextareaHTMLAttributes } from "react";
 import { cx } from "./cx";
 import { CONTROL_CLASS, FieldShell, useFieldIds, type FieldProps } from "./Field";
@@ -28,7 +29,7 @@ export function Textarea({
   const counter =
     showCount && maxLength ? (
       <span className="tabular-nums text-xs text-steel ">
-        {used.toLocaleString("en-US")} / {maxLength.toLocaleString("en-US")}
+        {used.toLocaleString(intlLocale("en-US"))} / {maxLength.toLocaleString(intlLocale("en-US"))}
       </span>
     ) : null;
 

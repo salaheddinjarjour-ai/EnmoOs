@@ -1,11 +1,15 @@
+import { intlLocale, t } from "@/i18n";
 import type { ProviderUsageCount, ProviderUsageLine } from "@enmo/shared";
 
 /*
  * Provider usage as Overview words it (Phase 2, unit I). Pure, so it is unit-tested.
  */
 
-const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const USD = new Intl.NumberFormat("en-US", {
+const COMPACT = new Intl.NumberFormat(intlLocale("en-US"), {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+const USD = new Intl.NumberFormat(intlLocale("en-US"), {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
@@ -37,14 +41,14 @@ function labelFor(count: ProviderUsageCount): string {
 /** "412 runs · 1.2M output tokens": the counts that aren't zero, the first three. */
 export function countsLine(counts: readonly ProviderUsageCount[]): string {
   const shown = counts.filter((count) => count.value > 0).slice(0, 3);
-  if (shown.length === 0) return "Nothing yet";
+  if (shown.length === 0) return t("Nothing yet");
   return shown.map((count) => `${COMPACT.format(count.value)} ${labelFor(count)}`).join(" · ");
 }
 
 /** "$4.20", "under $0.01", or null where the system knows no price. */
 export function costLabel(line: Pick<ProviderUsageLine, "estimatedUsd">): string | null {
   if (line.estimatedUsd === null) return null;
-  if (line.estimatedUsd > 0 && line.estimatedUsd < 0.01) return "under $0.01";
+  if (line.estimatedUsd > 0 && line.estimatedUsd < 0.01) return t("under $0.01");
   return USD.format(line.estimatedUsd);
 }
 
@@ -62,7 +66,10 @@ export function billedEstimateUsd(lines: readonly ProviderUsageLine[]): number {
  */
 export function usageNote(lines: readonly ProviderUsageLine[]): string {
   const tests = lines.some((line) => line.simulated && line.estimatedUsd !== null)
-    ? " Test runs, in brackets, bill nothing and are left out."
+    ? t(" Test runs, in brackets, bill nothing and are left out.")
     : "";
-  return `About ${USD.format(billedEstimateUsd(lines))} billed for agent runs at list prices.${tests} This is ENMO OS's own count: renders, transcripts and anything a provider prices its own way show on that provider's invoice.`;
+  return t(
+    "About {format} billed for agent runs at list prices.{tests} This is ENMO OS's own count: renders, transcripts and anything a provider prices its own way show on that provider's invoice.",
+    { format: USD.format(billedEstimateUsd(lines)), tests },
+  );
 }

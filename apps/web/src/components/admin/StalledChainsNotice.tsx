@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import Link from "next/link";
 import { chainsNeedingAttention } from "@/components/clients/chain-health";
 import { UserText } from "@/components/ui/UserText";
@@ -19,7 +20,7 @@ export function StalledChainsNotice() {
   if (!clients.data || !team.data) {
     return (
       <p role="status" className="sr-only">
-        Checking approval chains
+        {t("Checking approval chains")}
       </p>
     );
   }
@@ -33,11 +34,12 @@ export function StalledChainsNotice() {
       className="flex flex-col gap-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.04] p-5"
     >
       <h2 id="stalled-chains" className="font-display text-base font-medium text-paper">
-        Approval chains the team can&apos;t complete
+        {t("Approval chains the team can't complete")}
       </h2>
       <p className="text-sm text-steel">
-        Posts for these clients would wait at these steps with nobody able to approve them. Open the
-        client&apos;s approval chain to add approvers or lower the count.
+        {t(
+          "Posts for these clients would wait at these steps with nobody able to approve them. Open the client's approval chain to add approvers or lower the count.",
+        )}
       </p>
       <ul className="flex flex-col gap-2.5">
         {stalled.map(({ client, steps }) => (

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { CreateBrandKitRequest, type BrandKitProposalDto, type ClientDto } from "@enmo/shared";
 import { useState } from "react";
 import { EditorSection } from "@/components/clients/EditorFrame";
@@ -52,27 +53,27 @@ export function BrandKitPanel({
   function scan() {
     const parsed = CreateBrandKitRequest.safeParse({ url: url.trim() });
     if (!parsed.success) {
-      setUrlError("Use the full address, starting with https://");
+      setUrlError(t("Use the full address, starting with https://"));
       return;
     }
     setUrlError(null);
     request.mutate(parsed.data.url, {
       onSuccess: () =>
         toast.show({
-          title: "Reading the website",
-          description: "The proposal appears here in a minute or two.",
+          title: t("Reading the website"),
+          description: t("The proposal appears here in a minute or two."),
         }),
     });
   }
 
   return (
     <EditorSection
-      title="Brand kit from the website"
+      title={t("Brand kit from the website")}
       description={
         <>
-          Reads the client&rsquo;s public website and proposes a logo, colours, fonts, a voice
-          summary and a first skill file. You choose what to keep, and nothing changes until you
-          apply it.
+          {t(
+            "Reads the client’s public website and proposes a logo, colours, fonts, a voice summary and a first skill file. You choose what to keep, and nothing changes until you apply it.",
+          )}
         </>
       }
     >
@@ -86,7 +87,7 @@ export function BrandKitPanel({
           className="flex flex-wrap items-start gap-3"
         >
           <Input
-            label="Website address"
+            label={t("Website address")}
             type="url"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
@@ -103,7 +104,7 @@ export function BrandKitPanel({
             loading={request.isPending || active}
             disabled={url.trim() === ""}
           >
-            {active ? "Reading the site" : "Read the website"}
+            {active ? t("Reading the site") : t("Read the website")}
           </Button>
         </form>
       ) : (
@@ -115,10 +116,10 @@ export function BrandKitPanel({
       {kits.isError ? (
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(kits.error)}</FormAlert>
-          <Button onClick={() => void kits.refetch()}>Try again</Button>
+          <Button onClick={() => void kits.refetch()}>{t("Try again")}</Button>
         </div>
       ) : kits.isLoading ? (
-        <LoadingRegion label="Loading brand kit scans">
+        <LoadingRegion label={t("Loading brand kit scans")}>
           <Skeleton className="h-24 w-full rounded-xl" />
         </LoadingRegion>
       ) : null}
@@ -128,7 +129,7 @@ export function BrandKitPanel({
           role="status"
           className="rounded-xl border border-line bg-paper/[0.03] px-4 py-3 text-sm text-steel"
         >
-          Reading the site and writing a proposal. This usually takes under a minute.
+          {t("Reading the site and writing a proposal. This usually takes under a minute.")}
         </div>
       ) : null}
 
@@ -144,7 +145,7 @@ export function BrandKitPanel({
 
       {earlier.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium tracking-wide text-steel">Earlier scans</h3>
+          <h3 className="text-xs font-medium tracking-wide text-steel">{t("Earlier scans")}</h3>
           <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
             {earlier.map((proposal) => (
               <EarlierScan
@@ -155,7 +156,7 @@ export function BrandKitPanel({
                 }
                 setAside={() =>
                   dismiss.mutate(proposal.id, {
-                    onSuccess: () => toast.success("Proposal set aside"),
+                    onSuccess: () => toast.success(t("Proposal set aside")),
                   })
                 }
                 busy={dismiss.isPending}
@@ -199,7 +200,7 @@ function EarlierScan({
       </div>
       {canSetAside ? (
         <Button size="sm" variant="ghost" onClick={setAside} disabled={busy}>
-          Set aside
+          {t("Set aside")}
         </Button>
       ) : null}
     </li>

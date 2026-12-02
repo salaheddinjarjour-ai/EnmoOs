@@ -1,5 +1,5 @@
+import { t } from "@/i18n";
 import {
-  ANSWER_BASIS_LABEL,
   ASPECT_RATIO_SIZE,
   LOGO_REQUEST,
   resolveIntent,
@@ -13,6 +13,7 @@ import {
   type PostMessageRequest,
   type StartConversationRequest,
 } from "@enmo/shared";
+import { ANSWER_BASIS_LABEL } from "@/i18n/shared";
 import { withClient } from "@/lib/client-param";
 import { CAMPAIGN_STATUS_LABEL } from "./CampaignStatusBadge";
 
@@ -90,7 +91,7 @@ export function isOpenConversation(conversation: Listed, open: OpenConversation 
 /* ── The list ────────────────────────────────────────────────────────────────────────────────── */
 
 /** What the list says a quick conversation is; a campaign says its status instead. */
-export const QUICK_TAG = "Quick";
+export const QUICK_TAG = t("Quick");
 
 export function conversationTag(conversation: Pick<ConversationDto, "campaign">): string {
   return conversation.campaign ? CAMPAIGN_STATUS_LABEL[conversation.campaign.status] : QUICK_TAG;
@@ -121,18 +122,22 @@ export interface Starter {
 
 /** The three things a conversation can start with. Choosing one decides; choosing none lets the words. */
 export const STARTERS: readonly Starter[] = [
-  { intent: "image", label: "Make an image", note: "Starts right away" },
+  { intent: "image", label: t("Make an image"), note: t("Starts right away") },
   {
     intent: "campaign",
-    label: "Plan a campaign",
-    note: "You approve the plan before anything is made",
+    label: t("Plan a campaign"),
+    note: t("You approve the plan before anything is made"),
   },
-  { intent: "question", label: "Ask about this client", note: "Answers say where they come from" },
+  {
+    intent: "question",
+    label: t("Ask about this client"),
+    note: t("Answers say where they come from"),
+  },
 ];
 
 /** What Home's "Start a campaign" opens the composer with (`/brief?start=campaign`). */
 export const START_TEXT: Readonly<Partial<Record<CreationIntent, string>>> = {
-  campaign: "Plan a campaign about ",
+  campaign: t("Plan a campaign about "),
 };
 
 /** The starter a `?start=` address chooses; anything else chooses none. */
@@ -144,26 +149,42 @@ export function intentFromStart(start: string | null | undefined): CreationInten
 export function starterLine(intent: CreationIntent | null): string {
   switch (intent) {
     case "image":
-      return "Your next message makes one image right away. Press the button again to let your words decide.";
+      return t(
+        "Your next message makes one image right away. Press the button again to let your words decide.",
+      );
     case "campaign":
-      return "Your next message starts a campaign: you get a plan to approve before anything is made. Press the button again to let your words decide.";
+      return t(
+        "Your next message starts a campaign: you get a plan to approve before anything is made. Press the button again to let your words decide.",
+      );
     case "question":
-      return "Your next message is answered as a question: nothing is made. Press the button again to let your words decide.";
+      return t(
+        "Your next message is answered as a question: nothing is made. Press the button again to let your words decide.",
+      );
     case null:
-      return "Or just type: your words decide. If they could mean either an image or a campaign, you are asked one question first.";
+      return t(
+        "Or just type: your words decide. If they could mean either an image or a campaign, you are asked one question first.",
+      );
   }
 }
 
 export function composerPlaceholder(intent: CreationIntent | null, clientName: string): string {
   switch (intent) {
     case "image":
-      return "Describe the picture. For example: a latte on a marble table, warm morning light.";
+      return t("Describe the picture. For example: a latte on a marble table, warm morning light.");
     case "campaign":
-      return `Say what the campaign for ${clientName} is about. For example: four Instagram posts about the new menu, next week.`;
+      return t(
+        "Say what the campaign for {clientName} is about. For example: four Instagram posts about the new menu, next week.",
+        { clientName },
+      );
     case "question":
-      return `Ask anything about ${clientName}. For example: what is their tone of voice?`;
+      return t("Ask anything about {clientName}. For example: what is their tone of voice?", {
+        clientName,
+      });
     case null:
-      return `What should we do for ${clientName}? For example: make a picture of our iced coffee, or plan a campaign about the new menu.`;
+      return t(
+        "What should we do for {clientName}? For example: make a picture of our iced coffee, or plan a campaign about the new menu.",
+        { clientName },
+      );
   }
 }
 
@@ -228,7 +249,7 @@ export function activeTarget(
 }
 
 export function pictureAlt(version: number): string {
-  return `Picture, version ${version}`;
+  return t("Picture, version {version}", { version });
 }
 
 /** The name a picture is saved under (the extension follows its file type). */
@@ -261,8 +282,8 @@ export function labPicturesHref(
 
 /** Where an answer comes from, as the quiet line under it. */
 export function answerSource(basis: readonly AnswerBasis[]): string {
-  if (basis.length === 0) return "Not from this client's profile";
-  return `From: ${basis.map((part) => ANSWER_BASIS_LABEL[part]).join(", ")}`;
+  if (basis.length === 0) return t("Not from this client's profile");
+  return t("From: {basis}", { basis: basis.map((part) => ANSWER_BASIS_LABEL[part]).join(", ") });
 }
 
 /** An answer this late is probably not coming; the conversation says so instead of waiting on. */

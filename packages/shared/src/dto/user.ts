@@ -25,6 +25,10 @@ export const WhatsAppNumber = z
     { message: "Write the number with its country code, like +20 100 123 4567" },
   );
 
+/** The languages of the app itself (a client's content has its own). */
+export const AppLanguage = z.enum(["en", "ar"]);
+export type AppLanguage = z.infer<typeof AppLanguage>;
+
 export const UserDto = z.object({
   id: Id,
   email: Email,
@@ -35,6 +39,8 @@ export const UserDto = z.object({
   createdAt: IsoDateTime,
   /** WhatsApp number, "" when not given; optional so a session from an older API still parses. */
   phone: z.string().default(""),
+  /** The language they chose for the app; null until they choose, or from an older API. */
+  language: AppLanguage.nullable().default(null),
 });
 export type UserDto = z.infer<typeof UserDto>;
 
@@ -84,3 +90,7 @@ export type UpdateUserRequest = z.infer<typeof UpdateUserRequest>;
  */
 export const SetWhatsAppRequest = z.object({ phone: WhatsAppNumber });
 export type SetWhatsAppRequest = z.infer<typeof SetWhatsAppRequest>;
+
+/** PUT /v1/auth/language → SessionResponse: the signed-in person's own. */
+export const SetLanguageRequest = z.object({ language: AppLanguage });
+export type SetLanguageRequest = z.infer<typeof SetLanguageRequest>;

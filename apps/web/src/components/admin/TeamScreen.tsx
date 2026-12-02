@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -19,11 +20,13 @@ export function TeamScreen() {
   if (!canManageUsers) {
     return (
       <EmptyState
-        title="Admins only."
-        description="Roles, deactivation and invites are managed by an admin. Ask one if you need a teammate added."
+        title={t("Admins only.")}
+        description={t(
+          "Roles, deactivation and invites are managed by an admin. Ask one if you need a teammate added.",
+        )}
         action={
           <ButtonLink href="/brief" variant="secondary">
-            Back to the Overview
+            {t("Back to the Overview")}
           </ButtonLink>
         }
       />
@@ -35,12 +38,14 @@ export function TeamScreen() {
       <PageHeader
         hidden
         // Named as the account menu names it, so the menu item and the page agree.
-        title="Admin"
-        description="The team: Admins manage it, Managers set up clients and approve plans, Editors brief campaigns and edit posts. ENMO doesn't send email: copy each invite link and share it yourself."
+        title={t("Admin")}
+        description={t(
+          "The team: Admins manage it, Managers set up clients and approve plans, Editors brief campaigns and edit posts. ENMO doesn't send email: copy each invite link and share it yourself.",
+        )}
         actions={
           canInvite ? (
             <Button variant="primary" onClick={() => setInviting(true)}>
-              Invite teammate
+              {t("Invite teammate")}
             </Button>
           ) : null
         }

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   TEAM_TASK_DONE_DAYS_DEFAULT,
   TEAM_TASK_TITLE_MAX_LENGTH,
@@ -62,10 +63,10 @@ export function ClientOverview({
         <section aria-labelledby="overview-profile" className={CARD}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="overview-profile" className={CARD_TITLE}>
-              Project profile
+              {t("Project profile")}
             </h2>
             <Button variant="secondary" size="sm" onClick={() => onShowTab("brand-voice")}>
-              Open the brand settings
+              {t("Open the brand settings")}
             </Button>
           </div>
           <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -73,7 +74,7 @@ export function ClientOverview({
               <Fact key={fact.label} fact={fact} />
             ))}
             <div className="flex flex-col gap-1.5">
-              <dt className="text-xs font-medium text-steel">Platforms</dt>
+              <dt className="text-xs font-medium text-steel">{t("Platforms")}</dt>
               <dd>
                 <PlatformBadges platforms={client.enabledPlatforms} />
               </dd>
@@ -85,11 +86,11 @@ export function ClientOverview({
         <section aria-labelledby="overview-work" className={CARD}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="overview-work" className={CARD_TITLE}>
-              Work in this project
+              {t("Work in this project")}
             </h2>
             {client.inSetup || client.archivedAt ? null : (
               <ButtonLink href={withClient("/brief", client.id)} variant="secondary" size="sm">
-                New conversation
+                {t("New conversation")}
               </ButtonLink>
             )}
           </div>
@@ -97,8 +98,9 @@ export function ClientOverview({
             <Skeleton className="h-16 w-full rounded-xl" />
           ) : work.length === 0 ? (
             <p className="text-sm text-steel">
-              Nothing yet. What is asked for in Brief for <UserText>{client.name}</UserText> shows
-              up here.
+              {rich("Nothing yet. What is asked for in Brief for {client} shows up here.", {
+                client: <UserText>{client.name}</UserText>,
+              })}
             </p>
           ) : (
             <ul className="divide-y divide-line">
@@ -111,12 +113,14 @@ export function ClientOverview({
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span
                         dir="auto"
-                        className="truncate text-sm font-medium text-paper text-left"
+                        className="truncate text-sm font-medium text-paper text-app-start"
                       >
                         {campaign.name}
                       </span>
                       <span className="text-xs text-steel">
-                        Updated <RelativeTime iso={campaign.updatedAt} />
+                        {rich("Updated {time}", {
+                          time: <RelativeTime iso={campaign.updatedAt} />,
+                        })}
                       </span>
                     </span>
                     <CampaignStatusBadge status={campaign.status} />
@@ -130,7 +134,7 @@ export function ClientOverview({
               href={withClient("/brief", client.id)}
               className="text-sm font-medium text-steel underline underline-offset-4 hover:text-paper"
             >
-              All {work.length} conversations
+              {rich("All {count} conversations", { count: work.length })}
             </Link>
           ) : null}
         </section>
@@ -140,24 +144,27 @@ export function ClientOverview({
 
       <section aria-labelledby="overview-sources" className={`${CARD} self-start`}>
         <h2 id="overview-sources" className={CARD_TITLE}>
-          Source library
+          {t("Source library")}
         </h2>
         {uploads.isPending ? (
           <Skeleton className="h-16 w-full rounded-xl" />
         ) : library.length === 0 ? (
           <p className="text-sm text-steel">
-            No files or website yet. Add them and the profile is proposed from what they say.
+            {t("No files or website yet. Add them and the profile is proposed from what they say.")}
           </p>
         ) : (
           <ul className="divide-y divide-line">
             {library.slice(0, SOURCES_SHOWN).map((source) => (
               <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span dir="auto" className="truncate text-sm font-medium text-paper text-left">
+                  <span
+                    dir="auto"
+                    className="truncate text-sm font-medium text-paper text-app-start"
+                  >
                     {source.label}
                   </span>
                   <span className="text-xs text-steel">
-                    {source.kind === "website" ? "Website" : formatBytes(source.bytes ?? 0)}
+                    {source.kind === "website" ? t("Website") : formatBytes(source.bytes ?? 0)}
                   </span>
                 </span>
                 <Badge tone={source.tone}>{source.state}</Badge>
@@ -166,15 +173,18 @@ export function ClientOverview({
           </ul>
         )}
         {library.length > SOURCES_SHOWN ? (
-          <p className="text-xs text-steel">and {library.length - SOURCES_SHOWN} more</p>
+          <p className="text-xs text-steel">
+            {rich("and {count} more", { count: library.length - SOURCES_SHOWN })}
+          </p>
         ) : null}
         <p className="rounded-xl border border-line bg-raised px-4 py-3 text-sm leading-relaxed text-steel">
-          New files propose an update to the profile for someone to review. They never change what
-          was accepted on their own.
+          {t(
+            "New files propose an update to the profile for someone to review. They never change what was accepted on their own.",
+          )}
         </p>
         <div>
           <Button variant="secondary" size="sm" onClick={() => onShowTab("profile")}>
-            Manage sources
+            {t("Manage sources")}
           </Button>
         </div>
       </section>
@@ -204,10 +214,10 @@ function ClientTasks({ client }: { client: ClientDto }) {
       setTitle("");
       toast.success(
         `#${made.number} added`,
-        `In To do for ${client.name}, not given to anyone yet.`,
+        t("In To do for {client}, not given to anyone yet.", { client: client.name }),
       );
     } catch (error) {
-      toast.error("The task wasn't added", errorMessage(error));
+      toast.error(t("The task wasn't added"), errorMessage(error));
     }
   };
 
@@ -215,11 +225,11 @@ function ClientTasks({ client }: { client: ClientDto }) {
     <section aria-labelledby="overview-tasks" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="overview-tasks" className={CARD_TITLE}>
-          Tasks
+          {t("Tasks")}
         </h2>
         {client.archivedAt ? null : (
           <ButtonLink href={board} variant="secondary" size="sm">
-            Open the board
+            {t("Open the board")}
           </ButtonLink>
         )}
       </div>
@@ -229,7 +239,7 @@ function ClientTasks({ client }: { client: ClientDto }) {
         <p className="text-sm text-steel">{errorMessage(tasks.error)}</p>
       ) : list.total === 0 ? (
         <p className="text-sm text-steel">
-          No open tasks for <UserText>{client.name}</UserText>.
+          {rich("No open tasks for {client}.", { client: <UserText>{client.name}</UserText> })}
         </p>
       ) : (
         <TaskRows tasks={list.items} show="assignee" />
@@ -239,7 +249,7 @@ function ClientTasks({ client }: { client: ClientDto }) {
           href={board}
           className="text-sm font-medium text-steel underline underline-offset-4 hover:text-paper"
         >
-          All {list.total} open tasks
+          {rich("All {total} open tasks", { total: list.total })}
         </Link>
       ) : null}
       {canWrite && !client.archivedAt ? (
@@ -249,16 +259,16 @@ function ClientTasks({ client }: { client: ClientDto }) {
         >
           <Input
             className="min-w-0 flex-1"
-            label={`New task for ${client.name}`}
+            label={t("New task for {client}", { client: client.name })}
             labelHidden
-            placeholder="What needs doing?"
+            placeholder={t("What needs doing?")}
             value={title}
             maxLength={TEAM_TASK_TITLE_MAX_LENGTH}
             disabled={create.isPending}
             onChange={(event) => setTitle(event.target.value)}
           />
           <Button type="submit" loading={create.isPending} disabled={!title.trim()}>
-            Add
+            {t("Add")}
           </Button>
         </form>
       ) : null}
@@ -278,7 +288,7 @@ function Fact({ fact }: { fact: ProfileFact }): ReactNode {
             : "text-sm text-steel"
         }
       >
-        {fact.value ?? "Not set yet"}
+        {fact.value ?? t("Not set yet")}
       </dd>
     </div>
   );

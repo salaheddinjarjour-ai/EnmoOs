@@ -1,10 +1,8 @@
 "use client";
 
-import {
-  TEAM_TASK_PRIORITY_LABEL,
-  type TeamTaskCardDto,
-  type TeamTaskPriority,
-} from "@enmo/shared";
+import { t } from "@/i18n";
+import type { TeamTaskCardDto, TeamTaskPriority } from "@enmo/shared";
+import { TEAM_TASK_PRIORITY_LABEL } from "@/i18n/shared";
 import { initials } from "@/components/shell/UserMenu";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { UserText } from "@/components/ui/UserText";
@@ -64,7 +62,7 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
   return (
     <div
       className={cx(
-        "group/card relative flex flex-col gap-2.5 rounded-xl border border-line bg-panel p-3.5 text-left transition-[border-color,box-shadow,opacity] duration-200 hover:border-line-strong",
+        "group/card relative flex flex-col gap-2.5 rounded-xl border border-line bg-panel p-3.5 text-start transition-[border-color,box-shadow,opacity] duration-200 hover:border-line-strong",
         dragging && "opacity-40",
         overlay && "rotate-1 border-line-strong shadow-xl",
       )}
@@ -73,8 +71,12 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
         <button
           type="button"
           onClick={onToggleDone}
-          aria-label={done ? `Reopen #${task.number}` : `Mark #${task.number} done`}
-          title={done ? "Reopen" : "Mark done"}
+          aria-label={
+            done
+              ? t("Reopen #{number}", { number: task.number })
+              : t("Mark #{number} done", { number: task.number })
+          }
+          title={done ? t("Reopen") : t("Mark done")}
           className={cx(
             // The circle is small; what a finger hits is the 44px around it.
             "relative z-10 mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 before:absolute before:-inset-3 pointer-coarse:size-6",
@@ -95,7 +97,7 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
             onClick={onOpen}
             className={cx(
               // The ring is drawn round the whole card; the title itself is highlighted too.
-              "rounded-sm text-left text-sm leading-snug font-medium break-words text-paper after:absolute after:inset-0 after:rounded-xl focus-visible:bg-enmo-soft focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-enmo",
+              "rounded-sm text-start text-sm leading-snug font-medium break-words text-paper after:absolute after:inset-0 after:rounded-xl focus-visible:bg-enmo-soft focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-enmo",
               done && "text-steel line-through decoration-steel/60",
             )}
           >
@@ -112,14 +114,14 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
             </Badge>
           ) : null}
           {due ? (
-            <Badge tone={DUE_TONE[due.tone]} title={`Due ${task.dueDate}`}>
+            <Badge tone={DUE_TONE[due.tone]} title={t("Due {dueDate}", { dueDate: task.dueDate })}>
               {due.label}
             </Badge>
           ) : null}
           {task.client ? (
             <span
               dir="auto"
-              className="max-w-full truncate rounded-full border border-line px-2 py-0.5 text-[11px] text-steel text-left"
+              className="max-w-full truncate rounded-full border border-line px-2 py-0.5 text-[11px] text-steel text-app-start"
             >
               {task.client.name}
             </span>
@@ -127,8 +129,8 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
           {task.project ? (
             <span
               dir="auto"
-              title="Project"
-              className="max-w-full truncate rounded-full border border-enmo/30 px-2 py-0.5 text-[11px] text-steel text-left"
+              title={t("Project")}
+              className="max-w-full truncate rounded-full border border-enmo/30 px-2 py-0.5 text-[11px] text-steel text-app-start"
             >
               {task.project.name}
             </span>
@@ -144,7 +146,7 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
                 <Avatar key={person.id} name={person.name} className="ring-2 ring-panel" />
               ))}
             </span>
-            <span dir="auto" className="truncate text-paper/85 text-left">
+            <span dir="auto" className="truncate text-paper/85 text-app-start">
               {people.length === 1 ? people[0]!.name : `${people[0]!.name} +${people.length - 1}`}
             </span>
           </span>
@@ -154,11 +156,11 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
               aria-hidden
               className="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-line-strong"
             />
-            Unassigned
+            {t("Unassigned")}
           </span>
         )}
         {task.commentCount > 0 ? (
-          <span className="flex shrink-0 items-center gap-1" title="Comments">
+          <span className="flex shrink-0 items-center gap-1" title={t("Comments")}>
             <svg
               aria-hidden
               viewBox="0 0 16 16"
@@ -169,7 +171,7 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
               <path d="M3 4h10v7H7l-3 2.5V11H3z" strokeWidth={1.4} strokeLinejoin="round" />
             </svg>
             {task.commentCount}
-            <span className="sr-only">comments</span>
+            <span className="sr-only">{t("comments")}</span>
           </span>
         ) : null}
       </div>

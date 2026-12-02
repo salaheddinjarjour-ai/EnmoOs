@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClientDto } from "@enmo/shared";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -47,21 +48,24 @@ export function ReportsPanel({
       {
         onSuccess: (report) => {
           setOpenId(report.id);
-          toast.success("Building the report", "The numbers and summary appear in a moment.");
+          toast.success(t("Building the report"), t("The numbers and summary appear in a moment."));
         },
-        onError: (error) => toast.error("Couldn't make the report", errorMessage(error)),
+        onError: (error) => toast.error(t("Couldn't make the report"), errorMessage(error)),
       },
     );
   }
 
   return (
-    <section aria-label="Reports" className={className}>
+    <section aria-label={t("Reports")} className={className}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-medium tracking-tight text-paper">Reports</h2>
+          <h2 className="font-display text-xl font-medium tracking-tight text-paper">
+            {t("Reports")}
+          </h2>
           <p className="mt-1 text-sm text-steel">
-            What <UserText>{client.name}</UserText> reads: the numbers and a short summary, on a
-            private link.
+            {rich("What {client} reads: the numbers and a short summary, on a private link.", {
+              client: <UserText>{client.name}</UserText>,
+            })}
           </p>
         </div>
         {canManage ? (
@@ -71,14 +75,15 @@ export function ReportsPanel({
             disabled={nothingPublished}
             onClick={make}
           >
-            Make a report for {formatPeriod(range.from, range.to)}
+            {rich("Make a report for {period}", { period: formatPeriod(range.from, range.to) })}
           </Button>
         ) : null}
       </div>
       {canManage && nothingPublished ? (
         <p className="mb-4 text-sm text-steel">
-          Nothing was published in these days, so there is nothing to report yet. Pick other days
-          above.
+          {t(
+            "Nothing was published in these days, so there is nothing to report yet. Pick other days above.",
+          )}
         </p>
       ) : null}
 
@@ -89,8 +94,11 @@ export function ReportsPanel({
       ) : items.length === 0 ? (
         <p className="rounded-xl border border-line bg-panel/40 px-4 py-6 text-sm text-steel">
           {reports.isPending
-            ? "Loading reports"
-            : `No report for ${client.name} yet. Make one above, or wait: a draft for last month appears in the first days of each month once ${client.name} has had posts published.`}
+            ? t("Loading reports")
+            : t(
+                "No report for {client} yet. Make one above, or wait: a draft for last month appears in the first days of each month once {client} has had posts published.",
+                { client: client.name },
+              )}
         </p>
       ) : (
         <ul className="divide-y divide-line rounded-xl border border-line bg-panel/40">
@@ -104,12 +112,12 @@ export function ReportsPanel({
                   aria-expanded={expanded}
                   onClick={() => setOpenId(expanded ? null : report.id)}
                   className={cx(
-                    "flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-paper/[0.03]",
+                    "flex w-full items-center justify-between gap-4 px-4 py-3 text-start transition-colors hover:bg-paper/[0.03]",
                     expanded && "bg-paper/[0.03]",
                   )}
                 >
                   <span className="flex min-w-0 flex-col">
-                    <span dir="auto" className="truncate text-sm text-paper text-left">
+                    <span dir="auto" className="truncate text-sm text-paper text-app-start">
                       {report.title}
                     </span>
                     <span className="text-xs text-steel">{reportRowLine(report)}</span>

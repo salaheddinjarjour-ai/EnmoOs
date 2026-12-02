@@ -1,8 +1,9 @@
 "use client";
 
+import { intlLocale } from "@/i18n";
 import { useSyncExternalStore } from "react";
 
-const FORMAT = new Intl.DateTimeFormat("en-US", {
+const FORMAT = new Intl.DateTimeFormat(intlLocale("en-US"), {
   weekday: "long",
   month: "long",
   day: "numeric",

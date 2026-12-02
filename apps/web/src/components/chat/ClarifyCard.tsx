@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type ChatMessagePayload } from "@enmo/shared";
+import { t } from "@/i18n";
+import type { ChatMessagePayload } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { formatCalendarDay } from "@/components/post/format";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
@@ -37,30 +39,30 @@ export function ClarifyCard({
     : undefined;
 
   const known: Array<[string, string]> = [];
-  if (clientName) known.push(["Client", clientName]);
-  if (draft.title) known.push(["Campaign", draft.title]);
-  if (draft.postCount !== null) known.push(["Posts", String(draft.postCount)]);
+  if (clientName) known.push([t("Client"), clientName]);
+  if (draft.title) known.push([t("Campaign"), draft.title]);
+  if (draft.postCount !== null) known.push([t("Posts"), String(draft.postCount)]);
   if (draft.platforms?.length)
-    known.push(["Platforms", draft.platforms.map((p) => PLATFORM_LABEL[p]).join(", ")]);
-  if (draft.productFocus) known.push(["Focus", draft.productFocus]);
+    known.push([t("Platforms"), draft.platforms.map((p) => PLATFORM_LABEL[p]).join(", ")]);
+  if (draft.productFocus) known.push([t("Focus"), draft.productFocus]);
   if (draft.window?.start && draft.window.end)
     known.push([
-      "Dates",
+      t("Dates"),
       `${formatCalendarDay(draft.window.start)} – ${formatCalendarDay(draft.window.end)}`,
     ]);
-  if (draft.objective) known.push(["Objective", draft.objective]);
+  if (draft.objective) known.push([t("Objective"), draft.objective]);
 
   return (
     <section
-      aria-label="Clarifying question"
+      aria-label={t("Clarifying question")}
       className="flex flex-col gap-4 rounded-xl border border-line bg-panel px-5 py-4"
     >
       <p className="font-display text-lg leading-snug font-medium tracking-tight text-paper">
         {payload.question}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-steel font-medium">Missing</span>
-        <ul aria-label="Missing from the brief" className="flex flex-wrap gap-1.5">
+        <span className="text-xs text-steel font-medium">{t("Missing")}</span>
+        <ul aria-label={t("Missing from the brief")} className="flex flex-wrap gap-1.5">
           {payload.missing.map((gap) => (
             <li
               key={gap}
@@ -83,16 +85,16 @@ export function ClarifyCard({
       ) : null}
       {reply ? (
         <MessageField
-          label="Your answer"
-          placeholder="Everything the Manager asked, in one reply…"
-          submitLabel="Send answer"
+          label={t("Your answer")}
+          placeholder={t("Everything the Manager asked, in one reply…")}
+          submitLabel={t("Send answer")}
           pending={reply.pending}
           error={reply.error ? errorMessage(reply.error) : null}
           onSubmit={reply.send}
           autoFocus
         />
       ) : answered ? (
-        <p className="text-xs text-steel font-medium">Answered</p>
+        <p className="text-xs text-steel font-medium">{t("Answered")}</p>
       ) : null}
     </section>
   );

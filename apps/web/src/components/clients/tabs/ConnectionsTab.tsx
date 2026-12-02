@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClientConnections, ClientDto } from "@enmo/shared";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -45,25 +46,28 @@ export function ConnectionsTab({
   // Saving needs clientProfile.write, which Managers and Admins hold.
   const canWrite = useCan("clientProfile.write");
   const reason =
-    readOnlyReason ?? (canWrite ? null : "View only · Managers and Admins edit client settings");
+    readOnlyReason ?? (canWrite ? null : t("View only · Managers and Admins edit client settings"));
 
   return (
     <div className="flex flex-col gap-12">
       {/* One line, not a section: the live accounts have a tab of their own. */}
       <p className="text-sm leading-relaxed text-steel">
-        The Instagram, Facebook and TikTok accounts the Publisher posts through are on the{" "}
-        {onShowAccounts ? (
-          <button
-            type="button"
-            onClick={onShowAccounts}
-            className="font-medium text-paper underline decoration-line underline-offset-4 hover:decoration-paper"
-          >
-            Accounts tab
-          </button>
-        ) : (
-          "Accounts tab"
+        {rich(
+          "The Instagram, Facebook and TikTok accounts the Publisher posts through are on the {detail}. This tab keeps the client's ids at other services.",
+          {
+            detail: onShowAccounts ? (
+              <button
+                type="button"
+                onClick={onShowAccounts}
+                className="font-medium text-paper underline decoration-line underline-offset-4 hover:decoration-paper"
+              >
+                {t("Accounts tab")}
+              </button>
+            ) : (
+              t("Accounts tab")
+            ),
+          },
         )}
-        . This tab keeps the client&apos;s ids at other services.
       </p>
 
       {connections.data ? (
@@ -77,10 +81,10 @@ export function ConnectionsTab({
       ) : connections.isError ? (
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(connections.error)}</FormAlert>
-          <Button onClick={() => void connections.refetch()}>Try again</Button>
+          <Button onClick={() => void connections.refetch()}>{t("Try again")}</Button>
         </div>
       ) : (
-        <LoadingRegion label="Loading connections">
+        <LoadingRegion label={t("Loading connections")}>
           <Skeleton className="h-64 w-full rounded-xl" />
         </LoadingRegion>
       )}
@@ -111,7 +115,10 @@ function ConnectionsForm({
         const nextDraft = toDraft(next);
         setSavedDraft(nextDraft);
         setDraft(nextDraft);
-        toast.success("Connections saved", `The ids for ${client.name} are stored.`);
+        toast.success(
+          t("Connections saved"),
+          t("The ids for {client} are stored.", { client: client.name }),
+        );
       },
     });
   }
@@ -159,32 +166,36 @@ function ConnectionsForm({
   return (
     <EditorForm onSubmit={submit}>
       <EditorSection
-        title="Ad accounts"
-        description="Where a person sets up an approved media plan by hand. A media plan shows these ids under “Apply in this account”; ENMO OS never calls the ad account with them."
+        title={t("Ad accounts")}
+        description={t(
+          "Where a person sets up an approved media plan by hand. A media plan shows these ids under “Apply in this account”; ENMO OS never calls the ad account with them.",
+        )}
       >
         {fieldsets(inUse, {
-          text: "Shown in media plans",
-          title: "A media plan for this client names this account",
+          text: t("Shown in media plans"),
+          title: t("A media plan for this client names this account"),
         })}
       </EditorSection>
       <EditorSection
-        title="Reserved for later"
-        description="Not connected yet, and nothing in ENMO OS reads these ids. You can leave them empty and fill them in the day a service is switched on. They are ids, not passwords: never paste a key or a token."
+        title={t("Reserved for later")}
+        description={t(
+          "Not connected yet, and nothing in ENMO OS reads these ids. You can leave them empty and fill them in the day a service is switched on. They are ids, not passwords: never paste a key or a token.",
+        )}
       >
         <details className="group rounded-xl border border-line">
           <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-paper marker:hidden [&::-webkit-details-marker]:hidden">
-            <span aria-hidden className="mr-2 text-steel group-open:hidden">
+            <span aria-hidden className="me-2 text-steel group-open:hidden">
               +
             </span>
-            <span aria-hidden className="mr-2 hidden text-steel group-open:inline">
+            <span aria-hidden className="me-2 hidden text-steel group-open:inline">
               -
             </span>
-            {reserved.length} services keep an id here for later
+            {rich("{count} services keep an id here for later", { count: reserved.length })}
           </summary>
           <div className="border-t border-line p-4">
             {fieldsets(reserved, {
-              text: "Reserved: nothing uses this yet",
-              title: "The place is ready; nothing uses this id yet",
+              text: t("Reserved: nothing uses this yet"),
+              title: t("The place is ready; nothing uses this id yet"),
             })}
           </div>
         </details>
@@ -194,7 +205,7 @@ function ConnectionsForm({
         saving={save.isPending}
         error={save.isError ? errorMessage(save.error) : null}
         invalid={Object.keys(errors).length > 0}
-        saveLabel="Save connections"
+        saveLabel={t("Save connections")}
         onDiscard={() => setDraft(savedDraft)}
         readOnlyReason={readOnlyReason}
       />

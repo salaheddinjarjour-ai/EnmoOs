@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import {
   SKILL_MAX_CHARS,
   type BrandFont,
@@ -51,13 +52,13 @@ import { PlatformPicker } from "./platforms";
  */
 
 const SLOT_LABEL: Record<PaletteSlot, string> = {
-  primary: "Primary",
-  secondary: "Secondary",
-  accent: "Accent",
+  primary: t("Primary"),
+  secondary: t("Secondary"),
+  accent: t("Accent"),
   background: "Background",
-  text: "Text",
+  text: t("Text"),
 };
-const TYPE_LABEL: Record<TypeSlot, string> = { display: "Headlines", body: "Body text" };
+const TYPE_LABEL: Record<TypeSlot, string> = { display: "Headlines", body: t("Body text") };
 
 function Swatch({ hex }: { hex: string }) {
   const valid = /^#[0-9a-fA-F]{6}$/.test(hex.trim());
@@ -75,7 +76,7 @@ function Source({ label, quote }: { label: string | null; quote: string | null }
   if (!label) return null;
   return (
     <span className="text-xs text-steel" title={quote || undefined}>
-      from {label}
+      {rich("from {label}", { label })}
     </span>
   );
 }
@@ -129,7 +130,7 @@ function Row({
 
 const now = (value: string | readonly string[]): string => {
   const text = Array.isArray(value) ? value.join(", ") : (value as string);
-  return text.trim() ? `Now: ${text}` : "Now: none";
+  return text.trim() ? t("Now: {text}", { text }) : t("Now: none");
 };
 
 export function OnboardingReview({
@@ -159,10 +160,21 @@ export function OnboardingReview({
       .mutateAsync({ proposalId: proposal.id, body: draftToRequest(draft, fields) })
       .then((result) =>
         toast.success(
-          "Profile accepted",
-          `${count === 1 ? "One part is" : `${count} parts are`} saved to ${client.name}.${
-            result.notice ? ` ${result.notice}` : ""
-          }`,
+          t("Profile accepted"),
+          count === 1
+            ? result.notice
+              ? t("One part is saved to {client}. {notice}", {
+                  client: client.name,
+                  notice: result.notice,
+                })
+              : t("One part is saved to {client}.", { client: client.name })
+            : result.notice
+              ? t("{count} parts are saved to {client}. {notice}", {
+                  count,
+                  client: client.name,
+                  notice: result.notice,
+                })
+              : t("{count} parts are saved to {client}.", { count, client: client.name }),
         ),
       )
       .catch(() => undefined);
@@ -171,7 +183,12 @@ export function OnboardingReview({
   function setAside() {
     void dismiss
       .mutateAsync(proposal.id)
-      .then(() => toast.success("Proposal set aside", `${client.name} is unchanged.`))
+      .then(() =>
+        toast.success(
+          t("Proposal set aside"),
+          t("{client} is unchanged.", { client: client.name }),
+        ),
+      )
       .catch(() => undefined);
   }
 
@@ -185,7 +202,7 @@ export function OnboardingReview({
   return (
     <form
       noValidate
-      aria-label="Proposed profile"
+      aria-label={t("Proposed profile")}
       onSubmit={(event) => {
         event.preventDefault();
         if (canWrite && count > 0 && Object.keys(errors).length === 0) submit();
@@ -208,7 +225,7 @@ export function OnboardingReview({
             disabled={disabled}
           >
             <Textarea
-              label={`${FIELD_LABEL[key]}, proposed`}
+              label={t("{key}, proposed", { key: FIELD_LABEL[key] })}
               labelHidden
               rows={key === "voice" ? 4 : 2}
               maxLength={key === "voice" ? 10_000 : 1000}
@@ -237,7 +254,7 @@ export function OnboardingReview({
             disabled={disabled}
           >
             <ChipInput
-              label={`${FIELD_LABEL[key]}, proposed`}
+              label={t("{key}, proposed", { key: FIELD_LABEL[key] })}
               labelHidden
               value={draft.lists[key].items}
               onChange={(items) => setList(key, { use: true, items })}
@@ -259,10 +276,11 @@ export function OnboardingReview({
           onUse={(use) => setDraft({ ...draft, palette: { ...draft.palette, use } })}
           current={
             <span className="inline-flex flex-wrap items-center gap-1.5">
-              Now{" "}
-              {PALETTE_SLOTS.map((slot) => (
-                <Swatch key={slot} hex={client.visualStyle.palette[slot]} />
-              ))}
+              {rich("Now {PALETTE_SLOTS}", {
+                PALETTE_SLOTS: PALETTE_SLOTS.map((slot) => (
+                  <Swatch key={slot} hex={client.visualStyle.palette[slot]} />
+                )),
+              })}
             </span>
           }
           source={
@@ -278,7 +296,7 @@ export function OnboardingReview({
               <div key={slot} className="flex items-center gap-2">
                 <Swatch hex={draft.palette.hex[slot] ?? ""} />
                 <Input
-                  label={`${SLOT_LABEL[slot]} colour`}
+                  label={t("{slot} colour", { slot: SLOT_LABEL[slot] })}
                   labelHidden
                   value={draft.palette.hex[slot] ?? ""}
                   disabled={disabled}
@@ -311,7 +329,10 @@ export function OnboardingReview({
           keptReason={fields.typography.keptReason}
           use={draft.typography.use}
           onUse={(use) => setDraft({ ...draft, typography: { ...draft.typography, use } })}
-          current={`Now: ${FONT_LABEL[client.visualStyle.typography.display]} / ${FONT_LABEL[client.visualStyle.typography.body]}`}
+          current={t("Now: {display} / {body}", {
+            display: FONT_LABEL[client.visualStyle.typography.display],
+            body: FONT_LABEL[client.visualStyle.typography.body],
+          })}
           source={
             <Source
               label={fields.typography.sourceLabel}
@@ -324,7 +345,7 @@ export function OnboardingReview({
             {TYPE_SLOTS.filter((slot) => draft.typography.fonts[slot] !== undefined).map((slot) => (
               <Select<BrandFont>
                 key={slot}
-                label={`${TYPE_LABEL[slot]} font`}
+                label={t("{slot} font", { slot: TYPE_LABEL[slot] })}
                 labelHidden
                 options={FONT_OPTIONS}
                 value={draft.typography.fonts[slot]}
@@ -371,24 +392,27 @@ export function OnboardingReview({
 
       {fields.logo.uploadId !== null ? (
         <Row
-          label="Logo"
+          label={t("Logo")}
           state={fields.logo.state}
           keptReason={fields.logo.keptReason}
           use={draft.logo.use}
           onUse={(use) => setDraft({ ...draft, logo: { use } })}
-          current={fields.logo.current ? "Now: a logo is set" : "Now: none"}
+          current={fields.logo.current ? t("Now: a logo is set") : t("Now: none")}
           source={<Source label={fields.logo.fileName} quote={null} />}
           disabled={disabled}
         >
-          <p className="text-sm text-paper">Use {fields.logo.fileName} as the logo.</p>
+          <p className="text-sm text-paper">
+            {rich("Use {fileName} as the logo.", { fileName: fields.logo.fileName })}
+          </p>
         </Row>
       ) : null}
 
       {knowledge.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[12rem_1fr]">
           <p className="text-sm text-paper">
-            In the skill file
-            <span className="block text-xs text-steel">Accepted with it, below.</span>
+            {rich("In the skill file<span>Accepted with it, below.</span>", {
+              span: (text) => <span className="block text-xs text-steel">{text}</span>,
+            })}
           </p>
           <dl className="flex flex-col gap-2">
             {knowledge.map((field) => (
@@ -409,17 +433,17 @@ export function OnboardingReview({
       ) : null}
 
       <Row
-        label="Skill file"
+        label={t("Skill file")}
         state={fields.skillFile.state}
         keptReason={fields.skillFile.keptReason}
         use={draft.skill.use}
         onUse={(use) => setDraft({ ...draft, skill: { ...draft.skill, use } })}
-        current={fields.skillFile.current ? "Now: a version is on file" : "Now: none"}
+        current={fields.skillFile.current ? t("Now: a version is on file") : t("Now: none")}
         source={null}
         disabled={disabled}
       >
         <Textarea
-          label="Skill file, proposed"
+          label={t("Skill file, proposed")}
           labelHidden
           rows={10}
           maxLength={SKILL_MAX_CHARS}
@@ -439,12 +463,15 @@ export function OnboardingReview({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
           <p className="text-xs text-steel">
             {count === 0
-              ? "Nothing is ticked."
-              : `${count} ${count === 1 ? "part" : "parts"} will be accepted.`}
+              ? t("Nothing is ticked.")
+              : tPlural(count, {
+                  one: "{count} part will be accepted.",
+                  other: "{count} parts will be accepted.",
+                })}
           </p>
           <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={setAside} disabled={busy} loading={dismiss.isPending}>
-              Set aside
+              {t("Set aside")}
             </Button>
             <Button
               type="submit"
@@ -452,7 +479,7 @@ export function OnboardingReview({
               loading={accept.isPending}
               disabled={busy || count === 0 || Object.keys(errors).length > 0}
             >
-              Accept
+              {t("Accept")}
             </Button>
           </div>
         </div>

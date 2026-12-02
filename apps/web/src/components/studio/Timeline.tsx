@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   SCENE_STEP_SEC,
   round2,
@@ -95,9 +96,11 @@ export function Timeline({
   }
 
   return (
-    <section aria-label="Timeline" className="flex flex-col gap-2">
+    <section aria-label={t("Timeline")} className="flex flex-col gap-2">
       <div
         ref={track}
+        // A video's time runs left to right in Arabic too, as in every player.
+        dir="ltr"
         className="relative h-20 w-full overflow-hidden rounded-xl border border-line bg-void/60"
         onPointerDown={seekAt}
       >
@@ -113,7 +116,10 @@ export function Timeline({
             >
               <button
                 type="button"
-                aria-label={`Scene ${scene.position + 1}, ${seconds(scene.durationSec)}`}
+                aria-label={t("Scene {position}, {seconds}", {
+                  position: scene.position + 1,
+                  seconds: seconds(scene.durationSec),
+                })}
                 aria-pressed={active}
                 title={problem ?? undefined}
                 onPointerDown={(event) => event.stopPropagation()}
@@ -122,13 +128,16 @@ export function Timeline({
                   onSeek(scene.startSec);
                 }}
                 className={cx(
-                  "absolute inset-0 border-r border-line text-left transition-colors duration-200",
+                  "absolute inset-0 border-e border-line text-start transition-colors duration-200",
                   active ? "bg-enmo/15" : "hover:bg-paper/[0.04]",
                 )}
               >
                 <span
-                  title={`Scene ${scene.position + 1}, ${seconds(scene.durationSec)}`}
-                  className="absolute top-1.5 right-2 left-2 flex items-center gap-1 overflow-hidden text-[11px] font-medium text-paper/85 whitespace-nowrap"
+                  title={t("Scene {position}, {seconds}", {
+                    position: scene.position + 1,
+                    seconds: seconds(scene.durationSec),
+                  })}
+                  className="absolute top-1.5 end-2 start-2 flex items-center gap-1 overflow-hidden text-[11px] font-medium text-paper/85 whitespace-nowrap"
                 >
                   <span className="truncate">
                     {scene.position + 1} · {seconds(scene.durationSec)}
@@ -146,7 +155,11 @@ export function Timeline({
                   <button
                     key={card.cardIndex}
                     type="button"
-                    aria-label={`Scene ${scene.position + 1} card ${card.cardIndex + 1}: ${card.text}`}
+                    aria-label={t("Scene {position} card {cardIndex}: {card}", {
+                      position: scene.position + 1,
+                      cardIndex: card.cardIndex + 1,
+                      card: card.text,
+                    })}
                     aria-pressed={cardActive}
                     title={card.text}
                     onPointerDown={(event) => event.stopPropagation()}
@@ -155,7 +168,7 @@ export function Timeline({
                       onSeek(card.startSec);
                     }}
                     className={cx(
-                      "absolute bottom-2 h-6 overflow-hidden rounded-md border px-1.5 text-left text-[11px] leading-6 text-ellipsis whitespace-nowrap transition-colors duration-200",
+                      "absolute bottom-2 h-6 overflow-hidden rounded-md border px-1.5 text-start text-[11px] leading-6 text-ellipsis whitespace-nowrap transition-colors duration-200",
                       cardActive
                         ? "border-enmo bg-enmo text-on-enmo"
                         : "border-enmo/50 bg-enmo/20 text-paper/90 hover:bg-enmo/30",
@@ -169,12 +182,14 @@ export function Timeline({
               {editable && !last ? (
                 <button
                   type="button"
-                  aria-label={`Drag to change the length of scene ${scene.position + 1}`}
+                  aria-label={t("Drag to change the length of scene {position}", {
+                    position: scene.position + 1,
+                  })}
                   onPointerDown={(event) => startDrag(scene.position, event)}
                   onPointerMove={moveDrag}
                   onPointerUp={endDrag}
                   onPointerCancel={endDrag}
-                  className="absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize touch-none hover:bg-enmo/40"
+                  className="absolute inset-y-0 -end-1.5 z-10 w-3 cursor-col-resize touch-none hover:bg-enmo/40"
                 />
               ) : null}
             </div>
@@ -189,10 +204,10 @@ export function Timeline({
           }}
         >
           <span
-            title="End card"
-            className="absolute top-1.5 right-2 left-2 truncate text-[11px] font-medium text-steel"
+            title={t("End card")}
+            className="absolute top-1.5 end-2 start-2 truncate text-[11px] font-medium text-steel"
           >
-            End card
+            {t("End card")}
           </span>
         </div>
         <div
@@ -204,13 +219,15 @@ export function Timeline({
 
       {picked && selection.scene !== null ? (
         <div className="flex flex-wrap items-center gap-2 text-sm text-paper/90">
-          <span className="font-medium">Scene {selection.scene + 1}</span>
+          <span className="font-medium">
+            {rich("Scene {scene}", { scene: selection.scene + 1 })}
+          </span>
           <span className="tabular-nums text-steel">{seconds(picked.durationSec)}</span>
           {editable ? (
             <>
               <Button
                 size="sm"
-                aria-label={`Scene ${selection.scene + 1} shorter`}
+                aria-label={t("Scene {scene} shorter", { scene: selection.scene + 1 })}
                 onClick={() =>
                   onSceneLength(selection.scene!, round2(picked.durationSec - SCENE_STEP_SEC))
                 }
@@ -219,7 +236,7 @@ export function Timeline({
               </Button>
               <Button
                 size="sm"
-                aria-label={`Scene ${selection.scene + 1} longer`}
+                aria-label={t("Scene {scene} longer", { scene: selection.scene + 1 })}
                 disabled={picked.durationSec >= sceneMaxSec(script, selection.scene)}
                 onClick={() =>
                   onSceneLength(selection.scene!, round2(picked.durationSec + SCENE_STEP_SEC))
@@ -228,10 +245,10 @@ export function Timeline({
                 +
               </Button>
               <label className="flex items-center gap-1.5 text-xs text-steel">
-                <span>Length</span>
+                <span>{t("Length")}</span>
                 <input
                   type="number"
-                  aria-label={`Scene ${selection.scene + 1} length in seconds`}
+                  aria-label={t("Scene {scene} length in seconds", { scene: selection.scene + 1 })}
                   inputMode="decimal"
                   step={SCENE_STEP_SEC}
                   min={0.5}

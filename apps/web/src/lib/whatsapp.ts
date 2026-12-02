@@ -1,10 +1,6 @@
-import {
-  PASSWORD_RESET_TTL_MINUTES,
-  PROJECT_STAGES,
-  TEAM_TASK_PRIORITY_LABEL,
-  type ProjectDto,
-  type TeamTaskCardDto,
-} from "@enmo/shared";
+import { intlLocale, t } from "@/i18n";
+import { PASSWORD_RESET_TTL_MINUTES, type ProjectDto, type TeamTaskCardDto } from "@enmo/shared";
+import { PROJECT_STAGES, TEAM_TASK_PRIORITY_LABEL } from "@/i18n/shared";
 
 /*
  * WhatsApp, for now, is a link: wa.me opens WhatsApp (the phone app, the desktop app or WhatsApp
@@ -25,9 +21,10 @@ export function whatsappHref(phone: string | null | undefined, text: string): st
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
-const greeting = (to: { name: string } | null) => (to ? `Hi ${firstName(to.name)}, ` : "");
+const greeting = (to: { name: string } | null) =>
+  to ? t("Hi {firstName}, ", { firstName: firstName(to.name) }) : "";
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
+const DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   weekday: "short",
   day: "numeric",
   month: "short",
@@ -46,10 +43,10 @@ export function taskMessage(
 ): string {
   const intro =
     task.status === "WAITING"
-      ? "a task waiting for your approval on ENMO:"
-      : "a task for you on ENMO:";
+      ? t("a task waiting for your approval on ENMO:")
+      : t("a task for you on ENMO:");
   const details = [
-    task.dueDate ? `Due ${dayLabel(task.dueDate)}` : null,
+    task.dueDate ? t("Due {dayLabel}", { dayLabel: dayLabel(task.dueDate) }) : null,
     task.priority ? TEAM_TASK_PRIORITY_LABEL[task.priority] : null,
     task.client?.name ?? null,
   ].filter(Boolean);
@@ -67,9 +64,11 @@ export function taskMessage(
  */
 export function passwordResetMessage(to: { name: string }, link: string): string {
   return [
-    `${greeting(to)}here is your link to choose a new ENMO password:`,
+    t("{greeting}here is your link to choose a new ENMO password:", { greeting: greeting(to) }),
     link,
-    `It works once, for ${PASSWORD_RESET_TTL_MINUTES} minutes. Keep it to yourself.`,
+    t("It works once, for {PASSWORD_RESET_TTL_MINUTES} minutes. Keep it to yourself.", {
+      PASSWORD_RESET_TTL_MINUTES,
+    }),
   ].join("\n");
 }
 
@@ -85,14 +84,19 @@ export function projectMessage(
   const client = project.client?.name ?? project.clientName;
   const stage = PROJECT_STAGES[project.track].find((s) => s.key === project.stage)?.label;
   const next = project.nextStep
-    ? `Next step: ${project.nextStep}${project.nextDate ? ` (${dayLabel(project.nextDate)})` : ""}`
+    ? project.nextDate
+      ? t("Next step: {nextStep} ({dayLabel})", {
+          nextStep: project.nextStep,
+          dayLabel: dayLabel(project.nextDate),
+        })
+      : t("Next step: {nextStep}", { nextStep: project.nextStep })
     : project.nextDate
-      ? `Next date: ${dayLabel(project.nextDate)}`
+      ? t("Next date: {dayLabel}", { dayLabel: dayLabel(project.nextDate) })
       : null;
   return [
-    `${greeting(to)}about a project on ENMO:`,
+    t("{greeting}about a project on ENMO:", { greeting: greeting(to) }),
     `P-${project.number} ${project.name}${client ? ` · ${client}` : ""}`,
-    ...(stage ? [`Stage: ${stage}`] : []),
+    ...(stage ? [t("Stage: {stage}", { stage })] : []),
     ...(next ? [next] : []),
     `${origin}/projects?p=${encodeURIComponent(project.id)}`,
   ].join("\n");
@@ -105,7 +109,7 @@ export function notificationMessage(
   origin: string,
 ): string {
   return [
-    `${greeting(to)}from ENMO: ${notice.label}`,
+    t("{greeting}from ENMO: {notice}", { greeting: greeting(to), notice: notice.label }),
     ...(notice.text ? [notice.text] : []),
     `${origin}${notice.href}`,
   ].join("\n");

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { Dialog, DialogActions } from "./Dialog";
@@ -37,7 +38,7 @@ export function ConfirmDialog({
       {error ? <FormAlert className="mb-4">{error}</FormAlert> : null}
       <DialogActions>
         <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button variant={tone} onClick={onConfirm} loading={pending}>
           {confirmLabel}

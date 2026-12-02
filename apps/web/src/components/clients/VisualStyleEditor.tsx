@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { BrandFont, OverlayPosition, VisualStyleTokens, type ClientDto } from "@enmo/shared";
 import { useId, useState, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -25,19 +26,19 @@ import { hexTypingError, parseHex } from "./visual-style-model";
 type Palette = VisualStyleTokens["palette"];
 
 const PALETTE_SLOTS: ReadonlyArray<{ key: keyof Palette; label: string }> = [
-  { key: "primary", label: "Primary" },
-  { key: "secondary", label: "Secondary" },
-  { key: "accent", label: "Accent" },
-  { key: "background", label: "Background" },
-  { key: "text", label: "Text" },
+  { key: "primary", label: t("Primary") },
+  { key: "secondary", label: t("Secondary") },
+  { key: "accent", label: t("Accent") },
+  { key: "background", label: t("Background") },
+  { key: "text", label: t("Text") },
 ];
 
 const FONT_LABEL: Readonly<Record<BrandFont, string>> = {
-  SPACE_GROTESK: "Space Grotesk",
-  INTER: "Inter",
-  JETBRAINS_MONO: "JetBrains Mono",
-  POPPINS: "Poppins",
-  TAJAWAL: "Tajawal (Arabic and Latin)",
+  SPACE_GROTESK: t("Space Grotesk"),
+  INTER: t("Inter"),
+  JETBRAINS_MONO: t("JetBrains Mono"),
+  POPPINS: t("Poppins"),
+  TAJAWAL: t("Tajawal (Arabic and Latin)"),
 };
 
 const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
@@ -49,9 +50,9 @@ const FONT_CLASS: Readonly<Record<BrandFont, string>> = {
 };
 
 const OVERLAY_LABEL: Readonly<Record<OverlayPosition, string>> = {
-  TOP: "Top",
-  CENTER: "Centre",
-  BOTTOM: "Bottom",
+  TOP: t("Top"),
+  CENTER: t("Centre"),
+  BOTTOM: t("Bottom"),
 };
 
 const FONT_OPTIONS = BrandFont.options.map((font) => ({ value: font, label: FONT_LABEL[font] }));
@@ -93,7 +94,7 @@ export function VisualStyleEditor({
         onSuccess: (next) => {
           setSaved(next.visualStyle);
           setStyle(next.visualStyle);
-          toast.success("Visual style saved");
+          toast.success(t("Visual style saved"));
         },
       },
     );
@@ -104,15 +105,17 @@ export function VisualStyleEditor({
   return (
     <EditorForm onSubmit={save}>
       <EditorSection
-        title="Character sheet"
-        description="What the Visual Director reads before every shot, composed from the tokens below. It updates as you edit."
+        title={t("Character sheet")}
+        description={t(
+          "What the Visual Director reads before every shot, composed from the tokens below. It updates as you edit.",
+        )}
       >
         <CharacterSheet name={client.name} style={style} />
       </EditorSection>
 
       <EditorSection
-        title="Palette"
-        description="Five colours the renders, gradients and overlays are built from."
+        title={t("Palette")}
+        description={t("Five colours the renders, gradients and overlays are built from.")}
       >
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           {PALETTE_SLOTS.map((slot) => (
@@ -128,55 +131,57 @@ export function VisualStyleEditor({
       </EditorSection>
 
       <EditorSection
-        title="Mood & light"
-        description="The feeling every shot shares, and how it is lit and framed."
+        title={t("Mood & light")}
+        description={t("The feeling every shot shares, and how it is lit and framed.")}
       >
         <ChipInput
-          label="Mood"
+          label={t("Mood")}
           value={style.keywords}
           onChange={(keywords) => patch({ keywords })}
           disabled={readOnly}
           max={12}
           maxLength={40}
-          placeholder="warm, unhurried, golden, tactile"
+          placeholder={t("warm, unhurried, golden, tactile")}
           error={errors.keywords}
         />
         <Input
-          label="Lighting"
+          label={t("Lighting")}
           value={style.lighting}
           onChange={(event) => patch({ lighting: event.target.value })}
           readOnly={readOnly}
           maxLength={200}
-          placeholder="Late-afternoon sun through lattice shadows; soft window light indoors"
+          placeholder={t("Late-afternoon sun through lattice shadows; soft window light indoors")}
           error={errors.lighting}
         />
         <Textarea
-          label="Imagery & lens"
+          label={t("Imagery & lens")}
           value={style.imagery}
           onChange={(event) => patch({ imagery: event.target.value })}
           readOnly={readOnly}
           rows={4}
           maxLength={1000}
           showCount
-          placeholder="35mm, shallow depth of field. Hands, steam and texture in close-up; people over product. No stock-photo smiles."
-          hint="Photography style, lens and composition, subjects and recurring characters."
+          placeholder={t(
+            "35mm, shallow depth of field. Hands, steam and texture in close-up; people over product. No stock-photo smiles.",
+          )}
+          hint={t("Photography style, lens and composition, subjects and recurring characters.")}
           error={errors.imagery}
         />
       </EditorSection>
 
       <EditorSection
-        title="Typography"
-        description="Brand fonts the renderers ship with; used for overlays and on-image text."
+        title={t("Typography")}
+        description={t("Brand fonts the renderers ship with; used for overlays and on-image text.")}
       >
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <FontField
-            label="Display font"
+            label={t("Display font")}
             value={style.typography.display}
             onChange={(display) => patch({ typography: { ...style.typography, display } })}
             disabled={readOnly}
           />
           <FontField
-            label="Body font"
+            label={t("Body font")}
             value={style.typography.body}
             onChange={(body) => patch({ typography: { ...style.typography, body } })}
             disabled={readOnly}
@@ -185,23 +190,23 @@ export function VisualStyleEditor({
       </EditorSection>
 
       <EditorSection
-        title="Guardrails"
-        description="What renders must never show, and how overlay text sits on the frame."
+        title={t("Guardrails")}
+        description={t("What renders must never show, and how overlay text sits on the frame.")}
       >
         <ChipInput
-          label="Never show"
+          label={t("Never show")}
           value={style.avoid}
           onChange={(avoid) => patch({ avoid })}
           disabled={readOnly}
           max={20}
           maxLength={80}
-          placeholder="plastic cups, instant coffee jars"
-          hint="Folded into every negative prompt."
+          placeholder={t("plastic cups, instant coffee jars")}
+          hint={t("Folded into every negative prompt.")}
           error={errors.avoid}
         />
         <div className="grid grid-cols-1 items-end gap-6 sm:grid-cols-2">
           <Select
-            label="Overlay position"
+            label={t("Overlay position")}
             value={style.overlay.position}
             onChange={(event) =>
               patch({
@@ -212,8 +217,8 @@ export function VisualStyleEditor({
             disabled={readOnly}
           />
           <Checkbox
-            label="Scrim behind overlay text"
-            description="A soft shade that keeps text legible on busy frames."
+            label={t("Scrim behind overlay text")}
+            description={t("A soft shade that keeps text legible on busy frames.")}
             checked={style.overlay.scrim}
             onChange={(event) =>
               patch({ overlay: { ...style.overlay, scrim: event.target.checked } })
@@ -229,7 +234,7 @@ export function VisualStyleEditor({
         saving={update.isPending}
         invalid={!validation.success}
         error={firstIssue ?? (update.isError ? errorMessage(update.error) : null)}
-        saveLabel="Save visual style"
+        saveLabel={t("Save visual style")}
         onDiscard={() => setStyle(saved)}
         readOnlyReason={readOnlyReason}
       />
@@ -266,7 +271,7 @@ function ColourSwatch({
         )}
         style={{ backgroundColor: value }}
       >
-        <span className="sr-only">{label} colour</span>
+        <span className="sr-only">{rich("{label} colour", { label })}</span>
         <input
           id={`${id}-picker`}
           type="color"
@@ -278,7 +283,7 @@ function ColourSwatch({
       </label>
       <span className="text-xs text-paper">{label}</span>
       <input
-        aria-label={`${label} hex`}
+        aria-label={t("{label} hex", { label })}
         aria-invalid={typingError ? true : undefined}
         aria-describedby={typingError ? `${id}-error` : undefined}
         value={typing ?? value}
@@ -322,7 +327,7 @@ function FontField({
           FONT_CLASS[value],
         )}
       >
-        Aa
+        {t("Aa")}
       </span>
       <Select
         label={label}
@@ -385,7 +390,7 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
       </div>
 
       <figcaption className="flex min-w-0 flex-col gap-4 text-sm">
-        <SheetRow label="Palette">
+        <SheetRow label={t("Palette")}>
           <ul className="flex flex-wrap gap-2">
             {PALETTE_SLOTS.map((slot) => (
               <li
@@ -402,19 +407,21 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
             ))}
           </ul>
         </SheetRow>
-        <SheetRow label="Type">
+        <SheetRow label={t("Type")}>
           <span className={FONT_CLASS[typography.display]}>{FONT_LABEL[typography.display]}</span>
           <span className="text-steel"> / </span>
           <span className={FONT_CLASS[typography.body]}>{FONT_LABEL[typography.body]}</span>
         </SheetRow>
-        <SheetRow label="Mood">
+        <SheetRow label={t("Mood")}>
           {style.keywords.length ? style.keywords.join(", ") : <Unset />}
         </SheetRow>
-        <SheetRow label="Light">{style.lighting || <Unset />}</SheetRow>
-        <SheetRow label="Imagery & lens">
+        <SheetRow label={t("Light")}>{style.lighting || <Unset />}</SheetRow>
+        <SheetRow label={t("Imagery & lens")}>
           <span className="line-clamp-3">{style.imagery || <Unset />}</span>
         </SheetRow>
-        <SheetRow label="Never">{style.avoid.length ? style.avoid.join(", ") : <Unset />}</SheetRow>
+        <SheetRow label={t("Never")}>
+          {style.avoid.length ? style.avoid.join(", ") : <Unset />}
+        </SheetRow>
       </figcaption>
     </figure>
   );
@@ -430,5 +437,5 @@ function SheetRow({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Unset() {
-  return <span className="text-steel">Not set</span>;
+  return <span className="text-steel">{t("Not set")}</span>;
 }

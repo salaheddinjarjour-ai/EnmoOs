@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { CampaignStatus } from "@enmo/shared";
 import { cx } from "@/components/ui/cx";
 
@@ -8,12 +9,12 @@ import { cx } from "@/components/ui/cx";
  */
 
 export const CAMPAIGN_STATUS_LABEL: Readonly<Record<CampaignStatus, string>> = {
-  BRIEFING: "Briefing",
-  PLANNING: "Planning",
-  PRODUCING: "In production",
-  ACTIVE: "Active",
-  COMPLETED: "Completed",
-  ARCHIVED: "Archived",
+  BRIEFING: t("Briefing"),
+  PLANNING: t("Planning"),
+  PRODUCING: t("In production"),
+  ACTIVE: t("Active"),
+  COMPLETED: t("Completed"),
+  ARCHIVED: t("Archived"),
 };
 
 export function CampaignStatusBadge({

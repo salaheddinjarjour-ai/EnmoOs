@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   MEDIA_PLAN_LIMITS,
   type CampaignDto,
@@ -72,23 +73,23 @@ function AskForPlan({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Ask for a media plan">
+    <form onSubmit={submit} className="flex flex-col gap-3" aria-label={t("Ask for a media plan")}>
       <h3 className="text-xs font-medium tracking-wide text-steel">
-        {hasPlans ? "Ask for another version" : "Ask for a media plan"}
+        {hasPlans ? t("Ask for another version") : t("Ask for a media plan")}
       </h3>
       <div className="flex flex-wrap items-start gap-3">
         <Input
-          label="Budget"
+          label={t("Budget")}
           inputMode="decimal"
           value={budget}
           onChange={(event) => setBudget(event.target.value)}
           placeholder="5000"
           error={budgetProblem(budget)}
-          hint="The plan's amounts add up to exactly this."
+          hint={t("The plan's amounts add up to exactly this.")}
           className="w-44"
         />
         <Select
-          label="Currency"
+          label={t("Currency")}
           options={CURRENCY_CHOICES.map((code) => ({ value: code, label: code }))}
           value={currency}
           onChange={(event) => setCurrency(event.target.value)}
@@ -96,8 +97,8 @@ function AskForPlan({
         />
       </div>
       <Textarea
-        label="What should it take into account?"
-        hint="Markets, the goal, limits such as a cap on one platform. Optional."
+        label={t("What should it take into account?")}
+        hint={t("Markets, the goal, limits such as a cap on one platform. Optional.")}
         value={request}
         onChange={(event) => setRequest(event.target.value)}
         maxLength={MEDIA_PLAN_LIMITS.requestMax}
@@ -111,10 +112,12 @@ function AskForPlan({
           loading={ask.isPending}
           disabled={minor === null || drafting}
         >
-          {hasPlans ? "Ask for a new version" : "Ask for a media plan"}
+          {hasPlans ? t("Ask for a new version") : t("Ask for a media plan")}
         </Button>
         {drafting ? (
-          <span className="text-sm text-steel">A version is being drafted. Wait for it.</span>
+          <span className="text-sm text-steel">
+            {t("A version is being drafted. Wait for it.")}
+          </span>
         ) : null}
       </div>
       {ask.isError ? <FormAlert>{errorMessage(ask.error)}</FormAlert> : null}
@@ -146,17 +149,17 @@ export function MediaPlanSection({ campaign }: { campaign: CampaignDto }) {
 
   return (
     <section
-      aria-label="Media plan"
+      aria-label={t("Media plan")}
       className="flex flex-col gap-4 rounded-2xl border border-line bg-panel/50 p-5"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-lg font-medium tracking-tight text-paper">Media plan</h2>
+        <h2 className="font-display text-lg font-medium tracking-tight text-paper">
+          {t("Media plan")}
+        </h2>
         <p className="text-sm leading-relaxed text-steel">
-          The Media Buyer drafts how to spend a paid budget on this campaign: the split by platform,
-          audiences, which posts to put money behind and what to test. It is advice only. ENMO OS
-          never connects to an ad account or spends anything: once a manager approves a plan, a
-          person sets it up by hand in each ad account. Whoever asks for a plan can&apos;t approve
-          it; someone else does.
+          {t(
+            "The Media Buyer drafts how to spend a paid budget on this campaign: the split by platform, audiences, which posts to put money behind and what to test. It is advice only. ENMO OS never connects to an ad account or spends anything: once a manager approves a plan, a person sets it up by hand in each ad account. Whoever asks for a plan can't approve it; someone else does.",
+          )}
         </p>
       </div>
 
@@ -183,7 +186,7 @@ export function MediaPlanSection({ campaign }: { campaign: CampaignDto }) {
       {view.inForce ? (
         <div className="flex flex-col gap-2">
           <h3 className="text-xs font-medium tracking-wide text-steel">
-            The approved plan in force
+            {t("The approved plan in force")}
           </h3>
           <MediaPlanCard plan={view.inForce} defaultOpen={false} />
         </div>
@@ -192,7 +195,7 @@ export function MediaPlanSection({ campaign }: { campaign: CampaignDto }) {
       {earlier.length > 0 ? (
         <details className="flex flex-col gap-3">
           <summary className="cursor-pointer text-sm text-steel">
-            Earlier versions ({earlier.length})
+            {rich("Earlier versions ({count})", { count: earlier.length })}
           </summary>
           <div className="mt-3 flex flex-col gap-3">
             {earlier.map((plan) => (

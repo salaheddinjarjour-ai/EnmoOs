@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { DESIGN_LIMITS, type CaptionCard } from "@enmo/shared";
 import { cx } from "@/components/ui/cx";
 import { issueAt, type CutAction } from "./cut-draft";
@@ -37,7 +38,10 @@ export function CaptionOverlay({
   return (
     <div
       role="group"
-      aria-label={`Scene ${position + 1} card ${cardIndex + 1} words`}
+      aria-label={t("Scene {position} card {cardIndex} words", {
+        position: position + 1,
+        cardIndex: cardIndex + 1,
+      })}
       className="absolute inset-x-3 z-20 flex flex-col gap-1.5 rounded-xl border border-enmo/60 bg-void/85 p-2 backdrop-blur-sm"
       style={{ bottom: BOTTOM[card.placement] }}
       onPointerDown={(event) => event.stopPropagation()}
@@ -48,7 +52,11 @@ export function CaptionOverlay({
           <div key={lineIndex} className="flex items-center gap-1.5">
             <input
               dir="auto"
-              aria-label={`Scene ${position + 1} card ${cardIndex + 1} line ${lineIndex + 1}`}
+              aria-label={t("Scene {position} card {cardIndex} line {lineIndex}", {
+                position: position + 1,
+                cardIndex: cardIndex + 1,
+                lineIndex: lineIndex + 1,
+              })}
               aria-invalid={problem ? true : undefined}
               title={problem ?? undefined}
               value={line.text}
@@ -74,7 +82,7 @@ export function CaptionOverlay({
             {card.lines.length > 1 ? (
               <button
                 type="button"
-                aria-label={`Remove line ${lineIndex + 1}`}
+                aria-label={t("Remove line {lineIndex}", { lineIndex: lineIndex + 1 })}
                 onClick={() => dispatch({ type: "removeLine", position, cardIndex, lineIndex })}
                 className="rounded p-1 text-steel hover:text-paper"
               >
@@ -85,7 +93,7 @@ export function CaptionOverlay({
         );
       })}
       <div className="flex items-center justify-between gap-2 text-[11px] text-steel">
-        <span className="truncate">{issueAt(issues, path) ?? "Words of the scene"}</span>
+        <span className="truncate">{issueAt(issues, path) ?? t("Words of the scene")}</span>
         <span className="flex shrink-0 gap-2">
           {card.lines.length < DESIGN_LIMITS.linesPerCardMax ? (
             <button
@@ -93,11 +101,11 @@ export function CaptionOverlay({
               onClick={() => dispatch({ type: "addLine", position, cardIndex })}
               className="hover:text-paper"
             >
-              + line
+              {t("+ line")}
             </button>
           ) : null}
           <button type="button" onClick={onClose} className="hover:text-paper">
-            Done
+            {t("Done")}
           </button>
         </span>
       </div>

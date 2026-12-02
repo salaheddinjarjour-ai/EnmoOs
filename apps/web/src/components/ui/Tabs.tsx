@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { isArabic } from "@/i18n";
 import { cx } from "./cx";
 
 /*
@@ -45,7 +46,7 @@ function edgeMask(cut: { start: boolean; end: boolean }): string | undefined {
   if (!cut.start && !cut.end) return undefined;
   const from = cut.start ? `transparent, black ${EDGE_PX}px` : "black";
   const to = cut.end ? `black calc(100% - ${EDGE_PX}px), transparent` : "black";
-  return `linear-gradient(to right, ${from}, ${to})`;
+  return `linear-gradient(to ${isArabic() ? "left" : "right"}, ${from}, ${to})`;
 }
 
 export function Tabs({
@@ -74,8 +75,10 @@ export function Tabs({
     const list = listRef.current;
     if (!list) return;
     const measure = () => {
-      const start = list.scrollLeft > 1;
-      const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      // Right to left, scrollLeft runs from 0 at the first tab down to minus the overflow.
+      const from = Math.abs(list.scrollLeft);
+      const start = from > 1;
+      const end = from + list.clientWidth < list.scrollWidth - 1;
       setCut((current) =>
         current.start === start && current.end === end ? current : { start, end },
       );
@@ -95,10 +98,11 @@ export function Tabs({
     const list = listRef.current;
     const tab = document.getElementById(tabId(active));
     if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    // The browser stops at either end of the row by itself, in both directions.
     const left = tab.offsetLeft;
     const right = left + tab.offsetWidth;
     if (left < list.scrollLeft + EDGE_PX) {
-      list.scrollTo({ left: Math.max(0, left - EDGE_PX), behavior: "smooth" });
+      list.scrollTo({ left: left - EDGE_PX, behavior: "smooth" });
     } else if (right > list.scrollLeft + list.clientWidth - EDGE_PX) {
       list.scrollTo({ left: right - list.clientWidth + EDGE_PX, behavior: "smooth" });
     }
@@ -114,9 +118,13 @@ export function Tabs({
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = items.findIndex((item) => item.id === active);
     const last = items.length - 1;
+    // The arrow that points at the next tab: left, when the row runs right to left.
+    const [forward, back] = isArabic()
+      ? (["ArrowLeft", "ArrowRight"] as const)
+      : (["ArrowRight", "ArrowLeft"] as const);
     const target = {
-      ArrowRight: index >= last ? 0 : index + 1,
-      ArrowLeft: index <= 0 ? last : index - 1,
+      [forward]: index >= last ? 0 : index + 1,
+      [back]: index <= 0 ? last : index - 1,
       Home: 0,
       End: last,
     }[event.key];

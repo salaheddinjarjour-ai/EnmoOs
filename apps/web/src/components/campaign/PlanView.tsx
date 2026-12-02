@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type CampaignDto, type PostDto, type TaskGraphDto } from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import type { CampaignDto, PostDto, TaskGraphDto } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId } from "react";
@@ -55,12 +57,14 @@ export function PlanView({
   if (!graph || !campaign.latestGraph) {
     return (
       <section aria-labelledby={titleId} className="flex flex-col gap-5">
-        <ViewTitle id={titleId} title="Executable plan" />
-        <Nothing title="No plan yet.">The Manager proposes one once the brief is clear.</Nothing>
+        <ViewTitle id={titleId} title={t("Executable plan")} />
+        <Nothing title={t("No plan yet.")}>
+          {t("The Manager proposes one once the brief is clear.")}
+        </Nothing>
       </section>
     );
   }
-  if (graph.isPending) return <ViewLoading label="Loading the plan" />;
+  if (graph.isPending) return <ViewLoading label={t("Loading the plan")} />;
   if (graph.isError) return <ViewFailed error={graph.error} onRetry={() => void graph.refetch()} />;
   return <Plan campaign={campaign} graph={graph.data} posts={posts} titleId={titleId} />;
 }
@@ -92,7 +96,9 @@ function Plan({
         id={titleId}
         title={
           <>
-            Executable plan · <span className="tabular-nums">v{graph.version}</span>
+            {rich("Executable plan · {version}", {
+              version: <span className="tabular-nums">v{graph.version}</span>,
+            })}
           </>
         }
         note={
@@ -102,13 +108,15 @@ function Plan({
         }
       >
         {proposed
-          ? "Read the whole plan before it starts. Pictures and video are only made after it is approved."
+          ? t(
+              "Read the whole plan before it starts. Pictures and video are only made after it is approved.",
+            )
           : null}
       </ViewTitle>
 
       {graph.changeRequest !== null ? (
-        <blockquote className="border-l border-paper/20 pl-3 text-sm text-steel">
-          <span className="mb-1 block text-xs font-medium">This version answers</span>
+        <blockquote className="border-s border-paper/20 ps-3 text-sm text-steel">
+          <span className="mb-1 block text-xs font-medium">{t("This version answers")}</span>
           <span dir="auto" className="whitespace-pre-wrap text-paper/80">
             {graph.changeRequest}
           </span>
@@ -122,10 +130,13 @@ function Plan({
       <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
         <div className="flex min-w-0 flex-col gap-5">
           <Panel
-            title="What will be delivered"
+            title={t("What will be delivered")}
             aside={<Note tone="neutral">{planHeadline(graph.posts, graph.media)}</Note>}
           >
-            <ol aria-label="What will be delivered" className="flex flex-col divide-y divide-line">
+            <ol
+              aria-label={t("What will be delivered")}
+              className="flex flex-col divide-y divide-line"
+            >
               {rows.map((row) => (
                 <li
                   key={row.ref}
@@ -163,9 +174,9 @@ function Plan({
             </ol>
           </Panel>
 
-          <Panel title="Production order">
+          <Panel title={t("Production order")}>
             <ol
-              aria-label="Production order"
+              aria-label={t("Production order")}
               className="grid grid-cols-1 gap-x-5 gap-y-4 @md:grid-cols-2"
             >
               {steps.map((step, index) => (
@@ -190,7 +201,7 @@ function Plan({
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
-          <Panel title="Approval and what it starts">
+          <Panel title={t("Approval and what it starts")}>
             <dl className="flex flex-col divide-y divide-line">
               {gates.map((gate) => (
                 <div key={gate.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
@@ -213,9 +224,9 @@ function Plan({
             </dl>
           </Panel>
 
-          <Panel title="Cost">
+          <Panel title={t("Cost")}>
             <PlanEstimate graph={graph} live={proposed} />
-            <ul aria-label="Pictures and video" className="flex flex-col gap-1.5">
+            <ul aria-label={t("Pictures and video")} className="flex flex-col gap-1.5">
               {mediaLines(graph.media).map((line) => (
                 <li key={line} className="text-xs leading-relaxed text-paper/85">
                   {line}
@@ -224,19 +235,20 @@ function Plan({
             </ul>
             {graph.media.standIn ? (
               <p className="flex flex-col items-start gap-1.5 text-xs leading-relaxed text-steel">
-                <Badge tone="warning">Test stand-ins</Badge>
+                <Badge tone="warning">{t("Test stand-ins")}</Badge>
                 <span>{STAND_IN_MEDIA_NOTE}</span>
               </p>
             ) : null}
             <p className="text-xs leading-relaxed text-steel">
-              The estimate is for the agents&apos; work. No price is recorded for pictures and
-              video.
+              {t(
+                "The estimate is for the agents' work. No price is recorded for pictures and video.",
+              )}
             </p>
           </Panel>
 
           {proposed ? (
             <div data-plan-decision className="scroll-mt-[calc(var(--shell-top)+1rem)]">
-              <Panel title="Your decision">
+              <Panel title={t("Your decision")}>
                 <PlanDecision
                   graph={graph}
                   approve={approve}

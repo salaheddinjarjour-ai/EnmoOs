@@ -1,3 +1,4 @@
+import { t, tPlural } from "@/i18n";
 import { SHARE_LINK_DEFAULT_DAYS, type ShareKind, type ShareLinkDto } from "@enmo/shared";
 
 /*
@@ -20,14 +21,14 @@ export function absoluteShareUrl(origin: string, path: string): string {
 }
 
 const ASK: Readonly<Record<ShareKind, string>> = {
-  APPROVAL: "Your posts are ready to review. Approve each one, or tell us what to change:",
-  REPORT: "Your report is ready to read:",
-  CONTRACT: "Your agreement is ready to read and accept:",
+  APPROVAL: t("Your posts are ready to review. Approve each one, or tell us what to change:"),
+  REPORT: t("Your report is ready to read:"),
+  CONTRACT: t("Your agreement is ready to read and accept:"),
 };
 
 /** The words that go with a link, ready to paste into a chat. */
 export function shareMessage(kind: ShareKind, clientName: string, url: string): string {
-  return `Hello ${clientName}. ${ASK[kind]}\n${url}`;
+  return t("Hello {clientName}. {kind}\n{url}", { clientName, kind: ASK[kind], url });
 }
 
 /** WhatsApp's share address: it opens the app with the message typed, for the sender to pick who. */
@@ -36,14 +37,17 @@ export function whatsappShareUrl(message: string): string {
 }
 
 const STATE_WORD: Readonly<Record<ShareLinkDto["state"], string>> = {
-  ACTIVE: "Active",
-  EXPIRED: "Expired",
-  REVOKED: "Revoked",
+  ACTIVE: t("Active"),
+  EXPIRED: t("Expired"),
+  REVOKED: t("Revoked"),
 };
 
 /** "Active · opened 3 times", "Active · not opened yet", "Expired", "Revoked". */
 export function linkStatusLine(link: Pick<ShareLinkDto, "state" | "openCount">): string {
   if (link.state !== "ACTIVE") return STATE_WORD[link.state];
-  if (link.openCount === 0) return "Active · not opened yet";
-  return `Active · opened ${link.openCount === 1 ? "once" : `${link.openCount} times`}`;
+  if (link.openCount === 0) return t("Active · not opened yet");
+  return tPlural(link.openCount, {
+    one: "Active · opened once",
+    other: "Active · opened {count} times",
+  });
 }

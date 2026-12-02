@@ -1,3 +1,4 @@
+import { intlLocale, t, tPlural } from "@/i18n";
 import type {
   ClientDto,
   OnboardingProposalDto,
@@ -28,19 +29,23 @@ const text = (value: string): string | null => value.trim() || null;
 const list = (values: readonly string[]): string | null =>
   values.length > 0 ? values.join(", ") : null;
 
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 export function overviewProfile(
   client: ClientDto,
   proposals: readonly OnboardingProposalDto[],
 ): OverviewProfile {
   const facts: ProfileFact[] = [
-    { label: "Brand voice", value: text(client.brandVoice) },
-    { label: "Visual keywords", value: list(client.visualStyle.keywords) },
-    { label: "Imagery", value: text(client.visualStyle.imagery) },
-    { label: "Never show", value: list(client.visualStyle.avoid) },
-    { label: "Words to avoid", value: list(client.bannedWords) },
-    { label: "Website", value: client.website },
+    { label: t("Brand voice"), value: text(client.brandVoice) },
+    { label: t("Visual keywords"), value: list(client.visualStyle.keywords) },
+    { label: t("Imagery"), value: text(client.visualStyle.imagery) },
+    { label: t("Never show"), value: list(client.visualStyle.avoid) },
+    { label: t("Words to avoid"), value: list(client.bannedWords) },
+    { label: t("Website"), value: client.website },
   ];
 
   // Newest first: the first ACCEPTED one is the latest acceptance.
@@ -49,21 +54,30 @@ export function overviewProfile(
   let provenance: string;
   if (accepted?.acceptedAt) {
     const read = accepted.sources.filter((source) => source.status === "read").length;
-    const by = accepted.acceptedBy ? ` by ${accepted.acceptedBy.name}` : "";
+    const by = accepted.acceptedBy
+      ? t(" by {acceptedBy}", { acceptedBy: accepted.acceptedBy.name })
+      : "";
     // What that acceptance was, not a claim about every field today: the settings can be edited
     // by hand afterwards, and the person accepting may have changed the proposed wording.
     provenance =
-      `A proposed profile was accepted on ${DAY.format(new Date(accepted.acceptedAt))}${by}, ` +
-      `after ${read} ${read === 1 ? "source was" : "sources were"} read. ` +
-      "Changes made in the settings since are not shown here.";
+      t("A proposed profile was accepted on {format}{by}, ", {
+        format: DAY.format(new Date(accepted.acceptedAt)),
+        by,
+      }) +
+      tPlural(read, {
+        one: "after {count} source was read. ",
+        other: "after {count} sources were read. ",
+      }) +
+      t("Changes made in the settings since are not shown here.");
   } else {
-    provenance =
-      "No proposed profile has been accepted yet: what is here comes from the client's settings.";
+    provenance = t(
+      "No proposed profile has been accepted yet: what is here comes from the client's settings.",
+    );
   }
   if (waiting) {
     provenance += accepted?.acceptedAt
-      ? " A newer proposal is waiting for review."
-      : " A proposed profile is waiting for review.";
+      ? t(" A newer proposal is waiting for review.")
+      : t(" A proposed profile is waiting for review.");
   }
   return { facts, provenance };
 }

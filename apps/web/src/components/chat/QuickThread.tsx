@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ChatMessageDto, ConversationDto } from "@enmo/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,7 +54,7 @@ export function QuickThread({ threadId }: { threadId: string }) {
 
   if (conversation.isPending || campaignId) {
     return (
-      <LoadingRegion label="Loading the conversation">
+      <LoadingRegion label={t("Loading the conversation")}>
         <Skeleton className="mb-4 h-4 w-40" />
         <Skeleton className="mb-10 h-10 w-2/3" />
         <SkeletonText lines={4} className="max-w-2xl" />
@@ -65,18 +66,18 @@ export function QuickThread({ threadId }: { threadId: string }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>
-          {missing ? "This conversation doesn't exist." : errorMessage(conversation.error)}
+          {missing ? t("This conversation doesn't exist.") : errorMessage(conversation.error)}
         </FormAlert>
         <div className="flex items-center gap-3">
           <Link
             href="/brief"
             className="text-sm text-steel underline underline-offset-4 hover:text-paper"
           >
-            Back to Brief
+            {t("Back to Brief")}
           </Link>
           {missing ? null : (
             <Button size="sm" onClick={() => void conversation.refetch()}>
-              Try again
+              {t("Try again")}
             </Button>
           )}
         </div>
@@ -127,7 +128,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
           href={newConversationHref(conversation.client?.id)}
           className="w-fit text-xs font-medium text-steel transition-colors duration-200 hover:text-paper"
         >
-          ← New conversation
+          {t("← New conversation")}
         </Link>
         <h1
           dir="auto"
@@ -137,22 +138,22 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
           {heading}
         </h1>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-steel">
-          <Badge tone="muted">Quick conversation</Badge>
+          <Badge tone="muted">{t("Quick conversation")}</Badge>
           {conversation.client ? (
             <span dir="auto" className="font-medium text-paper/90">
               {conversation.client.name}
             </span>
           ) : null}
           <span>
-            Started <RelativeTime iso={conversation.createdAt} />
+            {rich("Started {time}", { time: <RelativeTime iso={conversation.createdAt} /> })}
           </span>
         </div>
       </header>
 
       {messages.isPending ? (
-        <LoadingRegion label="Loading the conversation">
+        <LoadingRegion label={t("Loading the conversation")}>
           <div className="flex flex-col gap-8">
-            <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
+            <Skeleton className="ms-auto h-20 w-2/3 rounded-2xl" />
             <SkeletonText lines={3} className="max-w-xl" />
           </div>
         </LoadingRegion>
@@ -160,7 +161,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(messages.error)}</FormAlert>
           <Button size="sm" onClick={() => void messages.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : (
@@ -179,12 +180,12 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
         className="sticky bottom-[var(--shell-bottom)] z-10 mt-8 flex flex-col gap-2 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-3 max-sm:-mx-2 sm:mt-10 sm:pb-6"
       >
         {target ? (
-          <p className="flex w-fit max-w-full items-center gap-1 rounded-full border border-enmo bg-panel py-1 pr-1 pl-3 text-xs font-medium text-paper">
-            <span>Changing version {target.version}</span>
+          <p className="flex w-fit max-w-full items-center gap-1 rounded-full border border-enmo bg-panel py-1 pe-1 ps-3 text-xs font-medium text-paper">
+            <span>{rich("Changing version {version}", { version: target.version })}</span>
             <button
               type="button"
               onClick={() => setChosen(null)}
-              aria-label={`Stop changing version ${target.version}`}
+              aria-label={t("Stop changing version {version}", { version: target.version })}
               className="grid size-6 place-items-center pointer-coarse:size-9 rounded-full text-steel transition-colors duration-200 hover:bg-paper/[0.08] hover:text-paper"
             >
               <span aria-hidden>×</span>
@@ -192,16 +193,16 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
           </p>
         ) : null}
         <MessageField
-          label="Message the Manager"
+          label={t("Message the Manager")}
           labelHidden
           placeholder={
             !canPost
-              ? "Your account can read this conversation, but can't write in it."
+              ? t("Your account can read this conversation, but can't write in it.")
               : target
-                ? `Say what to change in version ${target.version}…`
-                : "Ask for a change, or start another request…"
+                ? t("Say what to change in version {version}…", { version: target.version })
+                : t("Ask for a change, or start another request…")
           }
-          submitLabel="Send"
+          submitLabel={t("Send")}
           disabled={!canPost}
           pending={post.isPending}
           error={post.isError ? errorMessage(post.error) : null}
@@ -263,9 +264,9 @@ function Messages({
       {/* Always in the page, so the line is read out when it appears. */}
       <div role="status" aria-live="polite" className={waiting ? "mt-7" : undefined}>
         {waiting === "waiting" ? (
-          <p className="text-xs font-medium text-steel">Thinking…</p>
+          <p className="text-xs font-medium text-steel">{t("Thinking…")}</p>
         ) : waiting === "late" ? (
-          <p className="text-xs font-medium text-steel">No answer came. Ask again.</p>
+          <p className="text-xs font-medium text-steel">{t("No answer came. Ask again.")}</p>
         ) : null}
       </div>
       {/* Scrolled to with the floating message box's height to spare, so it covers nothing. */}

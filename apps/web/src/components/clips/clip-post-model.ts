@@ -1,7 +1,7 @@
+import { intlLocale, t } from "@/i18n";
 import {
   COPY_LIMITS,
   campaignTakesClipPost,
-  clipLengthProblem,
   compileBannedWords,
   scanForBannedWords,
   type BannedWordMatcher,
@@ -12,6 +12,7 @@ import {
   type PostDto,
   type PostStatus,
 } from "@enmo/shared";
+import { clipLengthProblem } from "@/i18n/shared";
 import { approvalsSearch } from "@/components/approvals/approvals-model";
 import { bannedHitsOf, describeHits, ruleIssuesOf } from "@/components/post/copy-editing";
 import type { BadgeTone } from "@/components/ui/Badge";
@@ -25,8 +26,9 @@ import { ApiError, errorMessage } from "@/lib/api";
  */
 
 /** What the dialog and the card say a post made from a clip will do. */
-export const CLIP_POST_PROMISE =
-  "It goes to Approvals like any other post. Nothing is published until it is approved and scheduled.";
+export const CLIP_POST_PROMISE = t(
+  "It goes to Approvals like any other post. Nothing is published until it is approved and scheduled.",
+);
 
 /** A clip can be made a post once it is rendered, and not while it already has one. */
 export function canMakePost(clip: Pick<ClipCandidateDto, "status" | "post">): boolean {
@@ -107,10 +109,13 @@ export function bannedMatcher(bannedWords: readonly string[]): BannedWordMatcher
 
 /** What is wrong with a caption right now, in a sentence; null when nothing is. */
 export function captionProblem(caption: string, matcher: BannedWordMatcher): string | null {
-  if (caption.trim() === "") return "Write a caption for the post.";
+  if (caption.trim() === "") return t("Write a caption for the post.");
   if (caption.length > COPY_LIMITS.captionMaxChars) {
     const over = caption.length - COPY_LIMITS.captionMaxChars;
-    return `The caption is ${over.toLocaleString("en-US")} characters over the ${COPY_LIMITS.captionMaxChars.toLocaleString("en-US")} a post allows.`;
+    return t("The caption is {over} characters over the {captionMaxChars} a post allows.", {
+      over: over.toLocaleString(intlLocale("en-US")),
+      captionMaxChars: COPY_LIMITS.captionMaxChars.toLocaleString(intlLocale("en-US")),
+    });
   }
   return describeHits(scanForBannedWords({ caption }, matcher));
 }
@@ -124,9 +129,9 @@ export function formProblems(
     campaign: !haveCampaigns
       ? null
       : values.campaignId === ""
-        ? "Choose the campaign this post belongs to."
+        ? t("Choose the campaign this post belongs to.")
         : null,
-    platforms: values.platforms.length === 0 ? "Choose at least one platform." : null,
+    platforms: values.platforms.length === 0 ? t("Choose at least one platform.") : null,
     caption: captionProblem(values.caption, matcher),
   };
 }
@@ -174,10 +179,10 @@ export function postFieldErrors(error: unknown): PostFieldErrors {
   if (field === "platforms") return { ...NO_ERRORS, platforms: error.message };
   if (field === "campaignId") return { ...NO_ERRORS, campaign: error.message };
   if (error.status === 404 && /campaign/i.test(error.message)) {
-    return { ...NO_ERRORS, campaign: "That campaign isn't available any more. Choose another." };
+    return { ...NO_ERRORS, campaign: t("That campaign isn't available any more. Choose another.") };
   }
   if (error.code === "CONFLICT" && (error.details as { postId?: unknown } | undefined)?.postId) {
-    return { ...NO_ERRORS, general: "This clip already has a post." };
+    return { ...NO_ERRORS, general: t("This clip already has a post.") };
   }
   return { ...NO_ERRORS, general: errorMessage(error) };
 }
@@ -188,32 +193,32 @@ export function postFieldErrors(error: unknown): PostFieldErrors {
 export function postStanding(status: PostStatus): { label: string; tone: BadgeTone } {
   switch (status) {
     case "PENDING_APPROVAL":
-      return { label: "waiting for approval", tone: "warning" };
+      return { label: t("waiting for approval"), tone: "warning" };
     case "CHANGES_REQUESTED":
-      return { label: "changes requested", tone: "warning" };
+      return { label: t("changes requested"), tone: "warning" };
     case "APPROVED":
-      return { label: "approved, not scheduled yet", tone: "neutral" };
+      return { label: t("approved, not scheduled yet"), tone: "neutral" };
     case "SCHEDULED":
       return { label: "scheduled", tone: "neutral" };
     case "PUBLISHING":
-      return { label: "publishing now", tone: "warning" };
+      return { label: t("publishing now"), tone: "warning" };
     case "LIVE":
     case "SCORED":
       return { label: "published", tone: "positive" };
     case "FAILED":
-      return { label: "failed to publish", tone: "negative" };
+      return { label: t("failed to publish"), tone: "negative" };
     case "IDEA":
     case "DRAFTING":
     case "VISUALIZING":
     case "ADAPTING":
     case "QA":
-      return { label: "in progress", tone: "muted" };
+      return { label: t("in progress"), tone: "muted" };
   }
 }
 
 /** "Post: waiting for approval". */
 export function postStandingLine(status: PostStatus): string {
-  return `Post: ${postStanding(status).label}`;
+  return t("Post: {postStanding}", { postStanding: postStanding(status).label });
 }
 
 /**
@@ -230,5 +235,7 @@ export function postHref(
 }
 
 export function postLinkLabel(post: Pick<ClipPostRef, "status" | "ref">): string {
-  return post.status === "PENDING_APPROVAL" ? `Open ${post.ref} in Approvals` : `Open ${post.ref}`;
+  return post.status === "PENDING_APPROVAL"
+    ? t("Open {ref} in Approvals", { ref: post.ref })
+    : t("Open {ref}", { ref: post.ref });
 }

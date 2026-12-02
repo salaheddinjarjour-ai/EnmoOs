@@ -1,11 +1,12 @@
-import {
-  PLATFORM_LABEL,
-  type ApproveScheduleResult,
-  type Confidence,
-  type PublishingAccountCheck,
-  type PublishingReadiness,
-  type ScheduleProposalDto,
+import { t, tPlural } from "@/i18n";
+import type {
+  ApproveScheduleResult,
+  Confidence,
+  PublishingAccountCheck,
+  PublishingReadiness,
+  ScheduleProposalDto,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { publishMark, type PublishMarkStatus } from "@/components/post/publishing";
 import { ApiError, errorMessage } from "@/lib/api";
 import { CLIENT_PARAM } from "@/lib/client-param";
@@ -60,18 +61,20 @@ export function proposalSource(
 ): string {
   switch (proposal.source) {
     case "publisher":
-      return "Suggested by the Publisher";
+      return t("Suggested by the Publisher");
     case "optimizer":
-      return "The optimizer's best hour (the Publisher didn't pick one)";
+      return t("The optimizer's best hour (the Publisher didn't pick one)");
     case "manual":
-      return proposal.createdBy ? `Chosen by ${proposal.createdBy.name}` : "Chosen by a teammate";
+      return proposal.createdBy
+        ? t("Chosen by {createdBy}", { createdBy: proposal.createdBy.name })
+        : t("Chosen by a teammate");
   }
 }
 
 export const CONFIDENCE_LABEL: Readonly<Record<Confidence, string>> = {
-  HIGH: "High confidence",
-  MEDIUM: "Medium confidence",
-  LOW: "Low confidence",
+  HIGH: t("High confidence"),
+  MEDIUM: t("Medium confidence"),
+  LOW: t("Low confidence"),
 };
 
 /** How much measured history backs the time; null for a time a person chose. */
@@ -81,7 +84,7 @@ export function confidenceLabel(proposal: Pick<ScheduleProposalDto, "confidence"
 
 /** "Version 1", then one more for each change. */
 export function versionLabel(version: number): string {
-  return `Version ${version}`;
+  return t("Version {version}", { version });
 }
 
 /**
@@ -93,15 +96,15 @@ export function decidedLine(
   proposal: Pick<ScheduleProposalDto, "decidedBy" | "decidedBySetting" | "movedFrom" | "timezone">,
 ): string {
   const who = proposal.decidedBySetting
-    ? "Scheduled at once by the client's setting (it didn't ask for approval then)"
+    ? t("Scheduled at once by the client's setting (it didn't ask for approval then)")
     : proposal.decidedBy
-      ? `Approved by ${proposal.decidedBy.name}`
-      : "Approved by a former teammate";
+      ? t("Approved by {decidedBy}", { decidedBy: proposal.decidedBy.name })
+      : t("Approved by a former teammate");
   if (!proposal.movedFrom) return who;
   const at = formatDayTimeIn(proposal.movedFrom, proposal.timezone);
   return proposal.decidedBySetting
-    ? `Scheduled at once by the client's setting for ${at}, moved on the calendar since`
-    : `${who} for ${at}, moved on the calendar since`;
+    ? t("Scheduled at once by the client's setting for {at}, moved on the calendar since", { at })
+    : t("{who} for {at}, moved on the calendar since", { who, at });
 }
 
 /** The waiting times "Approve all" may send: never one too soon (it can only be changed). */
@@ -113,25 +116,32 @@ export function approvable<T extends Pick<ScheduleProposalDto, "tooSoon">>(
 }
 
 /** Said on a waiting time that is too soon to approve, or already passed. */
-export const TOO_SOON_NOTE =
-  "This time is too soon or has already passed: change it to a later time before it can be approved.";
+export const TOO_SOON_NOTE = t(
+  "This time is too soon or has already passed: change it to a later time before it can be approved.",
+);
 
 /** The page's line under its title, as true for this client's setting. */
 export function planDescription(settingOn: boolean): string {
   return settingOn
-    ? "The Publisher suggests when each approved post goes out on each platform. A manager approves each time before anything is scheduled."
-    : "The Publisher suggests when each approved post goes out on each platform. For this client its times are scheduled at once, without anyone approving them first.";
+    ? t(
+        "The Publisher suggests when each approved post goes out on each platform. A manager approves each time before anything is scheduled.",
+      )
+    : t(
+        "The Publisher suggests when each approved post goes out on each platform. For this client its times are scheduled at once, without anyone approving them first.",
+      );
 }
 
 /** What the "Approved" list holds, and what it doesn't. */
-export const APPROVED_NOTE =
-  "Times approved here, or scheduled at once by the client's setting. A post put on a day from the calendar shows on the calendar.";
+export const APPROVED_NOTE = t(
+  "Times approved here, or scheduled at once by the client's setting. A post put on a day from the calendar shows on the calendar.",
+);
 
 /** When the answer to approving never came back: some may have gone through. */
 export const APPROVE_UNANSWERED = {
-  title: "The answer didn't come back",
-  description:
+  title: t("The answer didn't come back"),
+  description: t(
     "Some of these times may have been approved. The list now shows where each one stands.",
+  ),
 } as const;
 
 /**
@@ -155,12 +165,12 @@ export function approveFailure(error: unknown): { title: string; description: st
       description: `${APPROVE_UNANSWERED.description} (${errorMessage(error)})`,
     };
   }
-  return { title: "Nothing was approved", description: errorMessage(error) };
+  return { title: t("Nothing was approved"), description: errorMessage(error) };
 }
 
 /** A change of time refused after its form was gone (its row or dialog closed while it saved). */
 export function changeRefusedTitle(where: string): string {
-  return `${where}: the time wasn't changed`;
+  return t("{where}: the time wasn't changed", { where });
 }
 
 /**
@@ -168,7 +178,10 @@ export function changeRefusedTitle(where: string): string {
  * changed or approved it, or its post changed. Their form is gone, so the page says why.
  */
 export function changeGoneNote(where: string): string {
-  return `The time you were changing (${where}) isn't waiting any more: someone else changed or approved it, or its post changed. The list shows where it stands now.`;
+  return t(
+    "The time you were changing ({where}) isn't waiting any more: someone else changed or approved it, or its post changed. The list shows where it stands now.",
+    { where },
+  );
 }
 
 /** An approved time whose slot has passed: the calendar says how it went out. */
@@ -194,34 +207,34 @@ export function approvedState(
     case null:
       return slotPassed(proposal, nowMs)
         ? {
-            mark: { label: "Time passed", tone: "cancelled" },
-            note: "its slot has passed: the calendar shows how it went out.",
+            mark: { label: t("Time passed"), tone: "cancelled" },
+            note: t("its slot has passed: the calendar shows how it went out."),
             test,
           }
-        : { mark: { label: "Scheduled", tone: "waiting" }, note: null, test };
+        : { mark: { label: t("Scheduled"), tone: "waiting" }, note: null, test };
     case "PUBLISHED":
       return test
         ? {
-            mark: { label: "Not posted (test)", tone: "waiting" },
-            note: "a test run: its time came and nothing was posted.",
+            mark: { label: t("Not posted (test)"), tone: "waiting" },
+            note: t("a test run: its time came and nothing was posted."),
             test,
           }
-        : { mark: publishMark("PUBLISHED"), note: "it went out.", test };
+        : { mark: publishMark("PUBLISHED"), note: t("it went out."), test };
     case "FAILED":
       return {
         mark: publishMark("FAILED"),
-        note: "publishing failed: open it on the calendar to retry.",
+        note: t("publishing failed: open it on the calendar to retry."),
         test,
       };
     case "CANCELLED":
-      return { mark: publishMark("CANCELLED"), note: "its publishing was called off.", test };
+      return { mark: publishMark("CANCELLED"), note: t("its publishing was called off."), test };
     case "SCHEDULED":
     case "QUEUED":
       // Still waiting to go out well after its time: publishing hasn't picked it up.
       return nowMs > Date.parse(proposal.slotStart) + LATE_AFTER_MS
         ? {
-            mark: { label: "Late", tone: "failed" },
-            note: "it should have gone out at its time, and publishing hasn't picked it up.",
+            mark: { label: t("Late"), tone: "failed" },
+            note: t("it should have gone out at its time, and publishing hasn't picked it up."),
             test,
           }
         : { mark: publishMark(proposal.publishStatus), note: null, test };
@@ -232,7 +245,7 @@ export function approvedState(
 
 /** "Approve all 3"; "Approve" for one. */
 export function approveAllLabel(count: number): string {
-  return count === 1 ? "Approve" : `Approve all ${count}`;
+  return count === 1 ? t("Approve") : t("Approve all {count}", { count });
 }
 
 /* ── Approving ──────────────────────────────────────────────────────────────────────────────── */
@@ -249,13 +262,16 @@ export function approveOutcome(result: ApproveScheduleResult): RowOutcome {
       return {
         tone: "success",
         text: result.proposal
-          ? `Approved: scheduled for ${proposalWhen(result.proposal)} (${result.proposal.timezone})`
-          : "Approved: scheduled",
+          ? t("Approved: scheduled for {proposalWhen} ({timezone})", {
+              proposalWhen: proposalWhen(result.proposal),
+              timezone: result.proposal.timezone,
+            })
+          : t("Approved: scheduled"),
       };
     case "already":
-      return { tone: "info", text: "It was already approved." };
+      return { tone: "info", text: t("It was already approved.") };
     case "refused":
-      return { tone: "error", text: result.message ?? "It wasn't approved." };
+      return { tone: "error", text: result.message ?? t("It wasn't approved.") };
   }
 }
 
@@ -271,30 +287,33 @@ export function approveSummary(results: readonly ApproveScheduleResult[]): {
   const approved = results.filter((result) => result.outcome === "approved").length;
   const already = results.filter((result) => result.outcome === "already").length;
   const refused = results.filter((result) => result.outcome === "refused").length;
-  const times = (count: number) => `${count} ${count === 1 ? "time" : "times"}`;
+  const times = (count: number) => tPlural(count, { one: "{count} time", other: "{count} times" });
   const parts = [
-    approved > 0 ? `${times(approved)} approved` : null,
-    already > 0 ? `${already === 1 ? "1 was" : `${already} were`} already approved` : null,
-    refused > 0 ? `${times(refused)} not approved` : null,
+    approved > 0 ? t("{times} approved", { times: times(approved) }) : null,
+    already > 0
+      ? tPlural(already, { one: "1 was already approved", other: "{count} were already approved" })
+      : null,
+    refused > 0 ? t("{times} not approved", { times: times(refused) }) : null,
   ].filter((part): part is string => part !== null);
-  const title = parts.length > 0 ? parts.join(", ") : "Nothing to approve";
+  const title = parts.length > 0 ? parts.join(", ") : t("Nothing to approve");
   const capital = title.charAt(0).toUpperCase() + title.slice(1);
   if (refused > 0) {
     return {
       tone: approved === 0 && already === 0 ? "error" : "info",
       title: capital,
       description:
-        refused === 1 ? "The one not approved says why." : "Each one not approved says why.",
+        refused === 1 ? t("The one not approved says why.") : t("Each one not approved says why."),
     };
   }
   return approved > 0
     ? {
         tone: "success",
         title: capital,
-        description:
+        description: t(
           "The posts are scheduled. The checks at publishing time still decide at the slot.",
+        ),
       }
-    : { tone: "info", title: capital, description: "Nothing changed." };
+    : { tone: "info", title: capital, description: t("Nothing changed.") };
 }
 
 /* ── Changing a time ────────────────────────────────────────────────────────────────────────── */
@@ -303,8 +322,8 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Why a changed time can't be sent yet; null when it can (the server has the last word). */
 export function changeError(date: string, time: string): string | null {
-  if (!date) return "Pick a day.";
-  if (!TIME_PATTERN.test(time)) return "Pick a time like 18:30.";
+  if (!date) return t("Pick a day.");
+  if (!TIME_PATTERN.test(time)) return t("Pick a time like 18:30.");
   return null;
 }
 
@@ -316,21 +335,33 @@ export function sameTime(proposal: When, date: string, time: string): boolean {
 /* ── The checks ─────────────────────────────────────────────────────────────────────────────── */
 
 /** Said once under the checks, so an approved time is never read as "it will go out". */
-export const CHECKS_NOTE =
-  "Approving a time doesn't skip the checks at publishing time: the post, its account and the platform's rules are checked again at the slot.";
+export const CHECKS_NOTE = t(
+  "Approving a time doesn't skip the checks at publishing time: the post, its account and the platform's rules are checked again at the slot.",
+);
 
 /** What a viewer who can't approve times is told. */
-export const READ_ONLY_NOTE = "A manager approves publishing times; you can see the plan here.";
+export const READ_ONLY_NOTE = t("A manager approves publishing times; you can see the plan here.");
 
 /**
  * The client's setting is off: new times are scheduled at once. Times suggested before it was
  * turned off still wait for a manager, and the note says so when there are any.
  */
 export function settingOffNote(clientName: string, waiting = 0): string {
-  const note = `${clientName}'s publishing times are scheduled at once: nobody approves them first. Turn on "Approve each publishing time first" in the client's settings to review them here.`;
+  const note = t(
+    "{clientName}'s publishing times are scheduled at once: nobody approves them first. Turn on \"Approve each publishing time first\" in the client's settings to review them here.",
+    { clientName },
+  );
   if (waiting === 0) return note;
-  const these = waiting === 1 ? "The time below was" : `The ${waiting} times below were`;
-  return `${note} ${these} suggested before it was turned off and still ${waiting === 1 ? "waits" : "wait"} for a manager.`;
+  const these =
+    waiting === 1 ? t("The time below was") : t("The {waiting} times below were", { waiting });
+  return tPlural(
+    waiting,
+    {
+      one: "{note} {these} suggested before it was turned off and still waits for a manager.",
+      other: "{note} {these} suggested before it was turned off and still wait for a manager.",
+    },
+    { note, these },
+  );
 }
 
 export interface CheckLine {
@@ -344,46 +375,54 @@ export interface CheckLine {
 /** Where a platform's publishing account stands, in plain words. */
 export function accountCheck(check: PublishingAccountCheck): CheckLine {
   const platform = PLATFORM_LABEL[check.platform];
-  const named = check.account ?? `The ${platform} account`;
+  const named = check.account ?? t("The {platform} account", { platform });
   switch (check.state) {
     case "ready":
       return {
-        badge: "Ready",
+        badge: t("Ready"),
         tone: "ok",
         note: check.account
-          ? `Publishes through ${check.account}.`
-          : `A ${platform} account is connected.`,
+          ? t("Publishes through {account}.", { account: check.account })
+          : t("A {platform} account is connected.", { platform }),
       };
     case "none":
       return {
-        badge: "No account",
+        badge: t("No account"),
         tone: "attention",
-        note: `Nothing is connected for ${platform}: posts there go out as a test, never really published.`,
+        note: t(
+          "Nothing is connected for {platform}: posts there go out as a test, never really published.",
+          { platform },
+        ),
       };
     case "choose":
       return {
-        badge: "Choose one",
+        badge: t("Choose one"),
         tone: "attention",
-        note: `Several ${platform} accounts are connected and none is chosen to publish through.`,
+        note: t(
+          "Several {platform} accounts are connected and none is chosen to publish through.",
+          { platform },
+        ),
       };
     case "expired":
       return {
-        badge: "Reconnect",
+        badge: t("Reconnect"),
         tone: "attention",
-        note: `${named}'s access ran out or was taken back: reconnect it before the slot.`,
+        note: t("{named}'s access ran out or was taken back: reconnect it before the slot.", {
+          named,
+        }),
       };
     case "error":
       return {
-        badge: "Needs a look",
+        badge: t("Needs a look"),
         tone: "attention",
-        note: `${named} reported a problem: check it before the slot.`,
+        note: t("{named} reported a problem: check it before the slot.", { named }),
       };
   }
 }
 
 /** Whether this server publishes the platform for real or only as a test. */
 export function modeLabel(check: Pick<PublishingAccountCheck, "mode">): string {
-  return check.mode === "live" ? "Live" : "Test only";
+  return check.mode === "live" ? t("Live") : t("Test only");
 }
 
 /** The client's own approval by link, when it asks for it. */
@@ -392,18 +431,25 @@ export function clientApprovalCheck(
 ): CheckLine {
   if (!readiness.requireClientApproval) {
     return {
-      badge: "Off",
+      badge: t("Off"),
       tone: "neutral",
-      note: "The client doesn't approve posts by link before they are scheduled.",
+      note: t("The client doesn't approve posts by link before they are scheduled."),
     };
   }
   const owed = readiness.clientApprovalOwed;
   return owed === 0
-    ? { badge: "Nothing owed", tone: "ok", note: "The client approves each post by link first." }
+    ? {
+        badge: t("Nothing owed"),
+        tone: "ok",
+        note: t("The client approves each post by link first."),
+      }
     : {
-        badge: `${owed} waiting`,
+        badge: t("{owed} waiting", { owed }),
         tone: "attention",
-        note: `The client approves each post by link first: ${owed === 1 ? "1 post waits" : `${owed} posts wait`} for them.`,
+        note: tPlural(owed, {
+          one: "The client approves each post by link first: 1 post waits for them.",
+          other: "The client approves each post by link first: {count} posts wait for them.",
+        }),
       };
 }
 
@@ -416,14 +462,14 @@ export interface PostCounts {
 export function postCounts(readiness: Pick<PublishingReadiness, "posts">): PostCounts[] {
   const { posts } = readiness;
   return [
-    { label: "In review", value: posts.inReview },
-    { label: "Waiting for a time", value: posts.waitingForTime },
-    { label: "Scheduled", value: posts.scheduled },
-    { label: "Out", value: posts.published },
+    { label: t("In review"), value: posts.inReview },
+    { label: t("Waiting for a time"), value: posts.waitingForTime },
+    { label: t("Scheduled"), value: posts.scheduled },
+    { label: t("Out"), value: posts.published },
   ];
 }
 
 /** "Times are in Asia/Riyadh, the client's time zone." */
 export function timezoneNote(timezone: string): string {
-  return `Times are in ${timezone}, the client's time zone.`;
+  return t("Times are in {timezone}, the client's time zone.", { timezone });
 }

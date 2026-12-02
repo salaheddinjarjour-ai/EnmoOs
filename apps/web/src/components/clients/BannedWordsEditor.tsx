@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { BANNED_WORDS_MAX, type ClientDto } from "@enmo/shared";
 import { useState } from "react";
 import { ChipInput } from "@/components/ui/ChipInput";
@@ -31,8 +32,11 @@ export function BannedWordsEditor({
           setSaved(next.bannedWords);
           setWords(next.bannedWords);
           toast.success(
-            "Banned words saved",
-            `${next.bannedWords.length} on the list for ${next.name}.`,
+            t("Banned words saved"),
+            t("{count} on the list for {next}.", {
+              count: next.bannedWords.length,
+              next: next.name,
+            }),
           );
         },
       },
@@ -42,29 +46,32 @@ export function BannedWordsEditor({
   return (
     <EditorForm onSubmit={save}>
       <EditorSection
-        title="Never say"
+        title={t("Never say")}
         description={
           <>
-            The Copywriter steers clear of these, QA flags any draft that slips, and publishing
-            refuses a caption that contains one. Matching ignores case; phrases work too.
+            {t(
+              "The Copywriter steers clear of these, QA flags any draft that slips, and publishing refuses a caption that contains one. Matching ignores case; phrases work too.",
+            )}
           </>
         }
       >
         <ChipInput
-          label="Banned words"
+          label={t("Banned words")}
           value={words}
           onChange={setWords}
           disabled={readOnlyReason !== null}
           max={BANNED_WORDS_MAX}
           maxLength={100}
-          placeholder="Type a word or phrase, then Enter (paste a comma-separated list to add many)"
+          placeholder={t(
+            "Type a word or phrase, then Enter (paste a comma-separated list to add many)",
+          )}
         />
       </EditorSection>
       <SaveBar
         dirty={dirty}
         saving={update.isPending}
         error={update.isError ? errorMessage(update.error) : null}
-        saveLabel="Save banned words"
+        saveLabel={t("Save banned words")}
         onDiscard={() => setWords(saved)}
         readOnlyReason={readOnlyReason}
       />

@@ -1,10 +1,6 @@
-import {
-  chainShortfalls,
-  describeShortfall,
-  type ApprovalChain,
-  type ClientDto,
-  type TeamMember,
-} from "@enmo/shared";
+import { t } from "@/i18n";
+import { chainShortfalls, type ApprovalChain, type ClientDto, type TeamMember } from "@enmo/shared";
+import { describeShortfall } from "@/i18n/shared";
 
 /*
  * What the team as it stands means for an approval chain: steps too few active teammates can
@@ -13,8 +9,9 @@ import {
  * someone is deactivated or changes role, so the editor and the Team screen both flag it.
  */
 
-export const DEPARTED_APPROVERS =
-  "Remove the named approvers who are deactivated or no longer on the team.";
+export const DEPARTED_APPROVERS = t(
+  "Remove the named approvers who are deactivated or no longer on the team.",
+);
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -35,7 +32,9 @@ export function chainTeamIssues(
   for (const shortfall of chainShortfalls(chain, team)) {
     add(
       shortfall.step,
-      `${capitalize(describeShortfall(shortfall))}. Add approvers or ask for fewer approvals.`,
+      t("{capitalize}. Add approvers or ask for fewer approvals.", {
+        capitalize: capitalize(describeShortfall(shortfall)),
+      }),
     );
   }
   return issues;
@@ -61,8 +60,12 @@ export function chainsNeedingAttention<T extends Pick<ClientDto, "approvalChain"
         const shortfall = shortfalls.get(index);
         const problem = shortfall
           ? describeShortfall(shortfall)
-          : "names an approver who is deactivated or no longer on the team";
-        return `Step ${index + 1} "${steps[index]?.name ?? ""}": ${problem}`;
+          : t("names an approver who is deactivated or no longer on the team");
+        return t('Step {index} "{steps}": {problem}', {
+          index: index + 1,
+          steps: steps[index]?.name ?? "",
+          problem,
+        });
       });
     return lines.length > 0 ? [{ client, steps: lines }] : [];
   });

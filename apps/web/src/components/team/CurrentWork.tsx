@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { useMemo } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -43,9 +44,9 @@ export function CurrentWork() {
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="current-work-heading" className="text-xs font-medium text-steel">
-          Current work
+          {t("Current work")}
         </h2>
-        <p className="text-xs text-steel">Campaigns with agents at work</p>
+        <p className="text-xs text-steel">{t("Campaigns with agents at work")}</p>
       </div>
       {failed ? (
         <div className="flex flex-col items-start gap-3">
@@ -57,11 +58,11 @@ export function CurrentWork() {
               if (clients.isError) void clients.refetch();
             }}
           >
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : activity.isPending || active === null ? (
-        <LoadingRegion label="Loading the current work">
+        <LoadingRegion label={t("Loading the current work")}>
           <Skeleton className="h-16 w-full rounded-2xl" />
         </LoadingRegion>
       ) : rows.length === 0 ? (
@@ -70,7 +71,7 @@ export function CurrentWork() {
         </p>
       ) : (
         <ul
-          aria-label="Campaigns with agents at work"
+          aria-label={t("Campaigns with agents at work")}
           className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-panel"
         >
           {rows.map((row) => (
@@ -84,29 +85,36 @@ export function CurrentWork() {
                   <span dir="auto" className="text-sm font-medium break-words text-paper">
                     {row.name}
                   </span>
-                  {needsSomeone(row) ? <Badge tone="warning">Needs someone</Badge> : null}
+                  {needsSomeone(row) ? <Badge tone="warning">{t("Needs someone")}</Badge> : null}
                 </span>
                 <span className="text-xs text-steel">
-                  {row.clientName ? (
-                    <>
-                      <span dir="auto">{row.clientName}</span>
-                      {" · "}
-                    </>
-                  ) : null}
-                  {workLine(row)} · an agent last moved <RelativeTime iso={row.lastActivity} />
+                  {rich("{detail}{workLine} · an agent last moved {time}", {
+                    detail: row.clientName ? (
+                      <>
+                        <span dir="auto">{row.clientName}</span>
+                        {" · "}
+                      </>
+                    ) : null,
+                    workLine: workLine(row),
+                    time: <RelativeTime iso={row.lastActivity} />,
+                  })}
                 </span>
               </span>
               <span className="flex flex-wrap items-center gap-2">
-                <ButtonLink href={row.agentsHref} size="sm" aria-label={`Agents: ${row.name}`}>
-                  Agents
+                <ButtonLink
+                  href={row.agentsHref}
+                  size="sm"
+                  aria-label={t("Agents: {row}", { row: row.name })}
+                >
+                  {t("Agents")}
                 </ButtonLink>
                 <ButtonLink
                   href={row.activityHref}
                   size="sm"
                   variant="ghost"
-                  aria-label={`Activity: ${row.name}`}
+                  aria-label={t("Activity: {row}", { row: row.name })}
                 >
-                  Activity
+                  {t("Activity")}
                 </ButtonLink>
               </span>
             </li>

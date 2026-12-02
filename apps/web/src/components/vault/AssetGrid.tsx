@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { AssetDto } from "@enmo/shared";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -45,7 +46,7 @@ export function AssetGrid({
       {frames ? (
         <FrameGroups frames={assets} onOpen={onOpen} gridClassName={GRID_CLASS} />
       ) : (
-        <ul aria-label="Takes" className={GRID_CLASS}>
+        <ul aria-label={t("Takes")} className={GRID_CLASS}>
           {assets.map((asset, index) => (
             <li key={asset.id}>
               <AssetTile
@@ -73,11 +74,11 @@ export function AssetGrid({
             loading={fetchingNextPage}
             className="text-xs font-medium"
           >
-            Show more
+            {t("Show more")}
           </Button>
         ) : assets.length > 0 ? (
           <p className="text-xs text-steel font-medium">
-            {frames ? "Every frame is here" : "Every take is here"}
+            {frames ? t("Every frame is here") : t("Every take is here")}
           </p>
         ) : null}
       </div>

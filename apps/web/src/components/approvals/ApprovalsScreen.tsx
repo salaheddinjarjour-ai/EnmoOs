@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -55,8 +56,14 @@ const GRID_CLASS = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
 /** The page description for a tab, naming the client when the filter picked one. */
 function tabDescription(tab: "posts" | "plans", scope: string): string {
   return tab === "plans"
-    ? `Campaign plans waiting for approval, ${scope}, and running ones you can ask more of. Nothing is generated until a plan is approved.`
-    : `Posts waiting for sign-off, ${scope}, newest first. Approve them one at a time, or select several and approve them together.`;
+    ? t(
+        "Campaign plans waiting for approval, {scope}, and running ones you can ask more of. Nothing is generated until a plan is approved.",
+        { scope },
+      )
+    : t(
+        "Posts waiting for sign-off, {scope}, newest first. Approve them one at a time, or select several and approve them together.",
+        { scope },
+      );
 }
 
 export function ApprovalsScreen() {
@@ -129,8 +136,14 @@ export function ApprovalsScreen() {
         toast.success(
           notice.title,
           <>
-            {notice.detail ? `${notice.detail} ` : ""}Logged to the audit trail as one approve-all
-            by <Name>{user.name}</Name>.
+            {notice.detail
+              ? rich("{detail} Logged to the audit trail as one approve-all by {user}.", {
+                  detail: notice.detail,
+                  user: <Name>{user.name}</Name>,
+                })
+              : rich("Logged to the audit trail as one approve-all by {user}.", {
+                  user: <Name>{user.name}</Name>,
+                })}
           </>,
         );
       },
@@ -141,7 +154,7 @@ export function ApprovalsScreen() {
     <>
       <PageHeader
         hidden
-        title="Approvals"
+        title={t("Approvals")}
         description={tabDescription(
           tab,
           approvalsScope(
@@ -153,13 +166,13 @@ export function ApprovalsScreen() {
       />
 
       <Tabs
-        label="Approvals"
+        label={t("Approvals")}
         value={tab}
         onValueChange={showTab}
         items={[
           {
             id: "posts",
-            label: "Posts",
+            label: t("Posts"),
             badge: waitingOnMe > 0 ? <TabCount count={waitingOnMe} /> : undefined,
             content: (
               <>
@@ -171,7 +184,7 @@ export function ApprovalsScreen() {
                   />
                   {mine.length > 0 ? (
                     <Checkbox
-                      label={`Select all ${mine.length} waiting on you`}
+                      label={t("Select all {count} waiting on you", { count: mine.length })}
                       checked={allMineSelected}
                       onChange={(event) => setChosen(new Set(event.target.checked ? mine : []))}
                       className="sm:mb-2.5"
@@ -180,7 +193,7 @@ export function ApprovalsScreen() {
                 </div>
 
                 {approvals.isPending ? (
-                  <LoadingRegion label="Loading approvals">
+                  <LoadingRegion label={t("Loading approvals")}>
                     <div className={GRID_CLASS}>
                       {Array.from({ length: 6 }, (_, index) => (
                         <Skeleton key={index} className="h-52 w-full rounded-xl" />
@@ -190,16 +203,18 @@ export function ApprovalsScreen() {
                 ) : approvals.isError ? (
                   <div className="flex flex-col items-start gap-4">
                     <FormAlert>{errorMessage(approvals.error)}</FormAlert>
-                    <Button onClick={() => void approvals.refetch()}>Try again</Button>
+                    <Button onClick={() => void approvals.refetch()}>{t("Try again")}</Button>
                   </div>
                 ) : requests.length === 0 && !hasFilters(filters) ? (
                   <EmptyState
-                    title="Nothing to approve."
-                    description="Posts appear here with their preview and caption once the Manager has checked them."
+                    title={t("Nothing to approve.")}
+                    description={t(
+                      "Posts appear here with their preview and caption once the Manager has checked them.",
+                    )}
                     action={
                       canBrief ? (
                         <ButtonLink href="/brief" variant="primary" size="lg">
-                          Make something
+                          {t("Make something")}
                         </ButtonLink>
                       ) : null
                     }
@@ -207,18 +222,21 @@ export function ApprovalsScreen() {
                 ) : requests.length === 0 ? (
                   <div className="flex flex-col items-center gap-4 py-16 text-center">
                     <p className="text-sm text-steel">
-                      Nothing waiting for approval matches these filters.
+                      {t("Nothing waiting for approval matches these filters.")}
                     </p>
                     <Button size="sm" onClick={() => setFilters(NO_FILTERS)}>
-                      Clear filters
+                      {t("Clear filters")}
                     </Button>
                   </div>
                 ) : (
                   <>
                     <p className="mb-4 text-xs text-steel font-medium">
-                      {requests.length} waiting · {waitingOnMe} on you
+                      {rich("{count} waiting · {waitingOnMe} on you", {
+                        count: requests.length,
+                        waitingOnMe,
+                      })}
                     </p>
-                    <ul aria-label="Waiting for approval" className={GRID_CLASS}>
+                    <ul aria-label={t("Waiting for approval")} className={GRID_CLASS}>
                       {requests.map((request) => (
                         // Keyed by the post: an edit from the tile's drawer closes the round
                         // and opens the next, and the tile (drawer and all) stays mounted.
@@ -238,19 +256,21 @@ export function ApprovalsScreen() {
                 {selected.size > 0 ? (
                   <div
                     role="region"
-                    aria-label="Batch approve"
+                    aria-label={t("Batch approve")}
                     className="sticky bottom-[calc(var(--shell-bottom)+0.75rem)] z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur"
                   >
                     <p className="flex items-center gap-3 text-sm text-paper/90">
                       <span>
-                        <span className="tabular-nums text-paper">{selected.size}</span> selected
+                        {rich("{count} selected", {
+                          count: <span className="tabular-nums text-paper">{selected.size}</span>,
+                        })}
                       </span>
                       <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
-                        Clear
+                        {t("Clear")}
                       </Button>
                     </p>
                     <Button variant="primary" size="sm" onClick={() => setConfirming(true)}>
-                      Approve selected ({selected.size})
+                      {rich("Approve selected ({count})", { count: selected.size })}
                     </Button>
                   </div>
                 ) : null}
@@ -259,7 +279,7 @@ export function ApprovalsScreen() {
           },
           {
             id: "plans",
-            label: "Plans",
+            label: t("Plans"),
             badge: waitingPlans > 0 ? <TabCount count={waitingPlans} /> : undefined,
             content: <PlansPanel clientId={filters.clientId} />,
           },
@@ -273,13 +293,13 @@ export function ApprovalsScreen() {
         title={batchTitle(selectedRequests)}
         description={
           <>
-            Your step of the approval chain is approved on each selected post. It&apos;s logged to
-            the audit trail as one approve-all by <UserText>{user.name}</UserText>. A post whose
-            chain has later steps, or whose step needs another signature, waits for them; the rest
-            go to the Publisher to be scheduled.
+            {rich(
+              "Your step of the approval chain is approved on each selected post. It's logged to the audit trail as one approve-all by {user}. A post whose chain has later steps, or whose step needs another signature, waits for them; the rest go to the Publisher to be scheduled.",
+              { user: <UserText>{user.name}</UserText> },
+            )}
           </>
         }
-        confirmLabel={`Approve ${selected.size}`}
+        confirmLabel={t("Approve {count}", { count: selected.size })}
         pending={approveAll.isPending}
         error={approveAll.isError ? errorMessage(approveAll.error) : null}
         onConfirm={approveSelected}
@@ -290,7 +310,7 @@ export function ApprovalsScreen() {
 
 function TabCount({ count }: { count: number }) {
   return (
-    <span className="ml-1.5 rounded-full bg-paper/[0.08] px-1.5 text-xs tabular-nums text-steel">
+    <span className="ms-1.5 rounded-full bg-paper/[0.08] px-1.5 text-xs tabular-nums text-steel">
       {count}
     </span>
   );

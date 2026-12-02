@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   BRAINSTORM_TEXT_MAX_LENGTH,
   BRAINSTORM_TITLE_MAX_LENGTH,
@@ -69,9 +70,12 @@ export function BrainstormCard({
         onSuccess: () => {
           // A put-away card leaves the board: say where it went and how to get it back.
           if (body.archived === true) {
-            toast.success("Put away", "Choose “Show put-away ideas” to see it and bring it back.");
+            toast.success(
+              t("Put away"),
+              t("Choose “Show put-away ideas” to see it and bring it back."),
+            );
           } else if (body.archived === false) {
-            toast.success("Brought back");
+            toast.success(t("Brought back"));
           }
         },
       },
@@ -89,17 +93,19 @@ export function BrainstormCard({
         <Checkbox
           label={
             <span className="sr-only">
-              Choose “<UserText>{itemHeading(item)}</UserText>” for a brief
+              {rich("Choose “{itemHeading}” for a brief", {
+                itemHeading: <UserText>{itemHeading(item)}</UserText>,
+              })}
             </span>
           }
           checked={selected}
           onChange={onToggleSelect}
         />
         <Badge tone="muted">{KIND_LABEL[item.kind]}</Badge>
-        {item.pinned ? <Badge>Pinned</Badge> : null}
-        {archived ? <Badge tone="muted">Put away</Badge> : null}
+        {item.pinned ? <Badge>{t("Pinned")}</Badge> : null}
+        {archived ? <Badge tone="muted">{t("Put away")}</Badge> : null}
         {showClient ? (
-          <span dir="auto" className="truncate text-xs text-steel text-left">
+          <span dir="auto" className="truncate text-xs text-steel text-app-start">
             {item.client.name}
           </span>
         ) : null}
@@ -124,14 +130,14 @@ export function BrainstormCard({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-steel">
-        <span dir="auto">{item.createdBy?.name ?? "Someone on the team"}</span>
+        <span dir="auto">{item.createdBy?.name ?? t("Someone on the team")}</span>
         <RelativeTime iso={item.createdAt} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {onBrief && !archived ? (
           <Button size="sm" variant="secondary" onClick={onBrief}>
-            Turn into a brief
+            {t("Turn into a brief")}
           </Button>
         ) : null}
         <Button
@@ -140,7 +146,9 @@ export function BrainstormCard({
           aria-expanded={commenting}
           onClick={() => setCommenting((open) => !open)}
         >
-          {item.commentCount > 0 ? `Comments (${item.commentCount})` : "Comment"}
+          {item.commentCount > 0
+            ? t("Comments ({commentCount})", { commentCount: item.commentCount })
+            : t("Comment")}
         </Button>
         {canWrite ? (
           <>
@@ -151,10 +159,10 @@ export function BrainstormCard({
               disabled={update.isPending}
               onClick={() => change({ pinned: !item.pinned })}
             >
-              {item.pinned ? "Unpin" : "Pin"}
+              {item.pinned ? t("Unpin") : t("Pin")}
             </Button>
             <Button size="sm" variant="ghost" disabled={editing} onClick={() => setEditing(true)}>
-              Edit
+              {t("Edit")}
             </Button>
             <Button
               size="sm"
@@ -162,7 +170,7 @@ export function BrainstormCard({
               disabled={update.isPending}
               onClick={() => change({ archived: !archived })}
             >
-              {archived ? "Bring back" : "Put away"}
+              {archived ? t("Bring back") : t("Put away")}
             </Button>
           </>
         ) : null}
@@ -187,7 +195,7 @@ function Body({ item }: { item: BrainstormItemDto }) {
         // eslint-disable-next-line @next/next/no-img-element -- the address is the team's own, shown as is
         <img
           src={href}
-          alt={item.title || "Saved image"}
+          alt={item.title || t("Saved image")}
           loading="lazy"
           referrerPolicy="no-referrer"
           className="max-h-72 w-full rounded-lg bg-void object-cover"
@@ -202,8 +210,11 @@ function Body({ item }: { item: BrainstormItemDto }) {
       ) : null}
       {item.kind === "LINK" && byline ? (
         <p className="text-xs text-steel">
-          {byline}
-          {item.embed ? "" : ". No preview came back for this link."}
+          {item.embed ? (
+            <>{byline}</>
+          ) : (
+            rich("{byline}. No preview came back for this link.", { byline })
+          )}
         </p>
       ) : null}
       {words ? (
@@ -221,7 +232,9 @@ function Body({ item }: { item: BrainstormItemDto }) {
           rel="noopener noreferrer"
           className="w-fit max-w-full truncate text-xs text-steel underline-offset-2 hover:text-paper hover:underline"
         >
-          Open on {brainstormLinkHost(href) ?? "the site"}
+          {rich("Open on {brainstormLinkHost}", {
+            brainstormLinkHost: brainstormLinkHost(href) ?? t("the site"),
+          })}
         </a>
       ) : null}
     </div>
@@ -239,7 +252,7 @@ function LinkMedia({ item, heading }: { item: BrainstormItemDto; heading: string
       <iframe
         src={`${frame}?autoplay=1&rel=0`}
         title={heading}
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allow={t("autoplay; encrypted-media; picture-in-picture; fullscreen")}
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
         className="aspect-video w-full rounded-lg bg-void"
@@ -261,10 +274,12 @@ function LinkMedia({ item, heading }: { item: BrainstormItemDto; heading: string
           <button
             type="button"
             onClick={() => setPlaying(true)}
-            aria-label={`Play “${heading}”`}
+            aria-label={t("Play “{heading}”", { heading })}
             className="absolute inset-0 flex items-center justify-center rounded-lg bg-void/30 text-sm font-medium text-paper transition-colors duration-200 hover:bg-void/50"
           >
-            <span className="rounded-full border border-paper/40 bg-void/70 px-4 py-1.5">Play</span>
+            <span className="rounded-full border border-paper/40 bg-void/70 px-4 py-1.5">
+              {t("Play")}
+            </span>
           </button>
         ) : null}
       </div>
@@ -272,7 +287,7 @@ function LinkMedia({ item, heading }: { item: BrainstormItemDto; heading: string
   }
   return frame ? (
     <Button size="sm" variant="secondary" className="w-fit" onClick={() => setPlaying(true)}>
-      Play video
+      {t("Play video")}
     </Button>
   ) : null;
 }
@@ -283,7 +298,7 @@ function VoiceBody({ item }: { item: BrainstormItemDto }) {
   if (upload.isError) {
     return <p className="text-xs text-red-300">{errorMessage(upload.error)}</p>;
   }
-  if (!data) return <p className="text-xs text-steel">Loading the recording…</p>;
+  if (!data) return <p className="text-xs text-steel">{t("Loading the recording…")}</p>;
   return (
     <div className="flex flex-col gap-2">
       {data.status === "READY" && mediaUrl(data.url) ? (
@@ -294,10 +309,10 @@ function VoiceBody({ item }: { item: BrainstormItemDto }) {
       <p className="text-xs tabular-nums text-steel">
         {data.durationSec ? `${formatClock(data.durationSec * 1000)} · ` : ""}
         {data.transcript?.status === "READY"
-          ? "Transcript ready"
+          ? t("Transcript ready")
           : data.transcript?.status === "FAILED"
-            ? "The transcript failed"
-            : "Writing out what was said…"}
+            ? t("The transcript failed")
+            : t("Writing out what was said…")}
       </p>
       {data.transcript?.status === "READY" && data.transcript.snippet ? (
         <p dir="auto" className="break-words text-sm leading-relaxed text-paper/85">
@@ -334,28 +349,28 @@ function EditForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <Input
-        label="Title"
+        label={t("Title")}
         dir="auto"
         value={title}
         maxLength={BRAINSTORM_TITLE_MAX_LENGTH}
         onChange={(event) => setTitle(event.target.value)}
       />
       <Textarea
-        label={item.kind === "NOTE" ? "Note" : "Your words about it"}
+        label={item.kind === "NOTE" ? t("Note") : t("Your words about it")}
         dir="auto"
         value={text}
         maxLength={BRAINSTORM_TEXT_MAX_LENGTH}
         rows={4}
-        error={empty ? "A note needs some text." : undefined}
+        error={empty ? t("A note needs some text.") : undefined}
         onChange={(event) => setText(event.target.value)}
       />
       {error ? <FormAlert>{error}</FormAlert> : null}
       <div className="flex gap-2">
         <Button type="submit" size="sm" variant="primary" loading={saving} disabled={empty}>
-          Save
+          {t("Save")}
         </Button>
         <Button size="sm" variant="ghost" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

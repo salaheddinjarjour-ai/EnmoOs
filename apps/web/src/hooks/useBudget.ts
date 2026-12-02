@@ -1,3 +1,4 @@
+import { intlLocale } from "@/i18n";
 import { BudgetDto } from "@enmo/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -30,7 +31,10 @@ export function budgetUse(budget: Pick<BudgetDto, "used" | "cap">): BudgetUse {
   return { fraction, exhausted: budget.used >= budget.cap, tight: fraction >= 0.8 };
 }
 
-const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const COMPACT = new Intl.NumberFormat(intlLocale("en-US"), {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 /** 39600 → "39.6K" */
 export function formatTokens(tokens: number): string {

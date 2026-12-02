@@ -1,5 +1,4 @@
 import {
-  KANBAN_COLUMN_LABEL,
   KanbanColumn,
   PIPELINE_CARDS_PER_COLUMN,
   type PipelineColumnDto,
@@ -7,6 +6,7 @@ import {
   type PostDto,
   type PostUpdatedPayload,
 } from "@enmo/shared";
+import { KANBAN_COLUMN_LABEL } from "@/i18n/shared";
 import { patchPost } from "@/lib/realtime-events";
 
 /*

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { withClient } from "./client-param";
 import { activeNavItem, navHref, type NavItem } from "./nav";
 
@@ -55,7 +56,7 @@ export function paletteEntries({
     kind: "client",
     id: `client:${client.id}`,
     label: client.name,
-    hint: onClientScreen ? `Open on ${screen.label}` : "Open the client",
+    hint: onClientScreen ? t("Open on {screen}", { screen: screen.label }) : t("Open the client"),
     href: onClientScreen
       ? withClient(screen.href, client.id)
       : `/clients/${encodeURIComponent(client.id)}`,
@@ -68,8 +69,8 @@ export function paletteEntries({
           {
             kind: "all",
             id: "client:all",
-            label: "All clients",
-            hint: `Clear the client on ${screen.label}`,
+            label: t("All clients"),
+            hint: t("Clear the client on {screen}", { screen: screen.label }),
             href: screen.href,
           },
         ]
@@ -79,7 +80,7 @@ export function paletteEntries({
     kind: "screen",
     id: `screen:${item.href}`,
     label: item.label,
-    hint: `G then ${item.shortcut.toUpperCase()}`,
+    hint: t("G then {upperCase}", { upperCase: item.shortcut.toUpperCase() }),
     href: navHref(item, clientId),
   }));
 

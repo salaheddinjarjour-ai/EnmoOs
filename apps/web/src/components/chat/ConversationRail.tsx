@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ConversationDto } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -68,16 +69,18 @@ export function ConversationRail() {
   const count = conversations.data?.length;
 
   return (
-    <nav aria-label="Conversations" className={cx("min-w-0", !clientId && "hidden lg:block")}>
+    <nav aria-label={t("Conversations")} className={cx("min-w-0", !clientId && "hidden lg:block")}>
       {clientId ? (
         <button
           type="button"
           aria-expanded={unfolded}
           aria-controls={listId}
           onClick={() => setUnfoldedAt(unfolded ? null : here)}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-left text-sm font-medium text-paper transition-colors duration-200 hover:bg-raised lg:hidden"
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-start text-sm font-medium text-paper transition-colors duration-200 hover:bg-raised lg:hidden"
         >
-          <span>Conversations{count === undefined ? "" : ` (${count})`}</span>
+          <span>
+            {count === undefined ? t("Conversations") : rich("Conversations ({count})", { count })}
+          </span>
           <Glyph
             d="m4 6 4 4 4-4"
             className={cx(
@@ -96,7 +99,7 @@ export function ConversationRail() {
         )}
       >
         <p className="hidden px-2 pt-1.5 font-display text-[15px] font-semibold text-paper lg:block">
-          Conversations
+          {t("Conversations")}
         </p>
         {clientId ? (
           <Link
@@ -108,7 +111,7 @@ export function ConversationRail() {
             )}
           >
             <span aria-hidden>+</span>
-            New conversation
+            {t("New conversation")}
           </Link>
         ) : null}
         <RailList clientId={clientId} finding={finding} conversations={conversations} open={open} />
@@ -130,7 +133,7 @@ function RailList({
 }) {
   if (finding || (clientId && conversations.isPending)) {
     return (
-      <LoadingRegion label="Loading conversations">
+      <LoadingRegion label={t("Loading conversations")}>
         <div className="flex flex-col gap-1.5">
           {Array.from({ length: 4 }, (_, index) => (
             <Skeleton key={index} className="h-11 w-full rounded-lg" />
@@ -143,8 +146,8 @@ function RailList({
     return (
       <p className="px-2 pb-1.5 text-xs leading-relaxed text-steel">
         {open
-          ? "This conversation has no client yet, so there is no list to show."
-          : "A client's conversations are listed here once one is chosen."}
+          ? t("This conversation has no client yet, so there is no list to show.")
+          : t("A client's conversations are listed here once one is chosen.")}
       </p>
     );
   }
@@ -159,14 +162,16 @@ function RailList({
           onClick={() => void conversations.refetch()}
           className="text-xs font-medium text-paper underline underline-offset-4"
         >
-          Try again
+          {t("Try again")}
         </button>
       </div>
     );
   }
   const items = conversations.data ?? [];
   if (items.length === 0) {
-    return <p className="px-2 pb-1.5 text-xs leading-relaxed text-steel">No conversations yet.</p>;
+    return (
+      <p className="px-2 pb-1.5 text-xs leading-relaxed text-steel">{t("No conversations yet.")}</p>
+    );
   }
   return (
     <ul className="flex flex-col gap-0.5">
@@ -191,7 +196,7 @@ function RailItem({ conversation, current }: { conversation: ConversationDto; cu
           : "text-paper/85 hover:bg-paper/[0.04] hover:text-paper",
       )}
     >
-      <span dir="auto" className="truncate text-[13px] font-medium text-left">
+      <span dir="auto" className="truncate text-[13px] font-medium text-app-start">
         {conversation.title}
       </span>
       <span className="flex items-center gap-1.5 text-[11px] text-steel">

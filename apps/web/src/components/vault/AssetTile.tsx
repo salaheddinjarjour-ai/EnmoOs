@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { MASTER_ASPECT_RATIO, aspectRatioFor, type AssetDto } from "@enmo/shared";
 import { tileLine } from "@/components/lab/lab-model";
 import { frameSizeOf, isStandInReady, takeMark } from "./media";
@@ -80,7 +81,7 @@ export function AssetTile({
       <button
         type="button"
         onClick={() => onOpen(asset)}
-        aria-label={`Open ${label}`}
+        aria-label={t("Open {label}", { label })}
         className="absolute inset-0 rounded-2xl focus-visible:outline-offset-2"
       />
     </article>

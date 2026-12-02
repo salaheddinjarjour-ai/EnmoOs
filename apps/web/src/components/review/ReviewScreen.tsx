@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { PublicReviewPost } from "@enmo/shared";
 import { useState } from "react";
 import { PublicLinkInvalid, PublicLinkLoading, PublicShell } from "@/components/public/PublicShell";
@@ -51,11 +52,11 @@ export function ReviewScreen({ token }: { token: string }) {
   }
   if (!review.data) {
     return review.isError ? (
-      <PublicShell header={null} title="Posts to review">
+      <PublicShell header={null} title={t("Posts to review")}>
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="text-sm text-paper/80">{errorMessage(review.error)}</p>
           <Button variant="secondary" onClick={() => void review.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       </PublicShell>
@@ -81,8 +82,8 @@ function Posts({ token, posts }: { token: string; posts: readonly PublicReviewPo
     <>
       <Input
         id={REVIEWER_NAME_FIELD}
-        label="Your name"
-        hint="So the team knows who answered."
+        label={t("Your name")}
+        hint={t("So the team knows who answered.")}
         value={name}
         onChange={(event) => setName(event.target.value)}
         maxLength={80}

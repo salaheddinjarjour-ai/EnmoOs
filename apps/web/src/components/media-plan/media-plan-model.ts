@@ -1,3 +1,4 @@
+import { intlLocale, t } from "@/i18n";
 import {
   MEDIA_PLAN_CURRENCIES,
   MEDIA_PLAN_LIMITS,
@@ -45,8 +46,8 @@ export function parseBudget(text: string): number | null {
 export function budgetProblem(text: string): string | null {
   if (!text.trim()) return null;
   if (parseBudget(text) !== null) return null;
-  const maxMajor = (MEDIA_PLAN_LIMITS.budgetMaxMinor / 100).toLocaleString("en-US");
-  return `Use an amount above zero with at most two decimals, up to ${maxMajor}.`;
+  const maxMajor = (MEDIA_PLAN_LIMITS.budgetMaxMinor / 100).toLocaleString(intlLocale("en-US"));
+  return t("Use an amount above zero with at most two decimals, up to {maxMajor}.", { maxMajor });
 }
 
 /** 500000 → "5000.00": what a budget field starts with when it repeats a plan's budget. */
@@ -57,15 +58,15 @@ export function budgetText(minor: number): string {
 export function statusLabel(plan: Pick<MediaPlanDto, "status">): string {
   switch (plan.status) {
     case "DRAFTING":
-      return "Drafting";
+      return t("Drafting");
     case "PROPOSED":
-      return "Waiting for approval";
+      return t("Waiting for approval");
     case "APPROVED":
-      return "Approved";
+      return t("Approved");
     case "SUPERSEDED":
-      return "Replaced";
+      return t("Replaced");
     case "FAILED":
-      return "Failed";
+      return t("Failed");
   }
 }
 
@@ -170,7 +171,7 @@ export function applyGroups(accounts: readonly MediaPlanDto["applyIn"][number][]
   return [...groups.values()];
 }
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
+const DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   year: "numeric",

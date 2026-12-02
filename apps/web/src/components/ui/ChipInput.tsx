@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { cx } from "./cx";
 import { FieldShell, useFieldIds, type FieldProps } from "./Field";
@@ -58,9 +59,13 @@ export function addEntries(
   }
 
   const notes = [
-    duplicates ? `${duplicates === 1 ? "Already listed" : `${duplicates} already listed`}` : null,
-    tooLong ? `${tooLong} longer than ${limits.maxLength} characters` : null,
-    overflow ? `Limit of ${limits.max} reached` : null,
+    duplicates
+      ? `${duplicates === 1 ? t("Already listed") : t("{duplicates} already listed", { duplicates })}`
+      : null,
+    tooLong
+      ? t("{tooLong} longer than {maxLength} characters", { tooLong, maxLength: limits.maxLength })
+      : null,
+    overflow ? t("Limit of {max} reached", { max: limits.max }) : null,
   ].filter(Boolean);
   return { next, note: notes.length ? notes.join(" · ") : null };
 }
@@ -135,13 +140,13 @@ export function ChipInput({
         {value.map((entry) => (
           <span
             key={entry}
-            className="inline-flex h-7 max-w-full pointer-coarse:h-9 items-center gap-1 rounded-full border border-line bg-paper/[0.05] pr-1 pl-2.5 text-xs text-paper transition-colors duration-200"
+            className="inline-flex h-7 max-w-full pointer-coarse:h-9 items-center gap-1 rounded-full border border-line bg-paper/[0.05] pe-1 ps-2.5 text-xs text-paper transition-colors duration-200"
           >
             <span className="truncate">{entry}</span>
             {disabled ? null : (
               <button
                 type="button"
-                aria-label={`Remove ${entry}`}
+                aria-label={t("Remove {entry}", { entry })}
                 onClick={(event) => {
                   event.stopPropagation();
                   onChange(value.filter((item) => item !== entry));
@@ -177,7 +182,7 @@ export function ChipInput({
           onBlur={() => {
             if (draft.trim()) commit(draft);
           }}
-          placeholder={value.length === 0 ? (disabled ? "None" : placeholder) : undefined}
+          placeholder={value.length === 0 ? (disabled ? t("None") : placeholder) : undefined}
           aria-invalid={invalid}
           aria-describedby={describedBy}
           enterKeyHint="enter"

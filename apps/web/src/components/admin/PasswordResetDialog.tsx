@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   PASSWORD_RESET_TTL_MINUTES,
   type CreatePasswordResetResponse,
@@ -36,12 +37,11 @@ export function PasswordResetDialog({
       open={open}
       onClose={onClose}
       size="sm"
-      title={
-        <>
-          Reset <UserText>{user.name}</UserText>&apos;s password
-        </>
-      }
-      description={`They choose the new password themselves, from a link that works once, for ${PASSWORD_RESET_TTL_MINUTES} minutes.`}
+      title={<>{rich("Reset {user}'s password", { user: <UserText>{user.name}</UserText> })}</>}
+      description={t(
+        "They choose the new password themselves, from a link that works once, for {PASSWORD_RESET_TTL_MINUTES} minutes.",
+        { PASSWORD_RESET_TTL_MINUTES },
+      )}
     >
       <ResetFlow user={user} onClose={onClose} />
     </Dialog>
@@ -57,7 +57,7 @@ function ResetFlow({ user, onClose }: { user: UserDto; onClose: () => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (password === "") {
-      setProblem("Enter your own password");
+      setProblem(t("Enter your own password"));
       return;
     }
     setProblem(null);
@@ -78,10 +78,12 @@ function ResetFlow({ user, onClose }: { user: UserDto; onClose: () => void }) {
     return (
       <div className="flex flex-col gap-5">
         <CopyField
-          label="Reset link"
+          label={t("Reset link")}
           value={link}
           buttonVariant="primary"
-          hint="This is the only time the link is shown. Send it to them alone: whoever opens it first can set the password."
+          hint={t(
+            "This is the only time the link is shown. Send it to them alone: whoever opens it first can set the password.",
+          )}
         />
         <div className="flex flex-col gap-2">
           <WhatsAppLink
@@ -90,23 +92,24 @@ function ResetFlow({ user, onClose }: { user: UserDto; onClose: () => void }) {
             text={passwordResetMessage(user, link)}
             size="md"
           >
-            Send to {user.name} on WhatsApp
+            {rich("Send to {user} on WhatsApp", { user: user.name })}
           </WhatsAppLink>
           {/* People set their own number: the admin is the one who can tell it isn't theirs. */}
           <p className="text-xs leading-relaxed text-steel">
             {user.phone ? (
               <>
-                Goes to <span className="text-paper tabular-nums">{user.phone}</span>. Check that
-                it&apos;s their number before you send it.
+                {rich("Goes to {phone}. Check that it's their number before you send it.", {
+                  phone: <span className="text-paper tabular-nums">{user.phone}</span>,
+                })}
               </>
             ) : (
-              "No number is saved for them, so WhatsApp asks which chat to send it to."
+              t("No number is saved for them, so WhatsApp asks which chat to send it to.")
             )}
           </p>
         </div>
         <DialogActions>
           <Button variant="secondary" onClick={onClose}>
-            Done
+            {t("Done")}
           </Button>
         </DialogActions>
       </div>
@@ -116,28 +119,29 @@ function ResetFlow({ user, onClose }: { user: UserDto; onClose: () => void }) {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <p className="text-sm leading-relaxed text-steel">
-        Their current password keeps working until they use the link. When they do, they are signed
-        out on every device. Make sure it&apos;s really them asking.
+        {t(
+          "Their current password keeps working until they use the link. When they do, they are signed out on every device. Make sure it's really them asking.",
+        )}
       </p>
       <Input
-        label="Your own password"
+        label={t("Your own password")}
         type="password"
         autoComplete="current-password"
         enterKeyHint="done"
         autoFocus
         value={password}
         onChange={(event) => setPassword(event.target.value)}
-        hint="To confirm it's you making this link."
+        hint={t("To confirm it's you making this link.")}
         error={problem}
         required
       />
       {create.isError && !problem ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}
       <DialogActions>
         <Button variant="ghost" onClick={onClose} disabled={create.isPending}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" variant="primary" loading={create.isPending}>
-          Make link
+          {t("Make link")}
         </Button>
       </DialogActions>
     </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ApprovalRequestDto } from "@enmo/shared";
 import { PlatformChips, PostTypeChip } from "@/components/post/PlatformChips";
 import { PostActions } from "@/components/post/PostActions";
@@ -47,7 +48,7 @@ export function ApprovalTile({
         )}
       >
         <PostCard post={post} variant="thumb" className="shrink-0 self-start sm:row-span-2" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2 py-1 pr-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 py-1 pe-1">
           <header className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
               <p className="flex items-center gap-2">
@@ -66,7 +67,7 @@ export function ApprovalTile({
             </div>
             {selectable ? (
               <Checkbox
-                label={<span className="sr-only">Select {name}</span>}
+                label={<span className="sr-only">{rich("Select {name}", { name })}</span>}
                 checked={selected}
                 onChange={(event) => onSelectedChange(event.target.checked)}
                 className="mt-0.5"
@@ -75,7 +76,7 @@ export function ApprovalTile({
           </header>
           <PlatformChips platforms={post.platforms} />
           <p className="line-clamp-3 text-xs leading-relaxed break-words text-paper/80">
-            {post.copy?.caption ?? post.angle ?? "No caption yet."}
+            {post.copy?.caption ?? post.angle ?? t("No caption yet.")}
           </p>
           <p className="text-xs leading-relaxed text-steel font-medium">
             {roundLine(request)} · {waitingOn(request, viewerId)} ·{" "}

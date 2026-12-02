@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ChatMessagePayload, PostDto } from "@enmo/shared";
 import { isDecidable } from "@/components/post/PostActions";
 import { PostCard } from "@/components/post/PostCard";
@@ -34,7 +35,7 @@ export function PostCardsMessage({
   return (
     <div className="flex flex-col gap-3">
       {current.length > 0 ? (
-        <ul aria-label="Posts for approval" className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <ul aria-label={t("Posts for approval")} className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {current.map((postId) => {
             const post = posts?.get(postId);
             return (
@@ -53,8 +54,8 @@ export function PostCardsMessage({
       ) : null}
       {moved.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-steel font-medium">Revised further down</p>
-          <ul aria-label="Revised posts" className="flex flex-wrap gap-2">
+          <p className="text-xs text-steel font-medium">{t("Revised further down")}</p>
+          <ul aria-label={t("Revised posts")} className="flex flex-wrap gap-2">
             {moved.map((postId) => {
               const post = posts?.get(postId);
               return (

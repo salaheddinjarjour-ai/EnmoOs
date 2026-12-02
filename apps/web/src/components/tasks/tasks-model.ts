@@ -1,12 +1,12 @@
+import { intlLocale, t } from "@/i18n";
 import {
-  TEAM_TASK_PRIORITY_LABEL,
-  TEAM_TASK_STATUS_LABEL,
   TEAM_TASK_STATUSES,
   TeamTaskPriority,
   TeamTaskStatus,
   type TeamTaskActivityDto,
   type TeamTaskCardDto,
 } from "@enmo/shared";
+import { TEAM_TASK_PRIORITY_LABEL, TEAM_TASK_STATUS_LABEL } from "@/i18n/shared";
 
 /*
  * The Tasks board's logic, kept apart from React: which cards a filter shows, the columns in
@@ -37,16 +37,16 @@ export function isAssignedTo(
 export function namesOf(people: readonly { name: string }[]): string {
   const names = people.map((person) => person.name);
   if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return t("{names} and {at}", { names: names.slice(0, -1).join(", "), at: names.at(-1) });
 }
 
 /** Whose tasks the board shows. */
 export type TaskView = "everyone" | "mine" | "created";
 
 export const TASK_VIEWS: readonly { id: TaskView; label: string }[] = [
-  { id: "everyone", label: "Everyone" },
-  { id: "mine", label: "My tasks" },
-  { id: "created", label: "Assigned by me" },
+  { id: "everyone", label: t("Everyone") },
+  { id: "mine", label: t("My tasks") },
+  { id: "created", label: t("Assigned by me") },
 ];
 
 export interface TaskFilters {
@@ -157,18 +157,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
+const SHORT_DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
 });
-const SHORT_DAY_YEAR = new Intl.DateTimeFormat("en-GB", {
+const SHORT_DAY_YEAR = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   year: "numeric",
   timeZone: "UTC",
 });
-const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
+const WEEKDAY = new Intl.DateTimeFormat(intlLocale("en-GB"), { weekday: "long", timeZone: "UTC" });
 
 /** "12 Nov", or "12 Nov 2027" outside this year. */
 export function formatDay(day: string, today: string = localDay()): string {
@@ -187,9 +187,10 @@ export function dueInfo(
 ): DueInfo {
   if (status === "DONE") return { label: formatDay(dueDate, today), tone: "done" };
   const days = daysBetween(today, dueDate);
-  if (days < 0) return { label: `Overdue · ${formatDay(dueDate, today)}`, tone: "overdue" };
-  if (days === 0) return { label: "Today", tone: "today" };
-  if (days === 1) return { label: "Tomorrow", tone: "soon" };
+  if (days < 0)
+    return { label: t("Overdue · {day}", { day: formatDay(dueDate, today) }), tone: "overdue" };
+  if (days === 0) return { label: t("Today"), tone: "today" };
+  if (days === 1) return { label: t("Tomorrow"), tone: "soon" };
   if (days < 7) return { label: WEEKDAY.format(new Date(`${dueDate}T00:00:00Z`)), tone: "soon" };
   return { label: formatDay(dueDate, today), tone: "later" };
 }
@@ -254,19 +255,23 @@ export function activitySentence(entry: TeamTaskActivityDto): string {
     case "comment":
       return "commented";
     case "created":
-      return "added this task";
+      return t("added this task");
     case "status":
-      return `moved this to ${to}`;
+      return t("moved this to {to}", { to });
     case "assignee":
-      return to ? `gave this to ${to}` : `took ${from || "the assignee"} off this`;
+      return to
+        ? t("gave this to {to}", { to })
+        : t("took {from} off this", { from: from || t("the assignee") });
     case "due":
-      return to ? `set the due date to ${to}` : "removed the due date";
+      return to ? t("set the due date to {to}", { to }) : t("removed the due date");
     case "priority":
-      return to ? `set the priority to ${to}` : "removed the priority";
+      return to ? t("set the priority to {to}", { to }) : t("removed the priority");
     case "title":
-      return `renamed this from “${from}”`;
+      return t("renamed this from “{from}”", { from });
     case "client":
-      return to ? `linked this to ${to}` : `unlinked ${from || "the client"}`;
+      return to
+        ? t("linked this to {to}", { to })
+        : t("unlinked {from}", { from: from || t("the client") });
   }
 }
 

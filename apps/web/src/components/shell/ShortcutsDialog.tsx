@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useSession } from "@/lib/auth";
@@ -27,15 +28,15 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       open={open}
       onClose={onClose}
       size="md"
-      title="Keyboard shortcuts"
-      description="They work anywhere except while you are typing."
+      title={t("Keyboard shortcuts")}
+      description={t("They work anywhere except while you are typing.")}
     >
       <dl className="flex flex-col gap-1">
-        <Row keys={[onMac ? "⌘" : "Ctrl", "K"]}>Jump to a client or a screen</Row>
-        <Row keys={["?"]}>This list</Row>
+        <Row keys={[onMac ? "⌘" : t("Ctrl"), "K"]}>{t("Jump to a client or a screen")}</Row>
+        <Row keys={["?"]}>{t("This list")}</Row>
       </dl>
       <h3 className="mt-5 mb-1 px-3 text-xs font-semibold tracking-wide text-steel uppercase">
-        Go to a screen
+        {t("Go to a screen")}
       </h3>
       <dl className="flex flex-col gap-1">
         {visibleNavItems(capabilities).map((item) => (
@@ -45,8 +46,9 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         ))}
       </dl>
       <p className="mt-4 px-1 text-sm leading-relaxed text-steel">
-        A screen that works on one client opens on the client you are on, so G then L takes Barada
-        Pack&rsquo;s brief to Barada Pack&rsquo;s calendar.
+        {t(
+          "A screen that works on one client opens on the client you are on, so G then L takes Barada Pack’s brief to Barada Pack’s calendar.",
+        )}
       </p>
     </Dialog>
   );

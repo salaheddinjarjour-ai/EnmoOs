@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import type { AssetDto } from "@enmo/shared";
 import { useEffect, useState } from "react";
 import { cx } from "@/components/ui/cx";
@@ -46,11 +47,12 @@ export function RenderingNow({
     >
       <header className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
         <h2 id="lab-rendering" className="text-sm font-medium text-paper">
-          Rendering now
+          {t("Rendering now")}
         </h2>
         <span className="text-xs tabular-nums text-steel">
-          {takes.length}
-          {list.hasNextPage ? "+" : ""} {takes.length === 1 ? "take" : "takes"}
+          {list.hasNextPage
+            ? tPlural(takes.length, { one: "{count}+ take", other: "{count}+ takes" })
+            : tPlural(takes.length, { one: "{count} take", other: "{count} takes" })}
         </span>
       </header>
       <ul className="divide-y divide-line">
@@ -61,15 +63,22 @@ export function RenderingNow({
               <button
                 type="button"
                 onClick={() => onOpen(take.id)}
-                className="flex w-full flex-col gap-2 px-4 py-3 text-left transition-colors hover:bg-paper/[0.03]"
+                className="flex w-full flex-col gap-2 px-4 py-3 text-start transition-colors hover:bg-paper/[0.03]"
               >
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="min-w-0 truncate text-[13px] text-paper">
                     <span className="tabular-nums">{shotLabel(take)}</span>
                     <span className="text-steel">
                       {" "}
-                      · v{take.version} · {take.kind === "VIDEO" ? "Video" : "Image"} ·{" "}
-                      {take.campaign?.name ?? take.client.name}
+                      {take.kind === "VIDEO"
+                        ? rich("· v{version} · Video · {campaign}", {
+                            version: take.version,
+                            campaign: take.campaign?.name ?? take.client.name,
+                          })
+                        : rich("· v{version} · Image · {campaign}", {
+                            version: take.version,
+                            campaign: take.campaign?.name ?? take.client.name,
+                          })}
                     </span>
                   </span>
                   <span

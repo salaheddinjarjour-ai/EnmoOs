@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { ForgotPasswordRequest, PASSWORD_RESET_TTL_MINUTES } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -22,23 +23,27 @@ export function ForgotPasswordScreen() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = ForgotPasswordRequest.safeParse({ email });
-    setProblem(parsed.success ? null : "Enter the email you sign in with");
+    setProblem(parsed.success ? null : t("Enter the email you sign in with"));
     if (parsed.success) forgot.mutate(parsed.data);
   }
 
   if (forgot.isSuccess) {
     return (
       <AuthLayout>
-        <AuthPanel title="Your request is with the admins">
+        <AuthPanel title={t("Your request is with the admins")}>
           <div role="status" className="flex flex-col gap-4 text-sm leading-relaxed text-steel">
             <p>
-              If that email has an account, an admin will send you a link, usually on WhatsApp. It
-              works once, for {PASSWORD_RESET_TTL_MINUTES} minutes.
+              {rich(
+                "If that email has an account, an admin will send you a link, usually on WhatsApp. It works once, for {PASSWORD_RESET_TTL_MINUTES} minutes.",
+                { PASSWORD_RESET_TTL_MINUTES },
+              )}
             </p>
-            <p>In a hurry? Message an admin yourself and tell them you asked for a reset link.</p>
+            <p>
+              {t("In a hurry? Message an admin yourself and tell them you asked for a reset link.")}
+            </p>
           </div>
           <ButtonLink href="/login" variant="secondary" size="lg" className="mt-6 w-full">
-            Back to sign in
+            {t("Back to sign in")}
           </ButtonLink>
         </AuthPanel>
       </AuthLayout>
@@ -48,12 +53,12 @@ export function ForgotPasswordScreen() {
   return (
     <AuthLayout>
       <AuthPanel
-        title="Forgot your password?"
-        description="Tell us your email and an admin will send you a link to choose a new one."
+        title={t("Forgot your password?")}
+        description={t("Tell us your email and an admin will send you a link to choose a new one.")}
       >
         <form onSubmit={submit} noValidate className="flex flex-col gap-5">
           <Input
-            label="Email"
+            label={t("Email")}
             type="email"
             name="email"
             autoComplete="email"
@@ -74,10 +79,10 @@ export function ForgotPasswordScreen() {
             loading={forgot.isPending}
             className="w-full"
           >
-            Ask for a link
+            {t("Ask for a link")}
           </Button>
           <ButtonLink href="/login" variant="ghost" className="w-full">
-            Back to sign in
+            {t("Back to sign in")}
           </ButtonLink>
         </form>
       </AuthPanel>

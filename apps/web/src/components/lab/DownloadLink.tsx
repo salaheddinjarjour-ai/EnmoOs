@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState, type ReactNode } from "react";
 import { downloadPicture } from "./download";
 
@@ -15,7 +16,7 @@ export function DownloadLink({
   url,
   name,
   className,
-  children = "Download",
+  children = t("Download"),
 }: {
   url: string;
   /** The file's name without its extension, which follows its type. */
@@ -49,7 +50,7 @@ export function DownloadLink({
           .finally(() => setBusy(false));
       }}
     >
-      {plain ? "Open the file to save it" : children}
+      {plain ? t("Open the file to save it") : children}
     </a>
   );
 }

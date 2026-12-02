@@ -1,9 +1,6 @@
+import { t } from "@/i18n";
 import {
-  PROJECT_HEALTH_LABEL,
   PROJECT_SOON_DAYS,
-  PROJECT_STAGES,
-  PROJECT_STATUS_LABEL,
-  PROJECT_TRACK_LABEL,
   ProjectHealth,
   ProjectStatus,
   ProjectTrack,
@@ -11,6 +8,12 @@ import {
   type ProjectNoteDto,
   type ProjectStage,
 } from "@enmo/shared";
+import {
+  PROJECT_HEALTH_LABEL,
+  PROJECT_STAGES,
+  PROJECT_STATUS_LABEL,
+  PROJECT_TRACK_LABEL,
+} from "@/i18n/shared";
 import { formatDay, localDay } from "@/components/tasks/tasks-model";
 
 /*
@@ -22,10 +25,10 @@ import { formatDay, localDay } from "@/components/tasks/tasks-model";
 export type ProjectView = "system" | "monthly" | "list" | "clients";
 
 export const PROJECT_VIEWS: readonly { id: ProjectView; label: string }[] = [
-  { id: "system", label: "System projects" },
-  { id: "monthly", label: "Monthly services" },
-  { id: "list", label: "All projects" },
-  { id: "clients", label: "By client" },
+  { id: "system", label: t("System projects") },
+  { id: "monthly", label: t("Monthly services") },
+  { id: "list", label: t("All projects") },
+  { id: "clients", label: t("By client") },
 ];
 
 /** The client it is for: the ENMO client's name, or the prospect's. */
@@ -125,7 +128,7 @@ export interface ClientGroup {
 export function clientGroups(projects: readonly ProjectDto[]): ClientGroup[] {
   const groups = new Map<string, ProjectDto[]>();
   for (const project of projects) {
-    const name = clientOf(project) || "No client";
+    const name = clientOf(project) || t("No client");
     groups.set(name, [...(groups.get(name) ?? []), project]);
   }
   return [...groups.entries()]
@@ -205,20 +208,22 @@ export function noteSentence(note: ProjectNoteDto, track: ProjectTrack = "SYSTEM
   const to = valueOf(note, note.change?.to ?? null, track);
   switch (note.kind) {
     case "note":
-      return "wrote a note";
+      return t("wrote a note");
     case "created":
-      return "added this project";
+      return t("added this project");
     case "stage":
-      return `moved this from “${from}” to “${to}”`;
+      return t("moved this from “{from}” to “{to}”", { from, to });
     case "status":
-      return `set the status to ${to}`;
+      return t("set the status to {to}", { to });
     case "health":
-      return `set the health to ${to}`;
+      return t("set the health to {to}", { to });
     case "owner":
-      return to ? `made ${to} the owner` : `took ${from || "the owner"} off this`;
+      return to
+        ? t("made {to} the owner", { to })
+        : t("took {from} off this", { from: from || t("the owner") });
     case "client":
-      return to ? `set the client to ${to}` : "removed the client";
+      return to ? t("set the client to {to}", { to }) : t("removed the client");
     case "track":
-      return `made this a ${to.toLowerCase()}`;
+      return t("made this a {to}", { to: to.toLowerCase() });
   }
 }

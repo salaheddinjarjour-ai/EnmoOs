@@ -1,6 +1,8 @@
 "use client";
 
-import { KANBAN_COLUMN_LABEL, PIPELINE_CARDS_PER_COLUMN, type PipelineDto } from "@enmo/shared";
+import { rich, richPlural, t } from "@/i18n";
+import { PIPELINE_CARDS_PER_COLUMN, type PipelineDto } from "@enmo/shared";
+import { KANBAN_COLUMN_LABEL } from "@/i18n/shared";
 import { useId, useState } from "react";
 import { PostCard } from "@/components/post/PostCard";
 import { PostDetailDrawer, type DrawerMode } from "@/components/post/PostDetailDrawer";
@@ -36,14 +38,15 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
   }
 
   return (
-    <section aria-label="Pipeline" className="flex flex-col gap-3">
+    <section aria-label={t("Pipeline")} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
-          Pipeline
-          <span className="tabular-nums text-xs text-steel">{pipeline.total}</span>
+          {rich("Pipeline{total}", {
+            total: <span className="tabular-nums text-xs text-steel">{pipeline.total}</span>,
+          })}
         </h2>
         {expanded ? null : (
-          <ol aria-label="Posts per stage" className="flex flex-wrap items-center gap-1.5">
+          <ol aria-label={t("Posts per stage")} className="flex flex-wrap items-center gap-1.5">
             {columns.map((column, index) => (
               <li
                 key={column.column}
@@ -73,9 +76,9 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
           onClick={toggle}
           aria-expanded={expanded}
           aria-controls={boardId}
-          className="ml-auto inline-flex h-8 items-center rounded-full pointer-coarse:h-10 border border-line px-3 text-xs font-medium text-steel transition-colors hover:border-paper/25 hover:text-paper"
+          className="ms-auto inline-flex h-8 items-center rounded-full pointer-coarse:h-10 border border-line px-3 text-xs font-medium text-steel transition-colors hover:border-paper/25 hover:text-paper"
         >
-          {expanded ? "Hide board" : "Show board"}
+          {expanded ? t("Hide board") : t("Show board")}
         </button>
       </div>
       <div id={boardId} hidden={!expanded} className="-mx-2 overflow-x-auto px-2 pb-2">
@@ -86,7 +89,9 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
               return (
                 <li key={column.column} className="min-w-0">
                   <section
-                    aria-label={`${KANBAN_COLUMN_LABEL[column.column]} column`}
+                    aria-label={t("{column} column", {
+                      column: KANBAN_COLUMN_LABEL[column.column],
+                    })}
                     className="flex h-full min-h-40 flex-col gap-2 rounded-xl border border-line bg-panel/40 p-2"
                   >
                     <header className="flex items-center justify-between px-1.5 pt-1">
@@ -108,8 +113,15 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
                     </ul>
                     {hidden > 0 ? (
                       <p className="mt-auto px-1.5 pb-1 text-xs leading-snug text-steel">
-                        The newest {PIPELINE_CARDS_PER_COLUMN} of {column.count}; {hidden} older{" "}
-                        {hidden === 1 ? "post isn't" : "posts aren't"} shown.
+                        {richPlural(
+                          hidden,
+                          {
+                            one: "The newest {PIPELINE_CARDS_PER_COLUMN} of {count}; {count} older post isn't shown.",
+                            other:
+                              "The newest {PIPELINE_CARDS_PER_COLUMN} of {count}; {count} older posts aren't shown.",
+                          },
+                          { PIPELINE_CARDS_PER_COLUMN, count: column.count },
+                        )}
                       </p>
                     ) : null}
                   </section>

@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type CalendarItemDto, type CalendarJobItem } from "@enmo/shared";
+import { rich, t, tPlural } from "@/i18n";
+import type { CalendarItemDto, CalendarJobItem } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PostDetailDrawer } from "@/components/post/PostDetailDrawer";
@@ -124,7 +126,7 @@ export function CalendarScreen() {
   usePageTools([
     {
       id: "publishing-plan",
-      label: "Publishing plan",
+      label: t("Publishing plan"),
       icon: "schedule",
       href: planLink,
       count: waiting,
@@ -145,14 +147,20 @@ export function CalendarScreen() {
       (job) =>
         toast.success(
           <>
-            {what} moved to {formatDayTimeIn(job.scheduledFor, job.timezone)}
+            {rich("{what} moved to {dayTimeIn}", {
+              what,
+              dayTimeIn: formatDayTimeIn(job.scheduledFor, job.timezone),
+            })}
           </>,
-          `${job.slotReason ?? "The optimizer's best free hour that day."} (${job.timezone} time)`,
+          t("{slotReason} ({timezone} time)", {
+            slotReason: job.slotReason ?? t("The optimizer's best free hour that day."),
+            timezone: job.timezone,
+          }),
         ),
       (error: unknown) =>
         toast.error(
           <>
-            Couldn&apos;t move {what} to {formatShortDay(date)}
+            {rich("Couldn't move {what} to {shortDay}", { what, shortDay: formatShortDay(date) })}
           </>,
           errorMessage(error),
         ),
@@ -168,11 +176,13 @@ export function CalendarScreen() {
     <>
       <PageHeader
         hidden
-        title="Calendar"
+        title={t("Calendar")}
         description={
           <>
-            Scheduled, suggested and planned posts in each client&apos;s own time zone.
-            <span className="max-md:hidden"> Drag a scheduled post to another day to move it.</span>
+            {rich(
+              "Scheduled, suggested and planned posts in each client's own time zone.<span> Drag a scheduled post to another day to move it.</span>",
+              { span: (text) => <span className="max-md:hidden">{text}</span> },
+            )}
           </>
         }
         actions={
@@ -184,16 +194,21 @@ export function CalendarScreen() {
             className="max-lg:hidden"
             aria-label={
               waiting > 0
-                ? `Publishing plan, ${waiting} ${waiting === 1 ? "time" : "times"} waiting for approval`
-                : "Publishing plan"
+                ? tPlural(waiting, {
+                    one: "Publishing plan, {count} time waiting for approval",
+                    other: "Publishing plan, {count} times waiting for approval",
+                  })
+                : t("Publishing plan")
             }
           >
-            Publishing plan
-            {waiting > 0 ? (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-on-enmo px-1.5 text-xs font-semibold tabular-nums text-enmo">
-                {waiting}
-              </span>
-            ) : null}
+            {rich("Publishing plan{detail}", {
+              detail:
+                waiting > 0 ? (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-on-enmo px-1.5 text-xs font-semibold tabular-nums text-enmo">
+                    {waiting}
+                  </span>
+                ) : null,
+            })}
           </ButtonLink>
         }
       />
@@ -203,10 +218,12 @@ export function CalendarScreen() {
           <Button
             size="sm"
             variant="ghost"
-            aria-label="Previous month"
+            aria-label={t("Previous month")}
             onClick={() => show({ month: shiftMonth(month, -1), clientId })}
           >
-            <span aria-hidden>←</span>
+            <span aria-hidden className="flip-rtl">
+              ←
+            </span>
           </Button>
           <h2
             aria-live="polite"
@@ -217,10 +234,12 @@ export function CalendarScreen() {
           <Button
             size="sm"
             variant="ghost"
-            aria-label="Next month"
+            aria-label={t("Next month")}
             onClick={() => show({ month: shiftMonth(month, 1), clientId })}
           >
-            <span aria-hidden>→</span>
+            <span aria-hidden className="flip-rtl">
+              →
+            </span>
           </Button>
           <Button
             size="sm"
@@ -228,13 +247,13 @@ export function CalendarScreen() {
             disabled={month === currentMonth}
             onClick={() => show({ month: currentMonth, clientId })}
           >
-            Today
+            {t("Today")}
           </Button>
         </div>
         {clientId === null ? (
           <div
             role="group"
-            aria-label="Show"
+            aria-label={t("Show")}
             className="flex rounded-full border border-line bg-panel p-1 max-md:hidden"
           >
             {VIEWS.map((option) => (
@@ -255,12 +274,21 @@ export function CalendarScreen() {
             ))}
           </div>
         ) : null}
-        <p role="status" className="text-xs font-medium text-steel lg:ml-auto">
+        <p role="status" className="text-xs font-medium text-steel lg:ms-auto">
           {calendar.isPending
-            ? "Loading the month…"
+            ? t("Loading the month…")
             : items.length === 0
-              ? `Nothing planned for ${formatMonth(month)} yet. Approved posts show up here.`
-              : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${suggested} suggested · ${ghosts} planned`}
+              ? t("Nothing planned for {month} yet. Approved posts show up here.", {
+                  month: formatMonth(month),
+                })
+              : tPlural(
+                  jobs,
+                  {
+                    one: "{count} publish job · {suggested} suggested · {ghosts} planned",
+                    other: "{count} publish jobs · {suggested} suggested · {ghosts} planned",
+                  },
+                  { suggested, ghosts },
+                )}
         </p>
       </div>
       <CalendarLegend className="mb-4" />
@@ -269,7 +297,7 @@ export function CalendarScreen() {
         <div className="mb-5 flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(calendar.error)}</FormAlert>
           <Button size="sm" onClick={() => void calendar.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : null}
@@ -346,8 +374,8 @@ export function CalendarScreen() {
 type CalendarView = "clients" | "posts";
 
 const VIEWS: ReadonlyArray<{ id: CalendarView; label: string }> = [
-  { id: "clients", label: "By client" },
-  { id: "posts", label: "By post" },
+  { id: "clients", label: t("By client") },
+  { id: "posts", label: t("By post") },
 ];
 
 /* The month's view is a per-browser preference: "By client" until someone picks "By post". */

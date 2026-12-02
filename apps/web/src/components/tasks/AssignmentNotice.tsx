@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { TeamTaskCardDto } from "@enmo/shared";
 import { useEffect, useRef } from "react";
 import { useToast } from "@/components/ui/Toast";
@@ -27,16 +28,19 @@ export function AssignmentNotice({
       if (fresh.length === 1) {
         const [task] = fresh;
         toast.show({
-          title: `${task!.createdBy?.name ?? "A teammate"} gave you #${task!.number}`,
+          title: t("{createdBy} gave you #{number}", {
+            createdBy: task!.createdBy?.name ?? t("A teammate"),
+            number: task!.number,
+          }),
           description: task!.title,
           tone: "info",
-          action: { label: "See my tasks", href: "/tasks?view=mine" },
+          action: { label: t("See my tasks"), href: "/tasks?view=mine" },
         });
       } else if (fresh.length > 1) {
         toast.show({
-          title: `You have ${fresh.length} new tasks`,
+          title: t("You have {count} new tasks", { count: fresh.length }),
           tone: "info",
-          action: { label: "See my tasks", href: "/tasks?view=mine" },
+          action: { label: t("See my tasks"), href: "/tasks?view=mine" },
         });
       }
     }

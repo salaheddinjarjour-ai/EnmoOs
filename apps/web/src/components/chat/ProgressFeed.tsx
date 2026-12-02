@@ -1,9 +1,6 @@
-import {
-  AGENT_LABEL,
-  AGENT_PROGRESS_VERB,
-  type ChatMessagePayload,
-  type ProgressEntry,
-} from "@enmo/shared";
+import { t } from "@/i18n";
+import type { ChatMessagePayload, ProgressEntry } from "@enmo/shared";
+import { AGENT_LABEL, AGENT_PROGRESS_VERB } from "@/i18n/shared";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { useAgentActivity } from "@/components/agent-activity/AgentActivityProvider";
 import { cx } from "@/components/ui/cx";
@@ -24,7 +21,7 @@ function entryState(entry: ProgressEntry): string {
   if (entry.total > 0 && entry.done >= entry.total) return "done";
   if (isBusy(entry)) return AGENT_PROGRESS_VERB[entry.agent];
   const stopped = entry.escalated + entry.blocked;
-  if (stopped > 0 && entry.done + stopped >= entry.total) return "needs a human";
+  if (stopped > 0 && entry.done + stopped >= entry.total) return t("needs a human");
   return "queued";
 }
 
@@ -33,16 +30,16 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
   const entries = payload.aggregate.filter((entry) => entry.total > 0);
   return (
     <section
-      aria-label="Live progress"
+      aria-label={t("Live progress")}
       className="flex flex-col gap-4 rounded-xl border border-line bg-panel px-5 py-4"
     >
       <div className="flex items-baseline justify-between gap-4">
         <p aria-live="polite" className="tabular-nums text-[13px] leading-relaxed text-paper">
-          {payload.line || "Queued…"}
+          {payload.line || t("Queued…")}
         </p>
         {activity ? (
           <span className="hidden shrink-0 text-xs text-steel sm:inline font-medium">
-            Click an agent to watch
+            {t("Click an agent to watch")}
           </span>
         ) : null}
       </div>
@@ -52,7 +49,12 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
           const done = entry.total > 0 ? entry.done / entry.total : 0;
           const inFlight = entry.total > 0 ? (entry.running + entry.waiting) / entry.total : 0;
           const escalated = entry.total > 0 ? entry.escalated / entry.total : 0;
-          const label = `${AGENT_LABEL[entry.agent]}: ${entry.done} of ${entry.total} done, ${entryState(entry)}`;
+          const label = t("{agent}: {done} of {total} done, {entryState}", {
+            agent: AGENT_LABEL[entry.agent],
+            done: entry.done,
+            total: entry.total,
+            entryState: entryState(entry),
+          });
           const row = (
             <>
               <AgentAvatar agent={entry.agent} size="sm" active={busy} />
@@ -92,10 +94,10 @@ export function ProgressFeed({ payload }: { payload: ChatMessagePayload<"PROGRES
                 <button
                   type="button"
                   onClick={() => activity.open(entry.agent)}
-                  aria-label={`${label}. Show what it's doing`}
+                  aria-label={t("{label}. Show what it's doing", { label })}
                   className={cx(
                     grid,
-                    "group text-left transition-colors duration-200 hover:bg-paper/[0.04] focus-visible:bg-paper/[0.04]",
+                    "group text-start transition-colors duration-200 hover:bg-paper/[0.04] focus-visible:bg-paper/[0.04]",
                   )}
                 >
                   {row}

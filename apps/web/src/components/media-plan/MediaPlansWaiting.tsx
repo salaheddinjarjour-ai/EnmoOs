@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { formatMinor } from "@enmo/shared";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
@@ -19,16 +20,17 @@ export function MediaPlansWaiting({ clientId }: { clientId: string | null }) {
   if (items.length === 0) return null;
   return (
     <section
-      aria-label="Media plans waiting for approval"
+      aria-label={t("Media plans waiting for approval")}
       className="flex flex-col gap-3 rounded-xl border border-paper/25 bg-panel/60 p-5"
     >
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-base font-medium text-paper">
-          Media plans waiting for approval
+          {t("Media plans waiting for approval")}
         </h2>
         <p className="text-sm text-steel">
-          Open the campaign to read a plan and approve it or ask for changes. Someone other than the
-          person who asked for it approves it.
+          {t(
+            "Open the campaign to read a plan and approve it or ask for changes. Someone other than the person who asked for it approves it.",
+          )}
         </p>
       </div>
       <ul className="flex flex-col gap-2">
@@ -37,25 +39,29 @@ export function MediaPlansWaiting({ clientId }: { clientId: string | null }) {
             <Link
               dir="auto"
               href={`/brief/${encodeURIComponent(plan.campaign.id)}`}
-              className="min-w-0 truncate text-[15px] text-paper underline decoration-steel/40 underline-offset-4 hover:decoration-paper text-left"
+              className="min-w-0 truncate text-[15px] text-paper underline decoration-steel/40 underline-offset-4 hover:decoration-paper text-app-start"
             >
               {plan.campaign.name}
             </Link>
             <span className="flex items-center gap-3 text-xs text-steel">
               {/* One span, so the names' <bdi>s don't each become a flex item. */}
               <span>
-                <UserText>{plan.client.name}</UserText> · version {plan.version} ·{" "}
-                {formatMinor(plan.totalBudgetMinor, plan.currency)}
-                {plan.requestedBy ? (
-                  <>
-                    {" "}
-                    · asked for by <UserText>{plan.requestedBy.name}</UserText>
-                  </>
-                ) : null}{" "}
-                ·
+                {rich("{client} · version {version} · {minor}{detail} ·", {
+                  client: <UserText>{plan.client.name}</UserText>,
+                  version: plan.version,
+                  minor: formatMinor(plan.totalBudgetMinor, plan.currency),
+                  detail: plan.requestedBy ? (
+                    <>
+                      {" "}
+                      {rich("· asked for by {requestedBy}", {
+                        requestedBy: <UserText>{plan.requestedBy.name}</UserText>,
+                      })}
+                    </>
+                  ) : null,
+                })}
               </span>
               <RelativeTime iso={plan.createdAt} />
-              <Badge tone="warning">Waiting for approval</Badge>
+              <Badge tone="warning">{t("Waiting for approval")}</Badge>
             </span>
           </li>
         ))}

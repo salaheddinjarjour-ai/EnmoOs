@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { Capability } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -95,11 +96,11 @@ function Count({ count }: { count: number }) {
       <span
         key={badge}
         aria-hidden
-        className="absolute top-1 left-1/2 ml-1.5 inline-flex h-4 min-w-4 animate-badge-in items-center justify-center rounded-full bg-enmo px-1 text-[10px] font-semibold tabular-nums text-on-enmo ring-2 ring-panel"
+        className="absolute top-1 start-1/2 ms-1.5 inline-flex h-4 min-w-4 animate-badge-in items-center justify-center rounded-full bg-enmo px-1 text-[10px] font-semibold tabular-nums text-on-enmo ring-2 ring-panel"
       >
         {badge}
       </span>
-      <span className="sr-only">{`, ${count} waiting on you`}</span>
+      <span className="sr-only">{t(", {count} waiting on you", { count })}</span>
     </>
   );
 }
@@ -117,7 +118,7 @@ function Bar({ capabilities, counts, clientId }: TabBarProps & { clientId: strin
   return (
     <>
       <nav
-        aria-label="Primary"
+        aria-label={t("Primary")}
         data-tab-bar
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel pb-[var(--safe-bottom)] print:hidden"
       >
@@ -153,14 +154,14 @@ function Bar({ capabilities, counts, clientId }: TabBarProps & { clientId: strin
             <span className={cx(PILL, inMore && "bg-enmo-soft")}>
               <ToolIcon name="more" className="size-5" />
             </span>
-            <span>More</span>
+            <span>{t("More")}</span>
             <Count count={moreCount} />
           </button>
         </div>
       </nav>
 
-      <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-        <nav aria-label="More places" className="flex flex-col gap-5">
+      <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title={t("More")}>
+        <nav aria-label={t("More places")} className="flex flex-col gap-5">
           <ul className="grid grid-cols-2 gap-2">
             {places.map(({ tab, screen }) => (
               <li key={tab.id}>
@@ -175,7 +176,7 @@ function Bar({ capabilities, counts, clientId }: TabBarProps & { clientId: strin
             ))}
           </ul>
           <div className="flex flex-col gap-2">
-            <p className="px-1 text-xs font-medium text-steel">Workspace</p>
+            <p className="px-1 text-xs font-medium text-steel">{t("Workspace")}</p>
             <ul className="grid grid-cols-2 gap-2">
               {workspace.map((item) => (
                 <li key={item.href}>
@@ -198,7 +199,7 @@ function Bar({ capabilities, counts, clientId }: TabBarProps & { clientId: strin
                   className={cx(PLACE, "w-full border-line bg-raised text-paper")}
                 >
                   <ToolIcon name="help" className="size-5 shrink-0 text-steel" />
-                  Help
+                  {t("Help")}
                 </button>
               </li>
             </ul>
@@ -211,7 +212,7 @@ function Bar({ capabilities, counts, clientId }: TabBarProps & { clientId: strin
 }
 
 const PLACE =
-  "flex min-h-14 items-center gap-3 rounded-2xl border px-3.5 text-left text-[15px] font-medium transition-colors duration-150";
+  "flex min-h-14 items-center gap-3 rounded-2xl border px-3.5 text-start text-[15px] font-medium transition-colors duration-150";
 
 function Place({
   item,

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { AssetDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -88,11 +89,12 @@ export function ConversationPictures({
           id={`${CONVERSATION_PICTURES_ID}-title`}
           className="font-display text-lg font-semibold tracking-tight text-paper"
         >
-          From your conversations
+          {t("From your conversations")}
         </h2>
         <p className="text-sm leading-relaxed text-steel">
-          Pictures asked for in a conversation, the newest version of each. They aren&apos;t part of
-          a post.
+          {t(
+            "Pictures asked for in a conversation, the newest version of each. They aren't part of a post.",
+          )}
         </p>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
@@ -114,7 +116,7 @@ export function ConversationPictures({
           loading={list.isFetchingNextPage}
           onClick={() => void list.fetchNextPage()}
         >
-          Show more
+          {t("Show more")}
         </Button>
       ) : null}
     </section>
@@ -135,7 +137,11 @@ function PictureTile({
         type="button"
         onClick={() => onOpen(picture.id)}
         // The "Test picture" mark it shows is part of its name (not in parentheses: those don't count).
-        aria-label={`Open picture, version ${picture.version}${picture.provider === "mock" ? ", Test picture" : ""}`}
+        aria-label={
+          picture.provider === "mock"
+            ? t("Open picture, version {version}, Test picture", { version: picture.version })
+            : t("Open picture, version {version}", { version: picture.version })
+        }
         className="relative block aspect-square w-full overflow-hidden rounded-xl bg-raised"
       >
         {/* Served straight from Storage: there is no image optimiser to route it through. */}
@@ -149,25 +155,27 @@ function PictureTile({
           className="absolute inset-0 size-full object-contain"
         />
         {picture.provider === "mock" ? (
-          <span className="absolute top-2 left-2 rounded-full bg-void/85 px-2.5 py-1 text-xs font-semibold text-paper">
-            Test picture
+          <span className="absolute top-2 start-2 rounded-full bg-void/85 px-2.5 py-1 text-xs font-semibold text-paper">
+            {t("Test picture")}
           </span>
         ) : null}
       </button>
       <div className="flex min-w-0 flex-col gap-0.5 px-1">
         <p className="text-xs text-steel">
-          <span className="font-semibold text-paper">Version {picture.version}</span>
+          <span className="font-semibold text-paper">
+            {rich("Version {version}", { version: picture.version })}
+          </span>
           <span aria-hidden> · </span>
           <RelativeTime iso={picture.createdAt} />
         </p>
         {said ? (
-          <p dir="auto" title={said} className="truncate text-xs text-steel text-left">
+          <p dir="auto" title={said} className="truncate text-xs text-steel text-app-start">
             {said}
           </p>
         ) : null}
         {picture.provider === "mock" ? (
           <p className="text-xs leading-relaxed text-paper/90">
-            Drawn by the test server, not a real render.
+            {t("Drawn by the test server, not a real render.")}
           </p>
         ) : null}
       </div>
@@ -184,7 +192,7 @@ function PictureTile({
             href={quickConversationHref(picture.threadId)}
             className={buttonClasses("ghost", "sm")}
           >
-            Open conversation
+            {t("Open conversation")}
           </Link>
         ) : null}
       </div>

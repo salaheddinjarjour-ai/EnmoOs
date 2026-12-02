@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { ASSET_SEARCH_MAX_LENGTH, type CampaignDto } from "@enmo/shared";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
@@ -33,17 +34,17 @@ export function VaultFilters({
   onShelf: (next: LabShelf) => void;
 }) {
   const campaignOptions: SelectOption[] = [
-    { value: ALL, label: "All campaigns" },
+    { value: ALL, label: t("All campaigns") },
     ...campaigns
       .filter((campaign) => !filters.clientId || campaign.client?.id === filters.clientId)
       .map((campaign) => ({ value: campaign.id, label: campaign.name })),
   ];
 
   return (
-    <div role="search" aria-label="EnmoLab" className="flex flex-wrap items-center gap-2">
+    <div role="search" aria-label={t("EnmoLab")} className="flex flex-wrap items-center gap-2">
       <div
         role="tablist"
-        aria-label="Shelves"
+        aria-label={t("Shelves")}
         className="flex max-w-full scrollbar-none gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-line bg-panel p-1"
       >
         {LAB_SHELVES.map((item) => (
@@ -65,17 +66,17 @@ export function VaultFilters({
         ))}
       </div>
       <Input
-        label="Search the Lab"
+        label={t("Search the Lab")}
         labelHidden
         type="search"
-        placeholder="Search prompts, campaigns and shots (s2)"
+        placeholder={t("Search prompts, campaigns and shots (s2)")}
         value={filters.q}
         maxLength={ASSET_SEARCH_MAX_LENGTH}
         onChange={(event) => onChange({ ...filters, q: event.target.value })}
         className="min-w-52 flex-1 max-sm:basis-full"
       />
       <Select
-        label="Campaign"
+        label={t("Campaign")}
         labelHidden
         options={campaignOptions}
         value={filters.campaignId ?? ALL}
@@ -83,7 +84,7 @@ export function VaultFilters({
         className="w-44 max-sm:w-auto max-sm:flex-1"
       />
       <Select
-        label="Scene or slide"
+        label={t("Scene or slide")}
         labelHidden
         options={PLACE_OPTIONS}
         value={placeOf(filters)}
@@ -91,7 +92,7 @@ export function VaultFilters({
         className="w-40 max-sm:w-auto max-sm:flex-1"
       />
       <Checkbox
-        label="Show all versions"
+        label={t("Show all versions")}
         checked={filters.allVersions}
         onChange={(event) => onChange({ ...filters, allVersions: event.target.checked })}
         className="items-center px-1 text-[13px] max-sm:basis-full"

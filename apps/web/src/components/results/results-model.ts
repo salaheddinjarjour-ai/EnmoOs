@@ -1,3 +1,4 @@
+import { intlLocale, t, tPlural } from "@/i18n";
 import {
   addIsoDays,
   localSlotOf,
@@ -14,7 +15,7 @@ import { CLIENT_PARAM } from "@/lib/client-param";
  * (Phase 2, unit E): number and day formats, the quick ranges and where a report stands.
  */
 
-const COUNT = new Intl.NumberFormat("en-US");
+const COUNT = new Intl.NumberFormat(intlLocale("en-US"));
 
 /** 12,400; "-" for a number that does not exist yet. */
 export function formatCount(value: number | null): string {
@@ -53,32 +54,35 @@ export function standingOf(ratio: number | null): Standing | null {
 }
 
 export const STANDING_LABEL: Readonly<Record<Standing, string>> = {
-  above: "Above usual",
-  usual: "About usual",
-  below: "Below usual",
+  above: t("Above usual"),
+  usual: t("About usual"),
+  below: t("Below usual"),
 };
 
 /** What the "against usual" figure means, in words a client can use. */
-export const VS_USUAL_HELP =
-  "Against usual compares a post's engagement rate with this account's usual rate. 1.0× is an ordinary post for the account, 2.0× is twice as engaging as usual.";
+export const VS_USUAL_HELP = t(
+  "Against usual compares a post's engagement rate with this account's usual rate. 1.0× is an ordinary post for the account, 2.0× is twice as engaging as usual.",
+);
 
 /** "18,247 views · 9.4%"; a post whose views were not captured says so instead of showing a dash. */
 export function viewsLine(views: number | null, rate: number | null): string {
-  const seen = views === null ? "Views not in yet" : `${formatCount(views)} views`;
+  const seen =
+    views === null ? t("Views not in yet") : t("{count} views", { count: formatCount(views) });
   return `${seen} · ${formatRate(rate)}`;
 }
 
 /** How many numbers the Results tables are built from, in plain words: a post on two platforms counts twice. */
 export function measuredLine(measured: number, variants: number): string {
-  const posts = (count: number) => `${count} platform ${count === 1 ? "post" : "posts"}`;
+  const posts = (count: number) =>
+    tPlural(count, { one: "{count} platform post", other: "{count} platform posts" });
   return measured === variants
-    ? `${posts(variants)} measured (a post on two platforms counts twice)`
-    : `${measured} of ${posts(variants)} have numbers so far`;
+    ? t("{posts} measured (a post on two platforms counts twice)", { posts: posts(variants) })
+    : t("{measured} of {posts} have numbers so far", { measured, posts: posts(variants) });
 }
 
 export const SIGNAL_LABEL: Readonly<Record<PerformanceSignal, string>> = {
-  underperforming: "Needs a look",
-  outperforming: "Doing very well",
+  underperforming: t("Needs a look"),
+  outperforming: t("Doing very well"),
 };
 
 export const SIGNAL_TONE: Readonly<Record<PerformanceSignal, BadgeTone>> = {
@@ -89,9 +93,9 @@ export const SIGNAL_TONE: Readonly<Record<PerformanceSignal, BadgeTone>> = {
 /* ─── days ──────────────────────────────────────────────────────────────────────────────────── */
 
 export const RANGE_PRESETS = [
-  { days: 7, label: "Last 7 days" },
-  { days: 30, label: "Last 30 days" },
-  { days: 90, label: "Last 90 days" },
+  { days: 7, label: t("Last 7 days") },
+  { days: 30, label: t("Last 30 days") },
+  { days: 90, label: t("Last 90 days") },
 ] as const;
 
 /** The last `days` days of the client's calendar, today included. */
@@ -120,18 +124,18 @@ export function presetOf(
 
 /* Written out, not left to Intl: some browsers say "Sept" and the API's report titles say "Sep". */
 const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+  t("Jan"),
+  t("Feb"),
+  t("Mar"),
+  t("Apr"),
+  t("May"),
+  t("Jun"),
+  t("Jul"),
+  t("Aug"),
+  t("Sep"),
+  t("Oct"),
+  t("Nov"),
+  t("Dec"),
 ] as const;
 
 function dayAndMonth(date: string): string {
@@ -147,8 +151,8 @@ export function formatDay(date: string): string {
 export function formatPeriod(start: string, end: string): string {
   if (start === end) return formatDay(start);
   return start.slice(0, 4) === end.slice(0, 4)
-    ? `${dayAndMonth(start)} to ${formatDay(end)}`
-    : `${formatDay(start)} to ${formatDay(end)}`;
+    ? t("{dayAndMonth} to {day}", { dayAndMonth: dayAndMonth(start), day: formatDay(end) })
+    : t("{day} to {day2}", { day: formatDay(start), day2: formatDay(end) });
 }
 
 /* ─── reports ───────────────────────────────────────────────────────────────────────────────── */
@@ -162,24 +166,28 @@ export interface ReportState {
 
 /** Where a report stands: its status, and what its build left behind. */
 export function reportState(report: Pick<ReportDto, "status" | "summary" | "data">): ReportState {
-  if (report.status === "SENT") return { label: "Sent", tone: "positive", note: null };
+  if (report.status === "SENT") return { label: t("Sent"), tone: "positive", note: null };
   const { data } = report;
   if (data.state === "QUEUED") {
-    return { label: "Building", tone: "muted", note: "The numbers and summary are being built." };
+    return {
+      label: t("Building"),
+      tone: "muted",
+      note: t("The numbers and summary are being built."),
+    };
   }
   if (data.state === "FAILED") {
-    return { label: "Build failed", tone: "negative", note: data.error };
+    return { label: t("Build failed"), tone: "negative", note: data.error };
   }
   if (!report.summary.trim()) {
     return {
-      label: "Needs a summary",
+      label: t("Needs a summary"),
       tone: "warning",
-      note: data.error ?? "Write the summary before marking the report ready.",
+      note: data.error ?? t("Write the summary before marking the report ready."),
     };
   }
   return report.status === "READY"
-    ? { label: "Ready", tone: "positive", note: null }
-    : { label: "Draft", tone: "neutral", note: null };
+    ? { label: t("Ready"), tone: "positive", note: null }
+    : { label: t("Draft"), tone: "neutral", note: null };
 }
 
 /**
@@ -192,8 +200,12 @@ export function reportRowLine(
   const { data } = report;
   if (data.state !== "BUILT") return formatPeriod(report.periodStart, report.periodEnd);
   const { posts, views } = data.totals;
-  if (posts === 0) return "Nothing was published in this period";
-  return `${posts} ${posts === 1 ? "post" : "posts"} · ${COUNT.format(views)} views`;
+  if (posts === 0) return t("Nothing was published in this period");
+  return tPlural(
+    posts,
+    { one: "{count} post · {format} views", other: "{count} posts · {format} views" },
+    { format: COUNT.format(views) },
+  );
 }
 
 export interface ReportActions {
@@ -238,17 +250,21 @@ export function resultsHref(clientId: string | null, campaignId?: string | null)
 }
 
 export const METRICS_SOURCE_LABEL: Readonly<Record<MetricsSource, string>> = {
-  meta: "Meta",
-  tiktok: "TikTok",
-  synthetic: "Test numbers",
+  meta: t("Meta"),
+  tiktok: t("TikTok"),
+  synthetic: t("Test numbers"),
 };
 
 /** How old the post was at its capture: "5 hours after posting", "a day after", "7 days after". */
 export function ageLabel(hours: number | null): string | null {
   if (hours === null || hours < 0) return null;
-  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} after posting`;
+  if (hours < 24)
+    return tPlural(hours, {
+      one: "{count} hour after posting",
+      other: "{count} hours after posting",
+    });
   const days = Math.round(hours / 24);
-  return days === 1 ? "a day after posting" : `${days} days after posting`;
+  return days === 1 ? t("a day after posting") : t("{days} days after posting", { days });
 }
 
 export interface Provenance {
@@ -267,7 +283,7 @@ export function provenanceOf(
   post: Pick<ResultsPostDto, "source" | "ageHours" | "capturedAt" | "dryRun">,
 ): Provenance {
   if (post.source === null || post.capturedAt === null) {
-    return { label: "No numbers yet", test: post.dryRun, age: null, capturedAt: null };
+    return { label: t("No numbers yet"), test: post.dryRun, age: null, capturedAt: null };
   }
   return {
     label: METRICS_SOURCE_LABEL[post.source],
@@ -283,7 +299,7 @@ const CLIENT_DATE_TIME = new Map<string, Intl.DateTimeFormat>();
 export function formatClientDateTime(iso: string, timeZone: string): string {
   let format = CLIENT_DATE_TIME.get(timeZone);
   if (!format) {
-    format = new Intl.DateTimeFormat("en-GB", {
+    format = new Intl.DateTimeFormat(intlLocale("en-GB"), {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -297,15 +313,15 @@ export function formatClientDateTime(iso: string, timeZone: string): string {
 }
 
 /** When a post went out, in words that never call a test run published. */
-export function outLabel(post: Pick<ResultsPostDto, "dryRun">): "Test run" | "Published" {
-  return post.dryRun ? "Test run" : "Published";
+export function outLabel(post: Pick<ResultsPostDto, "dryRun">): string {
+  return post.dryRun ? t("Test run") : t("Published");
 }
 
 /** On every figure that counts test numbers in (the tiles, the breakdowns' rows). */
-export const TEST_FIGURES_NOTE = "Includes test numbers";
+export const TEST_FIGURES_NOTE = t("Includes test numbers");
 
 /** Under the post count when some of the posts were test runs. */
-export const TEST_POSTS_TILE_NOTE = "Includes test runs, never really published";
+export const TEST_POSTS_TILE_NOTE = t("Includes test runs, never really published");
 
 /**
  * Said over the numbers when some of them are test numbers: how many, that those posts were never
@@ -314,6 +330,11 @@ export const TEST_POSTS_TILE_NOTE = "Includes test runs, never really published"
 export function testNumbersNote(testPosts: number): string | null {
   if (testPosts <= 0) return null;
   return testPosts === 1
-    ? "1 platform post here has test numbers: it was never really published. The totals include it."
-    : `${testPosts} platform posts here have test numbers: they were never really published. The totals include them.`;
+    ? t(
+        "1 platform post here has test numbers: it was never really published. The totals include it.",
+      )
+    : t(
+        "{testPosts} platform posts here have test numbers: they were never really published. The totals include them.",
+        { testPosts },
+      );
 }

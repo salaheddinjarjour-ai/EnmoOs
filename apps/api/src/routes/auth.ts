@@ -6,6 +6,7 @@ import {
   PasswordResetPreviewResponse,
   ResetPasswordRequest,
   SessionResponse,
+  SetLanguageRequest,
 } from "@enmo/shared";
 import { markWelcomed } from "../services/client-setup";
 import type { FastifyRequest } from "fastify";
@@ -19,7 +20,7 @@ import {
   setSessionCookie,
 } from "../plugins/auth";
 import { rateLimitGuard } from "../plugins/security";
-import { changePassword, currentSession, login, logout } from "../services/auth";
+import { changePassword, currentSession, login, logout, setLanguage } from "../services/auth";
 import {
   previewPasswordReset,
   requestPasswordReset,
@@ -119,6 +120,15 @@ export const authRoutes: RouteModule = (app) => {
     "/auth/welcomed",
     { onRequest: authenticate, schema: { response: { 200: SessionResponse } } },
     (request) => markWelcomed(app.deps.prisma, currentUser(request).id, app.deps.clock.now()),
+  );
+
+  app.put(
+    "/auth/language",
+    {
+      onRequest: authenticate,
+      schema: { body: SetLanguageRequest, response: { 200: SessionResponse } },
+    },
+    (request) => setLanguage(app.deps.prisma, currentUser(request).id, request.body.language),
   );
 
   app.post(

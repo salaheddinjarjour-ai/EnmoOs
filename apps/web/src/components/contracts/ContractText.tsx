@@ -49,7 +49,7 @@ export function ContractText({ body, className }: { body: string; className?: st
               <List
                 key={index}
                 className={cx(
-                  "my-3 ml-6 flex flex-col gap-1.5",
+                  "my-3 ms-6 flex flex-col gap-1.5",
                   block.ordered ? "list-decimal" : "list-disc",
                 )}
               >

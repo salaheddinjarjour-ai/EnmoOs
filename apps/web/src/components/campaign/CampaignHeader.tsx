@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { CampaignDto } from "@enmo/shared";
 import Link from "next/link";
 import { planHref } from "@/components/calendar/plan-model";
@@ -40,11 +41,11 @@ export function CampaignHeader({
   return (
     <header className="mb-6 flex flex-col gap-3">
       {/* A narrow window has these as the tabs of its header. */}
-      <nav aria-label="Breadcrumb" className="text-xs font-medium text-steel max-lg:hidden">
+      <nav aria-label={t("Breadcrumb")} className="text-xs font-medium text-steel max-lg:hidden">
         <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
           <li>
             <Link href={newConversationHref(campaign.client?.id)} className={CRUMB}>
-              Brief
+              {t("Brief")}
             </Link>
           </li>
           <li aria-hidden>/</li>
@@ -79,24 +80,22 @@ export function CampaignHeader({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-steel">
             <CampaignStatusBadge status={campaign.status} working={working} />
             <span dir="auto" className="font-medium text-paper/90">
-              {campaign.client?.name ?? "Client to be confirmed"}
+              {campaign.client?.name ?? t("Client to be confirmed")}
             </span>
-            <span>
-              Briefed <RelativeTime iso={campaign.briefAt} />
-            </span>
+            <span>{rich("Briefed {time}", { time: <RelativeTime iso={campaign.briefAt} /> })}</span>
             {campaign.client ? (
               <span className="flex items-center gap-3">
                 <Link
                   href={planHref(campaign.client.id, campaign.id)}
                   className="inline-flex items-center text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper pointer-coarse:min-h-10"
                 >
-                  Publishing plan
+                  {t("Publishing plan")}
                 </Link>
                 <Link
                   href={resultsHref(campaign.client.id, campaign.id)}
                   className="inline-flex items-center text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper pointer-coarse:min-h-10"
                 >
-                  Results
+                  {t("Results")}
                 </Link>
               </span>
             ) : null}

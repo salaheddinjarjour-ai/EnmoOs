@@ -1,3 +1,4 @@
+import { t, tPlural } from "@/i18n";
 import type { ClientCounts } from "@enmo/shared";
 import type { RailCount } from "@/components/clients/ClientRail";
 
@@ -7,7 +8,13 @@ import type { RailCount } from "@/components/clients/ClientRail";
  * named by the shelf, not called footage.
  */
 export function labCount(counts: Pick<ClientCounts, "takes" | "uploads">): RailCount {
-  const takes = `${counts.takes} ${counts.takes === 1 ? "take" : "takes"}`;
-  const files = `${counts.uploads} ${counts.uploads === 1 ? "file" : "files"} on the Footage shelf`;
-  return { value: counts.takes + counts.uploads, label: `${takes} and ${files}` };
+  const takes = tPlural(counts.takes, { one: "{count} take", other: "{count} takes" });
+  const files = tPlural(counts.uploads, {
+    one: "{count} file on the Footage shelf",
+    other: "{count} files on the Footage shelf",
+  });
+  return {
+    value: counts.takes + counts.uploads,
+    label: t("{takes} and {files}", { takes, files }),
+  };
 }

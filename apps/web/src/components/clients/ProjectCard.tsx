@@ -1,3 +1,4 @@
+import { rich, t } from "@/i18n";
 import type { ClientListItem } from "@enmo/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -44,7 +45,7 @@ export function ProjectCard({
               <Link
                 href={projectHref}
                 dir="auto"
-                className="block truncate text-left underline-offset-4 hover:underline"
+                className="block truncate text-app-start underline-offset-4 hover:underline"
               >
                 {client.name}
               </Link>
@@ -55,29 +56,31 @@ export function ProjectCard({
         <div className="flex items-center gap-2">
           {client.archivedAt ? (
             <>
-              <Badge tone="muted">Archived</Badge>
+              <Badge tone="muted">{t("Archived")}</Badge>
               <ButtonLink href={projectHref} variant="secondary" size="sm">
-                Open project
+                {t("Open project")}
               </ButtonLink>
             </>
           ) : client.inSetup ? (
             <>
               <Badge tone="warning" className="max-sm:hidden">
-                In setup
+                {t("In setup")}
               </Badge>
               <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
-                Continue setup
+                {t("Continue setup")}
               </ButtonLink>
             </>
           ) : (
             <>
               {/* An open project is the normal case: on a phone its button says it all. */}
               <Badge tone="positive" className="max-sm:hidden">
-                Project open
+                {t("Project open")}
               </Badge>
               <ButtonLink href={projectHref} variant="secondary" size="sm">
                 <span>
-                  Open<span className="max-sm:sr-only"> project</span>
+                  {rich("Open<span> project</span>", {
+                    span: (text) => <span className="max-sm:sr-only">{text}</span>,
+                  })}
                 </span>
               </ButtonLink>
             </>
@@ -85,42 +88,48 @@ export function ProjectCard({
         </div>
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-3 sm:mt-4 sm:gap-4 sm:pt-4">
-        <Fact label="Brief">
+        <Fact label={t("Brief")}>
           <Link
             href={withClient("/brief", client.id)}
             className="relative hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
           >
             <span className="max-sm:hidden">
-              {campaigns === 1 ? "1 conversation" : `${campaigns} conversations`}
+              {campaigns === 1 ? "1 conversation" : t("{campaigns} conversations", { campaigns })}
             </span>
             {/* A third of a phone's width: the short word, on one line. */}
-            <span className="sm:hidden">{campaigns === 1 ? "1 chat" : `${campaigns} chats`}</span>
+            <span className="sm:hidden">
+              {campaigns === 1 ? "1 chat" : t("{campaigns} chats", { campaigns })}
+            </span>
           </Link>
         </Fact>
-        <Fact label="EnmoLab">
+        <Fact label={t("EnmoLab")}>
           <Link
             href={withClient("/lab", client.id)}
             className="relative hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
           >
-            {posts === 1 ? "1 post" : `${posts} posts`}
+            {posts === 1 ? "1 post" : t("{posts} posts", { posts })}
           </Link>
         </Fact>
-        <Fact label="Needs you">
+        <Fact label={t("Needs you")}>
           {waiting === "loading" ? (
-            <span className="font-normal text-steel">Checking…</span>
+            <span className="font-normal text-steel">{t("Checking…")}</span>
           ) : waiting === "error" ? (
-            <span className="font-normal text-steel">Couldn&apos;t be read just now</span>
+            <span className="font-normal text-steel">{t("Couldn't be read just now")}</span>
           ) : waiting > 0 ? (
             <Link
               href={withClient("/approvals", client.id)}
               className="relative text-enmo hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
             >
-              {waiting}
-              <span className="max-sm:hidden"> {waiting === 1 ? "post" : "posts"}</span> to review
+              {rich("{waiting}{detail} to review", {
+                waiting,
+                detail: <span className="max-sm:hidden"> {waiting === 1 ? "post" : "posts"}</span>,
+              })}
             </Link>
           ) : (
             <span className="font-normal text-steel">
-              Nothing<span className="max-sm:hidden"> right now</span>
+              {rich("Nothing<span> right now</span>", {
+                span: (text) => <span className="max-sm:hidden">{text}</span>,
+              })}
             </span>
           )}
         </Fact>

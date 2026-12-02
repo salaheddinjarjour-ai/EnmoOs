@@ -1,10 +1,8 @@
 "use client";
 
-import {
-  TEAM_TASK_PRIORITY_LABEL,
-  TEAM_TASK_STATUS_LABEL,
-  type TeamTaskCardDto,
-} from "@enmo/shared";
+import { t } from "@/i18n";
+import type { TeamTaskCardDto } from "@enmo/shared";
+import { TEAM_TASK_PRIORITY_LABEL, TEAM_TASK_STATUS_LABEL } from "@/i18n/shared";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { UserText } from "@/components/ui/UserText";
@@ -42,7 +40,7 @@ export function TaskRows({
         const who =
           show === "client"
             ? (task.client?.name ?? null)
-            : namesOf(assigneesOf(task)) || "Unassigned";
+            : namesOf(assigneesOf(task)) || t("Unassigned");
         return (
           <li key={task.id}>
             <Link
@@ -55,7 +53,10 @@ export function TaskRows({
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex min-w-0 items-baseline gap-2">
                   <span className="font-mono text-xs text-steel">#{task.number}</span>
-                  <span dir="auto" className="truncate text-sm font-medium text-paper text-left">
+                  <span
+                    dir="auto"
+                    className="truncate text-sm font-medium text-paper text-app-start"
+                  >
                     {task.title}
                   </span>
                 </span>
@@ -77,7 +78,10 @@ export function TaskRows({
                     </Badge>
                   ) : null}
                   {due ? (
-                    <Badge tone={DUE_TONE[due.tone]} title={`Due ${task.dueDate}`}>
+                    <Badge
+                      tone={DUE_TONE[due.tone]}
+                      title={t("Due {dueDate}", { dueDate: task.dueDate })}
+                    >
                       {due.label}
                     </Badge>
                   ) : null}

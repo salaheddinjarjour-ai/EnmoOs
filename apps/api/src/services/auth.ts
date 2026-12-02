@@ -1,6 +1,7 @@
 import type { DbClient } from "@enmo/db";
 import {
   AUDIT_ACTIONS,
+  type AppLanguage,
   type ChangePasswordRequest,
   type LoginRequest,
   type SessionResponse,
@@ -125,6 +126,16 @@ export async function currentSession(prisma: DbClient, userId: string): Promise<
     newestEventId(prisma),
   ]);
   return toSessionResponse(user, lastEventId);
+}
+
+/** The person's own choice of language for the app; it follows them to their other devices. */
+export async function setLanguage(
+  prisma: DbClient,
+  userId: string,
+  language: AppLanguage,
+): Promise<SessionResponse> {
+  await prisma.user.update({ where: { id: userId }, data: { language } });
+  return currentSession(prisma, userId);
 }
 
 /**

@@ -1,11 +1,12 @@
+import { t, tPlural } from "@/i18n";
 import {
-  LEARNING_METRIC_LABEL,
   SLOT_RULES,
   isNumericLearningMetric,
   isStrategyLearningMetric,
   type AnalyzeClientResponse,
   type LearningDto,
 } from "@enmo/shared";
+import { LEARNING_METRIC_LABEL } from "@/i18n/shared";
 import { formatVsUsual } from "@/components/results/results-model";
 import { formatWeek } from "./growth-model";
 
@@ -64,9 +65,9 @@ export function conditionLabel(
   const value = `${threshold}${NUMERIC_UNIT[learning.metric] ?? ""}`;
   switch (learning.direction) {
     case "lower":
-      return `${label} under ${value}`;
+      return t("{label} under {value}", { label, value });
     case "higher":
-      return `${label} ${value} or more`;
+      return t("{label} {value} or more", { label, value });
     case "equals":
       return `${label} ${value}`;
   }
@@ -87,15 +88,23 @@ export function learningStanding(
   if (isStrategyLearningMetric(learning.metric)) return { kind: "waiting" };
   switch (learning.metric) {
     case "post_type":
-      return { kind: "team", note: "Post types are the plan's call: weigh it in the next brief." };
+      return {
+        kind: "team",
+        note: t("Post types are the plan's call: weigh it in the next brief."),
+      };
     case "time_bucket":
-      return { kind: "team", note: "The scheduler learns posting times from the scores itself." };
+      return {
+        kind: "team",
+        note: t("The scheduler learns posting times from the scores itself."),
+      };
     case "caption_length":
     case "hashtag_count":
     case "scene_count":
       return {
         kind: "team",
-        note: `The Strategist doesn't set ${LEARNING_METRIC_LABEL[learning.metric].toLowerCase()}: weigh it when briefing or editing.`,
+        note: t("The Strategist doesn't set {metric}: weigh it when briefing or editing.", {
+          metric: LEARNING_METRIC_LABEL[learning.metric].toLowerCase(),
+        }),
       };
   }
 }
@@ -137,51 +146,64 @@ const TOO_FEW =
   /^Only (\d+) posts? (went live|were scored) in the week of \d{4}-\d{2}-\d{2}; the Analyst needs at least (\d+) scored posts\.$/;
 
 /** Which week the Analyst reads, and why: the toast says it so a date two weeks back is no puzzle. */
-const WHICH_WEEK =
-  "The Analyst reads the last full week, Monday to Sunday, once its posts have had time to be scored.";
+const WHICH_WEEK = t(
+  "The Analyst reads the last full week, Monday to Sunday, once its posts have had time to be scored.",
+);
 
 function skippedDescription(reason: string | null): string {
-  if (!reason) return `There are not enough scored posts yet. ${WHICH_WEEK}`;
+  if (!reason) return t("There are not enough scored posts yet. {WHICH_WEEK}", { WHICH_WEEK });
   const match = TOO_FEW.exec(reason);
   if (!match) return readableDates(reason);
   const count = Number(match[1]);
-  const posts = `${count} post${count === 1 ? "" : "s"}`;
+  const posts = tPlural(count, { one: "{count} post", other: "{count} posts" });
   const happened =
     match[2] === "went live"
-      ? `${posts} went live that week`
-      : `${posts} ${count === 1 ? "was" : "were"} scored that week`;
-  return `Only ${happened}; the Analyst needs at least ${match[3]} scored posts, and a post is scored a day or more after it goes live. ${WHICH_WEEK}`;
+      ? t("{posts} went live that week", { posts })
+      : tPlural(
+          count,
+          { one: "{posts} was scored that week", other: "{posts} were scored that week" },
+          { posts },
+        );
+  return t(
+    "Only {happened}; the Analyst needs at least {match} scored posts, and a post is scored a day or more after it goes live. {WHICH_WEEK}",
+    { happened, match: match[3], WHICH_WEEK },
+  );
 }
 
 /** What the team is told after "Run analysis now". */
 export function analysisNotice(result: AnalyzeClientResponse): AnalysisNotice {
-  const week = `the week of ${formatWeekSpan(result.weekOf)}`;
+  const week = t("the week of {weekSpan}", { weekSpan: formatWeekSpan(result.weekOf) });
   switch (result.status) {
     case "analyzed": {
       const count = result.learningIds.length;
       return {
         tone: "success",
-        title: `Analysis written for ${week}`,
+        title: t("Analysis written for {week}", { week }),
         description:
           count === 0
-            ? "Nothing new stood out this week."
-            : `${count} new ${count === 1 ? "learning" : "learnings"} for the next brief.`,
+            ? t("Nothing new stood out this week.")
+            : tPlural(count, {
+                one: "{count} new learning for the next brief.",
+                other: "{count} new learnings for the next brief.",
+              }),
       };
     }
     case "skipped":
       return {
         tone: "info",
-        title: `Nothing to analyse for ${week}`,
+        title: t("Nothing to analyse for {week}", { week }),
         description: skippedDescription(result.reason),
       };
     case "queued":
       return {
         tone: "info",
-        title: `The Analyst is reading ${week}`,
+        title: t("The Analyst is reading {week}", { week }),
         // The run may still find too little scored to read, or fail: say so up front.
         description: result.reason
           ? readableDates(result.reason)
-          : "New learnings land in this feed once its report is written. A week without enough scored posts yet waits for a later run; a run that fails shows in Alerts.",
+          : t(
+              "New learnings land in this feed once its report is written. A week without enough scored posts yet waits for a later run; a run that fails shows in Alerts.",
+            ),
       };
   }
 }

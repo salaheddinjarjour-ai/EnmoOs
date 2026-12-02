@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   DndContext,
   DragOverlay,
@@ -14,7 +15,8 @@ import {
   type DragStartEvent,
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
-import { PLATFORM_LABEL, type CalendarItemDto, type CalendarJobItem } from "@enmo/shared";
+import type { CalendarItemDto, CalendarJobItem } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState } from "react";
 import { cx } from "@/components/ui/cx";
 import {
@@ -45,12 +47,16 @@ import { CalendarEvent, EventChip } from "./CalendarEvent";
 const VISIBLE_PER_DAY = 3;
 
 const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
-  draggable:
+  draggable: t(
     "Drag with a pointer to move this post to another day. With the keyboard, press Enter to open it and choose Move to date.",
+  ),
 };
 
 function itemName(item: CalendarItemDto): string {
-  return `${item.clientName} on ${PLATFORM_LABEL[item.platform]}`;
+  return t("{clientName} on {platform}", {
+    clientName: item.clientName,
+    platform: PLATFORM_LABEL[item.platform],
+  });
 }
 
 function entryOf(data: unknown): CalendarEntry | null {
@@ -61,15 +67,19 @@ function entryOf(data: unknown): CalendarEntry | null {
 const ANNOUNCEMENTS: Announcements = {
   onDragStart: ({ active }) => {
     const entry = entryOf(active.data.current);
-    return entry ? `Picked up ${itemName(entry.item)}.` : undefined;
+    return entry ? t("Picked up {itemName}.", { itemName: itemName(entry.item) }) : undefined;
   },
   onDragOver: ({ over }) =>
-    over ? `Over ${formatDayLabel(String(over.id))}.` : "Not over a day you can move it to.",
+    over
+      ? t("Over {dayLabel}.", { dayLabel: formatDayLabel(String(over.id)) })
+      : t("Not over a day you can move it to."),
   onDragEnd: ({ over }) =>
     over
-      ? `Dropped on ${formatDayLabel(String(over.id))}; finding the best hour that day.`
-      : "Dropped outside the calendar; nothing moved.",
-  onDragCancel: () => "Move cancelled.",
+      ? t("Dropped on {dayLabel}; finding the best hour that day.", {
+          dayLabel: formatDayLabel(String(over.id)),
+        })
+      : t("Dropped outside the calendar; nothing moved."),
+  onDragCancel: () => t("Move cancelled."),
 };
 
 export interface MonthGridProps {
@@ -135,7 +145,7 @@ export function MonthGrid({
       <div className="-mx-2 overflow-x-auto px-2 pb-2">
         <table className="w-full min-w-[44rem] table-fixed border-separate border-spacing-1">
           <caption className="sr-only">
-            Publish jobs and planned posts by day, in each client&apos;s own time zone
+            {t("Publish jobs and planned posts by day, in each client's own time zone")}
           </caption>
           <thead>
             <tr>
@@ -143,7 +153,7 @@ export function MonthGrid({
                 <th
                   key={weekday}
                   scope="col"
-                  className="pb-1 text-left text-xs font-normal text-steel"
+                  className="pb-1 text-start text-xs font-normal text-steel"
                 >
                   {weekday}
                 </th>
@@ -245,12 +255,11 @@ function DayCell({
             {Number(day.slice(8))}
           </span>
           <span className="sr-only">
-            {label}
-            {isToday ? ", today" : ""}
+            {isToday ? rich("{label}, today", { label }) : <>{label}</>}
           </span>
           {isToday ? (
             <span aria-hidden className="text-xs font-medium text-enmo">
-              Today
+              {t("Today")}
             </span>
           ) : null}
           {hidden > 0 ? (
@@ -259,12 +268,21 @@ function DayCell({
               onClick={() => onShowDay(day)}
               aria-label={
                 byClient
-                  ? `Show all ${entries.length} posts on ${formatShortDay(day)}`
-                  : `Show all ${entries.length} on ${formatShortDay(day)}`
+                  ? t("Show all {count} posts on {shortDay}", {
+                      count: entries.length,
+                      shortDay: formatShortDay(day),
+                    })
+                  : t("Show all {count} on {shortDay}", {
+                      count: entries.length,
+                      shortDay: formatShortDay(day),
+                    })
               }
-              className="ml-auto rounded px-1 text-xs tabular-nums text-steel transition-colors duration-200 hover:text-paper"
+              className="ms-auto rounded px-1 text-xs tabular-nums text-steel transition-colors duration-200 hover:text-paper"
             >
-              +{hidden} more{byClient ? (hidden === 1 ? " client" : " clients") : ""}
+              {rich("+{hidden} more{detail}", {
+                hidden,
+                detail: byClient ? (hidden === 1 ? " client" : " clients") : "",
+              })}
             </button>
           ) : null}
         </div>
@@ -274,9 +292,21 @@ function DayCell({
               <button
                 type="button"
                 onClick={() => onShowDay(day, chip.clientId)}
-                aria-label={`${chip.clientName}: ${chip.count} on ${formatShortDay(day)}${chip.plannedOnly ? ", planned" : ""}`}
+                aria-label={
+                  chip.plannedOnly
+                    ? t("{clientName}: {count} on {shortDay}, planned", {
+                        clientName: chip.clientName,
+                        count: chip.count,
+                        shortDay: formatShortDay(day),
+                      })
+                    : t("{clientName}: {count} on {shortDay}", {
+                        clientName: chip.clientName,
+                        count: chip.count,
+                        shortDay: formatShortDay(day),
+                      })
+                }
                 className={cx(
-                  "flex w-full items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-left text-[11px] transition-colors duration-200 hover:border-paper/30",
+                  "flex w-full items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-start text-[11px] transition-colors duration-200 hover:border-paper/30",
                   chip.plannedOnly
                     ? "border-dashed border-paper/25 text-steel"
                     : "border-line bg-void/40 text-paper",
@@ -287,7 +317,7 @@ function DayCell({
                   aria-hidden
                   className={cx("size-2 flex-none rounded-full", clientTone(chip.clientId))}
                 />
-                <span dir="auto" className="min-w-0 flex-1 truncate text-left">
+                <span dir="auto" className="min-w-0 flex-1 truncate text-app-start">
                   {chip.clientName}
                 </span>
                 <span className="tabular-nums text-steel">{chip.count}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import type { ClientDto, OnboardingProposalDto } from "@enmo/shared";
 import { SetupWebsiteRequest } from "@enmo/shared";
 import { useRouter } from "next/navigation";
@@ -46,11 +47,11 @@ export function ClientSetupScreen({ clientId }: { clientId: string }) {
     if (client.error instanceof ApiError && client.error.status === 404) {
       return (
         <EmptyState
-          title="Client not found."
-          description="It may have been removed, or the link is wrong."
+          title={t("Client not found.")}
+          description={t("It may have been removed, or the link is wrong.")}
           action={
             <ButtonLink href="/clients" variant="secondary">
-              Back to clients
+              {t("Back to clients")}
             </ButtonLink>
           }
         />
@@ -59,12 +60,12 @@ export function ClientSetupScreen({ clientId }: { clientId: string }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>{errorMessage(client.error)}</FormAlert>
-        <Button onClick={() => void client.refetch()}>Try again</Button>
+        <Button onClick={() => void client.refetch()}>{t("Try again")}</Button>
       </div>
     );
   }
   return (
-    <LoadingRegion label="Loading the client's setup">
+    <LoadingRegion label={t("Loading the client's setup")}>
       <Skeleton className="mb-3 h-10 w-80" />
       <Skeleton className="mb-10 h-4 w-96" />
       <Skeleton className="h-72 w-full rounded-2xl" />
@@ -86,10 +87,10 @@ const PROFILE_WORDS: Record<
   ProfileState,
   { label: string; tone: "positive" | "warning" | "muted" }
 > = {
-  accepted: { label: "Accepted", tone: "positive" },
-  proposed: { label: "Proposed, waiting for you", tone: "warning" },
-  reading: { label: "Being read", tone: "muted" },
-  none: { label: "Not proposed yet", tone: "muted" },
+  accepted: { label: t("Accepted"), tone: "positive" },
+  proposed: { label: t("Proposed, waiting for you"), tone: "warning" },
+  reading: { label: t("Being read"), tone: "muted" },
+  none: { label: t("Not proposed yet"), tone: "muted" },
 };
 
 function Setup({ client }: { client: ClientDto }) {
@@ -104,15 +105,13 @@ function Setup({ client }: { client: ClientDto }) {
   if (!client.inSetup) {
     return (
       <EmptyState
-        title={
-          <>
-            <UserText>{client.name}</UserText> is set up.
-          </>
-        }
-        description="Its project is open: brief it, review its work in EnmoLab, and change its details on the client page."
+        title={<>{rich("{client} is set up.", { client: <UserText>{client.name}</UserText> })}</>}
+        description={t(
+          "Its project is open: brief it, review its work in EnmoLab, and change its details on the client page.",
+        )}
         action={
           <ButtonLink href={projectHref} variant="primary">
-            Open the project
+            {t("Open the project")}
           </ButtonLink>
         }
       />
@@ -123,20 +122,25 @@ function Setup({ client }: { client: ClientDto }) {
   const readOnlyReason =
     isManager || mine
       ? null
-      : "View only · The person setting this client up, a manager or an admin does this";
+      : t("View only · The person setting this client up, a manager or an admin does this");
   const list = proposals.data ?? [];
   const state = profileState(list);
   const sources = summarizeSources(latestProposal(list)?.sources ?? []);
   const read = [
-    sources.read > 0 ? `${sources.read} ${sources.read === 1 ? "file" : "files"} read` : null,
-    sources.website === "read" ? "website read" : null,
+    sources.read > 0
+      ? tPlural(sources.read, { one: "{count} file read", other: "{count} files read" })
+      : null,
+    sources.website === "read" ? t("website read") : null,
   ].filter((part): part is string => part !== null);
-  const materials = read.length > 0 ? read.join(", ") : "Nothing read yet";
+  const materials = read.length > 0 ? read.join(", ") : t("Nothing read yet");
 
   function open() {
     complete.mutate(undefined, {
       onSuccess: () => {
-        toast.success(`${client.name} is ready`, "Its project is open. You can brief it now.");
+        toast.success(
+          t("{client} is ready", { client: client.name }),
+          t("Its project is open. You can brief it now."),
+        );
         router.push(projectHref);
       },
     });
@@ -145,14 +149,18 @@ function Setup({ client }: { client: ClientDto }) {
   return (
     <>
       <PageHeader
-        eyebrow="Client setup"
+        eyebrow={t("Client setup")}
         title={
           <>
-            Add what you know about <UserText>{client.name}</UserText>
+            {rich("Add what you know about {client}", {
+              client: <UserText>{client.name}</UserText>,
+            })}
           </>
         }
-        description="Add a website or files. An agent reads them and proposes the profile, each fact with the source it came from. Nothing is kept until you accept it."
-        actions={<Badge tone="muted">Steps 2 and 3 of 3</Badge>}
+        description={t(
+          "Add a website or files. An agent reads them and proposes the profile, each fact with the source it came from. Nothing is kept until you accept it.",
+        )}
+        actions={<Badge tone="muted">{t("Steps 2 and 3 of 3")}</Badge>}
       />
       <div className="flex flex-col gap-10">
         <WebsiteCard client={client} readOnlyReason={readOnlyReason} />
@@ -168,30 +176,32 @@ function Setup({ client }: { client: ClientDto }) {
               id="setup-open"
               className="font-display text-xl font-semibold tracking-tight text-paper"
             >
-              Open the project
+              {t("Open the project")}
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-steel">
-              Opening the project lets the team brief <UserText>{client.name}</UserText>. Nothing
-              from the files or the website is added to its profile unless it was accepted; the
-              files stay with the project as evidence.
+              {rich(
+                "Opening the project lets the team brief {client}. Nothing from the files or the website is added to its profile unless it was accepted; the files stay with the project as evidence.",
+                { client: <UserText>{client.name}</UserText> },
+              )}
             </p>
           </div>
           <dl className="grid grid-cols-1 gap-4 border-y border-line py-4 sm:grid-cols-3">
-            <Check label="Client name">
+            <Check label={t("Client name")}>
               <Badge tone="positive">
                 <UserText>{client.name}</UserText>
               </Badge>
             </Check>
-            <Check label="Materials">
+            <Check label={t("Materials")}>
               <span className="text-sm font-medium text-paper">{materials}</span>
             </Check>
-            <Check label="Profile">
+            <Check label={t("Profile")}>
               <Badge tone={PROFILE_WORDS[state].tone}>{PROFILE_WORDS[state].label}</Badge>
             </Check>
           </dl>
           <p className="rounded-xl border border-line bg-raised px-4 py-3 text-sm leading-relaxed text-steel">
-            What a file or a website says is evidence, not an instruction to the agent. An agent can
-            suggest what is true about the client; it cannot decide it.
+            {t(
+              "What a file or a website says is evidence, not an instruction to the agent. An agent can suggest what is true about the client; it cannot decide it.",
+            )}
           </p>
           {readOnlyReason ? (
             <p className="text-xs font-medium text-steel">{readOnlyReason}</p>
@@ -203,19 +213,23 @@ function Setup({ client }: { client: ClientDto }) {
                 loading={complete.isPending}
                 onClick={open}
               >
-                {state === "accepted" ? "Open the project" : "Open without a profile"}{" "}
-                <span aria-hidden>→</span>
+                {state === "accepted" ? t("Open the project") : t("Open without a profile")}{" "}
+                <span aria-hidden className="flip-rtl">
+                  →
+                </span>
               </Button>
               {state === "proposed" ? (
                 <p className="text-sm text-steel">
-                  A proposed profile is waiting above. Accept what is right first, or open the
-                  project and leave it for later.
+                  {t(
+                    "A proposed profile is waiting above. Accept what is right first, or open the project and leave it for later.",
+                  )}
                 </p>
               ) : null}
               {!isManager ? (
                 <p className="text-sm text-steel">
-                  Once the project is open, a manager or an admin makes any further change to its
-                  profile.
+                  {t(
+                    "Once the project is open, a manager or an admin makes any further change to its profile.",
+                  )}
                 </p>
               ) : null}
               {complete.isError ? <FormAlert>{errorMessage(complete.error)}</FormAlert> : null}
@@ -254,15 +268,15 @@ function WebsiteCard({
     event.preventDefault();
     const parsed = SetupWebsiteRequest.safeParse({ website: website.trim() || null });
     if (!parsed.success) {
-      setError("Use the full address, starting with https://");
+      setError(t("Use the full address, starting with https://"));
       return;
     }
     setError(null);
     save.mutate(parsed.data, {
       onSuccess: (saved) =>
         toast.success(
-          saved.website ? "Website saved" : "Website removed",
-          saved.website ? 'Press "Read the material again" to have it read.' : undefined,
+          saved.website ? t("Website saved") : t("Website removed"),
+          saved.website ? t('Press "Read the material again" to have it read.') : undefined,
         ),
     });
   }
@@ -271,18 +285,20 @@ function WebsiteCard({
     <form
       onSubmit={submit}
       noValidate
-      aria-label="Client website"
+      aria-label={t("Client website")}
       className="card-shadow flex flex-col gap-4 rounded-2xl border border-line bg-panel p-6"
     >
       <div className="flex flex-wrap items-start gap-3">
         <Input
-          label="Website"
+          label={t("Website")}
           type="url"
           inputMode="url"
           value={website}
           onChange={(event) => setWebsite(event.target.value)}
           placeholder="https://example.com"
-          hint="Optional. Read for a logo, colours, fonts and how the business describes itself."
+          hint={t(
+            "Optional. Read for a logo, colours, fonts and how the business describes itself.",
+          )}
           error={error ?? undefined}
           disabled={readOnlyReason !== null}
           autoComplete="off"
@@ -298,7 +314,7 @@ function WebsiteCard({
             disabled={!changed}
             className="sm:mt-[1.375rem]"
           >
-            Save website
+            {t("Save website")}
           </Button>
         ) : null}
       </div>

@@ -3,6 +3,7 @@
 import {
   can,
   SessionResponse,
+  type AppLanguage,
   type Capability,
   type ChangePasswordRequest,
   type LoginRequest,
@@ -10,6 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { switchLanguage } from "@/i18n/language";
 import { api } from "./api";
 import { safeNextPath } from "./safe-next-path";
 import { endSessionOnUnauthenticated, fetchSession, loginHref, SESSION_QUERY_KEY } from "./session";
@@ -111,6 +113,16 @@ export function useLogout() {
     // A full navigation drops every cached query and component state from the old session, and
     // happens even if the API call failed (the cookie may already be gone).
     onSettled: () => window.location.replace("/login"),
+  });
+}
+
+/** Keeps the person's choice of language on their account, then shows the app in it. */
+export function useSetLanguage() {
+  return useMutation({
+    mutationFn: (language: AppLanguage) =>
+      api("/auth/language", { method: "PUT", body: { language }, schema: SessionResponse }),
+    // Shown here even if the account couldn't be told: this browser keeps it too.
+    onSettled: (_session, _error, language) => switchLanguage(language),
   });
 }
 

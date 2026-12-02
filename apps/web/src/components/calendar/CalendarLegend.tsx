@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { DryRunTag } from "@/components/post/PublishStatus";
 import { cx } from "@/components/ui/cx";
 import { CALENDAR_LEGEND, STATE_SURFACE } from "./calendar-model";
@@ -16,7 +17,7 @@ import { CalendarStateMark } from "./CalendarStateMark";
 export function CalendarLegend({ className }: { className?: string }) {
   return (
     <ul
-      aria-label="What the calendar shows"
+      aria-label={t("What the calendar shows")}
       // One line on a phone, swiped sideways, so the month still starts near the top.
       className={cx("chip-row gap-x-4 gap-y-2 max-sm:whitespace-nowrap", className)}
     >

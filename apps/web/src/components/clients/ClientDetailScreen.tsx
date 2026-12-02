@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClientDto } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -49,11 +50,11 @@ export function ClientDetailScreen({ clientId }: { clientId: string }) {
     if (client.error instanceof ApiError && client.error.status === 404) {
       return (
         <EmptyState
-          title="Client not found."
-          description="It may have been removed, or the link is wrong."
+          title={t("Client not found.")}
+          description={t("It may have been removed, or the link is wrong.")}
           action={
             <ButtonLink href="/clients" variant="secondary">
-              Back to clients
+              {t("Back to clients")}
             </ButtonLink>
           }
         />
@@ -62,13 +63,13 @@ export function ClientDetailScreen({ clientId }: { clientId: string }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>{errorMessage(client.error)}</FormAlert>
-        <Button onClick={() => void client.refetch()}>Try again</Button>
+        <Button onClick={() => void client.refetch()}>{t("Try again")}</Button>
       </div>
     );
   }
 
   return (
-    <LoadingRegion label="Loading client">
+    <LoadingRegion label={t("Loading client")}>
       <Skeleton className="mb-4 h-3 w-24" />
       <Skeleton className="mb-3 h-10 w-72" />
       <Skeleton className="mb-12 h-4 w-48" />
@@ -101,35 +102,35 @@ function ClientDetail({ client }: { client: ClientDto }) {
   usePageTools([
     {
       id: "overview",
-      label: "Overview",
+      label: t("Overview"),
       icon: "command",
       href: `${base}?tab=overview`,
       active: tool === "overview",
     },
     {
       id: "sources",
-      label: "Sources",
+      label: t("Sources"),
       icon: "sources",
       href: `${base}?tab=profile`,
       active: tool === "sources",
     },
     {
       id: "brand",
-      label: "Brand",
+      label: t("Brand"),
       icon: "brand",
       href: `${base}?tab=brand-voice`,
       active: tool === "brand",
     },
     {
       id: "access",
-      label: "Access",
+      label: t("Access"),
       icon: "access",
       href: `${base}?tab=client-access`,
       active: tool === "access",
     },
     {
       id: "settings",
-      label: "Settings",
+      label: t("Settings"),
       icon: "settings",
       href: `${base}?tab=approval-chain`,
       active: tool === "settings",
@@ -163,19 +164,19 @@ function ClientDetail({ client }: { client: ClientDto }) {
   const profileReview =
     profileToReview && kitReady
       ? {
-          title: "A proposed profile and a brand kit wait for review",
-          label: "proposal and brand kit to review",
+          title: t("A proposed profile and a brand kit wait for review"),
+          label: t("proposal and brand kit to review"),
         }
       : profileToReview
-        ? { title: "A proposed profile waits for review", label: "proposal to review" }
+        ? { title: t("A proposed profile waits for review"), label: t("proposal to review") }
         : kitReady
-          ? { title: "A brand kit is ready to review", label: "brand kit to review" }
+          ? { title: t("A brand kit is ready to review"), label: t("brand kit to review") }
           : null;
   const readOnlyReason = archived
-    ? "Archived · read-only"
+    ? t("Archived · read-only")
     : canWrite
       ? null
-      : "View only · Managers and Admins edit client settings";
+      : t("View only · Managers and Admins edit client settings");
 
   const count = (value: number) => (
     <span aria-hidden className="tabular-nums text-xs text-steel ">
@@ -189,7 +190,10 @@ function ClientDetail({ client }: { client: ClientDto }) {
         href="/clients"
         className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-steel transition-colors duration-200 hover:text-paper max-lg:hidden"
       >
-        <span aria-hidden>←</span> Clients
+        <span aria-hidden className="flip-rtl">
+          ←
+        </span>{" "}
+        {t("Clients")}
       </Link>
       <PageHeader
         title={<UserText>{client.name}</UserText>}
@@ -200,11 +204,11 @@ function ClientDetail({ client }: { client: ClientDto }) {
             </span>
             <PlatformBadges platforms={client.enabledPlatforms} />
             {archived ? (
-              <Badge tone="muted">Archived</Badge>
+              <Badge tone="muted">{t("Archived")}</Badge>
             ) : client.inSetup ? (
-              <Badge tone="warning">In setup</Badge>
+              <Badge tone="warning">{t("In setup")}</Badge>
             ) : (
-              <Badge tone="positive">Project open</Badge>
+              <Badge tone="positive">{t("Project open")}</Badge>
             )}
           </>
         }
@@ -212,7 +216,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
           <>
             {archived || client.inSetup ? null : (
               <ButtonLink href={withClient("/brief", client.id)} variant="primary" size="sm">
-                Open Brief
+                {t("Open Brief")}
               </ButtonLink>
             )}
             {canArchive && !archived ? (
@@ -223,7 +227,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
                 className={tool === "settings" ? undefined : "max-lg:hidden"}
                 onClick={() => setConfirmingArchive(true)}
               >
-                Archive client
+                {t("Archive client")}
               </Button>
             ) : null}
           </>
@@ -236,12 +240,14 @@ function ClientDetail({ client }: { client: ClientDto }) {
           className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
         >
           <p className="text-sm text-paper">
-            <UserText>{client.name}</UserText> is still being set up. Nothing can be briefed for it
-            until its project is opened.
+            {rich(
+              "{client} is still being set up. Nothing can be briefed for it until its project is opened.",
+              { client: <UserText>{client.name}</UserText> },
+            )}
           </p>
           {canFinishSetup ? (
             <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
-              Continue setup
+              {t("Continue setup")}
             </ButtonLink>
           ) : null}
         </div>
@@ -255,14 +261,14 @@ function ClientDetail({ client }: { client: ClientDto }) {
           <span>{kitNotice.text}</span>
           {kitNotice.kind === "ready" ? (
             <Button size="sm" variant="secondary" onClick={() => setTab("profile")}>
-              Review the brand kit
+              {t("Review the brand kit")}
             </Button>
           ) : null}
         </div>
       ) : null}
 
       <Tabs
-        label="Client settings"
+        label={t("Client settings")}
         listClassName="lg:flex-wrap"
         keepMounted
         value={tab}
@@ -270,18 +276,18 @@ function ClientDetail({ client }: { client: ClientDto }) {
         items={[
           {
             id: "overview",
-            label: "Overview",
+            label: t("Overview"),
             content: <ClientOverview client={client} onShowTab={setTab} />,
           },
           {
             id: "discovery",
-            label: "Discovery",
+            label: t("Discovery"),
             badge: client.discovery ? count(client.discovery.answers.length) : undefined,
             content: <DiscoveryPanel client={client} readOnlyReason={readOnlyReason} />,
           },
           {
             id: "brand-voice",
-            label: "Brand voice",
+            label: t("Brand voice"),
             content: (
               <BrandVoiceForm
                 key={sliceKey([
@@ -298,7 +304,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
           },
           {
             id: "visual-style",
-            label: "Visual style",
+            label: t("Visual style"),
             content: (
               <VisualStyleEditor
                 key={sliceKey(client.visualStyle)}
@@ -309,7 +315,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
           },
           {
             id: "banned-words",
-            label: "Banned words",
+            label: t("Banned words"),
             badge: count(client.bannedWords.length),
             content: (
               <BannedWordsEditor
@@ -321,7 +327,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
           },
           {
             id: "accounts",
-            label: "Accounts",
+            label: t("Accounts"),
             content: (
               <ConnectedAccounts
                 client={client}
@@ -332,16 +338,16 @@ function ClientDetail({ client }: { client: ClientDto }) {
           },
           {
             id: "approval-chain",
-            label: "Approval chain",
+            label: t("Approval chain"),
             badge: (
               <>
                 {count(client.approvalChain.steps.length)}
                 {chainNeedsAttention ? (
                   <span
-                    title="The current team can't complete this chain"
+                    title={t("The current team can't complete this chain")}
                     className="size-1.5 rounded-full bg-amber-300"
                   >
-                    <span className="sr-only">needs attention</span>
+                    <span className="sr-only">{t("needs attention")}</span>
                   </span>
                 ) : null}
               </>
@@ -357,7 +363,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
           // Phase 2 (docs/PHASE_2_PLAN.md): each tab is its unit's own component.
           {
             id: "profile",
-            label: "Profile",
+            label: t("Profile"),
             badge: profileReview ? (
               <span title={profileReview.title} className="size-1.5 rounded-full bg-enmo">
                 <span className="sr-only">{profileReview.label}</span>
@@ -367,18 +373,18 @@ function ClientDetail({ client }: { client: ClientDto }) {
           },
           {
             id: "client-access",
-            label: "Client access",
+            label: t("Client access"),
             content: <ClientAccessTab client={client} readOnlyReason={readOnlyReason} />,
           },
           {
             id: "contracts",
-            label: "Contracts",
+            label: t("Contracts"),
             content: <ContractsTab client={client} readOnlyReason={readOnlyReason} />,
           },
           // Unit J: the client's ids at services that are only reserved so far.
           {
             id: "connections",
-            label: "Connections",
+            label: t("Connections"),
             content: (
               <ConnectionsTab
                 client={client}
@@ -393,16 +399,16 @@ function ClientDetail({ client }: { client: ClientDto }) {
       <ConfirmDialog
         open={confirmingArchive}
         onClose={() => setConfirmingArchive(false)}
-        title={`Archive ${client.name}?`}
+        title={t("Archive {client}?", { client: client.name })}
         description="The client is hidden from the list and its settings become read-only. Its history (campaigns, posts, assets) is kept."
-        confirmLabel="Archive client"
+        confirmLabel={t("Archive client")}
         pending={archive.isPending}
         error={archive.isError ? errorMessage(archive.error) : null}
         onConfirm={() =>
           archive.mutate(undefined, {
             onSuccess: () => {
               setConfirmingArchive(false);
-              toast.success(`${client.name} archived`);
+              toast.success(t("{client} archived", { client: client.name }));
               router.push("/clients");
             },
           })

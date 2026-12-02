@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { CampaignDto, ContractDto } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -66,8 +67,8 @@ export function ContractsPanel({
       ) : items.length === 0 ? (
         <p className="text-sm text-steel">
           {campaign
-            ? `No contract has been drafted for this campaign yet.`
-            : `No contract has been drafted for ${client.name} yet.`}
+            ? t("No contract has been drafted for this campaign yet.")
+            : t("No contract has been drafted for {client} yet.", { client: client.name })}
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -105,13 +106,13 @@ export function ContractsPanel({
         ) : (
           <div>
             <Button variant="secondary" onClick={() => setDrafting(true)}>
-              Draft a contract
+              {t("Draft a contract")}
             </Button>
           </div>
         )
       ) : null}
       {!canManage ? (
-        <p className="text-sm text-steel">A manager or admin drafts and sends contracts.</p>
+        <p className="text-sm text-steel">{t("A manager or admin drafts and sends contracts.")}</p>
       ) : null}
     </div>
   );
@@ -134,7 +135,7 @@ function ContractRow({
         aria-expanded={open}
         onClick={onToggle}
         className={cx(
-          "flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition duration-200",
+          "flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-start transition duration-200",
           open ? "border-paper/25 bg-paper/[0.05]" : "border-line hover:border-paper/20",
         )}
       >
@@ -177,7 +178,7 @@ function NewContractForm({
   const built = buildCreateRequest(client.id, fields);
   const errors = attempted && !built.ok ? built.errors : {};
   const options = [
-    { value: "", label: "No campaign: a general agreement" },
+    { value: "", label: t("No campaign: a general agreement") },
     ...(campaigns.data ?? [])
       .filter(hasApprovedPlan)
       .map((entry) => ({ value: entry.id, label: entry.name })),
@@ -189,69 +190,73 @@ function NewContractForm({
     if (!built.ok) return;
     create.mutate(built.request, {
       onSuccess: (contract) => {
-        toast.success(`Drafted ${contract.number}`);
+        toast.success(t("Drafted {number}", { number: contract.number }));
         onCreated(contract);
       },
-      onError: (error) => toast.error("Couldn't draft the contract", errorMessage(error)),
+      onError: (error) => toast.error(t("Couldn't draft the contract"), errorMessage(error)),
     });
   }
 
   return (
     <form
       onSubmit={submit}
-      aria-label="Draft a contract"
+      aria-label={t("Draft a contract")}
       className="flex flex-col gap-4 rounded-xl border border-line p-5"
     >
-      <h3 className="font-display text-base font-medium text-paper">Draft a contract</h3>
+      <h3 className="font-display text-base font-medium text-paper">{t("Draft a contract")}</h3>
       <p className="text-sm text-steel">
-        The text is filled from <UserText>{client.name}</UserText>
         {campaign
-          ? `, the campaign's brief and its approved plan`
-          : ", and a campaign's approved plan if you pick one"}
-        . You edit it before sending.
+          ? rich(
+              "The text is filled from {client}, the campaign's brief and its approved plan. You edit it before sending.",
+              { client: <UserText>{client.name}</UserText> },
+            )
+          : rich(
+              "The text is filled from {client}, and a campaign's approved plan if you pick one. You edit it before sending.",
+              { client: <UserText>{client.name}</UserText> },
+            )}
       </p>
       {campaign ? null : (
         <Select
-          label="Campaign"
+          label={t("Campaign")}
           value={fields.campaignId}
           options={options}
           onChange={(event) => set({ campaignId: event.target.value })}
         />
       )}
       <Input
-        label="Title"
-        hint="Leave empty to name it after the campaign."
+        label={t("Title")}
+        hint={t("Leave empty to name it after the campaign.")}
         value={fields.title}
         error={errors.title}
         onChange={(event) => set({ title: event.target.value })}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Input
-          label="Currency"
+          label={t("Currency")}
           value={fields.currency}
           maxLength={3}
           error={errors.currency}
           onChange={(event) => set({ currency: event.target.value.toUpperCase() })}
         />
         <Input
-          label="Fee"
+          label={t("Fee")}
           value={fields.amount}
           inputMode="decimal"
-          placeholder="No fee"
+          placeholder={t("No fee")}
           error={errors.amount}
           onChange={(event) => set({ amount: event.target.value })}
         />
         <Input
-          label="Starts"
+          label={t("Starts")}
           type="date"
-          hint="Empty: the campaign's start."
+          hint={t("Empty: the campaign's start.")}
           value={fields.startsOn}
           onChange={(event) => set({ startsOn: event.target.value })}
         />
         <Input
-          label="Ends"
+          label={t("Ends")}
           type="date"
-          hint="Empty: the campaign's end."
+          hint={t("Empty: the campaign's end.")}
           value={fields.endsOn}
           error={errors.endsOn}
           onChange={(event) => set({ endsOn: event.target.value })}
@@ -259,10 +264,10 @@ function NewContractForm({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" loading={create.isPending}>
-          Draft contract
+          {t("Draft contract")}
         </Button>
         <Button variant="ghost" disabled={create.isPending} onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

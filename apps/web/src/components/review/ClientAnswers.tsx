@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClientReviewDto, ClientReviewListQuery, FeedbackTarget } from "@enmo/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -22,25 +23,25 @@ import { handledNotice, WAITING_ANSWER_HELP } from "./review-model";
  */
 
 const TARGET_OPTIONS: ReadonlyArray<{ value: FeedbackTarget; label: string }> = [
-  { value: "BOTH", label: "Copy and visuals" },
-  { value: "COPY", label: "Copy only" },
-  { value: "VISUAL", label: "Visuals only" },
+  { value: "BOTH", label: t("Copy and visuals") },
+  { value: "COPY", label: t("Copy only") },
+  { value: "VISUAL", label: t("Visuals only") },
 ];
 
 function verdict(review: ClientReviewDto): { tone: BadgeTone; text: string } {
   if (review.decision === "APPROVED") {
     return review.outOfDate
-      ? { tone: "muted", text: "Approved an earlier version" }
-      : { tone: "positive", text: "Approved" };
+      ? { tone: "muted", text: t("Approved an earlier version") }
+      : { tone: "positive", text: t("Approved") };
   }
   return review.outOfDate
-    ? { tone: "muted", text: "Asked for changes to an earlier version" }
-    : { tone: "warning", text: "Asked for changes" };
+    ? { tone: "muted", text: t("Asked for changes to an earlier version") }
+    : { tone: "warning", text: t("Asked for changes") };
 }
 
 export function ClientAnswers({
   query,
-  emptyText = "No answers from the client yet.",
+  emptyText = t("No answers from the client yet."),
   showCampaign = false,
 }: {
   query: Partial<ClientReviewListQuery>;
@@ -63,7 +64,7 @@ export function ClientAnswers({
     <div className="flex flex-col gap-3">
       {anyWaiting ? <p className="text-sm text-steel">{WAITING_ANSWER_HELP}</p> : null}
       <ul
-        aria-label="Client answers"
+        aria-label={t("Client answers")}
         className="divide-y divide-line rounded-xl border border-line"
       >
         {items.map((review) => (
@@ -104,7 +105,7 @@ function AnswerRow({
     <li className="flex flex-col gap-2.5 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-sm text-paper">
-          {review.post.ref} · {review.reviewerName || "The client"}
+          {review.post.ref} · {review.reviewerName || t("The client")}
         </span>
         <Badge tone={tone}>{text}</Badge>
         <span className="text-xs text-steel">
@@ -120,7 +121,7 @@ function AnswerRow({
       {waiting ? (
         <div className="flex flex-wrap items-end gap-2">
           <Select
-            label="What to change"
+            label={t("What to change")}
             labelHidden
             options={TARGET_OPTIONS}
             value={target}
@@ -133,7 +134,7 @@ function AnswerRow({
             loading={busy}
             onClick={() => onHandle("REQUEST_CHANGES", target)}
           >
-            Request changes
+            {t("Request changes")}
           </Button>
           <Button
             variant="ghost"
@@ -141,25 +142,23 @@ function AnswerRow({
             disabled={busy}
             onClick={() => onHandle("SET_ASIDE", target)}
           >
-            Set aside
+            {t("Set aside")}
           </Button>
           <Link
             href={`/brief/${encodeURIComponent(review.campaign.id)}`}
             className="inline-flex min-h-9 items-center text-xs text-steel hover:text-paper"
           >
-            Open the thread
+            {t("Open the thread")}
           </Link>
         </div>
       ) : review.handledAt ? (
         <p className="text-xs text-steel">
-          Dealt with
-          {review.handledBy ? (
-            <>
-              {" "}
-              by <Name>{review.handledBy.name}</Name>
-            </>
-          ) : null}{" "}
-          <RelativeTime iso={review.handledAt} />
+          {rich("Dealt with{detail} {time}", {
+            detail: review.handledBy ? (
+              <> {rich("by {handledBy}", { handledBy: <Name>{review.handledBy.name}</Name> })}</>
+            ) : null,
+            time: <RelativeTime iso={review.handledAt} />,
+          })}
         </p>
       ) : null}
     </li>

@@ -1,6 +1,8 @@
 "use client";
 
-import { CLIP_POST_CHANGES_NOTE, type ApprovalRequestDto, type PostDto } from "@enmo/shared";
+import { t, tPlural } from "@/i18n";
+import type { ApprovalRequestDto, PostDto } from "@enmo/shared";
+import { CLIP_POST_CHANGES_NOTE } from "@/i18n/shared";
 import { useState } from "react";
 import { stepProgress } from "@/components/approvals/approvals-model";
 import { agentsCanRevise } from "@/components/clips/clip-post-model";
@@ -43,22 +45,34 @@ export function approvedNotice(
 ): { title: string; detail?: string } {
   if (request.status === "APPROVED")
     return {
-      title: `${postRef} approved`,
-      detail: "You can find it in EnmoLab and on the Calendar.",
+      title: t("{postRef} approved", { postRef }),
+      detail: t("You can find it in EnmoLab and on the Calendar."),
     };
   const progress = stepProgress(request, viewerId);
   if (progress.signed && progress.approvals < progress.required) {
     const left = progress.required - progress.approvals;
     return {
-      title: `You signed ${postRef}`,
-      detail: `${progress.approvals} of ${progress.required} approvals on this step; ${left === 1 ? "one more approver is" : `${left} more approvers are`} needed before it moves on.`,
+      title: t("You signed {postRef}", { postRef }),
+      detail: tPlural(
+        left,
+        {
+          one: "{approvals} of {required} approvals on this step; one more approver is needed before it moves on.",
+          other:
+            "{approvals} of {required} approvals on this step; {count} more approvers are needed before it moves on.",
+        },
+        { approvals: progress.approvals, required: progress.required },
+      ),
     };
   }
-  return { title: `${postRef}: step approved`, detail: "The next step of the chain has it now." };
+  return {
+    title: t("{postRef}: step approved", { postRef }),
+    detail: t("The next step of the chain has it now."),
+  };
 }
 
-const PLACEHOLDER_BLOCK_NOTE =
-  "Placeholder visuals: ask for another take of each shot before approving.";
+const PLACEHOLDER_BLOCK_NOTE = t(
+  "Placeholder visuals: ask for another take of each shot before approving.",
+);
 
 export function PostActions({
   post,
@@ -95,7 +109,8 @@ export function PostActions({
           const notice = approvedNotice(request, post.ref, user.id);
           toast.success(notice.title, notice.detail);
         },
-        onError: (error) => toast.error(`Couldn't approve ${post.ref}`, errorMessage(error)),
+        onError: (error) =>
+          toast.error(t("Couldn't approve {ref}", { ref: post.ref }), errorMessage(error)),
       },
     );
   }
@@ -116,11 +131,11 @@ export function PostActions({
             disabled={blockedByPlaceholder}
             title={blockedByPlaceholder ? PLACEHOLDER_BLOCK_NOTE : undefined}
           >
-            Approve
+            {t("Approve")}
           </Button>
           {askable ? (
             <Button size={size} onClick={() => setRequesting(true)} disabled={decide.isPending}>
-              Request changes
+              {t("Request changes")}
             </Button>
           ) : null}
           {blockedByPlaceholder ? (
@@ -130,7 +145,7 @@ export function PostActions({
       ) : null}
       {editable ? (
         <Button variant="ghost" size={size} onClick={onEdit}>
-          Edit
+          {t("Edit")}
         </Button>
       ) : null}
       {decidable && !askable ? (

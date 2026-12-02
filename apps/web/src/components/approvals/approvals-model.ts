@@ -1,3 +1,4 @@
+import { t, tPlural } from "@/i18n";
 import { Platform, type ApprovalListQuery, type ApprovalRequestDto } from "@enmo/shared";
 import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 
@@ -60,7 +61,7 @@ export function approvalsSearch(filters: ApprovalFilters): string {
 
 /** The queue's description: "across all clients", or the one client the filter picked. */
 export function approvalsScope(clientName: string | null): string {
-  return clientName ? `for ${clientName}` : "across all clients";
+  return clientName ? t("for {clientName}", { clientName }) : t("across all clients");
 }
 
 /** Whether the viewer may approve this round's current step now (so it may join a batch). */
@@ -96,11 +97,17 @@ export function roundLine(request: ApprovalRequestDto): string {
   const steps = request.chain.steps.length;
   const step =
     steps > 1
-      ? ` · step ${request.currentStep + 1} of ${steps}${name ? `: ${name}` : ""}`
+      ? name
+        ? t(" · step {currentStep} of {steps}: {name}", {
+            currentStep: request.currentStep + 1,
+            steps,
+            name,
+          })
+        : t(" · step {currentStep} of {steps}", { currentStep: request.currentStep + 1, steps })
       : name
         ? ` · ${name}`
         : "";
-  return `Version ${request.round}${step}`;
+  return t("Version {round}{step}", { round: request.round, step });
 }
 
 /** How far the round's current step has come: distinct approvals given, and how many it needs. */
@@ -133,13 +140,20 @@ export function stepProgress(request: ApprovalRequestDto, viewerId: string | nul
  * approver needed").
  */
 export function waitingOn(request: ApprovalRequestDto, viewerId: string | null = null): string {
-  if (isSelectable(request)) return "Waiting for your OK";
+  if (isSelectable(request)) return t("Waiting for your OK");
   const progress = stepProgress(request, viewerId);
   if (progress.signed && progress.required > 1) {
     const left = progress.required - progress.approvals;
-    return `You signed · ${progress.approvals} of ${progress.required} · ${left === 1 ? "one more approver" : `${left} more approvers`} needed`;
+    return tPlural(
+      left,
+      {
+        one: "You signed · {approvals} of {required} · one more approver needed",
+        other: "You signed · {approvals} of {required} · {count} more approvers needed",
+      },
+      { approvals: progress.approvals, required: progress.required },
+    );
   }
-  return `Waiting on ${stepName(request) ?? "someone else"}`;
+  return t("Waiting on {stepName}", { stepName: stepName(request) ?? t("someone else") });
 }
 
 /** Whether a round's current step is its chain's last: approving it approves the post. */
@@ -154,13 +168,35 @@ export function isLastStep(request: Pick<ApprovalRequestDto, "chain" | "currentS
  */
 export function batchTitle(selected: readonly ApprovalRequestDto[]): string {
   const count = selected.length;
-  const posts = `${count} ${count === 1 ? "post" : "posts"}`;
+  const posts = tPlural(count, { one: "{count} post", other: "{count} posts" });
   const finishes = selected.every(
     (request) =>
       isLastStep(request) &&
       stepProgress(request, null).approvals + 1 >= stepProgress(request, null).required,
   );
-  return finishes ? `Approve ${posts}?` : `Approve your step on ${posts}?`;
+  return finishes
+    ? t("Approve {posts}?", { posts })
+    : t("Approve your step on {posts}?", { posts });
+}
+
+/** "3 posts approved" */
+export function approvedTitle(count: number): string {
+  return tPlural(count, { one: "{count} post approved", other: "{count} posts approved" });
+}
+
+/** What an approve-all moved to the chain's next step; "" when nothing did. */
+export function movedNote(count: number): string {
+  if (count === 0) return "";
+  return tPlural(count, {
+    one: "{count} post moved on to the next step of the chain.",
+    other: "{count} posts moved on to the next step of the chain.",
+  });
+}
+
+/** What an approve-all left alone; "" when nothing was. */
+export function skippedNote(count: number): string {
+  if (count === 0) return "";
+  return tPlural(count, { one: "{count} post skipped.", other: "{count} posts skipped." });
 }
 
 /** The toast after approve-all: what was approved outright, what moved on, what was skipped. */
@@ -169,20 +205,22 @@ export function approveAllNotice(result: {
   pendingCount: number;
   skippedCount: number;
 }): { title: string; detail: string } {
-  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  const skipped = result.skippedCount > 0 ? ` ${plural(result.skippedCount, "post")} skipped.` : "";
+  const skipped = skippedNote(result.skippedCount);
   if (result.approvedCount === 0 && result.pendingCount > 0) {
+    const waits = tPlural(result.pendingCount, {
+      one: "It waits on the next signature of the chain.",
+      other: "They wait on the next signature of the chain.",
+    });
     return {
-      title: `Your step approved on ${plural(result.pendingCount, "post")}`,
-      detail: `${result.pendingCount === 1 ? "It waits" : "They wait"} on the next signature of the chain.${skipped}`,
+      title: tPlural(result.pendingCount, {
+        one: "Your step approved on {count} post",
+        other: "Your step approved on {count} posts",
+      }),
+      detail: [waits, skipped].filter(Boolean).join(" "),
     };
   }
-  const moved =
-    result.pendingCount > 0
-      ? ` ${plural(result.pendingCount, "post")} moved on to the next step of the chain.`
-      : "";
   return {
-    title: `${plural(result.approvedCount, "post")} approved`,
-    detail: `${moved}${skipped}`.trim(),
+    title: approvedTitle(result.approvedCount),
+    detail: [movedNote(result.pendingCount), skipped].filter(Boolean).join(" "),
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tPlural } from "@/i18n";
 import { cx } from "@/components/ui/cx";
 import {
   formatDayLabel,
@@ -32,7 +33,7 @@ export function MonthDots({
   return (
     <div className="rounded-2xl border border-line bg-panel p-2">
       <table className="w-full table-fixed border-collapse text-center">
-        <caption className="sr-only">The month, with the days that have posts</caption>
+        <caption className="sr-only">{t("The month, with the days that have posts")}</caption>
         <thead>
           <tr>
             {WEEKDAY_LABELS.map((weekday) => (
@@ -109,7 +110,11 @@ function Day({
     <button
       type="button"
       onClick={onShow}
-      aria-label={`${formatDayLabel(day)}, ${count} ${count === 1 ? "post" : "posts"}`}
+      aria-label={tPlural(
+        count,
+        { one: "{dayLabel}, {count} post", other: "{dayLabel}, {count} posts" },
+        { dayLabel: formatDayLabel(day) },
+      )}
       className={box}
     >
       {face}

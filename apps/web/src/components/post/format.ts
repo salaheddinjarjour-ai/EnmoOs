@@ -1,3 +1,4 @@
+import { intlLocale, t } from "@/i18n";
 import { QA_STILL_OPEN_HEADING, type CopywriterOutput, type PostDto } from "@enmo/shared";
 
 /* Display helpers for posts and plans. Pure, so they are unit-tested. */
@@ -6,12 +7,12 @@ import { QA_STILL_OPEN_HEADING, type CopywriterOutput, type PostDto } from "@enm
  * Calendar dates ("2027-03-01") are days, not instants: formatting them in the viewer's zone could
  * move them a day, so they are read and written in UTC.
  */
-const CALENDAR_DAY = new Intl.DateTimeFormat("en-GB", {
+const CALENDAR_DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
 });
-const CALENDAR_DAY_YEAR = new Intl.DateTimeFormat("en-GB", {
+const CALENDAR_DAY_YEAR = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -71,7 +72,10 @@ export function previewText(
         .map((scene) => scene.overlayText.trim())
         .filter(Boolean)
         .slice(0, 3),
-      meta: `${formatSeconds(script.totalDurationSec)} · ${script.scenes.length} scenes`,
+      meta: t("{seconds} · {count} scenes", {
+        seconds: formatSeconds(script.totalDurationSec),
+        count: script.scenes.length,
+      }),
     };
   }
   if (copy?.slides && copy.slides.length > 0) {
@@ -82,13 +86,13 @@ export function previewText(
         .map((slide) => slide.headline.trim())
         .filter(Boolean)
         .slice(0, 3),
-      meta: `${copy.slides.length} slides`,
+      meta: t("{count} slides", { count: copy.slides.length }),
     };
   }
   return {
     hook: firstNonEmpty(copy?.onScreenText, post.hook, copy?.caption.split("\n")[0], post.angle),
     lines: [],
-    meta: post.type === "STORY" ? "Story" : "Static",
+    meta: post.type === "STORY" ? t("Story") : t("Static"),
   };
 }
 

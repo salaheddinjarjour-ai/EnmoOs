@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { HealthItemDto } from "@enmo/shared";
 import Link from "next/link";
 import { useId, useState } from "react";
@@ -116,9 +117,9 @@ function HealthList() {
     <>
       <section aria-labelledby="health-open" className="flex flex-col gap-3">
         <h2 className={SECTION_TITLE}>
-          <span id="health-open">Needs attention</span>
+          <span id="health-open">{t("Needs attention")}</span>
           {view === "ready" ? (
-            <span className="ml-2.5 text-xs font-normal tabular-nums text-steel">
+            <span className="ms-2.5 text-xs font-normal tabular-nums text-steel">
               {open.length}
             </span>
           ) : null}
@@ -135,12 +136,12 @@ function HealthList() {
               loading={health.fetchStatus === "fetching"}
               onClick={() => void health.refetch()}
             >
-              Try again
+              {t("Try again")}
             </Button>
           </div>
         ) : null}
         {view === "loading" ? (
-          <LoadingRegion label="Loading the health list">
+          <LoadingRegion label={t("Loading the health list")}>
             <div className="flex flex-col gap-3">
               {[0, 1].map((slot) => (
                 <Skeleton key={slot} className="h-28 w-full rounded-2xl" />
@@ -152,7 +153,7 @@ function HealthList() {
             <FormAlert>
               {readProblem(
                 health.error ?? health.failureReason,
-                "The health list couldn't be read.",
+                t("The health list couldn't be read."),
               )}
             </FormAlert>
             <Button
@@ -160,7 +161,7 @@ function HealthList() {
               loading={health.fetchStatus === "fetching"}
               onClick={() => void health.refetch()}
             >
-              Try again
+              {t("Try again")}
             </Button>
           </div>
         ) : open.length === 0 ? (
@@ -175,7 +176,7 @@ function HealthList() {
                 </div>
               ))}
             </dl>
-            <ul aria-label="Needs attention" className="flex flex-col gap-3">
+            <ul aria-label={t("Needs attention")} className="flex flex-col gap-3">
               {open.map((item) => (
                 <OpenItem
                   key={item.id}
@@ -233,10 +234,13 @@ function OpenItem({
       <HealthReading reading={readingOf(item)} />
       {item.setting ? (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
-          Setting:
-          <code className="rounded-md border border-line bg-raised px-1.5 py-0.5 font-mono text-[12px] break-all text-paper">
-            {item.setting}
-          </code>
+          {rich("Setting:{setting}", {
+            setting: (
+              <code className="rounded-md border border-line bg-raised px-1.5 py-0.5 font-mono text-[12px] break-all text-paper">
+                {item.setting}
+              </code>
+            ),
+          })}
         </p>
       ) : null}
       {href || (item.action && canRun) || canSetAside ? (
@@ -250,12 +254,12 @@ function OpenItem({
           {canSetAside ? (
             <Button
               size="sm"
-              aria-label={`Set aside: ${item.title}`}
+              aria-label={t("Set aside: {item}", { item: item.title })}
               loading={pending}
               disabled={busy}
               onClick={onSetAside}
             >
-              Set aside
+              {t("Set aside")}
             </Button>
           ) : null}
         </div>
@@ -288,9 +292,11 @@ function SetAside({
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((shown) => !shown)}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-left transition-colors duration-200 hover:bg-raised"
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-start transition-colors duration-200 hover:bg-raised"
         >
-          <span className={SECTION_TITLE}>Set aside ({items.length})</span>
+          <span className={SECTION_TITLE}>
+            {rich("Set aside ({count})", { count: items.length })}
+          </span>
           <Glyph
             d="m4 6 4 4 4-4"
             className={cx(
@@ -300,7 +306,7 @@ function SetAside({
           />
         </button>
       </h2>
-      <ul id={listId} hidden={!open} aria-label="Set aside" className="flex flex-col gap-2">
+      <ul id={listId} hidden={!open} aria-label={t("Set aside")} className="flex flex-col gap-2">
         {items.map((item) => (
           <li
             key={item.id}
@@ -316,11 +322,9 @@ function SetAside({
               {item.acknowledged ? (
                 <p className="text-xs text-steel" title={utcStamp(item.acknowledged.at)}>
                   {item.acknowledged.by ? (
-                    <>
-                      Set aside by <Name>{item.acknowledged.by}</Name>,{" "}
-                    </>
+                    <>{rich("Set aside by {by},", { by: <Name>{item.acknowledged.by}</Name> })} </>
                   ) : (
-                    "Set aside, "
+                    t("Set aside, ")
                   )}
                   <time dateTime={item.acknowledged.at}>{setAsideDay(item.acknowledged.at)}</time>
                 </p>
@@ -330,13 +334,13 @@ function SetAside({
               <Button
                 size="sm"
                 variant="ghost"
-                aria-label={`Bring back: ${item.title}`}
+                aria-label={t("Bring back: {item}", { item: item.title })}
                 loading={pendingId === item.id}
                 disabled={busy}
                 onClick={() => onBringBack(item)}
                 className="self-start"
               >
-                Bring back
+                {t("Bring back")}
               </Button>
             ) : null}
           </li>

@@ -1,11 +1,10 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   TEAM_TASK_ASSIGNEES_MAX,
   TEAM_TASK_DESCRIPTION_MAX_LENGTH,
   TEAM_TASK_PRIORITIES,
-  TEAM_TASK_PRIORITY_LABEL,
-  TEAM_TASK_STATUS_LABEL,
   TEAM_TASK_STATUSES,
   TEAM_TASK_TITLE_MAX_LENGTH,
   type ClientDto,
@@ -15,6 +14,7 @@ import {
   type TeamTaskStatus,
   type UpdateTeamTaskRequest,
 } from "@enmo/shared";
+import { TEAM_TASK_PRIORITY_LABEL, TEAM_TASK_STATUS_LABEL } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -125,8 +125,8 @@ export function TaskDialog(props: TaskDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
-      title={task ? `#${task.number}` : "New task"}
-      description={task ? undefined : "Give it a title. Everything else can wait."}
+      title={task ? `#${task.number}` : t("New task")}
+      description={task ? undefined : t("Give it a title. Everything else can wait.")}
       size="lg"
     >
       {open ? <TaskForm key={task?.id ?? "new"} {...props} /> : null}
@@ -165,9 +165,9 @@ function TaskForm({
     .filter((member) => member.isActive || draft.assigneeIds.includes(member.id))
     .sort((a, b) => (a.id === me.id ? -1 : b.id === me.id ? 1 : a.name.localeCompare(b.name)));
   const nameOf = (member: TeamMember) =>
-    member.id === me.id ? `${member.name} (me)` : member.name;
+    member.id === me.id ? t("{member} (me)", { member: member.name }) : member.name;
   const clientOptions = [
-    { value: "", label: "No client" },
+    { value: "", label: t("No client") },
     ...clients.map((client) => ({ value: client.id, label: client.name })),
   ];
 
@@ -199,11 +199,11 @@ function TaskForm({
     <>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <Input
-          label="Title"
+          label={t("Title")}
           value={draft.title}
           maxLength={TEAM_TASK_TITLE_MAX_LENGTH}
           onChange={(event) => set("title", event.target.value)}
-          placeholder="e.g. Send Barada the November report"
+          placeholder={t("e.g. Send Barada the November report")}
           // A new task's title is the one field it needs.
           autoFocus={!task}
           required
@@ -222,7 +222,7 @@ function TaskForm({
 
         <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4">
           <Select
-            label="Status"
+            label={t("Status")}
             value={draft.status}
             options={TEAM_TASK_STATUSES.map((status) => ({
               value: status,
@@ -233,13 +233,13 @@ function TaskForm({
               set("status", status);
               if (task) onMove(task, status);
             }}
-            hint={task ? "Changes at once" : undefined}
+            hint={task ? t("Changes at once") : undefined}
           />
           <Select
-            label="Priority"
+            label={t("Priority")}
             value={draft.priority}
             options={[
-              { value: "", label: "No priority" },
+              { value: "", label: t("No priority") },
               ...TEAM_TASK_PRIORITIES.map((priority) => ({
                 value: priority,
                 label: TEAM_TASK_PRIORITY_LABEL[priority],
@@ -249,16 +249,16 @@ function TaskForm({
           />
           <div className="flex flex-col gap-1.5 max-sm:col-span-2">
             <Input
-              label="Due date"
+              label={t("Due date")}
               type="date"
               value={draft.dueDate}
               onChange={(event) => set("dueDate", event.target.value)}
             />
             <div className="flex flex-wrap gap-1.5">
               {[
-                { label: "Today", value: today },
-                { label: "Tomorrow", value: addDays(today, 1) },
-                { label: "In a week", value: addDays(today, 7) },
+                { label: t("Today"), value: today },
+                { label: t("Tomorrow"), value: addDays(today, 1) },
+                { label: t("In a week"), value: addDays(today, 7) },
               ].map((choice) => (
                 <button
                   key={choice.label}
@@ -276,28 +276,28 @@ function TaskForm({
                   onClick={() => set("dueDate", "")}
                   className="rounded-full px-2 py-0.5 text-[11px] text-steel hover:text-paper pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-[13px]"
                 >
-                  Clear
+                  {t("Clear")}
                 </button>
               ) : null}
             </div>
           </div>
           <Select
-            label="Client"
+            label={t("Client")}
             value={draft.clientId}
             options={clientOptions}
             onChange={(event) => set("clientId", event.target.value)}
-            hint="Optional: which client this is for"
+            hint={t("Optional: which client this is for")}
             className="col-span-2"
           />
         </div>
 
         <Textarea
-          label="Details"
+          label={t("Details")}
           value={draft.description}
           maxLength={TEAM_TASK_DESCRIPTION_MAX_LENGTH}
           rows={4}
           onChange={(event) => set("description", event.target.value)}
-          placeholder="Links, steps, anything the person doing it should know"
+          placeholder={t("Links, steps, anything the person doing it should know")}
         />
 
         {task && !justAdded ? <SendOnWhatsApp task={task} team={team} meId={me.id} /> : null}
@@ -308,8 +308,10 @@ function TaskForm({
         <DialogActions className={cx("justify-between", task && "max-sm:mb-0!")}>
           {task ? (
             <span className="text-xs text-steel max-sm:hidden">
-              Added by {task.createdBy?.name ?? "a former teammate"} ·{" "}
-              <RelativeTime iso={task.createdAt} />
+              {rich("Added by {createdBy} · {time}", {
+                createdBy: task.createdBy?.name ?? t("a former teammate"),
+                time: <RelativeTime iso={task.createdAt} />,
+              })}
             </span>
           ) : (
             <span className="max-sm:hidden" />
@@ -317,11 +319,11 @@ function TaskForm({
           <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap max-sm:[&>button]:flex-1">
             {mayDelete ? (
               <Button type="button" variant="ghost" onClick={() => setConfirmDelete(true)}>
-                Delete
+                {t("Delete")}
               </Button>
             ) : null}
             <Button type="button" variant="secondary" onClick={onClose}>
-              {task && !changed ? "Close" : "Cancel"}
+              {task && !changed ? t("Close") : t("Cancel")}
             </Button>
             {task ? (
               <Button
@@ -329,11 +331,11 @@ function TaskForm({
                 variant="primary"
                 disabled={!changed || titleMissing || pending}
               >
-                {update.isPending ? "Saving…" : "Save changes"}
+                {update.isPending ? t("Saving…") : t("Save changes")}
               </Button>
             ) : (
               <Button type="submit" variant="primary" disabled={titleMissing || pending}>
-                {create.isPending ? "Adding…" : "Add task"}
+                {create.isPending ? t("Adding…") : t("Add task")}
               </Button>
             )}
           </div>
@@ -380,9 +382,9 @@ function AssigneesField({
   const full = chosen.length >= TEAM_TASK_ASSIGNEES_MAX;
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-paper">Assigned to</span>
+      <span className="text-sm font-medium text-paper">{t("Assigned to")}</span>
       <div className="flex flex-wrap items-center gap-2">
-        {people.length === 0 ? <span className="text-sm text-steel">Nobody yet</span> : null}
+        {people.length === 0 ? <span className="text-sm text-steel">{t("Nobody yet")}</span> : null}
         {people.map((person) => (
           <span
             key={person.id}
@@ -393,7 +395,7 @@ function AssigneesField({
             <button
               type="button"
               onClick={() => onChange(chosen.filter((id) => id !== person.id))}
-              aria-label={`Take ${person.name} off this task`}
+              aria-label={t("Take {person} off this task", { person: person.name })}
               className="flex size-6 items-center justify-center rounded-full text-steel transition-colors hover:bg-paper/[0.08] hover:text-paper pointer-coarse:size-9"
             >
               <svg
@@ -412,13 +414,13 @@ function AssigneesField({
         ))}
         {!full && others.length > 0 ? (
           <Select
-            label="Add a person"
+            label={t("Add a person")}
             labelHidden
             value=""
             options={[
               {
                 value: "",
-                label: people.length === 0 ? "Choose a person" : "+ Add another person",
+                label: people.length === 0 ? t("Choose a person") : t("+ Add another person"),
               },
               ...others.map((member) => ({ value: member.id, label: nameOf(member) })),
             ]}
@@ -431,8 +433,12 @@ function AssigneesField({
       </div>
       <span className="text-xs text-steel">
         {full
-          ? `${TEAM_TASK_ASSIGNEES_MAX} people is the most one task can have`
-          : "Give it to one person or several, for example someone to do it and someone to approve it"}
+          ? t("{TEAM_TASK_ASSIGNEES_MAX} people is the most one task can have", {
+              TEAM_TASK_ASSIGNEES_MAX,
+            })
+          : t(
+              "Give it to one person or several, for example someone to do it and someone to approve it",
+            )}
       </span>
     </div>
   );
@@ -468,8 +474,11 @@ function SendOnWhatsApp({
     >
       <span className="text-sm font-medium text-paper">
         {justAdded
-          ? `Added #${task.number}. Let ${namesOf(people)} know on WhatsApp:`
-          : "Send on WhatsApp"}
+          ? t("Added #{number}. Let {namesOf} know on WhatsApp:", {
+              number: task.number,
+              namesOf: namesOf(people),
+            })
+          : t("Send on WhatsApp")}
       </span>
       <div className="flex flex-wrap gap-2">
         {people.map((person) => (
@@ -504,9 +513,12 @@ function DeleteTask({
       open={open}
       onClose={onClose}
       onConfirm={() => update.mutate({ id: task.id, archived: true }, { onSuccess: onDeleted })}
-      title={`Delete #${task.number}?`}
-      description={`“${task.title}” comes off the board. You can bring it back from the message that follows.`}
-      confirmLabel="Delete task"
+      title={t("Delete #{number}?", { number: task.number })}
+      description={t(
+        "“{task}” comes off the board. You can bring it back from the message that follows.",
+        { task: task.title },
+      )}
+      confirmLabel={t("Delete task")}
       tone="danger"
       pending={update.isPending}
       error={update.isError ? errorMessage(update.error) : null}
@@ -526,10 +538,10 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
   };
 
   return (
-    <section aria-label="Comments and history" className="mt-6 border-t border-line pt-5">
-      <h3 className="mb-3 text-sm font-semibold text-paper">Comments and history</h3>
+    <section aria-label={t("Comments and history")} className="mt-6 border-t border-line pt-5">
+      <h3 className="mb-3 text-sm font-semibold text-paper">{t("Comments and history")}</h3>
       {activity.isPending ? (
-        <p className="text-xs text-steel">Loading…</p>
+        <p className="text-xs text-steel">{t("Loading…")}</p>
       ) : activity.isError ? (
         <FormAlert>{errorMessage(activity.error)}</FormAlert>
       ) : (
@@ -540,7 +552,9 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-steel">
                   <span className="font-medium text-paper">
-                    {entry.actor?.id === me.id ? "You" : (entry.actor?.name ?? "A former teammate")}
+                    {entry.actor?.id === me.id
+                      ? t("You")
+                      : (entry.actor?.name ?? t("A former teammate"))}
                   </span>{" "}
                   {activitySentence(entry)} · <RelativeTime iso={entry.createdAt} />
                 </p>
@@ -559,7 +573,7 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
       )}
       <form onSubmit={send} className="mt-4 flex flex-col gap-2">
         <Textarea
-          label="Add a comment"
+          label={t("Add a comment")}
           labelHidden
           value={text}
           rows={2}
@@ -567,7 +581,7 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) send(event);
           }}
-          placeholder="Write a comment…"
+          placeholder={t("Write a comment…")}
         />
         {comment.isError ? <FormAlert>{errorMessage(comment.error)}</FormAlert> : null}
         <div className="flex justify-end">
@@ -577,7 +591,7 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
             variant="secondary"
             disabled={!text.trim() || comment.isPending}
           >
-            {comment.isPending ? "Sending…" : "Comment"}
+            {comment.isPending ? t("Sending…") : t("Comment")}
           </Button>
         </div>
       </form>

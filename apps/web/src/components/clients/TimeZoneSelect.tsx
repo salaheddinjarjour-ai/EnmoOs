@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useMemo } from "react";
 import { Select, type SelectOption } from "@/components/ui/Select";
 
@@ -16,7 +17,7 @@ export function TimeZoneSelect({
   onChange,
   disabled,
   error,
-  hint = "Publishing slots and the calendar use this zone.",
+  hint = t("Publishing slots and the calendar use this zone."),
 }: {
   value: string;
   onChange: (zone: string) => void;
@@ -33,7 +34,7 @@ export function TimeZoneSelect({
 
   return (
     <Select
-      label="Time zone"
+      label={t("Time zone")}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       options={options}

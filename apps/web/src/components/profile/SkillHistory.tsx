@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClientDto, ClientSkillVersionDto } from "@enmo/shared";
 import { useState } from "react";
 import { EditorSection } from "@/components/clients/EditorFrame";
@@ -35,7 +36,10 @@ export function SkillHistory({
     restore.mutate(version, {
       onSuccess: (next) => {
         setViewing(null);
-        toast.success("Version restored", `It is saved as version ${next.version}.`);
+        toast.success(
+          t("Version restored"),
+          t("It is saved as version {version}.", { version: next.version }),
+        );
       },
     });
   }
@@ -43,8 +47,10 @@ export function SkillHistory({
   if (history.length === 0) return null;
   return (
     <EditorSection
-      title="Earlier versions"
-      description="Nothing is overwritten. Restoring an older version saves it again as the newest one."
+      title={t("Earlier versions")}
+      description={t(
+        "Nothing is overwritten. Restoring an older version saves it again as the newest one.",
+      )}
     >
       {restore.isError ? <FormAlert>{errorMessage(restore.error)}</FormAlert> : null}
       <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
@@ -55,8 +61,10 @@ export function SkillHistory({
           >
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2 text-sm text-paper">
-                <span className="font-medium">Version {version.version}</span>
-                {version.version === current ? <Badge tone="positive">Current</Badge> : null}
+                <span className="font-medium">
+                  {rich("Version {version}", { version: version.version })}
+                </span>
+                {version.version === current ? <Badge tone="positive">{t("Current")}</Badge> : null}
                 <Badge tone="muted">{SKILL_SOURCE_LABEL[version.source]}</Badge>
               </div>
               <p className="text-xs text-steel">
@@ -71,7 +79,7 @@ export function SkillHistory({
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="ghost" onClick={() => setViewing(version.version)}>
-                View
+                {t("View")}
               </Button>
               {version.version !== current && readOnlyReason === null ? (
                 <Button
@@ -80,7 +88,7 @@ export function SkillHistory({
                   disabled={restore.isPending}
                   onClick={() => restoreVersion(version.version)}
                 >
-                  Restore
+                  {t("Restore")}
                 </Button>
               ) : null}
             </div>
@@ -90,7 +98,7 @@ export function SkillHistory({
       <Dialog
         open={viewing !== null}
         onClose={() => setViewing(null)}
-        title={viewing === null ? "" : `Version ${viewing}`}
+        title={viewing === null ? "" : t("Version {viewing}", { viewing })}
         size="lg"
       >
         {viewing === null ? null : (
@@ -128,22 +136,22 @@ function VersionText({
     <>
       {text.data ? (
         <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-md border border-line bg-paper/[0.03] p-4 font-mono text-[13px] leading-relaxed text-paper/90">
-          {text.data.content || "This version is empty."}
+          {text.data.content || t("This version is empty.")}
         </pre>
       ) : text.isError ? (
         <FormAlert>{errorMessage(text.error)}</FormAlert>
       ) : (
-        <LoadingRegion label="Loading this version">
+        <LoadingRegion label={t("Loading this version")}>
           <Skeleton className="h-48 w-full rounded-md" />
         </LoadingRegion>
       )}
       <DialogActions>
         <Button variant="ghost" onClick={onClose}>
-          Close
+          {t("Close")}
         </Button>
         {canRestore ? (
           <Button loading={restoring} onClick={onRestore}>
-            Restore this version
+            {t("Restore this version")}
           </Button>
         ) : null}
       </DialogActions>

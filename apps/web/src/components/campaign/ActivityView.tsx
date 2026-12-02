@@ -1,12 +1,13 @@
 "use client";
 
-import {
-  AGENT_LABEL,
-  type ActivityEventDto,
-  type CampaignResultsResponse,
-  type PostDto,
-  type TaskGraphDto,
+import { rich, t } from "@/i18n";
+import type {
+  ActivityEventDto,
+  CampaignResultsResponse,
+  PostDto,
+  TaskGraphDto,
 } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
@@ -57,9 +58,10 @@ export function ActivityView({
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="@container flex flex-col gap-5">
-      <ViewTitle id={titleId} title="Activity">
-        Only what the system recorded: tasks, plans, renders and approvals. Nothing here is written
-        for show.
+      <ViewTitle id={titleId} title={t("Activity")}>
+        {t(
+          "Only what the system recorded: tasks, plans, renders and approvals. Nothing here is written for show.",
+        )}
       </ViewTitle>
       <WhoIsWorking results={results} graph={graph} posts={posts} />
       <WhatHappened campaignId={campaignId} />
@@ -79,22 +81,24 @@ function WhoIsWorking({
   const order = graph ? orderLine(productionSteps(graph.nodes)) : "";
   const gates = humanGates(graph, posts);
   return (
-    <Panel title="Who is working">
+    <Panel title={t("Who is working")}>
       {results.isPending ? (
         <Skeleton className="h-16 w-full" />
       ) : results.isError ? (
         <p className="text-sm text-steel">
-          The agents&apos; states couldn&apos;t be loaded: {errorMessage(results.error)}
+          {rich("The agents' states couldn't be loaded: {errorMessage}", {
+            errorMessage: errorMessage(results.error),
+          })}
         </p>
       ) : results.data.agents.length === 0 ? (
         <p className="text-sm text-steel">
           {results.data.started
-            ? "No agent has a task on record yet."
-            : "Nobody yet: the agents start once the plan is approved."}
+            ? t("No agent has a task on record yet.")
+            : t("Nobody yet: the agents start once the plan is approved.")}
         </p>
       ) : (
         <ul
-          aria-label="Agents"
+          aria-label={t("Agents")}
           className="grid grid-cols-1 gap-2.5 @md:grid-cols-2 @3xl:grid-cols-3"
         >
           {results.data.agents.map((agent) => {
@@ -110,7 +114,7 @@ function WhoIsWorking({
                     {AGENT_LABEL[agent.agent]}
                   </p>
                   <p className="text-xs tabular-nums text-steel">
-                    {agent.done} of {agent.total} done
+                    {rich("{done} of {total} done", { done: agent.done, total: agent.total })}
                   </p>
                 </div>
                 <Badge tone={pill.tone} dot={agent.state === "working"}>
@@ -123,13 +127,13 @@ function WhoIsWorking({
       )}
       <dl className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-line pt-3 @2xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <dt className="text-xs font-medium text-steel">Order of work</dt>
+          <dt className="text-xs font-medium text-steel">{t("Order of work")}</dt>
           <dd className="text-sm leading-relaxed text-paper/90">
-            {order || "Set by the plan, once there is one"}
+            {order || t("Set by the plan, once there is one")}
           </dd>
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <dt className="text-xs font-medium text-steel">Where people decide</dt>
+          <dt className="text-xs font-medium text-steel">{t("Where people decide")}</dt>
           <dd>
             <ul className="flex flex-col gap-0.5">
               {gates.map((gate) => (
@@ -183,10 +187,10 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
   return (
     <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
       <Panel
-        title="What happened"
+        title={t("What happened")}
         aside={
           events.length > 1 ? (
-            <div role="group" aria-label="Order" className="flex gap-1">
+            <div role="group" aria-label={t("Order")} className="flex gap-1">
               {(["newest", "oldest"] as const).map((value) => (
                 <button
                   key={value}
@@ -200,7 +204,7 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
                       : "border-transparent text-steel hover:bg-raised hover:text-paper",
                   )}
                 >
-                  {value === "newest" ? "Newest first" : "Oldest first"}
+                  {value === "newest" ? t("Newest first") : t("Oldest first")}
                 </button>
               ))}
             </div>
@@ -209,7 +213,7 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
       >
         {activity.isPending ? (
           <div role="status" aria-live="polite" aria-busy="true" className="flex flex-col gap-2.5">
-            <span className="sr-only">Loading the activity</span>
+            <span className="sr-only">{t("Loading the activity")}</span>
             <Skeleton className="h-12 w-full" />
             <Skeleton className="h-12 w-full" />
             <Skeleton className="h-12 w-full" />
@@ -218,11 +222,11 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
           <div className="flex flex-col items-start gap-3">
             <FormAlert>{errorMessage(activity.error)}</FormAlert>
             <Button size="sm" onClick={() => void activity.refetch()}>
-              Try again
+              {t("Try again")}
             </Button>
           </div>
         ) : events.length === 0 ? (
-          <p className="text-sm text-steel">Nothing has happened yet.</p>
+          <p className="text-sm text-steel">{t("Nothing has happened yet.")}</p>
         ) : (
           <div ref={list} onKeyDown={onKeyDown} className="flex flex-col gap-4">
             {activity.data.truncated ? (
@@ -234,7 +238,10 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
                   <span className="shrink-0">{day.label}</span>
                   <span aria-hidden className="h-px flex-1 bg-line" />
                 </h4>
-                <ol aria-label={`Events on ${day.label}`} className="-mx-2 flex flex-col">
+                <ol
+                  aria-label={t("Events on {day}", { day: day.label })}
+                  className="-mx-2 flex flex-col"
+                >
                   {day.rows.map(({ event, time, duration }) => {
                     const pressed = event.id === selectedId;
                     return (
@@ -245,7 +252,7 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
                           aria-pressed={pressed}
                           onClick={() => select(event)}
                           className={cx(
-                            "grid w-full grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-x-3 rounded-xl border px-2 py-2.5 text-left transition-colors duration-200",
+                            "grid w-full grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-x-3 rounded-xl border px-2 py-2.5 text-start transition-colors duration-200",
                             pressed
                               ? "border-line-strong bg-raised"
                               : "border-transparent hover:bg-paper/[0.04]",
@@ -275,10 +282,12 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
                             ) : null}
                             {event.standIn || duration ? (
                               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                {event.standIn ? <Badge tone="warning">Stand-in</Badge> : null}
+                                {event.standIn ? (
+                                  <Badge tone="warning">{t("Stand-in")}</Badge>
+                                ) : null}
                                 {duration ? (
                                   <span className="text-xs tabular-nums text-steel">
-                                    took {duration}
+                                    {rich("took {duration}", { duration })}
                                   </span>
                                 ) : null}
                               </span>
@@ -310,7 +319,7 @@ function Selected({ event }: { event: ActivityEventDto | null }) {
   const record = event ? recordOf(event) : null;
   const duration = event ? durationText(event.durationMs) : null;
   return (
-    <Panel title="Selected">
+    <Panel title={t("Selected")}>
       {/* Always in the page, so the chosen event is read out when it changes. */}
       <div role="status" aria-live="polite" className="flex flex-col gap-3">
         {event ? (
@@ -326,22 +335,22 @@ function Selected({ event }: { event: ActivityEventDto | null }) {
               ) : null}
               {event.standIn ? (
                 <p>
-                  <Badge tone="warning">Stand-in</Badge>
+                  <Badge tone="warning">{t("Stand-in")}</Badge>
                 </p>
               ) : null}
             </div>
             <dl className="flex flex-col divide-y divide-line border-t border-line">
               {(
                 [
-                  ["Who", whoOf(event)],
-                  ["About", event.postRef ?? "The whole campaign"],
-                  ["When", whenOf(event.at)],
-                  ...(duration ? [["How long", duration] as const] : []),
+                  [t("Who"), whoOf(event)],
+                  [t("About"), event.postRef ?? t("The whole campaign")],
+                  [t("When"), whenOf(event.at)],
+                  ...(duration ? [[t("How long"), duration] as const] : []),
                 ] as const
               ).map(([term, value]) => (
                 <div key={term} className="flex items-baseline justify-between gap-4 py-2">
                   <dt className="shrink-0 text-xs font-medium text-steel">{term}</dt>
-                  <dd dir="auto" className="min-w-0 text-right text-sm break-words text-paper/90">
+                  <dd dir="auto" className="min-w-0 text-app-end text-sm break-words text-paper/90">
                     {value}
                   </dd>
                 </div>
@@ -350,17 +359,17 @@ function Selected({ event }: { event: ActivityEventDto | null }) {
           </>
         ) : (
           <p className="text-sm leading-relaxed text-steel">
-            Choose an event in the list to see who it was, what it was about and when.
+            {t("Choose an event in the list to see who it was, what it was about and when.")}
           </p>
         )}
       </div>
       {event && record && drawer ? (
         <div className="flex flex-col gap-2">
           <Button onClick={() => drawer.open(record.agent, record.taskId)}>
-            Open the full record
+            {t("Open the full record")}
           </Button>
           <p className="text-xs leading-relaxed text-steel">
-            This line is the task&apos;s latest attempt. The full record lists every attempt.
+            {t("This line is the task's latest attempt. The full record lists every attempt.")}
           </p>
         </div>
       ) : null}

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type {
   CampaignDto,
   PostClientReview,
@@ -19,9 +20,9 @@ import type {
 export const REVIEWER_NAME_FIELD = "reviewer-name";
 
 export const STAGE_LABEL: Readonly<Record<PublicReviewStage, string>> = {
-  REVIEW: "Waiting for your answer",
-  APPROVED: "Approved by the team",
-  SCHEDULED: "Planned to go out",
+  REVIEW: t("Waiting for your answer"),
+  APPROVED: t("Approved by the team"),
+  SCHEDULED: t("Planned to go out"),
 };
 
 /** A post the client still has to answer: never answered, or answered about an earlier version. */
@@ -31,22 +32,26 @@ export function needsAnswer(post: Pick<PublicReviewPost, "answer">): boolean {
 
 /** The heading line of the page: how many posts wait for the client, in plain words. */
 export function pageSummary(posts: readonly Pick<PublicReviewPost, "answer">[]): string {
-  if (posts.length === 0) return "Nothing is ready for you to review yet. Please check back soon.";
+  if (posts.length === 0)
+    return t("Nothing is ready for you to review yet. Please check back soon.");
   const waiting = posts.filter(needsAnswer).length;
-  if (waiting === 0) return "Thank you. You have answered every post.";
+  if (waiting === 0) return t("Thank you. You have answered every post.");
   return waiting === 1
-    ? "1 post is waiting for your answer. Read it, then approve it or ask for changes."
-    : `${waiting} posts are waiting for your answer. Read each one, then approve it or ask for changes.`;
+    ? t("1 post is waiting for your answer. Read it, then approve it or ask for changes.")
+    : t(
+        "{waiting} posts are waiting for your answer. Read each one, then approve it or ask for changes.",
+        { waiting },
+      );
 }
 
 /** What the client said about a post, in their own voice: "You approved this." */
 export function ownAnswerLine(answer: PublicReviewAnswer): string {
   if (answer.outOfDate) {
     return answer.decision === "APPROVED"
-      ? "You approved an earlier version. It changed since, so please look again."
-      : "You asked for changes to an earlier version. It changed since, so please look again.";
+      ? t("You approved an earlier version. It changed since, so please look again.")
+      : t("You asked for changes to an earlier version. It changed since, so please look again.");
   }
-  return answer.decision === "APPROVED" ? "You approved this." : "You asked for changes.";
+  return answer.decision === "APPROVED" ? t("You approved this.") : t("You asked for changes.");
 }
 
 export interface PlatformGroup {
@@ -95,14 +100,15 @@ function clipped(text: string): string {
 }
 
 /** What the two buttons on a change request do, said before anyone presses one. */
-export const WAITING_ANSWER_HELP =
-  "A client asked for changes. Request changes passes their words to the team's agents as your own request, and the post is reworked. Set aside closes the answer and leaves the post as it is.";
+export const WAITING_ANSWER_HELP = t(
+  "A client asked for changes. Request changes passes their words to the team's agents as your own request, and the post is reworked. Set aside closes the answer and leaves the post as it is.",
+);
 
 /** The toast after a change request is dealt with: what happened to the post. */
 export function handledNotice(action: "SET_ASIDE" | "REQUEST_CHANGES", postRef: string): string {
   return action === "REQUEST_CHANGES"
-    ? `Sent on: ${postRef} will be reworked with the client's words`
-    : `Set aside: ${postRef} is left as it is`;
+    ? t("Sent on: {postRef} will be reworked with the client's words", { postRef })
+    : t("Set aside: {postRef} is left as it is", { postRef });
 }
 
 /** A campaign can be sent to its client for review once posts are being made (and until it is archived). */
@@ -124,14 +130,15 @@ export function clientReviewLine(review: PostClientReview | undefined): string |
   if (!review) return null;
   const { answer } = review;
   if (!answer) {
-    return review.required ? "Needs the client's approval before it is scheduled" : null;
+    return review.required ? t("Needs the client's approval before it is scheduled") : null;
   }
-  const who = answer.reviewerName || "The client";
-  const earlier = answer.outOfDate ? " (an earlier version)" : "";
-  const held = review.waiting ? ". Scheduling waits for the client" : "";
-  if (answer.decision === "APPROVED") return `${who} approved it${earlier}${held}`;
+  const who = answer.reviewerName || t("The client");
+  const earlier = answer.outOfDate ? t(" (an earlier version)") : "";
+  const held = review.waiting ? t(". Scheduling waits for the client") : "";
+  if (answer.decision === "APPROVED")
+    return t("{who} approved it{earlier}{held}", { who, earlier, held });
   const words = answer.comment ? `: “${clipped(answer.comment)}”` : "";
-  return `${who} asked for changes${earlier}${words}${held}`;
+  return t("{who} asked for changes{earlier}{words}{held}", { who, earlier, words, held });
 }
 
 /** How the tile's client line is toned: green when it clears the way, amber when it holds it up. */

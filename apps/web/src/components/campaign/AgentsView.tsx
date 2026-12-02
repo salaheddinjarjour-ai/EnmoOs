@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  AGENT_LABEL,
-  type AgentResultDto,
-  type CampaignDecisions,
-  type CampaignResultsResponse,
-} from "@enmo/shared";
+import { t } from "@/i18n";
+import type { AgentResultDto, CampaignDecisions, CampaignResultsResponse } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
@@ -38,7 +35,7 @@ export function AgentsView({
   onOpenActivity: () => void;
 }) {
   const titleId = useId();
-  if (results.isPending) return <ViewLoading label="Loading the agents' results" />;
+  if (results.isPending) return <ViewLoading label={t("Loading the agents' results")} />;
   if (results.isError) {
     return <ViewFailed error={results.error} onRetry={() => void results.refetch()} />;
   }
@@ -48,25 +45,25 @@ export function AgentsView({
     <section aria-labelledby={titleId} className="@container flex flex-col gap-5">
       <ViewTitle
         id={titleId}
-        title="Agent results"
+        title={t("Agent results")}
         note={
           started && agents.length > 0 ? <Note tone="neutral">{finishedLine(agents)}</Note> : null
         }
       >
-        What each agent has finished so far, in the words and counts of its own stored work.
+        {t("What each agent has finished so far, in the words and counts of its own stored work.")}
       </ViewTitle>
 
       {!started ? (
-        <Nothing title="No agent has started yet.">
-          The agents start working once the plan is approved.
+        <Nothing title={t("No agent has started yet.")}>
+          {t("The agents start working once the plan is approved.")}
         </Nothing>
       ) : agents.length === 0 ? (
-        <Nothing title="Nothing recorded yet.">
-          The plan has started, and no agent has a task on record yet.
+        <Nothing title={t("Nothing recorded yet.")}>
+          {t("The plan has started, and no agent has a task on record yet.")}
         </Nothing>
       ) : (
         // Two columns the cards flow down, so a short card leaves no hole beside a long one.
-        <ul aria-label="Agents" className="gap-4 @2xl:columns-2">
+        <ul aria-label={t("Agents")} className="gap-4 @2xl:columns-2">
           {agents.map((agent) => (
             <li key={agent.agent} className="mb-4 min-w-0 break-inside-avoid last:mb-0">
               <AgentCard agent={agent} />
@@ -80,13 +77,13 @@ export function AgentsView({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-line bg-raised px-4 py-4 sm:px-5">
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
           <h3 className="font-display text-base font-semibold tracking-tight text-paper">
-            Want the full record?
+            {t("Want the full record?")}
           </h3>
           <p className="text-sm leading-relaxed text-steel">
-            Every task, plan, render and approval the system recorded, in order.
+            {t("Every task, plan, render and approval the system recorded, in order.")}
           </p>
         </div>
-        <Button onClick={onOpenActivity}>Open Activity</Button>
+        <Button onClick={onOpenActivity}>{t("Open Activity")}</Button>
       </div>
     </section>
   );
@@ -118,7 +115,7 @@ function AgentCard({ agent }: { agent: AgentResultDto }) {
       </header>
 
       {holds.length > 0 ? (
-        <ul aria-label={`${name}: what is held up`} className="flex flex-col gap-1">
+        <ul aria-label={t("{name}: what is held up", { name })} className="flex flex-col gap-1">
           {holds.map((hold) => (
             <li key={hold} className="text-xs leading-relaxed text-amber-200">
               {hold}
@@ -128,19 +125,19 @@ function AgentCard({ agent }: { agent: AgentResultDto }) {
       ) : null}
 
       {agent.outputs.length === 0 ? (
-        <p className="border-t border-line pt-3 text-sm text-steel">Nothing finished yet.</p>
+        <p className="border-t border-line pt-3 text-sm text-steel">{t("Nothing finished yet.")}</p>
       ) : (
         <>
           <ol
             id={listId}
-            aria-label={`${name}: finished work`}
+            aria-label={t("{name}: finished work", { name })}
             className="flex flex-col divide-y divide-line border-t border-line"
           >
             {outputs.map((output) => (
               <li key={output.taskId} className="flex flex-col gap-0.5 py-2.5 last:pb-0">
                 <p className="text-sm leading-snug text-paper">
                   {output.postRef ? (
-                    <span className="mr-2 text-xs font-semibold tabular-nums text-steel">
+                    <span className="me-2 text-xs font-semibold tabular-nums text-steel">
                       {output.postRef}
                     </span>
                   ) : null}
@@ -162,7 +159,9 @@ function AgentCard({ agent }: { agent: AgentResultDto }) {
               onClick={() => setAll((shown) => !shown)}
               className="w-fit rounded-md text-xs font-medium text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
             >
-              {all ? `Show the first ${OUTPUTS_SHOWN}` : `Show all ${agent.outputs.length}`}
+              {all
+                ? t("Show the first {OUTPUTS_SHOWN}", { OUTPUTS_SHOWN })
+                : t("Show all {count}", { count: agent.outputs.length })}
             </button>
           ) : null}
         </>
@@ -174,9 +173,9 @@ function AgentCard({ agent }: { agent: AgentResultDto }) {
 function Decisions({ decisions }: { decisions: CampaignDecisions }) {
   const groups = decisionGroups(decisions);
   return (
-    <Panel title="Decisions on record">
+    <Panel title={t("Decisions on record")}>
       {groups.length === 0 ? (
-        <p className="text-sm text-steel">Nothing recorded yet.</p>
+        <p className="text-sm text-steel">{t("Nothing recorded yet.")}</p>
       ) : (
         <div className="flex flex-col divide-y divide-line">
           {groups.map((group) => (
@@ -193,7 +192,7 @@ function Decisions({ decisions }: { decisions: CampaignDecisions }) {
                     className="text-sm leading-relaxed text-steel"
                   >
                     {item.postRef ? (
-                      <span className="mr-2 text-xs font-semibold tabular-nums text-paper/80">
+                      <span className="me-2 text-xs font-semibold tabular-nums text-paper/80">
                         {item.postRef}
                       </span>
                     ) : null}

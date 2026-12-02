@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClipCandidateDto } from "@enmo/shared";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -67,7 +68,7 @@ export function ClipCard({
   function run(action: "select" | "dismiss" | "restore") {
     move.mutate(
       { id: clip.id, clientId: clip.clientId, move: action },
-      { onError: (error) => toast.error("Couldn't do that", errorMessage(error)) },
+      { onError: (error) => toast.error(t("Couldn't do that"), errorMessage(error)) },
     );
   }
 
@@ -75,7 +76,7 @@ export function ClipCard({
     if (startMs === null || endMs === null || problem) return;
     edit.mutate(
       { id: clip.id, clientId: clip.clientId, startMs, endMs },
-      { onError: (error) => toast.error("Couldn't save the trim", errorMessage(error)) },
+      { onError: (error) => toast.error(t("Couldn't save the trim"), errorMessage(error)) },
     );
   }
 
@@ -98,8 +99,13 @@ export function ClipCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-xs tabular-nums text-steel">
-            #{clip.rank} · {scoreLabel(clip.score)} · {formatClipTime(clip.startMs)} to{" "}
-            {formatClipTime(clip.endMs)} · {clipLength(clip.startMs, clip.endMs)}
+            {rich("#{rank} · {scoreLabel} · {clipTime} to {clipTime2} · {clipLength}", {
+              rank: clip.rank,
+              scoreLabel: scoreLabel(clip.score),
+              clipTime: formatClipTime(clip.startMs),
+              clipTime2: formatClipTime(clip.endMs),
+              clipLength: clipLength(clip.startMs, clip.endMs),
+            })}
           </p>
           <p dir="auto" className="text-sm font-medium text-paper">
             {clip.title}
@@ -135,7 +141,7 @@ export function ClipCard({
             rel="noreferrer"
             className="inline-flex h-8 items-center rounded-md px-3 pointer-coarse:h-10 text-xs font-medium text-steel transition duration-200 hover:bg-paper/[0.05] hover:text-paper"
           >
-            Download
+            {t("Download")}
           </a>
         </div>
       ) : null}
@@ -144,7 +150,7 @@ export function ClipCard({
       {canManage && canMakePost(clip) ? (
         <div className="flex flex-col items-start gap-2">
           <Button variant="primary" onClick={() => setPosting(true)}>
-            Make a post
+            {t("Make a post")}
           </Button>
           <p className="text-xs leading-relaxed text-steel">{CLIP_POST_PROMISE}</p>
         </div>
@@ -176,7 +182,7 @@ export function ClipCard({
       {actions.trim && canManage ? (
         <div className="flex flex-wrap items-end gap-3">
           <Input
-            label="Start"
+            label={t("Start")}
             hint="minutes:seconds"
             value={start}
             inputMode="decimal"
@@ -185,7 +191,7 @@ export function ClipCard({
             onChange={(event) => setStart(event.target.value)}
           />
           <Input
-            label="End"
+            label={t("End")}
             hint="minutes:seconds"
             value={end}
             inputMode="decimal"
@@ -196,10 +202,10 @@ export function ClipCard({
           {previewing ? (
             <>
               <Button variant="ghost" size="sm" onClick={() => takePosition(setStart)}>
-                Start here
+                {t("Start here")}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => takePosition(setEnd)}>
-                End here
+                {t("End here")}
               </Button>
             </>
           ) : null}
@@ -209,7 +215,7 @@ export function ClipCard({
             loading={edit.isPending}
             onClick={saveTrim}
           >
-            Save trim
+            {t("Save trim")}
           </Button>
         </div>
       ) : null}
@@ -227,7 +233,7 @@ export function ClipCard({
             aria-pressed={previewing}
             onClick={() => setPreviewing(!previewing)}
           >
-            {previewing ? "Hide preview" : "Preview"}
+            {previewing ? t("Hide preview") : t("Preview")}
           </Button>
         ) : null}
         {canManage && actions.keep ? (
@@ -237,7 +243,7 @@ export function ClipCard({
             loading={move.isPending && move.variables?.move === "select"}
             onClick={() => run("select")}
           >
-            {clip.status === "FAILED" ? "Keep it to try again" : "Keep"}
+            {clip.status === "FAILED" ? t("Keep it to try again") : t("Keep")}
           </Button>
         ) : null}
         {canManage && actions.drop ? (
@@ -247,7 +253,7 @@ export function ClipCard({
             loading={move.isPending && move.variables?.move === "dismiss"}
             onClick={() => run("dismiss")}
           >
-            Drop
+            {t("Drop")}
           </Button>
         ) : null}
         {canManage && actions.restore ? (
@@ -257,7 +263,7 @@ export function ClipCard({
             loading={move.isPending && move.variables?.move === "restore"}
             onClick={() => run("restore")}
           >
-            Bring back
+            {t("Bring back")}
           </Button>
         ) : null}
       </div>

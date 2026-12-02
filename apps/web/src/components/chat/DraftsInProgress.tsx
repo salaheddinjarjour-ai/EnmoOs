@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { CampaignDto, ChatMessageDto, PostDto } from "@enmo/shared";
 import { DRAFT_STAGE_WORDS, draftsInProgress } from "./thread-model";
 
@@ -17,7 +18,7 @@ export function DraftsInProgress({
   const drafts = draftsInProgress(posts, messages);
   if (drafts.length === 0) return null;
   return (
-    <section aria-label="Drafts so far" className="mt-6 flex flex-col gap-3">
+    <section aria-label={t("Drafts so far")} className="mt-6 flex flex-col gap-3">
       {drafts.map((post) => (
         <article key={post.id} className="rounded-xl border border-line bg-panel px-5 py-4">
           <p className="mb-2 text-xs font-medium text-steel">

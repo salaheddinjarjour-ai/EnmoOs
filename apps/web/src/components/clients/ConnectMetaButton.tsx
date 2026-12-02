@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useStartMetaOAuth } from "@/hooks/useOAuth";
@@ -28,16 +29,18 @@ export function ConnectMetaButton({ clientId }: { clientId: string }) {
         aria-describedby={unavailable ? "connect-meta-unavailable" : undefined}
         onClick={() =>
           start.mutate(clientId, {
-            onError: (error) => toast.error("Couldn't start the Meta sign-in", errorMessage(error)),
+            onError: (error) =>
+              toast.error(t("Couldn't start the Meta sign-in"), errorMessage(error)),
           })
         }
       >
-        Connect Meta
+        {t("Connect Meta")}
       </Button>
       {unavailable ? (
         <p id="connect-meta-unavailable" className="max-w-xl text-xs leading-relaxed text-steel">
-          Meta sign-in needs the Meta app&apos;s credentials on the API (META_APP_ID and
-          META_APP_SECRET). Until they are set, connect accounts with a pasted token below.
+          {t(
+            "Meta sign-in needs the Meta app's credentials on the API (META_APP_ID and META_APP_SECRET). Until they are set, connect accounts with a pasted token below.",
+          )}
         </p>
       ) : null}
     </div>

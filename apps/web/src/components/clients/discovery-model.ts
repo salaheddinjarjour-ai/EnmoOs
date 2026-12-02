@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import {
   profileFromDiscovery,
   type ClientDiscovery,
@@ -18,8 +19,8 @@ import { PALETTE_SLOTS, paletteSlotIsSet } from "@/components/profile/profile-mo
 export function filledFields(profile: DiscoveryProfile): string[] {
   const fields: string[] = [];
   if (profile.name) fields.push("name");
-  if (profile.brandVoice) fields.push("brand voice");
-  if (profile.keywords || profile.imagery || profile.avoid) fields.push("visual style");
+  if (profile.brandVoice) fields.push(t("brand voice"));
+  if (profile.keywords || profile.imagery || profile.avoid) fields.push(t("visual style"));
   if (profile.typography) fields.push("fonts");
   if (profile.platforms) fields.push("platforms");
   return fields;
@@ -29,17 +30,25 @@ export function filledFields(profile: DiscoveryProfile): string[] {
 function inWords(items: readonly string[]): string {
   return items.length < 2
     ? (items[0] ?? "")
-    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+    : t("{items} and {at}", { items: items.slice(0, -1).join(", "), at: items.at(-1) });
 }
 
 /** The New client dialog's note on a questionnaire it just read. */
 export function importNote(discovery: ClientDiscovery, profile: DiscoveryProfile): string {
   const others = profile.otherPlatforms
-    ? ` Also asked for ${inWords(profile.otherPlatforms)}, which EnmoOS doesn't post to yet.`
+    ? t(" Also asked for {inWords}, which EnmoOS doesn't post to yet.", {
+        inWords: inWords(profile.otherPlatforms),
+      })
     : "";
-  return `${discovery.answers.length} answers from ${discovery.source}. Filled in: ${
-    filledFields(profile).join(", ") || "nothing recognised"
-  }.${others} All answers are kept with the client for the agents.`;
+  return t(
+    "{count} answers from {source}. Filled in: {filledFields}.{others} All answers are kept with the client for the agents.",
+    {
+      count: discovery.answers.length,
+      source: discovery.source,
+      filledFields: filledFields(profile).join(", ") || t("nothing recognised"),
+      others,
+    },
+  );
 }
 
 /**
@@ -48,8 +57,8 @@ export function importNote(discovery: ClientDiscovery, profile: DiscoveryProfile
  */
 export function paletteColorNote(slot: DiscoveryPaletteSlot, color: DiscoveryPaletteColor): string {
   const picked = slot === "text" && color.guessed && color.name === null;
-  const name = picked ? "to read on the background" : (color.name ?? "");
-  return color.guessed ? `${name} (a guess)`.trim() : name;
+  const name = picked ? t("to read on the background") : (color.name ?? "");
+  return color.guessed ? t("{name} (a guess)", { name }).trim() : name;
 }
 
 /** Whether any colour of the suggested palette is a guess from a name, not a code the client gave. */
@@ -76,13 +85,18 @@ export function discoveryNotes(client: ClientDto): string[] {
   const notes: string[] = [];
   if (profile.otherPlatforms) {
     notes.push(
-      `Also asked for ${inWords(profile.otherPlatforms)}. EnmoOS doesn't post there yet, so plan those by hand.`,
+      t("Also asked for {inWords}. EnmoOS doesn't post there yet, so plan those by hand.", {
+        inWords: inWords(profile.otherPlatforms),
+      }),
     );
   }
   const paletteSet = PALETTE_SLOTS.some((slot) => paletteSlotIsSet(client.visualStyle, slot));
   if (profile.colorsNamed && !paletteSet) {
     notes.push(
-      `Colours named: “${profile.colorsNamed}”. The palette is still the default greys: set it on the Visual style tab, or read the website on the Profile tab.`,
+      t(
+        "Colours named: “{colorsNamed}”. The palette is still the default greys: set it on the Visual style tab, or read the website on the Profile tab.",
+        { colorsNamed: profile.colorsNamed },
+      ),
     );
   }
   return notes;

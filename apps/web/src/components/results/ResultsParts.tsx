@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ResultsFigures } from "@enmo/shared";
 import { Fragment, useId, type ReactNode } from "react";
 import { formatMeasured, formatRate, formatVsUsual } from "./results-model";
@@ -51,21 +52,21 @@ export function Breakdown({ title, rows }: { title: string; rows: readonly Break
           came for ("Against usual") is never hidden off to the side. There the name and its note
           take a line of their own above the four figures, which then fit a 390px screen. */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-start text-sm">
           <thead className="text-xs text-steel">
             <tr>
               <th className="hidden px-3 py-2 font-medium sm:table-cell sm:px-4">&nbsp;</th>
-              <th id={columnId("posts")} className="px-1.5 py-2 text-right font-medium sm:px-2">
-                Posts
+              <th id={columnId("posts")} className="px-1.5 py-2 text-end font-medium sm:px-2">
+                {t("Posts")}
               </th>
-              <th id={columnId("views")} className="px-1.5 py-2 text-right font-medium sm:px-2">
-                Views
+              <th id={columnId("views")} className="px-1.5 py-2 text-end font-medium sm:px-2">
+                {t("Views")}
               </th>
-              <th id={columnId("rate")} className="px-1.5 py-2 text-right font-medium sm:px-2">
-                Rate
+              <th id={columnId("rate")} className="px-1.5 py-2 text-end font-medium sm:px-2">
+                {t("Rate")}
               </th>
-              <th id={columnId("usual")} className="px-3 py-2 text-right font-medium sm:px-4">
-                Against usual
+              <th id={columnId("usual")} className="px-3 py-2 text-end font-medium sm:px-4">
+                {t("Against usual")}
               </th>
             </tr>
           </thead>
@@ -87,7 +88,7 @@ export function Breakdown({ title, rows }: { title: string; rows: readonly Break
                     <th
                       id={phoneName}
                       colSpan={4}
-                      className="px-3 pt-2.5 text-left font-normal text-paper"
+                      className="px-3 pt-2.5 text-start font-normal text-paper"
                     >
                       {name}
                     </th>
@@ -96,31 +97,31 @@ export function Breakdown({ title, rows }: { title: string; rows: readonly Break
                     <th
                       id={wideName}
                       scope="row"
-                      className="hidden px-3 py-2.5 text-left font-normal text-paper sm:table-cell sm:px-4"
+                      className="hidden px-3 py-2.5 text-start font-normal text-paper sm:table-cell sm:px-4"
                     >
                       {name}
                     </th>
                     <td
                       headers={headers("posts")}
-                      className="px-1.5 pt-1 pb-2.5 text-right text-paper/80 sm:px-2 sm:py-2.5"
+                      className="px-1.5 pt-1 pb-2.5 text-end text-paper/80 sm:px-2 sm:py-2.5"
                     >
                       {row.figures.variants}
                     </td>
                     <td
                       headers={headers("views")}
-                      className="px-1.5 pt-1 pb-2.5 text-right text-paper/80 sm:px-2 sm:py-2.5"
+                      className="px-1.5 pt-1 pb-2.5 text-end text-paper/80 sm:px-2 sm:py-2.5"
                     >
                       {formatMeasured(row.figures.views, row.figures)}
                     </td>
                     <td
                       headers={headers("rate")}
-                      className="px-1.5 pt-1 pb-2.5 text-right text-paper/80 sm:px-2 sm:py-2.5"
+                      className="px-1.5 pt-1 pb-2.5 text-end text-paper/80 sm:px-2 sm:py-2.5"
                     >
                       {formatRate(row.figures.engagementRate)}
                     </td>
                     <td
                       headers={headers("usual")}
-                      className="px-3 pt-1 pb-2.5 text-right text-paper sm:px-4 sm:py-2.5"
+                      className="px-3 pt-1 pb-2.5 text-end text-paper sm:px-4 sm:py-2.5"
                     >
                       {formatVsUsual(row.figures.vsBaseline)}
                     </td>
