@@ -304,7 +304,7 @@ function FrameArea({ children, aside }: { children: ReactNode; aside?: ReactNode
     <div
       ref={ref}
       style={height === null ? undefined : { height }}
-      className="flex h-[calc(100dvh-var(--shell-top)-12rem)] min-h-[22.5rem] w-full min-w-0 overflow-hidden rounded-xl border border-line bg-panel"
+      className="flex h-[calc(100dvh-var(--shell-top)-var(--shell-bottom)-12rem)] min-h-[22.5rem] w-full min-w-0 overflow-hidden rounded-xl border border-line bg-panel"
     >
       <div className="h-full min-w-0 flex-1">{children}</div>
       {aside}

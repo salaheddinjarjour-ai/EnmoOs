@@ -134,6 +134,11 @@ export function InsightsScreen() {
             </>
           }
           description="Every Monday the Analyst reads the week's scored posts and writes down what worked, with the posts it is based on. Posts are scored a day or more after they go live."
+          action={
+            <ButtonLink href={withClient("/results", requested)} variant="secondary">
+              See the numbers so far
+            </ButtonLink>
+          }
         />
       ) : (
         <div

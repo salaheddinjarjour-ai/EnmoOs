@@ -89,10 +89,10 @@ function Day({
           "flex size-7 items-center justify-center rounded-full text-sm tabular-nums",
           isToday
             ? "bg-enmo font-semibold text-on-enmo"
-            : count > 0
-              ? "font-semibold text-paper"
-              : "text-steel",
-          !inMonth && !isToday && "opacity-50",
+            : inMonth
+              ? cx("text-paper", count > 0 && "font-semibold")
+              : // Muted, never faded: a day of the next month still has to be readable.
+                "text-steel",
         )}
       >
         {Number(day.slice(8))}

@@ -447,14 +447,15 @@ test("on a phone the frame fills the width under the header, and the page never 
     const tools = await rail(page).boundingBox();
     expect(frame).not.toBeNull();
     expect(tools).not.toBeNull();
-    // Between the page's edge and the rail, with the page's own margin either side.
+    // The whole width but the page's own margins, under the header's tools.
     expect(frame!.x).toBeGreaterThanOrEqual(8);
-    expect(frame!.x + frame!.width).toBeLessThanOrEqual(tools!.x);
-    expect(frame!.width).toBeGreaterThan(PHONE.width - tools!.width - 48);
+    expect(frame!.x + frame!.width).toBeLessThanOrEqual(PHONE.width - 8);
+    expect(frame!.width).toBeGreaterThan(PHONE.width - 48);
+    expect(frame!.y).toBeGreaterThanOrEqual(tools!.y + tools!.height);
     expect(frame!.height).toBeGreaterThan(300);
     expect(frame!.y + frame!.height).toBeLessThanOrEqual(PHONE.height);
 
-    // The rail stays usable: Design is where we are, Assets leads back to the Lab.
+    // The tools stay usable: Design is where we are, Assets leads back to the Lab.
     const design = rail(page).getByRole("link", { name: "Design", exact: true });
     await expect(design).toBeInViewport();
     await expect(design).toHaveAttribute("aria-current", "page");

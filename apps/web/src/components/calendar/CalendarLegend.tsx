@@ -17,7 +17,8 @@ export function CalendarLegend({ className }: { className?: string }) {
   return (
     <ul
       aria-label="What the calendar shows"
-      className={cx("flex flex-wrap items-center gap-x-4 gap-y-2", className)}
+      // One line on a phone, swiped sideways, so the month still starts near the top.
+      className={cx("chip-row gap-x-4 gap-y-2 max-sm:whitespace-nowrap", className)}
     >
       {CALENDAR_LEGEND.map((entry) => (
         <li key={entry.id} title={entry.note} className="flex items-center gap-1.5">

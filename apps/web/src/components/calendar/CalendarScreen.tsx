@@ -263,7 +263,7 @@ export function CalendarScreen() {
               : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${suggested} suggested · ${ghosts} planned`}
         </p>
       </div>
-      <CalendarLegend className="mb-4 max-sm:hidden" />
+      <CalendarLegend className="mb-4" />
 
       {calendar.isError ? (
         <div className="mb-5 flex flex-col items-start gap-3">
