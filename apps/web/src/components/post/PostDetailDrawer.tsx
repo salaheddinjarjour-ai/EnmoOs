@@ -16,6 +16,7 @@ import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { UserText } from "@/components/ui/UserText";
 import { frameSizeOf, isVideoTake, playableVideoUrl } from "@/components/vault/media";
 import { TakeStatusPill } from "@/components/vault/TakeBadges";
 import { TakeFrame } from "@/components/vault/TakeFrame";
@@ -134,7 +135,7 @@ function DrawerBody({
       <header className="flex items-start justify-between gap-3 border-b border-line px-4 pt-[calc(0.75rem+var(--safe-top))] pb-3 sm:gap-6 sm:px-6 sm:pt-5 sm:pb-4">
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-xs text-steel font-medium">
-            {client.data?.name ?? "Post"}
+            <UserText>{client.data?.name ?? "Post"}</UserText>
             {post.targetDate ? ` · ${formatCalendarDay(post.targetDate)}` : ""}
           </p>
           <h2
@@ -142,7 +143,9 @@ function DrawerBody({
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"
           >
             <span className="tabular-nums text-base text-steel">{post.ref}</span>
-            <span className="truncate">{post.angle ?? "Untitled post"}</span>
+            <span className="truncate max-sm:line-clamp-2 max-sm:whitespace-normal">
+              {post.angle ?? "Untitled post"}
+            </span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <PostTypeChip type={post.type} />
@@ -161,7 +164,13 @@ function DrawerBody({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <ButtonLink href={studioHref(post.id)} variant="ghost" size="sm">
+          {/* On a phone it is with the other actions below, so the post's name has the header. */}
+          <ButtonLink
+            href={studioHref(post.id)}
+            variant="ghost"
+            size="sm"
+            className="max-sm:hidden"
+          >
             Open in Studio
           </ButtonLink>
           <button
@@ -219,7 +228,14 @@ function DrawerBody({
                     />
                   </Detail>
                 ) : null}
-                <PostActions post={post} onEdit={() => setMode("edit")} />
+                <PostActions
+                  post={post}
+                  onEdit={() => setMode("edit")}
+                  className="max-sm:[&>button]:flex-1"
+                />
+                <ButtonLink href={studioHref(post.id)} variant="secondary" className="sm:hidden">
+                  Open in Studio
+                </ButtonLink>
                 {showCampaignLink ? (
                   <Link
                     href={`/brief/${encodeURIComponent(post.campaignId)}`}

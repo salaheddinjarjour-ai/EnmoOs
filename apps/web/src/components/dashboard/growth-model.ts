@@ -111,6 +111,8 @@ export interface ChartSize {
 }
 
 export const SCORE_CHART_SIZE: ChartSize = { width: 640, height: 232 };
+/** On a phone the chart is drawn at about the size it is shown, so its labels keep theirs. */
+export const PHONE_SCORE_CHART_SIZE: ChartSize = { width: 340, height: 212 };
 
 /** Room for the y ticks on the left, the end label on the right and the weeks below. */
 const PADDING = { top: 16, right: 56, bottom: 28, left: 40 } as const;

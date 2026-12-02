@@ -94,7 +94,7 @@ export function VaultFilters({
         label="Show all versions"
         checked={filters.allVersions}
         onChange={(event) => onChange({ ...filters, allVersions: event.target.checked })}
-        className="items-center px-1 text-[13px]"
+        className="items-center px-1 text-[13px] max-sm:basis-full"
       />
     </div>
   );

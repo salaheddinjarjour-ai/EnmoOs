@@ -404,7 +404,11 @@ function RecentWork({ campaigns }: { campaigns: readonly CampaignDto[] }) {
                     {campaign.name}
                   </span>
                   <span className="truncate text-xs font-medium text-steel">
-                    {campaign.client ? `${campaign.client.name} · ` : ""}
+                    {campaign.client ? (
+                      <>
+                        <UserText>{campaign.client.name}</UserText> ·{" "}
+                      </>
+                    ) : null}
                     <RelativeTime iso={campaign.updatedAt} />
                   </span>
                 </span>

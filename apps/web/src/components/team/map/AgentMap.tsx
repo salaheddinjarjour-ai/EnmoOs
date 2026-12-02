@@ -167,7 +167,7 @@ export function AgentMap({
         >
           {frame ? frame.caption : statusLine(live)}
         </p>
-        <div className="flex flex-wrap items-end gap-2 max-sm:w-full max-sm:[&>div]:min-w-0 max-sm:[&>div]:flex-1">
+        <div className="flex flex-wrap items-end gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:col-span-2">
           <Select
             label="Client"
             labelHidden

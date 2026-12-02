@@ -76,7 +76,9 @@ export function ProjectCard({
                 Project open
               </Badge>
               <ButtonLink href={projectHref} variant="secondary" size="sm">
-                Open<span className="max-sm:sr-only"> project</span>
+                <span>
+                  Open<span className="max-sm:sr-only"> project</span>
+                </span>
               </ButtonLink>
             </>
           )}

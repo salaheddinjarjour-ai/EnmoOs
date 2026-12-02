@@ -2,11 +2,14 @@
 
 import type { WeeklyScoreDto } from "@enmo/shared";
 import { useMemo, type KeyboardEvent, type PointerEvent } from "react";
+import { usePhone } from "@/lib/use-compact";
 import {
   formatRate,
   formatScore,
   formatWeek,
   nearestPoint,
+  PHONE_SCORE_CHART_SIZE,
+  SCORE_CHART_SIZE,
   scoreChartModel,
   scoreSummary,
 } from "./growth-model";
@@ -34,7 +37,8 @@ export function ScoreChart({
   active: number | null;
   onActiveChange: (index: number | null) => void;
 }) {
-  const model = useMemo(() => scoreChartModel(weeks), [weeks]);
+  const chartSize = usePhone() ? PHONE_SCORE_CHART_SIZE : SCORE_CHART_SIZE;
+  const model = useMemo(() => scoreChartModel(weeks, chartSize), [weeks, chartSize]);
   const summary = useMemo(() => scoreSummary(weeks), [weeks]);
   const activePoint = active === null ? null : (model.points[active] ?? null);
   const { size, plot } = model;
@@ -72,7 +76,7 @@ export function ScoreChart({
         onFocus={() => setActive(model.latest?.index ?? null)}
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
-        className="relative rounded-lg focus-visible:outline-offset-4"
+        className="relative touch-pan-y rounded-lg focus-visible:outline-offset-4"
       >
         <svg
           aria-hidden
