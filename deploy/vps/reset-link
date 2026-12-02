@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Print a one-time link that sets a new password, for when no admin can make one in the app:
+#   /srv/enmo/bin/reset-link --email <email>
+# Only the link goes to stdout, so it can be piped on without being shown.
+set -euo pipefail
+cd /srv/enmo/current/apps/api
+exec runuser -u enmo -- node --no-warnings --env-file=/srv/enmo/shared/api.env dist/reset-link.js "$@"

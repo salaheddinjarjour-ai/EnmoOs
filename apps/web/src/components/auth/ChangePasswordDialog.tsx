@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangePasswordRequest, PASSWORD_MIN_LENGTH } from "@enmo/shared";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
@@ -57,6 +58,17 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         autoComplete="current-password"
         value={currentPassword}
         onChange={(event) => setCurrentPassword(event.target.value)}
+        hint={
+          <>
+            Forgot it?{" "}
+            <Link
+              href="/forgot-password"
+              className="text-paper underline underline-offset-4 hover:text-enmo"
+            >
+              Ask an admin for a reset link
+            </Link>
+          </>
+        }
         error={errors.currentPassword}
         required
       />

@@ -43,6 +43,7 @@ export * from "./dto/common";
 export * from "./dto/user";
 export * from "./dto/auth";
 export * from "./dto/invite";
+export * from "./dto/password-reset";
 export * from "./dto/client";
 export * from "./dto/social-account";
 export * from "./dto/capabilities";

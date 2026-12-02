@@ -194,22 +194,27 @@ enum Confidence {
 // ───────────────────────────── People and access ─────────────────────────────
 
 model User {
-  id           String    @id @default(cuid())
+  id                       String    @id @default(cuid())
   /// Stored lowercased.
-  email        String    @unique
-  name         String
+  email                    String    @unique
+  name                     String
   /// argon2id PHC string.
-  passwordHash String
-  role         Role
-  isActive     Boolean   @default(true)
-  lastLoginAt  DateTime?
+  passwordHash             String
+  role                     Role
+  isActive                 Boolean   @default(true)
+  lastLoginAt              DateTime?
   /// Milestone 2: when the person went through the first sign-in prompt; null until then.
-  welcomedAt   DateTime?
+  welcomedAt               DateTime?
   /// The person's WhatsApp number as typed ("+20 100 123 4567"); "" when not given. The app's
   /// "Send on WhatsApp" buttons open a chat with it.
-  phone        String    @default("")
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  phone                    String    @default("")
+  /// When the person last asked for a reset link from the sign-in page; null once it is answered.
+  passwordResetRequestedAt DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  passwordResets     PasswordReset[] @relation("PasswordResetSubject")
+  passwordResetsMade PasswordReset[] @relation("PasswordResetIssuer")
 
   sessions          Session[]
   clientsCreated    Client[]           @relation("ClientCreator")
@@ -300,6 +305,26 @@ model Invite {
   updatedAt   DateTime  @updatedAt
 
   @@index([email])
+}
+
+/// A one-time link that sets a new password, made by an admin for someone who forgot theirs.
+model PasswordReset {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation("PasswordResetSubject", fields: [userId], references: [id], onDelete: Cascade)
+  /// sha256 of the secret after the # in the link; the raw secret is never stored.
+  tokenHash   String    @unique
+  /// Null: made on the server by the reset-link command. Cascade, not SetNull: a link whose admin
+  /// is gone must not turn into one of those.
+  createdById String?
+  createdBy   User?     @relation("PasswordResetIssuer", fields: [createdById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([createdById])
 }
 
 // ───────────────────────────────── Clients ─────────────────────────────────

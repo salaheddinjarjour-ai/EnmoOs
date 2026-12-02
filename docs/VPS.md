@@ -19,7 +19,7 @@ The VPS also hosts CIMA's WhatsApp service (`wa.cima-trade.com`, port 3001, its 
 files never touch it.
 
 The files under [`deploy/vps`](../deploy/vps) are the server's copies: the systemd units, the Caddy
-block, `activate` and `build` (installed in `/srv/enmo/bin`) and `watch-campaign.mjs`, a read-only
+block, `activate`, `build` and `reset-link` (installed in `/srv/enmo/bin`) and `watch-campaign.mjs`, a read-only
 progress check for the newest campaigns.
 
 ## Deploy
@@ -57,6 +57,20 @@ never offered, so leave their notes empty.
 
 Remotion needs a company license once more than three people work at the company
 ([remotion.dev/license](https://www.remotion.dev/license)); set `REMOTION_LICENSE_KEY` when there is one.
+
+## Locked out
+
+Someone who forgot their password asks from the sign-in page ("Forgot your password?"). An admin sees
+it in the bell and under Admin, presses **Reset password**, types their own password and sends the
+one-time link on. It works once, for an hour, and using it signs the person out everywhere.
+
+An admin can't make a link for themself. When no other admin can either, make one on the server:
+
+```bash
+ssh <ssh-host> /srv/enmo/bin/reset-link --email <email>
+```
+
+The link is the only thing on stdout. The audit log records it as made by the server.
 
 ## Logs and checks
 

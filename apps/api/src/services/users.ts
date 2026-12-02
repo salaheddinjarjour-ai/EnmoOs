@@ -20,6 +20,7 @@ import { z } from "zod";
 import { conflict, forbidden, notFound } from "../lib/errors";
 import { randomToken } from "../lib/tokens";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
+import { revokeResetLinksBy, revokeResetLinksFor } from "./password-reset-links";
 import { deleteUserSessions } from "./sessions";
 
 /*
@@ -202,11 +203,16 @@ export interface UpdateUserContext {
 const canInvite = (state: { role: Role; isActive: boolean }) =>
   state.isActive && can(state.role, "invites.manage");
 
+/** Whether the account, in this state, may make reset links for others. */
+const canManageUsers = (state: { role: Role; isActive: boolean }) =>
+  state.isActive && can(state.role, "users.manage");
+
 /**
  * Applies a role/active change. A changed role or a deactivation signs the user out everywhere, so
  * their next request re-reads permissions (or fails), and an account that can no longer invite
  * loses its pending invites: otherwise an admin being offboarded could invite an address they
- * control and redeem it after deactivation. Runs under a lock on the active-admin rows so two
+ * control and redeem it after deactivation. The same goes for password reset links: the ones the
+ * account made, and, when it is deactivated, the one it was given. Runs under a lock on the active-admin rows so two
  * admins demoting each other at the same moment cannot leave the workspace without one.
  */
 export async function updateUser(
@@ -250,6 +256,10 @@ export async function updateUser(
       canInvite(target) && !canInvite(updated)
         ? { invitesRevoked: await revokePendingInvitesFrom(tx, userId, context.now) }
         : {};
+    const resetLinksRevoked =
+      (canManageUsers(target) && !canManageUsers(updated)
+        ? await revokeResetLinksBy(tx, userId, context.now)
+        : 0) + (updated.isActive ? 0 : await revokeResetLinksFor(tx, userId, context.now));
     const stalled = await chainsStalledBy(tx, target);
     await recordAudit(tx, {
       actorId: context.actorId,
@@ -260,6 +270,7 @@ export async function updateUser(
         ...changes,
         sessionsRevoked,
         ...invitesRevoked,
+        ...(resetLinksRevoked > 0 ? { resetLinksRevoked } : {}),
         ...(stalled.length > 0 ? { approvalChainsStalled: stalled } : {}),
       },
       ip: context.ip,

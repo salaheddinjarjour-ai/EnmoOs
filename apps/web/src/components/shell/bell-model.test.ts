@@ -103,6 +103,11 @@ describe("bellBadge", () => {
       tone: "green",
     });
     expect(bellBadge({ ...none, alerts: [], declined: 1 }).tone).toBe("amber");
+    // A teammate waiting for a reset link.
+    expect(bellBadge({ ...none, alerts: [], resetRequests: 1 })).toEqual({
+      count: 1,
+      tone: "amber",
+    });
     expect(bellBadge({ ...none, alerts: [alert({ kind: "outperforming" })] })).toEqual({
       count: 0,
       tone: null,

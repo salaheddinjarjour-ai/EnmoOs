@@ -1,4 +1,12 @@
-import { ChangePasswordRequest, LoginRequest, SessionResponse } from "@enmo/shared";
+import {
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
+  LoginRequest,
+  PasswordResetPreviewRequest,
+  PasswordResetPreviewResponse,
+  ResetPasswordRequest,
+  SessionResponse,
+} from "@enmo/shared";
 import { markWelcomed } from "../services/client-setup";
 import type { FastifyRequest } from "fastify";
 import { MINUTE_MS } from "../lib/clock";
@@ -12,10 +20,18 @@ import {
 } from "../plugins/auth";
 import { rateLimitGuard } from "../plugins/security";
 import { changePassword, currentSession, login, logout } from "../services/auth";
+import {
+  previewPasswordReset,
+  requestPasswordReset,
+  resetPassword,
+} from "../services/password-resets";
 import type { RouteModule } from "../types";
 
 /*
- * POST /auth/login · POST /auth/logout · GET /auth/me · POST /auth/password (DESIGN §E).
+ * POST /auth/login · POST /auth/logout · GET /auth/me · POST /auth/password (DESIGN §E), and the
+ * public half of a forgotten password (services/password-resets.ts): POST /auth/password/forgot
+ * asks the admins for a link, /auth/password/reset/preview and /auth/password/reset use one. The
+ * link's secret travels in the body, never in the URL, so no log ever holds it.
  */
 
 /** Login throttles: per client IP and per target account, each over one minute. */
@@ -27,10 +43,19 @@ const LOGIN_RATE_LIMITS = {
 /** Guessing the current password from a hijacked session is throttled per user. */
 const PASSWORD_CHANGE_RATE_LIMIT = { max: 5, timeWindowMs: MINUTE_MS } as const;
 
+/** Asking for a link: a few times an hour per place and per account is plenty. */
+const FORGOT_RATE_LIMITS = {
+  perIp: { max: 10, timeWindowMs: 15 * MINUTE_MS },
+  perEmail: { max: 3, timeWindowMs: 15 * MINUTE_MS },
+} as const;
+
+/** Opening and using links, per client IP. Guessing 256 random bits is hopeless at any rate. */
+const RESET_RATE_LIMIT = { max: 20, timeWindowMs: MINUTE_MS } as const;
+
 // Both run as preHandlers, i.e. after validation: the body is a LoginRequest (email normalised)
 // and the onRequest `authenticate` guard has set request.user.
 const loginEmail = (request: FastifyRequest) =>
-  `email:${(request.body as LoginRequest | undefined)?.email ?? ""}`;
+  `email:${(request.body as { email?: string } | undefined)?.email ?? ""}`;
 const sessionUserId = (request: FastifyRequest) => `user:${request.user?.id ?? ""}`;
 
 export const authRoutes: RouteModule = (app) => {
@@ -42,6 +67,17 @@ export const authRoutes: RouteModule = (app) => {
   const passwordRateLimit = rateLimitGuard(
     app,
     [{ ...PASSWORD_CHANGE_RATE_LIMIT, keyGenerator: sessionUserId }],
+    (seconds) => `Too many attempts. Try again in ${seconds}s.`,
+  );
+
+  const forgotRateLimit = rateLimitGuard(
+    app,
+    [FORGOT_RATE_LIMITS.perIp, { ...FORGOT_RATE_LIMITS.perEmail, keyGenerator: loginEmail }],
+    () => "Too many requests. Try again in a little while, or ask an admin directly.",
+  );
+  const resetRateLimit = rateLimitGuard(
+    app,
+    [RESET_RATE_LIMIT],
     (seconds) => `Too many attempts. Try again in ${seconds}s.`,
   );
 
@@ -98,7 +134,47 @@ export const authRoutes: RouteModule = (app) => {
         currentUser(request),
         request.body,
         requestMeta(request),
+        app.deps.clock.now(),
       );
+      return reply.status(204).send();
+    },
+  );
+
+  app.post(
+    "/auth/password/forgot",
+    {
+      config: { public: true },
+      preHandler: forgotRateLimit,
+      schema: { body: ForgotPasswordRequest },
+    },
+    async (request, reply) => {
+      await requestPasswordReset(app.deps, request.body, requestMeta(request));
+      return reply.status(204).send();
+    },
+  );
+
+  app.post(
+    "/auth/password/reset/preview",
+    {
+      config: { public: true },
+      preHandler: resetRateLimit,
+      schema: {
+        body: PasswordResetPreviewRequest,
+        response: { 200: PasswordResetPreviewResponse },
+      },
+    },
+    (request) => previewPasswordReset(app.deps, request.body.token),
+  );
+
+  app.post(
+    "/auth/password/reset",
+    {
+      config: { public: true },
+      preHandler: resetRateLimit,
+      schema: { body: ResetPasswordRequest },
+    },
+    async (request, reply) => {
+      await resetPassword(app.deps, request.body, requestMeta(request));
       return reply.status(204).send();
     },
   );

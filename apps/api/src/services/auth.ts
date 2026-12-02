@@ -10,6 +10,7 @@ import type { Clock } from "../lib/clock";
 import { AppError, unauthenticated } from "../lib/errors";
 import { newestEventId } from "../realtime/sse";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
+import { revokeResetLinksFor } from "./password-reset-links";
 import {
   createSession,
   deleteSessionByToken,
@@ -128,7 +129,7 @@ export async function currentSession(prisma: DbClient, userId: string): Promise<
 
 /**
  * Requires the current password. Signs the user out of every other session; the one making the
- * change stays signed in. A wrong current password is a field error (400), not a 401, because a
+ * change stays signed in. A reset link made for the old password stops working. A wrong current password is a field error (400), not a 401, because a
  * 401 tells the web client the session itself is gone.
  */
 export async function changePassword(
@@ -136,6 +137,7 @@ export async function changePassword(
   actor: { id: string; sessionId: string },
   input: ChangePasswordRequest,
   meta: RequestMeta,
+  now: Date,
 ): Promise<void> {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: actor.id },
@@ -150,7 +152,11 @@ export async function changePassword(
 
   const passwordHash = await hashPassword(input.newPassword);
   await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: actor.id }, data: { passwordHash } });
+    await tx.user.update({
+      where: { id: actor.id },
+      data: { passwordHash, passwordResetRequestedAt: null },
+    });
+    const resetLinksRevoked = await revokeResetLinksFor(tx, actor.id, now);
     const otherSessionsRevoked = await deleteUserSessions(tx, actor.id, {
       exceptSessionId: actor.sessionId,
     });
@@ -159,7 +165,7 @@ export async function changePassword(
       action: AUDIT_ACTIONS.authPasswordChange,
       entityType: AUDIT_ENTITY.user,
       entityId: actor.id,
-      data: { otherSessionsRevoked },
+      data: { otherSessionsRevoked, ...(resetLinksRevoked > 0 ? { resetLinksRevoked } : {}) },
       ip: meta.ip,
     });
   });
