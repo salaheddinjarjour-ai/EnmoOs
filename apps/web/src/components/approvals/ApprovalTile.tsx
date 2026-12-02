@@ -56,13 +56,11 @@ export function ApprovalTile({
                 <PostTypeChip type={post.type} />
               </p>
               <p
-                className="truncate text-xs text-steel"
+                className="names-row truncate text-xs text-steel"
                 title={`${isolate(client.name)} · ${isolate(campaign.name)}`}
               >
-                <span className="text-paper/85">
-                  <UserText>{client.name}</UserText>
-                </span>{" "}
-                · <UserText>{campaign.name}</UserText>
+                <UserText className="text-paper/85">{client.name}</UserText> ·{" "}
+                <UserText>{campaign.name}</UserText>
               </p>
             </div>
             {selectable ? (

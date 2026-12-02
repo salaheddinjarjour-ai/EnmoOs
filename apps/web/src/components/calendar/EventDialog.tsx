@@ -56,6 +56,7 @@ import {
   versionLabel,
 } from "./plan-model";
 import { formatTimeIn } from "./zoned-time";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * One calendar item in full: when it goes out (client time, and the viewer's), who picked the slot
@@ -189,11 +190,14 @@ function ProposalDetails({
           <span className="flex flex-col">
             <span>
               {formatDayTimeIn(item.slotStart, item.timezone)}{" "}
-              <span className="tabular-nums text-xs text-steel">{item.timezone}</span>
+              <span className="tabular-nums text-xs text-steel">{zoneName(item.timezone)}</span>
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">
-                {t("{time} your time ({timezone})", { time: time.viewer, timezone: viewerZone })}
+                {t("{time} your time ({timezone})", {
+                  time: time.viewer,
+                  timezone: zoneName(viewerZone),
+                })}
               </span>
             ) : null}
           </span>
@@ -241,7 +245,7 @@ function ProposalDetails({
               newVersionTitle(item.clientName, item.platform, saved.version),
               t("{time} ({timezone}), waiting for approval.", {
                 time: formatDayTimeIn(saved.slotStart, saved.timezone),
-                timezone: saved.timezone,
+                timezone: zoneName(saved.timezone),
               }),
             );
             onCloseItem(item.id);
@@ -309,7 +313,7 @@ function GhostDetails({
         onSuccess: (job) => {
           toast.success(
             t("Scheduled on {platform}", { platform }),
-            `${formatDayTimeIn(job.scheduledFor, job.timezone)} (${job.timezone}).`,
+            `${formatDayTimeIn(job.scheduledFor, job.timezone)} (${zoneName(job.timezone)}).`,
           );
           onClose();
         },
@@ -405,11 +409,14 @@ function JobDetails({
           <span className="flex flex-col">
             <span>
               {formatDayTimeIn(item.scheduledFor, item.timezone)}{" "}
-              <span className="tabular-nums text-xs text-steel">{item.timezone}</span>
+              <span className="tabular-nums text-xs text-steel">{zoneName(item.timezone)}</span>
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">
-                {t("{time} your time ({timezone})", { time: time.viewer, timezone: viewerZone })}
+                {t("{time} your time ({timezone})", {
+                  time: time.viewer,
+                  timezone: zoneName(viewerZone),
+                })}
               </span>
             ) : null}
           </span>

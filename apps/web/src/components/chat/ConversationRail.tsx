@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import type { ConversationDto } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -197,7 +197,7 @@ function RailItem({ conversation, current }: { conversation: ConversationDto; cu
       )}
     >
       <span dir="auto" className="truncate text-[13px] font-medium text-app-start">
-        {conversation.title}
+        {tMessage(conversation.title)}
       </span>
       <span className="flex items-center gap-1.5 text-[11px] text-steel">
         <span>{conversationTag(conversation)}</span>

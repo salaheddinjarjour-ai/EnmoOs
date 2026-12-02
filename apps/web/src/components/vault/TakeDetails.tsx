@@ -1,4 +1,4 @@
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import {
   VariantFrameParams,
   type AssetDto,
@@ -45,7 +45,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
             dir="auto"
             className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-paper/90 text-app-start"
           >
-            {take.prompt}
+            {tMessage(take.prompt)}
           </pre>
         </Detail>
       )}

@@ -50,6 +50,7 @@ import {
   testNumbersNote,
   VS_USUAL_HELP,
 } from "./results-model";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * Results (Phase 2, unit E): how one client's posts did, in the client's own days. The numbers are
@@ -360,7 +361,7 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
               {
                 client: <Name>{data.client.name}</Name>,
                 period: formatPeriod(data.from, data.to),
-                timezone: data.timezone,
+                timezone: zoneName(data.timezone),
               },
             )}
           </>
@@ -376,7 +377,7 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
               posts, the tables below have a row per platform post. */}
           {t("{period} · {timezone} time", {
             period: formatPeriod(data.from, data.to),
-            timezone: data.timezone,
+            timezone: zoneName(data.timezone),
           })}
           {" · "}
           {measuredLine(totals.measured, totals.variants)}

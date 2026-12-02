@@ -708,4 +708,12 @@ export const post: Dictionary = {
   "slide {slideIndex}": "الشريحة {slideIndex}",
   Seed: "رقم البذرة",
   Asset: "المعرّف",
+
+  // The video player's own buttons (post/usePlayerLabels.ts).
+  "Pause video": "إيقاف الفيديو مؤقتًا",
+  "Mute sound": "كتم الصوت",
+  "Unmute sound": "تشغيل الصوت",
+  "Change volume": "مستوى الصوت",
+  "Enter Fullscreen": "ملء الشاشة",
+  "Exit fullscreen": "الخروج من ملء الشاشة",
 };

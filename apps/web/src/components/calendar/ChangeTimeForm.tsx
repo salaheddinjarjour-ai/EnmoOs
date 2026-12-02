@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import type { ChangeScheduleMutation } from "@/hooks/useSchedulePlan";
 import { errorMessage } from "@/lib/api";
 import { changeError, sameTime } from "./plan-model";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * "Change time" for a suggested publishing time (milestone 7): a day and an hour in the client's
@@ -94,7 +95,7 @@ export function ChangeTimeForm({
           className="w-44"
         />
         <Input
-          label={t("Time ({timezone})", { timezone })}
+          label={t("Time ({timezone})", { timezone: zoneName(timezone) })}
           type="time"
           value={time}
           required

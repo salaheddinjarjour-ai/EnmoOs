@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import { aspectRatioFor, type AssetThumbDto, type PostDto } from "@enmo/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -185,7 +185,7 @@ function Shot({
       <details className="text-xs text-steel">
         <summary className="cursor-pointer font-medium">{t("Prompt")}</summary>
         <pre dir="auto" className="mt-2 whitespace-pre-wrap text-paper/80 text-app-start">
-          {shown.prompt}
+          {tMessage(shown.prompt)}
         </pre>
       </details>
       <RegenerateForm

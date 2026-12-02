@@ -29,6 +29,8 @@ export default defineConfig(
     "**/playwright-report/",
     "**/test-results/",
     "**/next-env.d.ts",
+    // Next's parser reads .mts as JavaScript; a file of declarations has nothing to lint.
+    "**/*.d.mts",
   ]),
 
   js.configs.recommended,

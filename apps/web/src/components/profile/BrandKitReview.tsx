@@ -40,6 +40,7 @@ import {
   typeSlotIsSet,
   type ReviewDraft,
 } from "./profile-model";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * A finished scan, for a person to go through. Each part the scan offers has a tick and can be
@@ -335,13 +336,13 @@ export function BrandKitReview({
           {findings.fonts.length === 0
             ? t("No fonts were found on the site.")
             : t("On the site: {fonts}.", {
-                fonts: findings.fonts
-                  .map((font) =>
+                fonts: commaList(
+                  findings.fonts.map((font) =>
                     font.brandFont
                       ? font.family
                       : t("{font} (not one we ship)", { font: font.family }),
-                  )
-                  .reduce((a, b) => t("{a}, {b}", { a, b })),
+                  ),
+                ),
               })}
         </p>
         {TYPE_SLOTS.map((slot) => {

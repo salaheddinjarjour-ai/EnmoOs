@@ -362,6 +362,23 @@ dialog {
   }
 }
 
+/*
+ * With truncate, on a line of names side by side ("client · campaign"). Cut at the line's end, an
+ * English name in the Arabic app would lose its first letters; here each name is cut at its own end.
+ */
+@utility names-row {
+  :root[dir="rtl"] & {
+    display: flex;
+    column-gap: 0.25em;
+
+    & > * {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
 /* A row that scrolls sideways without drawing a bar under it. */
 @utility scrollbar-none {
   scrollbar-width: none;

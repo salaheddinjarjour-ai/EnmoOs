@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { withClient } from "@/lib/client-param";
 import { setupPath } from "@/lib/welcome";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * One client project, as Home and the Clients list both show it (milestone 8): its name (a link to
@@ -50,7 +51,7 @@ export function ProjectCard({
                 {client.name}
               </Link>
             </Heading>
-            <p className="text-xs font-medium text-steel">{client.timezone}</p>
+            <p className="text-xs font-medium text-steel">{zoneName(client.timezone)}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">

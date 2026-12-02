@@ -8,6 +8,7 @@ import {
   type DiscoveryProfile,
 } from "@enmo/shared";
 import { PALETTE_SLOTS, paletteSlotIsSet } from "@/components/profile/profile-model";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * The words around a discovery questionnaire, kept apart from the screens: what an import filled
@@ -35,7 +36,7 @@ export function importNote(discovery: ClientDiscovery, profile: DiscoveryProfile
       source: discovery.source,
     }),
     fields.length > 0
-      ? t("Filled in: {fields}.", { fields: fields.reduce((a, b) => t("{a}, {b}", { a, b })) })
+      ? t("Filled in: {fields}.", { fields: commaList(fields) })
       : t("Filled in: nothing recognised."),
   ];
   if (profile.otherPlatforms) {

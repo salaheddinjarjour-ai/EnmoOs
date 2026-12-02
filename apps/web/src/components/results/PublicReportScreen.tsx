@@ -22,6 +22,7 @@ import {
   viewsLine,
   VS_USUAL_HELP,
 } from "./results-model";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * /report/[token]: what a client opens from the link the team sent (Phase 2, unit E). No account:
@@ -82,7 +83,7 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
         <p className="text-sm text-steel">
           {t("{period} · {timezone} time", {
             period: formatPeriod(report.periodStart, report.periodEnd),
-            timezone: report.timezone,
+            timezone: zoneName(report.timezone),
           })}
         </p>
         <Button

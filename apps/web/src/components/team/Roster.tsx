@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { UserText } from "@/components/ui/UserText";
 import { SkillBody } from "./SkillBody";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * The roster: who the agents are, what each one owns, and the craft notes it carries into every
@@ -235,7 +236,7 @@ export function Roster({
                 </p>
                 <p className="sr-only">
                   {t("Carried by {agents}.", {
-                    agents: skill.agents.map((agent) => AGENT_LABEL[agent]).join(t(", ##list")),
+                    agents: commaList(skill.agents.map((agent) => AGENT_LABEL[agent])),
                   })}
                 </p>
               </div>

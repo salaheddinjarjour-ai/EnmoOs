@@ -9,6 +9,7 @@ import { clientSwitchHref, needsClient, showsClientBar } from "@/lib/context-too
 import { useCurrentClientId, useShownClientId } from "@/lib/current-client";
 import { activeNavItem } from "@/lib/nav";
 import { initials } from "./UserMenu";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * Which client the person is working for, and the one place to change it. It is on every screen
@@ -69,7 +70,9 @@ function Bar() {
         ) : null}
       </div>
       {current ? (
-        <span className="hidden text-xs font-medium text-steel sm:block">{current.timezone}</span>
+        <span className="hidden text-xs font-medium text-steel sm:block">
+          {zoneName(current.timezone)}
+        </span>
       ) : null}
     </div>
   );

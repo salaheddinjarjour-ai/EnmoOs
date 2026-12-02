@@ -23,6 +23,7 @@ import {
   type CalendarState,
 } from "./calendar-model";
 import { CalendarStateMark, STATE_WORD } from "./CalendarStateMark";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * One item in a day cell: a thumbnail, the time in the client's zone (the viewer's on hover), the
@@ -198,7 +199,7 @@ export function EventChip({
   ]
     .filter(Boolean)
     .join(" ");
-  const name = [shown, label].join(t(", ##list"));
+  const name = commaList([shown, label]);
 
   if (liveUrl && !overlay) {
     return (

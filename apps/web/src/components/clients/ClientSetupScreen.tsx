@@ -26,6 +26,7 @@ import {
   proposalToReview,
   summarizeSources,
 } from "./onboarding-model";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * Steps 2 and 3 of a client project (full experience plan, milestone 2), on one page: add what you
@@ -132,8 +133,7 @@ function Setup({ client }: { client: ClientDto }) {
       : null,
     sources.website === "read" ? t("website read") : null,
   ].filter((part): part is string => part !== null);
-  const materials =
-    read.length > 0 ? read.reduce((a, b) => t("{a}, {b}", { a, b })) : t("Nothing read yet");
+  const materials = read.length > 0 ? commaList(read) : t("Nothing read yet");
 
   function open() {
     complete.mutate(undefined, {

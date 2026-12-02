@@ -40,6 +40,7 @@ import { ClientAccessTab } from "./tabs/ClientAccessTab";
 import { ConnectionsTab } from "./tabs/ConnectionsTab";
 import { ContractsTab } from "./tabs/ContractsTab";
 import { ProfileTab } from "./tabs/ProfileTab";
+import { zoneName } from "@/lib/zone-name";
 
 export function ClientDetailScreen({ clientId }: { clientId: string }) {
   const client = useClient(clientId);
@@ -200,7 +201,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
         meta={
           <>
             <span className="tabular-nums text-xs text-steel">
-              <bdi dir="ltr">/{client.slug}</bdi> · <bdi dir="ltr">{client.timezone}</bdi>
+              <bdi dir="ltr">/{client.slug}</bdi> · <bdi>{zoneName(client.timezone)}</bdi>
             </span>
             <PlatformBadges platforms={client.enabledPlatforms} />
             {archived ? (

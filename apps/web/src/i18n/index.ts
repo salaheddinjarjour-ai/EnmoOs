@@ -1,4 +1,4 @@
-import { Fragment, createElement, type ReactNode } from "react";
+import { Fragment, createElement, isValidElement, type ReactNode } from "react";
 
 /*
  * The app's two languages. The English text in the source is the key: `t("New task")` shows "New
@@ -66,12 +66,15 @@ const FSI = String.fromCharCode(0x2068);
 const PDI = String.fromCharCode(0x2069);
 
 /**
- * A value inside an Arabic sentence: Latin text (a client's name, a file's) is isolated, or its
- * punctuation and the words after it would jump to the other side. An address is left whole.
+ * What the Arabic around it would turn over: Latin text, whose punctuation and next words jump to the
+ * other side, and figures held together by a sign (2026-12-08, 1080×1920, +20 100, -5%).
  */
+const TURNS = /[A-Za-z]|\d[-×]\d|[+-]\d/;
+
+/** A value inside an Arabic sentence: kept apart if it would turn over. An address is left whole. */
 function shown(value: Value): string {
   const text = String(value ?? "");
-  if (active !== "ar" || !/[A-Za-z]/.test(text) || /^https?:\/\//.test(text)) return text;
+  if (active !== "ar" || !TURNS.test(text) || /^https?:\/\//.test(text)) return text;
   return `${FSI}${text}${PDI}`;
 }
 
@@ -84,11 +87,18 @@ function fill(text: string, values: Readonly<Record<string, Value>> | undefined)
 
 const arabicPlural = new Intl.PluralRules("ar");
 
+/** The number a value stands for, also when it is drawn inside an element: <strong>3</strong>. */
+function numberOf(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return value.trim() === "" ? NaN : Number(value.replace(/,/g, ""));
+  return isValidElement<{ children?: unknown }>(value) ? numberOf(value.props.children) : NaN;
+}
+
 function look(message: string, values: Readonly<Record<string, unknown>> | undefined): string {
   const entry = active === "ar" ? dictionary[message] : undefined;
   if (entry === undefined) return withoutContext(message);
   if (typeof entry === "string") return entry;
-  const count = Number(values?.[entry.by ?? "count"]);
+  const count = numberOf(values?.[entry.by ?? "count"]);
   return (Number.isFinite(count) ? entry[arabicPlural.select(count)] : undefined) ?? entry.other;
 }
 

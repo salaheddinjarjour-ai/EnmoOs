@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import { PROVIDER_USAGE_DEFAULT_DAYS } from "@enmo/shared";
 import { PROVIDER_AREA_LABEL } from "@/i18n/shared";
 import { SkeletonText } from "@/components/ui/Skeleton";
@@ -59,7 +59,7 @@ export function ProviderUsageCard() {
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-paper">
                       {PROVIDER_AREA_LABEL[line.area]}
-                      <span className="font-normal text-steel">{line.provider}</span>
+                      <span className="font-normal text-steel">{tMessage(line.provider)}</span>
                       {line.simulated ? (
                         <span className="rounded-full bg-amber-400/12 px-2 py-px text-[11px] font-medium text-amber-200">
                           {t("Test")}

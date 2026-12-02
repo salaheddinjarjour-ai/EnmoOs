@@ -13,6 +13,8 @@ import { publishMark, type PublishMarkStatus } from "@/components/post/publishin
 import { ApiError, errorMessage } from "@/lib/api";
 import { CLIENT_PARAM } from "@/lib/client-param";
 import { formatDayTimeIn, formatShortDay } from "./calendar-model";
+import { zoneName } from "@/lib/zone-name";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * The publishing plan's view model (full experience plan, milestone 7): where the plan lives in
@@ -350,7 +352,7 @@ export function approveSummary(results: readonly ApproveScheduleResult[]): {
       ? tPlural(refused, { one: "{count} time not approved", other: "{count} times not approved" })
       : null,
   ].filter((part): part is string => part !== null);
-  const title = parts.length > 0 ? parts.join(t(", ##list")) : t("Nothing to approve");
+  const title = parts.length > 0 ? commaList(parts) : t("Nothing to approve");
   if (refused > 0) {
     return {
       tone: approved === 0 && already === 0 ? "error" : "info",
@@ -520,5 +522,7 @@ export function postCounts(readiness: Pick<PublishingReadiness, "posts">): PostC
 
 /** "Times are in Asia/Riyadh, the client's time zone." */
 export function timezoneNote(timezone: string): string {
-  return t("Times are in {timezone}, the client's time zone.", { timezone });
+  return t("Times are in {timezone}, the client's time zone.", {
+    timezone: zoneName(timezone),
+  });
 }

@@ -25,6 +25,7 @@ import { errorMessage } from "@/lib/api";
 import { SkillBody } from "../SkillBody";
 import { LineDiff } from "./LineDiff";
 import { ACCEPTED_FILE_TYPES, fileToRequest, titleOfText, UnreadableFile } from "./read-file";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * Teach the team (roadmap item 6). Paste notes or drop a PDF, Word, Markdown or text file; the
@@ -448,7 +449,7 @@ function ProposalRow({
             {proposal.title ? (
               <UserText>{proposal.title}</UserText>
             ) : (
-              agents.map((agent) => AGENT_LABEL[agent]).join(t(", ##list"))
+              commaList(agents.map((agent) => AGENT_LABEL[agent]))
             )}
           </span>
           <Badge

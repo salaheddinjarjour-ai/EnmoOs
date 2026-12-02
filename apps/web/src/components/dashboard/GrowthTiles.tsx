@@ -25,6 +25,7 @@ import {
   scoredWeeks,
 } from "./growth-model";
 import { ScoreChart } from "./ScoreChart";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * The North Star (MASTER_PLAN §09, DESIGN §F "Growth dashboard v1"): Brief→Live and Brief→Ready
@@ -51,9 +52,11 @@ const BY_HAND: Readonly<Record<PostType, (hours: number) => string>> = {
 const HOURS_SAVED_RULE = t(
   "An estimate: {entries} by hand, less {count} minutes of review per approval round.",
   {
-    entries: (Object.entries(MANUAL_MINUTES) as [PostType, number][])
-      .map(([type, minutes]) => BY_HAND[type](minutes / 60))
-      .join(t(", ##list")),
+    entries: commaList(
+      (Object.entries(MANUAL_MINUTES) as [PostType, number][]).map(([type, minutes]) =>
+        BY_HAND[type](minutes / 60),
+      ),
+    ),
     count: APPROVAL_ROUND_MINUTES,
   },
 );

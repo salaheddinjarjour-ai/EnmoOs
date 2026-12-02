@@ -21,6 +21,7 @@ import { useUpdateClient } from "@/hooks/useClients";
 import { errorMessage, fieldErrors } from "@/lib/api";
 import { EditorForm, EditorSection, SaveBar } from "./EditorFrame";
 import { hexTypingError, parseHex } from "./visual-style-model";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * Visual style tab: the VisualStyleTokens the Visual Director keeps consistent across shots.
@@ -351,7 +352,7 @@ const OVERLAY_PLACEMENT: Readonly<Record<OverlayPosition, string>> = {
 function CharacterSheet({ name, style }: { name: string; style: VisualStyleTokens }) {
   const { palette, typography, overlay } = style;
   const mood = style.keywords.slice(0, 3).join(" · ");
-  const inRow = (items: readonly string[]) => items.reduce((a, b) => t("{a}, {b}", { a, b }));
+  const inRow = (items: readonly string[]) => commaList(items);
 
   return (
     <figure className="grid grid-cols-1 gap-6 rounded-xl border border-line bg-panel p-5 sm:grid-cols-[11rem_1fr]">

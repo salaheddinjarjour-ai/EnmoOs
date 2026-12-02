@@ -3,6 +3,7 @@
 import { t } from "@/i18n";
 import { useMemo } from "react";
 import { Select, type SelectOption } from "@/components/ui/Select";
+import { zoneOption } from "@/lib/zone-name";
 
 let cachedZones: readonly string[] | undefined;
 
@@ -29,7 +30,7 @@ export function TimeZoneSelect({
     const zones = timeZones();
     // Keep a stored zone selectable even if this browser's Intl data doesn't list it.
     const all = zones.includes(value) ? zones : [value, ...zones];
-    return all.map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
+    return all.map((zone) => ({ value: zone, label: zoneOption(zone) }));
   }, [value]);
 
   return (

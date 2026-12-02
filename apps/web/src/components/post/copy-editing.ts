@@ -9,6 +9,7 @@ import {
   type CopywriterOutput,
 } from "@enmo/shared";
 import { ApiError } from "../../lib/api";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * Banned-word plumbing for the CopyEditor. The editor scans the draft with the same matcher and
@@ -71,7 +72,7 @@ export function describeHits(hits: readonly BannedWordHitDto[] | undefined): str
   return tPlural(
     terms.length,
     { one: "Banned word: {terms}", other: "Banned words: {terms}" },
-    { terms: terms.map((term) => t("“{term}”", { term })).join(t(", ##list")) },
+    { terms: commaList(terms.map((term) => t("“{term}”", { term }))) },
   );
 }
 

@@ -1,4 +1,5 @@
-import { t, tPlural } from "@/i18n";
+import { tPlural } from "@/i18n";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * A line diff for a rewritten craft note (roadmap item 6): the team reads what changed, not the
@@ -57,10 +58,10 @@ export function diffLines(before: string, after: string): DiffLine[] {
 export function diffSummary(lines: readonly DiffLine[]): string {
   const added = lines.filter((line) => line.kind === "added").length;
   const removed = lines.filter((line) => line.kind === "removed").length;
-  return [
-    added > 0 ? tPlural(added, { one: "+{count} line", other: "+{count} lines" }) : null,
-    removed > 0 ? tPlural(removed, { one: "-{count} line", other: "-{count} lines" }) : null,
-  ]
-    .filter(Boolean)
-    .join(t(", ##list"));
+  return commaList(
+    [
+      added > 0 ? tPlural(added, { one: "+{count} line", other: "+{count} lines" }) : null,
+      removed > 0 ? tPlural(removed, { one: "-{count} line", other: "-{count} lines" }) : null,
+    ].filter((part) => part !== null),
+  );
 }

@@ -28,6 +28,7 @@ import { errorMessage } from "@/lib/api";
 import { nextStepDefaults } from "./approval-chain-editor-model";
 import { chainTeamIssues } from "./chain-health";
 import { EditorForm, EditorSection, SaveBar } from "./EditorFrame";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * ApprovalChainEditor (DESIGN §E): 1–5 ordered steps, each with a name, approver roles, named
@@ -484,7 +485,7 @@ function EligibleApprovers({ step, team }: { step: ApprovalStep; team: readonly 
   const eligible = eligibleApprovers(step, team);
   const shown = eligible.slice(0, MAX_NAMES_SHOWN).map((member) => member.name);
   const more = eligible.length - shown.length;
-  const names = shown.length > 0 ? shown.reduce((a, b) => t("{a}, {b}", { a, b })) : "";
+  const names = shown.length > 0 ? commaList(shown) : "";
   return (
     <p
       className={cx(

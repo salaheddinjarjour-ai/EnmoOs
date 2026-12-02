@@ -74,6 +74,7 @@ import {
   type CheckLine,
   type RowOutcome,
 } from "./plan-model";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * The publishing plan (full experience plan, milestone 7), one client at a time like Results, or
@@ -423,7 +424,7 @@ export function PlanScreen() {
                       newVersionTitle(saved.ref, saved.platform, saved.version),
                       t("{time} ({timezone}), waiting for approval.", {
                         time: proposalWhen(saved),
-                        timezone: saved.timezone,
+                        timezone: zoneName(saved.timezone),
                       }),
                     );
                   }}

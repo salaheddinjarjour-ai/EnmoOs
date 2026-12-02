@@ -830,7 +830,6 @@ export const chat: Dictionary = {
   "Open on the site": "فتح على الموقع",
   "Play “{heading}”": "تشغيل «{heading}»",
   Play: "تشغيل",
-  "Play video": "تشغيل الفيديو",
   "Transcript ready": "النص المكتوب جاهز",
   "The transcript failed": "تعذّر تفريغ التسجيل نصًا",
   "Your words about it": "ملاحظتك عنه",

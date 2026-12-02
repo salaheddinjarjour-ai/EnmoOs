@@ -49,6 +49,7 @@ import {
   type TextKey,
 } from "./onboarding-model";
 import { PlatformPicker } from "./platforms";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * A proposed profile, for a person to go through: one row per field with its source. A field the
@@ -127,11 +128,7 @@ function Row({
 
 /** A field's value as one line: a text as it is, a list as "a, b, c". */
 const asLine = (value: string | readonly string[]): string =>
-  typeof value === "string"
-    ? value
-    : value.length > 0
-      ? value.reduce((a, b) => t("{a}, {b}", { a, b }))
-      : "";
+  typeof value === "string" ? value : value.length > 0 ? commaList(value) : "";
 
 const now = (value: string | readonly string[]): string => {
   const text = asLine(value);

@@ -5,6 +5,7 @@ import type {
   OnboardingSourceStatus,
   UploadDto,
 } from "@enmo/shared";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * The client's project overview as plain data: what its profile says now, where that came from,
@@ -27,7 +28,7 @@ export interface OverviewProfile {
 
 const text = (value: string): string | null => value.trim() || null;
 const list = (values: readonly string[]): string | null =>
-  values.length > 0 ? values.reduce((a, b) => t("{a}, {b}", { a, b })) : null;
+  values.length > 0 ? commaList(values) : null;
 
 const DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",

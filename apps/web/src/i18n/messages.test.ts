@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import * as shared from "@enmo/shared";
+import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { collectLeaks, collectMessages, placeholders } from "../../scripts/i18n.mjs";
 import { AR, ARRIVING, PARTS } from "./ar";
-import { activate, rich, t, tMessage, tPlural, type Entry } from "./index";
+import { activate, rich, richPlural, t, tMessage, tPlural, type Entry } from "./index";
 
 /*
  * Every text a person can see has its Arabic, and says the same thing with the same values. What
@@ -209,6 +210,14 @@ describe("the engine", () => {
       );
     }
     expect(performance.now() - began).toBeLessThan(2_000);
+  });
+
+  it("counts a number drawn inside an element", () => {
+    activate("ar", { "{count} posts wait": { one: "منشور واحد ينتظر", other: "{count} تنتظر" } });
+    const bold = createElement("strong", null, 1);
+    const forms = { one: "{count} post waits", other: "{count} posts wait" };
+    expect(richPlural(1, forms, { count: bold })).toBe("منشور واحد ينتظر");
+    expect(tPlural(1, forms, { count: "1" })).toBe("منشور واحد ينتظر");
   });
 
   it("puts elements where the Arabic wants them", () => {

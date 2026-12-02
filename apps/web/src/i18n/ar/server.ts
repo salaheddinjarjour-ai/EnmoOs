@@ -75,18 +75,36 @@ const forEachOf = (
   entries: (...row: string[]) => Dictionary,
 ): Dictionary => Object.assign({}, ...rows.map((row) => entries(...row))) as Dictionary;
 
-const PLATFORMS = [
+/**
+ * "The design can't be saved" for "The design can't be saved: {problem}": what is left of a sentence
+ * once the reason at its end has been recognised (see listed).
+ */
+const withOpenings = (entries: Dictionary): Dictionary => {
+  const opening = /: \{(\w+)\}\.?$/;
+  const shorter = Object.entries(entries).flatMap(([key, entry]) => {
+    const value = opening.exec(key)?.[1];
+    return value && typeof entry === "string" && opening.exec(entry)?.[1] === value
+      ? [[key.replace(opening, ""), entry.replace(opening, "")] as const]
+      : [];
+  });
+  return { ...Object.fromEntries(shorter), ...entries };
+};
+
+const PLATFORMS: readonly (readonly string[])[] = [
   ["Instagram", "إنستغرام"],
   ["Facebook", "فيسبوك"],
   ["TikTok", "تيك توك"],
-] as const;
+];
+
+/** As a rule that only the model was meant to read names them. */
+const PLATFORM_CODES = PLATFORMS.map(([name, arabic]) => [name!.toUpperCase(), arabic!]);
 
 /**
  * A reason that opens with the platform, once for each: a key that opens with a {value} would also
  * match the end of the longer sentence such a reason is put in.
  */
-const perPlatform = (entries: Dictionary): Dictionary =>
-  forEachOf(PLATFORMS, (platform, arabic) =>
+const perPlatform = (entries: Dictionary, platforms = PLATFORMS): Dictionary =>
+  forEachOf(platforms, (platform, arabic) =>
     also(
       entries,
       (text) => text.replaceAll("{platform}", platform),
@@ -114,6 +132,17 @@ const sharedLabels: Dictionary = {
   Pinterest: "بنترست",
   WhatsApp: "واتساب",
   Telegram: "تيليغرام",
+
+  // The codes some rules are written with.
+  INSTAGRAM: "إنستغرام",
+  FACEBOOK: "فيسبوك",
+  TIKTOK: "تيك توك",
+  REEL: "ريل",
+  STORY: "ستوري",
+  CAROUSEL: "كاروسيل",
+  STATIC: "صورة ثابتة",
+  IMAGE: "صورة",
+  VIDEO: "فيديو",
 
   // progress.ts: what an agent is doing, after its name.
   reviewing: "قيد المراجعة",
@@ -732,7 +761,8 @@ const accountErrors: Dictionary = {
   "Change your own password from the account menu, or ask another admin":
     "غيّر كلمة مرورك من قائمة الحساب، أو اطلب ذلك من مشرف آخر",
   "{name} is deactivated. Reactivate them first": "حساب {name} معطَّل. أعد تفعيله أولًا",
-  "{email} is deactivated": "الحساب {email} معطَّل",
+  // Kept in one piece, or the two halves of the address would change places.
+  "{account}@{domain} is deactivated": "الحساب \u2066{account}@{domain}\u2069 معطَّل",
 };
 
 /** services: clients, their setup, profile and website. */
@@ -2455,6 +2485,7 @@ const stops: Dictionary = {
     "Remotion timed out after {time} ms": "لم يكتمل العمل في Remotion خلال {time} مللي ثانية",
     "Remotion could not render the reel: {reason}": "تعذّر توليد الريل في Remotion: {reason}",
     "Remotion failed: {reason}": "تعذّر العمل في Remotion: {reason}",
+    "ffmpeg exited with {code}": "توقف ffmpeg برمز {code}",
     "ffmpeg timed out after {time} ms while assembling the video":
       "لم يكتمل دمج مشاهد الفيديو في ffmpeg خلال {time} مللي ثانية",
     "ffmpeg exited with {code} while assembling the video":
@@ -2470,6 +2501,10 @@ const stops: Dictionary = {
       "مقطع المشهد {position} \u200f({file}) غير موجود في التخزين",
     "Could not read the clip of scene {position} from storage: {reason}":
       "تعذّرت قراءة مقطع المشهد {position} من التخزين: {reason}",
+    "Downloading the clip of scene {position} answered {status}":
+      "تعذّر تنزيل مقطع المشهد {position} \u200f({status})",
+    "Remotion finished but wrote no {file}": "أنهى Remotion العمل دون كتابة الملف {file}",
+    "Could not store {file}: {reason}": "تعذّر حفظ {file}: {reason}",
     "Could not download the clip of scene {position}: {reason}":
       "تعذّر تنزيل مقطع المشهد {position}: {reason}",
 
@@ -2698,6 +2733,8 @@ const chatNotes: Dictionary = {
     "حظر العميل كلمة «{word}»، وهي مستخدمة في {place}. أعد صياغته من دونها، وسيُراجع المنشور كله قبل نشره.",
   'The client has banned "{word}", and the post uses it in {places} and {last}. Rewrite those without it; the whole post is checked again before it goes out.':
     "حظر العميل كلمة «{word}»، وهي مستخدمة في {places} و{last}. أعد صياغتها من دونها، وسيُراجع المنشور كله قبل نشره.",
+  'The client has banned "{word}" and "{second}": "{same}" is used in {place}; "{other}" is used in {otherPlace}. Rewrite those without them; the whole post is checked again before it goes out.':
+    "حظر العميل الكلمتين «{word}» و«{second}». «{same}» مستخدمة في {place}؛ و«{other}» مستخدمة في {otherPlace}. أعد الصياغة من دونهما، وسيُراجع المنشور كله قبل نشره.",
   "{problem}. Rewrite the copy without them.": "{problem}. أعد كتابة النص من دونها.",
   ...forEachOf(
     [
@@ -2720,6 +2757,7 @@ const chatNotes: Dictionary = {
     (place, arabic) => ({
       [place]: arabic,
       [`${place}, {others}`]: `${arabic}، {others}`,
+      [`{others} and ${place}`]: `{others} و${arabic}`,
     }),
   ),
 
@@ -3341,30 +3379,34 @@ const health: Dictionary = {
     "يُفحص كل منشور ويُحاكى نشره، وأرقامه غير حقيقية. بعد ربط الحسابات وعندما تريد النشر فعليًا، اضبط PUBLISH_MODE على live مع مفاتيح تطبيق المنصة.",
 };
 
+/** The rules below that open with a platform. */
+const aboutAPlatform: Dictionary = {
+  "{platform} isn't one of this post's targets; plan exactly one variant for each of: {platforms}.":
+    "{platform} ليس من منصات هذا المنشور. المطلوب نسخة واحدة لكل من: {platforms}.",
+  "{platform} already has a variant; plan exactly one variant per platform.":
+    "توجد نسخة على {platform} من قبل. المطلوب نسخة واحدة لكل منصة.",
+  "{platform} is listed twice.": "{platform} مكرر.",
+  "{platform} is not enabled for {client} (enabled: {platforms}).":
+    "{platform} غير مفعّل للعميل {client} (المفعّل: {platforms}).",
+  "{platform} is not one of the brief's platforms ({platforms}).":
+    "{platform} ليس من منصات البريف ({platforms}).",
+  "{platform} is planned twice.": "{platform} مخطَّط مرتين.",
+  "{platform} is not enabled for this client; use only: {platforms}.":
+    "{platform} غير مفعّل لهذا العميل. المتاح: {platforms}.",
+  "{platform} has no budget in the split, so a post cannot be boosted there.":
+    "لا ميزانية في التوزيع على {platform}، فلا يمكن ترويج منشور عليه.",
+  "{platform} has no budget in the split, so a test cannot run there.":
+    "لا ميزانية في التوزيع على {platform}، فلا يمكن إجراء اختبار عليه.",
+};
+
 /**
  * The rules an agent's answer is checked against. They are written for the model, but a person meets
  * them too: in the Studio and the post editor, on a stopped step's card and in an agent's activity.
  */
 const rules: Dictionary = listed({
   // About a platform (contracts/adapter.ts, contracts/media-buyer.ts, validators/intake.ts, task-graph.ts)
-  ...perPlatform({
-    "{platform} isn't one of this post's targets; plan exactly one variant for each of: {platforms}.":
-      "{platform} ليس من منصات هذا المنشور. المطلوب نسخة واحدة لكل من: {platforms}.",
-    "{platform} already has a variant; plan exactly one variant per platform.":
-      "توجد نسخة على {platform} من قبل. المطلوب نسخة واحدة لكل منصة.",
-    "{platform} is listed twice.": "{platform} مكرر.",
-    "{platform} is not enabled for {client} (enabled: {platforms}).":
-      "{platform} غير مفعّل للعميل {client} (المفعّل: {platforms}).",
-    "{platform} is not one of the brief's platforms ({platforms}).":
-      "{platform} ليس من منصات البريف ({platforms}).",
-    "{platform} is planned twice.": "{platform} مخطَّط مرتين.",
-    "{platform} is not enabled for this client; use only: {platforms}.":
-      "{platform} غير مفعّل لهذا العميل. المتاح: {platforms}.",
-    "{platform} has no budget in the split, so a post cannot be boosted there.":
-      "لا ميزانية في التوزيع على {platform}، فلا يمكن ترويج منشور عليه.",
-    "{platform} has no budget in the split, so a test cannot run there.":
-      "لا ميزانية في التوزيع على {platform}، فلا يمكن إجراء اختبار عليه.",
-  }),
+  ...perPlatform(aboutAPlatform),
+  ...perPlatform(aboutAPlatform, PLATFORM_CODES),
 
   // Common to several
   'Uses the banned word "{word}". Rewrite without it.':
@@ -3816,7 +3858,19 @@ const ruleParts: Dictionary = {
   "equal to {value}": "تساوي {value}",
 };
 
-export const server: Dictionary = {
+/** What the services we pay for answer when the money runs out: the errors a person can act on. */
+const providerAnswers: Dictionary = {
+  higgsfield: "Higgsfield",
+  ...reasons({
+    "Your credit balance is too low to complete this request. Please top up your balance and try again.":
+      "الرصيد لدى المزوّد لا يكفي لهذا الطلب. اشحن الرصيد ثم أعد المحاولة.",
+    "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.":
+      "رصيد حساب Anthropic لا يكفي لتشغيل الوكلاء. اشحن الرصيد من صفحة الفوترة في الحساب.",
+  }),
+};
+
+export const server: Dictionary = withOpenings({
+  ...providerAnswers,
   ...sharedLabels,
   ...zodDefaults,
   ...dtoMessages,
@@ -3845,4 +3899,4 @@ export const server: Dictionary = {
   ...health,
   ...rules,
   ...ruleParts,
-};
+});

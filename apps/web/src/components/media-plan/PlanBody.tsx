@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { UserText } from "@/components/ui/UserText";
 import { applyGroups, formatDay, targetLine } from "./media-plan-model";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * What a written plan says (Phase 2, unit H): the objective, the split of the budget, then per
@@ -105,7 +106,7 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
                 ))}
               </ul>
               <p className="mt-3 text-xs font-medium tracking-wide text-steel">{t("Placements")}</p>
-              <p className="mt-1 text-sm text-paper/80">{entry.placements.join(t(", ##list"))}</p>
+              <p className="mt-1 text-sm text-paper/80">{commaList(entry.placements)}</p>
             </li>
           ))}
         </ul>
