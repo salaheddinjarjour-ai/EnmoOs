@@ -38,10 +38,10 @@ const LABEL: Readonly<Record<string, string>> = {
   bottom: t("Bottom"),
   left: t("Left"),
   right: t("Right"),
-  headline: t("Headline"),
-  body: t("Body"),
-  caption: t("Caption"),
-  none: t("None"),
+  headline: t("Headline##type-style"),
+  body: t("Body##type-style"),
+  caption: t("Caption##type-style"),
+  none: t("None##option"),
   soft: t("Soft"),
   strong: t("Strong"),
 };
@@ -99,6 +99,7 @@ function Range({
   min,
   max,
   step,
+  across = false,
   disabled,
   onChange,
 }: {
@@ -107,6 +108,8 @@ function Range({
   min: number;
   max: number;
   step: number;
+  /** Moves the picture sideways: its left end is the picture's left in Arabic too. */
+  across?: boolean;
   disabled: boolean;
   onChange: (value: number) => void;
 }) {
@@ -118,6 +121,7 @@ function Range({
       </span>
       <input
         type="range"
+        dir={across ? "ltr" : undefined}
         min={min}
         max={max}
         step={step}
@@ -209,9 +213,7 @@ export function LayoutPanel({
 
       <Section
         title={
-          place.kind === "slide"
-            ? t("Slide {position}", { position: position + 1 })
-            : t("The image")
+          place.kind === "slide" ? t("Slide {index}", { index: position + 1 }) : t("The image")
         }
         aside={
           place.kind === "slide" && slides > 1 ? (
@@ -274,7 +276,7 @@ export function LayoutPanel({
                 onChange={(align) => patchOverlay({ align })}
               />
               <Choice
-                label={t("Type")}
+                label={t("Type##type-style")}
                 value={frame.overlay.style}
                 values={FrameOverlayStyle.options}
                 disabled={disabled}
@@ -298,6 +300,7 @@ export function LayoutPanel({
         )}
         <Range
           label={t("Focus, left to right")}
+          across
           value={frame.crop.focusX}
           min={0}
           max={1}

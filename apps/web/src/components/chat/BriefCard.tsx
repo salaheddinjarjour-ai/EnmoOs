@@ -4,24 +4,23 @@ import type { ReactNode } from "react";
 import { formatCalendarRange } from "@/components/post/format";
 import { PlatformChips } from "@/components/post/PlatformChips";
 import { UserText } from "@/components/ui/UserText";
+import type { CountText } from "./plan-model";
 
 /*
  * The locked brief, read back (manager.intake's brief branch). Assumptions are the gaps the
  * Manager filled itself rather than asking a second question, so they are called out.
  */
 
-const TYPE_PLURAL = {
-  REEL: ["reel", "reels"],
-  TIKTOK: [t("TikTok"), t("TikToks")],
-  CAROUSEL: ["carousel", "carousels"],
-  STATIC: ["static", "statics"],
-  STORY: ["story", "stories"],
-} as const;
+const TYPE_COUNT: Readonly<Record<PostMixItem["type"], CountText>> = {
+  REEL: (count) => tPlural(count, { one: "{count} reel", other: "{count} reels" }),
+  TIKTOK: (count) => tPlural(count, { one: "{count} TikTok", other: "{count} TikToks" }),
+  CAROUSEL: (count) => tPlural(count, { one: "{count} carousel", other: "{count} carousels" }),
+  STATIC: (count) => tPlural(count, { one: "{count} static", other: "{count} statics" }),
+  STORY: (count) => tPlural(count, { one: "{count} story", other: "{count} stories" }),
+};
 
 export function formatPostMix(mix: readonly PostMixItem[]): string {
-  return mix
-    .map((item) => `${item.count} ${TYPE_PLURAL[item.type][item.count === 1 ? 0 : 1]}`)
-    .join(" · ");
+  return mix.map((item) => TYPE_COUNT[item.type](item.count)).join(" · ");
 }
 
 export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> }) {
@@ -39,7 +38,9 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
           {formatCalendarRange(brief.window.start, brief.window.end)}
         </span>
       </header>
-      <p className="text-sm leading-relaxed text-paper/85">{brief.objective}</p>
+      <p className="text-sm leading-relaxed text-paper/85">
+        <UserText>{brief.objective}</UserText>
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <span className="tabular-nums text-xs text-paper">
           {tPlural(brief.postCount, { one: "{count} post", other: "{count} posts" })}
@@ -53,14 +54,28 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-            {brief.productFocus ? <Row term={t("Focus")}>{brief.productFocus}</Row> : null}
-            {brief.audience ? <Row term={t("Audience")}>{brief.audience}</Row> : null}
-            {brief.cadenceNotes ? <Row term={t("Cadence")}>{brief.cadenceNotes}</Row> : null}
+            {brief.productFocus ? (
+              <Row term={t("Focus")}>
+                <UserText>{brief.productFocus}</UserText>
+              </Row>
+            ) : null}
+            {brief.audience ? (
+              <Row term={t("Audience")}>
+                <UserText>{brief.audience}</UserText>
+              </Row>
+            ) : null}
+            {brief.cadenceNotes ? (
+              <Row term={t("Cadence")}>
+                <UserText>{brief.cadenceNotes}</UserText>
+              </Row>
+            ) : null}
             {brief.keyMessages.length > 0 ? (
               <Row term={t("Main points")}>
                 <ul className="flex flex-col gap-1">
                   {brief.keyMessages.map((line) => (
-                    <li key={line}>{line}</li>
+                    <li key={line}>
+                      <UserText>{line}</UserText>
+                    </li>
                   ))}
                 </ul>
               </Row>
@@ -69,7 +84,9 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
               <Row term={t("Constraints")}>
                 <ul className="flex flex-col gap-1">
                   {brief.constraints.map((line) => (
-                    <li key={line}>{line}</li>
+                    <li key={line}>
+                      <UserText>{line}</UserText>
+                    </li>
                   ))}
                 </ul>
               </Row>
@@ -80,7 +97,9 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
               <p className="mb-2 text-xs text-steel font-medium">{t("What we assumed")}</p>
               <ul className="flex list-disc flex-col gap-1 ps-4 text-sm text-paper/80 marker:text-steel">
                 {brief.assumptions.map((line) => (
-                  <li key={line}>{line}</li>
+                  <li key={line}>
+                    <UserText>{line}</UserText>
+                  </li>
                 ))}
               </ul>
             </div>

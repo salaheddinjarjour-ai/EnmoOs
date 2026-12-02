@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import type { NamedRef, UploadDto } from "@enmo/shared";
 import { useRef, useState, type DragEvent } from "react";
 import { ClipsPanel } from "@/components/clips/ClipsPanel";
@@ -186,7 +186,9 @@ function TaskRow({ task, uploader }: { task: UploadTask; uploader: Uploader }) {
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-line bg-panel px-4 py-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-medium text-paper">{task.fileName}</p>
+        <p dir="auto" className="min-w-0 truncate text-sm font-medium text-paper text-app-start">
+          {task.fileName}
+        </p>
         <div className="flex shrink-0 items-center gap-1">
           {task.state === "uploading" ? (
             <Button variant="ghost" size="sm" onClick={() => uploader.pause(task.key)}>
@@ -294,10 +296,14 @@ function UploadItem({
           </button>
         </p>
       ) : upload.status === "FAILED" ? (
-        <p className="text-sm text-red-300">{upload.error ?? t("This upload failed.")}</p>
+        <p className="text-sm text-red-300">
+          {upload.error ? tMessage(upload.error) : t("This upload failed.")}
+        </p>
       ) : upload.transcript?.status === "FAILED" ? (
         <p className="text-sm text-red-300">
-          {upload.transcript.error ?? t("The transcript failed.")}
+          {upload.transcript.error
+            ? tMessage(upload.transcript.error)
+            : t("The transcript failed.")}
         </p>
       ) : upload.transcript?.snippet ? (
         <p dir="auto" className="line-clamp-2 text-sm text-steel">

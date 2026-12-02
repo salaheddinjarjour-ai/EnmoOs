@@ -1,4 +1,4 @@
-import { richPlural } from "@/i18n";
+import { tPlural } from "@/i18n";
 import type { ClientCounts } from "@enmo/shared";
 import { Name } from "@/components/ui/Name";
 
@@ -11,23 +11,11 @@ export function LabClientLine({
   const { campaigns, posts } = client.counts;
   return (
     <>
-      {campaigns === 1
-        ? richPlural(
-            posts,
-            {
-              one: "{client} · {campaigns} campaign · {count} deliverable",
-              other: "{client} · {campaigns} campaign · {count} deliverables",
-            },
-            { client: <Name>{client.name}</Name>, campaigns },
-          )
-        : richPlural(
-            posts,
-            {
-              one: "{client} · {campaigns} campaigns · {count} deliverable",
-              other: "{client} · {campaigns} campaigns · {count} deliverables",
-            },
-            { client: <Name>{client.name}</Name>, campaigns },
-          )}
+      <Name>{client.name}</Name>
+      {" · "}
+      {tPlural(campaigns, { one: "{count} campaign", other: "{count} campaigns" })}
+      {" · "}
+      {tPlural(posts, { one: "{count} deliverable", other: "{count} deliverables" })}
     </>
   );
 }

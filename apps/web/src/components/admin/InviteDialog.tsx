@@ -24,6 +24,8 @@ import { errorMessage, fieldErrors } from "@/lib/api";
  * for the admin to copy and share. The raw token is never retrievable again.
  */
 
+const EMAIL_EXAMPLE = "name@enmo.marketing";
+
 const ROLE_OPTIONS = Role.options.map((role) => ({ value: role, label: ROLE_LABEL[role] }));
 
 const ROLE_HINT: Readonly<Record<Role, string>> = {
@@ -38,8 +40,8 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
       open={open}
       onClose={onClose}
       title={t("Invite a teammate")}
-      description={t("They get a one-time link that expires in {INVITE_TTL_DAYS} days.", {
-        INVITE_TTL_DAYS,
+      description={t("They get a one-time link that expires in {count} days.", {
+        count: INVITE_TTL_DAYS,
       })}
       size="md"
     >
@@ -134,7 +136,9 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
         autoFocus
         value={email}
         onChange={(event) => setEmail(event.target.value)}
-        placeholder="name@enmo.marketing"
+        placeholder={EMAIL_EXAMPLE}
+        dir="ltr"
+        inputClassName="text-app-start"
         error={errors.email}
         required
       />

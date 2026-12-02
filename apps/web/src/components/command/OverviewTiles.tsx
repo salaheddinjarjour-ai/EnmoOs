@@ -66,7 +66,7 @@ export function OverviewTiles({
             !upcoming
               ? null
               : upcoming.planned > 0
-                ? t("{planned} more planned, not scheduled yet", { planned: upcoming.planned })
+                ? t("{count} more planned, not scheduled yet", { count: upcoming.planned })
                 : t("Publishing slots")
           }
         />
@@ -113,7 +113,7 @@ function LeadStat({
         >
           <svg
             viewBox="0 0 16 16"
-            className="size-3"
+            className="flip-rtl size-3"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.6}
@@ -246,9 +246,9 @@ function TokensBar() {
           label: t("Daily token budget"),
           now: Math.min(used, cap),
           max: cap,
-          text: t("{tokens} of {tokens2} tokens used today", {
-            tokens: formatTokens(used),
-            tokens2: formatTokens(cap),
+          text: t("{used} of {cap} tokens used today", {
+            used: formatTokens(used),
+            cap: formatTokens(cap),
           }),
         }}
       />
@@ -258,10 +258,7 @@ function TokensBar() {
               one: "{count} task waits for the reset",
               other: "{count} tasks wait for the reset",
             })
-          : t("{tokens} left · {resetLabel}", {
-              tokens: formatTokens(remaining),
-              resetLabel: resetLabel(resetsAt),
-            })}
+          : `${t("{tokens} left", { tokens: formatTokens(remaining) })} · ${resetLabel(resetsAt)}`}
       </span>
     </div>
   );

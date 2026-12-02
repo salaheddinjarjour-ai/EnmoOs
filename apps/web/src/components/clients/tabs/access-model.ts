@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 
 /*
  * The Client access tab's wording. Turning "wait for the client's approval" on takes the posts that
@@ -10,12 +10,11 @@ import { t } from "@/i18n";
 /** What to tell the person about the posts the switch held; null when no post was held. */
 export function heldPostsNotice(heldPosts: number | undefined): string | null {
   if (!heldPosts || heldPosts < 1) return null;
-  return heldPosts === 1
-    ? t("1 scheduled post is now waiting for the client's approval and was taken off the schedule.")
-    : t(
-        "{heldPosts} scheduled posts are now waiting for the client's approval and were taken off the schedule.",
-        { heldPosts },
-      );
+  return tPlural(heldPosts, {
+    one: "{count} scheduled post is now waiting for the client's approval and was taken off the schedule.",
+    other:
+      "{count} scheduled posts are now waiting for the client's approval and were taken off the schedule.",
+  });
 }
 
 /**
@@ -29,14 +28,14 @@ export function switchSavedNotice(
 ): { title: string; detail: string } {
   if (saved.requireClientApproval) {
     return {
-      title: t("{clientName}'s posts now wait for the client's approval", { clientName }),
+      title: t("{client}'s posts now wait for the client's approval", { client: clientName }),
       detail:
         heldPostsNotice(saved.heldPosts) ??
         t("A post the team approves is scheduled once the client approves the same version."),
     };
   }
   return {
-    title: t("{clientName}'s posts no longer wait for the client", { clientName }),
+    title: t("{client}'s posts no longer wait for the client", { client: clientName }),
     detail: t("Posts held for the client's approval go ahead to the Publisher."),
   };
 }
@@ -54,13 +53,13 @@ export function scheduleSavedNotice(
 ): { title: string; detail: string } {
   return saved.scheduleApproval
     ? {
-        title: t("{clientName}'s publishing times now wait for approval", { clientName }),
+        title: t("{client}'s publishing times now wait for approval", { client: clientName }),
         detail: t(
           "The Publisher's next times show in the publishing plan for a manager to approve.",
         ),
       }
     : {
-        title: t("{clientName}'s publishing times are scheduled at once", { clientName }),
+        title: t("{client}'s publishing times are scheduled at once", { client: clientName }),
         detail: t(
           "The Publisher's new times are scheduled at once. Times already waiting stay in the publishing plan until a manager approves or changes them.",
         ),

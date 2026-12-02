@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import { BRAINSTORM_TITLE_MAX_LENGTH } from "@enmo/shared";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -84,7 +84,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
           {t("Stop and upload")}
         </Button>
         <Button size="sm" variant="ghost" onClick={recorder.discard}>
-          {t("Discard")}
+          {t("Discard##recording")}
         </Button>
       </div>
     );
@@ -95,7 +95,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
       <div className="flex flex-col gap-3" role="status" aria-live="polite">
         <p className={failed ? "text-xs text-red-300" : "text-xs tabular-nums text-steel"}>
           {failed
-            ? (task.error ?? upload.data?.error ?? t("The upload failed."))
+            ? tMessage(task.error ?? upload.data?.error ?? t("The upload failed."))
             : ready
               ? t("The recording is uploaded. Its transcript follows on the card.")
               : taskLine(task)}
@@ -128,7 +128,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
             </Button>
           ) : (
             <Button size="sm" variant="ghost" onClick={reset}>
-              {failed ? t("Dismiss") : t("Discard")}
+              {failed ? t("Dismiss") : t("Discard##recording")}
             </Button>
           )}
         </div>

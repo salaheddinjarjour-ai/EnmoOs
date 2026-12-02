@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import type { AgentTaskDto, ChatMessagePayload } from "@enmo/shared";
 import { AGENT_LABEL } from "@/i18n/shared";
 import { HealthReading } from "@/components/health/HealthReading";
@@ -8,6 +8,7 @@ import type { HealthReading as Reading } from "@/components/health/health-model"
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { useResolveTask } from "@/hooks/useCampaigns";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
@@ -33,6 +34,19 @@ const REASON: Readonly<Record<string, string>> = {
   RENDER_FAILED: t("The render failed"),
 };
 
+/** A resolved step's status, inside the line that says it is back at work. */
+const STATUS_WORD: Readonly<Record<AgentTaskDto["status"], string>> = {
+  PENDING: t("pending##task"),
+  QUEUED: t("queued##task"),
+  RUNNING: t("running##task"),
+  WAITING: t("waiting##task"),
+  SUCCEEDED: t("succeeded##task"),
+  ESCALATED: t("escalated##task"),
+  FAILED: t("failed##task"),
+  BLOCKED_BUDGET: t("blocked_budget##task"),
+  CANCELLED: t("cancelled##task"),
+};
+
 const OPEN = new Set<AgentTaskDto["status"]>(["ESCALATED", "FAILED"]);
 
 export function EscalationCard({
@@ -52,7 +66,7 @@ export function EscalationCard({
   const canResolve = useCan("tasks.resolveEscalation");
   const resolve = useResolveTask(campaignId);
   const stillOpen = task ? OPEN.has(task.status) : true;
-  const subject = payload.postRef ? `${payload.postRef}` : t("the campaign");
+  const subject = payload.postRef ?? t("the campaign");
   // Only the Visual Director's shots have takes to choose between (POST /agent-tasks/:id/resolve).
   const hasTakes = payload.agent === "VISUAL_DIRECTOR" && payload.action === "direct";
 
@@ -95,13 +109,13 @@ export function EscalationCard({
           {rich("{subject} needs you", { subject })}
         </h3>
       </header>
-      <p className="text-sm text-paper/80">{REASON[payload.reason] ?? payload.reason}.</p>
+      <p className="text-sm text-paper/80">{REASON[payload.reason] ?? tMessage(payload.reason)}.</p>
       {payload.issues.length > 0 ? (
         <ul className="flex flex-col gap-1 rounded-md border border-line bg-void/50 px-3 py-2.5">
           {payload.issues.map((issue, index) => (
             <li key={index} className="text-xs leading-relaxed text-steel">
-              <span className="tabular-nums text-paper/80">{issue.path || "(root)"}</span> —{" "}
-              {issue.message}
+              <bdi className="tabular-nums text-paper/80">{issue.path || t("(root)")}</bdi> —{" "}
+              <UserText>{tMessage(issue.message)}</UserText>
             </li>
           ))}
         </ul>
@@ -145,7 +159,7 @@ export function EscalationCard({
         )
       ) : (
         <p className="text-xs text-steel font-medium">
-          {rich("Back in the pipeline · {status}", { status: task?.status.toLowerCase() })}
+          {task ? t("Back in the pipeline · {status}", { status: STATUS_WORD[task.status] }) : null}
         </p>
       )}
       {resolve.isError ? <FormAlert>{errorMessage(resolve.error)}</FormAlert> : null}

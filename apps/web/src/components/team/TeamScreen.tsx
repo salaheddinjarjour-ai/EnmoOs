@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import type { AgentName } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -13,7 +13,7 @@ import { useCan } from "@/lib/auth";
 import { CURRENT_WORK_ID } from "./current-work-model";
 import { CurrentWork } from "./CurrentWork";
 import { AgentMap } from "./map/AgentMap";
-import { HOUSE_SKILLS, Roster } from "./Roster";
+import { HOUSE_SKILLS, Roster, shownSkill } from "./Roster";
 import { TeachPanel } from "./teach/TeachPanel";
 
 /*
@@ -42,7 +42,10 @@ export function TeamScreen() {
   const [selected, setSelected] = useState<AgentName | null>(null);
   const canTeach = useCan("clientProfile.write");
   const skills = useTeamSkills();
-  const catalogue = useMemo(() => skills.data?.items ?? HOUSE_SKILLS, [skills.data]);
+  const catalogue = useMemo(
+    () => skills.data?.items.map(shownSkill) ?? HOUSE_SKILLS,
+    [skills.data],
+  );
   const uploads = useMemo(() => skills.data?.uploads ?? [], [skills.data]);
   const taught = catalogue.filter((skill) => skill.source === "team").length;
 
@@ -113,8 +116,8 @@ export function TeamScreen() {
               title={t("Every agent also reads the client's own profile and skill file")}
             >
               {taught > 0
-                ? rich("{count} notes · {taught} taught", { count: catalogue.length, taught })
-                : rich("{count} notes", { count: catalogue.length })}
+                ? t("{count} notes · {taught} taught", { count: catalogue.length, taught })
+                : t("{count} notes", { count: catalogue.length })}
             </Badge>
             <ButtonLink href={`/team#${CURRENT_WORK_ID}`} size="sm" variant="primary">
               {t("View current work")}

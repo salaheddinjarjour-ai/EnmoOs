@@ -1,6 +1,6 @@
 "use client";
 
-import { intlLocale, rich, t } from "@/i18n";
+import { intlLocale, rich, t, tMessage } from "@/i18n";
 import type { ChatMessageDto, CreationIntent } from "@enmo/shared";
 import { INTENT_LABEL } from "@/i18n/shared";
 import { useRouter } from "next/navigation";
@@ -33,6 +33,8 @@ import {
  * message is updated; the one question shows its answers as buttons; a campaign started from here
  * links to its own conversation; an answer says which parts of the client's profile it rests on.
  * Only what the messages record is shown: a picture drawn by the test server is labelled as one.
+ * An answer stays as the Manager wrote it; the fixed lines around it ("Making it now.", the one
+ * question, why a picture failed) come from the server and are said in the app's language.
  */
 
 type Message<K extends ChatMessageDto["kind"]> = Extract<ChatMessageDto, { kind: K }>;
@@ -69,7 +71,7 @@ export function QuickMessages({
         if (message.role === "SYSTEM") {
           return (
             <li key={message.id} dir="auto" className="text-center text-xs font-medium text-steel">
-              {message.content}
+              {tMessage(message.content)}
             </li>
           );
         }
@@ -103,7 +105,7 @@ export function QuickMessages({
       case "MOVED":
         return (
           <>
-            <Text>{message.content}</Text>
+            <Text>{tMessage(message.content)}</Text>
             <div className="flex flex-wrap items-center gap-3">
               <ButtonLink
                 href={campaignHref(message.payload.campaignId)}
@@ -134,7 +136,7 @@ export function QuickMessages({
       case "ESCALATION":
         // Plain text; the other kinds are a campaign's and never written here, so if one arrives
         // it reads as its words.
-        return <Text>{message.content}</Text>;
+        return <Text>{tMessage(message.content)}</Text>;
     }
   }
 }
@@ -197,7 +199,7 @@ function PictureCard({
         className="flex w-full max-w-sm flex-col gap-3 rounded-2xl border border-line bg-panel p-3"
       >
         <p dir="auto" className="px-1 text-sm text-paper/90">
-          {message.content}
+          {tMessage(message.content)}
         </p>
         <div aria-hidden style={frame} className="shimmer w-full rounded-xl bg-raised" />
       </div>
@@ -207,9 +209,9 @@ function PictureCard({
   if (picture.state === "failed" || !picture.url) {
     return (
       <div className="flex w-full max-w-md flex-col items-start gap-2 rounded-2xl border border-line bg-panel px-4 py-3">
-        <Badge tone="negative">{t("Not made")}</Badge>
+        <Badge tone="negative">{t("Not made##picture")}</Badge>
         <p dir="auto" className="text-sm leading-relaxed text-paper/90">
-          {picture.error ?? message.content}
+          {tMessage(picture.error ?? message.content)}
         </p>
       </div>
     );
@@ -223,7 +225,7 @@ function PictureCard({
       )}
     >
       <p dir="auto" className="px-1 text-sm text-paper/90">
-        {message.content}
+        {tMessage(message.content)}
       </p>
       <div style={frame} className="relative w-full overflow-hidden rounded-xl bg-raised">
         {/* Served straight from Storage: there is no image optimiser to route it through. */}
@@ -319,7 +321,7 @@ function QuestionCard({
         dir="auto"
         className="text-[15px] leading-relaxed text-paper/90"
       >
-        {message.content}
+        {tMessage(message.content)}
       </p>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (

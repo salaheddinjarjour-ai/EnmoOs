@@ -1,12 +1,15 @@
 import { intlLocale, t } from "@/i18n";
 import {
+  formatKpiTarget,
   MEDIA_PLAN_CURRENCIES,
   MEDIA_PLAN_LIMITS,
   mediaPlanCsv,
   type CampaignDto,
+  type MediaKpi,
   type MediaPlanDto,
   type Platform,
 } from "@enmo/shared";
+import { MEDIA_KPI } from "@/i18n/shared";
 import type { BadgeTone } from "@/components/ui/Badge";
 
 /*
@@ -47,7 +50,9 @@ export function budgetProblem(text: string): string | null {
   if (!text.trim()) return null;
   if (parseBudget(text) !== null) return null;
   const maxMajor = (MEDIA_PLAN_LIMITS.budgetMaxMinor / 100).toLocaleString(intlLocale("en-US"));
-  return t("Use an amount above zero with at most two decimals, up to {maxMajor}.", { maxMajor });
+  return t("Use an amount above zero with at most two decimals, up to {max}.", {
+    max: maxMajor,
+  });
 }
 
 /** 500000 → "5000.00": what a budget field starts with when it repeats a plan's budget. */
@@ -147,6 +152,14 @@ export function csvDownload(plan: MediaPlanDto): { name: string; content: string
     name: csvFileName(plan),
     content: `${BYTE_ORDER_MARK}${mediaPlanCsv({ ...plan, plan: plan.plan })}`,
   };
+}
+
+/** "Reach: 120,000", "Return on ad spend (times): 3 times": what a platform's spend aims at. */
+export function targetLine(kpi: MediaKpi, currency: string): string {
+  const { label, kind } = MEDIA_KPI[kpi.metric];
+  const target =
+    kind === "ratio" ? t("{count} times", { count: kpi.target }) : formatKpiTarget(kpi, currency);
+  return `${label}: ${target}`;
 }
 
 export interface ApplyGroup {

@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import type { ClientListItem, CreationIntent, IntentQuestion } from "@enmo/shared";
 import { INTENT_LABEL } from "@/i18n/shared";
 import { useRouter } from "next/navigation";
@@ -176,7 +176,7 @@ export function NewConversation({
           >
             <div className="flex flex-col gap-1">
               <p id={`${id}-asked`} className="text-sm font-semibold text-paper">
-                {asked.ask.question}
+                {tMessage(asked.ask.question)}
               </p>
               <p dir="auto" className="line-clamp-3 text-xs leading-relaxed break-words text-steel">
                 {rich("You wrote: “{message}”", { message: asked.message.trim() })}

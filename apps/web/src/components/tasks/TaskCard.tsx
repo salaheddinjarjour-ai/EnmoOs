@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 import type { TeamTaskCardDto, TeamTaskPriority } from "@enmo/shared";
 import { TEAM_TASK_PRIORITY_LABEL } from "@/i18n/shared";
 import { initials } from "@/components/shell/UserMenu";
@@ -114,7 +114,7 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
             </Badge>
           ) : null}
           {due ? (
-            <Badge tone={DUE_TONE[due.tone]} title={t("Due {dueDate}", { dueDate: task.dueDate })}>
+            <Badge tone={DUE_TONE[due.tone]} title={t("Due {date}", { date: task.dueDate })}>
               {due.label}
             </Badge>
           ) : null}
@@ -170,8 +170,10 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
             >
               <path d="M3 4h10v7H7l-3 2.5V11H3z" strokeWidth={1.4} strokeLinejoin="round" />
             </svg>
-            {task.commentCount}
-            <span className="sr-only">{t("comments")}</span>
+            <span aria-hidden>{task.commentCount}</span>
+            <span className="sr-only">
+              {tPlural(task.commentCount, { one: "{count} comment", other: "{count} comments" })}
+            </span>
           </span>
         ) : null}
       </div>

@@ -32,7 +32,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       description={t("They work anywhere except while you are typing.")}
     >
       <dl className="flex flex-col gap-1">
-        <Row keys={[onMac ? "⌘" : t("Ctrl"), "K"]}>{t("Jump to a client or a screen")}</Row>
+        <Row keys={[onMac ? "⌘" : "Ctrl", "K"]}>{t("Jump to a client or a screen")}</Row>
         <Row keys={["?"]}>{t("This list")}</Row>
       </dl>
       <h3 className="mt-5 mb-1 px-3 text-xs font-semibold tracking-wide text-steel uppercase">

@@ -1,4 +1,4 @@
-import { tPlural } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 
 /*
  * A line diff for a rewritten craft note (roadmap item 6): the team reads what changed, not the
@@ -57,9 +57,10 @@ export function diffLines(before: string, after: string): DiffLine[] {
 export function diffSummary(lines: readonly DiffLine[]): string {
   const added = lines.filter((line) => line.kind === "added").length;
   const removed = lines.filter((line) => line.kind === "removed").length;
-  const part = (count: number, sign: string) =>
-    count > 0
-      ? tPlural(count, { one: "{sign}{count} line", other: "{sign}{count} lines" }, { sign })
-      : null;
-  return [part(added, "+"), part(removed, "-")].filter(Boolean).join(", ");
+  return [
+    added > 0 ? tPlural(added, { one: "+{count} line", other: "+{count} lines" }) : null,
+    removed > 0 ? tPlural(removed, { one: "-{count} line", other: "-{count} lines" }) : null,
+  ]
+    .filter(Boolean)
+    .join(t(", ##list"));
 }

@@ -184,7 +184,9 @@ function Shot({
       ) : null}
       <details className="text-xs text-steel">
         <summary className="cursor-pointer font-medium">{t("Prompt")}</summary>
-        <pre className="mt-2 whitespace-pre-wrap text-paper/80">{shown.prompt}</pre>
+        <pre dir="auto" className="mt-2 whitespace-pre-wrap text-paper/80 text-app-start">
+          {shown.prompt}
+        </pre>
       </details>
       <RegenerateForm
         note={note}

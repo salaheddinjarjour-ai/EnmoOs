@@ -6,6 +6,7 @@ import { PLATFORM_LABEL } from "@/i18n/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId } from "react";
+import { commaList } from "@/components/chat/plan-model";
 import { PlanDecision, PlanEstimate } from "@/components/chat/plan-parts";
 import { formatCalendarDay } from "@/components/post/format";
 import { PostTypeChip } from "@/components/post/PlatformChips";
@@ -97,7 +98,9 @@ function Plan({
         title={
           <>
             {rich("Executable plan · {version}", {
-              version: <span className="tabular-nums">v{graph.version}</span>,
+              version: (
+                <span className="tabular-nums">{t("v{version}", { version: graph.version })}</span>
+              ),
             })}
           </>
         }
@@ -159,7 +162,7 @@ function Plan({
                       <span className="tabular-nums">{row.ref}</span>
                       <PostTypeChip type={row.type} />
                       <span>
-                        {row.platforms.map((platform) => PLATFORM_LABEL[platform]).join(", ")}
+                        {commaList(row.platforms.map((platform) => PLATFORM_LABEL[platform]))}
                       </span>
                       <span className="tabular-nums">{formatCalendarDay(row.targetDate)}</span>
                     </p>

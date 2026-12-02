@@ -53,19 +53,20 @@ export function ConnectionsTab({
       {/* One line, not a section: the live accounts have a tab of their own. */}
       <p className="text-sm leading-relaxed text-steel">
         {rich(
-          "The Instagram, Facebook and TikTok accounts the Publisher posts through are on the {detail}. This tab keeps the client's ids at other services.",
+          "The Instagram, Facebook and TikTok accounts the Publisher posts through are on the <tab>Accounts tab</tab>. This tab keeps the client's ids at other services.",
           {
-            detail: onShowAccounts ? (
-              <button
-                type="button"
-                onClick={onShowAccounts}
-                className="font-medium text-paper underline decoration-line underline-offset-4 hover:decoration-paper"
-              >
-                {t("Accounts tab")}
-              </button>
-            ) : (
-              t("Accounts tab")
-            ),
+            tab: (text) =>
+              onShowAccounts ? (
+                <button
+                  type="button"
+                  onClick={onShowAccounts}
+                  className="font-medium text-paper underline decoration-line underline-offset-4 hover:decoration-paper"
+                >
+                  {text}
+                </button>
+              ) : (
+                text
+              ),
           },
         )}
       </p>
@@ -149,11 +150,12 @@ function ConnectionsForm({
                   value={draft[field]}
                   onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
                   // "e.g." so an empty field's example can't be read as a saved id.
-                  placeholder={`e.g. ${info.placeholder}`}
+                  placeholder={t("e.g. {example}", { example: info.placeholder })}
                   disabled={readOnlyReason !== null}
                   autoComplete="off"
                   spellCheck={false}
-                  inputClassName="font-mono"
+                  dir="ltr"
+                  inputClassName="font-mono text-app-start"
                 />
               );
             })}

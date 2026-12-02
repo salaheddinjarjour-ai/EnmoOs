@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import type { ClipCandidateDto } from "@enmo/shared";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -99,12 +99,12 @@ export function ClipCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-xs tabular-nums text-steel">
-            {rich("#{rank} · {scoreLabel} · {clipTime} to {clipTime2} · {clipLength}", {
+            {t("#{rank} · {score} · {start} to {end} · {length}", {
               rank: clip.rank,
-              scoreLabel: scoreLabel(clip.score),
-              clipTime: formatClipTime(clip.startMs),
-              clipTime2: formatClipTime(clip.endMs),
-              clipLength: clipLength(clip.startMs, clip.endMs),
+              score: scoreLabel(clip.score),
+              start: formatClipTime(clip.startMs),
+              end: formatClipTime(clip.endMs),
+              length: clipLength(clip.startMs, clip.endMs),
             })}
           </p>
           <p dir="auto" className="text-sm font-medium text-paper">
@@ -115,13 +115,13 @@ export function ClipCard({
       </div>
 
       <p dir="auto" className="text-sm text-paper">
-        “{clip.hook}”
+        {t("“{hook}”", { hook: clip.hook })}
       </p>
       <p className="text-sm text-steel">{clip.reason}</p>
       {sample ? <p className="text-xs leading-snug text-amber-200">{sample}</p> : null}
       {clip.status === "FAILED" && clip.error ? (
         <p role="alert" className="text-sm text-red-300">
-          {clip.error}
+          {tMessage(clip.error)}
         </p>
       ) : null}
 
@@ -183,7 +183,7 @@ export function ClipCard({
         <div className="flex flex-wrap items-end gap-3">
           <Input
             label={t("Start")}
-            hint="minutes:seconds"
+            hint={t("minutes:seconds")}
             value={start}
             inputMode="decimal"
             dir="ltr"
@@ -192,7 +192,7 @@ export function ClipCard({
           />
           <Input
             label={t("End")}
-            hint="minutes:seconds"
+            hint={t("minutes:seconds")}
             value={end}
             inputMode="decimal"
             dir="ltr"

@@ -52,6 +52,13 @@ const KIND_TONE: Record<ChangeKind, BadgeTone> = {
   security: "warning",
 };
 
+const KIND_LABEL: Record<ChangeKind, string> = {
+  new: t("new##change"),
+  improved: t("improved##change"),
+  fixed: t("fixed##change"),
+  security: t("security##change"),
+};
+
 const DAY = new Intl.DateTimeFormat(intlLocale("en-US"), {
   day: "numeric",
   month: "long",
@@ -241,7 +248,7 @@ function Updates() {
                     tone={KIND_TONE[item.kind]}
                     className="mt-0.5 w-20 justify-center capitalize"
                   >
-                    {item.kind}
+                    {KIND_LABEL[item.kind]}
                   </Badge>
                   <span className="min-w-0 text-sm leading-relaxed text-paper/90">{item.text}</span>
                 </li>

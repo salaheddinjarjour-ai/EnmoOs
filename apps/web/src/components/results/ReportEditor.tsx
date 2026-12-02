@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import { REPORT_SUMMARY_MAX, REPORT_TITLE_MAX, type ReportDto } from "@enmo/shared";
 import { useState } from "react";
 import { ShareLinkPanel } from "@/components/share/ShareLinkPanel";
@@ -68,7 +68,7 @@ export function ReportEditor({
         if (extra.status === "READY") {
           toast.success(
             t("Marked ready"),
-            t("Make the link for {clientName} below and send it.", { clientName }),
+            t("Make the link for {client} below and send it.", { client: clientName }),
           );
         } else if (extra.status === "SENT") {
           toast.success(t("Marked sent"));
@@ -104,12 +104,12 @@ export function ReportEditor({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-sm text-steel">
           {report.sentAt
-            ? rich("{period} · {timezone} time · sent {dateTime}", {
+            ? t("{period} · {timezone} time · sent {time}", {
                 period: formatPeriod(report.periodStart, report.periodEnd),
                 timezone: report.data.timezone,
-                dateTime: formatDateTime(report.sentAt),
+                time: formatDateTime(report.sentAt),
               })
-            : rich("{period} · {timezone} time", {
+            : t("{period} · {timezone} time", {
                 period: formatPeriod(report.periodStart, report.periodEnd),
                 timezone: report.data.timezone,
               })}
@@ -148,8 +148,8 @@ export function ReportEditor({
         <Textarea
           label={t("Summary")}
           hint={t(
-            "What {clientName} reads at the top of the report. Plain paragraphs; separate them with a blank line.",
-            { clientName },
+            "What {client} reads at the top of the report. Plain paragraphs; separate them with a blank line.",
+            { client: clientName },
           )}
           value={summary}
           rows={9}
@@ -216,7 +216,7 @@ export function ReportEditor({
 
       <div className="mt-6 border-t border-line pt-5">
         <h3 className="mb-1 font-display text-base font-medium text-paper">
-          {rich("Link for {clientName}", { clientName })}
+          {t("Link for {clientName}", { clientName })}
         </h3>
         {actions.link ? (
           <>

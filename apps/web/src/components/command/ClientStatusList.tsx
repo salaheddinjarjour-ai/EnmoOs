@@ -46,7 +46,7 @@ export function ClientStatusList({
         </h2>
         {rows.length > 0 ? (
           <span className="text-xs font-medium tabular-nums text-steel">
-            {rich("{count} need attention", { count: rows.filter((row) => !row.quiet).length })}
+            {t("{count} need attention", { count: rows.filter((row) => !row.quiet).length })}
           </span>
         ) : null}
       </header>
@@ -60,15 +60,15 @@ export function ClientStatusList({
         </LoadingRegion>
       ) : rows.length === 0 ? (
         <p className="px-5 py-8 text-sm text-steel">
-          {rich("No clients yet. {detail}", {
-            detail: canAddClient ? (
-              <Link href="/clients" className="text-enmo underline underline-offset-4">
-                {t("Add the first one")}
-              </Link>
-            ) : (
-              t("An admin or manager adds them.")
-            ),
-          })}
+          {canAddClient
+            ? rich("No clients yet. <link>Add the first one</link>", {
+                link: (text) => (
+                  <Link href="/clients" className="text-enmo underline underline-offset-4">
+                    {text}
+                  </Link>
+                ),
+              })
+            : t("No clients yet. An admin or manager adds them.")}
         </p>
       ) : (
         <ul className="divide-y divide-line">
@@ -84,7 +84,8 @@ export function ClientStatusList({
                 <button
                   type="button"
                   onClick={() => onOpen(row.id)}
-                  className="w-fit max-w-full truncate text-start text-sm font-medium text-paper hover:underline hover:underline-offset-4"
+                  dir="auto"
+                  className="w-fit max-w-full truncate text-app-start text-sm font-medium text-paper hover:underline hover:underline-offset-4"
                 >
                   {row.name}
                 </button>
@@ -99,33 +100,29 @@ export function ClientStatusList({
                   ) : null}
                   {row.failed > 0 ? (
                     <Pill tone="red" onClick={() => onOpen(row.id)}>
-                      {rich("{failed} failed or stuck", { failed: row.failed })}
+                      {t("{count} failed or stuck", { count: row.failed })}
                     </Pill>
                   ) : null}
                   {row.held > 0 ? (
                     <Pill tone="amber" onClick={() => onOpen(row.id)}>
-                      {rich("{held} held", { held: row.held })}
+                      {t("{count} held", { count: row.held })}
                     </Pill>
                   ) : null}
                   {row.unscheduled > 0 ? (
                     <Pill tone="amber" href={withClient("/calendar", row.id)}>
-                      {rich("{unscheduled} approved, not scheduled", {
-                        unscheduled: row.unscheduled,
-                      })}
+                      {t("{count} approved, not scheduled", { count: row.unscheduled })}
                     </Pill>
                   ) : null}
                   {row.waiting > 0 ? (
                     <Pill tone="green" href={withClient("/approvals", row.id)}>
-                      {rich("{waiting} to approve", { waiting: row.waiting })}
+                      {t("{count} to approve", { count: row.waiting })}
                     </Pill>
                   ) : null}
                   {row.scheduled > 0 ? (
-                    <Pill>
-                      {rich("{scheduled} scheduled this week", { scheduled: row.scheduled })}
-                    </Pill>
+                    <Pill>{t("{count} scheduled this week", { count: row.scheduled })}</Pill>
                   ) : null}
                   {row.rendering > 0 ? (
-                    <Pill>{rich("{rendering} rendering", { rendering: row.rendering })}</Pill>
+                    <Pill>{t("{rendering} rendering", { rendering: row.rendering })}</Pill>
                   ) : null}
                   {row.quiet && row.scheduled + row.rendering === 0 ? (
                     <Pill>{t("All quiet")}</Pill>
@@ -137,7 +134,7 @@ export function ClientStatusList({
                   {tPlural(row.posts, { one: "{count} post", other: "{count} posts" })}
                 </span>
                 <nav
-                  aria-label={t("{row} shortcuts", { row: row.name })}
+                  aria-label={t("{client} shortcuts", { client: row.name })}
                   className="-me-2 flex shrink-0 items-center gap-1 text-xs text-steel"
                 >
                   <Shortcut href={withClient("/brief", row.id)}>{t("Brief")}</Shortcut>

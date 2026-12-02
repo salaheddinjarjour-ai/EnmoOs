@@ -118,6 +118,11 @@ function PlanItem({ row, open, onToggle }: { row: PlanRow; open: boolean; onTogg
   const { campaign, graph } = row;
   const status = PLAN_STATUS_BADGE[graph.status];
   const panelId = `plan-${campaign.id}`;
+  const client = campaign.client ? (
+    <Name>{campaign.client.name}</Name>
+  ) : (
+    t("Client to be confirmed")
+  );
   return (
     <li
       className={cx(
@@ -138,22 +143,14 @@ function PlanItem({ row, open, onToggle }: { row: PlanRow; open: boolean; onTogg
           </span>
           <span className="text-xs text-steel">
             {campaign.brief
-              ? rich("{detail} · plan v{version} · {postCount} posts · updated {time}", {
-                  detail: campaign.client ? (
-                    <Name>{campaign.client.name}</Name>
-                  ) : (
-                    t("Client to be confirmed")
-                  ),
+              ? rich("{client} · plan v{version} · {count} posts · updated {time}", {
+                  client,
                   version: graph.version,
-                  postCount: campaign.brief.postCount,
+                  count: campaign.brief.postCount,
                   time: <RelativeTime iso={campaign.updatedAt} />,
                 })
-              : rich("{detail} · plan v{version} · updated {time}", {
-                  detail: campaign.client ? (
-                    <Name>{campaign.client.name}</Name>
-                  ) : (
-                    t("Client to be confirmed")
-                  ),
+              : rich("{client} · plan v{version} · updated {time}", {
+                  client,
                   version: graph.version,
                   time: <RelativeTime iso={campaign.updatedAt} />,
                 })}
@@ -229,14 +226,14 @@ function FollowUp({ campaign }: { campaign: CampaignDto }) {
         )}
         hint={
           <>
-            {rich(
-              "This plan is approved and running, so changes start a follow-up brief{detail} that names it. The Manager plans the follow-up for your approval.",
-              {
-                detail: campaign.client ? (
-                  <> {rich("for {client}", { client: <Name>{campaign.client.name}</Name> })}</>
-                ) : null,
-              },
-            )}
+            {campaign.client
+              ? rich(
+                  "This plan is approved and running, so changes start a follow-up brief for {client} that names it. The Manager plans the follow-up for your approval.",
+                  { client: <Name>{campaign.client.name}</Name> },
+                )
+              : t(
+                  "This plan is approved and running, so changes start a follow-up brief that names it. The Manager plans the follow-up for your approval.",
+                )}
           </>
         }
         error={error}

@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { intlLocale, isArabic, t } from "@/i18n";
 import {
   DOCUMENT_TYPES,
   type TranscriptSegment,
@@ -6,7 +6,7 @@ import {
   type UploadDto,
   type UploadKind,
 } from "@enmo/shared";
-import { refuseUpload, uploadKindLabel } from "@/i18n/shared";
+import { refuseUpload } from "@/i18n/shared";
 
 /*
  * Pure logic of the uploader and the Footage shelf (Phase 2, unit B): which kind a picked file is,
@@ -20,16 +20,34 @@ import { refuseUpload, uploadKindLabel } from "@/i18n/shared";
  */
 export const TUS_CHUNK_BYTES = 8 * 1024 * 1024;
 
+export type SizeUnit = "B" | "KB" | "MB" | "GB" | "TB";
+
+/** "3.3 MB", with the unit in the app's language. */
+export function sizeLabel(size: number | string, unit: SizeUnit): string {
+  switch (unit) {
+    case "B":
+      return t("{size} B", { size });
+    case "KB":
+      return t("{size} KB", { size });
+    case "MB":
+      return t("{size} MB", { size });
+    case "GB":
+      return t("{size} GB", { size });
+    case "TB":
+      return t("{size} TB", { size });
+  }
+}
+
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
+  if (bytes < 1024) return sizeLabel(bytes, "B");
+  const units = ["KB", "MB", "GB", "TB"] as const satisfies readonly SizeUnit[];
   let value = bytes;
   let unit = -1;
   do {
     value /= 1024;
     unit += 1;
   } while (value >= 1024 && unit < units.length - 1);
-  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+  return sizeLabel(value >= 100 ? Math.round(value) : value.toFixed(1), units[unit]!);
 }
 
 /** 83_000 ms → "1:23"; 3_725_000 ms → "1:02:05". */
@@ -104,7 +122,8 @@ export function recordingFileName(mimeType: string, at: Date): string {
   const stamp = `${at.getFullYear()}-${part(at.getMonth() + 1)}-${part(at.getDate())} ${part(at.getHours())}.${part(at.getMinutes())}`;
   const essence = mimeType.split(";")[0]!.trim().toLowerCase();
   const extension = essence === "audio/mp4" ? "m4a" : essence === "audio/ogg" ? "ogg" : "webm";
-  return t("Voice note {stamp}.{extension}", { stamp, extension });
+  // The extension stays out of the message: a Latin value there is wrapped in direction marks.
+  return `${t("Voice note {stamp}", { stamp })}.${extension}`;
 }
 
 /** The Upload-Metadata of a new upload (the API reads exactly these keys). */
@@ -229,14 +248,14 @@ export function taskLine(task: UploadTask): string {
   switch (task.state) {
     case "uploading":
       return task.resumed
-        ? t("Continuing · {bytes} of {bytes2} · {percent}%", {
-            bytes: formatBytes(task.sent),
-            bytes2: formatBytes(task.total),
+        ? t("Continuing · {sent} of {total} · {percent}%", {
+            sent: formatBytes(task.sent),
+            total: formatBytes(task.total),
             percent: percent(task.sent, task.total),
           })
-        : t("{bytes} of {bytes2} · {percent}%", {
-            bytes: formatBytes(task.sent),
-            bytes2: formatBytes(task.total),
+        : t("{sent} of {total} · {percent}%", {
+            sent: formatBytes(task.sent),
+            total: formatBytes(task.total),
             percent: percent(task.sent, task.total),
           });
     case "paused":
@@ -253,7 +272,7 @@ export function taskLine(task: UploadTask): string {
 export type RowTone = "neutral" | "muted" | "positive" | "warning" | "negative";
 
 export function uploadStatus(upload: UploadDto): { label: string; tone: RowTone } {
-  if (upload.status === "FAILED") return { label: t("Failed"), tone: "negative" };
+  if (upload.status === "FAILED") return { label: t("Failed##upload"), tone: "negative" };
   if (upload.status === "UPLOADING") return { label: t("Uploading"), tone: "warning" };
   const transcript = upload.transcript;
   if (!transcript) return { label: t("Ready"), tone: "positive" };
@@ -321,9 +340,17 @@ export function isInterrupted(
   return upload.status === "UPLOADING" && !activeIds.has(upload.id);
 }
 
+/** What an upload is, in a row that already reads as a file. */
+const ROW_KIND: Readonly<Record<UploadKind, string>> = {
+  FOOTAGE: t("footage##upload"),
+  VOICE_NOTE: t("voice note##upload"),
+  BRAND_FILE: t("brand##upload"),
+  REFERENCE: t("reference##upload"),
+};
+
 export function uploadMeta(upload: UploadDto): string {
   const parts = [
-    uploadKindLabel(upload.kind).replace(/ file$/, ""),
+    ROW_KIND[upload.kind],
     formatBytes(upload.bytes),
     upload.durationSec ? formatClock(upload.durationSec * 1000) : null,
     upload.createdBy?.name ?? null,
@@ -332,6 +359,16 @@ export function uploadMeta(upload: UploadDto): string {
 }
 
 /* ── Transcripts ── */
+
+/** The language of a transcript: its code ("ar"), and in Arabic the language's own name. */
+export function transcriptLanguage(code: string): string {
+  if (!isArabic()) return code;
+  try {
+    return new Intl.DisplayNames([intlLocale()], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 /** One line per segment: "0:03  text". */
 export function segmentLine(segment: Pick<TranscriptSegment, "startMs" | "text">): string {

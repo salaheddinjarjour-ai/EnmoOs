@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, richPlural, t } from "@/i18n";
+import { t, tMessage, tPlural } from "@/i18n";
 import type { AlertAction, AlertKind } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, type ReactNode } from "react";
@@ -83,18 +83,15 @@ export function AlertsPanel({
   return (
     <section aria-label={t("Alerts")} className="flex flex-col gap-3">
       <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
-        {rich("Alerts{detail}", {
-          detail: alerts.isSuccess ? (
-            <span className="tabular-nums text-xs text-steel ">{count}</span>
-          ) : null,
-        })}
+        {t("Alerts")}
+        {alerts.isSuccess ? (
+          <span className="tabular-nums text-xs text-steel ">{count}</span>
+        ) : null}
       </h2>
       {alerts.isError ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/25 bg-red-500/[0.04] px-4 py-3 text-sm text-red-200">
           <span>
-            {rich("Alerts couldn't load: {errorMessage}", {
-              errorMessage: errorMessage(alerts.error),
-            })}
+            {t("Alerts couldn't load: {message}", { message: errorMessage(alerts.error) })}
           </span>
           <Button size="sm" variant="ghost" onClick={() => void alerts.refetch()}>
             {t("Try again")}
@@ -115,24 +112,21 @@ export function AlertsPanel({
             <AlertRow kind="budget">
               {use?.exhausted
                 ? budgetAlert.blockedTasks > 0
-                  ? richPlural(
+                  ? tPlural(
                       budgetAlert.blockedTasks,
                       {
-                        one: "Today's token budget is spent ({tokens}/{tokens2}). {count} task waits for the reset at UTC midnight.",
+                        one: "Today's token budget is spent ({used}/{cap}). {count} task waits for the reset at UTC midnight.",
                         other:
-                          "Today's token budget is spent ({tokens}/{tokens2}). {count} tasks wait for the reset at UTC midnight.",
+                          "Today's token budget is spent ({used}/{cap}). {count} tasks wait for the reset at UTC midnight.",
                       },
-                      {
-                        tokens: formatTokens(budgetAlert.used),
-                        tokens2: formatTokens(budgetAlert.cap),
-                      },
+                      { used: formatTokens(budgetAlert.used), cap: formatTokens(budgetAlert.cap) },
                     )
-                  : rich("Today's token budget is spent ({tokens}/{tokens2}). ", {
-                      tokens: formatTokens(budgetAlert.used),
-                      tokens2: formatTokens(budgetAlert.cap),
+                  : t("Today's token budget is spent ({used}/{cap}).", {
+                      used: formatTokens(budgetAlert.used),
+                      cap: formatTokens(budgetAlert.cap),
                     })
                 : budgetAlert.blockedTasks > 0
-                  ? richPlural(
+                  ? tPlural(
                       budgetAlert.blockedTasks,
                       {
                         one: "{tokens} tokens left today. {count} task waits for the reset at UTC midnight.",
@@ -141,7 +135,7 @@ export function AlertsPanel({
                       },
                       { tokens: formatTokens(budgetAlert.remaining) },
                     )
-                  : rich("{tokens} tokens left today. ", {
+                  : t("{tokens} tokens left today.", {
                       tokens: formatTokens(budgetAlert.remaining),
                     })}
             </AlertRow>
@@ -161,7 +155,7 @@ export function AlertsPanel({
                 ) : null
               }
             >
-              {alert.message}
+              {tMessage(alert.message)}
             </AlertRow>
           ))}
           {extra.map((alert) => (
@@ -189,7 +183,7 @@ export function AlertsPanel({
                 </>
               }
             >
-              {alert.message}
+              {tMessage(alert.message)}
             </AlertRow>
           ))}
         </ul>

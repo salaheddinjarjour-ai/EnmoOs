@@ -1,6 +1,6 @@
 "use client";
 
-import { intlLocale, t } from "@/i18n";
+import { intlLocale, t, tMessage } from "@/i18n";
 import type { AgentTaskDto, CampaignDto, ChatMessageDto, PostDto } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
@@ -9,6 +9,7 @@ import { useAgentActivity } from "@/components/agent-activity/AgentActivityProvi
 import type { HealthReading } from "@/components/health/health-model";
 import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
+import { UserText } from "@/components/ui/UserText";
 import { BriefCard } from "./BriefCard";
 import { ClarifyCard, type ClarifyReply } from "./ClarifyCard";
 import { EscalationCard } from "./EscalationCard";
@@ -26,9 +27,12 @@ import {
 
 /*
  * The thread, Claude-style: the team's turns as bubbles on the right, the Arsenal's messages on
- * the left, each signed with the agent's avatar and name (mono). Structured messages render as
- * their cards; everything else is plain text. The Manager's note on a step that didn't go through
- * links to its activity, where the failed call is.
+ * the left (the other way round in Arabic), each signed with the agent's avatar and name (mono).
+ * Structured messages render as their cards; everything else is plain text. The Manager's note on a
+ * step that didn't go through links to its activity, where the failed call is.
+ *
+ * What a person or an agent wrote stays as written. The sentences the server's own code writes
+ * (a step that failed, a share of the work that settled) are said in the app's language (Said).
  */
 
 const TIME = new Intl.DateTimeFormat(intlLocale("en-GB"), { hour: "2-digit", minute: "2-digit" });
@@ -67,7 +71,7 @@ export function MessageList({
         if (message.role === "SYSTEM") {
           return (
             <li key={message.id} className="text-center text-xs text-steel font-medium">
-              {message.content}
+              <UserText>{tMessage(message.content)}</UserText>
             </li>
           );
         }
@@ -85,7 +89,7 @@ export function MessageList({
       case "TEXT":
         return activity && notes.has(message.id) ? (
           <>
-            <Text>{message.content}</Text>
+            <Said>{message.content}</Said>
             <button
               type="button"
               onClick={() => activity.open("MANAGER")}
@@ -99,7 +103,7 @@ export function MessageList({
             </button>
           </>
         ) : (
-          <Text>{message.content}</Text>
+          <Said>{message.content}</Said>
         );
       case "CLARIFY": {
         const state = clarifyState(messages, message.id);
@@ -128,7 +132,7 @@ export function MessageList({
       case "POST_CARD":
         return (
           <>
-            <Text>{message.content}</Text>
+            <Said>{message.content}</Said>
             <PostCardsMessage
               messageId={message.id}
               payload={message.payload}
@@ -140,7 +144,7 @@ export function MessageList({
       case "ESCALATION":
         return (
           <>
-            {message.content ? <Text>{message.content}</Text> : null}
+            {message.content ? <Said>{message.content}</Said> : null}
             <EscalationCard
               campaignId={campaign.id}
               payload={message.payload}
@@ -166,6 +170,11 @@ function Text({ children }: { children: ReactNode }) {
       {children}
     </p>
   );
+}
+
+/** A line that may be one of the server's own sentences. */
+function Said({ children }: { children: string }) {
+  return <Text>{tMessage(children)}</Text>;
 }
 
 /** Every agent message reads as the Manager's: the team reports to it, not to the person. */
@@ -206,7 +215,7 @@ function TeamMessage({ item }: { item: Extract<ThreadItem, { kind: "team" }> }) 
                   <span className="me-2 tabular-nums text-xs text-steel">
                     {TIME.format(new Date(message.createdAt))}
                   </span>
-                  {message.content}
+                  <UserText>{tMessage(message.content)}</UserText>
                 </li>
               ))}
             </ol>

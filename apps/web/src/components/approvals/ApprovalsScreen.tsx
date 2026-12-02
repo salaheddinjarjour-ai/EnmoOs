@@ -26,7 +26,7 @@ import { ApprovalTile } from "./ApprovalTile";
 import { PlansPanel } from "./PlansPanel";
 import { planRows } from "./plans-model";
 import {
-  approvalsScope,
+  approvalsDescription,
   approvalsSearch,
   approveAllNotice,
   batchTitle,
@@ -52,19 +52,6 @@ import {
  */
 
 const GRID_CLASS = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
-
-/** The page description for a tab, naming the client when the filter picked one. */
-function tabDescription(tab: "posts" | "plans", scope: string): string {
-  return tab === "plans"
-    ? t(
-        "Campaign plans waiting for approval, {scope}, and running ones you can ask more of. Nothing is generated until a plan is approved.",
-        { scope },
-      )
-    : t(
-        "Posts waiting for sign-off, {scope}, newest first. Approve them one at a time, or select several and approve them together.",
-        { scope },
-      );
-}
 
 export function ApprovalsScreen() {
   const router = useRouter();
@@ -136,14 +123,10 @@ export function ApprovalsScreen() {
         toast.success(
           notice.title,
           <>
-            {notice.detail
-              ? rich("{detail} Logged to the audit trail as one approve-all by {user}.", {
-                  detail: notice.detail,
-                  user: <Name>{user.name}</Name>,
-                })
-              : rich("Logged to the audit trail as one approve-all by {user}.", {
-                  user: <Name>{user.name}</Name>,
-                })}
+            {notice.detail ? `${notice.detail} ` : null}
+            {rich("Logged to the audit trail as one approve-all by {user}.", {
+              user: <Name>{user.name}</Name>,
+            })}
           </>,
         );
       },
@@ -155,13 +138,9 @@ export function ApprovalsScreen() {
       <PageHeader
         hidden
         title={t("Approvals")}
-        description={tabDescription(
+        description={approvalsDescription(
           tab,
-          approvalsScope(
-            (filters.clientId &&
-              clients.data?.find((client) => client.id === filters.clientId)?.name) ||
-              null,
-          ),
+          clients.data?.find((client) => client.id === filters.clientId)?.name ?? null,
         )}
       />
 
@@ -266,7 +245,7 @@ export function ApprovalsScreen() {
                         })}
                       </span>
                       <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
-                        {t("Clear")}
+                        {t("Clear##selection")}
                       </Button>
                     </p>
                     <Button variant="primary" size="sm" onClick={() => setConfirming(true)}>

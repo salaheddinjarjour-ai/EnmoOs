@@ -16,6 +16,7 @@ import {
 import { ANSWER_BASIS_LABEL } from "@/i18n/shared";
 import { withClient } from "@/lib/client-param";
 import { CAMPAIGN_STATUS_LABEL } from "./CampaignStatusBadge";
+import { commaList } from "./plan-model";
 
 /*
  * The Brief's view model for a client's conversations: where each one opens, what the list calls
@@ -283,7 +284,7 @@ export function labPicturesHref(
 /** Where an answer comes from, as the quiet line under it. */
 export function answerSource(basis: readonly AnswerBasis[]): string {
   if (basis.length === 0) return t("Not from this client's profile");
-  return t("From: {basis}", { basis: basis.map((part) => ANSWER_BASIS_LABEL[part]).join(", ") });
+  return t("From: {basis}", { basis: commaList(basis.map((part) => ANSWER_BASIS_LABEL[part])) });
 }
 
 /** An answer this late is probably not coming; the conversation says so instead of waiting on. */

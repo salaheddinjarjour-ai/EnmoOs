@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import {
   ClientDiscovery,
   DiscoveryCsvError,
@@ -52,7 +52,7 @@ export function DiscoveryFileButton({
     } catch (cause) {
       setError(
         cause instanceof DiscoveryCsvError
-          ? cause.message
+          ? tMessage(cause.message)
           : t(
               "That file couldn't be read as a questionnaire. Export the sheet as CSV and try again.",
             ),
@@ -175,7 +175,12 @@ export function DiscoveryPanel({
         ? bySection(discovery.answers).map(([section, answers]) => (
             <section key={section || "general"} className="flex flex-col gap-4">
               {section ? (
-                <h3 className="font-display text-lg font-medium text-paper">{section}</h3>
+                <h3
+                  dir="auto"
+                  className="font-display text-lg font-medium text-paper text-app-start"
+                >
+                  {section}
+                </h3>
               ) : null}
               <dl className="flex flex-col divide-y divide-line rounded-xl border border-line bg-panel/60">
                 {answers.map((item, index) => (
@@ -183,7 +188,9 @@ export function DiscoveryPanel({
                     key={index}
                     className="grid grid-cols-1 gap-1 px-5 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
                   >
-                    <dt className="text-sm text-steel">{item.question}</dt>
+                    <dt dir="auto" className="text-sm text-steel text-app-start">
+                      {item.question}
+                    </dt>
                     <dd
                       dir="auto"
                       className={

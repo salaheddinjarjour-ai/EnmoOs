@@ -1,4 +1,4 @@
-import { t, tPlural } from "@/i18n";
+import { tList, tPlural } from "@/i18n";
 import type { ClientCounts } from "@enmo/shared";
 import type { RailCount } from "@/components/clients/ClientRail";
 
@@ -15,6 +15,6 @@ export function labCount(counts: Pick<ClientCounts, "takes" | "uploads">): RailC
   });
   return {
     value: counts.takes + counts.uploads,
-    label: t("{takes} and {files}", { takes, files }),
+    label: tList([takes, files]),
   };
 }

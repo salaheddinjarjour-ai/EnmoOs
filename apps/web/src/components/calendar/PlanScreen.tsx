@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import {
   SCHEDULE_APPROVE_CAPABILITY,
   SCHEDULE_APPROVE_MAX,
@@ -36,6 +36,7 @@ import { useCan } from "@/lib/auth";
 import { clientIdFromParams, withClient, withoutClient } from "@/lib/client-param";
 import { useShownClient, useStaleClient } from "@/lib/current-client";
 import { usePageTools } from "@/lib/page-tools";
+import { slotReasonText } from "./calendar-model";
 import { EventThumb } from "./CalendarEvent";
 import { ChangeTimeForm } from "./ChangeTimeForm";
 import {
@@ -56,14 +57,17 @@ import {
   confidenceLabel,
   decidedLine,
   modeLabel,
+  newVersionTitle,
   planDescription,
   planHref,
   postCounts,
   proposalSource,
   proposalWhen,
   READ_ONLY_NOTE,
+  refusalLine,
   scheduleSettingHref,
   settingOffNote,
+  timeName,
   timezoneNote,
   TOO_SOON_NOTE,
   versionLabel,
@@ -218,23 +222,7 @@ export function PlanScreen() {
         setRefusals(
           results
             .filter((result) => result.outcome === "refused")
-            .map((result) => ({
-              id: result.id,
-              text: result.proposal
-                ? t(
-                    "{ref} on {platform}, {proposalWhen} ({versionLabel}) wasn't approved: {message}",
-                    {
-                      ref: result.proposal.ref,
-                      platform: PLATFORM_LABEL[result.proposal.platform],
-                      proposalWhen: proposalWhen(result.proposal),
-                      versionLabel: versionLabel(result.proposal.version).toLowerCase(),
-                      message: result.message ?? t("no reason was given."),
-                    },
-                  )
-                : t("A suggested time wasn't approved: {message}", {
-                    message: result.message ?? t("no reason was given."),
-                  }),
-            })),
+            .map((result) => ({ id: result.id, text: refusalLine(result) })),
         );
         toast.show(approveSummary(results));
       },
@@ -425,27 +413,28 @@ export function PlanScreen() {
                     setGone(null);
                     setChanging({
                       id: proposal.id,
-                      where: t("{ref} on {platform}, {proposalWhen}", {
-                        ref: proposal.ref,
-                        platform: PLATFORM_LABEL[proposal.platform],
-                        proposalWhen: proposalWhen(proposal),
-                      }),
+                      where: timeName(proposal),
                     });
                   }}
                   onChanged={(saved) => {
                     setChanging(null);
                     returnFocusTo(saved.id);
                     toast.success(
-                      `${saved.ref} · ${PLATFORM_LABEL[saved.platform]}: ${versionLabel(saved.version).toLowerCase()}`,
-                      t("{proposalWhen} ({timezone}), waiting for approval.", {
-                        proposalWhen: proposalWhen(saved),
+                      newVersionTitle(saved.ref, saved.platform, saved.version),
+                      t("{time} ({timezone}), waiting for approval.", {
+                        time: proposalWhen(saved),
                         timezone: saved.timezone,
                       }),
                     );
                   }}
                   onRefusedUnseen={(error) =>
                     toast.error(
-                      changeRefusedTitle(`${proposal.ref} · ${PLATFORM_LABEL[proposal.platform]}`),
+                      changeRefusedTitle(
+                        t("{a} · {b}", {
+                          a: proposal.ref,
+                          b: PLATFORM_LABEL[proposal.platform],
+                        }),
+                      ),
                       errorMessage(error),
                     )
                   }
@@ -598,19 +587,12 @@ function ProposalRow({
   onCancelChange: () => void;
 }) {
   const confidence = confidenceLabel(proposal);
-  const where = t("{ref} on {platform}", {
-    ref: proposal.ref,
-    platform: PLATFORM_LABEL[proposal.platform],
-  });
   return (
-    <li
-      aria-label={`${where}, ${proposalWhen(proposal)}`}
-      className="flex flex-col gap-3 px-5 py-4"
-    >
+    <li aria-label={timeName(proposal)} className="flex flex-col gap-3 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PostLine proposal={proposal} />
         <span className="flex flex-wrap items-center gap-2">
-          <PublishMark status={{ label: "Suggested", tone: "suggested" }} />
+          <PublishMark status={{ label: t("Suggested"), tone: "suggested" }} />
           <Badge tone="muted">{versionLabel(proposal.version)}</Badge>
         </span>
       </div>
@@ -624,7 +606,9 @@ function ProposalRow({
           <dt className="text-xs font-medium text-steel">{t("Why this time")}</dt>
           <dd className="text-paper/90">{proposalSource(proposal)}</dd>
           {proposal.reason ? (
-            <dd className="text-xs leading-relaxed text-steel">{proposal.reason}</dd>
+            <dd className="text-xs leading-relaxed text-steel">
+              <UserText>{slotReasonText(proposal.source, proposal.reason)}</UserText>
+            </dd>
           ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -639,7 +623,9 @@ function ProposalRow({
             )}
           </dd>
           {proposal.confidenceNote ? (
-            <dd className="text-xs leading-relaxed text-steel">{proposal.confidenceNote}</dd>
+            <dd className="text-xs leading-relaxed text-steel">
+              {tMessage(proposal.confidenceNote)}
+            </dd>
           ) : null}
         </div>
       </dl>
@@ -667,9 +653,10 @@ function ProposalRow({
             loading={deciding}
             disabled={locked || proposal.tooSoon}
             onClick={onApprove}
-            aria-label={t("Approve {where} at {proposalWhen}", {
-              where,
-              proposalWhen: proposalWhen(proposal),
+            aria-label={t("Approve {post} on {platform} at {time}", {
+              post: proposal.ref,
+              platform: PLATFORM_LABEL[proposal.platform],
+              time: proposalWhen(proposal),
             })}
             title={proposal.tooSoon ? TOO_SOON_NOTE : undefined}
           >
@@ -701,14 +688,7 @@ function ApprovedRow({
 }) {
   const state = approvedState(proposal, nowMs);
   return (
-    <li
-      aria-label={t("{ref} on {platform}, {proposalWhen}", {
-        ref: proposal.ref,
-        platform: PLATFORM_LABEL[proposal.platform],
-        proposalWhen: proposalWhen(proposal),
-      })}
-      className="flex flex-col gap-2 px-5 py-4"
-    >
+    <li aria-label={timeName(proposal)} className="flex flex-col gap-2 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PostLine proposal={proposal} />
         <span className="flex flex-wrap items-center gap-2">

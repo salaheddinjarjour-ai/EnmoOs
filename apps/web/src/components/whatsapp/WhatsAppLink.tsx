@@ -48,7 +48,9 @@ export function WhatsAppLink({
   className?: string;
 }) {
   const title = phone
-    ? t("Open WhatsApp on a chat with {name}, the message typed in", { name: name ?? "them" })
+    ? name
+      ? t("Open WhatsApp on a chat with {name}, the message typed in", { name })
+      : t("Open WhatsApp on a chat with them, the message typed in")
     : name
       ? t("No WhatsApp number saved for {name}: WhatsApp will ask which chat", { name })
       : t("No WhatsApp number saved: WhatsApp will ask which chat");

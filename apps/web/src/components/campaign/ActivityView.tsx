@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import type {
   ActivityEventDto,
   CampaignResultsResponse,
@@ -21,6 +21,7 @@ import { useCampaignActivity } from "@/hooks/useCampaignRecord";
 import { errorMessage } from "@/lib/api";
 import {
   activityDays,
+  activityDetail,
   AGENT_STATE_PILL,
   durationText,
   humanGates,
@@ -86,8 +87,8 @@ function WhoIsWorking({
         <Skeleton className="h-16 w-full" />
       ) : results.isError ? (
         <p className="text-sm text-steel">
-          {rich("The agents' states couldn't be loaded: {errorMessage}", {
-            errorMessage: errorMessage(results.error),
+          {t("The agents' states couldn't be loaded: {error}", {
+            error: errorMessage(results.error),
           })}
         </p>
       ) : results.data.agents.length === 0 ? (
@@ -270,14 +271,14 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
                               dir="auto"
                               className="text-sm leading-snug font-medium break-words text-paper"
                             >
-                              {event.title}
+                              {tMessage(event.title)}
                             </span>
                             {event.detail ? (
                               <span
                                 dir="auto"
                                 className="line-clamp-2 text-xs leading-relaxed break-words text-steel"
                               >
-                                {event.detail}
+                                {activityDetail(event)}
                               </span>
                             ) : null}
                             {event.standIn || duration ? (
@@ -326,11 +327,11 @@ function Selected({ event }: { event: ActivityEventDto | null }) {
           <>
             <div className="flex flex-col gap-1.5">
               <p dir="auto" className="text-sm leading-snug font-medium break-words text-paper">
-                {event.title}
+                {tMessage(event.title)}
               </p>
               {event.detail ? (
                 <p dir="auto" className="text-sm leading-relaxed break-words text-steel">
-                  {event.detail}
+                  {activityDetail(event)}
                 </p>
               ) : null}
               {event.standIn ? (
@@ -343,7 +344,7 @@ function Selected({ event }: { event: ActivityEventDto | null }) {
               {(
                 [
                   [t("Who"), whoOf(event)],
-                  [t("About"), event.postRef ?? t("The whole campaign")],
+                  [t("About##event"), event.postRef ?? t("The whole campaign")],
                   [t("When"), whenOf(event.at)],
                   ...(duration ? [[t("How long"), duration] as const] : []),
                 ] as const

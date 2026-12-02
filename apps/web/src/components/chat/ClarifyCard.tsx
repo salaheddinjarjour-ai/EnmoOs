@@ -4,10 +4,12 @@ import { t } from "@/i18n";
 import type { ChatMessagePayload } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import { formatCalendarDay } from "@/components/post/format";
+import { UserText } from "@/components/ui/UserText";
 import { useClients } from "@/hooks/useClients";
 import { errorMessage } from "@/lib/api";
 import { GAP_LABEL } from "./thread-model";
 import { MessageField } from "./MessageField";
+import { commaList } from "./plan-model";
 
 /*
  * The Manager's ONE consolidated question (DESIGN "One consolidated question"): the question, the
@@ -43,7 +45,7 @@ export function ClarifyCard({
   if (draft.title) known.push([t("Campaign"), draft.title]);
   if (draft.postCount !== null) known.push([t("Posts"), String(draft.postCount)]);
   if (draft.platforms?.length)
-    known.push([t("Platforms"), draft.platforms.map((p) => PLATFORM_LABEL[p]).join(", ")]);
+    known.push([t("Platforms"), commaList(draft.platforms.map((p) => PLATFORM_LABEL[p]))]);
   if (draft.productFocus) known.push([t("Focus"), draft.productFocus]);
   if (draft.window?.start && draft.window.end)
     known.push([
@@ -54,11 +56,12 @@ export function ClarifyCard({
 
   return (
     <section
+      data-clarify
       aria-label={t("Clarifying question")}
       className="flex flex-col gap-4 rounded-xl border border-line bg-panel px-5 py-4"
     >
       <p className="font-display text-lg leading-snug font-medium tracking-tight text-paper">
-        {payload.question}
+        <UserText>{payload.question}</UserText>
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-steel font-medium">{t("Missing")}</span>
@@ -78,7 +81,9 @@ export function ClarifyCard({
           {known.map(([term, value]) => (
             <div key={term} className="contents">
               <dt className="text-xs text-steel font-medium">{term}</dt>
-              <dd className="text-paper/85">{value}</dd>
+              <dd className="text-paper/85">
+                <UserText>{value}</UserText>
+              </dd>
             </div>
           ))}
         </dl>

@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import { UPLOAD_TUS_PATH } from "@enmo/shared";
 import { Upload } from "tus-js-client";
 import {
@@ -27,7 +27,7 @@ const RETRY_DELAYS_MS = [0, 1000, 3000];
 function failureMessage(error: unknown): string {
   const response = (error as { originalResponse?: { getBody(): string } | null }).originalResponse;
   const body = response?.getBody().trim();
-  return body && body.length < 300 ? body : t("The upload stopped.");
+  return body && body.length < 300 ? tMessage(body) : t("The upload stopped.");
 }
 
 function send(clientId: string, file: File): Promise<ClientFileResult> {

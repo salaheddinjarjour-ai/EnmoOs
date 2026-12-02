@@ -75,7 +75,10 @@ export function ApprovalTile({
             ) : null}
           </header>
           <PlatformChips platforms={post.platforms} />
-          <p className="line-clamp-3 text-xs leading-relaxed break-words text-paper/80">
+          <p
+            dir="auto"
+            className="line-clamp-3 text-xs leading-relaxed break-words text-paper/80 text-app-start"
+          >
             {post.copy?.caption ?? post.angle ?? t("No caption yet.")}
           </p>
           <p className="text-xs leading-relaxed text-steel font-medium">

@@ -15,7 +15,7 @@ import { teamHeadline, teamSteps, type StepState } from "./team-model";
  */
 
 const STATE_LABEL: Readonly<Record<StepState, string>> = {
-  done: "done",
+  done: t("done"),
   active: t("in progress"),
   you: t("waiting on you"),
   upcoming: t("not started"),

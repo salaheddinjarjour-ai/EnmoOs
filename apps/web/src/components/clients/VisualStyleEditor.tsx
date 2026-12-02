@@ -1,8 +1,14 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import { BrandFont, OverlayPosition, VisualStyleTokens, type ClientDto } from "@enmo/shared";
 import { useId, useState, type ReactNode } from "react";
+import {
+  FONT_LABEL as FONT_NAME,
+  PALETTE_COLOUR_LABEL,
+  PALETTE_LABEL,
+  PALETTE_SLOTS,
+} from "@/components/profile/profile-model";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ChipInput } from "@/components/ui/ChipInput";
 import { cx } from "@/components/ui/cx";
@@ -25,19 +31,8 @@ import { hexTypingError, parseHex } from "./visual-style-model";
 
 type Palette = VisualStyleTokens["palette"];
 
-const PALETTE_SLOTS: ReadonlyArray<{ key: keyof Palette; label: string }> = [
-  { key: "primary", label: t("Primary") },
-  { key: "secondary", label: t("Secondary") },
-  { key: "accent", label: t("Accent") },
-  { key: "background", label: t("Background") },
-  { key: "text", label: t("Text") },
-];
-
 const FONT_LABEL: Readonly<Record<BrandFont, string>> = {
-  SPACE_GROTESK: t("Space Grotesk"),
-  INTER: t("Inter"),
-  JETBRAINS_MONO: t("JetBrains Mono"),
-  POPPINS: t("Poppins"),
+  ...FONT_NAME,
   TAJAWAL: t("Tajawal (Arabic and Latin)"),
 };
 
@@ -120,10 +115,11 @@ export function VisualStyleEditor({
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           {PALETTE_SLOTS.map((slot) => (
             <ColourSwatch
-              key={slot.key}
-              label={slot.label}
-              value={style.palette[slot.key]}
-              onChange={(value) => setColour(slot.key, value)}
+              key={slot}
+              label={PALETTE_LABEL[slot]}
+              pickerLabel={PALETTE_COLOUR_LABEL[slot]}
+              value={style.palette[slot]}
+              onChange={(value) => setColour(slot, value)}
               disabled={readOnly}
             />
           ))}
@@ -244,11 +240,14 @@ export function VisualStyleEditor({
 
 function ColourSwatch({
   label,
+  pickerLabel,
   value,
   onChange,
   disabled,
 }: {
   label: string;
+  /** "Primary colour", for the colour picker behind the swatch. */
+  pickerLabel: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
@@ -271,7 +270,7 @@ function ColourSwatch({
         )}
         style={{ backgroundColor: value }}
       >
-        <span className="sr-only">{rich("{label} colour", { label })}</span>
+        <span className="sr-only">{pickerLabel}</span>
         <input
           id={`${id}-picker`}
           type="color"
@@ -290,6 +289,7 @@ function ColourSwatch({
         readOnly={disabled}
         maxLength={7}
         spellCheck={false}
+        dir="ltr"
         onChange={(event) => {
           const colour = parseHex(event.target.value);
           if (colour) {
@@ -300,7 +300,7 @@ function ColourSwatch({
           }
         }}
         onBlur={() => setTyping(null)}
-        className="h-8 w-full rounded-md pointer-coarse:h-10 border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo font-medium aria-[invalid=true]:border-red-400/50"
+        className="h-8 w-full rounded-md pointer-coarse:h-10 border border-line bg-void/60 px-2 text-xs text-paper text-app-start transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo font-medium aria-[invalid=true]:border-red-400/50"
       />
       {typingError ? <FieldError id={`${id}-error`}>{typingError}</FieldError> : null}
     </div>
@@ -351,11 +351,14 @@ const OVERLAY_PLACEMENT: Readonly<Record<OverlayPosition, string>> = {
 function CharacterSheet({ name, style }: { name: string; style: VisualStyleTokens }) {
   const { palette, typography, overlay } = style;
   const mood = style.keywords.slice(0, 3).join(" · ");
+  const inRow = (items: readonly string[]) => items.reduce((a, b) => t("{a}, {b}", { a, b }));
 
   return (
     <figure className="grid grid-cols-1 gap-6 rounded-xl border border-line bg-panel p-5 sm:grid-cols-[11rem_1fr]">
       <div
         aria-hidden
+        // A picture of a post, not part of the interface: it stays left to right.
+        dir="ltr"
         className="relative aspect-[9/16] w-full overflow-hidden rounded-lg border border-line transition-[background] duration-300 ease-enmo"
         style={{
           background: `linear-gradient(165deg, ${palette.primary} 0%, ${palette.secondary} 48%, ${palette.background} 100%)`,
@@ -393,34 +396,31 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
         <SheetRow label={t("Palette")}>
           <ul className="flex flex-wrap gap-2">
             {PALETTE_SLOTS.map((slot) => (
-              <li
-                key={slot.key}
-                className="flex items-center gap-1.5 tabular-nums text-xs text-steel"
-              >
+              <li key={slot} className="flex items-center gap-1.5 tabular-nums text-xs text-steel">
                 <span
                   aria-hidden
                   className="size-3.5 rounded-sm border border-line"
-                  style={{ backgroundColor: palette[slot.key] }}
+                  style={{ backgroundColor: palette[slot] }}
                 />
-                {palette[slot.key]}
+                <span dir="ltr">{palette[slot]}</span>
               </li>
             ))}
           </ul>
         </SheetRow>
-        <SheetRow label={t("Type")}>
+        <SheetRow label={t("Type##typography")}>
           <span className={FONT_CLASS[typography.display]}>{FONT_LABEL[typography.display]}</span>
           <span className="text-steel"> / </span>
           <span className={FONT_CLASS[typography.body]}>{FONT_LABEL[typography.body]}</span>
         </SheetRow>
         <SheetRow label={t("Mood")}>
-          {style.keywords.length ? style.keywords.join(", ") : <Unset />}
+          {style.keywords.length ? inRow(style.keywords) : <Unset />}
         </SheetRow>
-        <SheetRow label={t("Light")}>{style.lighting || <Unset />}</SheetRow>
+        <SheetRow label={t("Light##lighting")}>{style.lighting || <Unset />}</SheetRow>
         <SheetRow label={t("Imagery & lens")}>
           <span className="line-clamp-3">{style.imagery || <Unset />}</span>
         </SheetRow>
-        <SheetRow label={t("Never")}>
-          {style.avoid.length ? style.avoid.join(", ") : <Unset />}
+        <SheetRow label={t("Never##show")}>
+          {style.avoid.length ? inRow(style.avoid) : <Unset />}
         </SheetRow>
       </figcaption>
     </figure>

@@ -14,6 +14,7 @@ import {
   type NamedRef,
 } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
+import { formatPixels } from "@/components/post/format";
 import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 import { isRendering } from "./media";
 
@@ -284,7 +285,7 @@ export function fileLine(
   asset: Pick<AssetDto, "width" | "height" | "mimeType" | "bytes">,
 ): string | null {
   const parts = [
-    asset.width && asset.height ? `${asset.width}×${asset.height}` : null,
+    asset.width && asset.height ? formatPixels(asset.width, asset.height) : null,
     asset.mimeType ? (asset.mimeType.split("/")[1] ?? asset.mimeType).toUpperCase() : null,
     asset.bytes === null ? null : formatBytes(asset.bytes),
   ].filter((part): part is string => part !== null);
@@ -292,9 +293,9 @@ export function fileLine(
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return t("{round} KB", { round: Math.round(bytes / 1024) });
-  return t("{bytes} MB", { bytes: (bytes / (1024 * 1024)).toFixed(1) });
+  if (bytes < 1024) return t("{size} B", { size: bytes });
+  if (bytes < 1024 * 1024) return t("{size} KB", { size: Math.round(bytes / 1024) });
+  return t("{size} MB", { size: (bytes / (1024 * 1024)).toFixed(1) });
 }
 
 /* ── Lineage ─────────────────────────────────────────────────────────────────────────────────── */
@@ -347,19 +348,21 @@ export function revisionTurns(steps: readonly LineageStep[]): RevisionTurn[] {
   return steps.slice(1).map(({ take, current, pending }) => {
     const { origin, instruction } = take.params;
     const design = designOriginOf(take);
+    const { version } = take;
     if (design || origin === "design") {
-      const v = `v${take.version}`;
       return {
         id: take.id,
-        version: take.version,
+        version,
         who: take.createdBy?.name ?? t("The team"),
         request: design
-          ? t("Brought {v} in from Design: {path}", { v, path: design.path })
-          : t("Brought {v} in from Design", { v }),
+          ? t("Brought v{version} in from Design: {path}", { version, path: design.path })
+          : t("Brought v{version} in from Design", { version }),
         verbatim: false,
         reply: current
-          ? t("{v} is now the current version, exactly as it was made in Design.", { v })
-          : t("{v} came in exactly as it was made in Design.", { v }),
+          ? t("v{version} is now the current version, exactly as it was made in Design.", {
+              version,
+            })
+          : t("v{version} came in exactly as it was made in Design.", { version }),
         tone: "done",
         at: take.createdAt,
         by: "design",
@@ -379,22 +382,21 @@ export function revisionTurns(steps: readonly LineageStep[]): RevisionTurn[] {
         : origin === "direct"
           ? t("The plan changed, so the shot was planned again.")
           : t("Another take, no note."));
-    const v = `v${take.version}`;
     const reply =
       pending || take.status === "QUEUED"
-        ? t("{v} is queued.", { v })
+        ? t("v{version} is queued.", { version })
         : take.status === "RENDERING"
-          ? t("Rendering {v}…", { v })
+          ? t("Rendering v{version}…", { version })
           : take.status === "READY"
             ? current
-              ? t("{v} is ready and is now the current take.", { v })
-              : t("{v} is ready.", { v })
+              ? t("v{version} is ready and is now the current take.", { version })
+              : t("v{version} is ready.", { version })
             : take.status === "REJECTED"
-              ? t("{v} didn't pass review, so the last good take stays.", { v })
-              : t("{v} failed to render.", { v });
+              ? t("v{version} didn't pass review, so the last good take stays.", { version })
+              : t("v{version} failed to render.", { version });
     return {
       id: take.id,
-      version: take.version,
+      version,
       who,
       request,
       verbatim: instruction !== null,

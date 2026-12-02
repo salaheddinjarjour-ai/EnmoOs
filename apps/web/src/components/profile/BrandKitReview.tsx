@@ -8,7 +8,7 @@ import {
   type BrandFont,
   type ClientDto,
 } from "@enmo/shared";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormAlert } from "@/components/ui/Field";
@@ -22,8 +22,10 @@ import { errorMessage } from "@/lib/api";
 import {
   FONT_LABEL,
   FONT_OPTIONS,
+  PALETTE_COLOUR_LABEL,
   PALETTE_LABEL,
   PALETTE_SLOTS,
+  TYPE_FONT_LABEL,
   TYPE_LABEL,
   TYPE_SLOTS,
   VOICE_MAX_CHARS,
@@ -33,6 +35,7 @@ import {
   draftToRequest,
   guessedPaletteSlots,
   paletteSlotIsSet,
+  savedParts,
   toReviewDraft,
   typeSlotIsSet,
   type ReviewDraft,
@@ -70,21 +73,39 @@ export function ScanSummary({
 }) {
   return (
     <p className="text-sm text-steel">
+      {findings.title ? (
+        <>
+          {rich("“{title}”", { title: <Name>{findings.title}</Name> })}
+          {" · "}
+        </>
+      ) : null}
       {rich(
-        "{detail}{count} colours, {count2} fonts and {count3} logo candidates found. Tick what to apply and edit it first if you like. What {clientName} already has is kept unless you tick it. Nothing changes until you press Apply.",
+        "{colours} colours, {fonts} fonts and {logos} logo candidates found. Tick what to apply and edit it first if you like. What {client} already has is kept unless you tick it. Nothing changes until you press Apply.",
         {
-          detail: findings.title ? (
-            <>
-              “<Name>{findings.title}</Name>” ·{" "}
-            </>
-          ) : null,
-          count: findings.colors.length,
-          count2: findings.fonts.length,
-          count3: findings.logos.length,
-          clientName: <Name>{clientName}</Name>,
+          colours: findings.colors.length,
+          fonts: findings.fonts.length,
+          logos: findings.logos.length,
+          client: <Name>{clientName}</Name>,
         },
       )}
     </p>
+  );
+}
+
+/** "Keep current: https://…": the word for what the client has now, then its value. */
+function CurrentValue({
+  use,
+  isSet = true,
+  children,
+}: {
+  use: boolean;
+  isSet?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {currentNote(use, isSet)}: <bdi>{children}</bdi>
+    </>
   );
 }
 
@@ -121,24 +142,7 @@ export function BrandKitReview({
       { proposalId: proposal.id, body: draftToRequest(draft) },
       {
         onSuccess: (result) =>
-          toast.success(
-            t("Brand kit applied"),
-            // The server says when it left the logo out (it could not copy it from the site).
-            count === 1
-              ? result.notice
-                ? t("One part is saved to {client}. {notice}", {
-                    client: client.name,
-                    notice: result.notice,
-                  })
-                : t("One part is saved to {client}.", { client: client.name })
-              : result.notice
-                ? t("{count} parts are saved to {client}. {notice}", {
-                    count,
-                    client: client.name,
-                    notice: result.notice,
-                  })
-                : t("{count} parts are saved to {client}.", { count, client: client.name }),
-          ),
+          toast.success(t("Brand kit applied"), savedParts(count, client.name, result.notice)),
       },
     );
   }
@@ -164,7 +168,7 @@ export function BrandKitReview({
     >
       <div className="flex flex-col gap-1">
         <h3 className="font-display text-base font-medium text-paper">
-          {rich("Read from {pageUrl}", { pageUrl: findings.pageUrl })}
+          {rich("Read from {url}", { url: <bdi>{findings.pageUrl}</bdi> })}
         </h3>
         <ScanSummary findings={findings} clientName={client.name} />
       </div>
@@ -178,9 +182,11 @@ export function BrandKitReview({
           onChange={(event) => setDraft({ ...draft, website: event.target.checked })}
           label={t("Set {client}'s website to {url}", { client: client.name, url: proposal.url })}
           description={
-            client.website
-              ? `${currentNote(draft.website, true)}: ${client.website}`
-              : t("Now: none")
+            client.website ? (
+              <CurrentValue use={draft.website}>{client.website}</CurrentValue>
+            ) : (
+              t("Now: none")
+            )
           }
         />
       </fieldset>
@@ -198,9 +204,11 @@ export function BrandKitReview({
               }
               label={t("Use one of these as the client's logo")}
               description={
-                client.logoUrl
-                  ? `${currentNote(draft.logo.use, true)}: ${client.logoUrl}`
-                  : t("Now: none")
+                client.logoUrl ? (
+                  <CurrentValue use={draft.logo.use}>{client.logoUrl}</CurrentValue>
+                ) : (
+                  t("Now: none")
+                )
               }
             />
             {errors.logo ? <p className="text-xs text-red-300">{errors.logo}</p> : null}
@@ -251,7 +259,9 @@ export function BrandKitReview({
                 })}
               >
                 <Swatch hex={color.hex} />
-                <span className="font-mono text-paper/90">{color.hex}</span>
+                <span dir="ltr" className="font-mono text-paper/90">
+                  {color.hex}
+                </span>
                 {color.role ? <span>{PALETTE_LABEL[color.role].toLowerCase()}</span> : null}
               </li>
             ))}
@@ -281,7 +291,9 @@ export function BrandKitReview({
                   <span className="inline-flex items-center gap-1.5">
                     {currentNote(entry.use, paletteSlotIsSet(style, slot))}{" "}
                     <Swatch hex={style.palette[slot]} />
-                    <span className="font-mono">{style.palette[slot]}</span>
+                    <span dir="ltr" className="font-mono">
+                      {style.palette[slot]}
+                    </span>
                     {guessed.has(slot) ? (
                       <span>{t("(guessed from the questionnaire)")}</span>
                     ) : null}
@@ -291,7 +303,7 @@ export function BrandKitReview({
               <div className="flex items-start gap-2">
                 <Swatch hex={entry.hex} />
                 <Input
-                  label={t("{slot} colour", { slot: PALETTE_LABEL[slot] })}
+                  label={PALETTE_COLOUR_LABEL[slot]}
                   labelHidden
                   list={colorListId}
                   value={entry.hex}
@@ -307,7 +319,8 @@ export function BrandKitReview({
                   }
                   autoComplete="off"
                   spellCheck={false}
-                  inputClassName="font-mono"
+                  dir="ltr"
+                  inputClassName="font-mono text-app-start"
                   className="w-40"
                 />
               </div>
@@ -323,8 +336,12 @@ export function BrandKitReview({
             ? t("No fonts were found on the site.")
             : t("On the site: {fonts}.", {
                 fonts: findings.fonts
-                  .map((font) => `${font.family}${font.brandFont ? "" : t(" (not one we ship)")}`)
-                  .join(", "),
+                  .map((font) =>
+                    font.brandFont
+                      ? font.family
+                      : t("{font} (not one we ship)", { font: font.family }),
+                  )
+                  .reduce((a, b) => t("{a}, {b}", { a, b })),
               })}
         </p>
         {TYPE_SLOTS.map((slot) => {
@@ -343,12 +360,14 @@ export function BrandKitReview({
                   })
                 }
                 label={TYPE_LABEL[slot]}
-                description={`${currentNote(entry.use, typeSlotIsSet(style, slot))}: ${
-                  FONT_LABEL[style.typography[slot]]
-                }`}
+                description={
+                  <CurrentValue use={entry.use} isSet={typeSlotIsSet(style, slot)}>
+                    {FONT_LABEL[style.typography[slot]]}
+                  </CurrentValue>
+                }
               />
               <Select<BrandFont>
-                label={t("{slot} font", { slot: TYPE_LABEL[slot] })}
+                label={TYPE_FONT_LABEL[slot]}
                 labelHidden
                 options={FONT_OPTIONS}
                 value={entry.font}
@@ -379,11 +398,11 @@ export function BrandKitReview({
           }
           label={t("Replace the brand voice with this summary")}
           description={
-            client.brandVoice.trim()
-              ? t("{currentNote}: the voice guide on file", {
-                  currentNote: currentNote(draft.voice.use, true),
-                })
-              : t("Now: none")
+            !client.brandVoice.trim()
+              ? t("Now: none")
+              : draft.voice.use
+                ? t("Replaces: the voice guide on file")
+                : t("Keep current: the voice guide on file")
           }
         />
         <Textarea
@@ -468,6 +487,6 @@ export function BrandKitReview({
 const LOGO_KIND_LABEL = {
   "page-logo": t("On the page"),
   "apple-touch-icon": t("App icon"),
-  icon: "Site icon",
+  icon: t("Site icon"),
   "social-image": t("Share picture"),
 } as const;

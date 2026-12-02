@@ -145,12 +145,12 @@ function PanelBody({
               onClick={() => save({ stage: next.key })}
               disabled={update.isPending}
             >
-              {rich("Move to “{next}”", { next: next.label })}
+              {t("Move to “{stage}”", { stage: next.label })}
             </Button>
           ) : null}
           {current.gate ? (
             <span className="text-xs text-steel">
-              {rich("Moves on when: {gate}", { gate: current.gate })}
+              {t("Moves on when: {gate}", { gate: current.gate })}
             </span>
           ) : null}
         </div>
@@ -168,7 +168,7 @@ function PanelBody({
             onChange={(e) => save({ status: e.target.value as ProjectStatus })}
           />
           <Select
-            label={t("Health")}
+            label={t("Health##project")}
             value={project.health}
             options={ProjectHealth.options.map((h) => ({
               value: h,
@@ -183,7 +183,7 @@ function PanelBody({
               { value: "", label: t("No owner") },
               ...people.map((m) => ({
                 value: m.id,
-                label: m.id === me.id ? t("{m} (me)", { m: m.name }) : m.name,
+                label: m.id === me.id ? t("{name} (me)", { name: m.name }) : m.name,
               })),
             ]}
             onChange={(e) => save({ ownerId: e.target.value || null })}
@@ -262,7 +262,7 @@ function PanelBody({
             onSave={(contactPhone) => save({ contactPhone })}
           />
           <SaveOnBlur
-            label="E-mail"
+            label={t("E-mail")}
             type="email"
             dir="ltr"
             value={project.contactEmail}
@@ -286,7 +286,7 @@ function PanelBody({
             <span className="text-enmo">{t("Saved")}</span>
           ) : saved === "error" ? (
             <span className="text-red-300">
-              {rich("Not saved: {errorMessage}", { errorMessage: errorMessage(update.error) })}
+              {t("Not saved: {reason}", { reason: errorMessage(update.error) })}
             </span>
           ) : (
             <span className="text-steel">
@@ -585,12 +585,17 @@ function Notes({ project, me }: { project: ProjectDto; me: { id: string } }) {
               )}
             >
               <p className="text-xs text-steel">
-                <span className="font-medium text-paper">
-                  {note.actor?.id === me.id
-                    ? t("You")
-                    : (note.actor?.name ?? t("A former teammate"))}
-                </span>{" "}
-                {noteSentence(note, project.track)} · <RelativeTime iso={note.createdAt} />
+                {rich("{person} {did}", {
+                  person: (
+                    <span className="font-medium text-paper">
+                      {note.actor?.id === me.id
+                        ? t("You")
+                        : (note.actor?.name ?? t("A former teammate"))}
+                    </span>
+                  ),
+                  did: noteSentence(note, project.track),
+                })}{" "}
+                · <RelativeTime iso={note.createdAt} />
               </p>
               {note.kind === "note" ? (
                 <p className="mt-1 rounded-lg bg-raised px-3 py-2 text-sm whitespace-pre-wrap break-words text-paper">

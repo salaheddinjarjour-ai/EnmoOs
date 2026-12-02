@@ -1,7 +1,7 @@
 import type { ApprovalRequestDto, PostDto } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
-  approvalsScope,
+  approvalsDescription,
   approvalsSearch,
   approveAllNotice,
   batchTitle,
@@ -127,8 +127,18 @@ describe("filters", () => {
   });
 
   it("says whose posts the queue shows", () => {
-    expect(approvalsScope(null)).toBe("across all clients");
-    expect(approvalsScope("Khobz Baladi")).toBe("for Khobz Baladi");
+    expect(approvalsDescription("posts", null)).toBe(
+      "Posts waiting for sign-off, across all clients, newest first. Approve them one at a time, or select several and approve them together.",
+    );
+    expect(approvalsDescription("posts", "Khobz Baladi")).toBe(
+      "Posts waiting for sign-off, for Khobz Baladi, newest first. Approve them one at a time, or select several and approve them together.",
+    );
+    expect(approvalsDescription("plans", null)).toBe(
+      "Campaign plans waiting for approval, across all clients, and running ones you can ask more of. Nothing is generated until a plan is approved.",
+    );
+    expect(approvalsDescription("plans", "Khobz Baladi")).toBe(
+      "Campaign plans waiting for approval, for Khobz Baladi, and running ones you can ask more of. Nothing is generated until a plan is approved.",
+    );
   });
 });
 

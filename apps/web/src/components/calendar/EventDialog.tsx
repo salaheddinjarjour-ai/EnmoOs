@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import {
   SCHEDULE_APPROVE_CAPABILITY,
   type CalendarGhostItem,
@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/Input";
 import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import {
   useCancelPublishJob,
   useRetryPublishJob,
@@ -42,12 +43,14 @@ import {
   isRetryable,
   liveUrlOf,
   SLOT_SOURCE_LABEL,
+  slotReasonText,
 } from "./calendar-model";
 import { EventThumb } from "./CalendarEvent";
 import { ChangeTimeForm } from "./ChangeTimeForm";
 import {
   changeRefusedTitle,
   CONFIDENCE_LABEL,
+  newVersionTitle,
   planHref,
   proposalSource,
   versionLabel,
@@ -100,7 +103,7 @@ export function EventDialog({
           ""
         )
       }
-      description={item?.title}
+      description={item ? <UserText>{item.title}</UserText> : undefined}
     >
       {item ? (
         <div className="flex gap-5">
@@ -190,7 +193,7 @@ function ProposalDetails({
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">
-                {rich("{viewer} your time ({viewerZone})", { viewer: time.viewer, viewerZone })}
+                {t("{time} your time ({timezone})", { time: time.viewer, timezone: viewerZone })}
               </span>
             ) : null}
           </span>
@@ -199,7 +202,9 @@ function ProposalDetails({
           <span className="flex flex-col">
             <span>{proposalSource({ source: item.slotSource, createdBy: item.createdBy })}</span>
             {item.reason ? (
-              <span className="text-xs leading-relaxed text-steel">{item.reason}</span>
+              <span className="text-xs leading-relaxed text-steel">
+                <UserText>{slotReasonText(item.slotSource, item.reason)}</UserText>
+              </span>
             ) : null}
           </span>
         </Fact>
@@ -209,7 +214,9 @@ function ProposalDetails({
               {item.confidence ? CONFIDENCE_LABEL[item.confidence] : t("A person chose it")}
             </span>
             {item.confidenceNote ? (
-              <span className="text-xs leading-relaxed text-steel">{item.confidenceNote}</span>
+              <span className="text-xs leading-relaxed text-steel">
+                {tMessage(item.confidenceNote)}
+              </span>
             ) : null}
           </span>
         </Fact>
@@ -231,20 +238,19 @@ function ProposalDetails({
           onCancel={() => setChanging(false)}
           onSaved={(saved) => {
             toast.success(
-              t("{clientName} · {platform}: version {version}", {
-                clientName: item.clientName,
-                platform,
-                version: saved.version,
-              }),
-              t("{dayTimeIn} ({timezone}), waiting for approval.", {
-                dayTimeIn: formatDayTimeIn(saved.slotStart, saved.timezone),
+              newVersionTitle(item.clientName, item.platform, saved.version),
+              t("{time} ({timezone}), waiting for approval.", {
+                time: formatDayTimeIn(saved.slotStart, saved.timezone),
                 timezone: saved.timezone,
               }),
             );
             onCloseItem(item.id);
           }}
           onRefusedUnseen={(error) =>
-            toast.error(changeRefusedTitle(`${item.clientName} · ${platform}`), errorMessage(error))
+            toast.error(
+              changeRefusedTitle(t("{a} · {b}", { a: item.clientName, b: platform })),
+              errorMessage(error),
+            )
           }
         />
       ) : null}
@@ -403,7 +409,7 @@ function JobDetails({
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">
-                {rich("{viewer} your time ({viewerZone})", { viewer: time.viewer, viewerZone })}
+                {t("{time} your time ({timezone})", { time: time.viewer, timezone: viewerZone })}
               </span>
             ) : null}
           </span>
@@ -412,7 +418,9 @@ function JobDetails({
           <span className="flex flex-col">
             <span>{SLOT_SOURCE_LABEL[item.slotSource]}</span>
             {item.slotReason ? (
-              <span className="text-xs leading-relaxed text-steel">{item.slotReason}</span>
+              <span className="text-xs leading-relaxed text-steel">
+                <UserText>{slotReasonText(item.slotSource, item.slotReason)}</UserText>
+              </span>
             ) : null}
           </span>
         </Fact>
@@ -429,7 +437,9 @@ function JobDetails({
           )}
         </p>
       ) : null}
-      {item.status === "FAILED" && item.lastError ? <FormAlert>{item.lastError}</FormAlert> : null}
+      {item.status === "FAILED" && item.lastError ? (
+        <FormAlert>{tMessage(item.lastError)}</FormAlert>
+      ) : null}
 
       {liveUrl ? (
         <a
@@ -499,12 +509,12 @@ function JobDetails({
         description={
           <>
             {rich(
-              "{clientName}'s post won't go out on {platform}. While none of the post is out, editing it and approving it again schedules it anew.",
-              { clientName: <Name>{item.clientName}</Name>, platform },
+              "{client}'s post won't go out on {platform}. While none of the post is out, editing it and approving it again schedules it anew.",
+              { client: <Name>{item.clientName}</Name>, platform },
             )}
           </>
         }
-        confirmLabel={t("Cancel publish")}
+        confirmLabel={t("Cancel publish##confirm")}
         pending={cancel.isPending}
         error={cancel.isError ? errorMessage(cancel.error) : null}
         onConfirm={() =>

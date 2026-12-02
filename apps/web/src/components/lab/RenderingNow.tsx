@@ -92,7 +92,10 @@ export function RenderingNow({
                 </span>
                 <span
                   role="progressbar"
-                  aria-label={`${shotLabel(take)} v${take.version}`}
+                  aria-label={t("{shot} v{version}", {
+                    shot: shotLabel(take),
+                    version: take.version,
+                  })}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(progress.fraction * 100)}

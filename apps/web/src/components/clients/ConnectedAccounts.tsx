@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, richPlural, t } from "@/i18n";
+import { rich, richPlural, t, tList } from "@/i18n";
 import type { AccountStatus, ClientDto, SocialAccountDto } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState } from "react";
@@ -58,6 +58,14 @@ const STATUS: Readonly<Record<AccountStatus, { tone: BadgeTone; label: string }>
   ERROR: { tone: "negative", label: t("Error") },
 };
 
+/** What a check found, as the toast says it. */
+const CHECKED_NOTICE: Readonly<Record<AccountStatus, (name: string) => string>> = {
+  ACTIVE: (name) => t("{name} is active", { name }),
+  EXPIRED: (name) => t("{name} is expired", { name }),
+  REVOKED: (name) => t("{name} is revoked", { name }),
+  ERROR: (name) => t("{name} is error", { name }),
+};
+
 export function ConnectedAccounts({
   client,
   canManage,
@@ -72,7 +80,9 @@ export function ConnectedAccounts({
   // Bumped after each connect so the form remounts empty (and the token fields are cleared).
   const [formGeneration, setFormGeneration] = useState(0);
 
-  const unchosen = accounts.data ? unchosenPlatforms(accounts.data) : [];
+  const unchosen = (accounts.data ? unchosenPlatforms(accounts.data) : []).map(
+    (platform) => PLATFORM_LABEL[platform],
+  );
   // Where a platform has several accounts, rows say which one publishes and offer the switch.
   const shared = new Set(
     (accounts.data ?? [])
@@ -115,21 +125,13 @@ export function ConnectedAccounts({
             {unchosen.length > 0 ? (
               <FormAlert>
                 {canManage
-                  ? rich(
-                      "{unchosen}: several accounts are connected and none is chosen to publish through, so nothing goes out there for real. Choose one with “Publish through this”.",
-                      {
-                        unchosen: unchosen
-                          .map((platform) => PLATFORM_LABEL[platform])
-                          .join(" and "),
-                      },
+                  ? t(
+                      "{platforms}: several accounts are connected and none is chosen to publish through, so nothing goes out there for real. Choose one with “Publish through this”.",
+                      { platforms: tList(unchosen) },
                     )
-                  : rich(
-                      "{unchosen}: several accounts are connected and none is chosen to publish through, so nothing goes out there for real. An admin chooses one.",
-                      {
-                        unchosen: unchosen
-                          .map((platform) => PLATFORM_LABEL[platform])
-                          .join(" and "),
-                      },
+                  : t(
+                      "{platforms}: several accounts are connected and none is chosen to publish through, so nothing goes out there for real. An admin chooses one.",
+                      { platforms: tList(unchosen) },
                     )}
               </FormAlert>
             ) : null}
@@ -230,7 +232,7 @@ function TikTokTokenLines({ account }: { account: SocialAccountDto }) {
         )}
       </div>
       <div className="flex gap-1.5">
-        <dt>{t("Refresh")}</dt>
+        <dt>{t("Refresh##token")}</dt>
         <ExpiryLine expiry={tokens.refresh} />
       </div>
     </>
@@ -246,8 +248,8 @@ function TikTokNotes({ account }: { account: SocialAccountDto }) {
       {runtime.data?.tiktok.audited === false ? (
         <p className="text-xs text-steel">
           {rich(
-            "Until TikTok audits the app, what the Publisher posts here goes out SELF_ONLY: visible to {primary} alone.",
-            { primary: accountNames(account).primary },
+            "Until TikTok audits the app, what the Publisher posts here goes out SELF_ONLY: visible to {name} alone.",
+            { name: accountNames(account).primary },
           )}
         </p>
       ) : null}
@@ -325,7 +327,9 @@ function AccountRow({
         className={cx("size-2 shrink-0 rounded-full", PLATFORM_DOT[account.platform])}
       />
       <div className="flex min-w-0 flex-col">
-        <span className="truncate text-sm text-paper">{name}</span>
+        <span dir="auto" className="truncate text-sm text-paper text-app-start">
+          {name}
+        </span>
         <span className="truncate tabular-nums text-xs text-steel">
           {names.secondary}
           {source ? ` · ${source}` : ""}
@@ -349,7 +353,7 @@ function AccountRow({
           tone="warning"
           title={t("TikTok hasn't audited the app: posts go out visible to the account alone")}
         >
-          {t("SELF_ONLY")}
+          SELF_ONLY
         </Badge>
       ) : null}
       <dl className="flex flex-col tabular-nums text-xs text-steel sm:ms-auto sm:items-end">
@@ -362,8 +366,10 @@ function AccountRow({
           </div>
         )}
         <div className="flex gap-1.5">
-          <dt>{t("Checked")}</dt>
-          <dd>{account.lastCheckedAt ? <RelativeTime iso={account.lastCheckedAt} /> : "never"}</dd>
+          <dt>{t("Checked##account")}</dt>
+          <dd>
+            {account.lastCheckedAt ? <RelativeTime iso={account.lastCheckedAt} /> : t("never")}
+          </dd>
         </div>
       </dl>
       {canManage ? (
@@ -402,10 +408,7 @@ function AccountRow({
               check.mutate(account.id, {
                 onSuccess: (checked) =>
                   toast.show({
-                    title: t("{name} is {status}", {
-                      name,
-                      status: STATUS[checked.status].label.toLowerCase(),
-                    }),
+                    title: CHECKED_NOTICE[checked.status](name),
                     tone: checked.status === "ACTIVE" ? "success" : "error",
                   }),
                 onError: (error) =>
@@ -413,7 +416,7 @@ function AccountRow({
               })
             }
           >
-            {t("Check")}
+            {t("Check##account")}
           </Button>
           <Button
             size="sm"

@@ -107,18 +107,17 @@ export function TaskBoard({
     if (!target) return t("outside the board");
     const column = TEAM_TASK_STATUS_LABEL[target.status];
     return target.beforeId
-      ? t("{column}, above “{titleOf}”", { column, titleOf: titleOf(target.beforeId) })
+      ? t("{column}, above “{title}”", { column, title: titleOf(target.beforeId) })
       : column;
   };
   const announcements: Announcements = {
-    onDragStart: ({ active: item }) => t("Picked up “{titleOf}”.", { titleOf: titleOf(item.id) }),
-    onDragOver: ({ over }) =>
-      over ? t("Over {placeOf}.", { placeOf: placeOf(over.id) }) : undefined,
+    onDragStart: ({ active: item }) => t("Picked up “{title}”.", { title: titleOf(item.id) }),
+    onDragOver: ({ over }) => (over ? t("Over {place}.", { place: placeOf(over.id) }) : undefined),
     onDragEnd: ({ active: item, over }) =>
       over
-        ? t("Moved “{titleOf}” to {placeOf}.", {
-            titleOf: titleOf(item.id),
-            placeOf: placeOf(over.id),
+        ? t("Moved “{title}” to {place}.", {
+            title: titleOf(item.id),
+            place: placeOf(over.id),
           })
         : t("Not moved."),
     onDragCancel: () => t("Not moved."),

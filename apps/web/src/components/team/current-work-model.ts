@@ -1,4 +1,4 @@
-import { t, tPlural } from "@/i18n";
+import { t, tList, tPlural } from "@/i18n";
 import type { AgentName, TaskStatus, TeamTaskDto } from "@enmo/shared";
 import { AGENT_LABEL } from "@/i18n/shared";
 import { campaignViewHref } from "@/components/campaign/campaign-view-model";
@@ -116,8 +116,6 @@ export function currentWork(
   );
 }
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /**
  * "Copywriter and Visual Director at work · 2 tasks waiting their turn · 1 waiting on a render",
  * and what needs a person: "1 task escalated, needs someone", "1 task stopped by its budget, needs
@@ -126,29 +124,32 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export function workLine(
   row: Pick<CurrentWorkRow, "working" | "queued" | "rendering" | "escalated" | "blocked">,
 ): string {
-  const names = row.working.map((agent) => AGENT_LABEL[agent]);
   return [
-    names.length === 0
-      ? null
-      : names.length === 1
-        ? t("{names} at work", { names: names[0] })
-        : t("{names} and {at} at work", { names: names.slice(0, -1).join(", "), at: names.at(-1) }),
+    row.working.length > 0
+      ? t("{agents} at work", { agents: tList(row.working.map((agent) => AGENT_LABEL[agent])) })
+      : null,
     row.queued > 0
-      ? tPlural(
-          row.queued,
-          { one: "{count} waiting its turn", other: "{count} waiting their turn" },
-          { count: count(row.queued, "task", "tasks") },
-        )
+      ? tPlural(row.queued, {
+          one: "{count} task waiting its turn",
+          other: "{count} tasks waiting their turn",
+        })
       : null,
     row.rendering > 0
-      ? t("{count} waiting on a render", { count: count(row.rendering, "task", "tasks") })
+      ? tPlural(row.rendering, {
+          one: "{count} task waiting on a render",
+          other: "{count} tasks waiting on a render",
+        })
       : null,
     row.escalated > 0
-      ? t("{count} escalated, needs someone", { count: count(row.escalated, "task", "tasks") })
+      ? tPlural(row.escalated, {
+          one: "{count} task escalated, needs someone",
+          other: "{count} tasks escalated, needs someone",
+        })
       : null,
     row.blocked > 0
-      ? t("{count} stopped by its budget, needs someone", {
-          count: count(row.blocked, "task", "tasks"),
+      ? tPlural(row.blocked, {
+          one: "{count} task stopped by its budget, needs someone",
+          other: "{count} tasks stopped by its budget, needs someone",
         })
       : null,
   ]

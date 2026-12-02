@@ -46,19 +46,20 @@ export function MediaPlansWaiting({ clientId }: { clientId: string | null }) {
             <span className="flex items-center gap-3 text-xs text-steel">
               {/* One span, so the names' <bdi>s don't each become a flex item. */}
               <span>
-                {rich("{client} · version {version} · {minor}{detail} ·", {
+                {rich("{client} · version {version} · {money}", {
                   client: <UserText>{plan.client.name}</UserText>,
                   version: plan.version,
-                  minor: formatMinor(plan.totalBudgetMinor, plan.currency),
-                  detail: plan.requestedBy ? (
-                    <>
-                      {" "}
-                      {rich("· asked for by {requestedBy}", {
-                        requestedBy: <UserText>{plan.requestedBy.name}</UserText>,
-                      })}
-                    </>
-                  ) : null,
+                  money: formatMinor(plan.totalBudgetMinor, plan.currency),
                 })}
+                {plan.requestedBy ? (
+                  <>
+                    {" · "}
+                    {rich("asked for by {name}", {
+                      name: <UserText>{plan.requestedBy.name}</UserText>,
+                    })}
+                  </>
+                ) : null}
+                {" ·"}
               </span>
               <RelativeTime iso={plan.createdAt} />
               <Badge tone="warning">{t("Waiting for approval")}</Badge>

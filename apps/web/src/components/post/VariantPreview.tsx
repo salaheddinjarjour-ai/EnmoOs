@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import {
   brandFontForText,
   DEFAULT_VISUAL_STYLE,
@@ -30,7 +30,7 @@ import { CarouselViewer } from "./CarouselViewer";
 import { playerCompositionOf } from "./reel";
 import {
   assembledVideoNote,
-  frameName,
+  frameAlt,
   hexAlpha,
   overlayAt,
   overlayInsets,
@@ -135,7 +135,7 @@ export function VariantPreview({
   if (stage.mode === "unsupported" || tab.format === null) {
     return size === "thumb" ? null : (
       <p className={cx("max-w-sm text-sm text-steel", className)}>
-        {rich("{platform} can't take this kind of post, so it doesn't go out there.", {
+        {t("{platform} can't take this kind of post, so it doesn't go out there.", {
           platform: PLATFORM_LABEL[tab.platform],
         })}
       </p>
@@ -169,7 +169,8 @@ export function VariantPreview({
   }
 
   return (
-    <div style={style} className={box}>
+    // The platform's own layout and a player's controls: left to right in Arabic too.
+    <div dir="ltr" style={style} className={box}>
       <StageContent
         tab={tab}
         stage={stage}
@@ -200,14 +201,6 @@ export function FrameThumb({
       <FrameImage frame={frame} alt="" labelled={false} />
     </div>
   );
-}
-
-function frameAlt(tab: VariantTab, frame: VariantFrameDto, index: number, count: number): string {
-  const name =
-    count > 1
-      ? `${tabName(tab)}, ${frameName(tab, index, count).toLowerCase()}`
-      : frameName(tab, index, count);
-  return frame.overlay ? `${name}: “${frame.overlay.text}”` : name;
 }
 
 /** What a video's live preview is made from, besides the variant itself. */
@@ -313,6 +306,7 @@ function Shimmer({ label }: { label: string | null }) {
     <div role="img" aria-label={label} className="shimmer absolute inset-0">
       <span
         aria-hidden
+        dir="auto"
         className="absolute inset-x-0 bottom-3 text-center text-xs text-steel font-medium"
       >
         {t("Cutting…")}
@@ -472,7 +466,7 @@ function VideoView({
 export function firstClipLabel(durationSec: number | null | undefined, standIn = false): string {
   if (standIn) return t("Preview. The file is a stand-in picture, not a video");
   return durationSec
-    ? t("Preview. The file is only the first {round} s", { round: Math.round(durationSec) })
+    ? t("Preview. The file is only the first {count} s", { count: Math.round(durationSec) })
     : t("Preview. The file is only the first clip");
 }
 
@@ -568,7 +562,7 @@ function StageChip({
         className,
       )}
     >
-      {children}
+      <span dir="auto">{children}</span>
     </span>
   );
 }

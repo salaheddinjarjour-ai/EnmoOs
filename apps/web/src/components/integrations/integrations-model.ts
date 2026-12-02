@@ -1,4 +1,4 @@
-import { t, tPlural } from "@/i18n";
+import { t, tMessage, tPlural } from "@/i18n";
 import type {
   IntegrationDto,
   IntegrationGroup,
@@ -17,7 +17,7 @@ import type { BadgeTone } from "@/components/ui/Badge";
 
 export function statusLabel(status: IntegrationStatus, stage: IntegrationStage): string {
   if (status === "connected") return stage === "live" ? t("Connected") : t("Keys set");
-  return status === "partial" ? t("Partly set") : t("Not set");
+  return status === "partial" ? t("Partly set") : t("Not set##integration");
 }
 
 export function statusTone(status: IntegrationStatus, stage: IntegrationStage): BadgeTone {
@@ -35,22 +35,32 @@ export function settingsSummary(settings: readonly IntegrationSettingDto[]): str
   const required = settings.filter((setting) => !setting.optional);
   const present = required.filter((setting) => setting.set).length;
   const optionalPresent = settings.filter((setting) => setting.optional && setting.set).length;
-  const base = tPlural(
-    required.length,
-    { one: "{present} of {count} setting present", other: "{present} of {count} settings present" },
-    { present },
-  );
   return optionalPresent > 0
-    ? t("{base}, plus {optionalPresent} optional", { base, optionalPresent })
-    : base;
+    ? tPlural(
+        required.length,
+        {
+          one: "{present} of {count} setting present, plus {optional} optional",
+          other: "{present} of {count} settings present, plus {optional} optional",
+        },
+        { present, optional: optionalPresent },
+      )
+    : tPlural(
+        required.length,
+        {
+          one: "{present} of {count} setting present",
+          other: "{present} of {count} settings present",
+        },
+        { present },
+      );
 }
 
 export function settingMark(setting: IntegrationSettingDto): string {
-  if (setting.set) return t("Set");
+  if (setting.set) return t("Set##setting");
   return setting.optional ? t("Not set (optional)") : t("Missing");
 }
 
 export interface IntegrationGroupView {
+  /** The group's name, in the app's language. */
   group: IntegrationGroup;
   items: IntegrationDto[];
 }
@@ -59,7 +69,8 @@ export interface IntegrationGroupView {
 export function groupIntegrations(items: readonly IntegrationDto[]): IntegrationGroupView[] {
   return INTEGRATION_GROUPS.map((group) => ({
     group,
-    items: items.filter((item) => item.group === group),
+    // The API names the group in English; the catalogue here is already in the app's language.
+    items: items.filter((item) => tMessage(item.group) === group),
   })).filter((view) => view.items.length > 0);
 }
 

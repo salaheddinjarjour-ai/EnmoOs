@@ -1,12 +1,12 @@
 "use client";
 
-import { rich, t, tPlural } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 import type { AgentName, TaskStatus, TeamSkillDto, TeamTaskDto } from "@enmo/shared";
 import { AGENT_LABEL, AGENT_PROFILES } from "@/i18n/shared";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { UserText } from "@/components/ui/UserText";
-import { actionVerb, type NodeState } from "./map-model";
+import { actionWork, type NodeState } from "./map-model";
 
 /*
  * Beside the map: the agent that was clicked, one line on what it is doing, its live tasks (where
@@ -30,33 +30,16 @@ function headline(tasks: readonly TeamTaskDto[]): string {
   const working = tasks.filter((task) => task.status === "RUNNING" || task.status === "WAITING");
   const queued = tasks.filter((task) => task.status === "QUEUED").length;
   if (working.length > 0) {
-    const [first] = working;
-    return first!.postRef
-      ? tPlural(
-          working.length,
-          {
-            one: "{replace} {postRef} for {clientName}.",
-            other: "{replace} {postRef} for {clientName} and {count} more.",
-          },
-          {
-            replace: actionVerb(first!.action).replace(/^./, (c) => c.toUpperCase()),
-            postRef: first!.postRef,
-            clientName: first!.clientName ?? first!.campaignName,
-            count: working.length - 1,
-          },
-        )
-      : tPlural(
-          working.length,
-          {
-            one: "{replace} for {clientName}.",
-            other: "{replace} for {clientName} and {count} more.",
-          },
-          {
-            replace: actionVerb(first!.action).replace(/^./, (c) => c.toUpperCase()),
-            clientName: first!.clientName ?? first!.campaignName,
-            count: working.length - 1,
-          },
-        );
+    const first = working[0]!;
+    const values = {
+      // The phrase opens the sentence: English gives it a capital, Arabic has none.
+      work: actionWork(first.action, first.postRef).replace(/^./, (letter) => letter.toUpperCase()),
+      clientName: first.clientName ?? first.campaignName,
+    };
+    const more = working.length - 1;
+    return more > 0
+      ? t("{work} for {clientName} and {count} more.", { ...values, count: more })
+      : t("{work} for {clientName}.", values);
   }
   if (queued > 0)
     return tPlural(queued, { one: "{count} task queued.", other: "{count} tasks queued." });
@@ -144,7 +127,7 @@ export function AgentPanel({
                       <span className="min-w-0 truncate text-paper">
                         <UserText>{task.campaignName}</UserText>
                         {task.postRef ? ` · ${task.postRef}` : ""}
-                        <span className="text-steel"> · {actionVerb(task.action)}</span>
+                        <span className="text-steel"> · {actionWork(task.action)}</span>
                       </span>
                       <Badge tone={badge.tone}>{badge.label}</Badge>
                     </li>
@@ -152,7 +135,7 @@ export function AgentPanel({
                 })}
                 {tasks.length > 6 ? (
                   <li className="text-xs text-steel">
-                    {rich("and {count} more", { count: tasks.length - 6 })}
+                    {t("and {count} more", { count: tasks.length - 6 })}
                   </li>
                 ) : null}
               </ul>
@@ -165,7 +148,9 @@ export function AgentPanel({
               {skills.map((skill) => (
                 <li key={skill.id} className="flex min-w-0 items-center gap-2 text-sm text-paper">
                   <span aria-hidden className="size-1 shrink-0 rounded-full bg-steel/60" />
-                  <span className="min-w-0 truncate">{skill.title}</span>
+                  <span dir="auto" className="min-w-0 truncate text-app-start">
+                    {skill.title}
+                  </span>
                   {skill.source === "team" ? (
                     <Badge tone="positive" title={t("Taught in the Team tab")}>
                       {skill.version}

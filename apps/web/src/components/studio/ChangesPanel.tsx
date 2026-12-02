@@ -11,6 +11,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatDateTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { useDecide } from "@/hooks/useApprovals";
 import { errorMessage } from "@/lib/api";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
@@ -150,7 +151,7 @@ export function ChangesPanel({
                   {placeLabel(note.place)}
                 </span>
                 <span className="min-w-0 flex-1 text-sm leading-snug text-paper/90">
-                  {note.text}
+                  <UserText>{note.text}</UserText>
                 </span>
                 <button
                   type="button"
@@ -233,7 +234,9 @@ export function ChangesPanel({
               );
             })}
           </div>
-          <p className="text-xs text-steel">{TARGETS.find((t) => t.value === chosen)?.hint}</p>
+          <p className="text-xs text-steel">
+            {TARGETS.find((option) => option.value === chosen)?.hint}
+          </p>
         </fieldset>
         {error ? <FormAlert>{error}</FormAlert> : null}
         {notice ? <p className="text-sm leading-relaxed text-steel">{notice}</p> : null}

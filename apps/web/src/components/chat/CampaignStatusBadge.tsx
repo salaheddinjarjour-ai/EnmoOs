@@ -12,9 +12,9 @@ export const CAMPAIGN_STATUS_LABEL: Readonly<Record<CampaignStatus, string>> = {
   BRIEFING: t("Briefing"),
   PLANNING: t("Planning"),
   PRODUCING: t("In production"),
-  ACTIVE: t("Active"),
+  ACTIVE: t("Active##campaign"),
   COMPLETED: t("Completed"),
-  ARCHIVED: t("Archived"),
+  ARCHIVED: t("Archived##campaign"),
 };
 
 export function CampaignStatusBadge({

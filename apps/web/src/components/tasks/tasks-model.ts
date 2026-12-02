@@ -1,4 +1,4 @@
-import { intlLocale, t } from "@/i18n";
+import { intlLocale, t, tList } from "@/i18n";
 import {
   TEAM_TASK_STATUSES,
   TeamTaskPriority,
@@ -35,9 +35,7 @@ export function isAssignedTo(
 
 /** "Sara", "Sara and Omar", "Sara, Omar and Lina". */
 export function namesOf(people: readonly { name: string }[]): string {
-  const names = people.map((person) => person.name);
-  if (names.length <= 1) return names[0] ?? "";
-  return t("{names} and {at}", { names: names.slice(0, -1).join(", "), at: names.at(-1) });
+  return tList(people.map((person) => person.name));
 }
 
 /** Whose tasks the board shows. */
@@ -247,21 +245,23 @@ const valueOf = (kind: TeamTaskActivityDto["kind"], value: string | null): strin
   return value;
 };
 
-/** What one line of history says after the person's name: "moved this to Done". */
+/**
+ * What one line of history says after the person's name: "moved this to Done". In Arabic a verb
+ * would have to agree with the person, so there it names what was done ("ليان: نقل المهمة …").
+ */
 export function activitySentence(entry: TeamTaskActivityDto): string {
   const from = valueOf(entry.kind, entry.change?.from ?? null);
   const to = valueOf(entry.kind, entry.change?.to ?? null);
   switch (entry.kind) {
     case "comment":
-      return "commented";
+      return t("commented");
     case "created":
       return t("added this task");
     case "status":
       return t("moved this to {to}", { to });
     case "assignee":
-      return to
-        ? t("gave this to {to}", { to })
-        : t("took {from} off this", { from: from || t("the assignee") });
+      if (to) return t("gave this to {to}", { to });
+      return from ? t("took {from} off this", { from }) : t("took the assignee off this");
     case "due":
       return to ? t("set the due date to {to}", { to }) : t("removed the due date");
     case "priority":
@@ -269,9 +269,8 @@ export function activitySentence(entry: TeamTaskActivityDto): string {
     case "title":
       return t("renamed this from “{from}”", { from });
     case "client":
-      return to
-        ? t("linked this to {to}", { to })
-        : t("unlinked {from}", { from: from || t("the client") });
+      if (to) return t("linked this to {to}", { to });
+      return from ? t("unlinked {from}", { from }) : t("unlinked the client");
   }
 }
 

@@ -213,7 +213,7 @@ function ClientTasks({ client }: { client: ClientDto }) {
       const made = await create.mutateAsync({ title: text, clientId: client.id });
       setTitle("");
       toast.success(
-        `#${made.number} added`,
+        t("#{number} added", { number: made.number }),
         t("In To do for {client}, not given to anyone yet.", { client: client.name }),
       );
     } catch (error) {
@@ -249,7 +249,7 @@ function ClientTasks({ client }: { client: ClientDto }) {
           href={board}
           className="text-sm font-medium text-steel underline underline-offset-4 hover:text-paper"
         >
-          {rich("All {total} open tasks", { total: list.total })}
+          {rich("All {count} open tasks", { count: list.total })}
         </Link>
       ) : null}
       {canWrite && !client.archivedAt ? (

@@ -8,12 +8,7 @@ import {
   type ProjectNoteDto,
   type ProjectStage,
 } from "@enmo/shared";
-import {
-  PROJECT_HEALTH_LABEL,
-  PROJECT_STAGES,
-  PROJECT_STATUS_LABEL,
-  PROJECT_TRACK_LABEL,
-} from "@/i18n/shared";
+import { PROJECT_HEALTH_LABEL, PROJECT_STAGES, PROJECT_STATUS_LABEL } from "@/i18n/shared";
 import { formatDay, localDay } from "@/components/tasks/tasks-model";
 
 /*
@@ -167,7 +162,8 @@ export function nextDateLabel(
 ): { label: string; late: boolean } | null {
   if (!project.nextDate) return null;
   const late = isLate(project, today);
-  return { label: `${formatDay(project.nextDate, today)}${late ? " · Late" : ""}`, late };
+  const day = formatDay(project.nextDate, today);
+  return { label: late ? t("{day} · Late", { day }) : day, late };
 }
 
 /* ── History ── */
@@ -191,9 +187,6 @@ const valueOf = (note: ProjectNoteDto, value: string | null, track: ProjectTrack
         ? PROJECT_HEALTH_LABEL[value as ProjectHealth]
         : value;
     case "track":
-      return ProjectTrack.safeParse(value).success
-        ? PROJECT_TRACK_LABEL[value as ProjectTrack]
-        : value;
     case "note":
     case "created":
     case "owner":
@@ -202,7 +195,16 @@ const valueOf = (note: ProjectNoteDto, value: string | null, track: ProjectTrack
   }
 };
 
-/** What one line of history says after the person's name: "moved this to Development". */
+/** What a change of a project's kind is called, by the kind it became. */
+const MADE: Readonly<Record<ProjectTrack, string>> = {
+  SYSTEM: t("made this a system project"),
+  MONTHLY: t("made this a monthly service"),
+};
+
+/**
+ * What one line of history says after the person's name: "moved this to Development". In Arabic it
+ * names what was done instead, as in activitySentence (tasks-model).
+ */
 export function noteSentence(note: ProjectNoteDto, track: ProjectTrack = "SYSTEM"): string {
   const from = valueOf(note, note.change?.from ?? null, track);
   const to = valueOf(note, note.change?.to ?? null, track);
@@ -218,12 +220,13 @@ export function noteSentence(note: ProjectNoteDto, track: ProjectTrack = "SYSTEM
     case "health":
       return t("set the health to {to}", { to });
     case "owner":
-      return to
-        ? t("made {to} the owner", { to })
-        : t("took {from} off this", { from: from || t("the owner") });
+      if (to) return t("made {to} the owner", { to });
+      return from ? t("took {from} off this##project", { from }) : t("took the owner off this");
     case "client":
       return to ? t("set the client to {to}", { to }) : t("removed the client");
     case "track":
-      return t("made this a {to}", { to: to.toLowerCase() });
+      return ProjectTrack.safeParse(to).success
+        ? MADE[to as ProjectTrack]
+        : t("changed the kind of project");
   }
 }

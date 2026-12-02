@@ -150,6 +150,8 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
             error={errors.website}
             autoComplete="off"
             spellCheck={false}
+            dir="ltr"
+            inputClassName="text-app-start"
           />
           {create.isError && Object.keys(fieldErrors(create.error)).length === 0 ? (
             <FormAlert>{errorMessage(create.error)}</FormAlert>
@@ -240,8 +242,8 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
           {welcomeError ? (
             <FormAlert>
               {rich(
-                "That could not be saved, so this page would only come back. Try again in a moment. ({welcomeError})",
-                { welcomeError },
+                "That could not be saved, so this page would only come back. Try again in a moment. ({error})",
+                { error: welcomeError },
               )}
             </FormAlert>
           ) : null}

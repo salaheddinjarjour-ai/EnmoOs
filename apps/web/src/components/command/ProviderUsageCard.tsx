@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import { PROVIDER_USAGE_DEFAULT_DAYS } from "@enmo/shared";
 import { PROVIDER_AREA_LABEL } from "@/i18n/shared";
 import { SkeletonText } from "@/components/ui/Skeleton";
@@ -29,7 +29,7 @@ export function ProviderUsageCard() {
           {t("Usage")}
         </h2>
         <span className="text-xs text-steel">
-          {rich("Last {PROVIDER_USAGE_DEFAULT_DAYS} days", { PROVIDER_USAGE_DEFAULT_DAYS })}
+          {t("Last {count} days", { count: PROVIDER_USAGE_DEFAULT_DAYS })}
         </span>
       </header>
       {usage.isPending ? (
@@ -53,7 +53,8 @@ export function ProviderUsageCard() {
                     aria-hidden
                     className="grid size-8 flex-none place-items-center rounded-lg bg-raised text-xs font-semibold text-steel"
                   >
-                    {PROVIDER_AREA_LABEL[line.area].charAt(0)}
+                    {/* The first letter says which is which; in Arabic, the one after "ال". */}
+                    {PROVIDER_AREA_LABEL[line.area].replace(/^ال/, "").charAt(0)}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-paper">

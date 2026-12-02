@@ -77,9 +77,10 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2.5 font-display text-lg font-medium tracking-tight text-paper">
-          {rich("The plan{version}", {
-            version: <span className="tabular-nums text-xs text-steel">v{graph.version}</span>,
-          })}
+          {t("The plan")}
+          <span className="tabular-nums text-xs text-steel">
+            {t("v{version}", { version: graph.version })}
+          </span>
         </h3>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </header>
@@ -131,7 +132,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
                 <PostTypeChip type={post.type} />
               </span>
               <span className="col-span-2 text-sm leading-snug text-paper/85 sm:col-span-1">
-                {post.angle}
+                <UserText>{post.angle}</UserText>
               </span>
               <span className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:justify-end">
                 <PlatformChips platforms={post.platforms} compact />

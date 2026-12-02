@@ -1,6 +1,6 @@
 "use client";
 
-import { intlLocale, rich, t } from "@/i18n";
+import { intlLocale, rich, t, tMessage } from "@/i18n";
 import {
   AgentName,
   type ApplyTeachRequest,
@@ -46,8 +46,35 @@ const STATUS_BADGE: Readonly<Record<TeamUploadDto["status"], { tone: BadgeTone; 
 const ACTION_LABEL: Readonly<Record<TeachProposalAction, string>> = {
   add: t("New note"),
   update: t("Updated"),
-  ignore: t("Set aside"),
+  ignore: t("Set aside##proposal"),
 };
+
+/**
+ * An upload's summary in the app's language. The API writes it as several sentences in one
+ * paragraph (who learned what, what was set aside), so each is looked up by itself, or with the
+ * ones after it when they were written together.
+ */
+function shownSummary(summary: string): string {
+  const sentences = summary
+    .split(". ")
+    .map((sentence, index, all) => (index < all.length - 1 ? `${sentence}.` : sentence));
+  const shown: string[] = [];
+  for (let from = 0; from < sentences.length;) {
+    let until = from + 1;
+    let text = sentences[from]!;
+    for (let end = from + 1; end <= sentences.length; end += 1) {
+      const together = sentences.slice(from, end).join(" ");
+      const translated = tMessage(together);
+      if (translated === together) continue;
+      text = translated;
+      until = end;
+      break;
+    }
+    shown.push(text);
+    from = until;
+  }
+  return shown.join(" ");
+}
 
 export function TeachPanel({
   uploads,
@@ -157,7 +184,7 @@ export function TeachPanel({
               <p className="mt-2 flex items-center gap-2 text-xs text-paper">
                 <span className="truncate">{file.name}</span>
                 <span className="text-steel">
-                  {rich("{max} KB", { max: Math.max(1, Math.round(file.size / 1024)) })}
+                  {t("{size} KB", { size: Math.max(1, Math.round(file.size / 1024)) })}
                 </span>
                 <button
                   type="button"
@@ -187,7 +214,7 @@ export function TeachPanel({
                       onChange={() => setMode(option)}
                       className="size-4 accent-enmo"
                     />
-                    {option === "auto" ? "Auto-assign" : t("Manual")}
+                    {option === "auto" ? t("Auto-assign") : t("Manual")}
                   </label>
                 ))}
               </fieldset>
@@ -311,12 +338,14 @@ function UploadResult({
               {badge.label}
             </Badge>
             <span>
-              {rich("{characters} characters read", {
+              {t("{characters} characters read", {
                 characters: upload.characters.toLocaleString(intlLocale("en-US")),
               })}
             </span>
           </p>
-          <p className="max-w-3xl text-sm leading-relaxed text-paper">{upload.summary}</p>
+          <p dir="auto" className="max-w-3xl text-sm leading-relaxed text-paper text-app-start">
+            {shownSummary(upload.summary)}
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {upload.status === "proposed" && canTeach ? (
@@ -346,14 +375,16 @@ function UploadResult({
       {details ? (
         <div className="flex flex-col gap-4 border-t border-line pt-4">
           {upload.overview ? (
-            <p className="text-sm leading-relaxed text-steel">{upload.overview}</p>
+            <p dir="auto" className="text-sm leading-relaxed text-steel text-app-start">
+              {upload.overview}
+            </p>
           ) : null}
           {upload.about === "client" && upload.client ? (
             <p className="text-sm text-steel">
               {upload.routedSkillVersion
-                ? rich("Routed to {client}'s skill file (version {routedSkillVersion}).", {
+                ? rich("Routed to {client}'s skill file (version {version}).", {
                     client: <UserText>{upload.client.name}</UserText>,
-                    routedSkillVersion: upload.routedSkillVersion,
+                    version: upload.routedSkillVersion,
                   })
                 : rich("Routed to {client}'s skill file.", {
                     client: <UserText>{upload.client.name}</UserText>,
@@ -414,7 +445,11 @@ function ProposalRow({
             ))}
           </span>
           <span className="min-w-0 truncate text-sm font-medium text-paper">
-            {proposal.title || agents.map((agent) => AGENT_LABEL[agent]).join(", ")}
+            {proposal.title ? (
+              <UserText>{proposal.title}</UserText>
+            ) : (
+              agents.map((agent) => AGENT_LABEL[agent]).join(t(", ##list"))
+            )}
           </span>
           <Badge
             tone={shownAction === "ignore" ? "muted" : proposal.applied ? "positive" : "neutral"}
@@ -462,7 +497,9 @@ function ProposalRow({
         ) : null}
       </div>
       {proposal.reason && (shownAction === "ignore" || !proposal.applied) ? (
-        <p className="text-xs leading-relaxed text-steel">{proposal.reason}</p>
+        <p dir="auto" className="text-xs leading-relaxed text-steel text-app-start">
+          {tMessage(proposal.reason)}
+        </p>
       ) : null}
       {proposal.action !== "ignore" && proposal.body ? (
         <div className="flex flex-col gap-2">
@@ -490,7 +527,7 @@ function ProposalRow({
               onClick={() => onOpenAgent(proposal.agent)}
               className="w-fit text-xs font-medium text-enmo transition-colors hover:text-enmo-hover"
             >
-              {rich("See it on the {agent}'s card", { agent: AGENT_LABEL[proposal.agent] })}
+              {t("See it on the {agent}'s card", { agent: AGENT_LABEL[proposal.agent] })}
             </button>
           ) : null}
         </div>
@@ -505,9 +542,9 @@ function timeAgo(iso: string): string {
   const seconds = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
   if (seconds < 60) return t("just now");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return t("{minutes} min ago", { minutes });
+  if (minutes < 60) return t("{count} min ago", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return t("{hours} h ago", { hours });
+  if (hours < 24) return t("{count} h ago", { count: hours });
   return new Date(iso).toLocaleDateString(intlLocale("en-GB"), { day: "numeric", month: "short" });
 }
 
@@ -547,11 +584,21 @@ function RecentUploads({
                   </span>
                   <Badge tone={badge.tone}>{badge.label}</Badge>
                 </div>
-                <p className="line-clamp-2 text-xs leading-relaxed text-steel">{upload.summary}</p>
+                <p
+                  dir="auto"
+                  className="line-clamp-2 text-xs leading-relaxed text-steel text-app-start"
+                >
+                  {shownSummary(upload.summary)}
+                </p>
                 <div className="flex items-center justify-between gap-2 text-xs text-steel">
                   <span>
                     {timeAgo(upload.createdAt)}
-                    {upload.createdBy ? ` · ${upload.createdBy.name}` : ""}
+                    {upload.createdBy ? (
+                      <>
+                        {" · "}
+                        <UserText>{upload.createdBy.name}</UserText>
+                      </>
+                    ) : null}
                   </span>
                   <span className="flex items-center gap-3">
                     <button

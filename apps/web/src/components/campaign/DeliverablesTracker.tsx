@@ -6,6 +6,7 @@ import { PLATFORM_LABEL } from "@/i18n/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId } from "react";
+import { commaList } from "@/components/chat/plan-model";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -157,7 +158,7 @@ export function DeliverablesTracker({
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
                       <PostTypeChip type={row.type} />
                       <span>
-                        {row.platforms.map((platform) => PLATFORM_LABEL[platform]).join(", ")}
+                        {commaList(row.platforms.map((platform) => PLATFORM_LABEL[platform]))}
                       </span>
                       {row.standIn ? <Badge tone="warning">{t("Test stand-ins")}</Badge> : null}
                     </p>

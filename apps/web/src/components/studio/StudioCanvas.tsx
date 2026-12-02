@@ -145,10 +145,16 @@ export function StudioCanvas({
             masters={post.currentAssets}
             visualStyle={client?.visualStyle}
             stageHeight={STAGE_HEIGHT}
-            label={t("{platform} {placeLabel}, as laid out", {
-              platform: PLATFORM_LABEL[tab.platform],
-              placeLabel: placeLabel(selected).toLowerCase(),
-            })}
+            label={
+              selected.kind === "slide"
+                ? t("{platform} slide {index}, as laid out", {
+                    platform: PLATFORM_LABEL[tab.platform],
+                    index: selected.index + 1,
+                  })
+                : t("{platform} the image, as laid out", {
+                    platform: PLATFORM_LABEL[tab.platform],
+                  })
+            }
           />
         ) : tab ? (
           <div className="relative shrink-0" style={stage}>
@@ -259,7 +265,10 @@ function PlacesRail({
               <span className="text-xs font-medium text-paper">
                 {placeLabel(place)}
                 {seconds !== null ? (
-                  <span className="tabular-nums text-steel">{` · ${seconds}s`}</span>
+                  <span className="tabular-nums text-steel">
+                    {" · "}
+                    {t("{seconds}s", { seconds })}
+                  </span>
                 ) : null}
               </span>
             </button>

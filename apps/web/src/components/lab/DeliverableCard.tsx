@@ -93,7 +93,8 @@ export function DeliverableCard({
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
           <Link
             href={href}
-            className="min-w-0 flex-1 basis-28 truncate font-display text-base font-medium tracking-tight text-paper underline-offset-4 hover:underline"
+            dir="auto"
+            className="min-w-0 flex-1 basis-28 truncate font-display text-base font-medium tracking-tight text-paper underline-offset-4 text-app-start hover:underline"
           >
             {deliverableTitle(post, kind)}
           </Link>

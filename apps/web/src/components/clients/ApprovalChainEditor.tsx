@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, richPlural, t } from "@/i18n";
+import { rich, t, tMessage, tPlural } from "@/i18n";
 import {
   APPROVAL_CHAIN_MAX_STEPS,
   APPROVAL_STEP_MAX_APPROVALS,
@@ -74,7 +74,7 @@ function issuesByStep(chain: ApprovalChain, team: readonly TeamMember[] | undefi
     const [, index, field] = issue.path;
     add(
       typeof index === "number" ? index : -1,
-      (typeof field === "string" && STEP_FIELD_MESSAGES[field]) || issue.message,
+      (typeof field === "string" && STEP_FIELD_MESSAGES[field]) || tMessage(issue.message),
     );
   }
   if (team) {
@@ -87,7 +87,7 @@ function issuesByStep(chain: ApprovalChain, team: readonly TeamMember[] | undefi
 
 const APPROVAL_OPTIONS = Array.from({ length: APPROVAL_STEP_MAX_APPROVALS }, (_, index) => ({
   value: String(index + 1),
-  label: index === 0 ? "1 approval" : t("{index} approvals", { index: index + 1 }),
+  label: tPlural(index + 1, { one: "{count} approval", other: "{count} approvals" }),
 }));
 
 export function ApprovalChainEditor({
@@ -152,7 +152,7 @@ export function ApprovalChainEditor({
   return (
     <EditorForm onSubmit={save}>
       <EditorSection
-        title="Sign-off"
+        title={t("Sign-off")}
         description={
           <>
             {t(
@@ -202,9 +202,9 @@ export function ApprovalChainEditor({
               {t("Restore default")}
             </Button>
             <span className="tabular-nums text-xs text-steel">
-              {rich("{count} / {APPROVAL_CHAIN_MAX_STEPS} steps", {
+              {t("{count} / {max} steps", {
                 count: steps.length,
-                APPROVAL_CHAIN_MAX_STEPS,
+                max: APPROVAL_CHAIN_MAX_STEPS,
               })}
             </span>
           </div>
@@ -455,7 +455,11 @@ function NamedApprovers({
         <Checkbox
           key={member.id}
           label={member.name}
-          description={`${ROLE_LABEL[member.role]}${member.isActive ? "" : " · deactivated"}`}
+          description={
+            member.isActive
+              ? ROLE_LABEL[member.role]
+              : `${ROLE_LABEL[member.role]} · ${t("deactivated")}`
+          }
           checked={selected.includes(member.id)}
           onChange={(event) => onToggle(member.id, event.target.checked)}
         />
@@ -478,8 +482,9 @@ const MAX_NAMES_SHOWN = 4;
 /** Who could decide this step today, so a step nobody can complete is visible before saving. */
 function EligibleApprovers({ step, team }: { step: ApprovalStep; team: readonly TeamMember[] }) {
   const eligible = eligibleApprovers(step, team);
-  const names = eligible.slice(0, MAX_NAMES_SHOWN).map((member) => member.name);
-  const more = eligible.length - names.length;
+  const shown = eligible.slice(0, MAX_NAMES_SHOWN).map((member) => member.name);
+  const more = eligible.length - shown.length;
+  const names = shown.length > 0 ? shown.reduce((a, b) => t("{a}, {b}", { a, b })) : "";
   return (
     <p
       className={cx(
@@ -487,26 +492,16 @@ function EligibleApprovers({ step, team }: { step: ApprovalStep; team: readonly 
         eligible.length < step.minApprovals ? "text-red-300" : "text-steel",
       )}
     >
-      {richPlural(
-        eligible.length,
-        { one: "{count} eligible approver{detail}", other: "{count} eligible approvers{detail}" },
-        {
-          detail:
-            names.length > 0 ? (
-              <span className="normal-case tracking-normal text-steel">
-                {" "}
-                {more > 0 ? (
-                  rich("· {names} and {more} more", { names: names.join(", "), more })
-                ) : (
-                  <>
-                    {"· "}
-                    {names.join(", ")}
-                  </>
-                )}
-              </span>
-            ) : null,
-        },
-      )}
+      {tPlural(eligible.length, {
+        one: "{count} eligible approver",
+        other: "{count} eligible approvers",
+      })}
+      {names ? (
+        <span className="normal-case tracking-normal text-steel">
+          {" · "}
+          {more > 0 ? t("{names} and {count} more", { names, count: more }) : names}
+        </span>
+      ) : null}
     </p>
   );
 }

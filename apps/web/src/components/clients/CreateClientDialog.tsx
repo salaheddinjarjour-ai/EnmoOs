@@ -237,7 +237,9 @@ function CreateClientForm({
                 {clash}
               </span>
             ) : slug ? (
-              <span className="tabular-nums">/{slug}</span>
+              <span dir="ltr" className="tabular-nums">
+                /{slug}
+              </span>
             ) : (
               t("Shown across the app and in every brief.")
             )
@@ -259,6 +261,8 @@ function CreateClientForm({
         error={errors.website}
         autoComplete="off"
         spellCheck={false}
+        dir="ltr"
+        inputClassName="text-app-start"
       />
       <div className="flex flex-col gap-2 rounded-lg border border-line p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -356,7 +360,9 @@ function CreateClientForm({
                           style={{ backgroundColor: color.hex }}
                         />
                         <span className="text-paper/90">{PALETTE_LABEL[slot]}</span>
-                        <span className="font-mono">{color.hex}</span>
+                        <span dir="ltr" className="font-mono">
+                          {color.hex}
+                        </span>
                         {note ? <span>{note}</span> : null}
                       </li>
                     );
@@ -383,8 +389,8 @@ function CreateClientForm({
             ) : profile?.colorsNamed ? (
               <p className="border-t border-line pt-3 text-xs leading-relaxed text-steel">
                 {rich(
-                  "Colours named: “{colorsNamed}”, with no codes to read. Add the website above to read them from the site, or set them on the Visual style tab.",
-                  { colorsNamed: profile.colorsNamed },
+                  "Colours named: “{colours}”, with no codes to read. Add the website above to read them from the site, or set them on the Visual style tab.",
+                  { colours: profile.colorsNamed },
                 )}
               </p>
             ) : null}
@@ -439,6 +445,8 @@ function CreateClientForm({
                   "Google Drive or Dropbox. The link goes into the first brief for the Manager; pulling the files in automatically comes next.",
                 )}
                 error={errors.folderUrl}
+                dir="ltr"
+                inputClassName="text-app-start"
               />
               <Textarea
                 label={t("What you know so far")}

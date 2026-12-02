@@ -1,4 +1,4 @@
-import { intlLocale, t } from "@/i18n";
+import { intlLocale, t, tMessage } from "@/i18n";
 import {
   COPY_LIMITS,
   campaignTakesClipPost,
@@ -112,9 +112,9 @@ export function captionProblem(caption: string, matcher: BannedWordMatcher): str
   if (caption.trim() === "") return t("Write a caption for the post.");
   if (caption.length > COPY_LIMITS.captionMaxChars) {
     const over = caption.length - COPY_LIMITS.captionMaxChars;
-    return t("The caption is {over} characters over the {captionMaxChars} a post allows.", {
+    return t("The caption is {over} characters over the {limit} a post allows.", {
       over: over.toLocaleString(intlLocale("en-US")),
-      captionMaxChars: COPY_LIMITS.captionMaxChars.toLocaleString(intlLocale("en-US")),
+      limit: COPY_LIMITS.captionMaxChars.toLocaleString(intlLocale("en-US")),
     });
   }
   return describeHits(scanForBannedWords({ caption }, matcher));
@@ -174,10 +174,10 @@ export function postFieldErrors(error: unknown): PostFieldErrors {
   const hits = bannedHitsOf(error);
   if (hits.length > 0) return { ...NO_ERRORS, caption: describeHits(hits) };
   const rule = ruleIssuesOf(error).get("caption");
-  if (rule) return { ...NO_ERRORS, caption: rule };
+  if (rule) return { ...NO_ERRORS, caption: tMessage(rule) };
   const field = fieldOf(error.details);
-  if (field === "platforms") return { ...NO_ERRORS, platforms: error.message };
-  if (field === "campaignId") return { ...NO_ERRORS, campaign: error.message };
+  if (field === "platforms") return { ...NO_ERRORS, platforms: tMessage(error.message) };
+  if (field === "campaignId") return { ...NO_ERRORS, campaign: tMessage(error.message) };
   if (error.status === 404 && /campaign/i.test(error.message)) {
     return { ...NO_ERRORS, campaign: t("That campaign isn't available any more. Choose another.") };
   }
@@ -199,12 +199,12 @@ export function postStanding(status: PostStatus): { label: string; tone: BadgeTo
     case "APPROVED":
       return { label: t("approved, not scheduled yet"), tone: "neutral" };
     case "SCHEDULED":
-      return { label: "scheduled", tone: "neutral" };
+      return { label: t("scheduled"), tone: "neutral" };
     case "PUBLISHING":
       return { label: t("publishing now"), tone: "warning" };
     case "LIVE":
     case "SCORED":
-      return { label: "published", tone: "positive" };
+      return { label: t("published"), tone: "positive" };
     case "FAILED":
       return { label: t("failed to publish"), tone: "negative" };
     case "IDEA":
@@ -218,7 +218,7 @@ export function postStanding(status: PostStatus): { label: string; tone: BadgeTo
 
 /** "Post: waiting for approval". */
 export function postStandingLine(status: PostStatus): string {
-  return t("Post: {postStanding}", { postStanding: postStanding(status).label });
+  return t("Post: {standing}", { standing: postStanding(status).label });
 }
 
 /**

@@ -18,8 +18,8 @@ export function LanguageGate({ children }: { children: ReactNode }) {
     let stopped = false;
     const open = async () => {
       if (pageLanguage() === "ar") {
-        const { AR } = await import("./ar");
-        activate("ar", AR);
+        const { AR, ARRIVING } = await import("./ar");
+        activate("ar", AR, ARRIVING);
       }
       if (!stopped) setReady(true);
     };

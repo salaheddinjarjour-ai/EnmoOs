@@ -202,7 +202,7 @@ function AnswerPanel({
 function AcceptedPanel({ contract }: { contract: PublicContract }) {
   return (
     <section
-      aria-label={t("Accepted")}
+      aria-label={t("Accepted##agreement")}
       className="flex flex-col gap-3 rounded-xl border border-enmo/40 bg-panel/40 p-6"
     >
       <h2 className="font-display text-xl font-medium tracking-tight text-paper">
@@ -220,7 +220,11 @@ function AcceptedPanel({ contract }: { contract: PublicContract }) {
       </p>
       <p className="text-xs leading-relaxed text-steel">
         {rich("Fingerprint of the text (SHA-256): {fingerprint}", {
-          fingerprint: <span className="font-mono break-all">{fingerprint(contract.version)}</span>,
+          fingerprint: (
+            <bdi dir="ltr" className="font-mono break-all">
+              {fingerprint(contract.version)}
+            </bdi>
+          ),
         })}
       </p>
       <p className="text-xs leading-relaxed text-steel">{TYPED_NAME_NOTICE}</p>

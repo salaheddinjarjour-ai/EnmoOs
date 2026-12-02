@@ -1,8 +1,9 @@
 "use client";
 
-import { rich, richPlural, t } from "@/i18n";
+import { rich, t, tMessage, tPlural } from "@/i18n";
 import {
   aspectRatioFor,
+  type ApprovalStatus,
   type AssetThumbDto,
   type CopywriterOutput,
   type Platform,
@@ -23,8 +24,9 @@ import { TakeStatusPill } from "@/components/vault/TakeBadges";
 import { TakeFrame } from "@/components/vault/TakeFrame";
 import { vaultTakeHref } from "@/components/vault/vault-model";
 import { useClient } from "@/hooks/useClients";
-import { formatCalendarDay, formatSeconds } from "./format";
+import { formatCalendarDay, formatSeconds, qaNotesText } from "./format";
 import { CopyEditor } from "./CopyEditor";
+import { HashtagLine } from "./HashtagLine";
 import { PlatformChips, PostTypeChip } from "./PlatformChips";
 import { canEditPost, PostActions } from "./PostActions";
 import { PostPreview } from "./PostPreview";
@@ -130,6 +132,7 @@ function DrawerBody({
   );
   const copy = post.copy;
   const approval = post.currentApproval;
+  const attention = post.attentionReason ? tMessage(post.attentionReason) : null;
 
   return (
     <div className="flex h-full flex-col border-s border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
@@ -158,7 +161,7 @@ function DrawerBody({
             />
             <PlatformChips platforms={post.platforms} />
             {post.needsAttention ? (
-              <Badge tone="warning" title={post.attentionReason ?? undefined}>
+              <Badge tone="warning" title={attention ?? undefined}>
                 {t("Needs attention")}
               </Badge>
             ) : null}
@@ -210,14 +213,19 @@ function DrawerBody({
               <div className="flex min-w-0 flex-1 flex-col gap-4">
                 <ApprovalLine post={post} />
                 <ClientAnswerLine review={post.clientReview} />
-                {post.needsAttention && post.attentionReason ? (
-                  <p className="rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2 text-sm text-amber-100">
-                    {post.attentionReason}
+                {post.needsAttention && attention ? (
+                  <p
+                    dir="auto"
+                    className="rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2 text-sm text-amber-100 text-app-start"
+                  >
+                    {attention}
                   </p>
                 ) : null}
                 {post.qaNotes ? (
                   <Detail label={t("Manager QA")}>
-                    <p className="text-sm leading-relaxed text-paper/90">{post.qaNotes}</p>
+                    <p dir="auto" className="text-sm leading-relaxed text-paper/90 text-app-start">
+                      {qaNotesText(post.qaNotes)}
+                    </p>
                   </Detail>
                 ) : null}
                 {hasPublishing(post.publishing) ? (
@@ -287,6 +295,15 @@ function shotPlace(take: AssetThumbDto): string {
   return take.shotId ?? t("Shot");
 }
 
+/** The same for who can't see the picture: "p3 slide 2". */
+function shotAlt(ref: string, take: AssetThumbDto): string {
+  if (take.slideIndex !== null)
+    return t("{ref} slide {index}", { ref, index: take.slideIndex + 1 });
+  if (take.sceneIndex !== null)
+    return t("{ref} scene {index}", { ref, index: take.sceneIndex + 1 });
+  return take.shotId ? `${ref} ${take.shotId}` : t("{ref} shot", { ref });
+}
+
 /** The current take of each shot, in the order the post reads; each opens in EnmoLab. */
 function ShotsStrip({ post }: { post: PostDto }) {
   const ratio = aspectRatioFor(post.type);
@@ -306,7 +323,7 @@ function ShotsStrip({ post }: { post: PostDto }) {
                 <TakeFrame
                   take={take}
                   size={frameSizeOf(take, ratio)}
-                  alt={`${post.ref} ${shotPlace(take).toLowerCase()}`}
+                  alt={shotAlt(post.ref, take)}
                   className="h-28 w-full"
                   frameClassName="rounded-sm"
                 >
@@ -320,12 +337,13 @@ function ShotsStrip({ post }: { post: PostDto }) {
                 </TakeFrame>
                 <span className="flex items-center justify-between gap-1 tabular-nums text-xs leading-none">
                   <span className="truncate text-paper">
-                    {take.shotId ?? "shot"}
+                    {take.shotId ?? t("shot")}
                     {isVideoTake(take) ? (
                       <span className="text-steel">
+                        {" · "}
                         {post.placeholderVisuals && playableVideoUrl(take) === null
-                          ? " · stand-in"
-                          : " · clip"}
+                          ? t("stand-in")
+                          : t("clip")}
                       </span>
                     ) : null}
                   </span>
@@ -341,44 +359,43 @@ function ShotsStrip({ post }: { post: PostDto }) {
   );
 }
 
+/** How a round stands, as a word in its line. */
+const ROUND_STATUS: Readonly<Record<ApprovalStatus, string>> = {
+  PENDING: t("pending##round"),
+  APPROVED: t("approved##round"),
+  CHANGES_REQUESTED: t("changes requested##round"),
+  CANCELLED: t("cancelled##round"),
+};
+
+/** Which step of the chain has the round, and its name; null when neither says anything. */
+function stepLine(approval: NonNullable<PostDto["currentApproval"]>): string | null {
+  const name = approval.stepName ? tMessage(approval.stepName) : null;
+  if (approval.stepCount <= 1) return name;
+  const place = { step: approval.currentStep + 1, steps: approval.stepCount };
+  return name
+    ? t("step {step} of {steps}: {name}", { ...place, name })
+    : t("step {step} of {steps}", place);
+}
+
+/** "Round 2 · pending · step 1 of 2: Account lead · 3 human edits" */
 function ApprovalLine({ post }: { post: PostDto }) {
   const approval = post.currentApproval;
   if (!approval) return null;
-  const step =
-    approval.stepCount > 1
-      ? approval.stepName
-        ? t(" · step {currentStep} of {stepCount}: {stepName}", {
-            currentStep: approval.currentStep + 1,
-            stepCount: approval.stepCount,
-            stepName: approval.stepName,
-          })
-        : t(" · step {currentStep} of {stepCount}", {
-            currentStep: approval.currentStep + 1,
-            stepCount: approval.stepCount,
-          })
-      : approval.stepName
-        ? ` · ${approval.stepName}`
-        : "";
   return (
     <p className="text-xs text-steel font-medium">
-      {post.humanEditCount > 0
-        ? richPlural(
-            post.humanEditCount,
-            {
-              one: "Round {round} · {replace}{detail} · {count} human edit",
-              other: "Round {round} · {replace}{detail} · {count} human edits",
-            },
-            {
-              round: approval.round,
-              replace: approval.status.replace("_", " ").toLowerCase(),
-              detail: approval.status === "PENDING" ? step : "",
-            },
-          )
-        : rich("Round {round} · {replace}{detail}", {
-            round: approval.round,
-            replace: approval.status.replace("_", " ").toLowerCase(),
-            detail: approval.status === "PENDING" ? step : "",
-          })}
+      {[
+        t("Round {round}", { round: approval.round }),
+        ROUND_STATUS[approval.status],
+        approval.status === "PENDING" ? stepLine(approval) : null,
+        post.humanEditCount > 0
+          ? tPlural(post.humanEditCount, {
+              one: "{count} human edit",
+              other: "{count} human edits",
+            })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
     </p>
   );
 }
@@ -409,9 +426,9 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
       ) : null}
       {copy.script ? (
         <Detail
-          label={t("Script · {seconds} · hook at {seconds2}", {
-            seconds: formatSeconds(copy.script.totalDurationSec),
-            seconds2: formatSeconds(copy.script.hookTimestampSec),
+          label={t("Script · {length} · hook at {hookTime}", {
+            length: formatSeconds(copy.script.totalDurationSec),
+            hookTime: formatSeconds(copy.script.hookTimestampSec),
           })}
         >
           <ol className="flex flex-col divide-y divide-line rounded-md border border-line">
@@ -421,17 +438,26 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
                 className="grid grid-cols-1 gap-1 px-3 py-2.5 sm:grid-cols-[5.5rem_1fr]"
               >
                 <span className="tabular-nums text-xs text-steel ">
-                  {formatSeconds(scene.startSec)}–
-                  {formatSeconds(scene.startSec + scene.durationSec)}
+                  {/* A scene's time reads from its start to its end, as on the timeline. */}
+                  <bdi dir="ltr">
+                    {formatSeconds(scene.startSec)}–
+                    {formatSeconds(scene.startSec + scene.durationSec)}
+                  </bdi>
                 </span>
                 <div className="flex flex-col gap-1">
-                  <p className="text-sm text-paper/90">{scene.voiceover}</p>
+                  <p dir="auto" className="text-sm text-paper/90 text-app-start">
+                    {scene.voiceover}
+                  </p>
                   <p className="text-xs text-steel">
                     {rich("On screen: {overlayText}", {
-                      overlayText: <span className="text-paper/80">{scene.overlayText}</span>,
+                      overlayText: (
+                        <UserText className="text-paper/80">{scene.overlayText}</UserText>
+                      ),
                     })}
                   </p>
-                  <p className="text-xs text-steel italic">{scene.visualNote}</p>
+                  <p dir="auto" className="text-xs text-steel italic text-app-start">
+                    {scene.visualNote}
+                  </p>
                 </div>
               </li>
             ))}
@@ -445,9 +471,11 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
               <li key={slide.index} className="rounded-md border border-line px-3 py-2.5">
                 <p className="text-sm font-medium text-paper">
                   <span className="me-2 tabular-nums text-xs text-steel">{index + 1}</span>
-                  {slide.headline}
+                  <UserText>{slide.headline}</UserText>
                 </p>
-                <p className="mt-1 text-sm text-steel">{slide.body}</p>
+                <p dir="auto" className="mt-1 text-sm text-steel text-app-start">
+                  {slide.body}
+                </p>
               </li>
             ))}
           </ol>
@@ -455,21 +483,27 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
       ) : null}
       {copy.onScreenText ? (
         <Detail label={t("On-screen text")}>
-          <p className="text-sm text-paper/90">{copy.onScreenText}</p>
+          <p dir="auto" className="text-sm text-paper/90 text-app-start">
+            {copy.onScreenText}
+          </p>
         </Detail>
       ) : null}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <Detail label={t("Call to action")}>
-          <p className="text-sm text-paper/90">{copy.cta}</p>
+          <p dir="auto" className="text-sm text-paper/90 text-app-start">
+            {copy.cta}
+          </p>
         </Detail>
         <Detail label={t("Alt text")}>
-          <p className="text-sm text-paper/90">{copy.altText}</p>
+          <p dir="auto" className="text-sm text-paper/90 text-app-start">
+            {copy.altText}
+          </p>
         </Detail>
       </div>
       {copy.hashtags.length > 0 ? (
         <Detail label={t("Hashtags")}>
           <p className="tabular-nums text-xs leading-relaxed text-steel">
-            {copy.hashtags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`)).join(" ")}
+            <HashtagLine hashtags={copy.hashtags} />
           </p>
         </Detail>
       ) : null}

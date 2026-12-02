@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import type { DesignArtifactDto, DesignFileDto } from "@enmo/shared";
 import {
   useId,
@@ -162,10 +162,10 @@ export function DesignFilesPanel({
 }
 
 /** Below Tailwind's `lg`: the file list can't sit beside the workspace there. */
-const NARROW = "(max-width: 1023.98px)";
+const narrowWindow = () => window.matchMedia("(max-width: 1023.98px)");
 
 function subscribeNarrow(onChange: () => void): () => void {
-  const query = window.matchMedia(NARROW);
+  const query = narrowWindow();
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
@@ -174,7 +174,7 @@ function subscribeNarrow(onChange: () => void): () => void {
 function useNarrow(): boolean {
   return useSyncExternalStore(
     subscribeNarrow,
-    () => window.matchMedia(NARROW).matches,
+    () => narrowWindow().matches,
     () => false,
   );
 }
@@ -291,7 +291,11 @@ function FileRow({
           <Button
             size="sm"
             variant={file.broughtIn ? "ghost" : "secondary"}
-            aria-label={`${action} ${file.name}`}
+            aria-label={
+              file.broughtIn
+                ? t("Bring in again {name}", { name: file.name })
+                : t("Bring in {name}", { name: file.name })
+            }
             loading={busy}
             disabled={locked}
             onClick={onBringIn}
@@ -303,7 +307,7 @@ function FileRow({
       {chip || file.blocked ? (
         <div className="flex flex-wrap items-center gap-2 ps-8">
           {chip ? <Badge tone={CHIP_TONE[chip.tone]}>{chip.label}</Badge> : null}
-          {file.blocked ? <p className="text-xs text-steel">{file.blocked}</p> : null}
+          {file.blocked ? <p className="text-xs text-steel">{tMessage(file.blocked)}</p> : null}
         </div>
       ) : null}
       {error ? <FormAlert className="ms-8">{error}</FormAlert> : null}

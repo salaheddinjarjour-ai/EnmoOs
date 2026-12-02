@@ -8,7 +8,7 @@ export interface Leak {
   line: number;
   text: string;
 }
-export const SAME: Set<string>;
+export declare const SAME: Set<string>;
 export function sourceFiles(): string[];
 export function areaOf(file: string): string;
 export function areasOf(entry: MessageEntry): string;

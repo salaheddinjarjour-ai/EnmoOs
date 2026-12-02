@@ -1,4 +1,4 @@
-import { rich, t } from "@/i18n";
+import { rich, richPlural, t, tPlural } from "@/i18n";
 import type { ClientListItem } from "@enmo/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -94,11 +94,14 @@ export function ProjectCard({
             className="relative hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
           >
             <span className="max-sm:hidden">
-              {campaigns === 1 ? "1 conversation" : t("{campaigns} conversations", { campaigns })}
+              {tPlural(campaigns, {
+                one: "{count} conversation",
+                other: "{count} conversations",
+              })}
             </span>
             {/* A third of a phone's width: the short word, on one line. */}
             <span className="sm:hidden">
-              {campaigns === 1 ? "1 chat" : t("{campaigns} chats", { campaigns })}
+              {tPlural(campaigns, { one: "{count} chat", other: "{count} chats" })}
             </span>
           </Link>
         </Fact>
@@ -107,7 +110,7 @@ export function ProjectCard({
             href={withClient("/lab", client.id)}
             className="relative hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
           >
-            {posts === 1 ? "1 post" : t("{posts} posts", { posts })}
+            {tPlural(posts, { one: "{count} post", other: "{count} posts" })}
           </Link>
         </Fact>
         <Fact label={t("Needs you")}>
@@ -120,10 +123,15 @@ export function ProjectCard({
               href={withClient("/approvals", client.id)}
               className="relative text-enmo hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
             >
-              {rich("{waiting}{detail} to review", {
+              {/* A phone shows the short half alone. */}
+              {richPlural(
                 waiting,
-                detail: <span className="max-sm:hidden"> {waiting === 1 ? "post" : "posts"}</span>,
-              })}
+                {
+                  one: "{count}<span> post</span> to review",
+                  other: "{count}<span> posts</span> to review",
+                },
+                { span: (text) => <span className="max-sm:hidden">{text}</span> },
+              )}
             </Link>
           ) : (
             <span className="font-normal text-steel">

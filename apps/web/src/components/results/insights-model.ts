@@ -96,7 +96,7 @@ export function evidenceLink(evidence: LearningEvidenceDto, timeZone: string): E
     note: evidence.testOnly
       ? t("Test numbers")
       : evidence.liveAt
-        ? t("Live {dayIn}", { dayIn: dayIn(evidence.liveAt, timeZone) })
+        ? t("Live {day}", { day: dayIn(evidence.liveAt, timeZone) })
         : t("Never went live"),
     test: evidence.testOnly,
   };
@@ -114,15 +114,15 @@ export function testEvidenceNote(evidence: readonly LearningEvidenceDto[]): stri
       "Every post behind this learning has test numbers: they were never really published, so this is a rehearsal of the Analyst, not a finding.",
     );
   }
-  return test === 1
-    ? t(
-        "1 of the {count} posts behind this learning has test numbers: it was never really published.",
-        { count: evidence.length },
-      )
-    : t(
-        "{test} of the {count} posts behind this learning have test numbers: they were never really published.",
-        { test, count: evidence.length },
-      );
+  return tPlural(
+    test,
+    {
+      one: "1 of the {total} posts behind this learning has test numbers: it was never really published.",
+      other:
+        "{count} of the {total} posts behind this learning have test numbers: they were never really published.",
+    },
+    { total: evidence.length },
+  );
 }
 
 /** "3 posts", "1 post". */

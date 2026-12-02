@@ -1,11 +1,12 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tPlural } from "@/i18n";
 import {
   APPROVAL_ROUND_MINUTES,
   MANUAL_MINUTES,
   type BaselineSource,
   type GrowthDto,
+  type PostType,
 } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useId, useState, type ReactNode } from "react";
@@ -14,6 +15,7 @@ import { Badge } from "@/components/ui/Badge";
 import {
   BRIEF_TO_LIVE_TARGET_HOURS,
   describeDuration,
+  describeHoursSaved,
   formatDuration,
   formatHoursSaved,
   formatPercent,
@@ -37,19 +39,24 @@ const BASELINE_SOURCE_LABEL: Readonly<Record<BaselineSource, string>> = {
   default_benchmark: t("default benchmark"),
 };
 
+/** How long one post of each type takes by hand. */
+const BY_HAND: Readonly<Record<PostType, (hours: number) => string>> = {
+  REEL: (hours) => t("reel {hours} h", { hours }),
+  TIKTOK: (hours) => t("tiktok {hours} h", { hours }),
+  CAROUSEL: (hours) => t("carousel {hours} h", { hours }),
+  STATIC: (hours) => t("static {hours} h", { hours }),
+  STORY: (hours) => t("story {hours} h", { hours }),
+};
+
 const HOURS_SAVED_RULE = t(
-  "{entries} by hand, less {APPROVAL_ROUND_MINUTES} minutes of review per approval round",
+  "An estimate: {entries} by hand, less {count} minutes of review per approval round.",
   {
-    entries: Object.entries(MANUAL_MINUTES)
-      .map(([type, minutes]) => `${type.toLowerCase()} ${minutes / 60} h`)
-      .join(", "),
-    APPROVAL_ROUND_MINUTES,
+    entries: (Object.entries(MANUAL_MINUTES) as [PostType, number][])
+      .map(([type, minutes]) => BY_HAND[type](minutes / 60))
+      .join(t(", ##list")),
+    count: APPROVAL_ROUND_MINUTES,
   },
 );
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 export function GrowthTiles({ growth }: { growth: GrowthDto }) {
   const live = growth.briefToLiveMedianHours;
@@ -65,14 +72,15 @@ export function GrowthTiles({ growth }: { growth: GrowthDto }) {
             <Badge tone={onTarget ? "positive" : "muted"}>
               {onTarget
                 ? t("On target")
-                : t("Target < {BRIEF_TO_LIVE_TARGET_HOURS} h", { BRIEF_TO_LIVE_TARGET_HOURS })}
+                : t("Target < {hours} h", { hours: BRIEF_TO_LIVE_TARGET_HOURS })}
             </Badge>
           )
         }
       >
         {growth.campaignsLive > 0
-          ? t("Median over {plural}, brief to last post live.", {
-              plural: plural(growth.campaignsLive, "campaign"),
+          ? tPlural(growth.campaignsLive, {
+              one: "Median over {count} campaign, brief to last post live.",
+              other: "Median over {count} campaigns, brief to last post live.",
             })
           : t("No campaign is fully live yet.")}
       </Tile>
@@ -82,8 +90,9 @@ export function GrowthTiles({ growth }: { growth: GrowthDto }) {
         valueText={describeDuration(growth.briefToReadyMedianHours)}
       >
         {growth.campaignsReady > 0
-          ? t("Median over {plural}, brief to every post approved and slotted.", {
-              plural: plural(growth.campaignsReady, "campaign"),
+          ? tPlural(growth.campaignsReady, {
+              one: "Median over {count} campaign, brief to every post approved and slotted.",
+              other: "Median over {count} campaigns, brief to every post approved and slotted.",
             })
           : t("No campaign is fully approved yet.")}
       </Tile>
@@ -97,19 +106,18 @@ export function GrowthTiles({ growth }: { growth: GrowthDto }) {
         }
       >
         {growth.approvedPosts > 0
-          ? t("Approved in round 1 with no edits, of {plural}.", {
-              plural: plural(growth.approvedPosts, t("approved post")),
+          ? tPlural(growth.approvedPosts, {
+              one: "Approved in round 1 with no edits, of {count} approved post.",
+              other: "Approved in round 1 with no edits, of {count} approved posts.",
             })
           : t("No post has been approved yet.")}
       </Tile>
       <Tile
         label={t("Hours saved")}
         value={formatHoursSaved(growth.hoursSaved.value)}
-        valueText={t("about {replace}, an estimate", {
-          replace: formatHoursSaved(growth.hoursSaved.value).replace(" h", " hours"),
-        })}
+        valueText={describeHoursSaved(growth.hoursSaved.value)}
         badge={<Badge tone="muted">{t("Estimate")}</Badge>}
-        title={t("An estimate: {HOURS_SAVED_RULE}.", { HOURS_SAVED_RULE })}
+        title={HOURS_SAVED_RULE}
       >
         {growth.hoursSaved.perType.length > 0 ? (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -194,12 +202,18 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
               ? t("Scores arrive 72 hours after a post goes live.")
               : shown.meanScore === null
                 ? t("Week of {week} · no scored posts", { week: formatWeek(shown.weekOf) })
-                : t("Week of {week} · {plural} · {rate} against {rate2}", {
-                    week: formatWeek(shown.weekOf),
-                    plural: plural(shown.posts, t("scored post")),
-                    rate: formatRate(shown.meanEngagementRate),
-                    rate2: formatRate(shown.baseline),
-                  })}
+                : tPlural(
+                    shown.posts,
+                    {
+                      one: "Week of {week} · {count} scored post · {rate} against {baseline}",
+                      other: "Week of {week} · {count} scored posts · {rate} against {baseline}",
+                    },
+                    {
+                      week: formatWeek(shown.weekOf),
+                      rate: formatRate(shown.meanEngagementRate),
+                      baseline: formatRate(shown.baseline),
+                    },
+                  )}
           </p>
         </div>
         {shown ? (
@@ -210,12 +224,12 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
             {change !== null ? (
               <span className="tabular-nums text-xs text-steel">
                 {change >= 0
-                  ? rich("+{round}% since {week}", {
-                      round: Math.round(Math.abs(change) * 100),
+                  ? t("+{percent}% since {week}", {
+                      percent: Math.round(Math.abs(change) * 100),
                       week: formatWeek(first!.weekOf),
                     })
-                  : rich("−{round}% since {week}", {
-                      round: Math.round(Math.abs(change) * 100),
+                  : t("−{percent}% since {week}", {
+                      percent: Math.round(Math.abs(change) * 100),
                       week: formatWeek(first!.weekOf),
                     })}
               </span>

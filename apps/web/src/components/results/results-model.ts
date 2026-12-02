@@ -1,4 +1,4 @@
-import { intlLocale, t, tPlural } from "@/i18n";
+import { intlLocale, isArabic, t, tMessage, tPlural } from "@/i18n";
 import {
   addIsoDays,
   localSlotOf,
@@ -35,14 +35,18 @@ export function formatRate(rate: number | null): string {
   return rate === null ? "-" : `${(rate * 100).toFixed(1)}%`;
 }
 
-/** The ratio to the account's usual rate: "1.8×", where 1× is an ordinary post. */
+const LRI = String.fromCharCode(0x2066);
+const PDI = String.fromCharCode(0x2069);
+
 /**
- * A ratio against the usual rate, written the same everywhere: one decimal from 1× up (1.16 →
- * "1.2×"), two below (0.54 → "0.54×"), where one decimal would hide a real difference.
+ * A ratio against the usual rate (1× is an ordinary post), written the same everywhere: one decimal
+ * from 1× up (1.16 → "1.2×"), two below (0.54 → "0.54×"), where one decimal would hide a real
+ * difference. In an Arabic line the × would move to the number's other side, so it is kept apart.
  */
 export function formatVsUsual(ratio: number | null): string {
   if (ratio === null) return "-";
-  return `${ratio < 1 ? ratio.toFixed(2) : ratio.toFixed(1)}×`;
+  const text = `${ratio < 1 ? ratio.toFixed(2) : ratio.toFixed(1)}×`;
+  return isArabic() ? `${LRI}${text}${PDI}` : text;
 }
 
 export type Standing = "above" | "usual" | "below";
@@ -67,17 +71,27 @@ export const VS_USUAL_HELP = t(
 /** "18,247 views · 9.4%"; a post whose views were not captured says so instead of showing a dash. */
 export function viewsLine(views: number | null, rate: number | null): string {
   const seen =
-    views === null ? t("Views not in yet") : t("{count} views", { count: formatCount(views) });
+    views === null
+      ? t("Views not in yet")
+      : t("{number} views", { number: formatCount(views), count: views });
   return `${seen} · ${formatRate(rate)}`;
 }
 
 /** How many numbers the Results tables are built from, in plain words: a post on two platforms counts twice. */
 export function measuredLine(measured: number, variants: number): string {
-  const posts = (count: number) =>
-    tPlural(count, { one: "{count} platform post", other: "{count} platform posts" });
   return measured === variants
-    ? t("{posts} measured (a post on two platforms counts twice)", { posts: posts(variants) })
-    : t("{measured} of {posts} have numbers so far", { measured, posts: posts(variants) });
+    ? tPlural(variants, {
+        one: "{count} platform post measured (a post on two platforms counts twice)",
+        other: "{count} platform posts measured (a post on two platforms counts twice)",
+      })
+    : tPlural(
+        variants,
+        {
+          one: "{measured} of {count} platform post have numbers so far",
+          other: "{measured} of {count} platform posts have numbers so far",
+        },
+        { measured },
+      );
 }
 
 export const SIGNAL_LABEL: Readonly<Record<PerformanceSignal, string>> = {
@@ -151,8 +165,8 @@ export function formatDay(date: string): string {
 export function formatPeriod(start: string, end: string): string {
   if (start === end) return formatDay(start);
   return start.slice(0, 4) === end.slice(0, 4)
-    ? t("{dayAndMonth} to {day}", { dayAndMonth: dayAndMonth(start), day: formatDay(end) })
-    : t("{day} to {day2}", { day: formatDay(start), day2: formatDay(end) });
+    ? t("{from} to {to}", { from: dayAndMonth(start), to: formatDay(end) })
+    : t("{from} to {to}", { from: formatDay(start), to: formatDay(end) });
 }
 
 /* ─── reports ───────────────────────────────────────────────────────────────────────────────── */
@@ -176,13 +190,15 @@ export function reportState(report: Pick<ReportDto, "status" | "summary" | "data
     };
   }
   if (data.state === "FAILED") {
-    return { label: t("Build failed"), tone: "negative", note: data.error };
+    return { label: t("Build failed"), tone: "negative", note: data.error && tMessage(data.error) };
   }
   if (!report.summary.trim()) {
     return {
       label: t("Needs a summary"),
       tone: "warning",
-      note: data.error ?? t("Write the summary before marking the report ready."),
+      note: data.error
+        ? tMessage(data.error)
+        : t("Write the summary before marking the report ready."),
     };
   }
   return report.status === "READY"
@@ -203,8 +219,8 @@ export function reportRowLine(
   if (posts === 0) return t("Nothing was published in this period");
   return tPlural(
     posts,
-    { one: "{count} post · {format} views", other: "{count} posts · {format} views" },
-    { format: COUNT.format(views) },
+    { one: "{count} post · {views} views", other: "{count} posts · {views} views" },
+    { views: COUNT.format(views) },
   );
 }
 
@@ -264,7 +280,7 @@ export function ageLabel(hours: number | null): string | null {
       other: "{count} hours after posting",
     });
   const days = Math.round(hours / 24);
-  return days === 1 ? t("a day after posting") : t("{days} days after posting", { days });
+  return tPlural(days, { one: "a day after posting", other: "{count} days after posting" });
 }
 
 export interface Provenance {
@@ -305,6 +321,7 @@ export function formatClientDateTime(iso: string, timeZone: string): string {
       year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
+      hourCycle: "h23",
       timeZone,
     });
     CLIENT_DATE_TIME.set(timeZone, format);
@@ -329,12 +346,9 @@ export const TEST_POSTS_TILE_NOTE = t("Includes test runs, never really publishe
  */
 export function testNumbersNote(testPosts: number): string | null {
   if (testPosts <= 0) return null;
-  return testPosts === 1
-    ? t(
-        "1 platform post here has test numbers: it was never really published. The totals include it.",
-      )
-    : t(
-        "{testPosts} platform posts here have test numbers: they were never really published. The totals include them.",
-        { testPosts },
-      );
+  return tPlural(testPosts, {
+    one: "1 platform post here has test numbers: it was never really published. The totals include it.",
+    other:
+      "{count} platform posts here have test numbers: they were never really published. The totals include them.",
+  });
 }

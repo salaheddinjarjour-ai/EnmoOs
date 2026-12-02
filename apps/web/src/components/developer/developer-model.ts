@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tList } from "@/i18n";
 import type { CapabilitiesResponse } from "@enmo/shared";
 
 /*
@@ -28,7 +28,9 @@ export function developerTabOf(value: string | null): DeveloperTab {
 export function runningBuildLine(capabilities: CapabilitiesResponse | undefined): string | null {
   const build = capabilities?.build;
   if (build === undefined) return null;
-  return t("Running build: {build}", { build: build ?? t("not a packaged build") });
+  return build === null
+    ? t("Running build: not a packaged build")
+    : t("Running build: {build}", { build });
 }
 
 /** Said under the readiness cards: what this page shows, and what it never does. */
@@ -54,15 +56,8 @@ export interface ReadinessCard {
 
 const ENGINE: Readonly<Record<"ffmpeg" | "remotion", string>> = {
   ffmpeg: "ffmpeg",
-  remotion: t("Remotion"),
+  remotion: "Remotion",
 };
-
-/** "Instagram and Facebook", "Instagram, Facebook and TikTok". */
-function listed(names: readonly string[]): string {
-  return names.length <= 1
-    ? (names[0] ?? "")
-    : t("{names} and {at}", { names: names.slice(0, -1).join(", "), at: names.at(-1) });
-}
 
 /**
  * Status's four cards (full experience plan, milestone 8): image generation, video generation,
@@ -132,8 +127,8 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
             title: t("Video generation"),
             badge: t("Stand-in clips"),
             readiness: "stand-in",
-            note: t("{assembler} is set up to join the scenes, but the clips are placeholders.", {
-              assembler: ENGINE[assembler],
+            note: t("{engine} is set up to join the scenes, but the clips are placeholders.", {
+              engine: ENGINE[assembler],
             }),
           }
         : stillsOnly
@@ -143,8 +138,8 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
               badge: t("Stills only"),
               readiness: "limited",
               note: t(
-                "No video model is set on the server (HIGGSFIELD_VIDEO_MODEL), so a video is made of still pictures, joined by {assembler}.",
-                { assembler: ENGINE[assembler] },
+                "No video model is set on the server (HIGGSFIELD_VIDEO_MODEL), so a video is made of still pictures, joined by {engine}.",
+                { engine: ENGINE[assembler] },
               ),
             }
           : {
@@ -153,8 +148,8 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
               badge: t("Set up"),
               readiness: "set-up",
               note: t(
-                "Higgsfield makes the clips and {assembler} is set up to join them; nothing here shows it has run.",
-                { assembler: ENGINE[assembler] },
+                "Higgsfield makes the clips and {engine} is set up to join them; nothing here shows it has run.",
+                { engine: ENGINE[assembler] },
               ),
             };
 
@@ -178,15 +173,12 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
       : {
           id: "publishing",
           title: t("Publishing"),
-          badge: asTest.length === 0 ? t("Live") : t("Partly live"),
+          badge: asTest.length === 0 ? t("Live##publishing") : t("Partly live"),
           readiness: asTest.length === 0 && (!tiktokKeys || tiktok.audited) ? "set-up" : "partly",
           note: [
             asTest.length > 0
-              ? t("Live on {listed}; {listed2} as a test.", {
-                  listed: listed(live),
-                  listed2: listed(asTest),
-                })
-              : t("Live on {listed}.", { listed: listed(live) }),
+              ? t("Live on {live}; {test} as a test.", { live: tList(live), test: tList(asTest) })
+              : t("Live on {live}.", { live: tList(live) }),
             tiktokKeys && !tiktok.audited
               ? t("TikTok shows posts only to the account until it audits the app.")
               : null,
@@ -215,8 +207,8 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
           badge: t("Set up"),
           readiness: "set-up",
           note: t(
-            "The server has keys to read numbers from {listed}; a test run's numbers are still simulated.",
-            { listed: listed(measuredBy) },
+            "The server has keys to read numbers from {platforms}; a test run's numbers are still simulated.",
+            { platforms: tList(measuredBy) },
           ),
         }
       : {

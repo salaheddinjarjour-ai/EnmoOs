@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tList, tPlural } from "@/i18n";
 import { Platform, type PlannedPost, type PostType, type TaskGraphDto } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import { formatCalendarDay, formatCalendarRange } from "@/components/post/format";
@@ -16,15 +16,28 @@ export const PLAN_STATUS_BADGE: Readonly<
   APPROVED: { label: t("Approved"), tone: "positive" },
   COMPLETED: { label: t("Completed"), tone: "positive" },
   SUPERSEDED: { label: t("Superseded"), tone: "muted" },
-  REJECTED: { label: t("Rejected"), tone: "muted" },
+  REJECTED: { label: t("Rejected##plan"), tone: "muted" },
 };
 
-const TYPE_NOUN: Readonly<Record<PostType, readonly [string, string]>> = {
-  REEL: ["reel", "reels"],
-  TIKTOK: [t("TikTok video"), t("TikTok videos")],
-  CAROUSEL: ["carousel", "carousels"],
-  STATIC: [t("static post"), t("static posts")],
-  STORY: ["story", "stories"],
+/** The same inside a line about the plan ("plan v2 approved"). */
+export const PLAN_STATUS_WORD: Readonly<Record<TaskGraphDto["status"], string>> = {
+  PROPOSED: t("proposed##plan"),
+  APPROVED: t("approved##plan"),
+  COMPLETED: t("completed##plan"),
+  SUPERSEDED: t("superseded##plan"),
+  REJECTED: t("rejected##plan"),
+};
+
+/** How many, with the noun: a number and its noun are one text, since Arabic counts in six forms. */
+export type CountText = (count: number) => string;
+
+const TYPE_COUNT: Readonly<Record<PostType, CountText>> = {
+  REEL: (count) => tPlural(count, { one: "{count} reel", other: "{count} reels" }),
+  TIKTOK: (count) =>
+    tPlural(count, { one: "{count} TikTok video", other: "{count} TikTok videos" }),
+  CAROUSEL: (count) => tPlural(count, { one: "{count} carousel", other: "{count} carousels" }),
+  STATIC: (count) => tPlural(count, { one: "{count} static post", other: "{count} static posts" }),
+  STORY: (count) => tPlural(count, { one: "{count} story", other: "{count} stories" }),
 };
 
 /** The order types are listed in: video first, then the stills. */
@@ -37,14 +50,7 @@ export function isVideoPost(type: PostType): boolean {
   return VIDEO.has(type);
 }
 
-function counted(count: number, [one, many]: readonly [string, string]): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-function listed(parts: readonly string[]): string {
-  if (parts.length <= 1) return parts.join("");
-  return t("{parts} and {at}", { parts: parts.slice(0, -1).join(", "), at: parts.at(-1) });
-}
+export { commaList } from "@/lib/comma-list";
 
 export interface Deliverable {
   platform: Platform;
@@ -63,38 +69,53 @@ export function deliverables(
     if (mine.length === 0) return [];
     const parts = TYPE_ORDER.flatMap((type) => {
       const count = mine.filter((post) => post.type === type).length;
-      return count > 0 ? [counted(count, TYPE_NOUN[type])] : [];
+      return count > 0 ? [TYPE_COUNT[type](count)] : [];
     });
-    return [
-      { platform, label: PLATFORM_LABEL[platform], items: listed(parts), count: mine.length },
-    ];
+    return [{ platform, label: PLATFORM_LABEL[platform], items: tList(parts), count: mine.length }];
   });
 }
 
+const countVideos: CountText = (count) =>
+  tPlural(count, { one: "{count} video", other: "{count} videos" });
+
+/** For a server that can't promise a finished video. */
+export const countPlannedAsVideo: CountText = (count) =>
+  tPlural(count, {
+    one: "{count} post planned as video",
+    other: "{count} posts planned as video",
+  });
+
 /**
- * "4 videos and 2 image posts": what the posts are, counted by kind. `videoNoun` words a post
- * planned as video where a finished video can't be promised ("post planned as video").
+ * "4 videos and 2 image posts": what the posts are, counted by kind. `countVideo` words a post planned
+ * as video where a finished video can't be promised (countPlannedAsVideo).
  */
 export function outputMix(
   posts: readonly Pick<PlannedPost, "type">[],
-  videoNoun: readonly [string, string] = ["video", "videos"],
+  countVideo: CountText = countVideos,
 ): string {
   const videos = posts.filter((post) => VIDEO.has(post.type)).length;
   const stories = posts.filter((post) => post.type === "STORY").length;
   const images = posts.length - videos - stories;
   const parts = [
-    videos > 0 ? counted(videos, videoNoun) : null,
-    images > 0 ? counted(images, [t("image post"), t("image posts")]) : null,
-    stories > 0 ? counted(stories, ["story", "stories"]) : null,
+    videos > 0 ? countVideo(videos) : null,
+    images > 0
+      ? tPlural(images, { one: "{count} image post", other: "{count} image posts" })
+      : null,
+    stories > 0 ? TYPE_COUNT.STORY(stories) : null,
   ].filter((part): part is string => part !== null);
-  return listed(parts);
+  return tList(parts);
 }
 
 /** "6 posts: 4 videos and 2 image posts, written for each platform and cut to its formats." */
 export function expectedOutput(posts: readonly Pick<PlannedPost, "type">[]): string {
-  return t(
-    "{counted}: {outputMix}, with captions written for each platform and every visual cut to the formats it runs in.",
-    { counted: counted(posts.length, ["post", "posts"]), outputMix: outputMix(posts) },
+  return tPlural(
+    posts.length,
+    {
+      one: "{count} post: {mix}, with captions written for each platform and every visual cut to the formats it runs in.",
+      other:
+        "{count} posts: {mix}, with captions written for each platform and every visual cut to the formats it runs in.",
+    },
+    { mix: outputMix(posts) },
   );
 }
 
@@ -132,7 +153,7 @@ export function postingTimeline(posts: readonly Pick<PlannedPost, "targetDate">[
     range: formatCalendarRange(dates[0]!, dates.at(-1)!),
     weeks: [...counts].map(([monday, count]) => ({
       monday,
-      label: t("Week of {calendarDay}", { calendarDay: formatCalendarDay(monday) }),
+      label: t("Week of {day}", { day: formatCalendarDay(monday) }),
       count,
     })),
   };

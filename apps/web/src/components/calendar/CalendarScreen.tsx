@@ -34,6 +34,7 @@ import {
   parseMonth,
   placeItems,
   shiftMonth,
+  slotReasonText,
   suggestedCount,
   upNext,
   viewerTimeZone,
@@ -147,21 +148,21 @@ export function CalendarScreen() {
       (job) =>
         toast.success(
           <>
-            {rich("{what} moved to {dayTimeIn}", {
-              what,
-              dayTimeIn: formatDayTimeIn(job.scheduledFor, job.timezone),
+            {rich("{post} moved to {time}", {
+              post: what,
+              time: formatDayTimeIn(job.scheduledFor, job.timezone),
             })}
           </>,
-          t("{slotReason} ({timezone} time)", {
-            slotReason: job.slotReason ?? t("The optimizer's best free hour that day."),
+          t("{reason} ({timezone} time)", {
+            reason: job.slotReason
+              ? slotReasonText(job.slotSource, job.slotReason)
+              : t("The optimizer's best free hour that day."),
             timezone: job.timezone,
           }),
         ),
       (error: unknown) =>
         toast.error(
-          <>
-            {rich("Couldn't move {what} to {shortDay}", { what, shortDay: formatShortDay(date) })}
-          </>,
+          <>{rich("Couldn't move {post} to {day}", { post: what, day: formatShortDay(date) })}</>,
           errorMessage(error),
         ),
     );
@@ -201,14 +202,12 @@ export function CalendarScreen() {
                 : t("Publishing plan")
             }
           >
-            {rich("Publishing plan{detail}", {
-              detail:
-                waiting > 0 ? (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-on-enmo px-1.5 text-xs font-semibold tabular-nums text-enmo">
-                    {waiting}
-                  </span>
-                ) : null,
-            })}
+            {t("Publishing plan")}
+            {waiting > 0 ? (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-on-enmo px-1.5 text-xs font-semibold tabular-nums text-enmo">
+                {waiting}
+              </span>
+            ) : null}
           </ButtonLink>
         }
       />

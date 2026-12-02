@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
 import {
+  AGENT_LABEL as SERVER_AGENT_LABEL,
   ONBOARDING_QUESTIONS_CLOSING,
   type BriefGap,
   type CampaignDto,
@@ -7,7 +8,7 @@ import {
   type PostDto,
   type ProgressEntry,
 } from "@enmo/shared";
-import { AGENT_LABEL } from "@/i18n/shared";
+import { AGENT_LABEL, AGENT_PROGRESS_VERB } from "@/i18n/shared";
 
 /*
  * What the thread page derives from the campaign and its messages. Pure, so the rules are tested
@@ -174,7 +175,8 @@ export function hasPosts(campaign: ThreadCampaign): boolean {
 
 /* ── Batch lines ────────────────────────────────────────────────────────────────────────────── */
 
-const AGENT_NAMES = Object.values(AGENT_LABEL)
+// As the server writes them, in English: this reads its lines, it shows nothing.
+const AGENT_NAMES = Object.values(SERVER_AGENT_LABEL)
   .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
 
@@ -253,6 +255,42 @@ export function groupThread(messages: readonly ChatMessageDto[]): ThreadItem[] {
   if (row?.kind === "team") items[newest] = { ...row, ...live };
   else items.splice(anchor, 0, { ...live, lines: [] });
   return items;
+}
+
+function progressPart(entry: ProgressEntry): string {
+  const { done, total, escalated } = entry;
+  const agent = AGENT_LABEL[entry.agent];
+  if (done >= total) return t("{agent} ✓ {done}/{total}", { agent, done, total });
+  if (entry.running + entry.waiting > 0) {
+    const activity = AGENT_PROGRESS_VERB[entry.agent];
+    return escalated > 0
+      ? t("{agent} {activity} {done}/{total} · {escalated} escalated…", {
+          agent,
+          activity,
+          done,
+          total,
+          escalated,
+        })
+      : t("{agent} {activity} {done}/{total}…", { agent, activity, done, total });
+  }
+  if (escalated > 0) {
+    return t("{agent} {done}/{total} · {escalated} escalated", { agent, done, total, escalated });
+  }
+  return done === 0
+    ? t("{agent} queued {done}/{total}", { agent, done, total })
+    : t("{agent} {done}/{total}", { agent, done, total });
+}
+
+/**
+ * "Copywriter ✓ 12/12 — Visual Director rendering 2/4…": the live progress in one line. The server
+ * stores the same line (formatProgress), in English; it is put together here from the same counts,
+ * so it reads in the app's language.
+ */
+export function progressLine(entries: readonly ProgressEntry[]): string {
+  return entries
+    .filter((entry) => entry.total > 0)
+    .map(progressPart)
+    .join(" — ");
 }
 
 /** The one line the team's work reads as. */

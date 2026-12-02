@@ -1,12 +1,13 @@
 "use client";
 
-import { rich, richPlural, t } from "@/i18n";
+import { t, tMessage, tPlural } from "@/i18n";
 import { agentsForSkill, type AgentName, type TeamSkillDto } from "@enmo/shared";
 import { AGENT_LABEL, AGENT_PROFILES, AGENT_SKILLS } from "@/i18n/shared";
 import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
+import { UserText } from "@/components/ui/UserText";
 import { SkillBody } from "./SkillBody";
 
 /*
@@ -35,6 +36,26 @@ export const HOUSE_SKILLS: TeamSkillDto[] = AGENT_SKILLS.map((skill) => ({
   updatedAt: null,
   addedBy: null,
 }));
+
+/** "team v3": how the API labels a note the team taught. */
+function versionLabel(version: string): string {
+  const taught = /^team v(\d+)$/.exec(version)?.[1];
+  return taught ? t("team v{version}", { version: taught }) : version;
+}
+
+/**
+ * A note from the API in the app's language: a house note has its translation, like the rest of the
+ * catalogue; what the team taught stays as it was written.
+ */
+export function shownSkill(skill: TeamSkillDto): TeamSkillDto {
+  if (skill.source === "team") return { ...skill, version: versionLabel(skill.version) };
+  return {
+    ...skill,
+    title: tMessage(skill.title),
+    summary: tMessage(skill.summary),
+    body: tMessage(skill.body),
+  };
+}
 
 export function skillsOfAgent(skills: readonly TeamSkillDto[], agent: AgentName): TeamSkillDto[] {
   return skills.filter((skill) => skill.agents.includes(agent));
@@ -65,14 +86,14 @@ export function Roster({
           </h2>
           <p className="text-xs text-steel">
             {taught > 0
-              ? rich("{count} notes across {count2} agents · {taught} taught by the team", {
+              ? t("{count} notes across {agents} agents · {taught} taught by the team", {
                   count: skills.length,
-                  count2: AGENTS.length,
+                  agents: AGENTS.length,
                   taught,
                 })
-              : rich("{count} notes across {count2} agents", {
+              : t("{count} notes across {agents} agents", {
                   count: skills.length,
-                  count2: AGENTS.length,
+                  agents: AGENTS.length,
                 })}
           </p>
         </div>
@@ -107,17 +128,12 @@ export function Roster({
                     {agent.role}
                   </span>
                   <span className="mt-auto flex items-center gap-2 text-xs text-steel">
-                    {richPlural(
-                      own.length,
-                      { one: "{count} note{detail}", other: "{count} notes{detail}" },
-                      {
-                        detail: fresh ? (
-                          <Badge tone="positive" dot>
-                            {t("Taught")}
-                          </Badge>
-                        ) : null,
-                      },
-                    )}
+                    {tPlural(own.length, { one: "{count} note", other: "{count} notes" })}
+                    {fresh ? (
+                      <Badge tone="positive" dot>
+                        {t("Taught")}
+                      </Badge>
+                    ) : null}
                   </span>
                 </button>
               </li>
@@ -133,7 +149,7 @@ export function Roster({
         >
           <div className="flex min-w-0 flex-col gap-3">
             <h2 id="agent-detail" className="font-display text-lg font-semibold text-paper">
-              {rich("{agent} in a brief", { agent: AGENT_LABEL[profile.agent] })}
+              {t("{agent} in a brief", { agent: AGENT_LABEL[profile.agent] })}
             </h2>
             <ul className="flex flex-col gap-2 text-sm leading-relaxed text-steel">
               {profile.does.map((line) => (
@@ -183,7 +199,7 @@ export function Roster({
                 onClick={() => onSelect(null)}
                 className="text-enmo transition-colors hover:text-enmo-hover"
               >
-                {rich("Show all {count}", { count: skills.length })}
+                {t("Show all {count}", { count: skills.length })}
               </button>
             ) : (
               t("The same text the agents read, word for word")
@@ -201,7 +217,7 @@ export function Roster({
               <div className="flex min-w-0 flex-col gap-1.5">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <h3 className="flex min-w-0 flex-wrap items-center gap-2 font-display text-[15px] font-semibold text-paper">
-                    {skill.title}
+                    <UserText>{skill.title}</UserText>
                     {skill.source === "team" ? (
                       <Badge tone="positive" title={t("Taught in the Team tab")}>
                         {skill.version}
@@ -214,10 +230,12 @@ export function Roster({
                     ))}
                   </span>
                 </div>
-                <p className="text-sm leading-relaxed text-steel">{skill.summary}</p>
+                <p dir="auto" className="text-sm leading-relaxed text-steel text-app-start">
+                  {skill.summary}
+                </p>
                 <p className="sr-only">
-                  {rich("Carried by {agents}.", {
-                    agents: skill.agents.map((agent) => AGENT_LABEL[agent]).join(", "),
+                  {t("Carried by {agents}.", {
+                    agents: skill.agents.map((agent) => AGENT_LABEL[agent]).join(t(", ##list")),
                   })}
                 </p>
               </div>

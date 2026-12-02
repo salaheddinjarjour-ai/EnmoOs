@@ -278,8 +278,8 @@ function Provenance({ data }: { data: ResultsResponse }) {
         ) : null}
         {data.lastCapturedAt ? (
           <>
-            {rich("Last measured {clientDateTime}", {
-              clientDateTime: (
+            {rich("Last measured {time}", {
+              time: (
                 <time dateTime={data.lastCapturedAt} className="tabular-nums text-paper/90">
                   {formatClientDateTime(data.lastCapturedAt, data.timezone)}
                 </time>
@@ -317,26 +317,11 @@ function NumbersSource({ post, timeZone }: { post: ResultsPostDto; timeZone: str
       )}
       {source.age || source.capturedAt ? (
         <span className="text-xs text-steel">
-          {source.age && source.capturedAt ? (
-            source.capturedAt ? (
-              rich("{age} · measured {clientDateTime}", {
-                age: source.age,
-                clientDateTime: formatClientDateTime(source.capturedAt, timeZone),
-              })
-            ) : (
-              <>
-                {source.age}
-                {" · "}
-              </>
-            )
-          ) : source.capturedAt ? (
-            rich("{age}measured {clientDateTime}", {
-              age: source.age,
-              clientDateTime: formatClientDateTime(source.capturedAt, timeZone),
-            })
-          ) : (
-            <>{source.age}</>
-          )}
+          {source.age}
+          {source.age && source.capturedAt ? " · " : null}
+          {source.capturedAt
+            ? t("measured {time}", { time: formatClientDateTime(source.capturedAt, timeZone) })
+            : null}
         </span>
       ) : null}
     </span>
@@ -389,11 +374,12 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
         <p className="mb-3 text-sm text-steel">
           {/* A post published on two platforms is one post and two platform posts: the tile counts
               posts, the tables below have a row per platform post. */}
-          {rich("{period} · {timezone} time · {measuredLine}", {
+          {t("{period} · {timezone} time", {
             period: formatPeriod(data.from, data.to),
             timezone: data.timezone,
-            measuredLine: measuredLine(totals.measured, totals.variants),
           })}
+          {" · "}
+          {measuredLine(totals.measured, totals.variants)}
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {/* "Published" would say more than a test run did: with test runs among them, the
@@ -576,7 +562,7 @@ function PostsTable({
               <th className={cx(wide, "px-2 py-2 text-end font-medium")}>{t("Rate")}</th>
               <th className={cx(wide, "px-2 py-2 text-end font-medium")}>{t("Against usual")}</th>
               <th className={cx(wide, "px-2 py-2 font-medium")}>{t("Numbers from")}</th>
-              <th className={cx(wide, "px-4 py-2 font-medium")}>&nbsp;</th>
+              <th className={cx(wide, "px-4 py-2 font-medium")}>{"\u00a0"}</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">

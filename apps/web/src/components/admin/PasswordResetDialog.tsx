@@ -39,8 +39,8 @@ export function PasswordResetDialog({
       size="sm"
       title={<>{rich("Reset {user}'s password", { user: <UserText>{user.name}</UserText> })}</>}
       description={t(
-        "They choose the new password themselves, from a link that works once, for {PASSWORD_RESET_TTL_MINUTES} minutes.",
-        { PASSWORD_RESET_TTL_MINUTES },
+        "They choose the new password themselves, from a link that works once, for {count} minutes.",
+        { count: PASSWORD_RESET_TTL_MINUTES },
       )}
     >
       <ResetFlow user={user} onClose={onClose} />
@@ -99,7 +99,11 @@ function ResetFlow({ user, onClose }: { user: UserDto; onClose: () => void }) {
             {user.phone ? (
               <>
                 {rich("Goes to {phone}. Check that it's their number before you send it.", {
-                  phone: <span className="text-paper tabular-nums">{user.phone}</span>,
+                  phone: (
+                    <bdi dir="ltr" className="text-paper tabular-nums">
+                      {user.phone}
+                    </bdi>
+                  ),
                 })}
               </>
             ) : (

@@ -42,7 +42,7 @@ export const CONTRACT_STATE: Readonly<
     ),
   },
   ACCEPTED: {
-    label: t("Accepted"),
+    label: t("Accepted##agreement"),
     tone: "positive",
     note: t("Accepted by the client. This record can't be changed or removed."),
   },
@@ -51,7 +51,7 @@ export const CONTRACT_STATE: Readonly<
     tone: "negative",
     note: t("The client declined. Withdraw it to change the text and send it again, or void it."),
   },
-  VOID: { label: t("Void"), tone: "muted", note: t("Ended. It can't be sent or accepted.") },
+  VOID: { label: t("Void##state"), tone: "muted", note: t("Ended. It can't be sent or accepted.") },
 };
 
 export interface ContractActions {
@@ -104,12 +104,12 @@ export function feeLine(contract: Pick<ContractDto, "amountMinor" | "currency">)
 export function termLine(contract: Pick<ContractDto, "startsOn" | "endsOn">): string {
   const { startsOn, endsOn } = contract;
   if (startsOn && endsOn)
-    return t("{termDate} to {termDate2}", {
-      termDate: formatTermDate(startsOn),
-      termDate2: formatTermDate(endsOn),
+    return t("{from} to {until}", {
+      from: formatTermDate(startsOn),
+      until: formatTermDate(endsOn),
     });
-  if (startsOn) return t("From {termDate}", { termDate: formatTermDate(startsOn) });
-  if (endsOn) return t("Until {termDate}", { termDate: formatTermDate(endsOn) });
+  if (startsOn) return t("From {date}", { date: formatTermDate(startsOn) });
+  if (endsOn) return t("Until {date}", { date: formatTermDate(endsOn) });
   return t("No term set");
 }
 
@@ -183,9 +183,7 @@ export function buildCreateRequest(
   const amountMinor = errors.currency ? null : parseAmount(fields.amount, currency);
   if (amountMinor === "invalid") errors.amount = AMOUNT_ERROR;
   if (fields.title.trim().length > CONTRACT_TITLE_MAX) {
-    errors.title = t("Keep the title under {CONTRACT_TITLE_MAX} characters", {
-      CONTRACT_TITLE_MAX,
-    });
+    errors.title = t("Keep the title under {count} characters", { count: CONTRACT_TITLE_MAX });
   }
   const endsOn = termError(fields.startsOn, fields.endsOn);
   if (endsOn) errors.endsOn = endsOn;
@@ -239,9 +237,7 @@ export function buildUpdateRequest(
   const currency = fields.currency.trim().toUpperCase();
   if (!title) errors.title = t("A contract needs a title");
   else if (title.length > CONTRACT_TITLE_MAX) {
-    errors.title = t("Keep the title under {CONTRACT_TITLE_MAX} characters", {
-      CONTRACT_TITLE_MAX,
-    });
+    errors.title = t("Keep the title under {count} characters", { count: CONTRACT_TITLE_MAX });
   }
   if (!body) errors.body = t("The text can't be empty");
   else if (body.length > CONTRACT_BODY_MAX) errors.body = t("The text is too long");
@@ -274,7 +270,7 @@ export function signerNameError(name: string): string | null {
   const typed = name.trim();
   if (typed.length < SIGNER_NAME_MIN) return t("Type your full name to accept");
   if (typed.length > SIGNER_NAME_MAX)
-    return t("Keep your name under {SIGNER_NAME_MAX} characters", { SIGNER_NAME_MAX });
+    return t("Keep your name under {count} characters", { count: SIGNER_NAME_MAX });
   return null;
 }
 

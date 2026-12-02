@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, richPlural, t } from "@/i18n";
+import { rich, t, tPlural } from "@/i18n";
 import { type ClientDto, type Confidence, type LearningDto } from "@enmo/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -21,6 +21,7 @@ import {
   analysisNotice,
   arrivedSince,
   conditionLabel,
+  CONFIDENCE_LABEL,
   formatLift,
   learningStanding,
   liftCheck,
@@ -68,14 +69,13 @@ export function LearningsFeed({
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-baseline gap-2.5 text-xs text-steel font-medium">
-          {rich("Learnings{detail}", {
-            detail: learnings.isSuccess ? (
-              <span className="text-xs tracking-normal tabular-nums">
-                {items.length}
-                {learnings.hasNextPage ? "+" : ""}
-              </span>
-            ) : null,
-          })}
+          {t("Learnings")}
+          {learnings.isSuccess ? (
+            <span className="text-xs tracking-normal tabular-nums">
+              {items.length}
+              {learnings.hasNextPage ? "+" : ""}
+            </span>
+          ) : null}
         </h3>
         {client && canRun ? <RunAnalysisButton client={client} /> : null}
       </header>
@@ -173,17 +173,18 @@ function LearningItem({
         <span className="ms-auto flex items-center gap-1.5">
           {isNew ? <Badge tone="neutral">{t("New")}</Badge> : null}
           <Badge tone={CONFIDENCE_TONE[learning.confidence]} title={t("The Analyst's confidence")}>
-            {rich("{charAt}{confidence} confidence", {
-              charAt: learning.confidence.charAt(0),
-              confidence: learning.confidence.slice(1).toLowerCase(),
-            })}
+            {CONFIDENCE_LABEL[learning.confidence]}
           </Badge>
         </span>
       </div>
 
       <div className="flex flex-col gap-1">
-        <p className="text-[15px] leading-snug text-paper">{learning.takeaway}</p>
-        <p className="text-sm leading-relaxed text-steel">{learning.recommendation}</p>
+        <p className="text-[15px] leading-snug text-paper">
+          <UserText>{learning.takeaway}</UserText>
+        </p>
+        <p className="text-sm leading-relaxed text-steel">
+          <UserText>{learning.recommendation}</UserText>
+        </p>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
@@ -200,20 +201,14 @@ function LearningItem({
         <div className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
           <dt className="text-xs text-steel font-medium">{t("Evidence")}</dt>
           <dd className="text-xs text-steel">
-            {richPlural(
-              evidence,
-              { one: "{count} post{detail}", other: "{count} posts{detail}" },
-              {
-                detail:
-                  check === "matches" ? null : (
-                    <span className="text-amber-200">
-                      {" "}
-                      {check === "overstated"
-                        ? t("· the scores show less than the Analyst claimed")
-                        : t("· the scores show more than the Analyst claimed")}
-                    </span>
-                  ),
-              },
+            {tPlural(evidence, { one: "{count} post", other: "{count} posts" })}
+            {check === "matches" ? null : (
+              <span className="text-amber-200">
+                {" · "}
+                {check === "overstated"
+                  ? t("the scores show less than the Analyst claimed")
+                  : t("the scores show more than the Analyst claimed")}
+              </span>
             )}
           </dd>
         </div>
@@ -245,9 +240,8 @@ function AppliedState({ learning }: { learning: LearningDto }) {
   if (standing.kind === "waiting") {
     return (
       <span className="flex items-center gap-2 text-xs text-steel">
-        {rich("<badge>Not applied yet</badge>The next brief's Strategist sees it.", {
-          badge: (text) => <Badge tone="muted">{text}</Badge>,
-        })}
+        <Badge tone="muted">{t("Not applied yet")}</Badge>
+        {t("The next brief's Strategist sees it.")}
       </span>
     );
   }
@@ -259,8 +253,8 @@ function AppliedState({ learning }: { learning: LearningDto }) {
       </Badge>
       {campaign ? (
         <>
-          {rich("in{link}", {
-            link: (
+          {rich("in {campaign}", {
+            campaign: (
               <Link
                 href={`/brief/${encodeURIComponent(campaign.id)}`}
                 className="text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"

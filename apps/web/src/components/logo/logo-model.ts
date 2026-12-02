@@ -15,7 +15,7 @@ export const LOGO_RIGHTS_NOTE = t(
 
 /** "Direction 1", for the idea at `index` (0-based) of a set. */
 export function directionLabel(index: number): string {
-  return t("Direction {index}", { index: index + 1 });
+  return t("Direction {number}", { number: index + 1 });
 }
 
 /** What a set's ideas are called together: "Three directions" when all three came. */
@@ -26,9 +26,9 @@ export function directionsHeading(count: number): string {
 /** The Brief composer's text for taking one direction further, naming the business and concept. */
 export function logoBriefText(businessName: string, concept: string, index: number): string {
   return t(
-    "Take logo {directionLabel} for {businessName} further: “{concept}”. Keep the idea and suggest how to finish it: the lettering, the colours, and how it reads at a small size.",
+    "Take logo direction {number} for {businessName} further: “{concept}”. Keep the idea and suggest how to finish it: the lettering, the colours, and how it reads at a small size.",
     {
-      directionLabel: directionLabel(index).toLowerCase(),
+      number: index + 1,
       businessName: businessName.trim(),
       concept: concept.trim(),
     },

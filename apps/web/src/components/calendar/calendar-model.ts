@@ -1,4 +1,4 @@
-import { intlLocale, t } from "@/i18n";
+import { intlLocale, t, tMessage } from "@/i18n";
 import {
   CANCELLABLE_PUBLISH_STATUSES,
   RESCHEDULABLE_PUBLISH_STATUSES,
@@ -84,6 +84,17 @@ export const WEEKDAY_LABELS = [
   t("Fri"),
   t("Sat"),
   t("Sun"),
+] as const;
+
+/** The same days where a column is a thumb wide (MonthDots). */
+export const WEEKDAY_SHORT_LABELS = [
+  t("Mo"),
+  t("Tu"),
+  t("We"),
+  t("Th"),
+  t("Fr"),
+  t("Sa"),
+  t("Su"),
 ] as const;
 
 export interface MonthGrid {
@@ -246,21 +257,21 @@ export function ghostNote(item: CalendarGhostItem): string {
   switch (item.postStatus) {
     case "APPROVED":
     case "SCHEDULED":
-      return t(
-        "The post is approved, but nothing is scheduled on {platform}: the Publisher found no free slot for it inside the campaign window (or the window had passed), or its publish there was cancelled. {PUT_IT_ON_A_DAY}",
-        { platform, PUT_IT_ON_A_DAY },
-      );
+      return `${t(
+        "The post is approved, but nothing is scheduled on {platform}: the Publisher found no free slot for it inside the campaign window (or the window had passed), or its publish there was cancelled.",
+        { platform },
+      )} ${PUT_IT_ON_A_DAY}`;
     case "FAILED":
-      return t(
-        "Nothing is scheduled on {platform}, and another platform's publish failed: retry or cancel that one from its own chip. {PUT_IT_ON_A_DAY}",
-        { platform, PUT_IT_ON_A_DAY },
-      );
+      return `${t(
+        "Nothing is scheduled on {platform}, and another platform's publish failed: retry or cancel that one from its own chip.",
+        { platform },
+      )} ${PUT_IT_ON_A_DAY}`;
     case "PUBLISHING":
     case "LIVE":
-      return t(
-        "The post is going out without {platform}: nothing is scheduled there (the Publisher found no free slot for it inside the campaign window, or its publish there was cancelled). {PUT_IT_ON_A_DAY}",
-        { platform, PUT_IT_ON_A_DAY },
-      );
+      return `${t(
+        "The post is going out without {platform}: nothing is scheduled there (the Publisher found no free slot for it inside the campaign window, or its publish there was cancelled).",
+        { platform },
+      )} ${PUT_IT_ON_A_DAY}`;
     case "SCORED":
       return t(
         "The post went out without {platform}, and it has been scored: nothing is scheduled there any more.",
@@ -304,20 +315,28 @@ export const SLOT_SOURCE_LABEL: Readonly<Record<SlotSource, string>> = {
 };
 
 /**
+ * Why that time, as it is shown: the Publisher (an agent) wrote its own words, which stay as they
+ * are; the optimizer's and a teammate's reason is the server's sentence.
+ */
+export function slotReasonText(source: SlotSource, reason: string): string {
+  return source === "publisher" ? reason : tMessage(reason);
+}
+
+/**
  * A chip's accessible name: who, where, when, what state, then the post's title. A chip being
  * moved has no time yet (the optimizer picks the hour on the new day).
  */
 export function eventLabel(item: CalendarItemDto, time: string | null): string {
   const where = `${item.clientName} · ${PLATFORM_LABEL[item.platform]}`;
-  if (item.kind === "ghost") return t("{where} · planned · {item}", { where, item: item.title });
+  if (item.kind === "ghost") return t("{where} · planned · {title}", { where, title: item.title });
   if (item.kind === "proposal") {
-    return t("{where} · {time} · suggested, waiting for approval · {item}", {
+    return t("{where} · {time} · suggested, waiting for approval · {title}", {
       where,
       time: time ?? t("time to come"),
-      item: item.title,
+      title: item.title,
     });
   }
-  const when = time ?? "moving";
+  const when = time ?? t("moving");
   return `${where} · ${when} · ${eventStatus(item).label} · ${item.title}`;
 }
 

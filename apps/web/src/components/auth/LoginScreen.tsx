@@ -57,6 +57,8 @@ export function LoginScreen() {
             inputMode="email"
             autoCapitalize="none"
             enterKeyHint="next"
+            dir="ltr"
+            inputClassName="text-app-start"
             autoFocus
             value={email}
             onChange={(event) => setEmail(event.target.value)}

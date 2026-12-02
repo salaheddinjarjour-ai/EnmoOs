@@ -17,6 +17,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
@@ -240,7 +241,7 @@ function Studio({ post }: { post: PostDto }) {
     },
     {
       id: "design",
-      label: reel ? t("Design") : t("Layout"),
+      label: reel ? t("Design##panel") : t("Layout"),
       badge: issues.size > 0 ? <Count value={issues.size} warn /> : null,
       content:
         saved === null ? (
@@ -326,8 +327,13 @@ function Studio({ post }: { post: PostDto }) {
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-steel">
             <span className="truncate">
-              {client.data?.name ?? "…"}
-              {campaign.data ? ` · ${campaign.data.name}` : ""}
+              <Name>{client.data?.name ?? "…"}</Name>
+              {campaign.data ? (
+                <>
+                  {" · "}
+                  <Name>{campaign.data.name}</Name>
+                </>
+              ) : null}
             </span>
             <span
               className={cx(
@@ -361,7 +367,8 @@ function Studio({ post }: { post: PostDto }) {
       {mode.kind === "attention" ? (
         <p
           role="status"
-          className="rounded-xl border border-amber-300/25 bg-amber-300/[0.05] px-4 py-3 text-sm text-amber-100"
+          dir="auto"
+          className="rounded-xl border border-amber-300/25 bg-amber-300/[0.05] px-4 py-3 text-sm text-amber-100 text-app-start"
         >
           {mode.reason}
         </p>

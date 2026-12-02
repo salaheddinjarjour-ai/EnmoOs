@@ -6,6 +6,7 @@ import {
   formatDayLabel,
   monthOf,
   WEEKDAY_LABELS,
+  WEEKDAY_SHORT_LABELS,
   type CalendarEntry,
   type MonthGrid,
 } from "./calendar-model";
@@ -36,14 +37,14 @@ export function MonthDots({
         <caption className="sr-only">{t("The month, with the days that have posts")}</caption>
         <thead>
           <tr>
-            {WEEKDAY_LABELS.map((weekday) => (
+            {WEEKDAY_LABELS.map((weekday, index) => (
               <th
                 key={weekday}
                 scope="col"
                 abbr={weekday}
                 className="py-1.5 text-[11px] font-medium text-steel"
               >
-                {weekday.slice(0, 2)}
+                {WEEKDAY_SHORT_LABELS[index]}
               </th>
             ))}
           </tr>
@@ -112,8 +113,8 @@ function Day({
       onClick={onShow}
       aria-label={tPlural(
         count,
-        { one: "{dayLabel}, {count} post", other: "{dayLabel}, {count} posts" },
-        { dayLabel: formatDayLabel(day) },
+        { one: "{day}, {count} post", other: "{day}, {count} posts" },
+        { day: formatDayLabel(day) },
       )}
       className={box}
     >

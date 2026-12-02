@@ -92,7 +92,7 @@ export function ConnectAccountForm({
     connect.mutate(input, {
       onSuccess: (account) => {
         toast.success(
-          t("Connected @{handle}", { handle: account.handle }),
+          t("Connected {handle}", { handle: `@${account.handle}` }),
           t("{platform} is ready for {client}.", {
             platform: PLATFORM_LABEL[account.platform],
             client: client.name,
@@ -125,7 +125,9 @@ export function ConnectAccountForm({
           label={t("Handle")}
           value={handle}
           onChange={(event) => setHandle(event.target.value)}
-          placeholder="@qahwaco"
+          placeholder={t("@qahwaco")}
+          dir="ltr"
+          inputClassName="text-app-start"
           error={errors.handle}
           required
         />
@@ -133,7 +135,8 @@ export function ConnectAccountForm({
           label={EXTERNAL_ID_LABEL[platform]}
           value={externalId}
           onChange={(event) => setExternalId(event.target.value)}
-          inputClassName="tabular-nums text-[13px]"
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
           error={errors.externalId}
           required
         />
@@ -151,7 +154,8 @@ export function ConnectAccountForm({
           onChange={(event) => setAccessToken(event.target.value)}
           autoComplete="off"
           spellCheck={false}
-          inputClassName="tabular-nums text-[13px]"
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
           error={errors.accessToken}
           required
         />
@@ -163,7 +167,8 @@ export function ConnectAccountForm({
           autoComplete="off"
           spellCheck={false}
           placeholder={t("Optional")}
-          inputClassName="tabular-nums text-[13px]"
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
           error={errors.refreshToken}
         />
         <Input
@@ -178,8 +183,9 @@ export function ConnectAccountForm({
           label={t("Scopes")}
           value={scopes}
           onChange={(event) => setScopes(event.target.value)}
-          placeholder={t("pages_manage_posts, instagram_content_publish")}
-          inputClassName="tabular-nums text-[13px]"
+          placeholder={["pages_manage_posts", "instagram_content_publish"].join(", ")}
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
           hint={t("Comma or space separated. Optional.")}
           error={errors.scopes}
         />

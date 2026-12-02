@@ -11,11 +11,21 @@ import { useRealtimeStatus } from "@/lib/realtime";
 export function LiveStatus() {
   const status = useRealtimeStatus();
   const label =
-    status === "open" ? t("Live") : status === "connecting" ? t("Connecting") : t("Reconnecting");
+    status === "open"
+      ? t("Live##connection")
+      : status === "connecting"
+        ? t("Connecting")
+        : t("Reconnecting");
   return (
     <span
       role="status"
-      aria-label={t("Live updates: {label}", { label: label.toLowerCase() })}
+      aria-label={
+        status === "open"
+          ? t("Live updates: live")
+          : status === "connecting"
+            ? t("Live updates: connecting")
+            : t("Live updates: reconnecting")
+      }
       title={
         status === "reconnecting"
           ? t("Live updates dropped; reconnecting. What you see may be a little behind.")

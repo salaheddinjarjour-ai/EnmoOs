@@ -99,6 +99,7 @@ function TakeContent({
         {labelled ? (
           <span
             aria-hidden
+            dir="auto"
             className="absolute inset-x-0 bottom-3 text-center text-xs text-steel font-medium"
           >
             {t("Rendering…")}

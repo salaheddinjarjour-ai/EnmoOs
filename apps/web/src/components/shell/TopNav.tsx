@@ -63,7 +63,7 @@ function Tabs({ capabilities, counts, clientId }: TopNavProps & { clientId: stri
   const current = activeTab(pathname);
 
   return (
-    <nav aria-label={t("Primary")} className="flex min-w-0 items-stretch">
+    <nav aria-label={t("Primary##navigation")} className="flex min-w-0 items-stretch">
       {MAIN_TABS.map((tab) => {
         const primary = tabPrimary(tab.id);
         if (!primary) {

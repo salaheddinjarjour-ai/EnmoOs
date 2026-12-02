@@ -1,10 +1,16 @@
 import { rich, t } from "@/i18n";
-import { VariantFrameParams, type AssetDto, type AssetReview } from "@enmo/shared";
+import {
+  VariantFrameParams,
+  type AssetDto,
+  type AssetReview,
+  type FrameOverlay,
+} from "@enmo/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { formatDateTime } from "@/components/ui/time";
+import { UserText } from "@/components/ui/UserText";
 import { shortFingerprint } from "@/components/lab/design-sync-model";
 import { isRendering } from "./media";
 import {
@@ -35,26 +41,34 @@ export function TakeDetails({ take }: { take: AssetDto }) {
     <div className="flex flex-col gap-7">
       {fromDesign ? null : (
         <Detail label={t("Prompt")}>
-          <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-paper/90">
+          <pre
+            dir="auto"
+            className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-paper/90 text-app-start"
+          >
             {take.prompt}
           </pre>
         </Detail>
       )}
       {take.negativePrompt ? (
         <Detail label={t("Negative prompt")}>
-          <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-steel">
+          <pre
+            dir="auto"
+            className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-steel text-app-start"
+          >
             {take.negativePrompt}
           </pre>
         </Detail>
       ) : null}
       {shot?.cameraNote && !fromDesign ? (
         <Detail label={t("Camera")}>
-          <p className="text-sm text-paper/90">{shot.cameraNote}</p>
+          <p dir="auto" className="text-sm text-paper/90 text-app-start">
+            {shot.cameraNote}
+          </p>
         </Detail>
       ) : null}
 
       {cut ? (
-        <Detail label={t("Cut")}>
+        <Detail label={t("Cut##crop")}>
           {cut.success ? (
             <CutBlock params={cut.data} />
           ) : (
@@ -88,7 +102,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
               <div className="flex flex-wrap gap-x-2">
                 <dt className="text-steel">{t("In OpenDesign")}</dt>
                 <dd className="tabular-nums text-xs leading-5 [overflow-wrap:anywhere] text-paper/90">
-                  {design.path}
+                  <bdi>{design.path}</bdi>
                 </dd>
               </div>
               <div className="flex flex-wrap gap-x-2">
@@ -153,30 +167,50 @@ export function TakeDetails({ take }: { take: AssetDto }) {
   );
 }
 
+/** How a frame's words are set, in words: "headline · bottom · left · scrim soft". */
+const OVERLAY_STYLE: Readonly<Record<FrameOverlay["style"], string>> = {
+  headline: t("headline"),
+  body: t("body"),
+  caption: t("caption##type-style"),
+};
+const OVERLAY_POSITION: Readonly<Record<FrameOverlay["position"], string>> = {
+  top: t("top"),
+  center: t("center"),
+  bottom: t("bottom"),
+};
+const OVERLAY_ALIGN: Readonly<Record<FrameOverlay["align"], string>> = {
+  left: t("left"),
+  center: t("center"),
+  right: t("right"),
+};
+const OVERLAY_SCRIM: Readonly<Record<FrameOverlay["scrim"], string>> = {
+  none: t("scrim none"),
+  soft: t("scrim soft"),
+  strong: t("scrim strong"),
+};
+
 function CutBlock({ params }: { params: VariantFrameParams }) {
   const { crop, overlay } = params;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-paper/90">
-        {rich("From <link>its master take</link>{round}", {
-          link: (text) => (
-            <Link
-              href={vaultTakeHref(params.sourceAssetId)}
-              className="underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
-            >
-              {text}
-            </Link>
-          ),
-          round: (
-            <span className="text-steel">
-              {rich(", centred on {round}% × {round2}% at {zoom}× zoom.", {
-                round: Math.round(crop.focusX * 100),
-                round2: Math.round(crop.focusY * 100),
-                zoom: crop.zoom.toFixed(2),
-              })}
-            </span>
-          ),
-        })}
+        {rich(
+          "From <link>its master take</link><crop>, centred on {across}% × {down}% at {zoom}× zoom.</crop>",
+          {
+            link: (text) => (
+              <Link
+                href={vaultTakeHref(params.sourceAssetId)}
+                className="underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+              >
+                {text}
+              </Link>
+            ),
+            crop: (text) => <span className="text-steel">{text}</span>,
+            across: Math.round(crop.focusX * 100),
+            down: Math.round(crop.focusY * 100),
+            zoom: crop.zoom.toFixed(2),
+          },
+        )}
       </p>
       {overlay ? (
         <blockquote
@@ -185,12 +219,12 @@ function CutBlock({ params }: { params: VariantFrameParams }) {
         >
           {overlay.text}
           <span className="mt-1 block text-xs text-steel font-medium">
-            {rich("{style} · {position} · {align} · scrim {scrim}", {
-              style: overlay.style,
-              position: overlay.position,
-              align: overlay.align,
-              scrim: overlay.scrim,
-            })}
+            {[
+              OVERLAY_STYLE[overlay.style],
+              OVERLAY_POSITION[overlay.position],
+              OVERLAY_ALIGN[overlay.align],
+              OVERLAY_SCRIM[overlay.scrim],
+            ].join(" · ")}
           </span>
         </blockquote>
       ) : (
@@ -217,13 +251,13 @@ function ReviewBlock({ take, review }: { take: AssetDto; review: AssetReview | n
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={accepted ? "positive" : "warning"}>
-          {accepted ? t("Accepted") : t("Regenerate")}
+          {accepted ? t("Accepted") : t("Regenerate##verdict")}
         </Badge>
         <span className="tabular-nums text-xs text-paper ">{formatScore(review.score)}/10</span>
         <span className="tabular-nums text-xs text-steel">
-          {rich("take {attempt} · {dateTime}", {
+          {t("take {attempt} · {date}", {
             attempt: review.attempt,
-            dateTime: formatDateTime(review.reviewedAt),
+            date: formatDateTime(review.reviewedAt),
           })}
         </span>
       </div>
@@ -231,7 +265,7 @@ function ReviewBlock({ take, review }: { take: AssetDto; review: AssetReview | n
         <ul aria-label={t("Review issues")} className="flex list-disc flex-col gap-1 ps-5">
           {review.issues.map((issue, index) => (
             <li key={index} className="text-sm text-paper/85">
-              {issue}
+              <UserText>{issue}</UserText>
             </li>
           ))}
         </ul>
@@ -239,7 +273,10 @@ function ReviewBlock({ take, review }: { take: AssetDto; review: AssetReview | n
       {review.revisedPrompt ? (
         <div className="flex flex-col gap-1">
           <p className="text-xs text-steel font-medium">{t("Revised prompt")}</p>
-          <pre className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-steel">
+          <pre
+            dir="auto"
+            className="tabular-nums text-xs leading-relaxed whitespace-pre-wrap text-steel text-app-start"
+          >
             {review.revisedPrompt}
           </pre>
         </div>

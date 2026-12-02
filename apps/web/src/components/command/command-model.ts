@@ -302,9 +302,10 @@ export function settledStatusRows(
 const RESET = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
   timeZone: "UTC",
 });
 
 export function resetLabel(resetsAt: string): string {
-  return t("resets {format} UTC", { format: RESET.format(new Date(resetsAt)) });
+  return t("resets {time} UTC", { time: RESET.format(new Date(resetsAt)) });
 }

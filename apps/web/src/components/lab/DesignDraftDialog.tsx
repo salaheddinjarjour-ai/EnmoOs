@@ -27,7 +27,6 @@ import {
   fileSize,
   inUseLabel,
   kindLabel,
-  kindWord,
   lengthLabel,
   newPreview,
   nextVersionOf,
@@ -39,6 +38,7 @@ import {
   targetNote,
   targetsOf,
   usedAs,
+  newUseLabel,
 } from "./design-sync-model";
 import { FileGlyph } from "./DesignGlyphs";
 
@@ -185,7 +185,7 @@ function DraftBody({
     discard.mutate(artifact, {
       onSuccess: () => {
         toast.success(
-          t("Set aside"),
+          t("Set aside##state"),
           t("ENMO's copy of {artifact} is removed; the file in OpenDesign is untouched.", {
             artifact: artifact.name,
           }),
@@ -254,7 +254,7 @@ function DraftBody({
           />
         ) : step.kind === "confirm-new" ? (
           <Confirm
-            title={t("Use as a new {kindWord}", { kindWord: kindWord(artifact.kind) })}
+            title={newUseLabel(artifact.kind)}
             sentence={newPreview(artifact.kind, clientName)}
             confirmLabel={t("Use it")}
             pending={apply.isPending}
@@ -384,14 +384,20 @@ function Facts({ artifact }: { artifact: DesignArtifactDto }) {
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-1">
       <Fact label={t("In OpenDesign")} wide>
-        <span className="tabular-nums text-xs [overflow-wrap:anywhere]">{artifact.path}</span>
+        <span dir="ltr" className="tabular-nums text-xs [overflow-wrap:anywhere]">
+          {artifact.path}
+        </span>
       </Fact>
       <Fact label={t("Kind")}>
         {kindLabel(artifact.kind)}
         {type ? <span className="text-steel"> · {type.toUpperCase()}</span> : null}
       </Fact>
       {artifact.bytes !== null ? <Fact label={t("Size")}>{fileSize(artifact.bytes)}</Fact> : null}
-      {pixels ? <Fact label={t("Pixels")}>{pixels}</Fact> : null}
+      {pixels ? (
+        <Fact label={t("Pixels")}>
+          <bdi dir="ltr">{pixels}</bdi>
+        </Fact>
+      ) : null}
       {length ? <Fact label={t("Length")}>{length}</Fact> : null}
       <Fact label={t("Brought in")}>
         {artifact.createdBy?.name ?? t("Not recorded")}
@@ -492,12 +498,11 @@ function TargetPicker({
   const shots = useAssetList({ clientId: artifact.clientId, kind, role: "SHOT" });
   const loose = useAssetList({ clientId: artifact.clientId, kind, role: "STANDALONE" });
   const posts = usePostStatuses(artifact.clientId);
-  const word = kindWord(artifact.kind);
   const groups = [
     { id: "shots", title: t("Shots of posts"), query: shots },
     {
       id: "loose",
-      title: word === "video" ? t("Videos on no post") : t("Pictures on no post"),
+      title: kind === "VIDEO" ? t("Videos on no post") : t("Pictures on no post"),
       query: loose,
     },
   ].map((group) => ({
@@ -515,10 +520,15 @@ function TargetPicker({
           {t("Use as the next version of…")}
         </h3>
         <p className="text-sm leading-relaxed text-steel">
-          {rich(
-            "{clientName}'s {word}s as they are now. The one you choose keeps its earlier versions; this becomes the newest.",
-            { clientName, word },
-          )}
+          {kind === "VIDEO"
+            ? rich(
+                "{clientName}'s videos as they are now. The one you choose keeps its earlier versions; this becomes the newest.",
+                { clientName },
+              )
+            : rich(
+                "{clientName}'s pictures as they are now. The one you choose keeps its earlier versions; this becomes the newest.",
+                { clientName },
+              )}
         </p>
       </div>
       {loading ? (
@@ -538,10 +548,15 @@ function TargetPicker({
         </div>
       ) : empty ? (
         <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-steel">
-          {rich(
-            "{clientName} has no finished {word} to replace yet. Use it as a new {word} instead.",
-            { clientName, word },
-          )}
+          {kind === "VIDEO"
+            ? rich(
+                "{clientName} has no finished video to replace yet. Use it as a new video instead.",
+                { clientName },
+              )
+            : rich(
+                "{clientName} has no finished picture to replace yet. Use it as a new picture instead.",
+                { clientName },
+              )}
         </p>
       ) : (
         groups.map((group) =>

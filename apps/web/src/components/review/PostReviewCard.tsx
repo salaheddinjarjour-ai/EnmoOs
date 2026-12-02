@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import type { PublicReviewPost, PublicReviewVisual } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { formatDate } from "@/components/ui/time";
 import { useSubmitPublicReview } from "@/hooks/useClientReviews";
 import { errorMessage } from "@/lib/api";
+import { commaList } from "@/lib/comma-list";
 import {
   groupPlatforms,
   hashtagText,
@@ -48,7 +49,7 @@ export function PostReviewCard({
   const [problem, setProblem] = useState<string | null>(null);
   const { answer } = post;
   const open = needsAnswer(post) || changing;
-  const label = t("Post {replace}", { replace: post.ref.replace(/^p/, "") });
+  const label = t("Post {number}", { number: post.ref.replace(/^p/, "") });
 
   function done() {
     setAsking(false);
@@ -98,7 +99,7 @@ export function PostReviewCard({
             <PostTypeChip type={post.type} />
             {post.targetDate ? (
               <span className="text-xs text-steel">
-                {rich("Planned for {date}", { date: formatDate(post.targetDate) })}
+                {t("Planned for {date}", { date: formatDate(post.targetDate) })}
               </span>
             ) : null}
           </div>
@@ -198,7 +199,7 @@ export function PostReviewCard({
 }
 
 function PlatformBlock({ group, label }: { group: PlatformGroup; label: string }) {
-  const names = group.platforms.map((platform) => PLATFORM_LABEL[platform]).join(", ");
+  const names = commaList(group.platforms.map((platform) => PLATFORM_LABEL[platform]));
   return (
     <section aria-label={t("{label} on {names}", { label, names })} className="flex flex-col gap-3">
       <PlatformChips platforms={group.platforms} />

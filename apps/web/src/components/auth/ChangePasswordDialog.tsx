@@ -82,7 +82,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         autoComplete="new-password"
         value={newPassword}
         onChange={(event) => setNewPassword(event.target.value)}
-        hint={t("At least {PASSWORD_MIN_LENGTH} characters.", { PASSWORD_MIN_LENGTH })}
+        hint={t("At least {count} characters.", { count: PASSWORD_MIN_LENGTH })}
         error={errors.newPassword}
         required
       />

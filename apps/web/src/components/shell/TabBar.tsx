@@ -118,7 +118,7 @@ function Bar({ capabilities, counts, clientId }: TabBarProps & { clientId: strin
   return (
     <>
       <nav
-        aria-label={t("Primary")}
+        aria-label={t("Primary##navigation")}
         data-tab-bar
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel pb-[var(--safe-bottom)] print:hidden"
       >

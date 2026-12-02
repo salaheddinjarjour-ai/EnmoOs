@@ -82,7 +82,9 @@ export function ClientRail({
                         {initials(item.name)}
                       </span>
                     ) : null}
-                    <span className="truncate">{item.name}</span>
+                    <span dir="auto" className="truncate text-app-start">
+                      {item.name}
+                    </span>
                   </span>
                   {item.count ? (
                     <span className="text-xs tabular-nums text-steel" title={item.count.label}>

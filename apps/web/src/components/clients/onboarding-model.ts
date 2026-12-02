@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tMessage, tPlural } from "@/i18n";
 import {
   ONBOARDING_FIELD_TARGET,
   type AcceptOnboardingInput,
@@ -32,7 +32,7 @@ export const STATUS_WORDS: Record<
   READY: { label: t("Proposed"), tone: "positive" },
   FAILED: { label: t("Could not read"), tone: "negative" },
   ACCEPTED: { label: t("Accepted"), tone: "neutral" },
-  DISMISSED: { label: t("Set aside"), tone: "muted" },
+  DISMISSED: { label: t("Set aside##status"), tone: "muted" },
 };
 
 export const SOURCE_WORDS: Record<
@@ -100,14 +100,46 @@ export function filledCount(fields: OnboardingFields): number {
   ].filter(Boolean).length;
 }
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-
-function whatWasRead(summary: SourcesSummary): string {
-  const parts = [
-    summary.read > 0 ? plural(summary.read, "file") : null,
-    summary.website === "read" ? t("the website") : null,
-  ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(" and ") : t("nothing readable");
+/** "Proposed 8 fields from 3 files and the website", by how many and by what could be read. */
+function proposedFrom(fields: number, summary: SourcesSummary): string {
+  const files = summary.read;
+  if (files === 1 && summary.website === "read")
+    return tPlural(fields, {
+      one: "Proposed {count} field from 1 file and the website",
+      other: "Proposed {count} fields from 1 file and the website",
+    });
+  if (files > 0 && summary.website === "read")
+    return tPlural(
+      fields,
+      {
+        one: "Proposed {count} field from {files} files and the website",
+        other: "Proposed {count} fields from {files} files and the website",
+      },
+      { files },
+    );
+  if (files === 1)
+    return tPlural(fields, {
+      one: "Proposed {count} field from 1 file",
+      other: "Proposed {count} fields from 1 file",
+    });
+  if (files > 0)
+    return tPlural(
+      fields,
+      {
+        one: "Proposed {count} field from {files} files",
+        other: "Proposed {count} fields from {files} files",
+      },
+      { files },
+    );
+  if (summary.website === "read")
+    return tPlural(fields, {
+      one: "Proposed {count} field from the website",
+      other: "Proposed {count} fields from the website",
+    });
+  return tPlural(fields, {
+    one: "Proposed {count} field from nothing readable",
+    other: "Proposed {count} fields from nothing readable",
+  });
 }
 
 /** The one line the panel shows. */
@@ -118,17 +150,20 @@ export function statusLine(proposals: readonly OnboardingProposalDto[]): string 
     const summary = summarizeSources(review.sources);
     const open = review.questions.filter((question) => question.answer === null).length;
     const parts = [
-      t("Proposed {plural} from {whatWasRead}", {
-        plural: plural(filledCount(review.fields), "field"),
-        whatWasRead: whatWasRead(summary),
-      }),
+      proposedFrom(filledCount(review.fields), summary),
       summary.unreadable > 0
-        ? t("{plural} unreadable", { plural: plural(summary.unreadable, "file") })
+        ? tPlural(summary.unreadable, {
+            one: "{count} file unreadable",
+            other: "{count} files unreadable",
+          })
         : null,
       summary.waiting > 0
-        ? t("{plural} still coming", { plural: plural(summary.waiting, "transcript") })
+        ? tPlural(summary.waiting, {
+            one: "{count} transcript still coming",
+            other: "{count} transcripts still coming",
+          })
         : null,
-      open > 0 ? plural(open, "question") : null,
+      open > 0 ? tPlural(open, { one: "{count} question", other: "{count} questions" }) : null,
     ].filter((part): part is string => part !== null);
     return `${parts.join(" · ")}.`;
   }
@@ -136,11 +171,13 @@ export function statusLine(proposals: readonly OnboardingProposalDto[]): string 
   if (!latest) return t("Nothing read yet.");
   switch (latest.status) {
     case "ACCEPTED":
-      return `Accepted${latest.acceptedBy ? t(" by {acceptedBy}", { acceptedBy: latest.acceptedBy.name }) : ""}.`;
+      return latest.acceptedBy
+        ? t("Accepted by {name}.", { name: latest.acceptedBy.name })
+        : t("Accepted.");
     case "FAILED":
-      return t("Could not read the material: {error}", {
-        error: latest.error ?? t("unknown reason"),
-      });
+      return latest.error
+        ? t("Could not read the material: {error}", { error: tMessage(latest.error) })
+        : t("Could not read the material: unknown reason");
     case "DISMISSED":
       return t("The last proposal was set aside.");
     case "READY":
@@ -331,7 +368,7 @@ export function draftToRequest(
 
 /** "Kept · Set by Moe on 2026-10-28", for a field a person set by hand. */
 export function keptWords(reason: string | null): string {
-  return reason ? t("Kept · {reason}", { reason }) : t("Kept");
+  return reason ? t("Kept · {reason}", { reason: tMessage(reason) }) : t("Kept");
 }
 
 export { ONBOARDING_FIELD_LABEL as FIELD_LABEL };

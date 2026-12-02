@@ -348,6 +348,20 @@ dialog {
   }
 }
 
+/*
+ * What people type reads in its own direction: an English note in the Arabic app keeps its full stops
+ * at the end. An empty field has no direction of its own yet, so it starts where the app does.
+ */
+@layer base {
+  :root[dir="rtl"]
+    :is(textarea, input:is(:not([type]), [type="text"], [type="search"])):not([dir]) {
+    unicode-bidi: plaintext;
+  }
+  :root[dir="rtl"] :is(textarea, input)[dir="auto"]:placeholder-shown {
+    direction: rtl;
+  }
+}
+
 /* A row that scrolls sideways without drawing a bar under it. */
 @utility scrollbar-none {
   scrollbar-width: none;

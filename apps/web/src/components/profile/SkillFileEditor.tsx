@@ -111,17 +111,15 @@ function SkillForm({
         >
           {saved ? (
             <p className="text-xs text-steel">
-              {rich("Version {version} · {source}{detail} · {time}", {
-                version: saved.version,
-                source: SKILL_SOURCE_LABEL[saved.source],
-                detail: saved.createdBy ? (
-                  <>
-                    {" "}
-                    · <Name>{saved.createdBy.name}</Name>
-                  </>
-                ) : null,
-                time: <RelativeTime iso={saved.createdAt} />,
-              })}
+              {t("Version {version}", { version: saved.version })}
+              {` · ${SKILL_SOURCE_LABEL[saved.source]} · `}
+              {saved.createdBy ? (
+                <>
+                  <Name>{saved.createdBy.name}</Name>
+                  {" · "}
+                </>
+              ) : null}
+              <RelativeTime iso={saved.createdAt} />
             </p>
           ) : (
             <p className="text-xs text-steel">
@@ -134,16 +132,13 @@ function SkillForm({
                 {/* One span, so the name's <bdi> doesn't become a flex item of its own. */}
                 <span>
                   {rich(
-                    "Version {version}{detail} was saved while you were editing. Saving is refused until you load it, which replaces your changes.",
+                    "Version {version} ({by}) was saved while you were editing. Saving is refused until you load it, which replaces your changes.",
                     {
                       version: newer.version,
-                      detail: newer.createdBy ? (
-                        <>
-                          {" "}
-                          (<Name>{newer.createdBy.name}</Name>)
-                        </>
+                      by: newer.createdBy ? (
+                        <Name>{newer.createdBy.name}</Name>
                       ) : (
-                        ` (${SKILL_SOURCE_LABEL[newer.source]})`
+                        SKILL_SOURCE_LABEL[newer.source]
                       ),
                     },
                   )}

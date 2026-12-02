@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import { CreateBrandKitRequest, type BrandKitProposalDto, type ClientDto } from "@enmo/shared";
 import { useState } from "react";
 import { EditorSection } from "@/components/clients/EditorFrame";
@@ -95,6 +95,8 @@ export function BrandKitPanel({
             error={urlError}
             autoComplete="off"
             spellCheck={false}
+            dir="ltr"
+            inputClassName="text-app-start"
             className="min-w-64 flex-1"
           />
           <Button
@@ -186,7 +188,9 @@ function EarlierScan({
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={words.tone}>{words.label}</Badge>
-          <span className="truncate text-sm text-paper">{proposal.url}</span>
+          <span dir="ltr" className="truncate text-sm text-paper text-app-start">
+            {proposal.url}
+          </span>
         </div>
         <p className="text-xs text-steel">
           {proposal.createdBy ? (
@@ -195,7 +199,7 @@ function EarlierScan({
             </>
           ) : null}
           <RelativeTime iso={proposal.createdAt} />
-          {proposal.error ? ` · ${proposal.error}` : ""}
+          {proposal.error ? ` · ${tMessage(proposal.error)}` : ""}
         </p>
       </div>
       {canSetAside ? (

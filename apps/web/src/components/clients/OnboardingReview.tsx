@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t, tPlural } from "@/i18n";
+import { isArabic, rich, t, tMessage, tPlural } from "@/i18n";
 import {
   SKILL_MAX_CHARS,
   type BrandFont,
@@ -9,8 +9,16 @@ import {
   type OnboardingFields,
   type OnboardingProposalDto,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState, type ReactNode } from "react";
-import { FONT_LABEL, FONT_OPTIONS } from "@/components/profile/profile-model";
+import {
+  FONT_LABEL,
+  FONT_OPTIONS,
+  PALETTE_COLOUR_LABEL,
+  PALETTE_LABEL,
+  TYPE_FONT_LABEL,
+  savedParts,
+} from "@/components/profile/profile-model";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ChipInput } from "@/components/ui/ChipInput";
@@ -37,10 +45,8 @@ import {
   textField,
   toReviewDraft,
   type ListKey,
-  type PaletteSlot,
   type ReviewDraft,
   type TextKey,
-  type TypeSlot,
 } from "./onboarding-model";
 import { PlatformPicker } from "./platforms";
 
@@ -50,15 +56,6 @@ import { PlatformPicker } from "./platforms";
  * kept and cannot be ticked. Only the ticked parts are accepted, with the values as edited, and
  * until then the client is unchanged.
  */
-
-const SLOT_LABEL: Record<PaletteSlot, string> = {
-  primary: t("Primary"),
-  secondary: t("Secondary"),
-  accent: t("Accent"),
-  background: "Background",
-  text: t("Text"),
-};
-const TYPE_LABEL: Record<TypeSlot, string> = { display: "Headlines", body: t("Body text") };
 
 function Swatch({ hex }: { hex: string }) {
   const valid = /^#[0-9a-fA-F]{6}$/.test(hex.trim());
@@ -76,12 +73,12 @@ function Source({ label, quote }: { label: string | null; quote: string | null }
   if (!label) return null;
   return (
     <span className="text-xs text-steel" title={quote || undefined}>
-      {rich("from {label}", { label })}
+      {rich("from {source}", { source: tMessage(label) })}
     </span>
   );
 }
 
-/** One row: the tick (or the kept note) on the left, the value and its source on the right. */
+/** One row: the tick (or the kept note) first, the value and its source beside it. */
 function Row({
   label,
   state,
@@ -128,8 +125,16 @@ function Row({
   );
 }
 
+/** A field's value as one line: a text as it is, a list as "a, b, c". */
+const asLine = (value: string | readonly string[]): string =>
+  typeof value === "string"
+    ? value
+    : value.length > 0
+      ? value.reduce((a, b) => t("{a}, {b}", { a, b }))
+      : "";
+
 const now = (value: string | readonly string[]): string => {
-  const text = Array.isArray(value) ? value.join(", ") : (value as string);
+  const text = asLine(value);
   return text.trim() ? t("Now: {text}", { text }) : t("Now: none");
 };
 
@@ -159,23 +164,7 @@ export function OnboardingReview({
     void accept
       .mutateAsync({ proposalId: proposal.id, body: draftToRequest(draft, fields) })
       .then((result) =>
-        toast.success(
-          t("Profile accepted"),
-          count === 1
-            ? result.notice
-              ? t("One part is saved to {client}. {notice}", {
-                  client: client.name,
-                  notice: result.notice,
-                })
-              : t("One part is saved to {client}.", { client: client.name })
-            : result.notice
-              ? t("{count} parts are saved to {client}. {notice}", {
-                  count,
-                  client: client.name,
-                  notice: result.notice,
-                })
-              : t("{count} parts are saved to {client}.", { count, client: client.name }),
-        ),
+        toast.success(t("Profile accepted"), savedParts(count, client.name, result.notice)),
       )
       .catch(() => undefined);
   }
@@ -225,7 +214,7 @@ export function OnboardingReview({
             disabled={disabled}
           >
             <Textarea
-              label={t("{key}, proposed", { key: FIELD_LABEL[key] })}
+              label={t("{field}, proposed", { field: FIELD_LABEL[key] })}
               labelHidden
               rows={key === "voice" ? 4 : 2}
               maxLength={key === "voice" ? 10_000 : 1000}
@@ -254,7 +243,7 @@ export function OnboardingReview({
             disabled={disabled}
           >
             <ChipInput
-              label={t("{key}, proposed", { key: FIELD_LABEL[key] })}
+              label={t("{field}, proposed", { field: FIELD_LABEL[key] })}
               labelHidden
               value={draft.lists[key].items}
               onChange={(items) => setList(key, { use: true, items })}
@@ -276,8 +265,8 @@ export function OnboardingReview({
           onUse={(use) => setDraft({ ...draft, palette: { ...draft.palette, use } })}
           current={
             <span className="inline-flex flex-wrap items-center gap-1.5">
-              {rich("Now {PALETTE_SLOTS}", {
-                PALETTE_SLOTS: PALETTE_SLOTS.map((slot) => (
+              {rich("Now {colours}", {
+                colours: PALETTE_SLOTS.map((slot) => (
                   <Swatch key={slot} hex={client.visualStyle.palette[slot]} />
                 )),
               })}
@@ -296,7 +285,7 @@ export function OnboardingReview({
               <div key={slot} className="flex items-center gap-2">
                 <Swatch hex={draft.palette.hex[slot] ?? ""} />
                 <Input
-                  label={t("{slot} colour", { slot: SLOT_LABEL[slot] })}
+                  label={PALETTE_COLOUR_LABEL[slot]}
                   labelHidden
                   value={draft.palette.hex[slot] ?? ""}
                   disabled={disabled}
@@ -311,9 +300,10 @@ export function OnboardingReview({
                   }
                   autoComplete="off"
                   spellCheck={false}
-                  inputClassName="font-mono"
+                  dir="ltr"
+                  inputClassName="font-mono text-app-start"
                   className="w-32"
-                  aside={<span className="text-xs text-steel">{SLOT_LABEL[slot]}</span>}
+                  aside={<span className="text-xs text-steel">{PALETTE_LABEL[slot]}</span>}
                 />
               </div>
             ))}
@@ -345,7 +335,7 @@ export function OnboardingReview({
             {TYPE_SLOTS.filter((slot) => draft.typography.fonts[slot] !== undefined).map((slot) => (
               <Select<BrandFont>
                 key={slot}
-                label={t("{slot} font", { slot: TYPE_LABEL[slot] })}
+                label={TYPE_FONT_LABEL[slot]}
                 labelHidden
                 options={FONT_OPTIONS}
                 value={draft.typography.fonts[slot]}
@@ -373,7 +363,12 @@ export function OnboardingReview({
           keptReason={fields.platforms.keptReason}
           use={draft.platforms.use}
           onUse={(use) => setDraft({ ...draft, platforms: { ...draft.platforms, use } })}
-          current={now(client.enabledPlatforms)}
+          // English has always shown the platforms' codes here; Arabic has their names.
+          current={now(
+            isArabic()
+              ? client.enabledPlatforms.map((platform) => PLATFORM_LABEL[platform])
+              : client.enabledPlatforms,
+          )}
           source={
             <Source
               label={fields.platforms.sourceLabel}
@@ -419,11 +414,7 @@ export function OnboardingReview({
               <div key={field.key} className="flex flex-col gap-0.5">
                 <dt className="text-xs font-medium text-steel">{FIELD_LABEL[field.key]}</dt>
                 <dd className="text-sm text-paper" dir="auto">
-                  {field.state === "kept"
-                    ? keptWords(field.keptReason)
-                    : Array.isArray(field.proposed)
-                      ? field.proposed.join(", ")
-                      : field.proposed}{" "}
+                  {field.state === "kept" ? keptWords(field.keptReason) : asLine(field.proposed)}{" "}
                   <Source label={field.sourceLabel} quote={field.source?.quote ?? null} />
                 </dd>
               </div>

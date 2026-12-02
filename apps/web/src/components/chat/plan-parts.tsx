@@ -46,11 +46,11 @@ export function PlanEstimate({ graph, live }: { graph: TaskGraphDto; live: boole
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h4 className="text-xs text-steel font-medium">{t("Estimate")}</h4>
         <p className="tabular-nums text-xs text-paper ">
-          {rich("{calls} calls · {tokens} in · {tokens2} out · {format}", {
+          {rich("{calls} calls · {input} in · {output} out · {price}", {
             calls: estimate.calls,
-            tokens: formatTokens(estimate.inputTokens),
-            tokens2: formatTokens(estimate.outputTokens),
-            format: USD.format(estimate.usd),
+            input: formatTokens(estimate.inputTokens),
+            output: formatTokens(estimate.outputTokens),
+            price: USD.format(estimate.usd),
           })}
         </p>
       </div>
@@ -84,22 +84,22 @@ function BudgetComparison({ tokens, budget }: { tokens: number; budget: BudgetDt
         {over ? (
           <>
             {rich(
-              "<b>Over today's remaining budget.</b> This plan needs about {tokens} tokens and {tokens2} are left of {tokens3}. Work past the cap waits for the reset at {format} UTC.",
+              "<b>Over today's remaining budget.</b> This plan needs about {needed} tokens and {left} are left of {cap}. Work past the cap waits for the reset at {time} UTC.",
               {
                 b: (text) => <strong className="font-medium">{text}</strong>,
-                tokens: formatTokens(tokens),
-                tokens2: formatTokens(budget.remaining),
-                tokens3: formatTokens(budget.cap),
-                format: RESET_TIME.format(new Date(budget.resetsAt)),
+                needed: formatTokens(tokens),
+                left: formatTokens(budget.remaining),
+                cap: formatTokens(budget.cap),
+                time: RESET_TIME.format(new Date(budget.resetsAt)),
               },
             )}
           </>
         ) : (
           <>
-            {rich("About {tokens} of the {tokens2} tokens left today ({tokens3} daily cap).", {
-              tokens: formatTokens(tokens),
-              tokens2: formatTokens(budget.remaining),
-              tokens3: formatTokens(budget.cap),
+            {rich("About {needed} of the {left} tokens left today ({cap} daily cap).", {
+              needed: formatTokens(tokens),
+              left: formatTokens(budget.remaining),
+              cap: formatTokens(budget.cap),
             })}
           </>
         )}

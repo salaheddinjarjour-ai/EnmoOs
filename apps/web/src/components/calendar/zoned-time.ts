@@ -1,4 +1,4 @@
-import { intlLocale } from "@/i18n";
+import { intlLocale, t } from "@/i18n";
 
 /*
  * Instants read in a given IANA time zone (a client's, or the viewer's), and calendar days read in
@@ -72,7 +72,10 @@ export function formatDayTimeIn(iso: string, timeZone: string): string {
     hourCycle: "h23",
   });
   const parts = partsOf(format, new Date(iso));
-  return `${joined(parts, ["weekday", "day", "month"])}, ${clockTime(parts)}`;
+  return t("{day}, {time}", {
+    day: joined(parts, ["weekday", "day", "month"]),
+    time: clockTime(parts),
+  });
 }
 
 /** The viewer's IANA time zone ("UTC" when the browser doesn't say). */

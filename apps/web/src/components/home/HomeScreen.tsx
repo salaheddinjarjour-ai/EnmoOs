@@ -119,7 +119,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
                 />
                 <ActionCard
                   half
-                  eyebrow={t("Plan")}
+                  eyebrow={t("Plan##verb")}
                   title={t("Start a campaign")}
                   body={t("Describe the goal. You get a plan to read before the work is made.")}
                   action={
@@ -297,7 +297,7 @@ function YourTasks({ client }: { client: ClientListItem | null }) {
         </h2>
         <ButtonLink href={withClient("/tasks?view=mine", client?.id)} variant="secondary" size="sm">
           {list.total > TASKS_SHOWN
-            ? rich("See all {total} open", { total: list.total })
+            ? t("See all {count} open", { count: list.total })
             : t("Open the board")}{" "}
           <span aria-hidden className="flip-rtl">
             →
@@ -310,11 +310,14 @@ function YourTasks({ client }: { client: ClientListItem | null }) {
         <FormAlert>{errorMessage(tasks.error)}</FormAlert>
       ) : list.total === 0 ? (
         <p className="rounded-2xl border border-line px-5 py-6 text-sm text-steel">
-          {rich("Nothing on your list{detail}. A task a teammate gives you shows up here.", {
-            detail: client ? (
-              <> {rich("for {client}", { client: <UserText>{client.name}</UserText> })}</>
-            ) : null,
-          })}
+          {client
+            ? rich(
+                "Nothing on your list for {client}. A task a teammate gives you shows up here.",
+                {
+                  client: <UserText>{client.name}</UserText>,
+                },
+              )
+            : t("Nothing on your list. A task a teammate gives you shows up here.")}
         </p>
       ) : (
         <TaskRows tasks={list.items} show="client" framed />
@@ -367,8 +370,11 @@ function YourProjects({ client }: { client: ClientListItem | null }) {
                   className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-raised"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-paper">
-                      <UserText>{project.name}</UserText>
+                    <span
+                      dir="auto"
+                      className="block truncate text-app-start text-sm font-medium text-paper"
+                    >
+                      {project.name}
                     </span>
                     <span className="block truncate text-xs text-steel">
                       <UserText>{clientOf(project) || t("No client yet")}</UserText>

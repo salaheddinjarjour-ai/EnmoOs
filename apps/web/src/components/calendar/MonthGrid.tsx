@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 import {
   DndContext,
   DragOverlay,
@@ -53,8 +53,8 @@ const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
 };
 
 function itemName(item: CalendarItemDto): string {
-  return t("{clientName} on {platform}", {
-    clientName: item.clientName,
+  return t("{client} on {platform}", {
+    client: item.clientName,
     platform: PLATFORM_LABEL[item.platform],
   });
 }
@@ -67,16 +67,16 @@ function entryOf(data: unknown): CalendarEntry | null {
 const ANNOUNCEMENTS: Announcements = {
   onDragStart: ({ active }) => {
     const entry = entryOf(active.data.current);
-    return entry ? t("Picked up {itemName}.", { itemName: itemName(entry.item) }) : undefined;
+    return entry ? t("Picked up {post}.", { post: itemName(entry.item) }) : undefined;
   },
   onDragOver: ({ over }) =>
     over
-      ? t("Over {dayLabel}.", { dayLabel: formatDayLabel(String(over.id)) })
+      ? t("Over {day}.", { day: formatDayLabel(String(over.id)) })
       : t("Not over a day you can move it to."),
   onDragEnd: ({ over }) =>
     over
-      ? t("Dropped on {dayLabel}; finding the best hour that day.", {
-          dayLabel: formatDayLabel(String(over.id)),
+      ? t("Dropped on {day}; finding the best hour that day.", {
+          day: formatDayLabel(String(over.id)),
         })
       : t("Dropped outside the calendar; nothing moved."),
   onDragCancel: () => t("Move cancelled."),
@@ -254,9 +254,7 @@ function DayCell({
           >
             {Number(day.slice(8))}
           </span>
-          <span className="sr-only">
-            {isToday ? rich("{label}, today", { label }) : <>{label}</>}
-          </span>
+          <span className="sr-only">{isToday ? t("{day}, today", { day: label }) : label}</span>
           {isToday ? (
             <span aria-hidden className="text-xs font-medium text-enmo">
               {t("Today")}
@@ -268,21 +266,20 @@ function DayCell({
               onClick={() => onShowDay(day)}
               aria-label={
                 byClient
-                  ? t("Show all {count} posts on {shortDay}", {
+                  ? t("Show all {count} posts on {day}", {
                       count: entries.length,
-                      shortDay: formatShortDay(day),
+                      day: formatShortDay(day),
                     })
-                  : t("Show all {count} on {shortDay}", {
+                  : t("Show all {count} on {day}", {
                       count: entries.length,
-                      shortDay: formatShortDay(day),
+                      day: formatShortDay(day),
                     })
               }
               className="ms-auto rounded px-1 text-xs tabular-nums text-steel transition-colors duration-200 hover:text-paper"
             >
-              {rich("+{hidden} more{detail}", {
-                hidden,
-                detail: byClient ? (hidden === 1 ? " client" : " clients") : "",
-              })}
+              {byClient
+                ? tPlural(hidden, { one: "+{count} more client", other: "+{count} more clients" })
+                : t("+{count} more", { count: hidden })}
             </button>
           ) : null}
         </div>
@@ -294,15 +291,15 @@ function DayCell({
                 onClick={() => onShowDay(day, chip.clientId)}
                 aria-label={
                   chip.plannedOnly
-                    ? t("{clientName}: {count} on {shortDay}, planned", {
-                        clientName: chip.clientName,
+                    ? t("{client}: {count} on {day}, planned", {
+                        client: chip.clientName,
                         count: chip.count,
-                        shortDay: formatShortDay(day),
+                        day: formatShortDay(day),
                       })
-                    : t("{clientName}: {count} on {shortDay}", {
-                        clientName: chip.clientName,
+                    : t("{client}: {count} on {day}", {
+                        client: chip.clientName,
                         count: chip.count,
-                        shortDay: formatShortDay(day),
+                        day: formatShortDay(day),
                       })
                 }
                 className={cx(

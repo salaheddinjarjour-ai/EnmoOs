@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import type { AgentResultDto, CampaignDecisions, CampaignResultsResponse } from "@enmo/shared";
 import { AGENT_LABEL } from "@/i18n/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import {
   agentHolds,
   decisionGroups,
   finishedLine,
+  outputDetail,
   OUTPUTS_SHOWN,
   shownOutputs,
 } from "./campaign-view-model";
@@ -141,11 +142,11 @@ function AgentCard({ agent }: { agent: AgentResultDto }) {
                       {output.postRef}
                     </span>
                   ) : null}
-                  <span className="font-medium">{output.title}</span>
+                  <span className="font-medium">{tMessage(output.title)}</span>
                 </p>
                 {output.detail ? (
                   <p dir="auto" className="text-xs leading-relaxed break-words text-steel">
-                    {output.detail}
+                    {outputDetail(output.detail)}
                   </p>
                 ) : null}
               </li>
@@ -160,7 +161,7 @@ function AgentCard({ agent }: { agent: AgentResultDto }) {
               className="w-fit rounded-md text-xs font-medium text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
             >
               {all
-                ? t("Show the first {OUTPUTS_SHOWN}", { OUTPUTS_SHOWN })
+                ? t("Show the first {count}", { count: OUTPUTS_SHOWN })
                 : t("Show all {count}", { count: agent.outputs.length })}
             </button>
           ) : null}

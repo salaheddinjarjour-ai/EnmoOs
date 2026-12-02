@@ -75,7 +75,7 @@ export function ReportsPanel({
             disabled={nothingPublished}
             onClick={make}
           >
-            {rich("Make a report for {period}", { period: formatPeriod(range.from, range.to) })}
+            {t("Make a report for {period}", { period: formatPeriod(range.from, range.to) })}
           </Button>
         ) : null}
       </div>

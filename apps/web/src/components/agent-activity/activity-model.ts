@@ -70,7 +70,7 @@ export function actionLabel(agent: AgentName, action: string): string {
 }
 
 export const OUTCOME_LABEL: Readonly<Record<RunOutcome, string>> = {
-  OK: t("Accepted"),
+  OK: t("Accepted##attempt"),
   INVALID_OUTPUT: t("Sent back"),
   REFUSED: t("Refused"),
   TRUNCATED: t("Cut off"),
@@ -233,13 +233,13 @@ export function summaryLine(items: readonly WorkItem[]): string {
   const count = (state: WorkState) => items.filter((item) => item.state === state).length;
   const parts: string[] = [];
   const live = count("live");
-  if (live > 0) parts.push(t("{live} live", { live }));
+  if (live > 0) parts.push(t("{count} live", { count: live }));
   const retrying = count("retrying");
-  if (retrying > 0) parts.push(t("{retrying} retrying", { retrying }));
+  if (retrying > 0) parts.push(t("{count} retrying", { count: retrying }));
   const waiting = count("waiting");
-  if (waiting > 0) parts.push(t("{waiting} rendering", { waiting }));
+  if (waiting > 0) parts.push(t("{count} rendering", { count: waiting }));
   const done = count("done");
-  if (done > 0) parts.push(t("{done} done", { done }));
+  if (done > 0) parts.push(t("{count} done", { count: done }));
   const stopped = count("stopped");
   if (stopped > 0)
     parts.push(tPlural(stopped, { one: "{count} needs a human", other: "{count} need a human" }));
@@ -247,7 +247,7 @@ export function summaryLine(items: readonly WorkItem[]): string {
   if (failed > 0)
     parts.push(tPlural(failed, { one: "{count} call failed", other: "{count} calls failed" }));
   const queued = count("queued");
-  if (queued > 0) parts.push(t("{queued} queued", { queued }));
+  if (queued > 0) parts.push(t("{count} queued", { count: queued }));
   return parts.join(" · ") || t("Nothing yet");
 }
 

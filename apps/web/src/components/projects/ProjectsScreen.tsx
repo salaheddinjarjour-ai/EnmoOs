@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, richPlural, t } from "@/i18n";
 import {
   ProjectTrack,
   type ClientListItem,
@@ -10,7 +10,7 @@ import {
 } from "@enmo/shared";
 import { PROJECT_HEALTH_LABEL, PROJECT_STATUS_LABEL, PROJECT_TRACK_LABEL } from "@/i18n/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { localDay } from "@/components/tasks/tasks-model";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -29,6 +29,7 @@ import { useCreateProject, useProjects, useUpdateProject } from "@/hooks/useProj
 import { useTeamDirectory } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
+import { commaList } from "@/lib/comma-list";
 import { ProjectPanel } from "./ProjectPanel";
 import {
   PROJECT_VIEWS,
@@ -104,7 +105,7 @@ export function ProjectsScreen() {
     system: shown.filter((p) => p.track === "SYSTEM").length,
     monthly: shown.filter((p) => p.track === "MONTHLY").length,
     list: shown.length,
-    clients: new Set(shown.map((p) => clientOf(p) || "No client")).size,
+    clients: new Set(shown.map(clientOf)).size,
   };
 
   const undoDelete = () => {
@@ -136,7 +137,11 @@ export function ProjectsScreen() {
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div role="tablist" aria-label={t("Views")} className="chip-row gap-1 border-b border-line">
+        <div
+          role="tablist"
+          aria-label={t("Views##tabs")}
+          className="chip-row gap-1 border-b border-line"
+        >
           {PROJECT_VIEWS.map((option) => (
             <button
               key={option.id}
@@ -222,9 +227,30 @@ export function ProjectsScreen() {
       ) : (
         <>
           <div className="mb-4 chip-row gap-2 text-sm whitespace-nowrap">
-            <Chip value={summary.active} label="active" />
-            <Chip value={summary.soon} label={t("next steps in the next two weeks")} />
-            <Chip value={summary.late} label="late" tone={summary.late > 0 ? "late" : undefined} />
+            <Chip>
+              {richPlural(
+                summary.active,
+                { one: "<b>{count}</b> active", other: "<b>{count}</b> active" },
+                { b: strong() },
+              )}
+            </Chip>
+            <Chip>
+              {richPlural(
+                summary.soon,
+                {
+                  one: "<b>{count}</b> next steps in the next two weeks",
+                  other: "<b>{count}</b> next steps in the next two weeks",
+                },
+                { b: strong() },
+              )}
+            </Chip>
+            <Chip>
+              {richPlural(
+                summary.late,
+                { one: "<b>{count}</b> late", other: "<b>{count}</b> late" },
+                { b: strong(summary.late > 0) },
+              )}
+            </Chip>
           </div>
 
           {(search || mine) && shown.length === 0 ? (
@@ -276,16 +302,21 @@ export function ProjectsScreen() {
   );
 }
 
-function Chip({ value, label, tone }: { value: number; label: string; tone?: "late" }) {
+function Chip({ children }: { children: ReactNode }) {
   return (
     <span className="rounded-full border border-line bg-panel px-3 py-1 text-steel">
-      <b className={cx("font-semibold text-paper tabular-nums", tone === "late" && "text-red-400")}>
-        {value}
-      </b>{" "}
-      {label}
+      {children}
     </span>
   );
 }
+
+/** The number in a chip's line: red when it counts something late. */
+const strong = (late = false) =>
+  function Strong(count: ReactNode) {
+    return (
+      <b className={cx("font-semibold text-paper tabular-nums", late && "text-red-400")}>{count}</b>
+    );
+  };
 
 function ProjectCardButton({
   project,
@@ -330,9 +361,9 @@ function ProjectCardButton({
       </span>
       {project.taskCount > 0 ? (
         <span className="text-[11px] text-steel">
-          {rich("{openTaskCount} of {taskCount} tasks open", {
-            openTaskCount: project.openTaskCount,
-            taskCount: project.taskCount,
+          {t("{open} of {total} tasks open", {
+            open: project.openTaskCount,
+            total: project.taskCount,
           })}
         </span>
       ) : null}
@@ -357,7 +388,7 @@ function Board({
       {columnsOf(projects, track).map(({ stage, index, projects: list }) => (
         <section
           key={stage.key}
-          aria-label={`${stage.label}, ${list.length}`}
+          aria-label={commaList([stage.label, String(list.length)])}
           className="flex min-h-40 flex-col gap-2 rounded-2xl border border-line bg-raised/40 p-2.5"
         >
           <header className="flex items-center gap-2 px-1 pt-1">
@@ -369,7 +400,7 @@ function Board({
           </header>
           {stage.gate ? (
             <p className="px-1 text-[11px] leading-relaxed text-steel">
-              {rich("Moves on when: {gate}", { gate: stage.gate })}
+              {t("Moves on when: {gate}", { gate: stage.gate })}
             </p>
           ) : null}
           {list.length === 0 ? (

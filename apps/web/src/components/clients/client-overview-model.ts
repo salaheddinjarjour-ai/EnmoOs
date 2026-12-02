@@ -27,7 +27,7 @@ export interface OverviewProfile {
 
 const text = (value: string): string | null => value.trim() || null;
 const list = (values: readonly string[]): string | null =>
-  values.length > 0 ? values.join(", ") : null;
+  values.length > 0 ? values.reduce((a, b) => t("{a}, {b}", { a, b })) : null;
 
 const DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
@@ -51,35 +51,48 @@ export function overviewProfile(
   // Newest first: the first ACCEPTED one is the latest acceptance.
   const accepted = proposals.find((proposal) => proposal.status === "ACCEPTED");
   const waiting = proposals.some((proposal) => proposal.status === "READY");
-  let provenance: string;
+  const sentences: string[] = [];
   if (accepted?.acceptedAt) {
     const read = accepted.sources.filter((source) => source.status === "read").length;
-    const by = accepted.acceptedBy
-      ? t(" by {acceptedBy}", { acceptedBy: accepted.acceptedBy.name })
-      : "";
+    const date = DAY.format(new Date(accepted.acceptedAt));
     // What that acceptance was, not a claim about every field today: the settings can be edited
     // by hand afterwards, and the person accepting may have changed the proposed wording.
-    provenance =
-      t("A proposed profile was accepted on {format}{by}, ", {
-        format: DAY.format(new Date(accepted.acceptedAt)),
-        by,
-      }) +
-      tPlural(read, {
-        one: "after {count} source was read. ",
-        other: "after {count} sources were read. ",
-      }) +
-      t("Changes made in the settings since are not shown here.");
+    sentences.push(
+      accepted.acceptedBy
+        ? tPlural(
+            read,
+            {
+              one: "A proposed profile was accepted on {date} by {name}, after {count} source was read.",
+              other:
+                "A proposed profile was accepted on {date} by {name}, after {count} sources were read.",
+            },
+            { date, name: accepted.acceptedBy.name },
+          )
+        : tPlural(
+            read,
+            {
+              one: "A proposed profile was accepted on {date}, after {count} source was read.",
+              other: "A proposed profile was accepted on {date}, after {count} sources were read.",
+            },
+            { date },
+          ),
+      t("Changes made in the settings since are not shown here."),
+    );
   } else {
-    provenance = t(
-      "No proposed profile has been accepted yet: what is here comes from the client's settings.",
+    sentences.push(
+      t(
+        "No proposed profile has been accepted yet: what is here comes from the client's settings.",
+      ),
     );
   }
   if (waiting) {
-    provenance += accepted?.acceptedAt
-      ? t(" A newer proposal is waiting for review.")
-      : t(" A proposed profile is waiting for review.");
+    sentences.push(
+      accepted?.acceptedAt
+        ? t("A newer proposal is waiting for review.")
+        : t("A proposed profile is waiting for review."),
+    );
   }
-  return { facts, provenance };
+  return { facts, provenance: sentences.join(" ") };
 }
 
 export interface LibrarySource {
@@ -93,11 +106,11 @@ export interface LibrarySource {
 }
 
 const READING_WORDS: Record<OnboardingSourceStatus, Pick<LibrarySource, "state" | "tone">> = {
-  read: { state: "Read", tone: "positive" },
-  unreadable: { state: "Could not be read", tone: "negative" },
-  waiting: { state: "Being prepared", tone: "muted" },
-  empty: { state: "Nothing in it", tone: "muted" },
-  skipped: { state: "Not read", tone: "muted" },
+  read: { state: t("Read"), tone: "positive" },
+  unreadable: { state: t("Could not be read"), tone: "negative" },
+  waiting: { state: t("Being prepared"), tone: "muted" },
+  empty: { state: t("Nothing in it"), tone: "muted" },
+  skipped: { state: t("Not read"), tone: "muted" },
 };
 
 /**
@@ -118,7 +131,7 @@ export function sourceLibrary(
     return null;
   };
   const words = (status: OnboardingSourceStatus | null) =>
-    status ? READING_WORDS[status] : ({ state: "Not read yet", tone: "muted" } as const);
+    status ? READING_WORDS[status] : ({ state: t("Not read yet"), tone: "muted" } as const);
 
   const sources: LibrarySource[] = [];
   if (client.website) {
@@ -139,9 +152,9 @@ export function sourceLibrary(
       label: upload.fileName,
       bytes: upload.bytes,
       ...(failed
-        ? ({ state: "Upload failed", tone: "negative" } as const)
+        ? ({ state: t("Upload failed"), tone: "negative" } as const)
         : upload.status === "UPLOADING"
-          ? ({ state: "Uploading", tone: "muted" } as const)
+          ? ({ state: t("Uploading"), tone: "muted" } as const)
           : words(reading("upload", upload.id))),
     });
   }

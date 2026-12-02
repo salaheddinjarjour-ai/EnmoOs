@@ -198,7 +198,7 @@ export function EventChip({
   ]
     .filter(Boolean)
     .join(" ");
-  const name = `${shown}, ${label}`;
+  const name = [shown, label].join(t(", ##list"));
 
   if (liveUrl && !overlay) {
     return (

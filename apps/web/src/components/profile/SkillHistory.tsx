@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import type { ClientDto, ClientSkillVersionDto } from "@enmo/shared";
 import { useState } from "react";
 import { EditorSection } from "@/components/clients/EditorFrame";
@@ -64,7 +64,9 @@ export function SkillHistory({
                 <span className="font-medium">
                   {rich("Version {version}", { version: version.version })}
                 </span>
-                {version.version === current ? <Badge tone="positive">{t("Current")}</Badge> : null}
+                {version.version === current ? (
+                  <Badge tone="positive">{t("Current##version")}</Badge>
+                ) : null}
                 <Badge tone="muted">{SKILL_SOURCE_LABEL[version.source]}</Badge>
               </div>
               <p className="text-xs text-steel">
@@ -74,7 +76,8 @@ export function SkillHistory({
                   </>
                 ) : null}
                 <RelativeTime iso={version.createdAt} />
-                {version.note ? ` · ${version.note}` : ""}
+                {/* Typed by whoever saved it, or the server's own ("Restored version 2"). */}
+                {version.note ? ` · ${tMessage(version.note)}` : ""}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -98,7 +101,7 @@ export function SkillHistory({
       <Dialog
         open={viewing !== null}
         onClose={() => setViewing(null)}
-        title={viewing === null ? "" : t("Version {viewing}", { viewing })}
+        title={viewing === null ? "" : t("Version {version}", { version: viewing })}
         size="lg"
       >
         {viewing === null ? null : (
@@ -135,7 +138,10 @@ function VersionText({
   return (
     <>
       {text.data ? (
-        <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-md border border-line bg-paper/[0.03] p-4 font-mono text-[13px] leading-relaxed text-paper/90">
+        <pre
+          dir="auto"
+          className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-md border border-line bg-paper/[0.03] p-4 font-mono text-[13px] leading-relaxed text-paper/90"
+        >
           {text.data.content || t("This version is empty.")}
         </pre>
       ) : text.isError ? (

@@ -1,13 +1,14 @@
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import {
   COPY_SHAPE_BY_POST_TYPE,
+  type AgentName,
   type AgentTaskDto,
   type CutVersionDto,
   type FeedbackTarget,
   type PipelineAction,
   type PostDto,
 } from "@enmo/shared";
-import { AGENT_LABEL, AGENT_PROGRESS_VERB, PLATFORM_LABEL } from "@/i18n/shared";
+import { AGENT_LABEL, PLATFORM_LABEL } from "@/i18n/shared";
 import { onlyDryRun } from "@/components/post/publishing";
 
 /*
@@ -144,17 +145,24 @@ type ModePost = Pick<
 
 const IN_FLIGHT: ReadonlySet<AgentTaskDto["status"]> = new Set(["QUEUED", "RUNNING", "WAITING"]);
 
+/** What each agent is doing while its task runs: the words of the progress lines, as sentences. */
+const WORKING_LINE: Readonly<Record<AgentName, string>> = {
+  MANAGER: t("Manager is reviewing…"),
+  STRATEGIST: t("Strategist is planning…"),
+  COPYWRITER: t("Copywriter is writing…"),
+  VISUAL_DIRECTOR: t("Visual Director is rendering…"),
+  ADAPTER: t("Adapter is adapting…"),
+  ANALYST: t("Analyst is analysing…"),
+  PUBLISHER: t("Publisher is scheduling…"),
+  MEDIA_BUYER: t("Media Buyer is planning the budget…"),
+};
+
 /** "Copywriter is writing…", from the post's first task in flight; a plain line without one. */
 export function workingLine(postId: string, tasks: readonly AgentTaskDto[]): string {
   const task = tasks.find(
     (candidate) => candidate.postId === postId && IN_FLIGHT.has(candidate.status),
   );
-  return task
-    ? t("{agent} is {agent2}…", {
-        agent: AGENT_LABEL[task.agent],
-        agent2: AGENT_PROGRESS_VERB[task.agent],
-      })
-    : t("The team is on it…");
+  return task ? WORKING_LINE[task.agent] : t("The team is on it…");
 }
 
 /**
@@ -174,7 +182,9 @@ export function studioMode(post: ModePost, tasks: readonly AgentTaskDto[]): Stud
   if (post.failed || post.needsAttention) {
     return {
       kind: "attention",
-      reason: post.attentionReason ?? t("Something here needs a person."),
+      reason: post.attentionReason
+        ? tMessage(post.attentionReason)
+        : t("Something here needs a person."),
     };
   }
   switch (post.status) {
@@ -183,7 +193,10 @@ export function studioMode(post: ModePost, tasks: readonly AgentTaskDto[]): Stud
       if (round?.status === "PENDING") {
         return round.canDecide
           ? { kind: "review" }
-          : { kind: "waiting", on: round.stepName ?? t("the next approver") };
+          : {
+              kind: "waiting",
+              on: round.stepName ? tMessage(round.stepName) : t("the next approver"),
+            };
       }
       if (cutRendering(post)) return { kind: "rendering" };
       return { kind: "working", line: workingLine(post.id, tasks) };
@@ -254,13 +267,32 @@ export interface VersionEntry {
   cut?: CutVersionDto;
 }
 
-const ACTION_DONE: Readonly<Record<PipelineAction, string>> = {
-  strategy: t("set the angle"),
-  write: t("wrote the copy"),
-  direct: t("directed the shots"),
-  adapt: t("cut it for each platform"),
-  qa: t("checked it"),
-};
+/** An agent's finished step: what it did, and for which revision when it wasn't the first time. */
+function doneTitle(action: PipelineAction, agent: string, revision: number): string {
+  const values = { agent, revision };
+  switch (action) {
+    case "strategy":
+      return revision > 0
+        ? t("{agent} set the angle (revision {revision})", values)
+        : t("{agent} set the angle", values);
+    case "write":
+      return revision > 0
+        ? t("{agent} wrote the copy (revision {revision})", values)
+        : t("{agent} wrote the copy", values);
+    case "direct":
+      return revision > 0
+        ? t("{agent} directed the shots (revision {revision})", values)
+        : t("{agent} directed the shots", values);
+    case "adapt":
+      return revision > 0
+        ? t("{agent} cut it for each platform (revision {revision})", values)
+        : t("{agent} cut it for each platform", values);
+    case "qa":
+      return revision > 0
+        ? t("{agent} checked it (revision {revision})", values)
+        : t("{agent} checked it", values);
+  }
+}
 
 type LogPost = Pick<PostDto, "id" | "approvedAt" | "liveAt"> &
   Partial<Pick<PostDto, "variants" | "publishing">>;
@@ -271,8 +303,9 @@ export function cutVersionsOf(post: Partial<Pick<PostDto, "variants">>): CutVers
 }
 
 function cutTitle(version: CutVersionDto): string {
-  const who = version.by?.name ?? t("The team");
-  return version.source === "agent" ? t("The team's cut") : `${who}: ${version.label}`;
+  if (version.source === "agent") return t("The team's cut");
+  // The label is the person's own name for it, or the API's ("Restored version 2").
+  return `${version.by?.name ?? t("The team")}: ${tMessage(version.label)}`;
 }
 
 /**
@@ -302,15 +335,13 @@ export function versionLog(post: LogPost, tasks: readonly AgentTaskDto[]): Versi
         });
       }
     }
-    const label = AGENT_LABEL[task.agent];
-    const revision =
-      task.revision > 0 ? t(" (revision {revision})", { revision: task.revision }) : "";
+    const agent = AGENT_LABEL[task.agent];
     if (task.status === "SUCCEEDED" && task.finishedAt) {
       entries.push({
         id: `done-${task.id}`,
         at: task.finishedAt,
         kind: "done",
-        title: `${label} ${ACTION_DONE[task.action]}${revision}`,
+        title: doneTitle(task.action, agent, task.revision),
         detail: null,
       });
     } else if (task.status === "ESCALATED" || task.status === "FAILED") {
@@ -318,8 +349,14 @@ export function versionLog(post: LogPost, tasks: readonly AgentTaskDto[]): Versi
         id: `stuck-${task.id}`,
         at: task.finishedAt ?? task.updatedAt,
         kind: "stuck",
-        title: t("{label} needs a person{revision}", { label, revision }),
-        detail: task.error,
+        title:
+          task.revision > 0
+            ? t("{agent} needs a person (revision {revision})", {
+                agent,
+                revision: task.revision,
+              })
+            : t("{agent} needs a person", { agent }),
+        detail: task.error ? tMessage(task.error) : null,
       });
     }
   }
@@ -385,10 +422,9 @@ export function downloadsOf(post: Pick<PostDto, "variants" | "currentAssets">): 
     const url = take.url ?? take.posterUrl;
     if (take.status === "READY" && url) {
       files.push({
-        label: t("Shot {shotId} v{version}", {
-          shotId: take.shotId ?? "",
-          version: take.version,
-        }).replace("  ", " "),
+        label: take.shotId
+          ? t("Shot {shotId} v{version}", { shotId: take.shotId, version: take.version })
+          : t("Shot v{version}", { version: take.version }),
         url,
       });
     }

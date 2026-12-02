@@ -18,6 +18,7 @@ import {
   type ContractTransition,
 } from "@/hooks/useContracts";
 import { errorMessage } from "@/lib/api";
+import { commaList } from "@/lib/comma-list";
 import {
   CONTRACT_STATE,
   buildUpdateRequest,
@@ -260,7 +261,7 @@ export function ContractEditor({
         <div className="flex flex-col gap-1 text-sm">
           <span className="text-xs text-steel">
             {contract.declinedAt
-              ? rich("Declined on {dateTime}", { dateTime: formatDateTime(contract.declinedAt) })
+              ? t("Declined on {dateTime}", { dateTime: formatDateTime(contract.declinedAt) })
               : t("Declined")}
           </span>
           <p dir="auto" className="whitespace-pre-line text-paper/90">
@@ -270,7 +271,7 @@ export function ContractEditor({
       ) : null}
       {contract.sentAt && contract.status !== "VOID" ? (
         <p className="text-xs text-steel">
-          {rich("Sent {dateTime}.", { dateTime: formatDateTime(contract.sentAt) })}
+          {t("Sent {dateTime}.", { dateTime: formatDateTime(contract.sentAt) })}
         </p>
       ) : null}
 
@@ -306,7 +307,7 @@ export function ContractEditor({
           {unfilled.length > 0
             ? t(
                 "Write the parts still marked {unfilled}, then save, before sending. The fee and dates above only reach the text when it is written again from the template.",
-                { unfilled: unfilled.join(", ") },
+                { unfilled: commaList(unfilled) },
               )
             : t("Save your changes before sending.")}
         </p>
@@ -314,7 +315,7 @@ export function ContractEditor({
 
       <div className="border-t border-line pt-5">
         <h4 className="mb-1 font-display text-base font-medium text-paper">
-          {rich("Link for {clientName}", { clientName })}
+          {t("Link for {clientName}", { clientName })}
         </h4>
         {actions.link ? (
           <>
@@ -383,7 +384,10 @@ function Fact({
   return (
     <div className="min-w-0">
       <dt className="text-xs text-steel">{label}</dt>
-      <dd className={mono ? "font-mono text-xs break-all text-paper" : "text-paper"}>
+      <dd
+        dir={mono && value ? "ltr" : undefined}
+        className={mono ? "font-mono text-xs break-all text-app-start text-paper" : "text-paper"}
+      >
         {value ?? t("Not recorded")}
       </dd>
     </div>

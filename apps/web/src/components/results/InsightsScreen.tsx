@@ -5,7 +5,11 @@ import { type Confidence, type LearningDto } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
-import { conditionLabel, learningStanding } from "@/components/dashboard/learning-model";
+import {
+  conditionLabel,
+  CONFIDENCE_LABEL,
+  learningStanding,
+} from "@/components/dashboard/learning-model";
 import { formatWeek } from "@/components/dashboard/growth-model";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -44,12 +48,6 @@ const CONFIDENCE_TONE: Readonly<Record<Confidence, BadgeTone>> = {
   HIGH: "neutral",
   MEDIUM: "muted",
   LOW: "warning",
-};
-
-const CONFIDENCE_WORD: Readonly<Record<Confidence, string>> = {
-  HIGH: t("High confidence"),
-  MEDIUM: t("Medium confidence"),
-  LOW: t("Low confidence"),
 };
 
 export function InsightsScreen() {
@@ -227,14 +225,14 @@ function LearningCard({
               : t("No report")}
           </span>
           <Badge tone={CONFIDENCE_TONE[learning.confidence]} className="ms-auto">
-            {CONFIDENCE_WORD[learning.confidence]}
+            {CONFIDENCE_LABEL[learning.confidence]}
           </Badge>
         </p>
         <h2
           id={headingId}
           className="font-display text-lg font-semibold tracking-tight text-pretty text-paper"
         >
-          {learning.takeaway}
+          <UserText>{learning.takeaway}</UserText>
         </h2>
       </div>
 
@@ -267,13 +265,13 @@ function LearningCard({
           {t("Suggestion")}
         </h3>
         <blockquote className="rounded-xl border-s-2 border-enmo/50 bg-raised/60 px-4 py-3 text-sm leading-relaxed text-paper">
-          {learning.recommendation}
+          <UserText>{learning.recommendation}</UserText>
         </blockquote>
       </section>
 
       <section aria-label={t("The posts it rests on")} className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold tracking-wide text-steel uppercase">
-          {rich("Evidence · {evidenceCount}", { evidenceCount: evidenceCount(learning.evidence) })}
+          {t("Evidence")} · {evidenceCount(learning.evidence)}
         </h3>
         {learning.evidence.length === 0 ? (
           <p className="text-sm text-steel">
@@ -296,7 +294,9 @@ function LearningCard({
                     >
                       {link.label}
                     </Link>
-                    <span className="truncate text-xs text-steel">{link.campaign}</span>
+                    <span dir="auto" className="truncate text-app-start text-xs text-steel">
+                      {link.campaign}
+                    </span>
                   </span>
                   <span className="flex flex-none items-center gap-2 text-xs">
                     {link.test ? (
@@ -337,8 +337,8 @@ function LearningCard({
               </Badge>
               {learning.appliedInCampaign ? (
                 <>
-                  {rich("in{link}", {
-                    link: (
+                  {rich("in {campaign}", {
+                    campaign: (
                       <Link
                         href={`/brief/${encodeURIComponent(learning.appliedInCampaign.id)}`}
                         className="text-paper underline decoration-paper/30 underline-offset-4 hover:decoration-paper"
@@ -352,9 +352,8 @@ function LearningCard({
             </>
           ) : standing.kind === "waiting" ? (
             <>
-              {rich("<badge>Not applied yet</badge>The next brief's Strategist sees it.", {
-                badge: (text) => <Badge tone="muted">{text}</Badge>,
-              })}
+              <Badge tone="muted">{t("Not applied yet")}</Badge>
+              {t("The next brief's Strategist sees it.")}
             </>
           ) : (
             <>

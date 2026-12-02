@@ -42,7 +42,14 @@ function finished(entry: ProgressEntry | undefined): boolean {
 
 /** "Copywriter writing · Visual Director rendering" */
 function doing(agents: readonly AgentName[]): string {
-  return agents.map((agent) => `${AGENT_LABEL[agent]} ${AGENT_PROGRESS_VERB[agent]}`).join(" · ");
+  return agents
+    .map((agent) =>
+      t("{agent} {activity}", {
+        agent: AGENT_LABEL[agent],
+        activity: AGENT_PROGRESS_VERB[agent],
+      }),
+    )
+    .join(" · ");
 }
 
 export function teamSteps(
@@ -139,7 +146,7 @@ export function teamSteps(
     creators.length > 0 && creators.every((agent) => finished(entryOf(entries, agent)));
   const create: TeamStep = {
     id: "create",
-    label: t("Create"),
+    label: t("Create##step"),
     agents: ["COPYWRITER", "VISUAL_DIRECTOR", "ADAPTER"],
     busy: creating,
     state: !AFTER_PLAN.has(status)
@@ -163,7 +170,7 @@ export function teamSteps(
   // Approve: the posts wait on a person.
   const approve: TeamStep = {
     id: "approve",
-    label: t("Approve"),
+    label: t("Approve##step"),
     agents: [],
     busy: [],
     state:
@@ -188,7 +195,7 @@ export function teamSteps(
   const releasing = status === "ACTIVE" || (status === "PRODUCING" && approve.state === "done");
   const publish: TeamStep = {
     id: "publish",
-    label: t("Publish"),
+    label: t("Publish##step"),
     agents: ["PUBLISHER"],
     busy: inFlight(publisher) ? ["PUBLISHER"] : [],
     state: inFlight(publisher)

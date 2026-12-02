@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import {
   MEDIA_PLAN_LIMITS,
   type CampaignDto,
@@ -195,7 +195,7 @@ export function MediaPlanSection({ campaign }: { campaign: CampaignDto }) {
       {earlier.length > 0 ? (
         <details className="flex flex-col gap-3">
           <summary className="cursor-pointer text-sm text-steel">
-            {rich("Earlier versions ({count})", { count: earlier.length })}
+            {t("Earlier versions ({count})", { count: earlier.length })}
           </summary>
           <div className="mt-3 flex flex-col gap-3">
             {earlier.map((plan) => (

@@ -38,9 +38,11 @@ export type MediaNoun = "recording" | "clip";
 
 /** The sentence shown in place of a player whose file can't be read. */
 export function mediaUnavailableMessage(noun: MediaNoun): string {
-  return t("This {noun} can't be opened. It may have been removed.", { noun });
+  return noun === "clip"
+    ? t("This clip can't be opened. It may have been removed.")
+    : t("This recording can't be opened. It may have been removed.");
 }
 
 export function mediaLoadingMessage(noun: MediaNoun): string {
-  return t("Loading the {noun}…", { noun });
+  return noun === "clip" ? t("Loading the clip…") : t("Loading the recording…");
 }

@@ -165,7 +165,7 @@ function TaskForm({
     .filter((member) => member.isActive || draft.assigneeIds.includes(member.id))
     .sort((a, b) => (a.id === me.id ? -1 : b.id === me.id ? 1 : a.name.localeCompare(b.name)));
   const nameOf = (member: TeamMember) =>
-    member.id === me.id ? t("{member} (me)", { member: member.name }) : member.name;
+    member.id === me.id ? t("{name} (me)", { name: member.name }) : member.name;
   const clientOptions = [
     { value: "", label: t("No client") },
     ...clients.map((client) => ({ value: client.id, label: client.name })),
@@ -433,9 +433,7 @@ function AssigneesField({
       </div>
       <span className="text-xs text-steel">
         {full
-          ? t("{TEAM_TASK_ASSIGNEES_MAX} people is the most one task can have", {
-              TEAM_TASK_ASSIGNEES_MAX,
-            })
+          ? t("{count} people is the most one task can have", { count: TEAM_TASK_ASSIGNEES_MAX })
           : t(
               "Give it to one person or several, for example someone to do it and someone to approve it",
             )}
@@ -474,9 +472,9 @@ function SendOnWhatsApp({
     >
       <span className="text-sm font-medium text-paper">
         {justAdded
-          ? t("Added #{number}. Let {namesOf} know on WhatsApp:", {
+          ? t("Added #{number}. Let {names} know on WhatsApp:", {
               number: task.number,
-              namesOf: namesOf(people),
+              names: namesOf(people),
             })
           : t("Send on WhatsApp")}
       </span>
@@ -551,12 +549,17 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
               <Avatar name={entry.actor?.name ?? "?"} className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-steel">
-                  <span className="font-medium text-paper">
-                    {entry.actor?.id === me.id
-                      ? t("You")
-                      : (entry.actor?.name ?? t("A former teammate"))}
-                  </span>{" "}
-                  {activitySentence(entry)} · <RelativeTime iso={entry.createdAt} />
+                  {rich("{person} {did}", {
+                    person: (
+                      <span className="font-medium text-paper">
+                        {entry.actor?.id === me.id
+                          ? t("You")
+                          : (entry.actor?.name ?? t("A former teammate"))}
+                      </span>
+                    ),
+                    did: activitySentence(entry),
+                  })}{" "}
+                  · <RelativeTime iso={entry.createdAt} />
                 </p>
                 {entry.kind === "comment" ? (
                   <p

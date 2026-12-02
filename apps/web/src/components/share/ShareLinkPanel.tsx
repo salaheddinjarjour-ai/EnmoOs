@@ -18,6 +18,7 @@ import { useCan } from "@/lib/auth";
 import {
   absoluteShareUrl,
   EXPIRY_CHOICES,
+  LINK_WORDS,
   linkStatusLine,
   shareMessage,
   whatsappShareUrl,
@@ -30,22 +31,7 @@ import {
  * isn't stored. Making and revoking need shareLinks.manage; others see why there is no button.
  */
 
-const WHAT: Readonly<Record<ShareKind, string>> = {
-  APPROVAL: t("review link"),
-  REPORT: t("report link"),
-  CONTRACT: t("contract link"),
-};
-
-/** What a revoked link stops opening. */
-const OPENS: Readonly<Record<ShareKind, string>> = {
-  APPROVAL: t("the review page"),
-  REPORT: t("the report"),
-  CONTRACT: t("the contract"),
-};
-
 const LABEL_REQUIRED = t("Say who the link is for, so the team can tell the links apart later.");
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function ShareLinkPanel({
   kind,
@@ -59,6 +45,7 @@ export function ShareLinkPanel({
   clientName: string;
   className?: string;
 }) {
+  const words = LINK_WORDS[kind];
   const canManage = useCan("shareLinks.manage");
   const toast = useToast();
   const links = useShareLinks({ kind, ...target }, { enabled: canManage });
@@ -71,14 +58,7 @@ export function ShareLinkPanel({
   const [revoking, setRevoking] = useState<ShareLinkDto | null>(null);
 
   if (!canManage) {
-    return (
-      <p className={cx("text-sm text-steel", className)}>
-        {rich("A manager or admin makes the {kind} for {clientName}.", {
-          kind: WHAT[kind],
-          clientName,
-        })}
-      </p>
-    );
+    return <p className={cx("text-sm text-steel", className)}>{words.managersOnly(clientName)}</p>;
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -97,10 +77,7 @@ export function ShareLinkPanel({
             url: absoluteShareUrl(window.location.origin, created.path),
           });
           setLabel("");
-          toast.success(
-            t("{capitalize} made for {name}", { capitalize: capitalize(WHAT[kind]), name }),
-            t("Copy it now: the address is shown this once."),
-          );
+          toast.success(words.made(name), t("Copy it now: the address is shown this once."));
         },
       },
     );
@@ -113,28 +90,19 @@ export function ShareLinkPanel({
       onSuccess: () => {
         setRevoking(null);
         toast.success(
-          t("{capitalize} for {link} revoked", {
-            capitalize: capitalize(WHAT[kind]),
-            link: link.label || t("the client"),
-          }),
-          t("It no longer opens {kind}. Make a new one if {clientName} still needs a link.", {
-            kind: OPENS[kind],
-            clientName,
-          }),
+          words.revoked(link.label || t("the client")),
+          words.revokedDetail(clientName),
         );
       },
     });
   }
 
   return (
-    <section
-      aria-label={`${clientName}: ${WHAT[kind]}s`}
-      className={cx("flex flex-col gap-4", className)}
-    >
+    <section aria-label={words.links(clientName)} className={cx("flex flex-col gap-4", className)}>
       {fresh ? (
         <div className="flex flex-col gap-3 rounded-xl border border-enmo/40 bg-enmo/[0.04] p-4">
           <CopyField
-            label={t("The {kind} for {clientName}", { kind: WHAT[kind], clientName })}
+            label={words.fresh(clientName)}
             value={fresh.url}
             hint={t(
               "Copy it now: it is shown this once. Anyone with the link can open it, so send it only to the client.",
@@ -182,7 +150,7 @@ export function ShareLinkPanel({
           className="w-32"
         />
         <Button type="submit" variant="primary" loading={create.isPending}>
-          {rich("Make a {kind}", { kind: WHAT[kind] })}
+          {words.make}
         </Button>
       </form>
       {create.isError ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}
@@ -203,7 +171,7 @@ export function ShareLinkPanel({
         </ul>
       ) : links.data ? (
         <p className="text-sm text-steel">
-          {rich("No link yet. Make one, then send it to {clientName}: they need no account.", {
+          {t("No link yet. Make one, then send it to {clientName}: they need no account.", {
             clientName,
           })}
         </p>
@@ -214,14 +182,8 @@ export function ShareLinkPanel({
         onClose={() => {
           if (!revoke.isPending) setRevoking(null);
         }}
-        title={t("Revoke the {kind} for {revoking}?", {
-          kind: WHAT[kind],
-          revoking: revoking?.label || clientName,
-        })}
-        description={t(
-          "Anyone who has it is shut out at once: it stops opening {kind}. This can't be undone; make a new link if {clientName} still needs one.",
-          { kind: OPENS[kind], clientName },
-        )}
+        title={words.revokeTitle(revoking?.label || clientName)}
+        description={words.revokeText(clientName)}
         confirmLabel={t("Revoke link")}
         pending={revoke.isPending}
         error={revoke.isError ? errorMessage(revoke.error) : null}

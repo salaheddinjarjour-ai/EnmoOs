@@ -55,7 +55,7 @@ export function Breakdown({ title, rows }: { title: string; rows: readonly Break
         <table className="w-full text-start text-sm">
           <thead className="text-xs text-steel">
             <tr>
-              <th className="hidden px-3 py-2 font-medium sm:table-cell sm:px-4">&nbsp;</th>
+              <th className="hidden px-3 py-2 font-medium sm:table-cell sm:px-4">{"\u00a0"}</th>
               <th id={columnId("posts")} className="px-1.5 py-2 text-end font-medium sm:px-2">
                 {t("Posts")}
               </th>

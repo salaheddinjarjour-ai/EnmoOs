@@ -185,7 +185,6 @@ export function LabScreen() {
   };
   const shelf = shelfOf(filters);
   const narrowed = hasActiveFilters({ ...applied, clientId: null, kind: null, variants: false });
-  const unit = applied.variants ? ["frame", "frames"] : ["take", "takes"];
   const settling = filters.q !== q || (list.isPlaceholderData && list.isFetching);
   const shelfNote = videoShelfNote(shelf, assets);
 
@@ -277,16 +276,19 @@ export function LabScreen() {
       ) : assets.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-16 text-center">
           <p className="text-sm text-steel">
-            {applied.q.trim() ? (
-              <>
-                {rich("No {unit} matches {q}.", {
-                  unit: unit[0],
-                  q: <span className="text-paper">“{applied.q.trim()}”</span>,
-                })}
-              </>
-            ) : (
-              t("No {unit} match these filters.", { unit: unit[1] })
-            )}
+            {applied.q.trim()
+              ? rich(
+                  applied.variants
+                    ? "No frame matches <quoted>“{query}”</quoted>."
+                    : "No take matches <quoted>“{query}”</quoted>.",
+                  {
+                    quoted: (text) => <span className="text-paper">{text}</span>,
+                    query: applied.q.trim(),
+                  },
+                )
+              : applied.variants
+                ? t("No frames match these filters.")
+                : t("No takes match these filters.")}
           </p>
           <Button
             variant="secondary"
@@ -309,27 +311,7 @@ export function LabScreen() {
           className={cx("transition-opacity duration-200 ease-enmo", settling && "opacity-60")}
         >
           <p className="mb-3 text-xs font-medium text-steel">
-            {list.hasNextPage
-              ? applied.allVersions
-                ? rich("{count}+ {detail} · every version", {
-                    count: assets.length,
-                    detail: assets.length === 1 ? unit[0] : unit[1],
-                  })
-                : rich("{count}+ {detail} · current {unit}", {
-                    count: assets.length,
-                    detail: assets.length === 1 ? unit[0] : unit[1],
-                    unit: unit[1],
-                  })
-              : applied.allVersions
-                ? rich("{count} {detail} · every version", {
-                    count: assets.length,
-                    detail: assets.length === 1 ? unit[0] : unit[1],
-                  })
-                : rich("{count} {detail} · current {unit}", {
-                    count: assets.length,
-                    detail: assets.length === 1 ? unit[0] : unit[1],
-                    unit: unit[1],
-                  })}
+            {countLine(assets.length, list.hasNextPage, applied)}
           </p>
           {shelfNote ? (
             <p
@@ -475,6 +457,27 @@ export function LabScreen() {
   );
 }
 
+/** "16+ takes · current takes", "1 frame · every version": what the grid holds so far. */
+function countLine(
+  count: number,
+  more: boolean,
+  { variants, allVersions }: Pick<Filters, "variants" | "allVersions">,
+): string {
+  const counted = variants
+    ? more
+      ? tPlural(count, { one: "{count}+ frame", other: "{count}+ frames" })
+      : tPlural(count, { one: "{count} frame", other: "{count} frames" })
+    : more
+      ? tPlural(count, { one: "{count}+ take", other: "{count}+ takes" })
+      : tPlural(count, { one: "{count} take", other: "{count} takes" });
+  const which = allVersions
+    ? t("every version")
+    : variants
+      ? t("current frames")
+      : t("current takes");
+  return `${counted} · ${which}`;
+}
+
 function CountChip({ value, live = false }: { value: string | undefined; live?: boolean }) {
   if (value === undefined) return null;
   return (
@@ -503,18 +506,18 @@ function DownloadAll({ client }: { client: NamedRef }) {
       const result = await downloadClientZip(client, setProgress, controller.signal);
       const notes = [
         result.missed.length > 0
-          ? t("Couldn't read {namesLine}: download from the take instead.", {
-              namesLine: namesLine(result.missed),
+          ? t("Couldn't read {names}: download from the take instead.", {
+              names: namesLine(result.missed),
             })
           : null,
         result.left.length > 0
           ? tPlural(
               result.left.length,
               {
-                one: "Too much for one zip, so {namesLine} is left for their own download.",
-                other: "Too much for one zip, so {namesLine} are left for their own download.",
+                one: "Too much for one zip, so {names} is left for their own download.",
+                other: "Too much for one zip, so {names} are left for their own download.",
               },
-              { namesLine: namesLine(result.left) },
+              { names: namesLine(result.left) },
             )
           : null,
       ].filter(Boolean);

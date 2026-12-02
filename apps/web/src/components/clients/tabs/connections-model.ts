@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import {
   CLIENT_CONNECTION_FIELDS,
   ClientConnections,
@@ -40,7 +40,9 @@ export function draftErrors(
     const value = draft[field].trim();
     if (value === "") continue;
     const result = ClientConnections.shape[field].safeParse(value);
-    if (!result.success) errors[field] = result.error.issues[0]?.message ?? t("Not a valid id");
+    if (result.success) continue;
+    const [issue] = result.error.issues;
+    errors[field] = issue ? tMessage(issue.message) : t("Not a valid id");
   }
   return errors;
 }

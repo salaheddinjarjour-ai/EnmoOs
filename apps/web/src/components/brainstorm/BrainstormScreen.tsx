@@ -217,7 +217,7 @@ export function BrainstormScreen() {
                   </Button>
                 ) : null}
                 <Button size="sm" variant="ghost" onClick={() => setChosen(new Set())}>
-                  {t("Clear")}
+                  {t("Clear##choice")}
                 </Button>
                 {!target.ok ? <span className="text-xs text-steel">{target.reason}</span> : null}
               </div>
@@ -295,7 +295,7 @@ export function BrainstormScreen() {
             {t("From idea to work")}
           </h2>
           <ol className="flex flex-col gap-4">
-            {ideaFlow(client?.name ?? null).map((step, index) => (
+            {ideaFlow(client ? <UserText>{client.name}</UserText> : null).map((step, index) => (
               <li key={step.title} className="flex gap-3">
                 <span
                   aria-hidden
@@ -305,15 +305,7 @@ export function BrainstormScreen() {
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm font-medium text-paper">{step.title}</span>
-                  <span className="text-xs leading-relaxed text-steel">
-                    {step.parts.map((part, partIndex) =>
-                      typeof part === "string" ? (
-                        part
-                      ) : (
-                        <UserText key={partIndex}>{part.client}</UserText>
-                      ),
-                    )}
-                  </span>
+                  <span className="text-xs leading-relaxed text-steel">{step.body}</span>
                 </span>
               </li>
             ))}

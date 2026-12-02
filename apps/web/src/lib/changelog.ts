@@ -22,8 +22,20 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: "2026-12-02",
-    title: t("ENMO OS on the phone, and a way back from a forgotten password"),
+    title: t("ENMO OS in Arabic, on the phone, and a way back from a forgotten password"),
     items: [
+      {
+        kind: "new",
+        text: t(
+          "ENMO OS works in Arabic, from right to left: every screen, the client's review, report and contract pages, and the messages the system writes. Switch under your name in the menu or on the sign-in page; your choice follows you to every device.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "The AI team writes to each person in their language: plans, replies, quality notes and reports come in Arabic to whoever works in Arabic. The posts stay in the client's own language.",
+        ),
+      },
       {
         kind: "new",
         text: t(

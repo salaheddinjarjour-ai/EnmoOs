@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import { UPLOAD_TUS_PATH, type UploadKind } from "@enmo/shared";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { Upload } from "tus-js-client";
@@ -31,7 +31,7 @@ const STOPPED = t(
 function failureMessage(error: unknown): string {
   const response = (error as { originalResponse?: { getBody(): string } | null }).originalResponse;
   const body = response?.getBody().trim();
-  return body && body.length < 300 ? body : STOPPED;
+  return body && body.length < 300 ? tMessage(body) : STOPPED;
 }
 
 function newKey(): string {
@@ -83,10 +83,7 @@ export function useUploader({
       };
       const refusal = clientId === null ? t("Pick a client first") : refusalFor(file, kind);
       if (clientId === null || refusal) {
-        dispatch({
-          type: "add",
-          task: { ...base, state: "failed", error: refusal ?? "Pick a client first" },
-        });
+        dispatch({ type: "add", task: { ...base, state: "failed", error: refusal } });
         return null;
       }
       dispatch({ type: "add", task: { ...base, state: "uploading", error: null } });

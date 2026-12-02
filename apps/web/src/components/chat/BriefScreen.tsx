@@ -31,6 +31,7 @@ import {
   START_TEXT,
 } from "./conversation-model";
 import { NewConversation } from "./NewConversation";
+import { PLAN_STATUS_WORD } from "./plan-model";
 
 /*
  * The Brief's first page, "New conversation", for the client chosen in the client bar (`?client=`,
@@ -363,20 +364,20 @@ function CampaignRow({ campaign }: { campaign: CampaignDto }) {
         <span className="text-xs font-medium text-steel">
           {campaign.brief
             ? plan
-              ? rich("{postCount} posts · plan v{version} {status} · {time}", {
-                  postCount: campaign.brief.postCount,
+              ? rich("{count} posts · plan v{version} {status} · {time}", {
+                  count: campaign.brief.postCount,
                   version: plan.version,
-                  status: plan.status.toLowerCase(),
+                  status: PLAN_STATUS_WORD[plan.status],
                   time: <RelativeTime iso={campaign.createdAt} />,
                 })
-              : rich("{postCount} posts · {time}", {
-                  postCount: campaign.brief.postCount,
+              : rich("{count} posts · {time}", {
+                  count: campaign.brief.postCount,
                   time: <RelativeTime iso={campaign.createdAt} />,
                 })
             : plan
               ? rich("Briefing · plan v{version} {status} · {time}", {
                   version: plan.version,
-                  status: plan.status.toLowerCase(),
+                  status: PLAN_STATUS_WORD[plan.status],
                   time: <RelativeTime iso={campaign.createdAt} />,
                 })
               : rich("Briefing · {time}", { time: <RelativeTime iso={campaign.createdAt} /> })}

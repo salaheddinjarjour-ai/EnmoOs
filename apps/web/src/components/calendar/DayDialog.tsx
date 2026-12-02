@@ -57,9 +57,7 @@ export function DayDialog({
       size="sm"
     >
       <ul
-        aria-label={
-          day ? t("Everything on {dayLabel}", { dayLabel: formatDayLabel(day) }) : undefined
-        }
+        aria-label={day ? t("Everything on {day}", { day: formatDayLabel(day) }) : undefined}
         className="flex flex-col gap-1.5"
       >
         {shown.map((entry) => (

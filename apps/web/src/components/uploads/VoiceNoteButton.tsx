@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useTranscript, useUpload } from "@/hooks/useUploads";
@@ -85,7 +85,7 @@ export function VoiceNoteButton({
           {t("Stop and transcribe")}
         </Button>
         <Button size="sm" variant="ghost" onClick={recorder.discard}>
-          {t("Discard")}
+          {t("Discard##recording")}
         </Button>
       </div>
     );
@@ -97,11 +97,14 @@ export function VoiceNoteButton({
       <div className="flex min-w-0 flex-wrap items-center gap-2" role="status" aria-live="polite">
         {failed ? (
           <span className="text-xs text-red-300">
-            {task.error ?? upload.data?.error ?? t("The upload failed.")}
+            {task.error ??
+              (upload.data?.error ? tMessage(upload.data.error) : t("The upload failed."))}
           </span>
         ) : upload.data?.transcript?.status === "FAILED" ? (
           <span className="text-xs text-red-300">
-            {upload.data.transcript.error ?? t("The transcript failed.")}
+            {upload.data.transcript.error
+              ? tMessage(upload.data.transcript.error)
+              : t("The transcript failed.")}
           </span>
         ) : transcriptReady ? (
           <span className={sample ? "text-xs text-amber-200" : "text-xs text-steel"}>
@@ -143,7 +146,7 @@ export function VoiceNoteButton({
           </Button>
         ) : (
           <Button size="sm" variant="ghost" onClick={reset}>
-            {transcriptReady ? t("Discard") : failed ? t("Dismiss") : t("Hide")}
+            {transcriptReady ? t("Discard##recording") : failed ? t("Dismiss") : t("Hide")}
           </Button>
         )}
       </div>

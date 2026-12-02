@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useConnectOAuthSelection, useOAuthSelection } from "@/hooks/useOAuth";
 import { errorMessage } from "@/lib/api";
 import {
+  accountsConnected,
   initialPicks,
   oauthResultFrom,
   pendingSelection,
@@ -122,9 +123,8 @@ function PickList({
           { selectionId, keys: [...chosen] },
           {
             onSuccess: (result) => {
-              const noun = result.connected === 1 ? "account" : "accounts";
               toast.success(
-                t("{connected} Meta {noun} connected", { connected: result.connected, noun }),
+                accountsConnected(result.connected, "meta"),
                 t("Where several share a platform, choose the one the Publisher posts through."),
               );
               onDone();
@@ -188,7 +188,7 @@ function PickRow({
         className={cx("size-2 shrink-0 rounded-full", PLATFORM_DOT[account.platform])}
       />
       <Checkbox
-        label={name}
+        label={<bdi>{name}</bdi>}
         aria-label={`${PLATFORM_LABEL[account.platform]}: ${name}`}
         description={blocked ?? selectionDetail(account)}
         checked={checked && blocked === null}

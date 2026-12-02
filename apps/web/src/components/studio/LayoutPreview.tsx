@@ -46,6 +46,7 @@ export function LayoutPreview({
     <div
       role="img"
       aria-label={label}
+      dir="ltr"
       style={style}
       className="relative shrink-0 overflow-hidden rounded-lg border border-line bg-void"
     >

@@ -244,7 +244,6 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
       >
         <WhatsAppNumberField
           userId={user.id}
-          whose="your"
           phone={user.phone}
           hint={t("With the country code. Saved when you leave the field or press Enter.")}
         />

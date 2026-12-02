@@ -75,7 +75,7 @@ export function VersionsPanel({
               {entry.cut ? (
                 entry.cut.current ? (
                   <span className="shrink-0 rounded-full bg-enmo-soft px-2 py-0.5 text-xs font-medium text-enmo">
-                    {t("Current")}
+                    {t("Current##version")}
                   </span>
                 ) : onRestore ? (
                   <Button

@@ -32,11 +32,19 @@ type Value = string | number | null | undefined;
 
 let active: Locale = "en";
 let dictionary: Dictionary = {};
+/** The messages that can arrive finished, for tMessage to recognise. */
+let arriving: Dictionary = {};
 
-/** LanguageGate's, once per page: the language and, for Arabic, its dictionary. */
-export function activate(next: Locale, entries: Dictionary): void {
+/**
+ * LanguageGate's, once per page: the language and, for Arabic, its dictionary, with the part of it
+ * that other code than this app's makes sentences from.
+ */
+export function activate(next: Locale, entries: Dictionary, finished: Dictionary = entries): void {
   active = next;
   dictionary = entries;
+  arriving = finished;
+  patterns = undefined;
+  known.clear();
 }
 
 export const currentLocale = (): Locale => active;
@@ -44,10 +52,11 @@ export const isArabic = (): boolean => active === "ar";
 
 /**
  * The locale for Intl: the English formats the app has always used, or Arabic with the digits
- * everyone types (0-9), which is how the team and its clients write dates and prices.
+ * everyone types (0-9) and the same 24-hour clock, which is how the team and its clients write
+ * dates, times and prices.
  */
 export function intlLocale(english = "en-GB"): string {
-  return active === "ar" ? "ar-EG-u-nu-latn" : english;
+  return active === "ar" ? "ar-EG-u-hc-h23-nu-latn" : english;
 }
 
 /** "Open##state" is the word "Open"; what follows ## only tells the translation which meaning. */
@@ -165,28 +174,42 @@ export function tList(items: readonly string[]): string {
 
 interface Pattern {
   match: RegExp;
+  /** Its longest run of fixed words: a text without it can't be this message. */
+  fixed: string;
   names: string[];
   message: string;
 }
 
+/** Values that are always a number, whatever the entry does with them. */
+const NUMBERS = new Set(
+  "count number version seconds minutes hours days limit max min size least most done total year".split(
+    " ",
+  ),
+);
+
 let patterns: Pattern[] | undefined;
 const known = new Map<string, string>();
 
-/** Every message with {values} in it, as what it looks like once they are filled in. */
+/** Every message with {values} in it that can arrive, as what it looks like once they are filled in. */
 function messagePatterns(): Pattern[] {
-  patterns ??= Object.keys(dictionary)
+  patterns ??= Object.keys(arriving)
     .filter((message) => /\{\w+\}/.test(message) && !/<\w+>/.test(message))
     // The one with the most words of its own is tried first: it says the most about the text.
     .sort((a, b) => b.replace(/\{\w+\}/g, "").length - a.replace(/\{\w+\}/g, "").length)
     .map((message) => {
       const names: string[] = [];
+      const entry = arriving[message]!;
+      const counted = typeof entry === "string" ? undefined : (entry.by ?? "count");
+      const fixed = withoutContext(message)
+        .split(/\{\w+\}/)
+        .reduce((longest, part) => (part.length > longest.length ? part : longest), "");
       const source = withoutContext(message)
         .replace(/[.*+?^$()|[\]\\]/g, "\\$&")
         .replace(/\{(\w+)\}/g, (_whole, name: string) => {
           names.push(name);
-          return "([\\s\\S]+?)";
+          return name === counted || NUMBERS.has(name) ? "(\\d[\\d,.]*)" : "([\\s\\S]+?)";
         });
-      return { match: new RegExp(`^${source}$`), names, message };
+      return { match: new RegExp(`^${source}$`), fixed, names, message };
     })
     // A message that is nearly all values would match anything.
     .filter(({ message }) => message.replace(/\{\w+\}|[^A-Za-z]/g, "").length >= 6);
@@ -207,8 +230,8 @@ export function tMessage(text: string): string {
   if (dictionary[text] !== undefined) {
     answer = look(text, undefined);
   } else if (text.length <= 600) {
-    for (const { match, names, message } of messagePatterns()) {
-      const found = match.exec(text);
+    for (const { match, fixed, names, message } of messagePatterns()) {
+      const found = text.includes(fixed) ? match.exec(text) : null;
       if (!found) continue;
       const values: Record<string, Value> = {};
       names.forEach((name, index) => {

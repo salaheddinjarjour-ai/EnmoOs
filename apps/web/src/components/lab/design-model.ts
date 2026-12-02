@@ -66,10 +66,15 @@ export function designFrameTitle(clientName: string): string {
  * origin, copies to the clipboard, goes full screen, and opens its previews, downloads and
  * dialogs. A change here is a change to what the workspace may do inside ENMO's page.
  */
-export const DESIGN_FRAME_ALLOW = t("clipboard-write; fullscreen");
-export const DESIGN_FRAME_SANDBOX = t(
-  "allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-modals",
-);
+export const DESIGN_FRAME_ALLOW = ["clipboard-write", "fullscreen"].join("; ");
+export const DESIGN_FRAME_SANDBOX = [
+  "allow-scripts",
+  "allow-same-origin",
+  "allow-forms",
+  "allow-downloads",
+  "allow-popups",
+  "allow-modals",
+].join(" ");
 
 /** The shortest the frame gets, so a short window scrolls the page rather than squash it. */
 export const DESIGN_FRAME_MIN_HEIGHT = 360;

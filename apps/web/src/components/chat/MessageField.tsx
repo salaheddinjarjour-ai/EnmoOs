@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { isArabic, t } from "@/i18n";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@enmo/shared";
 import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
@@ -111,6 +111,9 @@ export function MessageField({
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
         rows={rows}
+        // In Arabic an English message still reads left to right as it is typed; an empty field
+        // keeps the page's direction, for its placeholder.
+        dir={isArabic() && text ? "auto" : undefined}
         maxLength={CHAT_MESSAGE_MAX_LENGTH}
         placeholder={placeholder}
         disabled={disabled}

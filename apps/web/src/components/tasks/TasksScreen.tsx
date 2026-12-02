@@ -138,9 +138,11 @@ export function TasksScreen() {
     move.mutate(
       { id: task.id, status, beforeId },
       {
-        onError: (error) => toast.error(`#${task.number} didn't move`, errorMessage(error)),
+        onError: (error) =>
+          toast.error(t("#{number} didn't move", { number: task.number }), errorMessage(error)),
         onSuccess: () => {
-          if (status === "DONE" && task.status !== "DONE") toast.success(`#${task.number} done`);
+          if (status === "DONE" && task.status !== "DONE")
+            toast.success(t("#{number} done", { number: task.number }));
         },
       },
     );
@@ -151,7 +153,7 @@ export function TasksScreen() {
       { id: deleted.id, archived: false },
       {
         onSuccess: () => {
-          toast.success(`#${deleted.number} is back`);
+          toast.success(t("#{number} is back", { number: deleted.number }));
           setDeleted(null);
         },
         onError: (error) => toast.error(t("It couldn't come back"), errorMessage(error)),
@@ -238,14 +240,12 @@ export function TasksScreen() {
             onClick={() => setFiltersOpen((open) => !open)}
             className="sm:hidden"
           >
-            {rich("Filter{detail}", {
-              detail:
-                narrowing > 0 ? (
-                  <span className="inline-flex size-5 items-center justify-center rounded-full bg-enmo text-xs font-semibold text-on-enmo tabular-nums">
-                    {narrowing}
-                  </span>
-                ) : null,
-            })}
+            {t("Filter")}
+            {narrowing > 0 ? (
+              <span className="inline-flex size-5 items-center justify-center rounded-full bg-enmo text-xs font-semibold text-on-enmo tabular-nums">
+                {narrowing}
+              </span>
+            ) : null}
           </Button>
         </div>
         <div
@@ -265,8 +265,7 @@ export function TasksScreen() {
               { value: "none", label: t("Unassigned") },
               ...people.map((member) => ({
                 value: member.id,
-                label:
-                  member.id === me.id ? t("{member} (me)", { member: member.name }) : member.name,
+                label: member.id === me.id ? t("{name} (me)", { name: member.name }) : member.name,
               })),
             ]}
             className="w-44 max-sm:w-full"
@@ -362,9 +361,9 @@ export function TasksScreen() {
                   onClick={() => setDoneDays(TEAM_TASK_DONE_DAYS_MAX)}
                   className="text-start text-xs text-steel underline-offset-2 hover:text-paper hover:underline"
                 >
-                  {rich("Showing the last {doneDays} days. Show {olderDoneCount} older", {
-                    doneDays,
-                    olderDoneCount: board.data.olderDoneCount,
+                  {t("Showing the last {days} days. Show {count} older", {
+                    days: doneDays,
+                    count: board.data.olderDoneCount,
                   })}
                 </button>
               ) : null

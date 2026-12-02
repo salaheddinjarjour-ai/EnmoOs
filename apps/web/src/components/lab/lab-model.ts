@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tList, tMessage } from "@/i18n";
 import type { AssetDto, AssetKind, PostDto, PostType } from "@enmo/shared";
 import type { VaultFilters } from "@/components/vault/vault-model";
 import { onlyDryRun } from "@/components/post/publishing";
@@ -100,7 +100,7 @@ export function usualRenderLabel(kind: AssetKind): string {
   const seconds = TYPICAL_RENDER_SEC[kind];
   return seconds < 60
     ? t("Usually ready in under a minute")
-    : t("Usually ready in about {round} min", { round: Math.round(seconds / 60) });
+    : t("Usually ready in about {count} min", { count: Math.round(seconds / 60) });
 }
 
 export function renderProgress(
@@ -128,7 +128,7 @@ export function renderProgress(
     label:
       remaining < 60
         ? t("Less than a minute left")
-        : t("About {ceil} min left", { ceil: Math.ceil(remaining / 60) }),
+        : t("About {count} min left", { count: Math.ceil(remaining / 60) }),
     usual,
     overdue: false,
   };
@@ -269,9 +269,7 @@ export function planZip<T extends Pick<AssetDto, "bytes">>(
 export function namesLine(takes: readonly Named[], shown = 2): string {
   const names = takes.slice(0, shown).map((take) => downloadName(take));
   const rest = takes.length - names.length;
-  return rest > 0
-    ? t("{names} and {rest} more", { names: names.join(", "), rest })
-    : names.join(" and ");
+  return tList(rest > 0 ? [...names, t("{count} more##files", { count: rest })] : names);
 }
 
 /* ── Tabs ───────────────────────────────────────────────────────────────────────────────────── */
@@ -446,7 +444,9 @@ export function deliverableStatus(post: StatusPost): DeliverableStatus {
       const round = post.currentApproval;
       if (round?.status === "PENDING" && !round.canDecide) {
         return {
-          label: t("Waiting for {stepName}", { stepName: round.stepName ?? "approval" }),
+          label: round.stepName
+            ? t("Waiting for {stepName}", { stepName: tMessage(round.stepName) })
+            : t("Waiting for approval"),
           tone: "ready",
         };
       }

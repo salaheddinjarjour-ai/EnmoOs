@@ -32,11 +32,11 @@ export function publishMark(status: PublishStatus): PublishMarkStatus {
     case "QUEUED":
       return { label: t("Queued"), tone: "working" };
     case "PUBLISHING":
-      return { label: t("Publishing"), tone: "working" };
+      return { label: t("Publishing##state"), tone: "working" };
     case "PUBLISHED":
       return { label: t("Live"), tone: "live" };
     case "FAILED":
-      return { label: t("Failed"), tone: "failed" };
+      return { label: t("Failed##publishing"), tone: "failed" };
     case "CANCELLED":
       return { label: t("Cancelled"), tone: "cancelled" };
   }

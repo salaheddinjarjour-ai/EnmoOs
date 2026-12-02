@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t, tPlural } from "@/i18n";
+import { t, tList, tPlural } from "@/i18n";
 import {
   carryCaptionEdit,
   COPY_LIMITS,
@@ -44,47 +44,30 @@ import { formatSeconds } from "./format";
  * edit). Saving a post that is in (or past) approval opens a new approval round.
  */
 
-/** "Instagram and Facebook" */
-function listNames(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return t("{names} and {names2}", {
-    names: names.slice(0, -1).join(", "),
-    names2: names[names.length - 1],
-  });
-}
-
 /** What the editor says, before anything is typed, about the round an edit would close. */
 export function roundNotice(post: PostDto): string | null {
   const approval = post.currentApproval;
   if (!approval) return null;
   if (approval.status === "PENDING") {
-    const step =
-      approval.stepCount > 1
-        ? t(", at step {currentStep} of {stepCount}", {
-            currentStep: approval.currentStep + 1,
-            stepCount: approval.stepCount,
-          })
-        : "";
-    return t(
-      "Round {round} is open on this post{step}. Saving closes it, approvals already given with it, and opens a new round.",
-      { round: approval.round, step },
-    );
+    return approval.stepCount > 1
+      ? t(
+          "Round {round} is open on this post, at step {step} of {steps}. Saving closes it, approvals already given with it, and opens a new round.",
+          { round: approval.round, step: approval.currentStep + 1, steps: approval.stepCount },
+        )
+      : t(
+          "Round {round} is open on this post. Saving closes it, approvals already given with it, and opens a new round.",
+          { round: approval.round },
+        );
   }
   if (approval.status === "APPROVED") {
     const scheduled = post.publishing.some(
       (entry) => entry.status === "SCHEDULED" || entry.status === "QUEUED",
     );
     return scheduled
-      ? scheduled
-        ? t(
-            "This post is approved and scheduled. Saving opens a new approval round and takes it off the schedule.",
-          )
-        : t("This post is approved and scheduled. Saving opens a new approval round.")
-      : scheduled
-        ? t(
-            "This post is approved. Saving opens a new approval round and takes it off the schedule.",
-          )
-        : t("This post is approved. Saving opens a new approval round.");
+      ? t(
+          "This post is approved and scheduled. Saving opens a new approval round and takes it off the schedule.",
+        )
+      : t("This post is approved. Saving opens a new approval round.");
   }
   return null;
 }
@@ -126,9 +109,7 @@ export function CopyEditor({
   const reopensApproval =
     post.currentApproval?.status === "PENDING" || post.currentApproval?.status === "APPROVED";
   const notice = roundNotice(post);
-  const platformNames = listNames(
-    draft.platformCaptions.map((entry) => PLATFORM_LABEL[entry.platform]),
-  );
+  const platforms = tList(draft.platformCaptions.map((entry) => PLATFORM_LABEL[entry.platform]));
 
   function patch(changes: Partial<CopywriterOutput>) {
     setDraft((current) => ({ ...current, ...changes }));
@@ -223,11 +204,11 @@ export function CopyEditor({
               ? tPlural(
                   draft.platformCaptions.length,
                   {
-                    one: "The {platformNames} caption below is what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.",
+                    one: "The {platforms} caption below is what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.",
                     other:
-                      "The {platformNames} captions below are what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.",
+                      "The {platforms} captions below are what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.",
                   },
-                  { platformNames },
+                  { platforms },
                 )
               : undefined
           }
@@ -250,9 +231,9 @@ export function CopyEditor({
       {draft.script ? (
         <Section
           title={t("Script")}
-          aside={t("{seconds} · hook at {seconds2}", {
-            seconds: formatSeconds(draft.script.totalDurationSec),
-            seconds2: formatSeconds(draft.script.hookTimestampSec),
+          aside={t("{length} · hook at {hookTime}", {
+            length: formatSeconds(draft.script.totalDurationSec),
+            hookTime: formatSeconds(draft.script.hookTimestampSec),
           })}
         >
           <Input
@@ -271,10 +252,10 @@ export function CopyEditor({
             {draft.script.scenes.map((scene, index) => (
               <li key={scene.index} className="rounded-lg border border-line p-4">
                 <p className="mb-3 text-xs text-steel font-medium">
-                  {rich("Scene {index} · {seconds}–{seconds2}", {
+                  {t("Scene {index} · {from}–{to}", {
                     index: index + 1,
-                    seconds: formatSeconds(scene.startSec),
-                    seconds2: formatSeconds(scene.startSec + scene.durationSec),
+                    from: formatSeconds(scene.startSec),
+                    to: formatSeconds(scene.startSec + scene.durationSec),
                   })}
                 </p>
                 <div className="flex flex-col gap-3">

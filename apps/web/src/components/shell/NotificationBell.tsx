@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t, tPlural } from "@/i18n";
+import { rich, t, tMessage, tPlural } from "@/i18n";
 import type { AlertDto, ApprovalRequestDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -21,6 +21,7 @@ import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { usePasswordResets } from "@/hooks/usePasswordReset";
 import { useCan, useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
+import { commaList } from "@/lib/comma-list";
 import { formatNavCount } from "@/lib/nav";
 import { appOrigin, notificationMessage } from "@/lib/whatsapp";
 import { BELL_BADGE_CLASS, BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
@@ -94,22 +95,23 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
     };
   }, [open]);
 
-  const alertRow = (alert: AlertDto, tone: RowTone) => (
-    <Row
-      key={alert.id}
-      href={alert.href ?? "/command"}
-      tone={tone}
-      label={ALERT_KIND_LABEL[alert.kind]}
-      text={alert.message}
-      at={alert.createdAt}
-      onNavigate={() => setOpen(false)}
-      share={{ text: alert.message }}
-      dismissal={{
-        what: `${ALERT_KIND_LABEL[alert.kind]}, ${alert.message}`,
-        onDismiss: () => dismiss(alert),
-      }}
-    />
-  );
+  const alertRow = (alert: AlertDto, tone: RowTone) => {
+    const label = ALERT_KIND_LABEL[alert.kind];
+    const text = tMessage(alert.message);
+    return (
+      <Row
+        key={alert.id}
+        href={alert.href ?? "/command"}
+        tone={tone}
+        label={label}
+        text={text}
+        at={alert.createdAt}
+        onNavigate={() => setOpen(false)}
+        share={{ text }}
+        dismissal={{ what: commaList([label, text]), onDismiss: () => dismiss(alert) }}
+      />
+    );
+  };
 
   return (
     <div ref={root} className="relative">
@@ -199,8 +201,8 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 key={review.id}
                 href={`/brief/${encodeURIComponent(review.campaign.id)}`}
                 tone="amber"
-                label={t("{reviewerName} asked for changes", {
-                  reviewerName: review.reviewerName || t("The client"),
+                label={t("{who} asked for changes", {
+                  who: review.reviewerName || t("The client"),
                 })}
                 text={
                   <>
@@ -258,9 +260,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
             {older.length > 0 ? (
               <div className="mt-1 border-t border-line pt-1">
                 <p className="px-4 pt-2 pb-1 text-xs font-medium text-steel">
-                  {rich("Older than {BELL_STALE_DAYS} weeks · not counted", {
-                    BELL_STALE_DAYS: BELL_STALE_DAYS / 7,
-                  })}
+                  {t("Older than {count} weeks · not counted", { count: BELL_STALE_DAYS / 7 })}
                 </p>
                 {older.map((alert) => alertRow(alert, "steel"))}
               </div>
@@ -353,7 +353,7 @@ function Row({
       {share ? (
         <WhatsAppPicker
           className="mt-1"
-          what={`${label}, ${share.text}`}
+          what={commaList([label, share.text])}
           message={(to) =>
             notificationMessage(
               { label: share.label ?? label, text: share.text, href },

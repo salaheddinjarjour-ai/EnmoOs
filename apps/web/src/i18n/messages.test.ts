@@ -3,7 +3,7 @@ import path from "node:path";
 import * as shared from "@enmo/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { collectLeaks, collectMessages, placeholders } from "../../scripts/i18n.mjs";
-import { AR, PARTS } from "./ar";
+import { AR, ARRIVING, PARTS } from "./ar";
 import { activate, rich, t, tMessage, tPlural, type Entry } from "./index";
 
 /*
@@ -48,6 +48,8 @@ describe("the Arabic dictionary", () => {
     const seen = new Map<string, string>();
     const twice: string[] = [];
     for (const [part, entries] of Object.entries(PARTS)) {
+      // The server says some of the app's own words too; the app's Arabic is the one shown.
+      if (part === "server") continue;
       for (const key of Object.keys(entries)) {
         if (seen.has(key)) twice.push(`${key}: ${seen.get(key)} and ${part}`);
         seen.set(key, part);
@@ -93,6 +95,9 @@ const TITLES = (() => {
   return found;
 })();
 
+/** The parts of the shared maps that only code reads: names of fields, not words. */
+const CODES = new Set(["clientFields"]);
+
 /** The shared package's words that the web shows (i18n/shared.ts). */
 const SHARED = (() => {
   const found = new Set<string>();
@@ -100,11 +105,13 @@ const SHARED = (() => {
     if (typeof value === "string") {
       if (
         /[A-Za-z]{2}/.test(value) &&
-        /[a-z]/.test(value) &&
+        (/[a-z]/.test(value) || value === "QA") &&
         !/^[\w.-]*[._/-][\w./-]*$/.test(value)
       )
         found.add(value);
-    } else if (value && typeof value === "object") Object.values(value).forEach(words);
+    } else if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) if (!CODES.has(key)) words(item);
+    }
   };
   const source = readFileSync(path.join(import.meta.dirname, "shared.ts"), "utf8");
   for (const [, name] of source.matchAll(/tEach\(shared\.([A-Z_]+)\)/g)) {
@@ -169,6 +176,39 @@ describe("the engine", () => {
     );
     expect(tMessage("Failed")).toBe("تعذّر");
     expect(tMessage("What a person wrote")).toBe("What a person wrote");
+  });
+
+  it("takes only a number for a number", () => {
+    activate("ar", {
+      "{count} posts archived": { few: "أُرشفت {count} منشورات", other: "أُرشف {count}" },
+    });
+    expect(tMessage("3 posts archived")).toBe("أُرشفت 3 منشورات");
+    expect(tMessage("The posts archived")).toBe("The posts archived");
+  });
+
+  it("recognises only what can arrive finished, not every sentence of the app", () => {
+    activate("ar", { "Started at {time}": "بدأ في {time}", Failed: "تعذّر" }, { Failed: "تعذّر" });
+    expect(tMessage("Started at the corner café")).toBe("Started at the corner café");
+    expect(tMessage("Failed")).toBe("تعذّر");
+  });
+
+  it("leaves what people and agents write alone, and quickly", () => {
+    activate("ar", AR, ARRIVING);
+    const written = [
+      "Started with the hook, then moved to the offer: two posts, one reel and a story for the weekend.",
+      "Barada Pack's rolls are ready. Please check the second post: the price looks wrong, and the logo is small.",
+      "I've kept the campaign to one idea per post. The first shows the roll on a pallet, the second a pair of hands at the bench.",
+      "Can we move Thursday's post to Friday at 6 pm?",
+      "Yes, approve the plan.",
+    ];
+    for (const text of written) expect(tMessage(text)).toBe(text);
+    const began = performance.now();
+    for (let index = 0; index < 40; index += 1) {
+      tMessage(
+        `${index}: ${written[2]!} ${written[1]!} ${written[0]!} ${written[2]!}`.slice(0, 600),
+      );
+    }
+    expect(performance.now() - began).toBeLessThan(2_000);
   });
 
   it("puts elements where the Arabic wants them", () => {

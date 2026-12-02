@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 import type {
   CampaignDto,
   PostClientReview,
@@ -36,12 +36,11 @@ export function pageSummary(posts: readonly Pick<PublicReviewPost, "answer">[]):
     return t("Nothing is ready for you to review yet. Please check back soon.");
   const waiting = posts.filter(needsAnswer).length;
   if (waiting === 0) return t("Thank you. You have answered every post.");
-  return waiting === 1
-    ? t("1 post is waiting for your answer. Read it, then approve it or ask for changes.")
-    : t(
-        "{waiting} posts are waiting for your answer. Read each one, then approve it or ask for changes.",
-        { waiting },
-      );
+  return tPlural(waiting, {
+    one: "{count} post is waiting for your answer. Read it, then approve it or ask for changes.",
+    other:
+      "{count} posts are waiting for your answer. Read each one, then approve it or ask for changes.",
+  });
 }
 
 /** What the client said about a post, in their own voice: "You approved this." */
@@ -132,13 +131,26 @@ export function clientReviewLine(review: PostClientReview | undefined): string |
   if (!answer) {
     return review.required ? t("Needs the client's approval before it is scheduled") : null;
   }
+  const said = answerLine(answer);
+  return review.waiting ? t("{answer}. Scheduling waits for the client", { answer: said }) : said;
+}
+
+function answerLine(answer: NonNullable<PostClientReview["answer"]>): string {
   const who = answer.reviewerName || t("The client");
-  const earlier = answer.outOfDate ? t(" (an earlier version)") : "";
-  const held = review.waiting ? t(". Scheduling waits for the client") : "";
-  if (answer.decision === "APPROVED")
-    return t("{who} approved it{earlier}{held}", { who, earlier, held });
-  const words = answer.comment ? `: “${clipped(answer.comment)}”` : "";
-  return t("{who} asked for changes{earlier}{words}{held}", { who, earlier, words, held });
+  if (answer.decision === "APPROVED") {
+    return answer.outOfDate
+      ? t("{who} approved it (an earlier version)", { who })
+      : t("{who} approved it", { who });
+  }
+  if (!answer.comment) {
+    return answer.outOfDate
+      ? t("{who} asked for changes (an earlier version)", { who })
+      : t("{who} asked for changes", { who });
+  }
+  const words = clipped(answer.comment);
+  return answer.outOfDate
+    ? t("{who} asked for changes (an earlier version): “{words}”", { who, words })
+    : t("{who} asked for changes: “{words}”", { who, words });
 }
 
 /** How the tile's client line is toned: green when it clears the way, amber when it holds it up. */

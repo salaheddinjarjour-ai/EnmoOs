@@ -120,7 +120,7 @@ function AcceptInviteForm({ token, invite }: { token: string; invite: InvitePrev
           autoComplete="new-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          hint={t("At least {PASSWORD_MIN_LENGTH} characters.", { PASSWORD_MIN_LENGTH })}
+          hint={t("At least {count} characters.", { count: PASSWORD_MIN_LENGTH })}
           error={errors.password}
           required
         />

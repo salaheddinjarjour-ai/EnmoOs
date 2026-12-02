@@ -80,7 +80,7 @@ export function TaskRows({
                   {due ? (
                     <Badge
                       tone={DUE_TONE[due.tone]}
-                      title={t("Due {dueDate}", { dueDate: task.dueDate })}
+                      title={t("Due {date}", { date: task.dueDate })}
                     >
                       {due.label}
                     </Badge>

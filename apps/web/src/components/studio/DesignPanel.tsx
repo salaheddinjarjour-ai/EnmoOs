@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import {
   CaptionIcon,
   CardAnim,
@@ -50,17 +50,18 @@ const LABEL: Readonly<Record<string, string>> = {
   push: t("Push in"),
   pull: t("Pull out"),
   drift: t("Drift"),
-  cut: t("Cut"),
+  cut: t("Cut##transition"),
   punch: t("Punch"),
   fade: t("Crossfade"),
   slideUp: t("Slide up"),
   whipLeft: t("Whip left"),
   whipRight: t("Whip right"),
-  type: "Type letter by letter",
+  type: t("Type letter by letter"),
   rise: t("Rise in whole"),
+  upper: t("upper"),
   lower: t("Lower band"),
   middle: t("Middle band"),
-  none: t("None"),
+  none: t("None##option"),
   underline: t("Underline"),
   swoosh: t("Swoosh"),
   circle: t("Circle"),
@@ -69,18 +70,18 @@ const LABEL: Readonly<Record<string, string>> = {
   alert: t("Alert red"),
   soft: t("Soft settle"),
   hard: t("Hard hit"),
-  key: "Key word",
+  key: t("Key word"),
   stretch: t("Kashida stretch"),
-  icon: "Stretch with icon",
+  icon: t("Stretch with icon"),
   strike: t("Strike through"),
   pop: t("Pop"),
   clock: t("Clock"),
-  phone: t("Phone"),
+  phone: t("Phone##icon"),
   heart: t("Heart"),
   eye: t("Eye"),
   coin: t("Coin"),
   small: t("Small"),
-  medium: t("Medium"),
+  medium: t("Medium##size"),
   large: t("Large"),
   stats: t("Counters"),
   chips: t("Chips"),
@@ -222,7 +223,7 @@ export function DesignPanel({
   return (
     <div className="flex flex-col gap-7">
       <Section
-        title={t("Scene {position}", { position: position + 1 })}
+        title={t("Scene {index}", { index: position + 1 })}
         aside={
           <span className="flex gap-2">
             <button
@@ -254,7 +255,7 @@ export function DesignPanel({
             onChange={(durationSec) => dispatch({ type: "sceneLength", position, durationSec })}
           />
           <Choice
-            label={t("Camera")}
+            label={t("Camera##move")}
             value={entry.treatment}
             values={SceneTreatment.options}
             error={problem(`${path}.treatment`)}
@@ -296,9 +297,9 @@ export function DesignPanel({
 
       <Section
         title={t("Cards")}
-        aside={t("{count} of {cardsPerSceneMax}", {
+        aside={t("{count} of {max}", {
           count: entry.cards.length,
-          cardsPerSceneMax: DESIGN_LIMITS.cardsPerSceneMax,
+          max: DESIGN_LIMITS.cardsPerSceneMax,
         })}
       >
         {problem(`${path}.cards`) && entry.cards.length === 0 ? (
@@ -516,14 +517,14 @@ function CardFields({
           onClick={onPick}
           className="text-sm font-medium text-paper hover:text-enmo"
         >
-          {rich("Card {cardIndex}", { cardIndex: cardIndex + 1 })}
+          {t("Card {index}", { index: cardIndex + 1 })}
         </button>
         {!disabled ? (
           <button
             type="button"
-            aria-label={t("Remove card {cardIndex} of scene {position}", {
-              cardIndex: cardIndex + 1,
-              position: position + 1,
+            aria-label={t("Remove card {card} of scene {scene}", {
+              card: cardIndex + 1,
+              scene: position + 1,
             })}
             onClick={() => dispatch({ type: "removeCard", position, cardIndex })}
             className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
@@ -651,7 +652,7 @@ function LineFields({
     <div className="flex flex-col gap-2 rounded-lg border border-line/70 p-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
         <Input
-          label={t("Line {lineIndex}", { lineIndex: lineIndex + 1 })}
+          label={t("Line {index}", { index: lineIndex + 1 })}
           dir="auto"
           value={line.text}
           error={problem(".text")}

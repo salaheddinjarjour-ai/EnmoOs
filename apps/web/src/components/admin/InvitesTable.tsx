@@ -18,9 +18,9 @@ import { ROW_CLASS, TABLE_CLASS, TBODY_CLASS, TableSection, Td, Th, THEAD_CLASS 
 
 const STATUS: Readonly<Record<InviteStatus, { tone: BadgeTone; label: string }>> = {
   PENDING: { tone: "neutral", label: t("Pending") },
-  ACCEPTED: { tone: "positive", label: t("Accepted") },
-  REVOKED: { tone: "muted", label: t("Revoked") },
-  EXPIRED: { tone: "warning", label: t("Expired") },
+  ACCEPTED: { tone: "positive", label: t("Accepted##invite") },
+  REVOKED: { tone: "muted", label: t("Revoked##invite") },
+  EXPIRED: { tone: "warning", label: t("Expired##invite") },
 };
 
 export function InvitesTable() {

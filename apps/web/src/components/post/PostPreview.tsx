@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import { aspectRatioFor, pixelSizeFor, type PostDto, type VisualStyleTokens } from "@enmo/shared";
 import { UserText } from "@/components/ui/UserText";
 import { cx } from "@/components/ui/cx";
@@ -22,7 +22,8 @@ import { previewText } from "./format";
  * frame shimmers in its final shape. Before any visual, the frame sets the hook and overlay lines over
  * Void Black in the client's palette (primary for the hook, text for overlays, accent for the
  * rule); before the Copywriter lands it shimmers too. The play badge is only for a clip that
- * plays: a picture the test server drew is marked "Test picture", video shot or not.
+ * plays: a picture the test server drew is marked "Test picture", video shot or not. The frame is a
+ * picture of the post, so it keeps its left-to-right layout in Arabic; only our words in it turn.
  */
 
 export type PreviewSize = "full" | "compact" | "thumb";
@@ -102,7 +103,7 @@ function VisualPreview({
 
   if (visual.mode === "rendering") {
     return (
-      <div className={frame}>
+      <div dir="ltr" className={frame}>
         <TakeFrame
           take={visual.lead}
           size={master}
@@ -117,11 +118,10 @@ function VisualPreview({
   const { take, count } = visual;
   // A clip with no poster has no still to wash the frame with: TakeFrame shows its first frame.
   const still = stillUrlOf(take);
-  const unit = post.type === "CAROUSEL" ? "slides" : "shots";
   const rendering = post.currentAssets.filter((asset) => isRendering(asset.status)).length;
   const mark = takeMark(take, post.placeholderVisuals === true);
   return (
-    <div className={frame}>
+    <div dir="ltr" className={frame}>
       {/* The take itself, blurred, fills the frame around a take shorter than 9:16. */}
       {still ? <TakeImage src={still} alt="" className="scale-110 opacity-40 blur-xl" /> : null}
       <TakeFrame take={take} size={master} alt={alt} eager outlined={false} fill />
@@ -133,7 +133,9 @@ function VisualPreview({
                 {visual.index + 1}/{count}
               </span>
               <span className="sr-only">
-                {count} {unit}
+                {post.type === "CAROUSEL"
+                  ? t("{count} slides", { count })
+                  : t("{count} shots", { count })}
               </span>
             </span>
           ) : null}
@@ -147,9 +149,12 @@ function VisualPreview({
                 <span />
               )}
               {rendering > 0 ? (
-                <span className="inline-flex h-5 items-center gap-1 rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper backdrop-blur-sm">
+                <span
+                  dir="auto"
+                  className="inline-flex h-5 items-center gap-1 rounded-full bg-void/75 px-1.5 tabular-nums text-xs text-paper backdrop-blur-sm"
+                >
                   <span aria-hidden className="size-1.5 animate-agent-pulse rounded-full bg-enmo" />
-                  {rich("{rendering} rendering", { rendering })}
+                  {t("{rendering} rendering", { rendering })}
                 </span>
               ) : null}
             </span>
@@ -177,6 +182,7 @@ function TextPreview({
     return (
       <div
         role="img"
+        dir="ltr"
         aria-label={t("{ref} preview, still being written", { ref: post.ref })}
         className={cx(
           "shimmer relative flex aspect-[9/16] shrink-0 flex-col justify-end border border-line bg-void",
@@ -185,7 +191,7 @@ function TextPreview({
         )}
       >
         {size === "full" ? (
-          <span aria-hidden className="text-xs text-steel font-medium">
+          <span aria-hidden dir="auto" className="text-xs text-steel font-medium">
             {t("Drafting…")}
           </span>
         ) : null}
@@ -197,6 +203,7 @@ function TextPreview({
   return (
     <div
       role="img"
+      dir="ltr"
       aria-label={t("{ref} preview: {hook}", { ref: post.ref, hook: text.hook })}
       className={cx(
         "relative flex aspect-[9/16] shrink-0 flex-col overflow-hidden border border-line bg-void",
@@ -232,7 +239,9 @@ function TextPreview({
           className="mt-2 flex items-center justify-between gap-2 text-xs text-steel font-medium"
         >
           <span>{post.ref}</span>
-          <span className="truncate">{text.meta}</span>
+          <span dir="auto" className="truncate">
+            {text.meta}
+          </span>
         </p>
       )}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import { ForgotPasswordRequest, PASSWORD_RESET_TTL_MINUTES } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -33,9 +33,9 @@ export function ForgotPasswordScreen() {
         <AuthPanel title={t("Your request is with the admins")}>
           <div role="status" className="flex flex-col gap-4 text-sm leading-relaxed text-steel">
             <p>
-              {rich(
-                "If that email has an account, an admin will send you a link, usually on WhatsApp. It works once, for {PASSWORD_RESET_TTL_MINUTES} minutes.",
-                { PASSWORD_RESET_TTL_MINUTES },
+              {t(
+                "If that email has an account, an admin will send you a link, usually on WhatsApp. It works once, for {count} minutes.",
+                { count: PASSWORD_RESET_TTL_MINUTES },
               )}
             </p>
             <p>
@@ -65,6 +65,8 @@ export function ForgotPasswordScreen() {
             inputMode="email"
             autoCapitalize="none"
             enterKeyHint="send"
+            dir="ltr"
+            inputClassName="text-app-start"
             autoFocus
             value={email}
             onChange={(event) => setEmail(event.target.value)}

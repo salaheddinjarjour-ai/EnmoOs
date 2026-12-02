@@ -88,14 +88,15 @@ export function CurrentWork() {
                   {needsSomeone(row) ? <Badge tone="warning">{t("Needs someone")}</Badge> : null}
                 </span>
                 <span className="text-xs text-steel">
-                  {rich("{detail}{workLine} · an agent last moved {time}", {
-                    detail: row.clientName ? (
-                      <>
-                        <span dir="auto">{row.clientName}</span>
-                        {" · "}
-                      </>
-                    ) : null,
-                    workLine: workLine(row),
+                  {row.clientName ? (
+                    <>
+                      <span dir="auto">{row.clientName}</span>
+                      {" · "}
+                    </>
+                  ) : null}
+                  {workLine(row)}
+                  {" · "}
+                  {rich("an agent last moved {time}", {
                     time: <RelativeTime iso={row.lastActivity} />,
                   })}
                 </span>
@@ -104,7 +105,7 @@ export function CurrentWork() {
                 <ButtonLink
                   href={row.agentsHref}
                   size="sm"
-                  aria-label={t("Agents: {row}", { row: row.name })}
+                  aria-label={t("Agents: {campaign}", { campaign: row.name })}
                 >
                   {t("Agents")}
                 </ButtonLink>
@@ -112,7 +113,7 @@ export function CurrentWork() {
                   href={row.activityHref}
                   size="sm"
                   variant="ghost"
-                  aria-label={t("Activity: {row}", { row: row.name })}
+                  aria-label={t("Activity: {campaign}", { campaign: row.name })}
                 >
                   {t("Activity")}
                 </ButtonLink>

@@ -87,6 +87,7 @@ export function MediaPlayer({
       <div className="flex flex-col gap-1">
         <audio
           key={attempt}
+          dir="ltr"
           controls
           preload="none"
           autoPlay={autoPlay}
@@ -106,6 +107,7 @@ export function MediaPlayer({
     <div className={cx("relative", wrapperClassName ?? "w-fit max-w-full")}>
       <video
         key={attempt}
+        dir="ltr"
         ref={videoRef}
         controls
         preload={autoPlay ? "auto" : "none"}

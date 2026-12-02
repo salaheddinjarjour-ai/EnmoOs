@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import { formatMinor, type MediaPlanDto } from "@enmo/shared";
 import { mediaPlanApprovalBlock } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Name } from "@/components/ui/Name";
 import { Textarea } from "@/components/ui/Textarea";
+import { UserText } from "@/components/ui/UserText";
 import { formatDateTime } from "@/components/ui/time";
 import { useApproveMediaPlan, useReviseMediaPlan } from "@/hooks/useMediaPlans";
 import { errorMessage } from "@/lib/api";
@@ -131,21 +132,22 @@ export function MediaPlanCard({
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3 className="font-display text-base font-medium text-paper">
-          {rich("Version {version}", { version: plan.version })}
+          {t("Version {version}", { version: plan.version })}
         </h3>
         <Badge tone={statusTone(plan)} dot>
           {statusLabel(plan)}
         </Badge>
         <span className="text-sm text-steel">
-          {formatMinor(plan.totalBudgetMinor, plan.currency)}
-          {plan.requestedBy ? (
-            <>
-              {rich(", asked for by {requestedBy}", {
-                requestedBy: <Name>{plan.requestedBy.name}</Name>,
+          {plan.requestedBy
+            ? rich("{money}, asked for by {name}, {time}", {
+                money: formatMinor(plan.totalBudgetMinor, plan.currency),
+                name: <Name>{plan.requestedBy.name}</Name>,
+                time: formatDateTime(plan.createdAt),
+              })
+            : t("{money}, {time}", {
+                money: formatMinor(plan.totalBudgetMinor, plan.currency),
+                time: formatDateTime(plan.createdAt),
               })}
-            </>
-          ) : null}
-          , {formatDateTime(plan.createdAt)}
         </span>
         {written ? (
           <Button size="sm" variant="ghost" className="ms-auto" onClick={() => downloadCsv(plan)}>
@@ -166,7 +168,9 @@ export function MediaPlanCard({
 
       {plan.status === "FAILED" ? (
         <div className="flex flex-col gap-3">
-          <FormAlert>{plan.error ?? t("This plan could not be drafted.")}</FormAlert>
+          <FormAlert>
+            {plan.error ? tMessage(plan.error) : t("This plan could not be drafted.")}
+          </FormAlert>
           {onAskAgain ? (
             <div>
               <Button variant="secondary" size="sm" onClick={onAskAgain}>
@@ -179,21 +183,22 @@ export function MediaPlanCard({
 
       {written ? (
         <>
-          <p className="text-sm leading-relaxed text-paper/90">{plan.summary}</p>
+          <p className="text-sm leading-relaxed text-paper/90">
+            <UserText>{plan.summary}</UserText>
+          </p>
           {plan.status === "APPROVED" ? (
             <p className="text-sm leading-relaxed text-steel">
               {plan.approvedAt
-                ? rich(
-                    "Approved by {approvedBy}, {dateTime}. A person now applies it by hand in the ad accounts.",
+                ? t(
+                    "Approved by {name}, {time}. A person now applies it by hand in the ad accounts.",
                     {
-                      approvedBy: plan.approvedBy?.name ?? t("a manager"),
-                      dateTime: formatDateTime(plan.approvedAt),
+                      name: plan.approvedBy?.name ?? t("a manager"),
+                      time: formatDateTime(plan.approvedAt),
                     },
                   )
-                : rich(
-                    "Approved by {approvedBy}. A person now applies it by hand in the ad accounts.",
-                    { approvedBy: plan.approvedBy?.name ?? t("a manager") },
-                  )}
+                : t("Approved by {name}. A person now applies it by hand in the ad accounts.", {
+                    name: plan.approvedBy?.name ?? t("a manager"),
+                  })}
             </p>
           ) : null}
           {plan.status === "SUPERSEDED" ? (

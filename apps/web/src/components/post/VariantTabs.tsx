@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import { PLATFORM_LIMITS, type Platform, type PostDto, type VisualStyleTokens } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { cx } from "@/components/ui/cx";
 import { Tabs } from "@/components/ui/Tabs";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { HashtagLine } from "./HashtagLine";
 import { publishLine } from "./publishing";
 import { DryRunTag, PublishMark } from "./PublishStatus";
 import { FrameThumb, VariantPreview } from "./VariantPreview";
@@ -94,7 +95,7 @@ function TabLabel({ tab }: { tab: VariantTab }) {
           <span className="sr-only">{t(", live")}</span>
         </span>
       ) : status === "FAILED" ? (
-        <span title={t("Failed")} className="size-1.5 rounded-full bg-red-400">
+        <span title={t("Failed##publishing")} className="size-1.5 rounded-full bg-red-400">
           <span className="sr-only">{t(", failed")}</span>
         </span>
       ) : null}
@@ -122,13 +123,11 @@ function VariantPanel({
       {tab.format ? (
         <div className="flex min-w-[15rem] flex-1 flex-col gap-5">
           <p className="text-xs text-steel font-medium">
-            {frames.length === 0 ? (
-              rich("{facts} · not cut yet", {
-                facts: formatFacts(tab.format, tab.kind, frames.length),
-              })
-            ) : (
-              <>{formatFacts(tab.format, tab.kind, frames.length)}</>
-            )}
+            {frames.length === 0
+              ? t("{facts} · not cut yet", {
+                  facts: formatFacts(tab.format, tab.kind, frames.length),
+                })
+              : formatFacts(tab.format, tab.kind, frames.length)}
           </p>
           <PublishState tab={tab} timeZone={timeZone} />
           {tab.platform === "TIKTOK" ? <TikTokRules /> : null}
@@ -161,12 +160,18 @@ function PublishState({ tab, timeZone }: { tab: VariantTab; timeZone: string }) 
           className="self-start text-sm text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
         >
           {t("View live post")}
-          <span aria-hidden> ↗</span>
+          <span aria-hidden>
+            {" "}
+            <span className="flip-rtl">↗</span>
+          </span>
         </a>
       ) : null}
       {line.error ? (
-        <p className="rounded-md border border-red-400/25 bg-red-500/[0.06] px-2.5 py-1.5 text-xs text-red-200">
-          {line.error}
+        <p
+          dir="auto"
+          className="rounded-md border border-red-400/25 bg-red-500/[0.06] px-2.5 py-1.5 text-xs text-red-200 text-app-start"
+        >
+          {tMessage(line.error)}
         </p>
       ) : null}
     </section>
@@ -225,7 +230,10 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
           })}
           className="tabular-nums text-xs text-steel "
         >
-          <span className={cx(fit.overChars && "text-red-300")}>{fit.chars}</span>
+          {/* "184 / 2,200": what is used comes first, whichever way the line runs. */}
+          <bdi dir="ltr" className={cx(fit.overChars && "text-red-300")}>
+            {fit.chars}
+          </bdi>
           <span aria-hidden> · </span>
           <span className="sr-only">{t("characters,")} </span>
           <span className={cx(fit.overTags && "text-red-300")}>{fit.tags}</span>
@@ -235,11 +243,13 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
         {tab.text.caption}
       </p>
       {tags ? (
-        <p className="tabular-nums text-xs leading-relaxed break-words text-steel">{tags}</p>
+        <p className="tabular-nums text-xs leading-relaxed break-words text-steel">
+          <HashtagLine hashtags={tab.text.hashtags} />
+        </p>
       ) : null}
       {over ? (
         <p role="note" className="text-xs text-red-300">
-          {rich("Over {platform}'s limit: it won't publish until it's shorter.", {
+          {t("Over {platform}'s limit: it won't publish until it's shorter.", {
             platform: PLATFORM_LABEL[tab.platform],
           })}
         </p>
@@ -256,7 +266,7 @@ function SceneStrip({ tab }: { tab: VariantTab }) {
   return (
     <section aria-label={t("Scene frames")} className="flex flex-col gap-2">
       <h4 className="text-xs text-steel font-medium">
-        {rich("Scenes · {count}", { count: frames.length })}
+        {t("Scenes · {count}", { count: frames.length })}
       </h4>
       <ol className="flex flex-wrap gap-2">
         {frames.map((frame, index) => (

@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tPlural } from "@/i18n";
 import type { PostDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
@@ -52,7 +52,6 @@ export function DeliverablesPanel({
   const [shelf, setShelf] = useState<DeliverableShelf>("all");
   const [waitingOnMe, setWaitingOnMe] = useState(false);
   const { pictures, list: pictureList } = useConversationPictures(client?.id ?? null);
-  const pictureCount = `${pictures.length}${pictureList.hasNextPage ? "+" : ""}`;
   const fromConversations = (
     <ConversationPictures clientId={client?.id ?? null} onOpen={onOpenPicture} />
   );
@@ -118,6 +117,23 @@ export function DeliverablesPanel({
 
   const shown = filterDeliverables(all, shelf, waitingOnMe, isDecidable);
   const waiting = all.filter(isDecidable).length;
+  const countLine =
+    shown.length === all.length
+      ? tPlural(shown.length, { one: "{count} deliverable", other: "{count} deliverables" })
+      : tPlural(
+          shown.length,
+          { one: "{count} deliverable of {total}", other: "{count} deliverables of {total}" },
+          { total: all.length },
+        );
+  const picturesLine =
+    shelf !== "all" || waitingOnMe || pictures.length === 0
+      ? null
+      : pictureList.hasNextPage
+        ? t("{count}+ pictures from conversations", { count: pictures.length })
+        : tPlural(pictures.length, {
+            one: "{count} picture from conversations",
+            other: "{count} pictures from conversations",
+          });
 
   return (
     <div className="flex flex-col gap-4">
@@ -152,54 +168,13 @@ export function DeliverablesPanel({
               : "border-line text-steel hover:text-paper",
           )}
         >
-          {rich("Waiting on you{waiting}", {
-            waiting: <span className="tabular-nums text-xs">{waiting}</span>,
-          })}
+          {t("Waiting on you")}
+          <span className="tabular-nums text-xs">{waiting}</span>
         </button>
       </div>
 
       <p className="text-xs font-medium text-steel">
-        {shown.length === 1
-          ? shown.length !== all.length
-            ? rich("{count} deliverable of {count2}{detail}", {
-                count: shown.length,
-                count2: all.length,
-                detail:
-                  shelf === "all" && !waitingOnMe && pictures.length > 0
-                    ? pictureCount === "1"
-                      ? t(" · {pictureCount} picture from conversations", { pictureCount })
-                      : t(" · {pictureCount} pictures from conversations", { pictureCount })
-                    : "",
-              })
-            : rich("{count} deliverable{detail}", {
-                count: shown.length,
-                detail:
-                  shelf === "all" && !waitingOnMe && pictures.length > 0
-                    ? pictureCount === "1"
-                      ? t(" · {pictureCount} picture from conversations", { pictureCount })
-                      : t(" · {pictureCount} pictures from conversations", { pictureCount })
-                    : "",
-              })
-          : shown.length !== all.length
-            ? rich("{count} deliverables of {count2}{detail}", {
-                count: shown.length,
-                count2: all.length,
-                detail:
-                  shelf === "all" && !waitingOnMe && pictures.length > 0
-                    ? pictureCount === "1"
-                      ? t(" · {pictureCount} picture from conversations", { pictureCount })
-                      : t(" · {pictureCount} pictures from conversations", { pictureCount })
-                    : "",
-              })
-            : rich("{count} deliverables{detail}", {
-                count: shown.length,
-                detail:
-                  shelf === "all" && !waitingOnMe && pictures.length > 0
-                    ? pictureCount === "1"
-                      ? t(" · {pictureCount} picture from conversations", { pictureCount })
-                      : t(" · {pictureCount} pictures from conversations", { pictureCount })
-                    : "",
-              })}
+        {[countLine, picturesLine].filter(Boolean).join(" · ")}
       </p>
 
       {shown.length === 0 ? (

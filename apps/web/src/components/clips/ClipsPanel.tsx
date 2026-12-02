@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage, tPlural } from "@/i18n";
 import type { UploadDto } from "@enmo/shared";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -74,7 +74,10 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
                   })
                 }
               >
-                {kept === 1 ? t("Render the kept clip") : t("Render {kept} kept clips", { kept })}
+                {tPlural(kept, {
+                  one: "Render the kept clip",
+                  other: "Render {count} kept clips",
+                })}
               </Button>
             ) : null}
           </div>
@@ -83,7 +86,7 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
 
       {sample ? <p className="text-xs leading-snug text-amber-200">{sample}</p> : null}
       {list && !list.canRender && list.renderNote ? (
-        <p className="text-xs text-steel">{list.renderNote}</p>
+        <p className="text-xs text-steel">{tMessage(list.renderNote)}</p>
       ) : null}
       {line ? (
         <p

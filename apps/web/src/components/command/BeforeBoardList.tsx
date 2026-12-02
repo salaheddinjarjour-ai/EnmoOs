@@ -52,7 +52,8 @@ export function BeforeBoardList({
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <Link
                   href={href}
-                  className="w-fit max-w-full truncate text-sm font-medium text-paper hover:underline hover:underline-offset-4"
+                  dir="auto"
+                  className="w-fit max-w-full truncate text-app-start text-sm font-medium text-paper hover:underline hover:underline-offset-4"
                 >
                   {row.name}
                 </Link>

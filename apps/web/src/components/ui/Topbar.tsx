@@ -87,7 +87,7 @@ function HomeLink({ className }: { className?: string }) {
     >
       <Logo className="text-[17px]" />
       <span className="rounded-md border border-line-strong bg-raised px-1.5 py-[3px] text-xs leading-none tabular-nums text-steel">
-        {t("OS")}
+        OS
       </span>
     </Link>
   );

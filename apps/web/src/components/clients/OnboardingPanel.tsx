@@ -1,6 +1,6 @@
 "use client";
 
-import { t, tPlural } from "@/i18n";
+import { t, tMessage, tPlural } from "@/i18n";
 import { ONBOARDING_LIMITS, type ClientDto, type OnboardingProposalDto } from "@enmo/shared";
 import { useRef, useState } from "react";
 import { EditorSection } from "@/components/clients/EditorFrame";
@@ -208,7 +208,7 @@ function Questions({
       {open.map((question) => (
         <Textarea
           key={question.id}
-          label={question.question}
+          label={<bdi>{question.question}</bdi>}
           rows={2}
           maxLength={ONBOARDING_LIMITS.noteChars}
           value={answers[question.id] ?? ""}
@@ -256,7 +256,7 @@ function Sources({ proposal }: { proposal: OnboardingProposalDto }) {
               <span className="truncate text-sm text-paper text-app-start" dir="auto">
                 {source.label}
               </span>
-              <span className="text-xs text-steel">{source.detail}</span>
+              <span className="text-xs text-steel">{tMessage(source.detail)}</span>
             </li>
           );
         })}

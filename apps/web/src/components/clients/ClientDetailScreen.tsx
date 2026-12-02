@@ -200,7 +200,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
         meta={
           <>
             <span className="tabular-nums text-xs text-steel">
-              /{client.slug} · {client.timezone}
+              <bdi dir="ltr">/{client.slug}</bdi> · <bdi dir="ltr">{client.timezone}</bdi>
             </span>
             <PlatformBadges platforms={client.enabledPlatforms} />
             {archived ? (
@@ -400,7 +400,9 @@ function ClientDetail({ client }: { client: ClientDto }) {
         open={confirmingArchive}
         onClose={() => setConfirmingArchive(false)}
         title={t("Archive {client}?", { client: client.name })}
-        description="The client is hidden from the list and its settings become read-only. Its history (campaigns, posts, assets) is kept."
+        description={t(
+          "The client is hidden from the list and its settings become read-only. Its history (campaigns, posts, assets) is kept.",
+        )}
         confirmLabel={t("Archive client")}
         pending={archive.isPending}
         error={archive.isError ? errorMessage(archive.error) : null}

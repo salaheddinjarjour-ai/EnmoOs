@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tList } from "@/i18n";
 import {
   profileFromDiscovery,
   type ClientDiscovery,
@@ -18,37 +18,35 @@ import { PALETTE_SLOTS, paletteSlotIsSet } from "@/components/profile/profile-mo
 /** The fields profileFromDiscovery filled, in words, for the import note. */
 export function filledFields(profile: DiscoveryProfile): string[] {
   const fields: string[] = [];
-  if (profile.name) fields.push("name");
+  if (profile.name) fields.push(t("name"));
   if (profile.brandVoice) fields.push(t("brand voice"));
   if (profile.keywords || profile.imagery || profile.avoid) fields.push(t("visual style"));
-  if (profile.typography) fields.push("fonts");
-  if (profile.platforms) fields.push("platforms");
+  if (profile.typography) fields.push(t("fonts"));
+  if (profile.platforms) fields.push(t("platforms"));
   return fields;
-}
-
-/** "LinkedIn, X and YouTube". */
-function inWords(items: readonly string[]): string {
-  return items.length < 2
-    ? (items[0] ?? "")
-    : t("{items} and {at}", { items: items.slice(0, -1).join(", "), at: items.at(-1) });
 }
 
 /** The New client dialog's note on a questionnaire it just read. */
 export function importNote(discovery: ClientDiscovery, profile: DiscoveryProfile): string {
-  const others = profile.otherPlatforms
-    ? t(" Also asked for {inWords}, which EnmoOS doesn't post to yet.", {
-        inWords: inWords(profile.otherPlatforms),
-      })
-    : "";
-  return t(
-    "{count} answers from {source}. Filled in: {filledFields}.{others} All answers are kept with the client for the agents.",
-    {
+  const fields = filledFields(profile);
+  const sentences = [
+    t("{count} answers from {source}.", {
       count: discovery.answers.length,
       source: discovery.source,
-      filledFields: filledFields(profile).join(", ") || t("nothing recognised"),
-      others,
-    },
-  );
+    }),
+    fields.length > 0
+      ? t("Filled in: {fields}.", { fields: fields.reduce((a, b) => t("{a}, {b}", { a, b })) })
+      : t("Filled in: nothing recognised."),
+  ];
+  if (profile.otherPlatforms) {
+    sentences.push(
+      t("Also asked for {platforms}, which EnmoOS doesn't post to yet.", {
+        platforms: tList(profile.otherPlatforms),
+      }),
+    );
+  }
+  sentences.push(t("All answers are kept with the client for the agents."));
+  return sentences.join(" ");
 }
 
 /**
@@ -56,9 +54,9 @@ export function importNote(discovery: ClientDiscovery, profile: DiscoveryProfile
  * it, and whether it is a guess. Only the text colour picked to read on the background has neither.
  */
 export function paletteColorNote(slot: DiscoveryPaletteSlot, color: DiscoveryPaletteColor): string {
-  const picked = slot === "text" && color.guessed && color.name === null;
-  const name = picked ? t("to read on the background") : (color.name ?? "");
-  return color.guessed ? t("{name} (a guess)", { name }).trim() : name;
+  if (!color.guessed) return color.name ?? "";
+  if (color.name) return t("{name} (a guess)", { name: color.name });
+  return slot === "text" ? t("to read on the background (a guess)") : t("(a guess)");
 }
 
 /** Whether any colour of the suggested palette is a guess from a name, not a code the client gave. */
@@ -85,8 +83,8 @@ export function discoveryNotes(client: ClientDto): string[] {
   const notes: string[] = [];
   if (profile.otherPlatforms) {
     notes.push(
-      t("Also asked for {inWords}. EnmoOS doesn't post there yet, so plan those by hand.", {
-        inWords: inWords(profile.otherPlatforms),
+      t("Also asked for {platforms}. EnmoOS doesn't post there yet, so plan those by hand.", {
+        platforms: tList(profile.otherPlatforms),
       }),
     );
   }
@@ -94,8 +92,8 @@ export function discoveryNotes(client: ClientDto): string[] {
   if (profile.colorsNamed && !paletteSet) {
     notes.push(
       t(
-        "Colours named: “{colorsNamed}”. The palette is still the default greys: set it on the Visual style tab, or read the website on the Profile tab.",
-        { colorsNamed: profile.colorsNamed },
+        "Colours named: “{colours}”. The palette is still the default greys: set it on the Visual style tab, or read the website on the Profile tab.",
+        { colours: profile.colorsNamed },
       ),
     );
   }

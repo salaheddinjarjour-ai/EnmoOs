@@ -132,7 +132,8 @@ function Setup({ client }: { client: ClientDto }) {
       : null,
     sources.website === "read" ? t("website read") : null,
   ].filter((part): part is string => part !== null);
-  const materials = read.length > 0 ? read.join(", ") : t("Nothing read yet");
+  const materials =
+    read.length > 0 ? read.reduce((a, b) => t("{a}, {b}", { a, b })) : t("Nothing read yet");
 
   function open() {
     complete.mutate(undefined, {
@@ -303,6 +304,8 @@ function WebsiteCard({
           disabled={readOnlyReason !== null}
           autoComplete="off"
           spellCheck={false}
+          dir="ltr"
+          inputClassName="text-app-start"
           className="min-w-0 flex-1 basis-72"
         />
         {readOnlyReason === null ? (

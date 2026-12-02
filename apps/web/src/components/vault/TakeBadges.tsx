@@ -46,7 +46,7 @@ const STATUS_LABEL: Readonly<Record<AssetStatus, string>> = {
   QUEUED: t("Queued"),
   RENDERING: t("Rendering"),
   READY: t("Ready"),
-  FAILED: t("Failed"),
+  FAILED: t("Failed##render"),
   REJECTED: t("Rejected"),
 };
 

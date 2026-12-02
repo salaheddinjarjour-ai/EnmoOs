@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { intlLocale, rich, t, tMessage } from "@/i18n";
 import type { AgentName, AgentRunDto, Issue } from "@enmo/shared";
 import { AGENT_LABEL } from "@/i18n/shared";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -8,6 +8,7 @@ import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { useAgentRun, useAgentRuns, useLiveAttempts } from "@/hooks/useAgentActivity";
 import { useCampaignTasks } from "@/hooks/useCampaigns";
 import {
@@ -90,7 +91,7 @@ export function AgentActivityDrawer({
 }
 
 const STATE_BADGE: Readonly<Record<WorkState, { tone: BadgeTone; label: string }>> = {
-  live: { tone: "positive", label: t("Live") },
+  live: { tone: "positive", label: t("Live##agent") },
   waiting: { tone: "neutral", label: t("Rendering") },
   queued: { tone: "muted", label: t("Queued") },
   done: { tone: "neutral", label: t("Done") },
@@ -291,14 +292,10 @@ function WorkDetail({ item }: { item: WorkItem }) {
                     : "border-line text-steel hover:text-paper",
                 )}
               >
-                {rich("Attempt {attempt}{value}", {
+                {rich("Attempt {attempt}<quiet> · {outcome}</quiet>", {
                   attempt: attempt.attempt,
-                  value: (
-                    <span className="text-steel">
-                      {" · "}
-                      {outcome ? OUTCOME_LABEL[outcome] : "writing"}
-                    </span>
-                  ),
+                  quiet: (text) => <span className="text-steel">{text}</span>,
+                  outcome: outcome ? OUTCOME_LABEL[outcome] : t("writing##attempt"),
                 })}
               </button>
             );
@@ -346,11 +343,11 @@ function contentOf(attempt: AttemptView, detail: AgentRunDto | undefined): Attem
     };
   }
   const { run } = attempt;
-  const meta = t("{model} · {inputTokens} in · {outputTokens} out · {latencyMs}s", {
+  const meta = t("{model} · {input} in · {output} out · {seconds}s", {
     model: run.model,
-    inputTokens: run.inputTokens.toLocaleString(),
-    outputTokens: run.outputTokens.toLocaleString(),
-    latencyMs: (run.latencyMs / 1000).toFixed(1),
+    input: run.inputTokens.toLocaleString(intlLocale("en-US")),
+    output: run.outputTokens.toLocaleString(intlLocale("en-US")),
+    seconds: (run.latencyMs / 1000).toFixed(1),
   });
   if (detail) {
     return {
@@ -413,10 +410,12 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
               <li key={index} className="flex gap-2.5 leading-relaxed">
                 {issue.path || outcome !== "API_ERROR" ? (
                   <span className="shrink-0 tabular-nums text-[12px] text-amber-200">
-                    {issue.path || "reply"}
+                    {issue.path || t("reply")}
                   </span>
                 ) : null}
-                <span className="text-paper/85">{issue.message}</span>
+                <span className="text-paper/85">
+                  <UserText>{tMessage(issue.message)}</UserText>
+                </span>
               </li>
             ))}
           </ul>
@@ -428,7 +427,7 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
           <JsonView value={result} />
         </Block>
       ) : (
-        <Block label={content.streaming ? t("Writing") : t("Reply")}>
+        <Block label={content.streaming ? t("Writing##now") : t("Reply")}>
           <StreamingCode text={content.text} streaming={content.streaming} />
         </Block>
       )}
@@ -497,7 +496,7 @@ function StreamingProse({ text, streaming }: { text: string; streaming: boolean 
           key={index}
           className="text-[14px] leading-relaxed text-paper/85 [&:not(:first-child)]:mt-3"
         >
-          {paragraph}
+          <UserText>{paragraph}</UserText>
           {streaming && index === paragraphs.length - 1 ? <Caret /> : null}
         </p>
       ))}
@@ -520,7 +519,11 @@ function StreamingCode({ text, streaming }: { text: string; streaming: boolean }
       onScroll={onScroll}
       className="max-h-96 overflow-y-auto rounded-lg border border-line bg-void/40 px-4 py-3.5"
     >
-      <pre className="tabular-nums text-[12px] leading-relaxed break-words whitespace-pre-wrap text-paper/80">
+      {/* The reply as the model writes it, JSON: left to right in either language. */}
+      <pre
+        dir="ltr"
+        className="tabular-nums text-[12px] leading-relaxed break-words whitespace-pre-wrap text-paper/80"
+      >
         {text}
         {streaming ? <Caret /> : null}
       </pre>

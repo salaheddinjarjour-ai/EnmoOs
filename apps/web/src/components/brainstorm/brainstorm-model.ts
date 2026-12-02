@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { rich, t } from "@/i18n";
 import {
   BrainstormKind,
   brainstormLinkHost,
@@ -6,6 +6,7 @@ import {
   youtubeVideoId,
   type BrainstormItemDto,
 } from "@enmo/shared";
+import type { ReactNode } from "react";
 import { BRAINSTORM_PROVIDER_LABEL } from "@/i18n/shared";
 
 /*
@@ -36,43 +37,38 @@ export const CHOOSE_CLIENT_TO_CAPTURE = t(
 
 export interface IdeaStep {
   title: string;
-  /** The sentence in pieces: a client's name is its own piece, so it can be isolated inline. */
-  parts: ReadonlyArray<string | { client: string }>;
-}
-
-/** A step's sentence as plain text. */
-export function stepText(step: IdeaStep): string {
-  return step.parts.map((part) => (typeof part === "string" ? part : part.client)).join("");
+  body: ReactNode;
 }
 
 /**
  * "From idea to work": what the app does with an idea, step by step, and nothing it doesn't. Ideas
  * become the Brief composer's text (never sent by themselves); in the Brief one picture is made as
- * soon as it is asked for, and a campaign only once its plan is approved.
+ * soon as it is asked for, and a campaign only once its plan is approved. `client` is the chosen
+ * client's name as the screen shows it (isolated inline), or null without one.
  */
-export function ideaFlow(clientName: string | null): IdeaStep[] {
+export function ideaFlow(client: ReactNode): IdeaStep[] {
   return [
     {
       title: t("Save an idea"),
-      parts: [
-        t("A note, a link, an image or a voice note, kept with the client for the whole team."),
-      ],
+      body: t("A note, a link, an image or a voice note, kept with the client for the whole team."),
     },
     {
       title: t("Turn it into a brief"),
-      parts: [
-        t("Choose ideas and they open in "),
-        ...(clientName ? [{ client: clientName }, "'s"] : [t("the client's")]),
-        t(" Brief as your message, sent only when you send it."),
-      ],
+      body:
+        client === null
+          ? t(
+              "Choose ideas and they open in the client's Brief as your message, sent only when you send it.",
+            )
+          : rich(
+              "Choose ideas and they open in {client}'s Brief as your message, sent only when you send it.",
+              { client },
+            ),
     },
     {
       title: t("Make it in Brief"),
-      parts: [
-        t(
-          "Ask for one picture and it is made right away; a campaign is made once its plan is approved.",
-        ),
-      ],
+      body: t(
+        "Ask for one picture and it is made right away; a campaign is made once its plan is approved.",
+      ),
     },
   ];
 }

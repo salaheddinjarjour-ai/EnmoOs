@@ -71,7 +71,7 @@ export function BrainstormCard({
           // A put-away card leaves the board: say where it went and how to get it back.
           if (body.archived === true) {
             toast.success(
-              t("Put away"),
+              t("Put away##done"),
               t("Choose “Show put-away ideas” to see it and bring it back."),
             );
           } else if (body.archived === false) {
@@ -93,8 +93,8 @@ export function BrainstormCard({
         <Checkbox
           label={
             <span className="sr-only">
-              {rich("Choose “{itemHeading}” for a brief", {
-                itemHeading: <UserText>{itemHeading(item)}</UserText>,
+              {rich("Choose “{idea}” for a brief", {
+                idea: <UserText>{itemHeading(item)}</UserText>,
               })}
             </span>
           }
@@ -103,7 +103,7 @@ export function BrainstormCard({
         />
         <Badge tone="muted">{KIND_LABEL[item.kind]}</Badge>
         {item.pinned ? <Badge>{t("Pinned")}</Badge> : null}
-        {archived ? <Badge tone="muted">{t("Put away")}</Badge> : null}
+        {archived ? <Badge tone="muted">{t("Put away##state")}</Badge> : null}
         {showClient ? (
           <span dir="auto" className="truncate text-xs text-steel text-app-start">
             {item.client.name}
@@ -147,7 +147,7 @@ export function BrainstormCard({
           onClick={() => setCommenting((open) => !open)}
         >
           {item.commentCount > 0
-            ? t("Comments ({commentCount})", { commentCount: item.commentCount })
+            ? t("Comments ({count})", { count: item.commentCount })
             : t("Comment")}
         </Button>
         {canWrite ? (
@@ -170,7 +170,7 @@ export function BrainstormCard({
               disabled={update.isPending}
               onClick={() => change({ archived: !archived })}
             >
-              {archived ? t("Bring back") : t("Put away")}
+              {archived ? t("Bring back##idea") : t("Put away")}
             </Button>
           </>
         ) : null}
@@ -184,6 +184,7 @@ export function BrainstormCard({
 function Body({ item }: { item: BrainstormItemDto }) {
   const name = namedHeading(item);
   const href = safeLinkHref(item.url);
+  const host = href ? brainstormLinkHost(href) : null;
   const byline = previewByline(item);
   // A note's text is its body; for the rest it is the team's words about the saved thing.
   const words = item.text.trim();
@@ -213,7 +214,7 @@ function Body({ item }: { item: BrainstormItemDto }) {
           {item.embed ? (
             <>{byline}</>
           ) : (
-            rich("{byline}. No preview came back for this link.", { byline })
+            t("{byline}. No preview came back for this link.", { byline })
           )}
         </p>
       ) : null}
@@ -232,9 +233,7 @@ function Body({ item }: { item: BrainstormItemDto }) {
           rel="noopener noreferrer"
           className="w-fit max-w-full truncate text-xs text-steel underline-offset-2 hover:text-paper hover:underline"
         >
-          {rich("Open on {brainstormLinkHost}", {
-            brainstormLinkHost: brainstormLinkHost(href) ?? t("the site"),
-          })}
+          {host ? t("Open on {host}", { host }) : t("Open on the site")}
         </a>
       ) : null}
     </div>
@@ -252,7 +251,7 @@ function LinkMedia({ item, heading }: { item: BrainstormItemDto; heading: string
       <iframe
         src={`${frame}?autoplay=1&rel=0`}
         title={heading}
-        allow={t("autoplay; encrypted-media; picture-in-picture; fullscreen")}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
         className="aspect-video w-full rounded-lg bg-void"

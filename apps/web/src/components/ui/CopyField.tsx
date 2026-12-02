@@ -45,6 +45,8 @@ export function CopyField({
         <input
           id={controlId}
           readOnly
+          // An address reads left to right in Arabic too.
+          dir="ltr"
           value={value}
           aria-describedby={describedBy}
           onFocus={(event) => event.currentTarget.select()}

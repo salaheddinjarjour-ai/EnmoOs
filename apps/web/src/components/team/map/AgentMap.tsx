@@ -41,9 +41,9 @@ import {
  */
 
 const STATE_LABEL: Readonly<Record<NodeState, string>> = {
-  idle: "idle",
-  queued: "queued",
-  running: "working",
+  idle: t("idle##agent"),
+  queued: t("queued##agent"),
+  running: t("working##agent"),
   done: t("just finished"),
   stuck: t("needs a person"),
 };
@@ -259,7 +259,13 @@ export function AgentMap({
                     on && "map-edge-active",
                   )}
                 >
-                  <title>{`${AGENT_LABEL[edge.from]} → ${AGENT_LABEL[edge.to]}: ${edge.label}`}</title>
+                  <title>
+                    {t("{from} → {to}: {handoff}", {
+                      from: AGENT_LABEL[edge.from],
+                      to: AGENT_LABEL[edge.to],
+                      handoff: edge.label,
+                    })}
+                  </title>
                 </line>
               );
             })}
@@ -272,7 +278,10 @@ export function AgentMap({
                   role="button"
                   tabIndex={0}
                   aria-pressed={on}
-                  aria-label={`${node.label}, ${STATE_LABEL[state]}`}
+                  aria-label={t("{agent}, {state}", {
+                    agent: node.label,
+                    state: STATE_LABEL[state],
+                  })}
                   data-agent-node={node.agent}
                   data-state={state}
                   transform={`translate(${node.x} ${node.y})`}

@@ -1,6 +1,8 @@
 import { t } from "@/i18n";
 import { cx } from "@/components/ui/cx";
+import { Name } from "@/components/ui/Name";
 import { RelativeTime } from "@/components/ui/time";
+import { UserText } from "@/components/ui/UserText";
 import type { RevisionTurn } from "./vault-model";
 
 /*
@@ -27,7 +29,7 @@ export function RevisionChat({ turns }: { turns: readonly RevisionTurn[] }) {
         <li key={turn.id} className="flex flex-col gap-1.5">
           <div className="ms-10 flex flex-col items-end gap-1 self-end">
             <span className="text-xs text-steel">
-              {turn.who} · <RelativeTime iso={turn.at} />
+              <Name>{turn.who}</Name> · <RelativeTime iso={turn.at} />
             </span>
             <p
               className={cx(
@@ -35,7 +37,7 @@ export function RevisionChat({ turns }: { turns: readonly RevisionTurn[] }) {
                 turn.verbatim ? "bg-paper/[0.09] text-paper" : "border border-line text-steel",
               )}
             >
-              {turn.request}
+              <UserText>{turn.request}</UserText>
             </p>
           </div>
           {turn.by === "design" ? (

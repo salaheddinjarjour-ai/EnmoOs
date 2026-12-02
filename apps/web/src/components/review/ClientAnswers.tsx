@@ -105,7 +105,7 @@ function AnswerRow({
     <li className="flex flex-col gap-2.5 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-sm text-paper">
-          {review.post.ref} · {review.reviewerName || t("The client")}
+          {review.post.ref} · <Name>{review.reviewerName || t("The client")}</Name>
         </span>
         <Badge tone={tone}>{text}</Badge>
         <span className="text-xs text-steel">
@@ -153,12 +153,12 @@ function AnswerRow({
         </div>
       ) : review.handledAt ? (
         <p className="text-xs text-steel">
-          {rich("Dealt with{detail} {time}", {
-            detail: review.handledBy ? (
-              <> {rich("by {handledBy}", { handledBy: <Name>{review.handledBy.name}</Name> })}</>
-            ) : null,
-            time: <RelativeTime iso={review.handledAt} />,
-          })}
+          {review.handledBy
+            ? rich("Dealt with by {name} {time}", {
+                name: <Name>{review.handledBy.name}</Name>,
+                time: <RelativeTime iso={review.handledAt} />,
+              })
+            : rich("Dealt with {time}", { time: <RelativeTime iso={review.handledAt} /> })}
         </p>
       ) : null}
     </li>

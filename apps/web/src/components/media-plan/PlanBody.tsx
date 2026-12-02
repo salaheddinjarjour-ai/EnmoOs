@@ -1,11 +1,11 @@
-import { rich, t } from "@/i18n";
-import { formatKpiTarget, formatMinor, sharePercent, type MediaPlanDto } from "@enmo/shared";
-import { MEDIA_AUDIENCE_LABEL, MEDIA_GOAL_LABEL, MEDIA_KPI, PLATFORM_LABEL } from "@/i18n/shared";
+import { rich, t, tList } from "@/i18n";
+import { formatMinor, sharePercent, type MediaPlanDto } from "@enmo/shared";
+import { MEDIA_AUDIENCE_LABEL, MEDIA_GOAL_LABEL, PLATFORM_LABEL } from "@/i18n/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { UserText } from "@/components/ui/UserText";
-import { applyGroups, formatDay } from "./media-plan-model";
+import { applyGroups, formatDay, targetLine } from "./media-plan-model";
 
 /*
  * What a written plan says (Phase 2, unit H): the objective, the split of the budget, then per
@@ -38,7 +38,7 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
           <Badge tone="neutral" className="me-2">
             {MEDIA_GOAL_LABEL[body.goal]}
           </Badge>
-          {body.objective}
+          <UserText>{body.objective}</UserText>
         </p>
       </Block>
 
@@ -63,14 +63,12 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
                     {sharePercent(entry.budgetMinor, plan.totalBudgetMinor)}
                   </td>
                   <td className={CELL}>
-                    {rich("{day} to {day2}", {
-                      day: formatDay(entry.flightStart),
-                      day2: formatDay(entry.flightEnd),
+                    {t("{from} to {to}", {
+                      from: formatDay(entry.flightStart),
+                      to: formatDay(entry.flightEnd),
                     })}
                   </td>
-                  <td className={CELL}>
-                    {MEDIA_KPI[entry.kpi.metric].label}: {formatKpiTarget(entry.kpi, plan.currency)}
-                  </td>
+                  <td className={CELL}>{targetLine(entry.kpi, plan.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -91,21 +89,23 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
           {body.platforms.map((entry) => (
             <li key={entry.platform} className="rounded-xl border border-line p-4">
               <p className="text-sm font-medium text-paper">{PLATFORM_LABEL[entry.platform]}</p>
-              <p className="mt-1 text-sm leading-relaxed text-paper/80">{entry.reason}</p>
+              <p className="mt-1 text-sm leading-relaxed text-paper/80">
+                <UserText>{entry.reason}</UserText>
+              </p>
               <p className="mt-3 text-xs font-medium tracking-wide text-steel">{t("Audiences")}</p>
               <ul className="mt-1 flex flex-col gap-1.5">
                 {entry.audiences.map((audience) => (
                   <li key={audience.name} className="text-sm leading-relaxed text-paper/80">
-                    <span className="font-medium text-paper">{audience.name}</span>{" "}
+                    <UserText className="font-medium text-paper">{audience.name}</UserText>{" "}
                     <Badge tone="muted" className="mx-1">
                       {MEDIA_AUDIENCE_LABEL[audience.kind]}
                     </Badge>
-                    {audience.description}
+                    <UserText>{audience.description}</UserText>
                   </li>
                 ))}
               </ul>
               <p className="mt-3 text-xs font-medium tracking-wide text-steel">{t("Placements")}</p>
-              <p className="mt-1 text-sm text-paper/80">{entry.placements.join(", ")}</p>
+              <p className="mt-1 text-sm text-paper/80">{entry.placements.join(t(", ##list"))}</p>
             </li>
           ))}
         </ul>
@@ -132,7 +132,9 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
                     <td className={CELL}>{boost.postRef}</td>
                     <td className={CELL}>{PLATFORM_LABEL[boost.platform]}</td>
                     <td className={`${CELL} text-end tabular-nums`}>{money(boost.budgetMinor)}</td>
-                    <td className={CELL}>{boost.reason}</td>
+                    <td className={CELL}>
+                      <UserText>{boost.reason}</UserText>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -150,21 +152,26 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
                 className="rounded-xl border border-line p-4"
               >
                 <p className="text-sm font-medium text-paper">
-                  {test.name}{" "}
+                  <UserText>{test.name}</UserText>{" "}
                   <span className="font-normal text-steel">
-                    {rich("on {platform}, {money}", {
+                    {t("on {platform}, {money}", {
                       platform: PLATFORM_LABEL[test.platform],
                       money: money(test.budgetMinor),
                     })}
                   </span>
                 </p>
-                <p className="mt-1 text-sm leading-relaxed text-paper/80">{test.hypothesis}</p>
+                <p className="mt-1 text-sm leading-relaxed text-paper/80">
+                  <UserText>{test.hypothesis}</UserText>
+                </p>
                 <p className="mt-2 text-sm leading-relaxed text-paper/80">
-                  <span className="text-steel">{t("What changes:")}</span> {test.variable}.{" "}
-                  <span className="text-steel">{t("Versions:")}</span> {test.variants.join(" or ")}.
+                  <span className="text-steel">{t("What changes:")}</span>{" "}
+                  <UserText>{test.variable}</UserText>.{" "}
+                  <span className="text-steel">{t("Versions:")}</span>{" "}
+                  {test.variants.reduce((a, b) => t("{a} or {b}", { a, b }))}.
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-paper/80">
-                  <span className="text-steel">{t("Decided by:")}</span> {test.successMeasure}
+                  <span className="text-steel">{t("Decided by:")}</span>{" "}
+                  <UserText>{test.successMeasure}</UserText>
                 </p>
               </li>
             ))}
@@ -181,8 +188,8 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
                 className="rounded-xl border border-line p-4"
               >
                 <p className="text-sm font-medium text-paper">
-                  {rich("{postRef} on {platform}", {
-                    postRef: copy.postRef,
+                  {t("{post} on {platform}", {
+                    post: copy.postRef,
                     platform: PLATFORM_LABEL[copy.platform],
                   })}
                 </p>
@@ -190,11 +197,11 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
                   {copy.variants.map((variant, index) => (
                     <li key={index} className="text-sm leading-relaxed text-paper/80">
                       <span className="text-steel">
-                        {rich("Option {index}.", { index: index + 1 })}
+                        {t("Option {number}.", { number: index + 1 })}
                       </span>{" "}
-                      <span className="font-medium text-paper">{variant.headline}</span>
+                      <UserText className="font-medium text-paper">{variant.headline}</UserText>
                       <br />
-                      {variant.primaryText}{" "}
+                      <UserText>{variant.primaryText}</UserText>{" "}
                       <Badge tone="muted" className="ms-1">
                         {variant.callToAction}
                       </Badge>
@@ -211,7 +218,9 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
         <Block title={t("What this plan assumes")}>
           <ul className="list-disc ps-5 text-sm leading-relaxed text-paper/80">
             {body.assumptions.map((line) => (
-              <li key={line}>{line}</li>
+              <li key={line}>
+                <UserText>{line}</UserText>
+              </li>
             ))}
           </ul>
         </Block>
@@ -225,10 +234,8 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
                 {group.service} <span className="font-mono text-paper">{group.accountId}</span>
                 <span className="text-steel">
                   {" "}
-                  {rich("for {platforms}", {
-                    platforms: group.platforms
-                      .map((platform) => PLATFORM_LABEL[platform])
-                      .join(" and "),
+                  {t("for {platforms}", {
+                    platforms: tList(group.platforms.map((platform) => PLATFORM_LABEL[platform])),
                   })}
                 </span>
               </li>
@@ -237,16 +244,15 @@ export function PlanBody({ plan }: { plan: MediaPlanDto }) {
         ) : (
           <p className="text-sm leading-relaxed text-steel">
             {rich(
-              "No ad account id is saved for this client's platforms. Add it on {link} to see it here.",
+              "No ad account id is saved for this client's platforms. Add it on <link>{client}'s Connections tab</link> to see it here.",
               {
-                link: (
+                client: <UserText>{plan.client.name}</UserText>,
+                link: (text) => (
                   <Link
                     href={`/clients/${encodeURIComponent(plan.client.id)}?tab=connections`}
                     className="text-paper underline underline-offset-4"
                   >
-                    {rich("{client}'s Connections tab", {
-                      client: <UserText>{plan.client.name}</UserText>,
-                    })}
+                    {text}
                   </Link>
                 ),
               },

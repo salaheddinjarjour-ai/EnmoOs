@@ -45,10 +45,12 @@ export async function fileToRequest(
   mode: TeachRequestInput["mode"],
 ): Promise<TeachRequestInput> {
   const kind = fileKind(file.name);
-  if (!kind) throw new UnreadableFile("Drop a PDF, Word (.docx), Markdown or text file.");
+  if (!kind) throw new UnreadableFile(t("Drop a PDF, Word (.docx), Markdown or text file."));
   if (file.size > TEACH_LIMITS.fileMaxBytes) {
     throw new UnreadableFile(
-      `That file is larger than ${Math.round(TEACH_LIMITS.fileMaxBytes / (1024 * 1024))} MB.`,
+      t("That file is larger than {size} MB.", {
+        size: Math.round(TEACH_LIMITS.fileMaxBytes / (1024 * 1024)),
+      }),
     );
   }
   const bytes = new Uint8Array(await file.arrayBuffer());

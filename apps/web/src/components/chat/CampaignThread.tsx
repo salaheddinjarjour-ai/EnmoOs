@@ -254,9 +254,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
     }
     const field =
       (wanted === "reply"
-        ? root.querySelector<HTMLTextAreaElement>(
-            'section[aria-label="Clarifying question"] textarea:not(:disabled)',
-          )
+        ? root.querySelector<HTMLTextAreaElement>("[data-clarify] textarea:not(:disabled)")
         : null) ??
       root.querySelector<HTMLTextAreaElement>("[data-composer] textarea:not(:disabled)");
     field?.focus({ preventScroll: true });

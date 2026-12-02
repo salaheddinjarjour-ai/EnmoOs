@@ -1,6 +1,11 @@
-import { t } from "@/i18n";
-import { chainShortfalls, type ApprovalChain, type ClientDto, type TeamMember } from "@enmo/shared";
-import { describeShortfall } from "@/i18n/shared";
+import { t, tPlural } from "@/i18n";
+import {
+  chainShortfalls,
+  type ApprovalChain,
+  type ChainShortfall,
+  type ClientDto,
+  type TeamMember,
+} from "@enmo/shared";
 
 /*
  * What the team as it stands means for an approval chain: steps too few active teammates can
@@ -12,6 +17,27 @@ import { describeShortfall } from "@/i18n/shared";
 export const DEPARTED_APPROVERS = t(
   "Remove the named approvers who are deactivated or no longer on the team.",
 );
+
+/**
+ * What a step lacks, in the words of the shared describeShortfall (what the API answers), written
+ * out here because both of its numbers change the sentence in Arabic. With somebody eligible, a
+ * shortfall always needs two approvals or more.
+ */
+function shortfallWords({ eligible, required }: ChainShortfall): string {
+  return eligible === 0
+    ? tPlural(required, {
+        one: "needs {count} approval, but no active teammate can approve it",
+        other: "needs {count} approvals, but no active teammate can approve it",
+      })
+    : tPlural(
+        eligible,
+        {
+          one: "needs {required} approvals, but only {count} active teammate can approve it",
+          other: "needs {required} approvals, but only {count} active teammates can approve it",
+        },
+        { required },
+      );
+}
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -32,8 +58,8 @@ export function chainTeamIssues(
   for (const shortfall of chainShortfalls(chain, team)) {
     add(
       shortfall.step,
-      t("{capitalize}. Add approvers or ask for fewer approvals.", {
-        capitalize: capitalize(describeShortfall(shortfall)),
+      t("{problem}. Add approvers or ask for fewer approvals.", {
+        problem: capitalize(shortfallWords(shortfall)),
       }),
     );
   }
@@ -59,11 +85,11 @@ export function chainsNeedingAttention<T extends Pick<ClientDto, "approvalChain"
       .map((index) => {
         const shortfall = shortfalls.get(index);
         const problem = shortfall
-          ? describeShortfall(shortfall)
+          ? shortfallWords(shortfall)
           : t("names an approver who is deactivated or no longer on the team");
-        return t('Step {index} "{steps}": {problem}', {
-          index: index + 1,
-          steps: steps[index]?.name ?? "",
+        return t('Step {number} "{name}": {problem}', {
+          number: index + 1,
+          name: steps[index]?.name ?? "",
           problem,
         });
       });

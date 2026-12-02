@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import type { Platform, PostDto } from "@enmo/shared";
 import { useState } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
@@ -9,6 +9,7 @@ import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { UserText } from "@/components/ui/UserText";
 import { useClient } from "@/hooks/useClients";
 import { formatCalendarDay, qaNoteOf } from "./format";
 import { PlatformChips, PostTypeChip } from "./PlatformChips";
@@ -50,7 +51,9 @@ function roundLine(post: PostDto): string | null {
   if (!approval || approval.status !== "PENDING") return null;
   const waiting = approval.canDecide
     ? t("Waiting for your OK")
-    : t("Waiting on {stepName}", { stepName: approval.stepName ?? t("someone else") });
+    : t("Waiting on {stepName}", {
+        stepName: approval.stepName ? tMessage(approval.stepName) : t("someone else"),
+      });
   return approval.round > 1
     ? t("Version {round} · {waiting}", { round: approval.round, waiting })
     : waiting;
@@ -62,6 +65,8 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
   const [drawer, setDrawer] = useState<{ mode: DrawerMode; platform: Platform | null } | null>(
     null,
   );
+
+  const attention = post.attentionReason ? tMessage(post.attentionReason) : null;
 
   const open = (mode: DrawerMode, platform: Platform | null = null) =>
     onOpen ? onOpen(post, mode) : setDrawer({ mode, platform });
@@ -110,7 +115,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
               <PostTypeChip type={post.type} />
               {post.needsAttention || post.failed ? (
                 <span
-                  title={post.attentionReason ?? (post.failed ? t("Failed") : t("Needs attention"))}
+                  title={attention ?? (post.failed ? t("Failed") : t("Needs attention"))}
                   className={cx(
                     "size-1.5 shrink-0 rounded-full",
                     post.failed ? "bg-red-400" : "bg-amber-300",
@@ -163,7 +168,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
             failed={post.failed}
           />
           {post.needsAttention ? (
-            <Badge tone="warning" title={post.attentionReason ?? undefined}>
+            <Badge tone="warning" title={attention ?? undefined}>
               {t("Needs attention")}
             </Badge>
           ) : null}
@@ -206,7 +211,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
             )}
           >
             <span className="me-1.5 text-xs font-medium">{t("Manager QA")}</span>
-            {qaNote.text}
+            <UserText>{qaNote.text}</UserText>
           </p>
         ) : null}
         {round ? <p className="text-xs text-steel font-medium">{round}</p> : null}

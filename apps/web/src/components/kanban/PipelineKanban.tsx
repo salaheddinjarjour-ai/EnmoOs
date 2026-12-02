@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, richPlural, t } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 import { PIPELINE_CARDS_PER_COLUMN, type PipelineDto } from "@enmo/shared";
 import { KANBAN_COLUMN_LABEL } from "@/i18n/shared";
 import { useId, useState } from "react";
@@ -41,9 +41,8 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
     <section aria-label={t("Pipeline")} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
-          {rich("Pipeline{total}", {
-            total: <span className="tabular-nums text-xs text-steel">{pipeline.total}</span>,
-          })}
+          {t("Pipeline")}
+          <span className="tabular-nums text-xs text-steel">{pipeline.total}</span>
         </h2>
         {expanded ? null : (
           <ol aria-label={t("Posts per stage")} className="flex flex-wrap items-center gap-1.5">
@@ -54,7 +53,7 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
                 className="flex items-center gap-1.5"
               >
                 {index > 0 ? (
-                  <span aria-hidden className="text-xs text-steel/60">
+                  <span aria-hidden className="flip-rtl text-xs text-steel/60">
                     →
                   </span>
                 ) : null}
@@ -113,14 +112,14 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
                     </ul>
                     {hidden > 0 ? (
                       <p className="mt-auto px-1.5 pb-1 text-xs leading-snug text-steel">
-                        {richPlural(
+                        {tPlural(
                           hidden,
                           {
-                            one: "The newest {PIPELINE_CARDS_PER_COLUMN} of {count}; {count} older post isn't shown.",
+                            one: "The newest {shown} of {total}; {count} older post isn't shown.",
                             other:
-                              "The newest {PIPELINE_CARDS_PER_COLUMN} of {count}; {count} older posts aren't shown.",
+                              "The newest {shown} of {total}; {count} older posts aren't shown.",
                           },
-                          { PIPELINE_CARDS_PER_COLUMN, count: column.count },
+                          { shown: PIPELINE_CARDS_PER_COLUMN, total: column.count },
                         )}
                       </p>
                     ) : null}

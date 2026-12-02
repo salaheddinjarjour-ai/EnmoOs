@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import {
   CLIP_LIMITS,
   type ClipCandidateDto,
@@ -47,13 +47,13 @@ export function previewSrc(url: string, startMs: number, endMs: number): string 
 export function clipLength(startMs: number, endMs: number): string {
   const seconds = Math.max(0, Math.round((endMs - startMs) / 1000));
   return seconds < 60
-    ? `${seconds} s`
+    ? t("{seconds} s", { seconds })
     : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** "8.4 / 10". */
 export function scoreLabel(score: number): string {
-  return `${(Math.round(score * 10) / 10).toFixed(1)} / 10`;
+  return t("{score} / 10", { score: (Math.round(score * 10) / 10).toFixed(1) });
 }
 
 export function clipBadge(status: ClipCandidateDto["status"]): { label: string; tone: BadgeTone } {
@@ -67,7 +67,7 @@ export function clipBadge(status: ClipCandidateDto["status"]): { label: string; 
     case "READY":
       return { label: t("Ready"), tone: "positive" };
     case "FAILED":
-      return { label: t("Failed"), tone: "negative" };
+      return { label: t("Failed##clip"), tone: "negative" };
     case "DISMISSED":
       return { label: t("Dropped"), tone: "muted" };
   }
@@ -94,17 +94,13 @@ export function trimProblem(
     return t("Type the start and end as minutes and seconds, like 1:23.4.");
   if (endMs <= startMs) return t("The clip has to end after it starts.");
   if (endMs - startMs < CLIP_LIMITS.editMinMs) {
-    return t("A clip needs at least {editMinMs} seconds.", {
-      editMinMs: CLIP_LIMITS.editMinMs / 1000,
-    });
+    return t("A clip needs at least {count} seconds.", { count: CLIP_LIMITS.editMinMs / 1000 });
   }
   if (endMs - startMs > CLIP_LIMITS.editMaxMs) {
-    return t("A clip can be at most {editMaxMs} seconds.", {
-      editMaxMs: CLIP_LIMITS.editMaxMs / 1000,
-    });
+    return t("A clip can be at most {count} seconds.", { count: CLIP_LIMITS.editMaxMs / 1000 });
   }
   if (durationMs !== null && endMs > durationMs + 1000) {
-    return t("The recording is {clipTime} long.", { clipTime: formatClipTime(durationMs) });
+    return t("The recording is {length} long.", { length: formatClipTime(durationMs) });
   }
   return null;
 }
@@ -113,8 +109,12 @@ export function trimProblem(
 export function pickLine(pick: ClipPickState | null, clipCount: number): string | null {
   if (pick?.state === "QUEUED") return t("Waiting to look for clips…");
   if (pick?.state === "RUNNING") return t("Reading the transcript for clips…");
-  if (pick?.state === "FAILED") return pick.message ?? t("Looking for clips failed.");
-  if (pick?.state === "DONE" && clipCount === 0) return pick.message ?? t("No clips found.");
+  if (pick?.state === "FAILED") {
+    return pick.message ? tMessage(pick.message) : t("Looking for clips failed.");
+  }
+  if (pick?.state === "DONE" && clipCount === 0) {
+    return pick.message ? tMessage(pick.message) : t("No clips found.");
+  }
   return null;
 }
 

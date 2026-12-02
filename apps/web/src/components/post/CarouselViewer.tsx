@@ -11,7 +11,8 @@ import { clampSlide, slideForKey, slidePosition, swipeStep } from "./carousel";
  * Left/Right (and Home/End) on the focused viewport, a swipe on touch, and dots with the position
  * "n / N" under it. It stops at either end. Slides out of view are inert, so focus and screen
  * readers stay on the one shown. The viewport takes the caller's class and style (its native
- * aspect ratio), so the controls sit outside the frame they describe.
+ * aspect ratio), so the controls sit outside the frame they describe. It runs left to right in
+ * Arabic too, as the slides swipe on the platform.
  */
 
 export interface CarouselSlide {
@@ -59,8 +60,9 @@ export function CarouselViewer({
 
   return (
     <section
-      aria-roledescription="carousel"
+      aria-roledescription={t("carousel")}
       aria-label={label}
+      dir="ltr"
       style={style}
       className={cx("flex flex-col items-center gap-3", className)}
     >
@@ -98,7 +100,7 @@ export function CarouselViewer({
               <div
                 key={slide.key}
                 role="group"
-                aria-roledescription="slide"
+                aria-roledescription={t("slide")}
                 aria-label={t("{position} of {count}", { position: position + 1, count })}
                 aria-hidden={shown ? undefined : true}
                 inert={!shown}

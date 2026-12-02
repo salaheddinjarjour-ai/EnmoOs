@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t, tPlural } from "@/i18n";
+import { rich, t, tMessage, tPlural } from "@/i18n";
 import type { QueueDto, SettingRowDto, SystemOverviewDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
@@ -143,7 +143,7 @@ function Overview({ overview }: { overview: SystemOverviewDto }) {
                     <SettingValue row={row} />
                   </div>
                   {row.note ? (
-                    <p className="text-xs leading-relaxed text-steel">{row.note}</p>
+                    <p className="text-xs leading-relaxed text-steel">{tMessage(row.note)}</p>
                   ) : null}
                 </li>
               ))}
@@ -204,8 +204,7 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
         onClick={() => setOpen((shown) => !shown)}
         className="self-start"
       >
-        {t("All settings (")}
-        {settings.length})
+        {t("All settings ({count})", { count: settings.length })}
         <Glyph
           d="m4 6 4 4 4-4"
           className={cx(
@@ -241,7 +240,7 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
                   colSpan={4}
                   className="border-b border-line bg-raised px-3 py-2 text-start text-xs font-medium text-paper max-sm:block"
                 >
-                  {group}
+                  {tMessage(group)}
                 </th>
               </tr>
               {rows.map((row) => (
@@ -249,29 +248,29 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
                   key={row.name}
                   className="border-b border-line last:border-b-0 max-sm:block max-sm:py-2"
                 >
-                  <td data-label="Setting" className={TD}>
+                  <td data-label={t("Setting")} className={TD}>
                     <code className="font-mono text-[12px] text-paper max-sm:break-all sm:whitespace-nowrap">
                       {row.name}
                     </code>
                   </td>
-                  <td data-label="State" className={TD}>
+                  <td data-label={t("State")} className={TD}>
                     <StateBadge row={row} />
                   </td>
                   <td
-                    data-label="Value"
+                    data-label={t("Value")}
                     className={cx(TD, settingValue(row) === null && "max-sm:hidden")}
                   >
                     <SettingValue row={row} />
                   </td>
                   <td
-                    data-label="Note"
+                    data-label={t("Note")}
                     className={cx(
                       TD,
                       "text-xs leading-relaxed text-steel",
                       row.note === null && "max-sm:hidden",
                     )}
                   >
-                    {row.note}
+                    {row.note === null ? null : tMessage(row.note)}
                   </td>
                 </tr>
               ))}
@@ -319,7 +318,7 @@ export function Queues() {
                       >
                         <code className={MONO}>{scheduler.name}</code>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
-                          {line.missing ? <Badge tone="warning">{t("Missing")}</Badge> : null}
+                          {line.missing ? <Badge tone="warning">{t("Missing##job")}</Badge> : null}
                           {line.text}
                         </span>
                       </li>
@@ -358,7 +357,7 @@ function QueueCard({ queue }: { queue: QueueDto }) {
         <p className="text-xs leading-relaxed text-steel">{OPS_QUEUE_NOTE}</p>
       ) : queue.failed.length > 0 ? (
         <ul
-          aria-label={t("Failed jobs: {queueLabel}", { queueLabel: queueLabel(queue.name) })}
+          aria-label={t("Failed jobs: {queue}", { queue: queueLabel(queue.name) })}
           className="flex flex-col gap-2 border-t border-line pt-3"
         >
           {queue.failed.map((job) => (
@@ -374,7 +373,9 @@ function QueueCard({ queue }: { queue: QueueDto }) {
                   <span>{t("time not recorded")}</span>
                 )}
               </span>
-              <p className="text-xs leading-relaxed break-words text-paper/80">{job.reason}</p>
+              <p className="text-xs leading-relaxed break-words text-paper/80">
+                {tMessage(job.reason)}
+              </p>
             </li>
           ))}
         </ul>
@@ -423,7 +424,7 @@ export function RecentEvents() {
                     ) : null}
                   </span>
                   <p className="text-[13px] leading-relaxed break-words text-paper/90">
-                    {event.message}
+                    {tMessage(event.message)}
                   </p>
                 </li>
               ))}

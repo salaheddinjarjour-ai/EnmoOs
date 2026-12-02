@@ -1,4 +1,4 @@
-import { intlLocale, t } from "@/i18n";
+import { intlLocale, isArabic, t } from "@/i18n";
 import { QA_STILL_OPEN_HEADING, type CopywriterOutput, type PostDto } from "@enmo/shared";
 
 /* Display helpers for posts and plans. Pure, so they are unit-tested. */
@@ -45,6 +45,15 @@ export function formatSeconds(seconds: number): string {
   return `${minutes}:${rest < 10 ? "0" : ""}${restText}`;
 }
 
+/**
+ * 1080 and 1350 → "1080×1350". Width comes first in Arabic too, where two numbers with only a sign
+ * between them would swap places: isolated, they keep their order.
+ */
+export function formatPixels(width: number, height: number): string {
+  const text = `${width}×${height}`;
+  return isArabic() ? `\u2066${text}\u2069` : text;
+}
+
 export interface PreviewText {
   /** The line the viewer sees first. */
   hook: string;
@@ -72,8 +81,8 @@ export function previewText(
         .map((scene) => scene.overlayText.trim())
         .filter(Boolean)
         .slice(0, 3),
-      meta: t("{seconds} · {count} scenes", {
-        seconds: formatSeconds(script.totalDurationSec),
+      meta: t("{length} · {count} scenes", {
+        length: formatSeconds(script.totalDurationSec),
         count: script.scenes.length,
       }),
     };
@@ -96,6 +105,11 @@ export function previewText(
   };
 }
 
+/** Manager QA's notes: its own words, under the heading the pipeline adds to what is left open. */
+export function qaNotesText(qaNotes: string): string {
+  return qaNotes.replace(QA_STILL_OPEN_HEADING, t("Still open after the automatic revision:"));
+}
+
 /**
  * What the reviewer reads of Manager QA's note on a post card: the issues its revision left open
  * when there are any (`open`, flagged), otherwise its summary.
@@ -104,5 +118,5 @@ export function qaNoteOf(qaNotes: string | null): { text: string; open: boolean 
   if (!qaNotes?.trim()) return null;
   const at = qaNotes.indexOf(QA_STILL_OPEN_HEADING);
   if (at < 0) return { text: qaNotes.trim(), open: false };
-  return { text: qaNotes.slice(at).trim(), open: true };
+  return { text: qaNotesText(qaNotes.slice(at).trim()), open: true };
 }

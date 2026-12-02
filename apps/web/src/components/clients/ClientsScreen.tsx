@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t, tPlural } from "@/i18n";
+import { rich, richPlural, t, tPlural } from "@/i18n";
 import type { ClientListItem } from "@enmo/shared";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
@@ -151,8 +151,9 @@ export function ClientsScreen() {
         />
       ) : visible.length === 0 ? (
         <p className="py-16 text-center text-sm text-steel">
-          {rich("No client matches {deferredQuery}.", {
-            deferredQuery: <span className="text-paper">“{deferredQuery.trim()}”</span>,
+          {rich("No client matches <name>“{query}”</name>.", {
+            name: (text) => <span className="text-paper">{text}</span>,
+            query: deferredQuery.trim(),
           })}
         </p>
       ) : (
@@ -179,19 +180,21 @@ export function ClientsScreen() {
 
       {clients.data && clients.data.length > 0 ? (
         <p className="mt-8 flex items-center gap-2 text-xs text-steel font-medium">
-          {clients.data.length === 1
-            ? showArchived
-              ? rich("{count}client including archived", {
-                  count: <Badge tone="muted">{clients.data.length}</Badge>,
-                })
-              : rich("{count}client", { count: <Badge tone="muted">{clients.data.length}</Badge> })
-            : showArchived
-              ? rich("{count}clients including archived", {
-                  count: <Badge tone="muted">{clients.data.length}</Badge>,
-                })
-              : rich("{count}clients", {
-                  count: <Badge tone="muted">{clients.data.length}</Badge>,
-                })}
+          {/* The number in its badge, and the word beside it. */}
+          {showArchived
+            ? richPlural(
+                clients.data.length,
+                {
+                  one: "<badge>{count}</badge>client including archived",
+                  other: "<badge>{count}</badge>clients including archived",
+                },
+                { badge: (text) => <Badge tone="muted">{text}</Badge> },
+              )
+            : richPlural(
+                clients.data.length,
+                { one: "<badge>{count}</badge>client", other: "<badge>{count}</badge>clients" },
+                { badge: (text) => <Badge tone="muted">{text}</Badge> },
+              )}
         </p>
       ) : null}
 

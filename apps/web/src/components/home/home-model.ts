@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 import type { ApprovalRequestDto, CampaignDto } from "@enmo/shared";
 import { withClient } from "@/lib/client-param";
 
@@ -79,9 +79,10 @@ export function nextStep({
 
 /** "1 post needs your review" / "3 posts need your review". */
 export function reviewTitle(count: number): string {
-  return count === 1
-    ? t("1 post needs your review")
-    : t("{count} posts need your review", { count });
+  return tPlural(count, {
+    one: "1 post needs your review",
+    other: "{count} posts need your review",
+  });
 }
 
 /** The campaigns Home lists under "Recent work": the newest few, archived ones left out. */

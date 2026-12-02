@@ -100,7 +100,7 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
       id: "llm",
       kind: "simulated",
       label: t("Test agents"),
-      description: "The agents give fixed test answers; Claude isn't called.",
+      description: t("The agents give fixed test answers; Claude isn't called."),
     });
   }
   if (capabilities.visual.provider === "mock") {
@@ -133,7 +133,7 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
     chips.push({
       id: "visual",
       kind: "provider",
-      label: t("Higgsfield"),
+      label: "Higgsfield",
       description: t("Shots are rendered by Higgsfield."),
     });
   }

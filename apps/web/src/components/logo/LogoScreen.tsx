@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, tMessage } from "@/i18n";
 import { LOGO_LIMITS, type ClientDto, type LogoIdeaDto, type LogoSetDto } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -81,8 +81,8 @@ function IdeaCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={idea.url}
-            alt={t("Logo idea {index} for {businessName}: {concept}", {
-              index: index + 1,
+            alt={t("Logo idea {number} for {businessName}: {concept}", {
+              number: index + 1,
               businessName: set.businessName,
               concept: idea.concept,
             })}
@@ -92,7 +92,7 @@ function IdeaCard({
           <Skeleton className="size-full rounded-none" />
         ) : (
           <div className="flex size-full items-center justify-center p-4 text-center text-sm text-steel">
-            {idea.error}
+            {idea.error === null ? null : tMessage(idea.error)}
           </div>
         )}
         {idea.state === "ready" && idea.standIn ? (
@@ -121,8 +121,8 @@ function IdeaCard({
             href={logoBriefHref(client.id, set.businessName, idea.concept, index)}
             size="sm"
             aria-label={t(
-              "Take it further in Brief: {label} for {businessName}, in {client}'s Brief",
-              { label: label.toLowerCase(), businessName: set.businessName, client: client.name },
+              "Take it further in Brief: direction {number} for {businessName}, in {client}'s Brief",
+              { number: index + 1, businessName: set.businessName, client: client.name },
             )}
           >
             {t("Take it further in Brief")}
@@ -182,7 +182,7 @@ function SetView({
           )}
         </p>
       ) : null}
-      {set.error ? <FormAlert>{set.error}</FormAlert> : null}
+      {set.error ? <FormAlert>{tMessage(set.error)}</FormAlert> : null}
       {set.ideas.length > 0 ? (
         <>
           <h3 className="text-sm font-medium text-paper">{directionsHeading(set.ideas.length)}</h3>
@@ -340,7 +340,7 @@ export function LogoScreen() {
               {make.isError ? <FormAlert>{errorMessage(make.error)}</FormAlert> : null}
               {make.data?.notice ? (
                 <p role="status" className="text-sm text-paper/90">
-                  {make.data.notice}
+                  {tMessage(make.data.notice)}
                 </p>
               ) : null}
               <Button type="submit" variant="primary" className="w-fit" disabled={make.isPending}>

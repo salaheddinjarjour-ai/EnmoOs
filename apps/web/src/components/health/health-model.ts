@@ -1,4 +1,4 @@
-import { intlLocale, t } from "@/i18n";
+import { intlLocale, t, tMessage } from "@/i18n";
 import type {
   AgentTaskDto,
   BuildInfo,
@@ -22,7 +22,8 @@ import { ApiError, errorMessage } from "@/lib/api";
  * from here, so the same stop is said the same way in both places.
  *
  * Nothing here adds a claim: every sentence about an item comes from the API (its title, the
- * playbook's explanation, the Retry note). These are only the labels around them.
+ * playbook's explanation, the Retry note), shown in the app's language. These are only the labels
+ * around them.
  */
 
 /* ── Causes ─────────────────────────────────────────────────────────────────────────────────── */
@@ -33,7 +34,7 @@ export const HEALTH_CAUSES: readonly HealthCause[] = ["work", "setting", "code",
 export const CAUSE_LABEL: Readonly<Record<HealthCause, string>> = {
   work: t("Stuck work"),
   setting: t("A setting"),
-  code: "A code fault",
+  code: t("A code fault"),
   unknown: t("Not known yet"),
 };
 
@@ -41,7 +42,7 @@ export const CAUSE_LABEL: Readonly<Record<HealthCause, string>> = {
 export const CAUSE_MEANING: Readonly<Record<HealthCause, string>> = {
   work: t("Something in the app moves it."),
   setting: t("Changed in the server's settings or the client's accounts."),
-  code: "Needs a release. Nothing here can fix it.",
+  code: t("Needs a release. Nothing here can fix it."),
   unknown: t("This kind of failure has no explanation yet."),
 };
 
@@ -86,10 +87,10 @@ export function readingOf(
   item: Pick<HealthItemDto, "explanation" | "retry" | "retryNote">,
 ): HealthReading {
   return {
-    explanation: item.explanation,
+    explanation: item.explanation === null ? null : tMessage(item.explanation),
     verdict:
       item.retry === null ? null : { label: RETRY_LABEL[item.retry], tone: RETRY_TONE[item.retry] },
-    retryNote: item.retry === null ? null : item.retryNote,
+    retryNote: item.retry === null || item.retryNote === null ? null : tMessage(item.retryNote),
   };
 }
 
@@ -272,8 +273,8 @@ export function refreshFailed(read: ReadState): boolean {
 
 /** Said above a list a later read couldn't replace; `readAt` is when it was last read (ms). */
 export function staleLine(readAt: number): string {
-  return t("Couldn't refresh. Showing what was read at {utcStamp}.", {
-    utcStamp: utcStamp(new Date(readAt).toISOString()),
+  return t("Couldn't refresh. Showing what was read at {time}.", {
+    time: utcStamp(new Date(readAt).toISOString()),
   });
 }
 
@@ -283,25 +284,19 @@ export function hasNoSuchRoute(error: unknown): boolean {
 }
 
 /**
- * Why a section of the Health tab couldn't be read, in a sentence after `couldnt` ("The health
+ * Why a section of the Health tab couldn't be read, as a second sentence after `couldnt` ("The health
  * list couldn't be read."). The web app can be newer than its API: one that has no such route
  * (404), or answers in a form this web app can't read, is said as a version mismatch, not as an
  * outage. Anything else may pass on another try.
  */
 export function readProblem(error: unknown, couldnt: string): string {
   if (hasNoSuchRoute(error)) {
-    return t(
-      "{couldnt} The API doesn't know this request. It may be an older version than the web app: deploy them together.",
-      { couldnt },
-    );
+    return `${couldnt} ${t("The API doesn't know this request. It may be an older version than the web app: deploy them together.")}`;
   }
   if (error instanceof z.ZodError) {
-    return t(
-      "{couldnt} The API answered in a form this version of the web app can't read: deploy them together.",
-      { couldnt },
-    );
+    return `${couldnt} ${t("The API answered in a form this version of the web app can't read: deploy them together.")}`;
   }
-  return t("{couldnt} Check that the API is up, then try again.", { couldnt });
+  return `${couldnt} ${t("Check that the API is up, then try again.")}`;
 }
 
 /* ── This server ────────────────────────────────────────────────────────────────────────────── */
@@ -322,7 +317,7 @@ const UTC_TIME = new Intl.DateTimeFormat(intlLocale("en-GB"), {
 /** "13 Nov 2026 06:14 UTC", the way the API writes a build's time. */
 export function utcStamp(iso: string): string {
   const at = new Date(iso);
-  return t("{format} {format2} UTC", { format: UTC_DAY.format(at), format2: UTC_TIME.format(at) });
+  return t("{day} {time} UTC", { day: UTC_DAY.format(at), time: UTC_TIME.format(at) });
 }
 
 export interface BuildLines {
@@ -347,7 +342,7 @@ export function buildLines(
   const stamped = web?.trim() ? web.trim() : null;
   return {
     api: api
-      ? t("{id}, packaged {utcStamp}", { id: api.id, utcStamp: utcStamp(api.builtAt) })
+      ? t("{id}, packaged {time}", { id: api.id, time: utcStamp(api.builtAt) })
       : t("Not a packaged build"),
     web: stamped ?? t("not stamped"),
     mismatch: api !== null && stamped !== null && api.id !== stamped,
@@ -355,9 +350,9 @@ export function buildLines(
 }
 
 export const SETTING_STATE_LABEL: Readonly<Record<SettingState, string>> = {
-  set: t("Set"),
-  default: t("Default"),
-  stand_in: "Stand-in",
+  set: t("Set##setting"),
+  default: t("Default##setting"),
+  stand_in: t("Stand-in##setting"),
 };
 
 export const SETTING_STATE_TONE: Readonly<Record<SettingState, BadgeTone>> = {
@@ -378,7 +373,7 @@ export function settingValue(
   row: Pick<SettingRowDto, "state" | "value">,
 ): { text: string; hidden: boolean } | null {
   if (row.value !== null) return { text: row.value, hidden: false };
-  return row.state === "set" ? { text: "hidden", hidden: true } : null;
+  return row.state === "set" ? { text: t("hidden##setting"), hidden: true } : null;
 }
 
 /** The settings to look at first: a stand-in for the real thing, or one the server has a note on. */
@@ -425,9 +420,9 @@ export function queueCounts(
 ): Array<{ label: string; value: number; failed: boolean }> {
   return [
     { label: t("Waiting"), value: queue.counts.waiting, failed: false },
-    { label: t("Running"), value: queue.counts.active, failed: false },
-    { label: t("Delayed"), value: queue.counts.delayed, failed: false },
-    { label: t("Failed"), value: queue.counts.failed, failed: queue.counts.failed > 0 },
+    { label: t("Running##jobs"), value: queue.counts.active, failed: false },
+    { label: t("Delayed##jobs"), value: queue.counts.delayed, failed: false },
+    { label: t("Failed##jobs"), value: queue.counts.failed, failed: queue.counts.failed > 0 },
   ];
 }
 
@@ -444,7 +439,7 @@ export function schedulerLine(scheduler: Pick<SchedulerDto, "registered" | "next
   }
   return {
     text: scheduler.next
-      ? t("Next at {utcStamp}", { utcStamp: utcStamp(scheduler.next) })
+      ? t("Next at {time}", { time: utcStamp(scheduler.next) })
       : t("No next time is set"),
     missing: false,
   };

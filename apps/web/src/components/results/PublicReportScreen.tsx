@@ -1,11 +1,12 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t } from "@/i18n";
 import type { PublicReportResponse } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { PublicLinkInvalid, PublicLinkLoading, PublicShell } from "@/components/public/PublicShell";
 import { Button } from "@/components/ui/Button";
+import { UserText } from "@/components/ui/UserText";
 import { usePublicReport } from "@/hooks/useResults";
 import { ApiError, errorMessage } from "@/lib/api";
 import { Breakdown, Tile } from "./ResultsParts";
@@ -79,7 +80,7 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
       <style>{PRINT_CSS}</style>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-steel">
-          {rich("{period} · {timezone} time", {
+          {t("{period} · {timezone} time", {
             period: formatPeriod(report.periodStart, report.periodEnd),
             timezone: report.timezone,
           })}
@@ -98,7 +99,7 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
         <section aria-label={t("Summary")} className="mb-8 flex flex-col gap-4">
           {paragraphs.map((paragraph, index) => (
             <p key={index} className="text-[15px] leading-relaxed text-paper/90">
-              {paragraph}
+              <UserText>{paragraph}</UserText>
             </p>
           ))}
         </section>
@@ -127,9 +128,9 @@ function ReportPage({ data }: { data: PublicReportResponse }) {
             <p className="mt-3 text-xs leading-relaxed text-steel">{VS_USUAL_HELP}</p>
             {totals.measured < totals.variants ? (
               <p className="mt-2 text-xs text-steel">
-                {rich(
-                  "Numbers for {variants} of {variants2} posts were not in yet when this report was made, and are not counted.",
-                  { variants: totals.variants - totals.measured, variants2: totals.variants },
+                {t(
+                  "Numbers for {count} of {total} posts were not in yet when this report was made, and are not counted.",
+                  { count: totals.variants - totals.measured, total: totals.variants },
                 )}
               </p>
             ) : null}

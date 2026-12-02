@@ -104,7 +104,7 @@ function UserRow({
       {
         onSuccess: (updated) =>
           toast.success(
-            t("{updated} is now {role}", { updated: updated.name, role: ROLE_LABEL[updated.role] }),
+            t("{name} is now {role}", { name: updated.name, role: ROLE_LABEL[updated.role] }),
           ),
         onError: (error) => toast.error(t("Role not changed"), errorMessage(error)),
       },
@@ -119,8 +119,8 @@ function UserRow({
           setConfirmingDeactivate(false);
           toast.success(
             updated.isActive
-              ? t("{updated} can sign in again", { updated: updated.name })
-              : t("{updated} deactivated", { updated: updated.name }),
+              ? t("{name} can sign in again", { name: updated.name })
+              : t("{name} deactivated", { name: updated.name }),
           );
         },
         onError: (error) => {
@@ -158,7 +158,7 @@ function UserRow({
       <Td label={t("WhatsApp")}>
         <WhatsAppNumberField
           userId={user.id}
-          whose={`${user.name}'s`}
+          owner={user.name}
           phone={user.phone}
           label={t("WhatsApp number for {user}", { user: user.name })}
           labelHidden
@@ -255,9 +255,7 @@ function ResetLine({ user, reset }: { user: UserDto; reset: PasswordResetState }
       ) : reset.link ? (
         <Badge tone="positive">
           <span>
-            {rich("Reset link works until {clockTime}", {
-              clockTime: clockTime(reset.link.expiresAt),
-            })}
+            {t("Reset link works until {time}", { time: clockTime(reset.link.expiresAt) })}
           </span>
         </Badge>
       ) : null}

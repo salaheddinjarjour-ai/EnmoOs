@@ -64,7 +64,7 @@ export function ClientAccessTab({
       onSuccess: () => {
         setRevoking(null);
         toast.success(
-          t("Review link for {link} revoked", { link: link.label || client.name }),
+          t("Review link for {name} revoked", { name: link.label || client.name }),
           t(
             "It no longer opens the review page. Make a new one in the campaign's thread if {client} still needs a link.",
             { client: client.name },
@@ -161,8 +161,8 @@ export function ClientAccessTab({
               onClose={() => {
                 if (!revoke.isPending) setRevoking(null);
               }}
-              title={t("Revoke the review link for {revoking}?", {
-                revoking: revoking?.label || client.name,
+              title={t("Revoke the review link for {name}?", {
+                name: revoking?.label || client.name,
               })}
               description={t(
                 "Anyone who has it is shut out at once: it stops opening the review page. This can't be undone; make a new link in the campaign's thread if {client} still needs one.",
@@ -239,7 +239,10 @@ function LinkRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className={cx("truncate text-sm", active ? "text-paper" : "text-steel")}>
+        <span
+          dir="auto"
+          className={cx("truncate text-sm text-app-start", active ? "text-paper" : "text-steel")}
+        >
           {link.label || t("No name given")}
         </span>
         <span className="text-xs text-steel">

@@ -39,7 +39,9 @@ export function PlanSummaryCard({
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <h2 className="font-display text-base font-semibold tracking-tight text-paper">
-          {rich("Plan {version}", { version: <span className="tabular-nums">v{version}</span> })}
+          {rich("Plan {version}", {
+            version: <span className="tabular-nums">{t("v{version}", { version })}</span>,
+          })}
         </h2>
         {plan ? (
           // Green is for a plan a person approved: one that started on its own stays neutral.

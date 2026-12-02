@@ -38,7 +38,9 @@ export function LineDiff({
             <span className="sr-only">
               {line.kind === "added" ? t("Added: ") : line.kind === "removed" ? t("Removed: ") : ""}
             </span>
-            <span className="min-w-0">{line.text.replace(/^- /, "")}</span>
+            <span dir="auto" className="min-w-0 text-app-start">
+              {line.text.replace(/^- /, "")}
+            </span>
           </li>
         ))}
       </ul>

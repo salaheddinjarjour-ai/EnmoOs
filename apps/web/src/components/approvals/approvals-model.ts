@@ -1,4 +1,4 @@
-import { t, tPlural } from "@/i18n";
+import { t, tMessage, tPlural } from "@/i18n";
 import { Platform, type ApprovalListQuery, type ApprovalRequestDto } from "@enmo/shared";
 import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 
@@ -59,9 +59,26 @@ export function approvalsSearch(filters: ApprovalFilters): string {
   return search ? `?${search}` : "";
 }
 
-/** The queue's description: "across all clients", or the one client the filter picked. */
-export function approvalsScope(clientName: string | null): string {
-  return clientName ? t("for {clientName}", { clientName }) : t("across all clients");
+/** The page's description for a tab, naming the client when the filter picked one. */
+export function approvalsDescription(tab: "posts" | "plans", client: string | null): string {
+  if (tab === "plans") {
+    return client
+      ? t(
+          "Campaign plans waiting for approval, for {client}, and running ones you can ask more of. Nothing is generated until a plan is approved.",
+          { client },
+        )
+      : t(
+          "Campaign plans waiting for approval, across all clients, and running ones you can ask more of. Nothing is generated until a plan is approved.",
+        );
+  }
+  return client
+    ? t(
+        "Posts waiting for sign-off, for {client}, newest first. Approve them one at a time, or select several and approve them together.",
+        { client },
+      )
+    : t(
+        "Posts waiting for sign-off, across all clients, newest first. Approve them one at a time, or select several and approve them together.",
+      );
 }
 
 /** Whether the viewer may approve this round's current step now (so it may join a batch). */
@@ -87,27 +104,24 @@ export function keepSelectable(
   return kept.length === selection.size ? selection : new Set(kept);
 }
 
+/** The current step's name, as the team typed it or as the chain every client starts with has it. */
 function stepName(request: ApprovalRequestDto): string | null {
-  return request.chain.steps[request.currentStep]?.name ?? null;
+  const name = request.chain.steps[request.currentStep]?.name;
+  return name ? tMessage(name) : null;
 }
 
 /** "Round 2 · step 1 of 2: Manager review" (the step count only for longer chains). */
 export function roundLine(request: ApprovalRequestDto): string {
   const name = stepName(request);
   const steps = request.chain.steps.length;
-  const step =
+  const step = request.currentStep + 1;
+  const place =
     steps > 1
       ? name
-        ? t(" · step {currentStep} of {steps}: {name}", {
-            currentStep: request.currentStep + 1,
-            steps,
-            name,
-          })
-        : t(" · step {currentStep} of {steps}", { currentStep: request.currentStep + 1, steps })
-      : name
-        ? ` · ${name}`
-        : "";
-  return t("Version {round}{step}", { round: request.round, step });
+        ? t("step {step} of {steps}: {name}", { step, steps, name })
+        : t("step {step} of {steps}", { step, steps })
+      : name;
+  return [t("Version {version}", { version: request.round }), place].filter(Boolean).join(" · ");
 }
 
 /** How far the round's current step has come: distinct approvals given, and how many it needs. */
@@ -153,7 +167,8 @@ export function waitingOn(request: ApprovalRequestDto, viewerId: string | null =
       { approvals: progress.approvals, required: progress.required },
     );
   }
-  return t("Waiting on {stepName}", { stepName: stepName(request) ?? t("someone else") });
+  const name = stepName(request);
+  return name ? t("Waiting on {stepName}", { stepName: name }) : t("Waiting on someone else");
 }
 
 /** Whether a round's current step is its chain's last: approving it approves the post. */
@@ -168,15 +183,17 @@ export function isLastStep(request: Pick<ApprovalRequestDto, "chain" | "currentS
  */
 export function batchTitle(selected: readonly ApprovalRequestDto[]): string {
   const count = selected.length;
-  const posts = tPlural(count, { one: "{count} post", other: "{count} posts" });
   const finishes = selected.every(
     (request) =>
       isLastStep(request) &&
       stepProgress(request, null).approvals + 1 >= stepProgress(request, null).required,
   );
   return finishes
-    ? t("Approve {posts}?", { posts })
-    : t("Approve your step on {posts}?", { posts });
+    ? tPlural(count, { one: "Approve {count} post?", other: "Approve {count} posts?" })
+    : tPlural(count, {
+        one: "Approve your step on {count} post?",
+        other: "Approve your step on {count} posts?",
+      });
 }
 
 /** "3 posts approved" */

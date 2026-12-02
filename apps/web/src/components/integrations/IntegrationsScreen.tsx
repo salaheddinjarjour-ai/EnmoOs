@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import type { IntegrationDto } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -66,9 +66,9 @@ export function IntegrationsScreen() {
       {integrations.data ? (
         <div className="flex flex-col gap-12">
           {groupIntegrations(integrations.data.items).map(({ group, items }) => (
-            <section key={group} aria-labelledby={`group-${slug(group)}`}>
+            <section key={group} aria-labelledby={groupId(items)}>
               <h2
-                id={`group-${slug(group)}`}
+                id={groupId(items)}
                 className="mb-4 font-display text-xl font-medium tracking-tight text-paper"
               >
                 {group}
@@ -104,7 +104,9 @@ export function IntegrationsScreen() {
   );
 }
 
-const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+/** "group-ai-and-media": from the API's own name for the group, the same in both languages. */
+const groupId = (items: readonly IntegrationDto[]) =>
+  `group-${(items[0]?.group ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
 function IntegrationCard({
   integration,
@@ -125,7 +127,7 @@ function IntegrationCard({
             id={`integration-${integration.id}`}
             className="min-w-0 font-display text-lg font-medium tracking-tight text-balance text-paper"
           >
-            {integration.name}
+            {tMessage(integration.name)}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge
@@ -142,11 +144,13 @@ function IntegrationCard({
             ) : null}
           </div>
         </div>
-        <p className="text-sm leading-relaxed text-pretty text-paper/90">{integration.usedFor}</p>
+        <p className="text-sm leading-relaxed text-pretty text-paper/90">
+          {tMessage(integration.usedFor)}
+        </p>
       </header>
 
       <Detail label={t("Shows up in")}>
-        <p className="text-sm text-paper/90">{integration.showsUpIn.join(" · ")}</p>
+        <p className="text-sm text-paper/90">{integration.showsUpIn.map(tMessage).join(" · ")}</p>
       </Detail>
 
       <Detail label={t("What you need")}>
@@ -154,7 +158,7 @@ function IntegrationCard({
           {integration.needs.map((need) => (
             <li key={need} className="flex gap-2">
               <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-steel" />
-              <span className="min-w-0 text-pretty">{need}</span>
+              <span className="min-w-0 text-pretty">{tMessage(need)}</span>
             </li>
           ))}
         </ul>
@@ -207,7 +211,7 @@ function IntegrationCard({
       {integration.note ? (
         <p className="border-s-2 border-amber-300/40 ps-3 text-sm leading-relaxed text-pretty text-amber-100/90">
           <span className="font-medium">{t("The catch:")} </span>
-          {integration.note}
+          {tMessage(integration.note)}
         </p>
       ) : null}
 
@@ -217,10 +221,11 @@ function IntegrationCard({
         rel="noopener noreferrer"
         className="mt-auto inline-flex w-fit items-center gap-1.5 text-xs font-medium text-steel underline-offset-4 transition-colors duration-200 hover:text-paper hover:underline"
       >
-        {rich("Official docs {span}<span2>(opens in a new tab)</span2>", {
-          span: <span aria-hidden>↗</span>,
-          span2: (text) => <span className="sr-only">{text}</span>,
-        })}
+        {t("Official docs")}{" "}
+        <span aria-hidden className="flip-rtl">
+          ↗
+        </span>
+        <span className="sr-only">{t("(opens in a new tab)")}</span>
       </a>
     </article>
   );

@@ -28,7 +28,7 @@ export function ArsenalIdle({
         title={
           noActiveClients.archived === 0
             ? t("No clients yet.")
-            : t("No active clients ({archived} archived).", { archived: noActiveClients.archived })
+            : t("No active clients ({count} archived).", { count: noActiveClients.archived })
         }
         description={t(
           "Add a client from its discovery questionnaire, then write its first brief.",

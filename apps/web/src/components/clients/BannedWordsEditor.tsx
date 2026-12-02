@@ -33,9 +33,9 @@ export function BannedWordsEditor({
           setWords(next.bannedWords);
           toast.success(
             t("Banned words saved"),
-            t("{count} on the list for {next}.", {
+            t("{count} on the list for {client}.", {
               count: next.bannedWords.length,
-              next: next.name,
+              client: next.name,
             }),
           );
         },

@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tMessage } from "@/i18n";
 import {
   NewPassword,
   PASSWORD_MIN_LENGTH,
@@ -98,7 +98,7 @@ function ResetForm({
     event.preventDefault();
     const parsed = NewPassword.safeParse(password);
     const next = {
-      ...(parsed.success ? {} : { password: parsed.error.issues[0]?.message }),
+      ...(parsed.success ? {} : { password: tMessage(parsed.error.issues[0]?.message ?? "") }),
       ...(confirm === password ? {} : { confirm: t("The passwords don't match") }),
     };
     setErrors(next);
@@ -146,10 +146,9 @@ function ResetForm({
           autoFocus
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          hint={t(
-            "At least {PASSWORD_MIN_LENGTH} characters. A few words together are easy to remember.",
-            { PASSWORD_MIN_LENGTH },
-          )}
+          hint={t("At least {count} characters. A few words together are easy to remember.", {
+            count: PASSWORD_MIN_LENGTH,
+          })}
           error={errors.password}
           required
         />
@@ -198,8 +197,8 @@ function Unavailable() {
     <AuthPanel
       title={t("This link doesn't work")}
       description={t(
-        "Reset links work once, for {PASSWORD_RESET_TTL_MINUTES} minutes. Open the link again from the message, or ask for a new one.",
-        { PASSWORD_RESET_TTL_MINUTES },
+        "Reset links work once, for {count} minutes. Open the link again from the message, or ask for a new one.",
+        { count: PASSWORD_RESET_TTL_MINUTES },
       )}
     >
       <div className="flex flex-col gap-2">
