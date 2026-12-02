@@ -113,7 +113,7 @@ export function StudioCanvas({
                 aria-selected={active}
                 onClick={() => setPlatform(candidate.platform)}
                 className={cx(
-                  "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo",
+                  "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm pointer-coarse:h-10 font-medium transition-colors duration-200 ease-enmo",
                   active
                     ? "border-line-strong bg-raised text-paper"
                     : "border-transparent text-steel hover:bg-raised hover:text-paper",

@@ -88,7 +88,7 @@ export function PostReviewCard({
     <li>
       <article
         aria-label={label}
-        className="flex flex-col gap-5 rounded-2xl border border-line bg-panel/50 p-5 sm:p-6"
+        className="flex flex-col gap-5 rounded-2xl border border-line bg-panel p-4 sm:p-6"
       >
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -145,7 +145,7 @@ export function PostReviewCard({
                   dir="auto"
                   autoFocus
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1">
                   <Button type="submit" variant="primary" loading={submit.isPending}>
                     Send to the team
                   </Button>
@@ -155,7 +155,7 @@ export function PostReviewCard({
                 </div>
               </form>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1">
                 <Button
                   variant="primary"
                   aria-label={`Approve ${label}`}
@@ -199,7 +199,7 @@ function PlatformBlock({ group, label }: { group: PlatformGroup; label: string }
     <section aria-label={`${label} on ${names}`} className="flex flex-col gap-3">
       <PlatformChips platforms={group.platforms} />
       {group.visuals.length > 0 ? (
-        <ul className="flex flex-wrap gap-3">
+        <ul className="flex flex-wrap gap-3 max-sm:justify-center">
           {group.visuals.map((visual, index) => (
             <li key={visual.id} className="max-w-full">
               <Visual

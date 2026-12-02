@@ -244,7 +244,7 @@ export function CalendarScreen() {
                 aria-pressed={view === option.id}
                 onClick={() => setView(option.id)}
                 className={cx(
-                  "h-8 rounded-full border px-3 text-xs font-medium transition-colors duration-200",
+                  "h-8 rounded-full border px-3 text-xs pointer-coarse:h-9 font-medium transition-colors duration-200",
                   view === option.id
                     ? "border-line-strong bg-raised text-paper"
                     : "border-transparent text-steel hover:text-paper",

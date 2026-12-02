@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui/cx";
-import { NavIcon } from "@/components/ui/NavIcon";
+import { Glyph, NavIcon } from "@/components/ui/NavIcon";
 import { useCurrentClientId } from "@/lib/current-client";
 import {
   activeTab,
@@ -192,9 +192,7 @@ function MoreMenu({
         className={cx(TAB_CLASSES, "gap-1", active ? TAB_ACTIVE : TAB_IDLE)}
       >
         {tab.label}
-        <span aria-hidden className="text-[10px]">
-          ▾
-        </span>
+        <Glyph d="m4 6 4 4 4-4" className="size-3.5" />
       </button>
       {open && place ? (
         <ul

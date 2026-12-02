@@ -127,7 +127,7 @@ export function BrainstormScreen() {
         hidden={client === null}
         eyebrow={
           client ? (
-            <span>
+            <span className="max-lg:hidden">
               <span dir="auto">{client.name}</span> / Brief
             </span>
           ) : undefined

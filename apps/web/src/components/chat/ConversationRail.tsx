@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 import { cx } from "@/components/ui/cx";
+import { Glyph } from "@/components/ui/NavIcon";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/time";
 import { useCampaign } from "@/hooks/useCampaigns";
@@ -77,15 +78,13 @@ export function ConversationRail() {
           className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-left text-sm font-medium text-paper transition-colors duration-200 hover:bg-raised lg:hidden"
         >
           <span>Conversations{count === undefined ? "" : ` (${count})`}</span>
-          <span
-            aria-hidden
+          <Glyph
+            d="m4 6 4 4 4-4"
             className={cx(
-              "text-xs text-steel transition-transform duration-200",
+              "size-4 text-steel transition-transform duration-200",
               unfolded && "rotate-180",
             )}
-          >
-            ▾
-          </span>
+          />
         </button>
       ) : null}
       <div

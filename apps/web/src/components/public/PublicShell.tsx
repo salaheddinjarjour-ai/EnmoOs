@@ -23,8 +23,8 @@ export function PublicShell({
 }) {
   return (
     <div className="flex min-h-dvh flex-col bg-void text-paper">
-      <header className="border-b border-line">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 py-4">
+      <header className="border-b border-line bg-panel pt-[var(--safe-top)]">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
             {header?.clientLogoUrl ? (
               // A client's logo lives on its own host; next/image would need every host allowed.
@@ -42,15 +42,15 @@ export function PublicShell({
           <span className="flex-none text-xs text-steel">Prepared by ENMO</span>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
-        <h1 className="mb-6 font-display text-3xl font-medium tracking-tight text-balance text-paper">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-5 sm:py-8">
+        <h1 className="mb-4 font-display text-2xl font-medium tracking-tight text-balance text-paper sm:mb-6 sm:text-3xl">
           {title}
         </h1>
         {children}
       </main>
       {header ? (
         <footer className="border-t border-line print:hidden">
-          <p className="mx-auto w-full max-w-3xl px-5 py-4 text-xs text-steel">
+          <p className="mx-auto w-full max-w-3xl px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] text-xs text-steel sm:px-5">
             This private link was made for <UserText>{header.clientName}</UserText> and works until{" "}
             {formatDate(header.expiresAt)}. Please don&apos;t forward it.
           </p>

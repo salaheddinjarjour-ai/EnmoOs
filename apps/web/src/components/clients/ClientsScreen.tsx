@@ -69,7 +69,7 @@ export function ClientsScreen() {
         }
       />
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 sm:mb-6">
         <Input
           label="Search clients"
           labelHidden
@@ -77,7 +77,7 @@ export function ClientsScreen() {
           placeholder="Search by name or slug"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="w-full max-w-xs"
+          className="w-full sm:max-w-xs"
         />
         <Checkbox
           label="Show archived"

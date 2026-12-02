@@ -394,16 +394,16 @@ function RecentWork({ campaigns }: { campaigns: readonly CampaignDto[] }) {
             <li key={campaign.id}>
               <Link
                 href={`/brief/${encodeURIComponent(campaign.id)}`}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-raised"
+                className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-raised sm:px-5 sm:py-4"
               >
-                <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span
                     dir="auto"
                     className="truncate text-[15px] font-medium text-paper text-left"
                   >
                     {campaign.name}
                   </span>
-                  <span className="text-xs font-medium text-steel">
+                  <span className="truncate text-xs font-medium text-steel">
                     {campaign.client ? `${campaign.client.name} · ` : ""}
                     <RelativeTime iso={campaign.updatedAt} />
                   </span>

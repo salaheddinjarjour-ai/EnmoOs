@@ -54,7 +54,7 @@ export function VaultFilters({
             aria-selected={shelf === item.id}
             onClick={() => onShelf(item.id)}
             className={cx(
-              "h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-200",
+              "h-8 shrink-0 rounded-full border px-3.5 pointer-coarse:h-10 text-[13px] font-medium transition-colors duration-200",
               shelf === item.id
                 ? "border-line-strong bg-raised text-paper"
                 : "border-transparent text-steel hover:text-paper",

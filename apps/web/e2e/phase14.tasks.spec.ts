@@ -151,14 +151,21 @@ test("a client's page lists the team's tasks about it and adds one for it", asyn
   }
 });
 
-test("at phone width the board fits the screen and the Tasks tab is in the top bar", async ({
+test("at phone width the board shows one column at a time and the Tasks tab is in the bottom bar", async ({
   browser,
 }) => {
   const { context, page } = await open(browser, 390, 844);
   try {
     await page.goto("/tasks");
     await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+    await expect(column(page, "To do")).toBeVisible();
+    await expect(column(page, "Done")).toBeHidden();
+    await page
+      .getByRole("group", { name: "Column" })
+      .getByRole("button", { name: /Done$/ })
+      .click();
     await expect(column(page, "Done")).toBeVisible();
+    await expect(column(page, "To do")).toBeHidden();
     await expect(tasksTab(page)).toHaveAttribute("aria-current", "page");
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

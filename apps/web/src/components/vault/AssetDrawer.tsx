@@ -374,7 +374,7 @@ function Panel({
           </svg>
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-[calc(1.5rem+var(--safe-bottom))] sm:px-6 sm:pt-6">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-[calc(1.5rem+var(--safe-bottom))] [--pinned-inset:calc(1.5rem+var(--safe-bottom))] sm:px-6 sm:pt-6">
         {children}
       </div>
     </div>

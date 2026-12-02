@@ -99,9 +99,9 @@ export function InsightsScreen() {
     <>
       <PageHeader
         eyebrow={
-          <>
+          <span className="max-lg:hidden">
             <UserText>{client.name}</UserText> / Results
-          </>
+          </span>
         }
         title="What we learned"
         description="What the Analyst measured in this client's posts, what it suggests trying next, and the posts it rests on. The suggestions are yours to use or leave."

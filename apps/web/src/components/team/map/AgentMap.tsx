@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/Select";
 import { useClients } from "@/hooks/useClients";
 import { useTeamActivity } from "@/hooks/useTeamActivity";
 import { useCurrentClientId } from "@/lib/current-client";
+import { usePhone } from "@/lib/use-compact";
 import { AgentPanel } from "./AgentPanel";
 import {
   activeEdges,
@@ -17,6 +18,7 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   NODE_RADIUS,
+  PHONE_MAP_WIDTH,
   nodeStates,
   replayFrames,
   statusLine,
@@ -107,7 +109,10 @@ export function AgentMap({
     return () => clearTimeout(timer);
   }, [replay]);
 
-  const nodes = useMemo(() => layoutNodes(), []);
+  // Scaled to a phone, the wide drawing's names are 4px tall: there it is drawn upright instead.
+  const phone = usePhone();
+  const width = phone ? PHONE_MAP_WIDTH : MAP_WIDTH;
+  const nodes = useMemo(() => layoutNodes(undefined, width), [width]);
   const edges = useMemo(() => layoutEdges(nodes), [nodes]);
   const frame = replay ? replay.frames[replay.index] : null;
   const at = live?.at ?? new Date().toISOString();
@@ -162,7 +167,7 @@ export function AgentMap({
         >
           {frame ? frame.caption : statusLine(live)}
         </p>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2 max-sm:w-full max-sm:[&>div]:min-w-0 max-sm:[&>div]:flex-1">
           <Select
             label="Client"
             labelHidden
@@ -177,7 +182,7 @@ export function AgentMap({
                 .filter((client) => client.archivedAt === null)
                 .map((client) => ({ value: client.id, label: client.name })),
             ]}
-            selectClassName="h-9 min-w-40 text-xs"
+            selectClassName="h-9 text-xs sm:min-w-40"
           />
           <Select
             label="Campaign"
@@ -188,7 +193,7 @@ export function AgentMap({
               { value: "", label: "All briefs" },
               ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name })),
             ]}
-            selectClassName="h-9 min-w-40 text-xs"
+            selectClassName="h-9 text-xs sm:min-w-40"
           />
           {replay ? (
             <Button size="sm" onClick={() => setReplay(null)}>
@@ -214,7 +219,7 @@ export function AgentMap({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="rounded-2xl border border-line bg-panel p-2">
           <svg
-            viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+            viewBox={`0 0 ${width} ${MAP_HEIGHT}`}
             role="group"
             aria-label="Agents and the handoffs between them"
             className="h-auto w-full select-none"

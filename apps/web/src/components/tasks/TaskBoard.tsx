@@ -44,6 +44,14 @@ const COLUMN_BAR: Readonly<Record<TeamTaskStatus, string>> = {
   DONE: "bg-enmo",
 };
 
+/** What fits a quarter of a phone; the column itself keeps its full name. */
+const SHORT_LABEL: Readonly<Record<TeamTaskStatus, string>> = {
+  TODO: "To do",
+  IN_PROGRESS: "In progress",
+  WAITING: "Approval",
+  DONE: "Done",
+};
+
 const COLUMN_PREFIX = "column:";
 const CARD_PREFIX = "card:";
 
@@ -154,7 +162,7 @@ export function TaskBoard({
                 {column.tasks.length}
               </span>
               <span className="text-[11px] leading-none font-medium whitespace-nowrap">
-                {TEAM_TASK_STATUS_LABEL[column.status]}
+                {SHORT_LABEL[column.status]}
               </span>
             </button>
           );

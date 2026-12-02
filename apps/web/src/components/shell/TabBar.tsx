@@ -119,7 +119,7 @@ function Bar({ capabilities, counts, clientId }: TabBarProps & { clientId: strin
       <nav
         aria-label="Primary"
         data-tab-bar
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md print:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel pb-[var(--safe-bottom)] print:hidden"
       >
         <div className="mx-auto flex max-w-xl items-stretch px-1">
           {bar.map(({ tab, screen }) => {

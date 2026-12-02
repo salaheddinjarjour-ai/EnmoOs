@@ -19,6 +19,7 @@ export function PageHeader({
   meta,
   className,
   hidden = false,
+  wideActions = false,
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -28,6 +29,8 @@ export function PageHeader({
   meta?: ReactNode;
   className?: string;
   hidden?: boolean;
+  /** More than one button: on a phone they go under the subtitle instead of beside the title. */
+  wideActions?: boolean;
 }) {
   return (
     <header
@@ -51,7 +54,12 @@ export function PageHeader({
         {meta ? <div className="flex flex-wrap items-center gap-2">{meta}</div> : null}
       </div>
       {actions ? (
-        <div className="flex max-w-full flex-wrap items-center gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div
+          className={cx(
+            "flex max-w-full flex-wrap items-center gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1",
+            wideActions && "max-sm:order-last max-sm:w-full",
+          )}
+        >
           {actions}
         </div>
       ) : null}

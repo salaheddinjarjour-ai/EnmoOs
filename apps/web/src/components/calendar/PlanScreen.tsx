@@ -279,7 +279,7 @@ export function PlanScreen() {
     <>
       <PageHeader
         eyebrow={
-          <span>
+          <span className="max-lg:hidden">
             <UserText>{client?.name}</UserText>
             {" / Calendar"}
             {campaign ? ` / ${campaign.name}` : ""}

@@ -170,7 +170,7 @@ function EdgeButton({
       }}
       aria-label={next ? "Next slide" : "Previous slide"}
       className={cx(
-        "absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-paper/15 bg-void/70 text-paper backdrop-blur-sm transition duration-200 ease-enmo",
+        "absolute top-1/2 grid size-8 -translate-y-1/2 pointer-coarse:size-11 place-items-center rounded-full border border-paper/15 bg-void/70 text-paper backdrop-blur-sm transition duration-200 ease-enmo",
         "hover:bg-void/90 focus-visible:outline-2 focus-visible:outline-paper/70 aria-disabled:cursor-default aria-disabled:opacity-25",
         next ? "right-2" : "left-2",
       )}

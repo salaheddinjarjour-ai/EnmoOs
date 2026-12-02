@@ -35,6 +35,8 @@ export function Dialog({
   dismissible = true,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   const drag = useSheetDrag({ enabled: dismissible, onDismiss: onClose });
@@ -46,7 +48,14 @@ export function Dialog({
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // With nothing to type, the browser hands the focus to the Close button. Opened by a finger,
+      // that draws a ring round it for no reason: the title takes the focus instead.
+      if (document.activeElement === closeRef.current && matchMedia("(pointer: coarse)").matches) {
+        titleRef.current?.focus();
+      }
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -85,7 +94,12 @@ export function Dialog({
               className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-paper/20 sm:hidden"
             />
             <div className="flex min-w-0 flex-col gap-1">
-              <h2 id={titleId} className="font-display text-lg font-semibold tracking-tight">
+              <h2
+                ref={titleRef}
+                id={titleId}
+                tabIndex={-1}
+                className="font-display text-lg font-semibold tracking-tight outline-none"
+              >
                 {title}
               </h2>
               {description ? (
@@ -95,6 +109,7 @@ export function Dialog({
               ) : null}
             </div>
             <button
+              ref={closeRef}
               type="button"
               onClick={onClose}
               disabled={!dismissible}
@@ -114,8 +129,12 @@ export function Dialog({
               </svg>
             </button>
           </header>
-          <div className="overflow-y-auto overscroll-contain px-6 py-5 max-sm:px-4 max-sm:pt-4 max-sm:pb-[calc(1rem+var(--safe-bottom))]">
-            {children}
+          {/* The padding is inside the scroller: a row pinned to the bottom (DialogActions) sits on
+              the sheet's edge, not above a strip of the form. */}
+          <div className="overflow-y-auto overscroll-contain">
+            <div className="px-6 py-5 max-sm:px-4 max-sm:pt-4 max-sm:pb-[calc(1rem+var(--safe-bottom))]">
+              {children}
+            </div>
           </div>
         </div>
       ) : null}

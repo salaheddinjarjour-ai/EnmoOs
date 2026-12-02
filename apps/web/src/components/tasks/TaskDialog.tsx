@@ -220,7 +220,7 @@ function TaskForm({
           onChange={(ids) => set("assigneeIds", ids)}
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4">
           <Select
             label="Status"
             value={draft.status}
@@ -247,7 +247,7 @@ function TaskForm({
             ]}
             onChange={(event) => set("priority", event.target.value as TeamTaskPriority | "")}
           />
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 max-sm:col-span-2">
             <Input
               label="Due date"
               type="date"
@@ -287,7 +287,7 @@ function TaskForm({
             options={clientOptions}
             onChange={(event) => set("clientId", event.target.value)}
             hint="Optional: which client this is for"
-            className="sm:col-span-2"
+            className="col-span-2"
           />
         </div>
 

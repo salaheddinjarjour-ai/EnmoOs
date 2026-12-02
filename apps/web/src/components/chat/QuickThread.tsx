@@ -185,7 +185,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
               type="button"
               onClick={() => setChosen(null)}
               aria-label={`Stop changing version ${target.version}`}
-              className="grid size-6 place-items-center rounded-full text-steel transition-colors duration-200 hover:bg-paper/[0.08] hover:text-paper"
+              className="grid size-6 place-items-center pointer-coarse:size-9 rounded-full text-steel transition-colors duration-200 hover:bg-paper/[0.08] hover:text-paper"
             >
               <span aria-hidden>×</span>
             </button>
@@ -207,7 +207,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
           error={post.isError ? errorMessage(post.error) : null}
           onSubmit={send}
           rows={1}
-          className="shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)]"
+          className="shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] max-sm:shadow-[0_2px_16px_-4px_rgb(0_0_0/0.18)]"
         />
       </div>
     </div>

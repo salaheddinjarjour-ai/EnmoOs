@@ -43,7 +43,7 @@ export function Topbar({
 
   if (compact) {
     return (
-      <header className="sticky top-0 z-30 border-b border-line bg-panel/95 px-4 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md sm:px-6 print:hidden">
+      <header className="sticky top-0 z-30 border-b border-line bg-panel px-4 pt-[var(--safe-top)] sm:px-6 print:hidden">
         <div className="flex h-14 items-center justify-between gap-2">
           {showsClientBar(pathname) ? (
             <div className="-ml-1 flex min-w-0 items-center">

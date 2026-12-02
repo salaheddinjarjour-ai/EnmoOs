@@ -135,7 +135,7 @@ export function ChipInput({
         {value.map((entry) => (
           <span
             key={entry}
-            className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-line bg-paper/[0.05] pr-1 pl-2.5 text-xs text-paper transition-colors duration-200"
+            className="inline-flex h-7 max-w-full pointer-coarse:h-9 items-center gap-1 rounded-full border border-line bg-paper/[0.05] pr-1 pl-2.5 text-xs text-paper transition-colors duration-200"
           >
             <span className="truncate">{entry}</span>
             {disabled ? null : (
@@ -146,7 +146,7 @@ export function ChipInput({
                   event.stopPropagation();
                   onChange(value.filter((item) => item !== entry));
                 }}
-                className="rounded-full p-1 text-steel transition-colors duration-200 hover:bg-paper/10 hover:text-paper"
+                className="rounded-full p-1 text-steel transition-colors duration-200 hover:bg-paper/10 hover:text-paper pointer-coarse:p-2.5"
               >
                 <svg
                   aria-hidden

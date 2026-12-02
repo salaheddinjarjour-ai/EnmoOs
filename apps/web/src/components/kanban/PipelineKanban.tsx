@@ -73,7 +73,7 @@ export function PipelineKanban({ pipeline }: { pipeline: PipelineDto }) {
           onClick={toggle}
           aria-expanded={expanded}
           aria-controls={boardId}
-          className="ml-auto inline-flex h-8 items-center rounded-full border border-line px-3 text-xs font-medium text-steel transition-colors hover:border-paper/25 hover:text-paper"
+          className="ml-auto inline-flex h-8 items-center rounded-full pointer-coarse:h-10 border border-line px-3 text-xs font-medium text-steel transition-colors hover:border-paper/25 hover:text-paper"
         >
           {expanded ? "Hide board" : "Show board"}
         </button>

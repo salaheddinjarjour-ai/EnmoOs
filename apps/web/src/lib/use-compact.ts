@@ -3,24 +3,26 @@
 import { useSyncExternalStore } from "react";
 
 /*
- * Whether the window is narrower than the one-row top bar needs (Tailwind's `lg`): a phone, a
- * small tablet, a narrow window. The shell then puts the main destinations in a bottom bar and the
- * client picker in the header. Most of the layout is CSS; this is for the few places where the two
- * layouts are different elements, so only one of them is ever in the page.
+ * The window's width, for the few places where two layouts are different elements or different
+ * drawings, so only one of them is ever in the page. Everything else is CSS.
  */
 
-const QUERY = "(width < 64rem)";
+/** Narrower than the one-row top bar needs (Tailwind's `lg`): the shell is the phone's. */
+const COMPACT = "(width < 64rem)";
+/** A phone held upright (Tailwind's `sm`): dialogs are sheets. */
+const PHONE = "(width < 40rem)";
 
-function subscribe(onChange: () => void): () => void {
-  const media = window.matchMedia(QUERY);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
-export function useCompact(): boolean {
+function useMedia(query: string): boolean {
   return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(QUERY).matches,
+    (onChange) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(query).matches,
     () => false,
   );
 }
+
+export const useCompact = (): boolean => useMedia(COMPACT);
+export const usePhone = (): boolean => useMedia(PHONE);

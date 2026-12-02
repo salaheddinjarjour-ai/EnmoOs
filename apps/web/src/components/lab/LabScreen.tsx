@@ -395,6 +395,7 @@ export function LabScreen() {
       <PageHeader
         hidden
         title="EnmoLab"
+        wideActions
         description={
           client ? (
             <LabClientLine client={client} />

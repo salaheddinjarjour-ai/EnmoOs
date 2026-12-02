@@ -62,7 +62,9 @@ export function ProjectCard({
             </>
           ) : client.inSetup ? (
             <>
-              <Badge tone="warning">In setup</Badge>
+              <Badge tone="warning" className="max-sm:hidden">
+                In setup
+              </Badge>
               <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
                 Continue setup
               </ButtonLink>
@@ -86,7 +88,11 @@ export function ProjectCard({
             href={withClient("/brief", client.id)}
             className="relative hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
           >
-            {campaigns === 1 ? "1 conversation" : `${campaigns} conversations`}
+            <span className="max-sm:hidden">
+              {campaigns === 1 ? "1 conversation" : `${campaigns} conversations`}
+            </span>
+            {/* A third of a phone's width: the short word, on one line. */}
+            <span className="sm:hidden">{campaigns === 1 ? "1 chat" : `${campaigns} chats`}</span>
           </Link>
         </Fact>
         <Fact label="EnmoLab">
@@ -107,10 +113,13 @@ export function ProjectCard({
               href={withClient("/approvals", client.id)}
               className="relative text-enmo hover:underline after:absolute after:-inset-x-1 after:-inset-y-2.5"
             >
-              {waiting === 1 ? "1 post to review" : `${waiting} posts to review`}
+              {waiting}
+              <span className="max-sm:hidden"> {waiting === 1 ? "post" : "posts"}</span> to review
             </Link>
           ) : (
-            <span className="font-normal text-steel">Nothing right now</span>
+            <span className="font-normal text-steel">
+              Nothing<span className="max-sm:hidden"> right now</span>
+            </span>
           )}
         </Fact>
       </dl>

@@ -216,7 +216,13 @@ function ClientDetail({ client }: { client: ClientDto }) {
               </ButtonLink>
             )}
             {canArchive && !archived ? (
-              <Button variant="danger" size="sm" onClick={() => setConfirmingArchive(true)}>
+              <Button
+                variant="danger"
+                size="sm"
+                // On a phone it is one thumb from "Open Brief": there it shows under Settings only.
+                className={tool === "settings" ? undefined : "max-lg:hidden"}
+                onClick={() => setConfirmingArchive(true)}
+              >
                 Archive client
               </Button>
             ) : null}

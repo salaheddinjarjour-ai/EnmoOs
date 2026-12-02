@@ -28,6 +28,7 @@ import {
 } from "@/components/health/health-model";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { Glyph } from "@/components/ui/NavIcon";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { useApprovals } from "@/hooks/useApprovals";
@@ -415,15 +416,13 @@ function Conversation({
               </span>
             )}
           </span>
-          <span
-            aria-hidden
+          <Glyph
+            d="m4 6 4 4 4-4"
             className={cx(
-              "text-xs text-steel transition-transform duration-200",
+              "size-4 text-steel transition-transform duration-200",
               open && "rotate-180",
             )}
-          >
-            ▾
-          </span>
+          />
         </button>
       </h2>
       <div id={bodyId} hidden={!open}>

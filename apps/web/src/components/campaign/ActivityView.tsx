@@ -194,7 +194,7 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
                   aria-pressed={order === value}
                   onClick={() => setOrder(value)}
                   className={cx(
-                    "h-8 rounded-full border px-3 text-xs font-medium transition-colors duration-200",
+                    "h-8 rounded-full border px-3 pointer-coarse:h-10 text-xs font-medium transition-colors duration-200",
                     order === value
                       ? "border-line-strong bg-raised text-paper"
                       : "border-transparent text-steel hover:bg-raised hover:text-paper",

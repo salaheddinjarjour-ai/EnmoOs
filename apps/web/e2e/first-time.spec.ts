@@ -145,40 +145,51 @@ test("a first sign-in is asked for a client project once, then lands on Home wit
   }
 });
 
-test("on a phone the main places stay in one row with their names, and the tools stay on the right", async ({
+test("on a phone the main places are a bar at the bottom, the rest behind More, and the tools are tabs under the header", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
   const page = await context.newPage();
   try {
     await signIn(page, E2E_ADMIN);
     await expect(page).toHaveURL(/\/home$/);
 
-    // No menu button: the places are a row that scrolls sideways.
-    await expect(page.getByRole("button", { name: "Open menu" })).toHaveCount(0);
-    await expectMainTabs(page);
+    // Four places and More, each with its name, fully in view at the bottom edge.
     const nav = primaryNav(page);
-    await expect(nav.getByRole("link", { name: "Home", exact: true })).toBeInViewport();
+    for (const name of ["Home", "Brief", "EnmoLab", "Tasks"]) {
+      const place = nav.getByRole("link", { name: new RegExp(`^${name}`) });
+      await expect(place).toBeInViewport({ ratio: 1 });
+      const box = await place.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
 
-    // Opened by its address, a place off the edge of the row is scrolled into view and lit.
-    const clients = nav.getByRole("link", { name: "Clients", exact: true });
-    await expect(clients).not.toBeInViewport({ ratio: 1 });
-    await page.goto("/clients");
-    await expect(clients).toHaveAttribute("aria-current", "page");
-    await expect(clients).toBeInViewport({ ratio: 1 });
-
-    // More opens fully inside the window, though the row it sits in scrolls.
+    // More lists every other place and the workspace's own screens, in a sheet Escape closes.
     const more = nav.getByRole("button", { name: "More" });
-    await more.scrollIntoViewIfNeeded();
     await more.click();
-    const team = nav.getByRole("link", { name: "The Team" });
-    await expect(team).toBeInViewport({ ratio: 1 });
-    await team.click();
-    await expect(page).toHaveURL(/\/team$/);
+    const places = page.getByRole("navigation", { name: "More places" });
+    for (const name of ["Projects", "Calendar", "Results", "Clients", "The Team", "Developer"]) {
+      await expect(places.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await page.keyboard.press("Escape");
+    await expect(places).toHaveCount(0);
+    await more.click();
+    await places.getByRole("link", { name: "Clients", exact: true }).click();
+    await expect(page).toHaveURL(/\/clients$/);
+    await expect(places).toHaveCount(0);
+    // A place from the sheet lights More.
+    await expect(more).toHaveAttribute("aria-current", "true");
 
-    // The tools rail is there, named, with targets a thumb can hit, and the page does not scroll
-    // sideways.
-    await nav.getByRole("link", { name: "Home", exact: true }).scrollIntoViewIfNeeded();
+    // The open place's tools are tabs under the header, with targets a thumb can hit, and the one
+    // client picker is in the header itself.
     await nav.getByRole("link", { name: "Home", exact: true }).click();
     const overview = page
       .getByRole("navigation", { name: "Home tools" })
@@ -187,6 +198,8 @@ test("on a phone the main places stay in one row with their names, and the tools
     const box = await overview.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole("banner").getByLabel("Client", { exact: true })).toHaveCount(1);
+
     // No main screen scrolls sideways at this width.
     for (const path of [
       "/home",

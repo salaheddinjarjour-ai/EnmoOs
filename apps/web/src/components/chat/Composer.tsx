@@ -63,7 +63,7 @@ export function Composer({
       error={error ? errorMessage(error) : null}
       onSubmit={send}
       rows={1}
-      className="shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)]"
+      className="shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] max-sm:shadow-[0_2px_16px_-4px_rgb(0_0_0/0.18)]"
     />
   );
 }

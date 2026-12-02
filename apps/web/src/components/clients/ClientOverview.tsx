@@ -106,9 +106,9 @@ export function ClientOverview({
                 <li key={campaign.id}>
                   <Link
                     href={`/brief/${encodeURIComponent(campaign.id)}`}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:text-enmo"
+                    className="flex items-center justify-between gap-3 py-3 transition-colors hover:text-enmo"
                   >
-                    <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span
                         dir="auto"
                         className="truncate text-sm font-medium text-paper text-left"

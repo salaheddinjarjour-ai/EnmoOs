@@ -401,6 +401,8 @@ dialog {
   }
 
   body {
+    /* A phone on its side: the notch takes from one edge. */
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
