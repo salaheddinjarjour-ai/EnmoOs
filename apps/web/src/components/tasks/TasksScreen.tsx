@@ -80,6 +80,7 @@ export function TasksScreen() {
   const move = useMoveTeamTask(doneDays);
   const update = useUpdateTeamTask();
   const [editing, setEditing] = useState<Editing>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [deleted, setDeleted] = useState<TeamTaskCardDto | null>(null);
 
   const setFilters = (next: Partial<TaskFilters>) => {
@@ -160,6 +161,7 @@ export function TasksScreen() {
   const people = (team.data ?? []).filter((member) => member.isActive);
   const clientList = (clients.data ?? []).map(({ id, name }) => ({ id, name }));
   const filtered = isFiltered(filters);
+  const narrowing = [filters.assigneeId, filters.clientId].filter(Boolean).length;
   const counts: Record<TaskView, number> = {
     everyone: tasks?.length ?? 0,
     mine: tasks?.filter((task) => isAssignedTo(task, me.id)).length ?? 0,
@@ -171,9 +173,15 @@ export function TasksScreen() {
       <PageHeader
         title="Tasks"
         description={
-          mine > 0
-            ? `You have ${mine} open ${mine === 1 ? "task" : "tasks"}. Drag a card to move it, or click it to see everything.`
-            : "Who's doing what, by when. Drag a card to move it, or click it to see everything."
+          <>
+            {mine > 0
+              ? `You have ${mine} open ${mine === 1 ? "task" : "tasks"}.`
+              : "Who's doing what, by when."}
+            <span className="max-md:hidden">
+              {" "}
+              Drag a card to move it, or click it to see everything.
+            </span>
+          </>
         }
         actions={
           <Button
@@ -185,11 +193,11 @@ export function TasksScreen() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-end gap-3">
+      <div className="mb-4 flex flex-wrap items-end gap-3 md:mb-5">
         <div
           role="group"
           aria-label="Whose tasks"
-          className="flex max-w-full overflow-x-auto rounded-full border border-line p-1"
+          className="flex max-w-full scrollbar-none overflow-x-auto rounded-full border border-line p-1 max-sm:w-full"
         >
           {TASK_VIEWS.map((option) => (
             <button
@@ -198,7 +206,7 @@ export function TasksScreen() {
               aria-pressed={filters.view === option.id}
               onClick={() => setFilters({ view: option.id })}
               className={cx(
-                "inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] whitespace-nowrap transition-colors duration-200 sm:gap-1.5 sm:px-3 sm:text-sm",
+                "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-[13px] whitespace-nowrap transition-colors duration-200 max-sm:grow sm:gap-1.5 sm:px-3 sm:text-sm pointer-coarse:h-10",
                 filters.view === option.id
                   ? "bg-raised font-medium text-paper"
                   : "text-steel hover:text-paper",
@@ -209,41 +217,65 @@ export function TasksScreen() {
             </button>
           ))}
         </div>
-        <Select
-          label="Person"
-          labelHidden
-          value={filters.assigneeId ?? ""}
-          onChange={(event) => setFilters({ assigneeId: event.target.value || null })}
-          options={[
-            { value: "", label: "Anyone" },
-            { value: "none", label: "Unassigned" },
-            ...people.map((member) => ({
-              value: member.id,
-              label: member.id === me.id ? `${member.name} (me)` : member.name,
-            })),
-          ]}
-          className="w-44"
-        />
-        <Select
-          label="Client"
-          labelHidden
-          value={filters.clientId ?? ""}
-          onChange={(event) => setFilters({ clientId: event.target.value || null })}
-          options={[
-            { value: "", label: "All clients" },
-            ...clientList.map((client) => ({ value: client.id, label: client.name })),
-          ]}
-          className="w-44"
-        />
-        <Input
-          label="Search tasks"
-          labelHidden
-          type="search"
-          value={filters.search}
-          onChange={(event) => setFilters({ search: event.target.value })}
-          placeholder="Search tasks or #number"
-          className="w-56"
-        />
+        <div className="contents max-sm:flex max-sm:w-full max-sm:gap-2">
+          <Input
+            label="Search tasks"
+            labelHidden
+            type="search"
+            value={filters.search}
+            onChange={(event) => setFilters({ search: event.target.value })}
+            placeholder="Search tasks or #number"
+            className="sm:order-2 w-56 max-sm:flex-1"
+          />
+          {/* The two lists are rarely needed on a phone: one button keeps them a tap away. */}
+          <Button
+            aria-expanded={filtersOpen}
+            aria-controls="task-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="sm:hidden"
+          >
+            Filter
+            {narrowing > 0 ? (
+              <span className="inline-flex size-5 items-center justify-center rounded-full bg-enmo text-xs font-semibold text-on-enmo tabular-nums">
+                {narrowing}
+              </span>
+            ) : null}
+          </Button>
+        </div>
+        <div
+          id="task-filters"
+          className={cx(
+            "contents max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2",
+            filtersOpen ? "max-sm:grid" : "max-sm:hidden",
+          )}
+        >
+          <Select
+            label="Person"
+            labelHidden
+            value={filters.assigneeId ?? ""}
+            onChange={(event) => setFilters({ assigneeId: event.target.value || null })}
+            options={[
+              { value: "", label: "Anyone" },
+              { value: "none", label: "Unassigned" },
+              ...people.map((member) => ({
+                value: member.id,
+                label: member.id === me.id ? `${member.name} (me)` : member.name,
+              })),
+            ]}
+            className="w-44 max-sm:w-full"
+          />
+          <Select
+            label="Client"
+            labelHidden
+            value={filters.clientId ?? ""}
+            onChange={(event) => setFilters({ clientId: event.target.value || null })}
+            options={[
+              { value: "", label: "All clients" },
+              ...clientList.map((client) => ({ value: client.id, label: client.name })),
+            ]}
+            className="w-44 max-sm:w-full"
+          />
+        </div>
         {filtered ? (
           <Button variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>
             Clear filters
@@ -271,7 +303,7 @@ export function TasksScreen() {
       ) : null}
 
       {board.isPending ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className="h-72 rounded-2xl" />
           ))}

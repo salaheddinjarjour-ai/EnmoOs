@@ -1,12 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { applyTheme, currentTheme, subscribeTheme, type Theme } from "@/lib/theme";
+import { applyTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/use-theme";
 
 /** Moon / sun icon button in the top bar: switches the appearance (light is the default). */
 export function ThemeToggle() {
-  const theme = useSyncExternalStore<Theme>(subscribeTheme, currentTheme, () => "light");
-  const dark = theme === "dark";
+  const dark = useTheme() === "dark";
   return (
     <button
       type="button"

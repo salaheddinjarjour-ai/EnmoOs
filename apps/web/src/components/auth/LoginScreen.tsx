@@ -54,6 +54,8 @@ export function LoginScreen() {
             name="email"
             autoComplete="email"
             inputMode="email"
+            autoCapitalize="none"
+            enterKeyHint="next"
             autoFocus
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -64,6 +66,7 @@ export function LoginScreen() {
             type="password"
             name="password"
             autoComplete="current-password"
+            enterKeyHint="go"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required

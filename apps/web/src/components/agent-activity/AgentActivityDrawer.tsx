@@ -71,7 +71,7 @@ export function AgentActivityDrawer({
       className={cx(
         "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-4xl overflow-visible bg-transparent p-0 text-paper",
         "backdrop:bg-void/70 backdrop:backdrop-blur-sm",
-        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0",
+        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 max-sm:starting:translate-x-full max-sm:starting:opacity-100",
       )}
     >
       {open && agent ? (
@@ -137,7 +137,7 @@ function DrawerBody({
 
   return (
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
-      <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
+      <header className="flex items-start justify-between gap-3 border-b border-line px-4 pt-[calc(0.75rem+var(--safe-top))] pb-3 sm:gap-6 sm:px-6 sm:pt-5 sm:pb-4">
         <div className="flex min-w-0 items-center gap-3.5">
           <AgentAvatar agent={agent} size="lg" active={working} />
           <div className="flex min-w-0 flex-col gap-1">
@@ -154,7 +154,7 @@ function DrawerBody({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-mr-2 rounded-md p-2 text-steel transition-colors duration-200 hover:text-paper"
+          className="-mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
         >
           <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor">
             <path d="M3.5 3.5l9 9m0-9l-9 9" strokeWidth="1.5" strokeLinecap="round" />
@@ -177,7 +177,7 @@ function DrawerBody({
           {AGENT_LABEL[agent]} has nothing on this campaign yet.
         </p>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-rows-[auto_1fr] md:grid-cols-[15rem_1fr] md:grid-rows-1">
+        <div className="grid grid-cols-1 min-h-0 flex-1 grid-rows-[auto_1fr] md:grid-cols-[15rem_1fr] md:grid-rows-1">
           <WorkList items={items} selectedId={selectedId} onPick={setPicked} />
           {selected ? <WorkDetail key={selected.id} item={selected} /> : null}
         </div>

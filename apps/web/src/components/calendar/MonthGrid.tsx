@@ -3,7 +3,8 @@
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   useDroppable,
   useSensor,
@@ -99,7 +100,11 @@ export function MonthGrid({
   byClient = false,
   showClient = true,
 }: MonthGridProps) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // A finger holds first, so a swipe over a chip still scrolls (tablets).
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+  );
   const [dragging, setDragging] = useState<CalendarEntry | null>(null);
 
   function start({ active }: DragStartEvent) {

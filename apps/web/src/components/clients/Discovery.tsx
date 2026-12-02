@@ -164,7 +164,7 @@ export function DiscoveryPanel({
                 {answers.map((item, index) => (
                   <div
                     key={index}
-                    className="grid gap-1 px-5 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
+                    className="grid grid-cols-1 gap-1 px-5 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
                   >
                     <dt className="text-sm text-steel">{item.question}</dt>
                     <dd

@@ -73,7 +73,7 @@ export function Roster({
             {taught > 0 ? ` · ${taught} taught by the team` : ""}
           </p>
         </div>
-        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
           {AGENTS.map((agent) => {
             const on = selected === agent.agent;
             const own = skillsOfAgent(skills, agent.agent);
@@ -121,7 +121,7 @@ export function Roster({
       {profile ? (
         <section
           aria-labelledby="agent-detail"
-          className="mb-10 grid gap-x-10 gap-y-6 rounded-2xl border border-line bg-panel px-5 py-5 sm:grid-cols-2"
+          className="mb-10 grid grid-cols-1 gap-x-10 gap-y-6 rounded-2xl border border-line bg-panel px-5 py-5 sm:grid-cols-2"
         >
           <div className="flex min-w-0 flex-col gap-3">
             <h2 id="agent-detail" className="font-display text-lg font-semibold text-paper">
@@ -181,7 +181,7 @@ export function Roster({
           </p>
         </div>
         {/* items-start: an open note grows on its own instead of stretching the card beside it. */}
-        <ul className="grid items-start gap-2.5 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 items-start gap-2.5 lg:grid-cols-2">
           {notes.map((skill) => (
             <li
               key={skill.id}

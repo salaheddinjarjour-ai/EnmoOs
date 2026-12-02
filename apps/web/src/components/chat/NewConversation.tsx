@@ -106,7 +106,7 @@ export function NewConversation({
         <p id={`${id}-starters`} className="sr-only">
           Ways to start
         </p>
-        <ul className="grid gap-2 sm:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {STARTERS.map((starter) => {
             const pressed = intent === starter.intent;
             return (

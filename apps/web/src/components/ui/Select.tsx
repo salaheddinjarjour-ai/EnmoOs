@@ -47,7 +47,11 @@ export function Select<V extends string = string>({
           id={controlId}
           aria-invalid={invalid}
           aria-describedby={describedBy}
-          className={cx(CONTROL_CLASS, "h-10 appearance-none truncate pr-9 pl-3", selectClassName)}
+          className={cx(
+            CONTROL_CLASS,
+            "h-10 appearance-none truncate pr-9 pl-3 pointer-coarse:h-11",
+            selectClassName,
+          )}
           title={chosen}
           {...props}
         >

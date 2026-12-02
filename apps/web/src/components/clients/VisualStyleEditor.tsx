@@ -168,7 +168,7 @@ export function VisualStyleEditor({
         title="Typography"
         description="Brand fonts the renderers ship with; used for overlays and on-image text."
       >
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <FontField
             label="Display font"
             value={style.typography.display}
@@ -199,7 +199,7 @@ export function VisualStyleEditor({
           hint="Folded into every negative prompt."
           error={errors.avoid}
         />
-        <div className="grid items-end gap-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 items-end gap-6 sm:grid-cols-2">
           <Select
             label="Overlay position"
             value={style.overlay.position}
@@ -295,7 +295,7 @@ function ColourSwatch({
           }
         }}
         onBlur={() => setTyping(null)}
-        className="h-8 w-full rounded-md border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo font-medium aria-[invalid=true]:border-red-400/50"
+        className="h-8 w-full rounded-md pointer-coarse:h-10 border border-line bg-void/60 px-2 text-xs text-paper transition duration-200 hover:border-paper/15 focus:border-paper/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo font-medium aria-[invalid=true]:border-red-400/50"
       />
       {typingError ? <FieldError id={`${id}-error`}>{typingError}</FieldError> : null}
     </div>
@@ -348,7 +348,7 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
   const mood = style.keywords.slice(0, 3).join(" · ");
 
   return (
-    <figure className="grid gap-6 rounded-xl border border-line bg-panel p-5 sm:grid-cols-[11rem_1fr]">
+    <figure className="grid grid-cols-1 gap-6 rounded-xl border border-line bg-panel p-5 sm:grid-cols-[11rem_1fr]">
       <div
         aria-hidden
         className="relative aspect-[9/16] w-full overflow-hidden rounded-lg border border-line transition-[background] duration-300 ease-enmo"

@@ -25,6 +25,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { Glyph } from "@/components/ui/NavIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormAlert } from "@/components/ui/Field";
 import { Name } from "@/components/ui/Name";
@@ -290,15 +291,13 @@ function SetAside({
           className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-left transition-colors duration-200 hover:bg-raised"
         >
           <span className={SECTION_TITLE}>Set aside ({items.length})</span>
-          <span
-            aria-hidden
+          <Glyph
+            d="m4 6 4 4 4-4"
             className={cx(
-              "text-xs text-steel transition-transform duration-200",
+              "size-4 text-steel transition-transform duration-200",
               open && "rotate-180",
             )}
-          >
-            ▾
-          </span>
+          />
         </button>
       </h2>
       <ul id={listId} hidden={!open} aria-label="Set aside" className="flex flex-col gap-2">

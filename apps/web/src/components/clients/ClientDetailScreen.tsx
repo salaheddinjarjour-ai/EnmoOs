@@ -187,7 +187,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
     <>
       <Link
         href="/clients"
-        className="mb-6 inline-flex items-center gap-2 text-xs text-steel transition-colors duration-200 hover:text-paper font-medium"
+        className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-steel transition-colors duration-200 hover:text-paper max-lg:hidden"
       >
         <span aria-hidden>←</span> Clients
       </Link>
@@ -216,7 +216,13 @@ function ClientDetail({ client }: { client: ClientDto }) {
               </ButtonLink>
             )}
             {canArchive && !archived ? (
-              <Button variant="danger" size="sm" onClick={() => setConfirmingArchive(true)}>
+              <Button
+                variant="danger"
+                size="sm"
+                // On a phone it is one thumb from "Open Brief": there it shows under Settings only.
+                className={tool === "settings" ? undefined : "max-lg:hidden"}
+                onClick={() => setConfirmingArchive(true)}
+              >
                 Archive client
               </Button>
             ) : null}
@@ -257,7 +263,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
 
       <Tabs
         label="Client settings"
-        listClassName="flex-wrap"
+        listClassName="lg:flex-wrap"
         keepMounted
         value={tab}
         onValueChange={setTab}
@@ -381,7 +387,7 @@ function ClientDetail({ client }: { client: ClientDto }) {
               />
             ),
           },
-        ]}
+        ].map((item) => ({ ...item, hiddenWhenNarrow: clientToolOf(item.id) !== tool }))}
       />
 
       <ConfirmDialog

@@ -19,6 +19,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-12-02",
+    title: "ENMO OS on the phone",
+    items: [
+      {
+        kind: "new",
+        text: "On a phone the main places are a bar at the bottom of the screen, with the rest under More. The client picker and each place's tools sit at the top, so the work gets the whole width.",
+      },
+      {
+        kind: "new",
+        text: "ENMO OS can be added to the home screen and opens like an app: Share, then Add to Home Screen on an iPhone; the browser's menu, then Install app on Android.",
+      },
+      {
+        kind: "improved",
+        text: "Windows open as sheets from the bottom on a phone, with their buttons always in reach. Pull one down to close it.",
+      },
+      {
+        kind: "improved",
+        text: "Tasks show one column at a time on a phone, the calendar shows the whole month with a dot for each post, and projects swipe from stage to stage.",
+      },
+      {
+        kind: "improved",
+        text: "Buttons, fields and links are big enough for a thumb, and typing in a field no longer zooms the page.",
+      },
+      {
+        kind: "improved",
+        text: "On a phone's keyboard, Enter starts a new line in a message and the Send button sends it.",
+      },
+    ],
+  },
+  {
     date: "2026-11-26",
     title: "Projects, WhatsApp, several people on a task",
     items: [

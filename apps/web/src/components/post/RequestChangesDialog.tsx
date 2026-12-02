@@ -108,7 +108,7 @@ function RequestChangesForm({ post, onDone }: { post: PostDto; onDone: () => voi
         aria-describedby={visualsEnabled ? undefined : `${groupId}-hint`}
       >
         <legend className={cx(LABEL_CLASS, "mb-2.5")}>What needs the work</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {TARGETS.map((option) => {
             const disabled = option.value !== "COPY" && !visualsEnabled;
             const checked = target === option.value;

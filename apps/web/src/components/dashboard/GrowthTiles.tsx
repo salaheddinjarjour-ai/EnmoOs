@@ -48,7 +48,7 @@ export function GrowthTiles({ growth }: { growth: GrowthDto }) {
   const live = growth.briefToLiveMedianHours;
   const onTarget = live !== null && live <= BRIEF_TO_LIVE_TARGET_HOURS;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Tile
         label="Brief → Live"
         value={formatDuration(live)}
@@ -132,9 +132,9 @@ function Tile({
       role="group"
       aria-label={label}
       title={title}
-      className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-panel/60 p-4"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-panel/60 p-3.5 sm:p-4"
     >
-      <div className="flex min-h-6 items-center justify-between gap-2">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h3 className="text-xs text-steel font-medium">{label}</h3>
         {badge}
       </div>
@@ -165,7 +165,7 @@ export function WeeklyScoreCard({ growth }: { growth: GrowthDto }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-5 rounded-xl border border-line bg-panel/60 p-5"
+      className="flex min-w-0 flex-col gap-5 rounded-xl border border-line bg-panel/60 p-4 sm:p-5"
     >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">

@@ -303,7 +303,7 @@ function UploadItem({
               href={mediaUrl(upload.url) ?? undefined}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-steel transition duration-200 hover:bg-paper/[0.05] hover:text-paper"
+              className="inline-flex h-8 items-center rounded-md px-3 pointer-coarse:h-10 text-xs font-medium text-steel transition duration-200 hover:bg-paper/[0.05] hover:text-paper"
             >
               Open file
             </a>

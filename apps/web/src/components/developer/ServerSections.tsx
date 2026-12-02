@@ -25,6 +25,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { Glyph } from "@/components/ui/NavIcon";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, SkeletonText } from "@/components/ui/Skeleton";
 import { useSystemEvents, useSystemOverview, useSystemQueues } from "@/hooks/useSystemHealth";
@@ -203,12 +204,13 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
         className="self-start"
       >
         All settings ({settings.length})
-        <span
-          aria-hidden
-          className={cx("text-steel transition-transform duration-200", open && "rotate-180")}
-        >
-          ▾
-        </span>
+        <Glyph
+          d="m4 6 4 4 4-4"
+          className={cx(
+            "size-4 text-steel transition-transform duration-200",
+            open && "rotate-180",
+          )}
+        />
       </Button>
       <div id={tableId} hidden={!open} className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-sm max-sm:block">
@@ -291,7 +293,7 @@ export function Queues() {
       <Loaded query={queues} loading="Loading the queues" problem="The queues couldn't be read.">
         {(report) => (
           <>
-            <ul aria-label="Queues" className="grid gap-3 lg:grid-cols-3">
+            <ul aria-label="Queues" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
               {report.queues.map((queue) => (
                 <QueueCard key={queue.name} queue={queue} />
               ))}

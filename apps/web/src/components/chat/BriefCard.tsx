@@ -51,7 +51,7 @@ export function BriefCard({ payload }: { payload: ChatMessagePayload<"BRIEF"> })
           Details and what we assumed
         </summary>
         <div className="mt-3 flex flex-col gap-4">
-          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
             {brief.productFocus ? <Row term="Focus">{brief.productFocus}</Row> : null}
             {brief.audience ? <Row term="Audience">{brief.audience}</Row> : null}
             {brief.cadenceNotes ? <Row term="Cadence">{brief.cadenceNotes}</Row> : null}

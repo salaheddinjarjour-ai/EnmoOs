@@ -17,6 +17,11 @@ export interface TabItem {
   /** Small trailing marker, e.g. a count or an "unsaved" dot. */
   badge?: ReactNode;
   content: ReactNode;
+  /**
+   * Off the row on a narrow window, where the header's tool tabs lead to it instead (a client's
+   * settings: the header picks the group, this row only the tabs of that group).
+   */
+  hiddenWhenNarrow?: boolean;
 }
 
 export interface TabsProps {
@@ -123,6 +128,10 @@ export function Tabs({
   }
 
   const mask = edgeMask(cut);
+  // One tab left on the row is no choice: a narrow window then shows none.
+  const alone =
+    items.filter((item) => !item.hiddenWhenNarrow || item.id === active).length < 2 &&
+    items.length > 1;
 
   return (
     <div className={cx("flex flex-col", className)}>
@@ -133,7 +142,8 @@ export function Tabs({
         onKeyDown={onKeyDown}
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         className={cx(
-          "relative flex items-center gap-1.5 overflow-x-auto border-b border-line py-2",
+          "relative flex scrollbar-none items-center gap-1.5 overflow-x-auto overscroll-x-contain border-b border-line py-2 max-sm:-mx-4 max-sm:gap-1 max-sm:px-4",
+          alone && "max-lg:hidden",
           listClassName,
         )}
       >
@@ -150,7 +160,8 @@ export function Tabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => select(item.id)}
               className={cx(
-                "relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors duration-200 ease-enmo",
+                item.hiddenWhenNarrow && !selected && "max-lg:hidden",
+                "relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors duration-200 ease-enmo pointer-coarse:h-10 max-sm:px-3.5",
                 selected
                   ? "border-line-strong bg-raised text-paper"
                   : "border-transparent text-steel hover:bg-raised hover:text-paper",
@@ -174,7 +185,8 @@ export function Tabs({
             hidden={!selected}
             tabIndex={0}
             className={cx(
-              "rounded-xl pt-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-enmo",
+              "rounded-xl pt-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-enmo sm:pt-8",
+              alone && "max-lg:pt-0",
               panelClassName,
             )}
           >

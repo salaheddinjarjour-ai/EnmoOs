@@ -3,7 +3,8 @@
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   useDraggable,
   useDroppable,
@@ -26,10 +27,14 @@ import { TaskCard } from "./TaskCard";
 import { columnsOf } from "./tasks-model";
 
 /*
- * The board: four columns, left to right. A card drags (pointer only, after a few pixels so a
- * click still opens it) into another column, or above another card to change the order; a line
- * shows where it will land. By keyboard, a task moves through its Status in the task's window.
- * Each column adds a task straight into itself: type a title and press Enter.
+ * The board: four columns, left to right. A card drags (a mouse after a few pixels so a click still
+ * opens it, a finger after a short hold so a swipe still scrolls) into another column, or above
+ * another card to change the order; a line shows where it will land. By keyboard, a task moves
+ * through its Status in the task's window. Each column adds a task straight into itself: type a
+ * title and press Enter.
+ *
+ * A phone shows one column at a time, chosen from a row of the four with their counts: four long
+ * columns under each other would bury the last one. A task changes column there through its Status.
  */
 
 const COLUMN_BAR: Readonly<Record<TeamTaskStatus, string>> = {
@@ -37,6 +42,14 @@ const COLUMN_BAR: Readonly<Record<TeamTaskStatus, string>> = {
   IN_PROGRESS: "bg-amber-400",
   WAITING: "bg-sky-500",
   DONE: "bg-enmo",
+};
+
+/** What fits a quarter of a phone; the column itself keeps its full name. */
+const SHORT_LABEL: Readonly<Record<TeamTaskStatus, string>> = {
+  TODO: "To do",
+  IN_PROGRESS: "In progress",
+  WAITING: "Approval",
+  DONE: "Done",
 };
 
 const COLUMN_PREFIX = "column:";
@@ -80,8 +93,12 @@ export function TaskBoard({
   onQuickAdd,
   doneFooter,
 }: TaskBoardProps) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [onPhone, setOnPhone] = useState<TeamTaskStatus>("TODO");
   const active = tasks.find((task) => task.id === activeId) ?? null;
   const columns = columnsOf(tasks);
 
@@ -119,10 +136,43 @@ export function TaskBoard({
       onDragCancel={() => setActiveId(null)}
       accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
     >
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div
+        role="group"
+        aria-label="Column"
+        className="mb-4 grid grid-cols-4 gap-1 rounded-2xl border border-line bg-panel p-1 md:hidden"
+      >
+        {columns.map((column) => {
+          const shown = column.status === onPhone;
+          return (
+            <button
+              key={column.status}
+              type="button"
+              aria-pressed={shown}
+              onClick={() => setOnPhone(column.status)}
+              className={cx(
+                "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors duration-200 ease-enmo",
+                shown ? "bg-enmo-soft text-enmo" : "text-steel",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-[15px] leading-none font-semibold tabular-nums">
+                <span
+                  aria-hidden
+                  className={cx("size-1.5 rounded-full", COLUMN_BAR[column.status])}
+                />
+                {column.tasks.length}
+              </span>
+              <span className="text-[11px] leading-none font-medium whitespace-nowrap">
+                {SHORT_LABEL[column.status]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
         {columns.map((column) => (
           <Column
             key={column.status}
+            shownOnPhone={column.status === onPhone}
             status={column.status}
             tasks={column.tasks}
             today={today}
@@ -144,6 +194,7 @@ export function TaskBoard({
 }
 
 function Column({
+  shownOnPhone,
   status,
   tasks,
   today,
@@ -153,6 +204,8 @@ function Column({
   onQuickAdd,
   footer,
 }: {
+  /** The one column a phone shows. */
+  shownOnPhone: boolean;
   status: TeamTaskStatus;
   tasks: readonly TeamTaskCardDto[];
   today: string;
@@ -171,11 +224,13 @@ function Column({
       ref={setNodeRef}
       aria-label={`${label}, ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
       className={cx(
-        "flex min-h-40 flex-col gap-3 rounded-2xl border p-3 transition-colors duration-200",
+        "flex min-h-40 flex-col gap-3 rounded-2xl border p-3 transition-colors duration-200 max-md:rounded-none max-md:border-0 max-md:bg-transparent! max-md:p-0",
+        !shownOnPhone && "max-md:hidden",
         isOver ? "border-enmo/50 bg-enmo-soft/40" : "border-transparent bg-raised/40",
       )}
     >
-      <header className="flex flex-col gap-2 px-1 pt-1">
+      {/* A phone names the column in the row above, so only the + stays, under the cards. */}
+      <header className="flex flex-col gap-2 px-1 pt-1 max-md:sr-only">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-paper">
             {label}
@@ -186,7 +241,7 @@ function Column({
             onClick={() => setAdding(true)}
             aria-label={`Add a task to ${label}`}
             title={`Add a task to ${label}`}
-            className="inline-flex size-7 items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:bg-raised hover:text-paper"
+            className="inline-flex size-7 max-md:hidden items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:bg-raised hover:text-paper"
           >
             <svg
               aria-hidden
@@ -230,6 +285,15 @@ function Column({
           {activeId ? "Drop here" : `No tasks. Add one`}
         </button>
       ) : null}
+      {tasks.length > 0 && !adding ? (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="min-h-12 rounded-xl border border-dashed border-line-strong text-sm font-medium text-steel md:hidden"
+        >
+          + Add to {label}
+        </button>
+      ) : null}
 
       {footer}
     </section>
@@ -261,7 +325,7 @@ function DraggableCard({
       }}
       // Pointer only: the card's own buttons stay the keyboard's way in.
       {...drag.listeners}
-      className="relative cursor-grab touch-manipulation active:cursor-grabbing"
+      className="relative cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] active:cursor-grabbing"
     >
       {drop.isOver ? (
         <span aria-hidden className="absolute inset-x-1 -top-1.5 h-0.5 rounded-full bg-enmo" />
@@ -327,16 +391,17 @@ function QuickAdd({
           if (!title.trim()) onClose();
         }}
         placeholder="What needs doing?"
+        enterKeyHint="done"
         className="w-full resize-none bg-transparent text-sm text-paper placeholder:text-steel focus:outline-none"
       />
       <div className="flex items-center justify-between gap-2 text-[11px] text-steel">
-        <span>Enter to add · Esc to close</span>
+        <span className="pointer-coarse:invisible">Enter to add · Esc to close</span>
         <button
           type="button"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void submit()}
           disabled={saving || !title.trim()}
-          className="rounded-lg bg-enmo px-2.5 py-1 font-medium text-on-enmo disabled:opacity-50"
+          className="rounded-lg bg-enmo px-2.5 py-1 font-medium text-on-enmo disabled:opacity-50 pointer-coarse:min-h-10 pointer-coarse:px-4 pointer-coarse:text-sm"
         >
           Add
         </button>

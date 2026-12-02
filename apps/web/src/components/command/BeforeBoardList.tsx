@@ -43,9 +43,9 @@ export function BeforeBoardList({
           return (
             <li
               key={row.id}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5"
+              className="flex items-center justify-between gap-3 px-4 py-3.5 sm:gap-4 sm:px-5"
             >
-              <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <Link
                   href={href}
                   className="w-fit max-w-full truncate text-sm font-medium text-paper hover:underline hover:underline-offset-4"

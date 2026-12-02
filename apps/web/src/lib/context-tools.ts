@@ -34,7 +34,8 @@ export type ToolIconName =
   | "brand"
   | "access"
   | "settings"
-  | "help";
+  | "help"
+  | "more";
 
 export interface ContextTool {
   id: string;

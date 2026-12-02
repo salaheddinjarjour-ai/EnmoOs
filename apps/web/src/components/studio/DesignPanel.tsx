@@ -228,7 +228,7 @@ export function DesignPanel({
               type="button"
               disabled={disabled || position === 0}
               onClick={() => dispatch({ type: "moveScene", from: position, to: position - 1 })}
-              className="hover:text-paper disabled:opacity-40"
+              className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
             >
               ↑ Earlier
             </button>
@@ -236,7 +236,7 @@ export function DesignPanel({
               type="button"
               disabled={disabled || position === last}
               onClick={() => dispatch({ type: "moveScene", from: position, to: position + 1 })}
-              className="hover:text-paper disabled:opacity-40"
+              className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
             >
               ↓ Later
             </button>
@@ -516,7 +516,7 @@ function CardFields({
             type="button"
             aria-label={`Remove card ${cardIndex + 1} of scene ${position + 1}`}
             onClick={() => dispatch({ type: "removeCard", position, cardIndex })}
-            className="text-xs text-steel hover:text-paper"
+            className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
           >
             Remove
           </button>
@@ -651,7 +651,7 @@ function LineFields({
               <button
                 type="button"
                 onClick={() => dispatch({ type: "removeLine", position, cardIndex, lineIndex })}
-                className="text-xs text-steel hover:text-paper"
+                className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
               >
                 Remove
               </button>
@@ -691,7 +691,7 @@ function LineFields({
               ],
             })
           }
-          className="self-start text-xs text-steel hover:text-paper"
+          className="self-start text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
         >
           + Emphasise a word
         </button>
@@ -805,7 +805,7 @@ function CutawayItemFields({
               <button
                 type="button"
                 onClick={onRemove}
-                className="text-xs text-steel hover:text-paper"
+                className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
               >
                 Remove
               </button>

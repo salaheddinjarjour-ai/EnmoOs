@@ -114,7 +114,7 @@ export function TeachPanel({
       <h2 id="teach-heading" className="sr-only">
         Teach the team
       </h2>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
           <div
             onDragOver={(event) => {

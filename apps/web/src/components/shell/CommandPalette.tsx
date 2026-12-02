@@ -60,7 +60,7 @@ export function CommandPalette() {
         onClick={() => setOpen(true)}
         aria-label="Jump to a client or a screen"
         title="Jump to a client or a screen (Ctrl K)"
-        className="flex size-9 flex-none items-center justify-center rounded-xl text-paper/70 transition-colors hover:bg-raised hover:text-paper"
+        className="flex size-9 flex-none items-center justify-center rounded-xl pointer-coarse:size-11 text-paper/70 transition-colors hover:bg-raised hover:text-paper"
       >
         <svg
           aria-hidden

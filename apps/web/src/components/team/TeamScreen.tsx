@@ -101,6 +101,7 @@ export function TeamScreen() {
       <PageHeader
         hidden
         title="The Team"
+        wideActions
         description="The eight agents that run a brief, what each one knows, and how work moves between them."
         actions={
           <>

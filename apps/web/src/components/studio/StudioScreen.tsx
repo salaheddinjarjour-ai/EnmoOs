@@ -75,7 +75,7 @@ export function StudioScreen({ postId }: { postId: string }) {
     return (
       <LoadingRegion label="Loading the Studio">
         <Skeleton className="h-10 w-72 rounded-md" />
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <Skeleton className="h-[32rem] w-full rounded-2xl" />
           <Skeleton className="h-[32rem] w-full rounded-2xl" />
         </div>
@@ -308,7 +308,7 @@ function Studio({ post }: { post: PostDto }) {
         <div className="flex min-w-0 flex-col gap-1.5">
           <Link
             href={labHref}
-            className="text-xs font-medium text-steel transition-colors duration-200 hover:text-paper"
+            className="text-xs font-medium text-steel transition-colors duration-200 hover:text-paper max-lg:hidden"
           >
             ← EnmoLab
           </Link>
@@ -340,7 +340,12 @@ function Studio({ post }: { post: PostDto }) {
             Share with the client
           </ButtonLink>
           <DownloadMenu post={post} />
-          <PostActions post={post} size="sm" onEdit={() => setPanel("edit")} />
+          <PostActions
+            post={post}
+            size="sm"
+            onEdit={() => setPanel("edit")}
+            className="max-sm:order-first max-sm:w-full max-sm:[&>button]:flex-1"
+          />
         </div>
       </header>
 
@@ -360,7 +365,7 @@ function Studio({ post }: { post: PostDto }) {
         </p>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <StudioCanvas
           post={post}
           draft={saved ? draft : null}
@@ -396,7 +401,7 @@ function Studio({ post }: { post: PostDto }) {
             <div
               role="region"
               aria-label="Unsaved changes"
-              className="sticky bottom-0 mt-4 flex flex-col gap-2 rounded-xl border border-enmo/40 bg-panel p-3 shadow-[0_-12px_32px_-16px_rgb(0_0_0/0.8)]"
+              className="sticky bottom-[calc(var(--shell-bottom)+0.5rem)] z-10 mt-4 flex flex-col gap-2 rounded-xl border border-enmo/40 bg-panel p-3 shadow-[0_-12px_32px_-16px_rgb(0_0_0/0.8)]"
             >
               <Input
                 label="Name this version"

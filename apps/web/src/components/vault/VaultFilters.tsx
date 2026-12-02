@@ -44,7 +44,7 @@ export function VaultFilters({
       <div
         role="tablist"
         aria-label="Shelves"
-        className="flex gap-1 overflow-x-auto rounded-full border border-line bg-panel p-1"
+        className="flex max-w-full scrollbar-none gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-line bg-panel p-1"
       >
         {LAB_SHELVES.map((item) => (
           <button
@@ -54,7 +54,7 @@ export function VaultFilters({
             aria-selected={shelf === item.id}
             onClick={() => onShelf(item.id)}
             className={cx(
-              "h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-200",
+              "h-8 shrink-0 rounded-full border px-3.5 pointer-coarse:h-10 text-[13px] font-medium transition-colors duration-200",
               shelf === item.id
                 ? "border-line-strong bg-raised text-paper"
                 : "border-transparent text-steel hover:text-paper",
@@ -72,7 +72,7 @@ export function VaultFilters({
         value={filters.q}
         maxLength={ASSET_SEARCH_MAX_LENGTH}
         onChange={(event) => onChange({ ...filters, q: event.target.value })}
-        className="min-w-52 flex-1"
+        className="min-w-52 flex-1 max-sm:basis-full"
       />
       <Select
         label="Campaign"
@@ -80,7 +80,7 @@ export function VaultFilters({
         options={campaignOptions}
         value={filters.campaignId ?? ALL}
         onChange={(event) => onChange({ ...filters, campaignId: event.target.value || null })}
-        className="w-44"
+        className="w-44 max-sm:w-auto max-sm:flex-1"
       />
       <Select
         label="Scene or slide"
@@ -88,13 +88,13 @@ export function VaultFilters({
         options={PLACE_OPTIONS}
         value={placeOf(filters)}
         onChange={(event) => onChange(withPlace(filters, event.target.value))}
-        className="w-40"
+        className="w-40 max-sm:w-auto max-sm:flex-1"
       />
       <Checkbox
         label="Show all versions"
         checked={filters.allVersions}
         onChange={(event) => onChange({ ...filters, allVersions: event.target.checked })}
-        className="items-center px-1 text-[13px]"
+        className="items-center px-1 text-[13px] max-sm:basis-full"
       />
     </div>
   );

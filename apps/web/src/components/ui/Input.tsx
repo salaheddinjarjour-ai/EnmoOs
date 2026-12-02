@@ -33,7 +33,7 @@ export function Input({
         id={controlId}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className={cx(CONTROL_CLASS, "h-10 px-3", inputClassName)}
+        className={cx(CONTROL_CLASS, "h-10 px-3 pointer-coarse:h-11", inputClassName)}
         {...props}
       />
     </FieldShell>

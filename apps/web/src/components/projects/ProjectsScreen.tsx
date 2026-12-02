@@ -135,11 +135,7 @@ export function ProjectsScreen() {
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div
-          role="tablist"
-          aria-label="Views"
-          className="flex flex-wrap gap-1 border-b border-line"
-        >
+        <div role="tablist" aria-label="Views" className="chip-row gap-1 border-b border-line">
           {PROJECT_VIEWS.map((option) => (
             <button
               key={option.id}
@@ -148,7 +144,7 @@ export function ProjectsScreen() {
               aria-selected={view === option.id}
               onClick={() => setParams({ view: option.id === "system" ? null : option.id })}
               className={cx(
-                "-mb-px border-b-2 px-3 py-2 text-sm transition-colors duration-200",
+                "-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors duration-200 pointer-coarse:min-h-11",
                 view === option.id
                   ? "border-enmo font-medium text-paper"
                   : "border-transparent text-steel hover:text-paper",
@@ -159,12 +155,13 @@ export function ProjectsScreen() {
             </button>
           ))}
         </div>
-        <span className="flex-1" />
+        <span className="flex-1 max-sm:hidden" />
         <Button
           variant={mine ? "secondary" : "ghost"}
           size="sm"
           aria-pressed={mine}
           onClick={() => setParams({ mine: mine ? null : "1" })}
+          className="max-sm:order-1 max-sm:h-11 max-sm:border max-sm:border-line-strong"
         >
           My projects
         </Button>
@@ -175,7 +172,7 @@ export function ProjectsScreen() {
           value={search}
           onChange={(e) => setParams({ q: e.target.value || null })}
           placeholder="Search a project or client"
-          className="w-60"
+          className="w-60 max-sm:flex-1"
         />
       </div>
 
@@ -188,12 +185,7 @@ export function ProjectsScreen() {
             Deleted P-{deleted.number} “<UserText>{deleted.name}</UserText>”.
           </span>
           <span className="flex gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={undoDelete}
-              disabled={update.isPending}
-            >
+            <Button size="sm" variant="secondary" onClick={undoDelete} disabled={update.isPending}>
               Undo
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setDeleted(null)}>
@@ -204,7 +196,7 @@ export function ProjectsScreen() {
       ) : null}
 
       {projects.isPending ? (
-        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {[0, 1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-60 rounded-2xl" />
           ))}
@@ -223,7 +215,7 @@ export function ProjectsScreen() {
         />
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap gap-2 text-sm">
+          <div className="mb-4 chip-row gap-2 text-sm whitespace-nowrap">
             <Chip value={summary.active} label="active" />
             <Chip value={summary.soon} label="next steps in the next two weeks" />
             <Chip value={summary.late} label="late" tone={summary.late > 0 ? "late" : undefined} />
@@ -351,7 +343,8 @@ function Board({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="grid auto-cols-[minmax(230px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
+    // A phone swipes from stage to stage, one at a time with the next one peeking in.
+    <div className="grid auto-cols-[minmax(230px,1fr)] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain pb-2 max-sm:-mx-4 max-sm:snap-x max-sm:snap-mandatory max-sm:scrollbar-none max-sm:auto-cols-[84%] max-sm:items-start max-sm:px-4 max-sm:[&>section]:snap-center">
       {columnsOf(projects, track).map(({ stage, index, projects: list }) => (
         <section
           key={stage.key}
@@ -399,65 +392,77 @@ function Table({
 }) {
   const rows = [...projects].sort(byNextDate);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-line bg-panel">
-      <table className="w-full min-w-[760px] border-collapse text-sm">
-        <thead>
-          <tr className="text-start text-xs text-steel">
-            {["Project", "Kind", "Stage", "Status", "Next step", "Date", "Delivery"].map((h) => (
-              <th
-                key={h}
-                scope="col"
-                className="border-b border-line px-4 py-2.5 text-start font-medium"
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((project) => {
-            const next = nextDateLabel(project, today);
-            return (
-              <tr key={project.id} className="border-b border-line last:border-0 hover:bg-raised">
-                <td className="px-4 py-3 align-top">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(project.id)}
-                    className="text-start font-medium text-paper underline-offset-2 hover:underline"
-                  >
-                    <UserText>{project.name}</UserText>
-                  </button>
-                  <span className="block text-xs text-steel">
-                    <UserText>{clientOf(project) || "No client yet"}</UserText>
-                  </span>
-                </td>
-                <td className="px-4 py-3 align-top text-steel">
-                  {PROJECT_TRACK_LABEL[project.track]}
-                </td>
-                <td className="px-4 py-3 align-top">{stageLabel(project)}</td>
-                <td className="px-4 py-3 align-top">
-                  <Badge tone={STATUS_TONE[project.status]}>
-                    {PROJECT_STATUS_LABEL[project.status]}
-                  </Badge>
-                </td>
-                <td className="px-4 py-3 align-top">
-                  {project.nextStep ? <UserText>{project.nextStep}</UserText> : "—"}
-                </td>
-                <td
-                  className={cx(
-                    "px-4 py-3 align-top whitespace-nowrap",
-                    next?.late && "font-semibold text-red-400",
-                  )}
+    <>
+      {/* Seven columns don't fit a phone: the same projects in the same order, as cards. */}
+      <ul className="flex flex-col gap-2.5 md:hidden">
+        {rows.map((project) => (
+          <li key={project.id}>
+            <ProjectCardButton project={project} today={today} onOpen={() => onOpen(project.id)} />
+          </li>
+        ))}
+      </ul>
+      <div className="overflow-x-auto rounded-2xl border border-line bg-panel max-md:hidden">
+        <table className="w-full min-w-[760px] border-collapse text-sm">
+          <thead>
+            <tr className="text-start text-xs text-steel">
+              {["Project", "Kind", "Stage", "Status", "Next step", "Date", "Delivery"].map((h) => (
+                <th
+                  key={h}
+                  scope="col"
+                  className="border-b border-line px-4 py-2.5 text-start font-medium"
                 >
-                  {next?.label ?? "—"}
-                </td>
-                <td className="px-4 py-3 align-top whitespace-nowrap">{project.dueDate ?? "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((project) => {
+              const next = nextDateLabel(project, today);
+              return (
+                <tr key={project.id} className="border-b border-line last:border-0 hover:bg-raised">
+                  <td className="px-4 py-3 align-top">
+                    <button
+                      type="button"
+                      onClick={() => onOpen(project.id)}
+                      className="text-start font-medium text-paper underline-offset-2 hover:underline"
+                    >
+                      <UserText>{project.name}</UserText>
+                    </button>
+                    <span className="block text-xs text-steel">
+                      <UserText>{clientOf(project) || "No client yet"}</UserText>
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 align-top text-steel">
+                    {PROJECT_TRACK_LABEL[project.track]}
+                  </td>
+                  <td className="px-4 py-3 align-top">{stageLabel(project)}</td>
+                  <td className="px-4 py-3 align-top">
+                    <Badge tone={STATUS_TONE[project.status]}>
+                      {PROJECT_STATUS_LABEL[project.status]}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 align-top">
+                    {project.nextStep ? <UserText>{project.nextStep}</UserText> : "—"}
+                  </td>
+                  <td
+                    className={cx(
+                      "px-4 py-3 align-top whitespace-nowrap",
+                      next?.late && "font-semibold text-red-400",
+                    )}
+                  >
+                    {next?.label ?? "—"}
+                  </td>
+                  <td className="px-4 py-3 align-top whitespace-nowrap">
+                    {project.dueDate ?? "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -469,7 +474,7 @@ function ByClient({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       {clientGroups(projects).map((group) => (
         <section
           key={group.name}

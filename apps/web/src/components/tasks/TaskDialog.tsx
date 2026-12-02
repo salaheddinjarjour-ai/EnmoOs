@@ -23,6 +23,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import { cx } from "@/components/ui/cx";
 import { RelativeTime } from "@/components/ui/time";
 import { WhatsAppLink } from "@/components/whatsapp/WhatsAppLink";
 import {
@@ -219,7 +220,7 @@ function TaskForm({
           onChange={(ids) => set("assigneeIds", ids)}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4">
           <Select
             label="Status"
             value={draft.status}
@@ -246,7 +247,7 @@ function TaskForm({
             ]}
             onChange={(event) => set("priority", event.target.value as TeamTaskPriority | "")}
           />
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 max-sm:col-span-2">
             <Input
               label="Due date"
               type="date"
@@ -264,7 +265,7 @@ function TaskForm({
                   type="button"
                   onClick={() => set("dueDate", choice.value)}
                   aria-pressed={draft.dueDate === choice.value}
-                  className="rounded-full border border-line px-2.5 py-0.5 text-[11px] text-steel transition-colors duration-200 hover:border-line-strong hover:text-paper aria-pressed:border-enmo/50 aria-pressed:text-enmo"
+                  className="rounded-full border border-line px-2.5 py-0.5 text-[11px] text-steel transition-colors duration-200 hover:border-line-strong hover:text-paper aria-pressed:border-enmo/50 aria-pressed:text-enmo pointer-coarse:min-h-9 pointer-coarse:px-3.5 pointer-coarse:text-[13px]"
                 >
                   {choice.label}
                 </button>
@@ -273,7 +274,7 @@ function TaskForm({
                 <button
                   type="button"
                   onClick={() => set("dueDate", "")}
-                  className="rounded-full px-2 py-0.5 text-[11px] text-steel hover:text-paper"
+                  className="rounded-full px-2 py-0.5 text-[11px] text-steel hover:text-paper pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-[13px]"
                 >
                   Clear
                 </button>
@@ -286,7 +287,7 @@ function TaskForm({
             options={clientOptions}
             onChange={(event) => set("clientId", event.target.value)}
             hint="Optional: which client this is for"
-            className="sm:col-span-2"
+            className="col-span-2"
           />
         </div>
 
@@ -303,16 +304,17 @@ function TaskForm({
 
         {error ? <FormAlert>{errorMessage(error)}</FormAlert> : null}
 
-        <DialogActions className="justify-between">
+        {/* The history follows the form, so on a phone the pinned row keeps its own space. */}
+        <DialogActions className={cx("justify-between", task && "max-sm:mb-0!")}>
           {task ? (
-            <span className="text-xs text-steel">
+            <span className="text-xs text-steel max-sm:hidden">
               Added by {task.createdBy?.name ?? "a former teammate"} ·{" "}
               <RelativeTime iso={task.createdAt} />
             </span>
           ) : (
-            <span />
+            <span className="max-sm:hidden" />
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap max-sm:[&>button]:flex-1">
             {mayDelete ? (
               <Button type="button" variant="ghost" onClick={() => setConfirmDelete(true)}>
                 Delete
@@ -392,7 +394,7 @@ function AssigneesField({
               type="button"
               onClick={() => onChange(chosen.filter((id) => id !== person.id))}
               aria-label={`Take ${person.name} off this task`}
-              className="flex size-6 items-center justify-center rounded-full text-steel transition-colors hover:bg-paper/[0.08] hover:text-paper"
+              className="flex size-6 items-center justify-center rounded-full text-steel transition-colors hover:bg-paper/[0.08] hover:text-paper pointer-coarse:size-9"
             >
               <svg
                 aria-hidden
@@ -423,7 +425,7 @@ function AssigneesField({
             onChange={(event) => {
               if (event.target.value) onChange([...chosen, event.target.value]);
             }}
-            className="w-56"
+            className="w-56 max-sm:w-full"
           />
         ) : null}
       </div>
@@ -565,7 +567,7 @@ function History({ taskId, me }: { taskId: string; me: { id: string; name: strin
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) send(event);
           }}
-          placeholder="Write a comment… (Ctrl+Enter to send)"
+          placeholder="Write a comment…"
         />
         {comment.isError ? <FormAlert>{errorMessage(comment.error)}</FormAlert> : null}
         <div className="flex justify-end">

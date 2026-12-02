@@ -195,7 +195,7 @@ function DraftBody({
     <div ref={stepRef} tabIndex={-1} className="flex flex-col gap-5 outline-none">
       {/* The copy and what is known about it side by side where there is room, so the actions
           under them are in view without scrolling. */}
-      <div className={cx(main && "grid gap-5 md:grid-cols-2 md:items-start")}>
+      <div className={cx(main && "grid grid-cols-1 gap-5 md:grid-cols-2 md:items-start")}>
         <Preview artifact={artifact} compact={!main} />
         {main ? <Facts artifact={artifact} /> : null}
       </div>
@@ -272,7 +272,7 @@ function DraftBody({
 
       {/* What can be done, kept in view at the foot of the dialog while the rest scrolls. */}
       {main && (actions.useVersion || actions.useNew || download || actions.setAside) ? (
-        <div className="sticky bottom-0 z-10 -mx-6 -mb-5 flex flex-wrap items-center gap-2 border-t border-line bg-panel px-6 pt-4 pb-5">
+        <div className="sticky bottom-0 z-10 -mx-6 -mb-5 flex flex-wrap items-center gap-2 border-t border-line bg-panel px-6 pt-4 pb-5 max-sm:-mx-4 max-sm:-mb-[calc(1rem+var(--safe-bottom))] max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,var(--safe-bottom))]">
           {actions.useVersion ? (
             <Button variant="primary" onClick={() => go({ kind: "pick" })}>
               Use as the next version of…

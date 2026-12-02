@@ -39,7 +39,8 @@ export function CampaignHeader({
 }) {
   return (
     <header className="mb-6 flex flex-col gap-3">
-      <nav aria-label="Breadcrumb" className="text-xs font-medium text-steel">
+      {/* A narrow window has these as the tabs of its header. */}
+      <nav aria-label="Breadcrumb" className="text-xs font-medium text-steel max-lg:hidden">
         <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
           <li>
             <Link href={newConversationHref(campaign.client?.id)} className={CRUMB}>
@@ -71,7 +72,7 @@ export function CampaignHeader({
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2.5">
           <h1
             dir="auto"
-            className="font-display text-2xl font-semibold tracking-tight break-words text-paper sm:text-3xl"
+            className="font-display text-xl font-semibold tracking-tight break-words text-paper sm:text-3xl"
           >
             {campaign.name}
           </h1>
@@ -87,13 +88,13 @@ export function CampaignHeader({
               <span className="flex items-center gap-3">
                 <Link
                   href={planHref(campaign.client.id, campaign.id)}
-                  className="text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+                  className="inline-flex items-center text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper pointer-coarse:min-h-10"
                 >
                   Publishing plan
                 </Link>
                 <Link
                   href={resultsHref(campaign.client.id, campaign.id)}
-                  className="text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+                  className="inline-flex items-center text-paper/90 underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper pointer-coarse:min-h-10"
                 >
                   Results
                 </Link>
@@ -102,7 +103,7 @@ export function CampaignHeader({
           </div>
         </div>
         {state?.label ? (
-          <Button variant="primary" onClick={onStep} className="max-w-full">
+          <Button variant="primary" onClick={onStep} className="max-w-full max-sm:w-full">
             {state.label}
           </Button>
         ) : null}

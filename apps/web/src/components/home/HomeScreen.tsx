@@ -11,6 +11,7 @@ import { openTasks } from "@/components/tasks/task-lists";
 import { localDay } from "@/components/tasks/tasks-model";
 import { clientOf, nextDateLabel, projectsNeedingMe } from "@/components/projects/projects-model";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { UserText } from "@/components/ui/UserText";
@@ -59,7 +60,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
       />
       {loading ? (
         <LoadingRegion label="Loading your work">
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Skeleton className="h-40 rounded-2xl" />
             <Skeleton className="h-40 rounded-2xl" />
             <Skeleton className="h-40 rounded-2xl" />
@@ -85,8 +86,12 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
           {canSeeTasks ? <YourTasks client={null} /> : null}
         </div>
       ) : (
-        <div className="flex flex-col gap-10">
-          <section aria-label="Start here" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="flex flex-col gap-8 sm:gap-10">
+          {/* On a phone: what is waiting across the top, the two ways to start side by side. */}
+          <section
+            aria-label="Start here"
+            className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 max-md:[&>:first-child]:col-span-2"
+          >
             <NextStepCard
               step={nextStep({
                 approvals: approvals.data ?? [],
@@ -98,6 +103,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
             {canBrief ? (
               <>
                 <ActionCard
+                  half
                   eyebrow="Create"
                   title="Ask for something"
                   body="Describe a post, an image or a video in Brief, in your own words."
@@ -108,6 +114,7 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
                   }
                 />
                 <ActionCard
+                  half
                   eyebrow="Plan"
                   title="Start a campaign"
                   body="Describe the goal. You get a plan to read before the work is made."
@@ -116,7 +123,10 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
                       href={withClient("/brief?start=campaign", scope)}
                       variant="secondary"
                     >
-                      Start a campaign <span aria-hidden>→</span>
+                      <span>
+                        Start<span className="max-md:sr-only"> a campaign</span>
+                      </span>
+                      <span aria-hidden>→</span>
                     </ButtonLink>
                   }
                 />
@@ -171,27 +181,33 @@ export function HomeScreen({ clientId }: { clientId?: string }) {
   );
 }
 
-const CARD = "card-shadow flex flex-col rounded-2xl border border-line bg-panel p-5";
+const CARD = "card-shadow flex flex-col rounded-2xl border border-line bg-panel p-4 sm:p-5";
 const EYEBROW = "text-xs font-semibold tracking-[0.12em] text-steel uppercase";
-const CARD_TITLE = "font-display text-xl font-semibold tracking-tight text-balance text-paper";
+const CARD_TITLE =
+  "font-display text-lg font-semibold tracking-tight text-balance text-paper sm:text-xl";
 
 function ActionCard({
   eyebrow,
   title,
   body,
   action,
+  half = false,
 }: {
   eyebrow: string;
   title: string;
   body: ReactNode;
   action: ReactNode;
+  /** Half the width on a phone: the title and the button, without the sentence. */
+  half?: boolean;
 }) {
   return (
     <article className={CARD}>
       <p className={EYEBROW}>{eyebrow}</p>
       <h2 className={`${CARD_TITLE} mt-2`}>{title}</h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-steel">{body}</p>
-      <div className="mt-auto pt-4">{action}</div>
+      <p className={cx("mt-1.5 text-sm leading-relaxed text-steel", half && "max-md:hidden")}>
+        {body}
+      </p>
+      <div className="mt-auto pt-4 max-md:[&>a]:w-full max-md:[&>a]:px-2">{action}</div>
     </article>
   );
 }
@@ -378,17 +394,21 @@ function RecentWork({ campaigns }: { campaigns: readonly CampaignDto[] }) {
             <li key={campaign.id}>
               <Link
                 href={`/brief/${encodeURIComponent(campaign.id)}`}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-raised"
+                className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-raised sm:px-5 sm:py-4"
               >
-                <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span
                     dir="auto"
                     className="truncate text-[15px] font-medium text-paper text-left"
                   >
                     {campaign.name}
                   </span>
-                  <span className="text-xs font-medium text-steel">
-                    {campaign.client ? `${campaign.client.name} · ` : ""}
+                  <span className="truncate text-xs font-medium text-steel">
+                    {campaign.client ? (
+                      <>
+                        <UserText>{campaign.client.name}</UserText> ·{" "}
+                      </>
+                    ) : null}
                     <RelativeTime iso={campaign.updatedAt} />
                   </span>
                 </span>

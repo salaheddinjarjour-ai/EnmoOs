@@ -28,7 +28,8 @@ import {
  * count, under "Everything" only.
  */
 
-export const DELIVERABLES_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
+export const DELIVERABLES_GRID =
+  "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
 export function DeliverablesPanel({
   posts,
@@ -117,8 +118,8 @@ export function DeliverablesPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="sticky top-[var(--shell-top)] z-20 -mx-2 flex flex-wrap items-center gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
-        <div role="group" aria-label="Kind" className="flex flex-wrap gap-1.5">
+      <div className="sticky top-[var(--shell-top)] z-20 -mx-2 chip-row gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
+        <div role="group" aria-label="Kind" className="flex gap-1.5 sm:flex-wrap">
           {DELIVERABLE_SHELVES.map((item) => (
             <button
               key={item.id}
@@ -126,7 +127,7 @@ export function DeliverablesPanel({
               aria-pressed={shelf === item.id}
               onClick={() => setShelf(item.id)}
               className={cx(
-                "h-8 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo",
+                "h-8 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo pointer-coarse:h-9",
                 shelf === item.id
                   ? "border-line-strong bg-raised text-paper"
                   : "border-transparent text-steel hover:bg-raised hover:text-paper",
@@ -141,7 +142,8 @@ export function DeliverablesPanel({
           aria-pressed={waitingOnMe}
           onClick={() => setWaitingOnMe((value) => !value)}
           className={cx(
-            "ml-auto inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo",
+            // On a phone it leads the row: it is what most people came to look at.
+            "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo max-sm:order-first sm:ml-auto pointer-coarse:h-9",
             waitingOnMe
               ? "border-enmo/60 bg-enmo-soft text-enmo"
               : "border-line text-steel hover:text-paper",

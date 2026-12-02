@@ -85,7 +85,7 @@ export function ClientDashboard({
           <h2 className="font-display text-base font-medium tracking-tight text-paper">Growth</h2>
           {growth.isPending ? (
             <LoadingRegion label="Loading growth">
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {Array.from({ length: 4 }, (_, index) => (
                   <Skeleton key={index} className="h-32 rounded-xl" />
                 ))}
@@ -101,7 +101,7 @@ export function ClientDashboard({
           ) : (
             <GrowthTiles growth={growth.data} />
           )}
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             {growth.data ? <WeeklyScoreCard growth={growth.data} /> : null}
             <LearningsFeed client={client} clientNames={clientNames} />
           </div>

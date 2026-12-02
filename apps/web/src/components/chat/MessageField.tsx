@@ -9,8 +9,12 @@ import { FieldError } from "@/components/ui/Field";
 /*
  * The Claude-style input shared by the thread composer, the clarify reply and the new-brief form:
  * Enter sends, Shift+Enter breaks the line, and the text is sent exactly as typed (the API trims
- * brief turns itself; plan feedback must stay verbatim).
+ * brief turns itself; plan feedback must stay verbatim). On a phone's keyboard there is no Shift+Enter,
+ * so Enter breaks the line and the button sends.
  */
+
+/** Typing on glass: the device's main input is a finger. */
+const onTouchKeyboard = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 
 export interface MessageFieldProps {
   label: string;
@@ -57,6 +61,7 @@ export function MessageField({
   const [text, setText] = useState(initialText);
   const [insertedKey, setInsertedKey] = useState<string | null>(null);
   const blank = text.trim().length === 0;
+  const inline = !toolbar && labelHidden && submitLabel.length <= 6;
 
   // A new insert joins the typed text (React's way of reacting to a changed prop during render).
   if (insert && insert.key !== insertedKey) {
@@ -71,6 +76,7 @@ export function MessageField({
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (onTouchKeyboard()) return;
     event.preventDefault();
     void send();
   }
@@ -86,6 +92,9 @@ export function MessageField({
       className={cx(
         // Opaque even when disabled: the thread scrolls under the pinned composer.
         "flex flex-col gap-2 rounded-2xl border border-line bg-panel p-3 transition duration-200 ease-enmo focus-within:border-paper/30 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-enmo",
+        // With nothing but Send beside it, a phone gets one row: the words, then the button.
+        inline &&
+          "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-end max-sm:p-2 max-sm:pl-3",
         className,
       )}
     >
@@ -107,14 +116,25 @@ export function MessageField({
         autoFocus={autoFocus}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : `${id}-hint`}
-        className="field-sizing-content max-h-72 min-h-12 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed text-paper placeholder:text-steel focus-visible:outline-none disabled:cursor-not-allowed disabled:text-steel disabled:placeholder:text-steel"
+        className="field-sizing-content max-h-72 min-h-12 w-full resize-none max-sm:max-h-40 max-sm:py-1 bg-transparent px-1 text-[15px] leading-relaxed text-paper placeholder:text-steel focus-visible:outline-none disabled:cursor-not-allowed disabled:text-steel disabled:placeholder:text-steel"
       />
-      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+      {error ? (
+        <div className={cx(inline && "max-sm:order-last max-sm:col-span-2")}>
+          <FieldError id={`${id}-error`}>{error}</FieldError>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+        <div
+          className={cx(
+            "flex min-w-0 flex-1 flex-wrap items-center gap-3",
+            inline && "max-sm:hidden",
+          )}
+        >
           {toolbar}
-          <span id={`${id}-hint`} className="text-xs text-steel font-medium">
-            Enter to send · Shift+Enter for a new line
+          <span id={`${id}-hint`} className="text-xs font-medium text-steel">
+            <span className="pointer-coarse:hidden">
+              Enter to send · Shift+Enter for a new line
+            </span>
           </span>
         </div>
         <Button

@@ -216,7 +216,7 @@ export function ChangesPanel({
                   title={option.hint}
                   onClick={() => setTarget(option.value)}
                   className={cx(
-                    "h-8 rounded-full border text-sm font-medium transition-colors duration-200 ease-enmo disabled:opacity-40",
+                    "h-8 rounded-full border text-sm pointer-coarse:h-11 font-medium transition-colors duration-200 ease-enmo disabled:opacity-40",
                     active
                       ? "border-paper/40 bg-paper/[0.06] text-paper"
                       : "border-line text-steel hover:text-paper",

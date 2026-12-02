@@ -176,7 +176,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
 
       <div
         ref={composer}
-        className="sticky bottom-0 z-10 mt-10 flex flex-col gap-2 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6"
+        className="sticky bottom-[var(--shell-bottom)] z-10 mt-8 flex flex-col gap-2 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-3 max-sm:-mx-2 sm:mt-10 sm:pb-6"
       >
         {target ? (
           <p className="flex w-fit max-w-full items-center gap-1 rounded-full border border-enmo bg-panel py-1 pr-1 pl-3 text-xs font-medium text-paper">
@@ -185,7 +185,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
               type="button"
               onClick={() => setChosen(null)}
               aria-label={`Stop changing version ${target.version}`}
-              className="grid size-6 place-items-center rounded-full text-steel transition-colors duration-200 hover:bg-paper/[0.08] hover:text-paper"
+              className="grid size-6 place-items-center pointer-coarse:size-9 rounded-full text-steel transition-colors duration-200 hover:bg-paper/[0.08] hover:text-paper"
             >
               <span aria-hidden>×</span>
             </button>
@@ -207,7 +207,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
           error={post.isError ? errorMessage(post.error) : null}
           onSubmit={send}
           rows={1}
-          className="shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)]"
+          className="shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] max-sm:shadow-[0_2px_16px_-4px_rgb(0_0_0/0.18)]"
         />
       </div>
     </div>

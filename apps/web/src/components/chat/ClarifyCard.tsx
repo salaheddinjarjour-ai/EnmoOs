@@ -72,7 +72,7 @@ export function ClarifyCard({
         </ul>
       </div>
       {known.length > 0 ? (
-        <dl className="grid gap-x-6 gap-y-1.5 border-t border-line pt-3 text-sm sm:grid-cols-[auto_1fr]">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 border-t border-line pt-3 text-sm sm:grid-cols-[auto_1fr]">
           {known.map(([term, value]) => (
             <div key={term} className="contents">
               <dt className="text-xs text-steel font-medium">{term}</dt>

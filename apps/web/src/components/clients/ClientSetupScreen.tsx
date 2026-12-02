@@ -176,7 +176,7 @@ function Setup({ client }: { client: ClientDto }) {
               files stay with the project as evidence.
             </p>
           </div>
-          <dl className="grid gap-4 border-y border-line py-4 sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-4 border-y border-line py-4 sm:grid-cols-3">
             <Check label="Client name">
               <Badge tone="positive">
                 <UserText>{client.name}</UserText>

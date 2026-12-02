@@ -86,7 +86,7 @@ export function BrainstormComposer({
               create.reset();
             }}
             className={cx(
-              "h-8 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200",
+              "h-8 shrink-0 rounded-full px-3.5 pointer-coarse:h-10 text-[13px] font-medium transition-colors duration-200",
               mode === item
                 ? "bg-paper text-void"
                 : "text-steel hover:bg-paper/[0.05] hover:text-paper",

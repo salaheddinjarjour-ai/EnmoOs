@@ -101,7 +101,7 @@ export function BriefScreen({
       />
       {clients.isPending ? (
         <LoadingRegion label="Loading the Brief">
-          <div className="mb-3 grid gap-2 sm:grid-cols-3">
+          <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-16 w-full rounded-xl" />
@@ -332,9 +332,9 @@ function CampaignRow({ campaign }: { campaign: CampaignDto }) {
   return (
     <Link
       href={campaignHref(campaign.id)}
-      className="group flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-panel/60 px-5 py-4 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/20 hover:bg-panel"
+      className="group flex items-center justify-between gap-3 rounded-xl border border-line bg-panel/60 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/20 hover:bg-panel"
     >
-      <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span dir="auto" className="truncate text-[15px] text-paper text-left">
           {campaign.name}
         </span>

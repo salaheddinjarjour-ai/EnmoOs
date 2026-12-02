@@ -160,7 +160,7 @@ export function ContractEditor({
             error={errors.title}
             onChange={(event) => set({ title: event.target.value })}
           />
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <Input
               label="Currency"
               value={fields.currency}
@@ -234,7 +234,7 @@ export function ContractEditor({
       )}
 
       {contract.status === "ACCEPTED" ? (
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <Fact label="Accepted by" value={contract.acceptedName} />
           <Fact
             label="Accepted on"

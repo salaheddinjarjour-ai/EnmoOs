@@ -1,9 +1,10 @@
 "use client";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { useCompact } from "@/lib/use-compact";
 
 /*
- * Help, from the foot of the right rail: how work moves through ENMO OS, in four steps and plain
+ * Help, from the foot of the right rail (on a phone, from the bottom bar's More): how work moves through ENMO OS, in four steps and plain
  * words, and where each step happens. It describes the product, so it is the same on every screen.
  */
 
@@ -27,6 +28,7 @@ const STEPS: readonly { title: string; body: string }[] = [
 ];
 
 export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const compact = useCompact();
   return (
     <Dialog
       open={open}
@@ -52,9 +54,18 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         ))}
       </ol>
       <p className="mt-5 text-sm leading-relaxed text-steel">
-        The tabs across the top are the main places. The tools on the right change with the place
-        you are in. For the keyboard shortcuts, close this and press{" "}
-        <kbd className="rounded border border-line-strong px-1 text-xs">?</kbd>.
+        {compact ? (
+          <>
+            The bar at the bottom has the main places, and More has the rest. The tabs under the
+            client&apos;s name change with the place you are in.
+          </>
+        ) : (
+          <>
+            The tabs across the top are the main places. The tools on the right change with the
+            place you are in. For the keyboard shortcuts, close this and press{" "}
+            <kbd className="rounded border border-line-strong px-1 text-xs">?</kbd>.
+          </>
+        )}
       </p>
     </Dialog>
   );

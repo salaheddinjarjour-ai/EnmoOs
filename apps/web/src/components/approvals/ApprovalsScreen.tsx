@@ -50,7 +50,7 @@ import {
  * (`?tab=plans`).
  */
 
-const GRID_CLASS = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
+const GRID_CLASS = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
 /** The page description for a tab, naming the client when the filter picked one. */
 function tabDescription(tab: "posts" | "plans", scope: string): string {
@@ -163,7 +163,7 @@ export function ApprovalsScreen() {
             badge: waitingOnMe > 0 ? <TabCount count={waitingOnMe} /> : undefined,
             content: (
               <>
-                <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 sm:mb-6">
                   <ApprovalFilters
                     filters={filters}
                     onChange={setFilters}
@@ -174,7 +174,7 @@ export function ApprovalsScreen() {
                       label={`Select all ${mine.length} waiting on you`}
                       checked={allMineSelected}
                       onChange={(event) => setChosen(new Set(event.target.checked ? mine : []))}
-                      className="mb-2.5"
+                      className="sm:mb-2.5"
                     />
                   ) : null}
                 </div>
@@ -239,7 +239,7 @@ export function ApprovalsScreen() {
                   <div
                     role="region"
                     aria-label="Batch approve"
-                    className="sticky bottom-6 z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur"
+                    className="sticky bottom-[calc(var(--shell-bottom)+0.75rem)] z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur"
                   >
                     <p className="flex items-center gap-3 text-sm text-paper/90">
                       <span>

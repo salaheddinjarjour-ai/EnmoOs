@@ -19,6 +19,8 @@ import {
 
 export const MAP_WIDTH = 880;
 export const MAP_HEIGHT = 560;
+/** The map on a phone: as tall, half as wide, so its names stay readable at that scale. */
+export const PHONE_MAP_WIDTH = 420;
 export const NODE_RADIUS = 30;
 
 export interface MapNode {

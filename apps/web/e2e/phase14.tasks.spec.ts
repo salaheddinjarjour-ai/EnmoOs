@@ -67,8 +67,12 @@ test("Tasks is a main tab, counts my open tasks, and a task goes from To do to D
     await expect(yours).toContainText("To do");
     await expect(yours).not.toContainText("Follow up on");
 
-    // The row opens the board on that task alone, not on the one that mentions its number.
+    // The row opens the task itself, over the board narrowed to it alone (not to the one that
+    // mentions its number).
     await yours.getByRole("link", { name: new RegExp(`#${given.number}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`/tasks\\?q=%23${given.number}&task=${given.id}$`));
+    await expect(page.getByRole("dialog").getByLabel("Title")).toHaveValue(title);
+    await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`/tasks\\?q=%23${given.number}$`));
     await expect(page.getByLabel("Search tasks")).toHaveValue(`#${given.number}`);
     await expect(column(page, "To do")).toHaveAccessibleName("To do, 1 task");
@@ -81,7 +85,7 @@ test("Tasks is a main tab, counts my open tasks, and a task goes from To do to D
     await expect(tasksTab(page)).toHaveAttribute("aria-current", "page");
 
     // The board is the partner's board: four columns, the task in To do.
-    for (const label of ["To do", "In progress", "Waiting", "Done"]) {
+    for (const label of ["To do", "In progress", "Waiting for approval", "Done"]) {
       await expect(column(page, label)).toBeVisible();
     }
     await expect(column(page, "To do")).toContainText(title);
@@ -151,14 +155,21 @@ test("a client's page lists the team's tasks about it and adds one for it", asyn
   }
 });
 
-test("at phone width the board fits the screen and the Tasks tab is in the top bar", async ({
+test("at phone width the board shows one column at a time and the Tasks tab is in the bottom bar", async ({
   browser,
 }) => {
   const { context, page } = await open(browser, 390, 844);
   try {
     await page.goto("/tasks");
     await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+    await expect(column(page, "To do")).toBeVisible();
+    await expect(column(page, "Done")).toBeHidden();
+    await page
+      .getByRole("group", { name: "Column" })
+      .getByRole("button", { name: /Done$/ })
+      .click();
     await expect(column(page, "Done")).toBeVisible();
+    await expect(column(page, "To do")).toBeHidden();
     await expect(tasksTab(page)).toHaveAttribute("aria-current", "page");
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

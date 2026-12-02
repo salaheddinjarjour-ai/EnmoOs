@@ -222,7 +222,7 @@ export function LabScreen() {
 
   const assetsPanel = (
     <>
-      <div className="sticky top-[var(--shell-top)] z-20 -mx-2 mb-4 bg-void/90 px-2 py-2 backdrop-blur-md">
+      <div className="z-20 -mx-2 mb-4 bg-void/90 px-2 py-2 backdrop-blur-md sm:sticky sm:top-[var(--shell-top)]">
         <VaultFilters
           filters={filters}
           onChange={setFilters}
@@ -395,6 +395,7 @@ export function LabScreen() {
       <PageHeader
         hidden
         title="EnmoLab"
+        wideActions
         description={
           client ? (
             <LabClientLine client={client} />
@@ -424,7 +425,7 @@ export function LabScreen() {
           ) : null
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8">
         <ClientRail
           clients={roster}
           loading={clients.isPending}
