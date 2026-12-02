@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tMessage, tPlural } from "@/i18n";
 import type { QueueDto, SettingRowDto, SystemOverviewDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
@@ -72,7 +73,7 @@ function Loaded<T>({
           loading={query.fetchStatus === "fetching"}
           onClick={() => void query.refetch()}
         >
-          Try again
+          {t("Try again")}
         </Button>
       </div>
     );
@@ -91,12 +92,12 @@ export function ThisServer() {
   return (
     <section aria-labelledby="this-server" className={CARD}>
       <h2 id="this-server" className={CARD_TITLE}>
-        This server
+        {t("This server")}
       </h2>
       <Loaded
         query={overview}
-        loading="Loading this server"
-        problem="The server didn't say how it is set up."
+        loading={t("Loading this server")}
+        problem={t("The server didn't say how it is set up.")}
       >
         {(data) => <Overview overview={data} />}
       </Loaded>
@@ -110,9 +111,9 @@ function Overview({ overview }: { overview: SystemOverviewDto }) {
   return (
     <>
       <dl className="flex flex-col gap-2">
-        <Fact label="API build">{build.api}</Fact>
-        <Fact label="Web app build">{build.web}</Fact>
-        <Fact label="Started">
+        <Fact label={t("API build")}>{build.api}</Fact>
+        <Fact label={t("Web app build")}>{build.web}</Fact>
+        <Fact label={t("Started")}>
           <time dateTime={overview.startedAt}>{utcStamp(overview.startedAt)}</time>
         </Fact>
       </dl>
@@ -126,11 +127,11 @@ function Overview({ overview }: { overview: SystemOverviewDto }) {
       ) : null}
 
       <div className="flex flex-col gap-3">
-        <h3 className={SUB_TITLE}>Settings</h3>
+        <h3 className={SUB_TITLE}>{t("Settings")}</h3>
         {look.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h4 className="text-[13px] font-medium text-paper">Worth a look</h4>
-            <ul aria-label="Worth a look" className="flex flex-col gap-2">
+            <h4 className="text-[13px] font-medium text-paper">{t("Worth a look")}</h4>
+            <ul aria-label={t("Worth a look")} className="flex flex-col gap-2">
               {look.map((row) => (
                 <li
                   key={row.name}
@@ -142,7 +143,7 @@ function Overview({ overview }: { overview: SystemOverviewDto }) {
                     <SettingValue row={row} />
                   </div>
                   {row.note ? (
-                    <p className="text-xs leading-relaxed text-steel">{row.note}</p>
+                    <p className="text-xs leading-relaxed text-steel">{tMessage(row.note)}</p>
                   ) : null}
                 </li>
               ))}
@@ -160,7 +161,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-xl bg-raised px-3 py-2.5">
       <dt className="shrink-0 text-xs font-medium text-steel">{label}</dt>
-      <dd className="min-w-0 text-right text-[13px] break-words text-paper">{children}</dd>
+      <dd className="min-w-0 text-end text-[13px] break-words text-paper">{children}</dd>
     </div>
   );
 }
@@ -184,10 +185,10 @@ function SettingValue({ row }: { row: SettingRowDto }) {
   );
 }
 
-const TH = "border-b border-line px-3 py-2 text-left text-xs font-normal text-steel";
+const TH = "border-b border-line px-3 py-2 text-start text-xs font-normal text-steel";
 /** A cell: in its column from 640px; below, a "label · value" line of its row's card. */
 const TD =
-  "px-3 py-2 align-top max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:py-1 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-xs max-sm:before:text-steel max-sm:before:content-[attr(data-label)]";
+  "px-3 py-2 align-top max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:py-1 max-sm:text-end max-sm:before:shrink-0 max-sm:before:text-start max-sm:before:text-xs max-sm:before:text-steel max-sm:before:content-[attr(data-label)]";
 
 /** Every setting under its group, behind a disclosure: the page stays short until it is asked for. */
 function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
@@ -203,7 +204,7 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
         onClick={() => setOpen((shown) => !shown)}
         className="self-start"
       >
-        All settings ({settings.length})
+        {t("All settings ({count})", { count: settings.length })}
         <Glyph
           d="m4 6 4 4 4-4"
           className={cx(
@@ -214,20 +215,20 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
       </Button>
       <div id={tableId} hidden={!open} className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-sm max-sm:block">
-          <caption className="sr-only">All settings, by group</caption>
+          <caption className="sr-only">{t("All settings, by group")}</caption>
           <thead className="max-sm:hidden">
             <tr>
               <th scope="col" className={TH}>
-                Setting
+                {t("Setting")}
               </th>
               <th scope="col" className={TH}>
-                State
+                {t("State")}
               </th>
               <th scope="col" className={TH}>
-                Value
+                {t("Value")}
               </th>
               <th scope="col" className={TH}>
-                Note
+                {t("Note")}
               </th>
             </tr>
           </thead>
@@ -237,9 +238,9 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
                 <th
                   scope="rowgroup"
                   colSpan={4}
-                  className="border-b border-line bg-raised px-3 py-2 text-left text-xs font-medium text-paper max-sm:block"
+                  className="border-b border-line bg-raised px-3 py-2 text-start text-xs font-medium text-paper max-sm:block"
                 >
-                  {group}
+                  {tMessage(group)}
                 </th>
               </tr>
               {rows.map((row) => (
@@ -247,29 +248,29 @@ function AllSettings({ settings }: { settings: readonly SettingRowDto[] }) {
                   key={row.name}
                   className="border-b border-line last:border-b-0 max-sm:block max-sm:py-2"
                 >
-                  <td data-label="Setting" className={TD}>
+                  <td data-label={t("Setting")} className={TD}>
                     <code className="font-mono text-[12px] text-paper max-sm:break-all sm:whitespace-nowrap">
                       {row.name}
                     </code>
                   </td>
-                  <td data-label="State" className={TD}>
+                  <td data-label={t("State")} className={TD}>
                     <StateBadge row={row} />
                   </td>
                   <td
-                    data-label="Value"
+                    data-label={t("Value")}
                     className={cx(TD, settingValue(row) === null && "max-sm:hidden")}
                   >
                     <SettingValue row={row} />
                   </td>
                   <td
-                    data-label="Note"
+                    data-label={t("Note")}
                     className={cx(
                       TD,
                       "text-xs leading-relaxed text-steel",
                       row.note === null && "max-sm:hidden",
                     )}
                   >
-                    {row.note}
+                    {row.note === null ? null : tMessage(row.note)}
                   </td>
                 </tr>
               ))}
@@ -288,22 +289,26 @@ export function Queues() {
   return (
     <section aria-labelledby="queues" className={CARD}>
       <h2 id="queues" className={CARD_TITLE}>
-        Queues
+        {t("Queues")}
       </h2>
-      <Loaded query={queues} loading="Loading the queues" problem="The queues couldn't be read.">
+      <Loaded
+        query={queues}
+        loading={t("Loading the queues")}
+        problem={t("The queues couldn't be read.")}
+      >
         {(report) => (
           <>
-            <ul aria-label="Queues" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <ul aria-label={t("Queues")} className="grid grid-cols-1 gap-3 lg:grid-cols-3">
               {report.queues.map((queue) => (
                 <QueueCard key={queue.name} queue={queue} />
               ))}
             </ul>
             <div className="flex flex-col gap-2">
-              <h3 className={SUB_TITLE}>Timed jobs</h3>
+              <h3 className={SUB_TITLE}>{t("Timed jobs")}</h3>
               {report.schedulers.length === 0 ? (
-                <p className="text-sm text-steel">No timed job is listed.</p>
+                <p className="text-sm text-steel">{t("No timed job is listed.")}</p>
               ) : (
-                <ul aria-label="Timed jobs" className="flex flex-col gap-2">
+                <ul aria-label={t("Timed jobs")} className="flex flex-col gap-2">
                   {report.schedulers.map((scheduler) => {
                     const line = schedulerLine(scheduler);
                     return (
@@ -313,7 +318,7 @@ export function Queues() {
                       >
                         <code className={MONO}>{scheduler.name}</code>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
-                          {line.missing ? <Badge tone="warning">Missing</Badge> : null}
+                          {line.missing ? <Badge tone="warning">{t("Missing##job")}</Badge> : null}
                           {line.text}
                         </span>
                       </li>
@@ -352,7 +357,7 @@ function QueueCard({ queue }: { queue: QueueDto }) {
         <p className="text-xs leading-relaxed text-steel">{OPS_QUEUE_NOTE}</p>
       ) : queue.failed.length > 0 ? (
         <ul
-          aria-label={`Failed jobs: ${queueLabel(queue.name)}`}
+          aria-label={t("Failed jobs: {queue}", { queue: queueLabel(queue.name) })}
           className="flex flex-col gap-2 border-t border-line pt-3"
         >
           {queue.failed.map((job) => (
@@ -360,15 +365,17 @@ function QueueCard({ queue }: { queue: QueueDto }) {
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-steel">
                 <code className={MONO}>{job.name}</code>
                 <span>
-                  {job.attempts} {job.attempts === 1 ? "attempt" : "attempts"}
+                  {tPlural(job.attempts, { one: "{count} attempt", other: "{count} attempts" })}
                 </span>
                 {job.failedAt ? (
                   <time dateTime={job.failedAt}>{utcStamp(job.failedAt)}</time>
                 ) : (
-                  <span>time not recorded</span>
+                  <span>{t("time not recorded")}</span>
                 )}
               </span>
-              <p className="text-xs leading-relaxed break-words text-paper/80">{job.reason}</p>
+              <p className="text-xs leading-relaxed break-words text-paper/80">
+                {tMessage(job.reason)}
+              </p>
             </li>
           ))}
         </ul>
@@ -384,18 +391,18 @@ export function RecentEvents() {
   return (
     <section aria-labelledby="recent-events" className={CARD}>
       <h2 id="recent-events" className={CARD_TITLE}>
-        Recent events
+        {t("Recent events")}
       </h2>
       <Loaded
         query={events}
-        loading="Loading recent events"
-        problem="The server's events couldn't be read."
+        loading={t("Loading recent events")}
+        problem={t("The server's events couldn't be read.")}
       >
         {(items) =>
           items.length === 0 ? (
-            <p className="text-sm text-steel">Nothing recorded yet.</p>
+            <p className="text-sm text-steel">{t("Nothing recorded yet.")}</p>
           ) : (
-            <ol aria-label="Recent events" className="flex flex-col gap-2">
+            <ol aria-label={t("Recent events")} className="flex flex-col gap-2">
               {items.map((event) => (
                 <li
                   key={event.id}
@@ -410,12 +417,14 @@ export function RecentEvents() {
                     </Badge>
                     {event.build ? (
                       <span>
-                        Build <code className={MONO}>{event.build}</code>
+                        {rich("Build {build}", {
+                          build: <code className={MONO}>{event.build}</code>,
+                        })}
                       </span>
                     ) : null}
                   </span>
                   <p className="text-[13px] leading-relaxed break-words text-paper/90">
-                    {event.message}
+                    {tMessage(event.message)}
                   </p>
                 </li>
               ))}

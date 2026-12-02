@@ -1,4 +1,6 @@
-import { PLATFORM_LABEL, type PostPlatformPublishDto } from "@enmo/shared";
+import { t, tMessage } from "@/i18n";
+import type { PostPlatformPublishDto } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { cx } from "@/components/ui/cx";
 import { hasPublishing, publishLine, type PublishMarkStatus } from "./publishing";
@@ -48,13 +50,13 @@ export function PublishMark({
 export function DryRunTag({ long = false, className }: { long?: boolean; className?: string }) {
   return (
     <span
-      title="Test only: checked like a real post, with a practice link; nothing was posted"
+      title={t("Test only: checked like a real post, with a practice link; nothing was posted")}
       className={cx(
         "inline-flex shrink-0 items-center rounded-sm border border-line px-1 tabular-nums text-xs leading-[14px] whitespace-nowrap text-steel",
         className,
       )}
     >
-      {long ? "Test only" : "Test"}
+      {long ? t("Test only") : t("Test")}
     </span>
   );
 }
@@ -74,7 +76,7 @@ export function PublishStatusList({
 }) {
   if (!hasPublishing(publishing)) return null;
   return (
-    <ul aria-label="Publishing" className={cx("flex flex-col gap-1.5", className)}>
+    <ul aria-label={t("Publishing")} className={cx("flex flex-col gap-1.5", className)}>
       {publishing.map((entry) => {
         const line = publishLine(entry, timeZone);
         // On a card, a live post's link says more than the minute it went out (kept on hover).
@@ -110,12 +112,19 @@ export function PublishStatusList({
                 rel="noopener noreferrer"
                 className="text-xs text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
               >
-                View live post<span aria-hidden> ↗</span>
+                {t("View live post")}
+                <span aria-hidden>
+                  {" "}
+                  <span className="flip-rtl">↗</span>
+                </span>
               </a>
             ) : null}
             {detailed && line.error ? (
-              <p className="w-full rounded-md border border-red-400/25 bg-red-500/[0.06] px-2.5 py-1.5 text-xs text-red-200">
-                {line.error}
+              <p
+                dir="auto"
+                className="w-full rounded-md border border-red-400/25 bg-red-500/[0.06] px-2.5 py-1.5 text-xs text-red-200 text-app-start"
+              >
+                {tMessage(line.error)}
               </p>
             ) : null}
           </li>

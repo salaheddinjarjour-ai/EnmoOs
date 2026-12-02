@@ -1,4 +1,6 @@
-import { AGENT_LABEL, type AgentName, type TaskStatus, type TeamTaskDto } from "@enmo/shared";
+import { t, tList, tPlural, apart } from "@/i18n";
+import type { AgentName, TaskStatus, TeamTaskDto } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import { campaignViewHref } from "@/components/campaign/campaign-view-model";
 
 /*
@@ -14,8 +16,9 @@ import { campaignViewHref } from "@/components/campaign/campaign-view-model";
 /** The anchor of the section, for "View current work". */
 export const CURRENT_WORK_ID = "current-work";
 
-export const CURRENT_WORK_EMPTY =
-  "No agent is working on a campaign right now. A campaign shows here while its agents have tasks in hand, from the moment its plan is approved.";
+export const CURRENT_WORK_EMPTY = t(
+  "No agent is working on a campaign right now. A campaign shows here while its agents have tasks in hand, from the moment its plan is approved.",
+);
 
 /** How often Current work reads the task list again (the Map, when open, reads it every 1.5 s). */
 export const CURRENT_WORK_POLL_MS = 15_000;
@@ -113,8 +116,6 @@ export function currentWork(
   );
 }
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /**
  * "Copywriter and Visual Director at work · 2 tasks waiting their turn · 1 waiting on a render",
  * and what needs a person: "1 task escalated, needs someone", "1 task stopped by its budget, needs
@@ -123,22 +124,36 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export function workLine(
   row: Pick<CurrentWorkRow, "working" | "queued" | "rendering" | "escalated" | "blocked">,
 ): string {
-  const names = row.working.map((agent) => AGENT_LABEL[agent]);
   return [
-    names.length === 0
-      ? null
-      : names.length === 1
-        ? `${names[0]} at work`
-        : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} at work`,
-    row.queued > 0
-      ? `${count(row.queued, "task", "tasks")} waiting ${row.queued === 1 ? "its" : "their"} turn`
+    row.working.length > 0
+      ? t("{agents} at work", { agents: tList(row.working.map((agent) => AGENT_LABEL[agent])) })
       : null,
-    row.rendering > 0 ? `${count(row.rendering, "task", "tasks")} waiting on a render` : null,
-    row.escalated > 0 ? `${count(row.escalated, "task", "tasks")} escalated, needs someone` : null,
+    row.queued > 0
+      ? tPlural(row.queued, {
+          one: "{count} task waiting its turn",
+          other: "{count} tasks waiting their turn",
+        })
+      : null,
+    row.rendering > 0
+      ? tPlural(row.rendering, {
+          one: "{count} task waiting on a render",
+          other: "{count} tasks waiting on a render",
+        })
+      : null,
+    row.escalated > 0
+      ? tPlural(row.escalated, {
+          one: "{count} task escalated, needs someone",
+          other: "{count} tasks escalated, needs someone",
+        })
+      : null,
     row.blocked > 0
-      ? `${count(row.blocked, "task", "tasks")} stopped by its budget, needs someone`
+      ? tPlural(row.blocked, {
+          one: "{count} task stopped by its budget, needs someone",
+          other: "{count} tasks stopped by its budget, needs someone",
+        })
       : null,
   ]
     .filter(Boolean)
+    .map(apart)
     .join(" · ");
 }

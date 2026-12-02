@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { WeeklyScoreDto } from "@enmo/shared";
 import { useMemo, type KeyboardEvent, type PointerEvent } from "react";
 import { usePhone } from "@/lib/use-compact";
@@ -69,6 +70,8 @@ export function ScoreChart({
     <figure className="flex flex-col gap-3">
       <div
         role="img"
+        // Weeks run left to right in both languages, and SVG text is anchored by it.
+        dir="ltr"
         aria-label={summary}
         tabIndex={0}
         onPointerMove={onPointerMove}
@@ -125,7 +128,7 @@ export function ScoreChart({
             strokeDasharray="5 5"
           />
           <text x={plot.right + 8} y={model.baselineY} dy="0.32em" fill={STEEL}>
-            Baseline
+            {t("Baseline")}
           </text>
 
           {activePoint ? (
@@ -182,21 +185,21 @@ export function ScoreChart({
       </div>
 
       <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-steel">
-        <LegendKey>Mean score of the week&apos;s posts</LegendKey>
-        <LegendKey dashed>Baseline: the account&apos;s ordinary post (1×)</LegendKey>
+        <LegendKey>{t("Mean score of the week's posts")}</LegendKey>
+        <LegendKey dashed>{t("Baseline: the account's ordinary post (1×)")}</LegendKey>
       </figcaption>
 
       {/* A table ignores the 1px box sr-only gives it and would widen the page: its wrapper clips it. */}
       <div className="sr-only">
         <table>
-          <caption>Weekly mean score against the baseline</caption>
+          <caption>{t("Weekly mean score against the baseline")}</caption>
           <thead>
             <tr>
-              <th scope="col">Week of</th>
-              <th scope="col">Mean score</th>
-              <th scope="col">Engagement rate</th>
-              <th scope="col">Baseline rate</th>
-              <th scope="col">Scored posts</th>
+              <th scope="col">{t("Week of")}</th>
+              <th scope="col">{t("Mean score")}</th>
+              <th scope="col">{t("Engagement rate")}</th>
+              <th scope="col">{t("Baseline rate")}</th>
+              <th scope="col">{t("Scored posts")}</th>
             </tr>
           </thead>
           <tbody>

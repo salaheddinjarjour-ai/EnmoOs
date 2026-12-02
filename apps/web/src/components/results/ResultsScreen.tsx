@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type ResultsPostDto, type ResultsResponse } from "@enmo/shared";
+import { rich, t, apart } from "@/i18n";
+import type { ResultsPostDto, ResultsResponse } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
@@ -48,6 +50,7 @@ import {
   testNumbersNote,
   VS_USUAL_HELP,
 } from "./results-model";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * Results (Phase 2, unit E): how one client's posts did, in the client's own days. The numbers are
@@ -90,7 +93,12 @@ export function ResultsScreen() {
   const campaignId = params.get(RESULTS_CAMPAIGN_PARAM) || null;
   const campaigns = useCampaigns(clientId ? { clientId } : {});
   usePageTools([
-    { id: "insights", label: "What we learned", icon: "insights", href: insightsHref(requested) },
+    {
+      id: "insights",
+      label: t("What we learned"),
+      icon: "insights",
+      href: insightsHref(requested),
+    },
   ]);
 
   const results = useResults(
@@ -120,11 +128,11 @@ export function ResultsScreen() {
   if (clients.isError && roster.length === 0) {
     return (
       <>
-        <PageHeader hidden title="Results" />
+        <PageHeader hidden title={t("Results")} />
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="text-sm text-paper/80">{errorMessage(clients.error)}</p>
           <Button variant="secondary" onClick={() => void clients.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       </>
@@ -133,10 +141,12 @@ export function ResultsScreen() {
   if (roster.length === 0) {
     return (
       <>
-        <PageHeader hidden title="Results" />
+        <PageHeader hidden title={t("Results")} />
         <EmptyState
-          title="No clients yet."
-          description="Results shows how each client's published posts did. Add a client and publish for it first."
+          title={t("No clients yet.")}
+          description={t(
+            "Results shows how each client's published posts did. Add a client and publish for it first.",
+          )}
         />
       </>
     );
@@ -150,15 +160,17 @@ export function ResultsScreen() {
     <>
       <PageHeader
         hidden
-        title="Results"
-        description="How each client's posts did, what needs a look, and the reports that go to the client."
+        title={t("Results")}
+        description={t(
+          "How each client's posts did, what needs a look, and the reports that go to the client.",
+        )}
       />
 
       <div className="mb-6 flex flex-wrap items-end gap-x-4 gap-y-3">
         <div
           className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:gap-1.5 max-sm:[&>button]:px-1"
           role="group"
-          aria-label="Quick ranges"
+          aria-label={t("Quick ranges")}
         >
           {RANGE_PRESETS.map((option) => (
             <Button
@@ -180,21 +192,21 @@ export function ResultsScreen() {
           ))}
         </div>
         <Select
-          label="Campaign"
+          label={t("Campaign")}
           value={campaignId ?? ""}
           disabled={!client}
           onChange={(event) =>
             client && show({ client: client.id, range, campaign: event.target.value || null })
           }
           options={[
-            { value: "", label: "All campaigns" },
+            { value: "", label: t("All campaigns") },
             ...(campaigns.data ?? []).map((item) => ({ value: item.id, label: item.name })),
           ]}
           className="w-64 max-w-full max-sm:w-full"
         />
         <div className="flex items-end gap-2 max-sm:w-full max-sm:[&>div]:min-w-0 max-sm:[&>div]:flex-1">
           <Input
-            label="From"
+            label={t("From")}
             type="date"
             value={active?.from ?? ""}
             max={active?.to}
@@ -206,7 +218,7 @@ export function ResultsScreen() {
             }
           />
           <Input
-            label="To"
+            label={t("To")}
             type="date"
             value={active?.to ?? ""}
             min={active?.from}
@@ -224,7 +236,7 @@ export function ResultsScreen() {
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="text-sm text-paper/80">{errorMessage(results.error)}</p>
           <Button variant="secondary" onClick={() => void results.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : !data ? (
@@ -267,13 +279,16 @@ function Provenance({ data }: { data: ResultsResponse }) {
         ) : null}
         {data.lastCapturedAt ? (
           <>
-            Last measured{" "}
-            <time dateTime={data.lastCapturedAt} className="tabular-nums text-paper/90">
-              {formatClientDateTime(data.lastCapturedAt, data.timezone)}
-            </time>
+            {rich("Last measured {time}", {
+              time: (
+                <time dateTime={data.lastCapturedAt} className="tabular-nums text-paper/90">
+                  {formatClientDateTime(data.lastCapturedAt, data.timezone)}
+                </time>
+              ),
+            })}
           </>
         ) : (
-          "Nothing measured yet"
+          t("Nothing measured yet")
         )}
       </p>
       {note ? (
@@ -296,7 +311,7 @@ function NumbersSource({ post, timeZone }: { post: ResultsPostDto; timeZone: str
     <span className="flex flex-col gap-0.5 sm:whitespace-nowrap">
       {source.test ? (
         <Badge tone="warning" className="self-start">
-          {source.label === "No numbers yet" ? "Test run" : source.label}
+          {post.source === null || post.capturedAt === null ? t("Test run") : source.label}
         </Badge>
       ) : (
         <span className="text-paper/90">{source.label}</span>
@@ -306,7 +321,7 @@ function NumbersSource({ post, timeZone }: { post: ResultsPostDto; timeZone: str
           {source.age}
           {source.age && source.capturedAt ? " · " : null}
           {source.capturedAt
-            ? `measured ${formatClientDateTime(source.capturedAt, timeZone)}`
+            ? t("measured {time}", { time: formatClientDateTime(source.capturedAt, timeZone) })
             : null}
         </span>
       ) : null}
@@ -316,7 +331,7 @@ function NumbersSource({ post, timeZone }: { post: ResultsPostDto; timeZone: str
 
 function ResultsSkeleton() {
   return (
-    <LoadingRegion label="Loading results">
+    <LoadingRegion label={t("Loading results")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {Array.from({ length: 6 }, (_, index) => (
           <Skeleton key={index} className="h-24 rounded-xl" />
@@ -332,17 +347,23 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
   // With test numbers among the posts, no figure is shown as if it were all real.
   const test = data.testPosts > 0;
   const withTest = (note: string | null) =>
-    test ? [note, TEST_FIGURES_NOTE].filter(Boolean).join(" · ") : note;
+    test ? [note, TEST_FIGURES_NOTE].filter(Boolean).map(apart).join(" · ") : note;
   const testOn = (match: (post: ResultsPostDto) => boolean) =>
     data.posts.some((post) => match(post) && provenanceOf(post).test);
   if (totals.variants === 0) {
     return (
       <EmptyState
-        title="Nothing was published in this range."
+        title={t("Nothing was published in this range.")}
         description={
           <>
-            <Name>{data.client.name}</Name> had no posts go out {formatPeriod(data.from, data.to)} (
-            {data.timezone} time). Pick other days, or wait for the next post.
+            {rich(
+              "{client} had no posts go out {period} ({timezone} time). Pick other days, or wait for the next post.",
+              {
+                client: <Name>{data.client.name}</Name>,
+                period: formatPeriod(data.from, data.to),
+                timezone: zoneName(data.timezone),
+              },
+            )}
           </>
         }
       />
@@ -350,35 +371,47 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
   }
   return (
     <>
-      <section aria-label="Totals">
+      <section aria-label={t("Totals")}>
         <p className="mb-3 text-sm text-steel">
-          {formatPeriod(data.from, data.to)} · {data.timezone} time ·{" "}
           {/* A post published on two platforms is one post and two platform posts: the tile counts
               posts, the tables below have a row per platform post. */}
+          {t("{period} · {timezone} time", {
+            period: formatPeriod(data.from, data.to),
+            timezone: zoneName(data.timezone),
+          })}
+          {" · "}
           {measuredLine(totals.measured, totals.variants)}
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {/* "Published" would say more than a test run did: with test runs among them, the
               tile counts the posts that went out, and says some never really did. */}
           <Tile
-            label={test ? "Posts out" : "Posts published"}
+            label={test ? t("Posts out") : t("Posts published")}
             value={formatCount(totals.posts)}
             note={test ? TEST_POSTS_TILE_NOTE : null}
           />
-          <Tile label="Views" value={formatMeasured(totals.views, totals)} note={withTest(null)} />
-          <Tile label="Reach" value={formatMeasured(totals.reach, totals)} note={withTest(null)} />
           <Tile
-            label="Engagements"
+            label={t("Views")}
+            value={formatMeasured(totals.views, totals)}
+            note={withTest(null)}
+          />
+          <Tile
+            label={t("Reach")}
+            value={formatMeasured(totals.reach, totals)}
+            note={withTest(null)}
+          />
+          <Tile
+            label={t("Engagements")}
             value={formatMeasured(totals.engagements, totals)}
             note={withTest(null)}
           />
           <Tile
-            label="Engagement rate"
+            label={t("Engagement rate")}
             value={formatRate(totals.engagementRate)}
             note={withTest(null)}
           />
           <Tile
-            label="Against usual"
+            label={t("Against usual")}
             value={formatVsUsual(totals.vsBaseline)}
             note={withTest(
               standingOf(totals.vsBaseline) ? STANDING_LABEL[standingOf(totals.vsBaseline)!] : null,
@@ -390,23 +423,24 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Breakdown
-          title="By platform"
+          title={t("By platform")}
           rows={data.byPlatform.map((row) => ({
             key: row.platform,
             label: PLATFORM_LABEL[row.platform],
             note: [
               row.baselineRate === null
-                ? "No usual rate yet"
-                : `Usual ${formatRate(row.baselineRate)}`,
+                ? t("No usual rate yet")
+                : t("Usual {rate}", { rate: formatRate(row.baselineRate) }),
               testOn((post) => post.platform === row.platform) ? TEST_FIGURES_NOTE : null,
             ]
               .filter(Boolean)
+              .map(apart)
               .join(" · "),
             figures: row,
           }))}
         />
         <Breakdown
-          title="By post type"
+          title={t("By post type")}
           rows={data.byType.map((row) => ({
             key: row.type,
             label: <PostTypeChip type={row.type} />,
@@ -418,13 +452,13 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Highlights
-          title="Doing best"
-          empty="Posts need numbers and a usual rate before they can be ranked."
+          title={t("Doing best")}
+          empty={t("Posts need numbers and a usual rate before they can be ranked.")}
           posts={data.best}
         />
         <Highlights
-          title="Needs a look"
-          empty="Nothing is below its usual rate."
+          title={t("Needs a look")}
+          empty={t("Nothing is below its usual rate.")}
           // The API sends the lowest few; only the ones under their usual rate need a look.
           posts={data.worst.filter((post) => post.vsBaseline !== null && post.vsBaseline < 1)}
         />
@@ -443,7 +477,7 @@ function PostName({ post }: { post: ResultsPostDto }) {
         href={`/brief/${encodeURIComponent(post.campaignId)}`}
         className="flex min-h-9 max-w-full items-center text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60"
       >
-        <span dir="auto" className="truncate text-left">
+        <span dir="auto" className="truncate text-app-start">
           {post.title}
         </span>
       </Link>
@@ -482,7 +516,7 @@ function Highlights({
                 <PostName post={post} />
                 {provenanceOf(post).test ? (
                   <Badge tone="warning" className="self-start">
-                    Test numbers
+                    {t("Test numbers")}
                   </Badge>
                 ) : null}
               </span>
@@ -513,24 +547,24 @@ function PostsTable({
 }) {
   const wide = "hidden sm:table-cell";
   return (
-    <section aria-label="Every post" className="rounded-xl border border-line bg-panel/40">
+    <section aria-label={t("Every post")} className="rounded-xl border border-line bg-panel/40">
       <h2 className="border-b border-line px-4 py-3 font-display text-base font-medium text-paper">
-        Every post
+        {t("Every post")}
       </h2>
       <div className="overflow-x-auto">
         {/* Fixed on a phone: the one column is the card's width, and a long title is cut short
             with an ellipsis instead of widening the table past the screen. */}
-        <table className="w-full table-fixed text-left text-sm sm:min-w-[52rem] sm:table-auto">
+        <table className="w-full table-fixed text-start text-sm sm:min-w-[52rem] sm:table-auto">
           <thead className="text-xs text-steel">
             <tr>
-              <th className="px-4 py-2 font-medium">Post</th>
-              <th className={cx(wide, "px-2 py-2 font-medium")}>Published</th>
-              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Views</th>
-              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Reach</th>
-              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Rate</th>
-              <th className={cx(wide, "px-2 py-2 text-right font-medium")}>Against usual</th>
-              <th className={cx(wide, "px-2 py-2 font-medium")}>Numbers from</th>
-              <th className={cx(wide, "px-4 py-2 font-medium")}>&nbsp;</th>
+              <th className="px-4 py-2 font-medium">{t("Post")}</th>
+              <th className={cx(wide, "px-2 py-2 font-medium")}>{t("Published")}</th>
+              <th className={cx(wide, "px-2 py-2 text-end font-medium")}>{t("Views")}</th>
+              <th className={cx(wide, "px-2 py-2 text-end font-medium")}>{t("Reach")}</th>
+              <th className={cx(wide, "px-2 py-2 text-end font-medium")}>{t("Rate")}</th>
+              <th className={cx(wide, "px-2 py-2 text-end font-medium")}>{t("Against usual")}</th>
+              <th className={cx(wide, "px-2 py-2 font-medium")}>{t("Numbers from")}</th>
+              <th className={cx(wide, "px-4 py-2 font-medium")}>{"\u00a0"}</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -548,22 +582,22 @@ function PostsTable({
                     {formatClientDateTime(post.publishedAt, timeZone)}
                   </td>
                   {post.capturedAt === null ? (
-                    <td colSpan={4} className={cx(wide, "px-2 py-2.5 text-right text-steel")}>
-                      No numbers yet
+                    <td colSpan={4} className={cx(wide, "px-2 py-2.5 text-end text-steel")}>
+                      {t("No numbers yet")}
                     </td>
                   ) : (
                     <>
-                      <td className={cx(wide, "px-2 py-2.5 text-right text-paper/80")}>
+                      <td className={cx(wide, "px-2 py-2.5 text-end text-paper/80")}>
                         {formatCount(post.views)}
                       </td>
-                      <td className={cx(wide, "px-2 py-2.5 text-right text-paper/80")}>
+                      <td className={cx(wide, "px-2 py-2.5 text-end text-paper/80")}>
                         {formatCount(post.reach)}
                       </td>
-                      <td className={cx(wide, "px-2 py-2.5 text-right text-paper/80")}>
+                      <td className={cx(wide, "px-2 py-2.5 text-end text-paper/80")}>
                         {formatRate(post.engagementRate)}
                       </td>
                       <td
-                        className={cx(wide, "px-2 py-2.5 text-right text-paper")}
+                        className={cx(wide, "px-2 py-2.5 text-end text-paper")}
                         title={standing ? STANDING_LABEL[standing] : undefined}
                       >
                         {formatVsUsual(post.vsBaseline)}
@@ -573,7 +607,7 @@ function PostsTable({
                   <td className={cx(wide, "px-2 py-2.5 text-xs")}>
                     <NumbersSource post={post} timeZone={timeZone} />
                   </td>
-                  <td className={cx(wide, "px-4 py-2.5 text-right")}>
+                  <td className={cx(wide, "px-4 py-2.5 text-end")}>
                     {post.signal ? (
                       <Badge tone={SIGNAL_TONE[post.signal]}>{SIGNAL_LABEL[post.signal]}</Badge>
                     ) : null}
@@ -594,17 +628,17 @@ function PostOnPhone({ post, timeZone }: { post: ResultsPostDto; timeZone: strin
     post.capturedAt === null
       ? []
       : [
-          ["Views", formatCount(post.views)],
-          ["Reach", formatCount(post.reach)],
-          ["Rate", formatRate(post.engagementRate)],
-          ["Against usual", formatVsUsual(post.vsBaseline)],
+          [t("Views"), formatCount(post.views)],
+          [t("Reach"), formatCount(post.reach)],
+          [t("Rate"), formatRate(post.engagementRate)],
+          [t("Against usual"), formatVsUsual(post.vsBaseline)],
         ];
   return (
     <div className="mt-1.5 flex flex-col gap-1.5 text-xs sm:hidden">
       {figures.length === 0 ? (
-        <p className="text-steel">No numbers yet</p>
+        <p className="text-steel">{t("No numbers yet")}</p>
       ) : (
-        <dl aria-label="Figures" className="flex flex-wrap gap-x-4 gap-y-1">
+        <dl aria-label={t("Figures")} className="flex flex-wrap gap-x-4 gap-y-1">
           {figures.map(([label, value]) => (
             <div key={label} className="flex items-baseline gap-1">
               <dt className="text-steel">{label}</dt>

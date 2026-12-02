@@ -1,3 +1,4 @@
+import { isArabic, t } from "@/i18n";
 import { SCORE_BASELINE, type GrowthDto, type WeeklyScoreDto } from "@enmo/shared";
 import { formatCalendarDay } from "@/components/post/format";
 import { formatVsUsual } from "@/components/results/results-model";
@@ -26,17 +27,19 @@ const minutesOf = (hours: number) => Math.max(1, Math.round(hours * 60));
 /** 0.2 → "12 min", 4.5 → "4.5 h", 36.2 → "36 h", 100 → "4.2 d"; null → "—". */
 export function formatDuration(hours: number | null): string {
   if (hours === null) return EMPTY;
-  if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} d`;
-  if (hours < 1) return `${minutesOf(hours)} min`;
-  return `${oneDecimalUnder10(hours)} h`;
+  if (hours >= DAYS_FROM_HOURS)
+    return t("{count} d", { count: (hours / HOURS_PER_DAY).toFixed(1) });
+  if (hours < 1) return t("{count} min", { count: minutesOf(hours) });
+  return t("{count} h", { count: oneDecimalUnder10(hours) });
 }
 
 /** The same duration in words, for screen readers and titles. */
 export function describeDuration(hours: number | null): string {
-  if (hours === null) return "not measured yet";
-  if (hours >= DAYS_FROM_HOURS) return `${(hours / HOURS_PER_DAY).toFixed(1)} days`;
-  if (hours < 1) return `${minutesOf(hours)} minutes`;
-  return `${oneDecimalUnder10(hours)} hours`;
+  if (hours === null) return t("not measured yet");
+  if (hours >= DAYS_FROM_HOURS)
+    return t("{count} days", { count: (hours / HOURS_PER_DAY).toFixed(1) });
+  if (hours < 1) return t("{count} minutes", { count: minutesOf(hours) });
+  return t("{count} hours", { count: oneDecimalUnder10(hours) });
 }
 
 /** 0.8333 → "83%"; null → "—". */
@@ -58,7 +61,12 @@ export function formatScore(score: number | null): string {
 
 /** Hours saved: 4.5 → "4.5 h", 42.3 → "42 h". */
 export function formatHoursSaved(hours: number): string {
-  return `${oneDecimalUnder10(hours)} h`;
+  return t("{count} h", { count: oneDecimalUnder10(hours) });
+}
+
+/** The same for screen readers: "about 42 hours, an estimate". */
+export function describeHoursSaved(hours: number): string {
+  return t("about {count} hours, an estimate", { count: oneDecimalUnder10(hours) });
 }
 
 /** "5 Oct", the Monday a week starts on. */
@@ -88,19 +96,43 @@ export function scoredWeeks(weeks: readonly WeeklyScoreDto[]): WeeklyScoreDto[] 
  */
 export function scoreSummary(weeks: readonly WeeklyScoreDto[]): string {
   const scored = scoredWeeks(weeks);
-  const baseline = `the account baseline (${formatScore(SCORE_BASELINE)})`;
+  const baseline = formatScore(SCORE_BASELINE);
   const first = scored[0];
   const last = scored.at(-1);
-  if (!first || !last) return `Weekly mean score against ${baseline}: no scored weeks yet.`;
+  if (!first || !last)
+    return t("Weekly mean score against the account baseline ({baseline}): no scored weeks yet.", {
+      baseline,
+    });
   if (first === last) {
-    return `Weekly mean score against ${baseline}: ${formatScore(first.meanScore)} in the week of ${formatWeek(first.weekOf)}, the only scored week so far.`;
+    return t(
+      "Weekly mean score against the account baseline ({baseline}): {score} in the week of {week}, the only scored week so far.",
+      { baseline, score: formatScore(first.meanScore), week: formatWeek(first.weekOf) },
+    );
   }
   const change = last.meanScore! / first.meanScore! - 1;
-  const trend =
-    Math.abs(change) < 0.005
-      ? "held level"
-      : `${change > 0 ? "rose" : "fell"} ${Math.round(Math.abs(change) * 100)}%`;
-  return `Weekly mean score against ${baseline}: ${formatScore(first.meanScore)} in the week of ${formatWeek(first.weekOf)}, ${formatScore(last.meanScore)} in the week of ${formatWeek(last.weekOf)}; it ${trend} over ${scored.length} scored weeks.`;
+  const values = {
+    baseline,
+    first: formatScore(first.meanScore),
+    firstWeek: formatWeek(first.weekOf),
+    last: formatScore(last.meanScore),
+    lastWeek: formatWeek(last.weekOf),
+    percent: Math.round(Math.abs(change) * 100),
+    count: scored.length,
+  };
+  if (Math.abs(change) < 0.005)
+    return t(
+      "Weekly mean score against the account baseline ({baseline}): {first} in the week of {firstWeek}, {last} in the week of {lastWeek}; it held level over {count} scored weeks.",
+      values,
+    );
+  return change > 0
+    ? t(
+        "Weekly mean score against the account baseline ({baseline}): {first} in the week of {firstWeek}, {last} in the week of {lastWeek}; it rose {percent}% over {count} scored weeks.",
+        values,
+      )
+    : t(
+        "Weekly mean score against the account baseline ({baseline}): {first} in the week of {firstWeek}, {last} in the week of {lastWeek}; it fell {percent}% over {count} scored weeks.",
+        values,
+      );
 }
 
 /* ─── Chart geometry ────────────────────────────────────────────────────────────────────────── */
@@ -123,6 +155,8 @@ const HEADROOM = 1.1;
 const MAX_TICKS = 5;
 /** More weeks than this and their dates would touch: the axis names every other one. */
 const MAX_WEEK_LABELS = 6;
+/** Arabic writes its months in full, so a phone's axis holds fewer dates. */
+const MAX_WEEK_LABELS_ARABIC_PHONE = 4;
 const TICK_STEPS = [0.25, 0.5, 1, 2, 5, 10, 20] as const;
 
 export interface ChartPoint {
@@ -182,7 +216,12 @@ export function scoreChartModel(
       ? round1((plot.left + plot.right) / 2)
       : round1(plot.left + (index * (plot.right - plot.left)) / (weeks.length - 1));
 
-  const labelEvery = weeks.length > MAX_WEEK_LABELS ? 2 : 1;
+  const labelEvery =
+    isArabic() && size.width < SCORE_CHART_SIZE.width
+      ? Math.ceil(weeks.length / MAX_WEEK_LABELS_ARABIC_PHONE)
+      : weeks.length > MAX_WEEK_LABELS
+        ? 2
+        : 1;
   // Counted back from the newest scored week, so the latest data point always has its date.
   const anchor = weeks.findLastIndex((week) => week.meanScore !== null);
   const labelFrom = anchor >= 0 ? anchor : weeks.length - 1;

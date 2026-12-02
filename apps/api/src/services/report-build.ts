@@ -1,5 +1,5 @@
 import { AgentEscalation, BudgetExceeded } from "@enmo/agents";
-import type { ReportInput, ReportNumbers } from "@enmo/shared";
+import type { AppLanguage, ReportInput, ReportNumbers } from "@enmo/shared";
 import type { Deps } from "../deps";
 import type { RunAttempt } from "../jobs/types";
 import { calendarDay } from "../lib/clock";
@@ -7,6 +7,7 @@ import { localWeekRange } from "../learning/features";
 import { isoDate } from "../orchestrator/context";
 import { runAgentFor } from "../orchestrator/agent-run";
 import { entityUpdated } from "../realtime/entity";
+import { readerLanguage } from "./reader-language";
 import { claimReport, queueReportBuild, reportDataJson, reportDataOf } from "./reports";
 import { inclusiveDays, resultsFor, type ResultsClient } from "./results";
 import { periodPhrase, previousMonth, reportNumbersOf } from "./results-model";
@@ -24,6 +25,8 @@ import { measuredJobs } from "../learning/measured";
  * once: the report's unique period is what makes "once" hold however often it runs.
  */
 
+const ARABIC_NUMBERS = new Intl.PluralRules("ar");
+
 export const BUDGET_SPENT_NOTE =
   "Today's agent budget is spent, so the summary wasn't written. Build the report again after midnight UTC, or write the summary yourself.";
 export const SUMMARY_FAILED_NOTE =
@@ -37,9 +40,21 @@ export function unmeasuredSummary(
   clientName: string,
   period: { periodStart: string; periodEnd: string },
   numbers: ReportNumbers,
+  language: AppLanguage = "en",
 ): string {
   const { posts, variants } = numbers.totals;
-  const days = periodPhrase(period.periodStart, period.periodEnd);
+  const days = periodPhrase(period.periodStart, period.periodEnd, language);
+  if (language === "ar") {
+    if (variants === 0) return `لم يُنشر أي منشور لحساب ${clientName} ${days}.`;
+    const published: Partial<Record<Intl.LDMLPluralRule, string>> = {
+      one: "نُشر منشور واحد",
+      two: "نُشر منشوران",
+      few: `نُشرت ${posts} منشورات`,
+      many: `نُشر ${posts} منشورًا`,
+    };
+    const what = published[ARABIC_NUMBERS.select(posts)] ?? `نُشر ${posts} منشور`;
+    return `${what} لحساب ${clientName} ${days}. لم تُسجَّل النتائج بعد، لذلك لا توجد أرقام لعرضها.`;
+  }
   if (variants === 0) return `${clientName} had no posts published ${days}.`;
   return `${posts === 1 ? "1 post was" : `${posts} posts were`} published for ${clientName} ${days}. Their results haven't been captured yet, so there are no figures to report.`;
 }
@@ -78,10 +93,12 @@ async function writeSummary(
   client: ResultsClient & { bannedWords: string[] },
   period: { periodStart: string; periodEnd: string },
   numbers: ReportNumbers,
+  createdById: string | null,
 ): Promise<Written> {
   if (numbers.totals.measured === 0) {
+    const language = await readerLanguage(deps.prisma, { campaignId: null, readerId: createdById });
     return {
-      summary: unmeasuredSummary(client.name, period, numbers),
+      summary: unmeasuredSummary(client.name, period, numbers, language),
       agentRunId: null,
       error: null,
     };
@@ -97,11 +114,13 @@ async function writeSummary(
     ...numbers,
   };
   try {
-    const { output } = await runAgentFor(deps, "ANALYST.report", input, {
-      taskId: null,
-      campaignId: null,
-      clientId: client.id,
-    });
+    const { output } = await runAgentFor(
+      deps,
+      "ANALYST.report",
+      input,
+      { taskId: null, campaignId: null, clientId: client.id },
+      { readerId: createdById },
+    );
     return {
       summary: output.summary.trim(),
       agentRunId: await agentRunIdOf(deps, client.id, period),
@@ -182,7 +201,7 @@ export async function buildReport(deps: Deps, reportId: string, attempt: RunAtte
   try {
     const results = await resultsFor(deps, client, period.periodStart, period.periodEnd);
     const numbers = reportNumbersOf(client.timezone, results.posts, results);
-    const written = await writeSummary(deps, client, period, numbers);
+    const written = await writeSummary(deps, client, period, numbers, row.createdById);
     const built = (error: string | null) =>
       reportDataJson({
         ...numbers,

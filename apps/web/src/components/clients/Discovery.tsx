@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage } from "@/i18n";
 import {
   ClientDiscovery,
   DiscoveryCsvError,
@@ -51,8 +52,10 @@ export function DiscoveryFileButton({
     } catch (cause) {
       setError(
         cause instanceof DiscoveryCsvError
-          ? cause.message
-          : "That file couldn't be read as a questionnaire. Export the sheet as CSV and try again.",
+          ? tMessage(cause.message)
+          : t(
+              "That file couldn't be read as a questionnaire. Export the sheet as CSV and try again.",
+            ),
       );
     }
   }
@@ -116,8 +119,11 @@ export function DiscoveryPanel({
       {
         onSuccess: () =>
           toast.success(
-            "Discovery answers saved",
-            `${next.answers.length} answers from ${next.source}.`,
+            t("Discovery answers saved"),
+            t("{count} answers from {source}.", {
+              count: next.answers.length,
+              source: next.source,
+            }),
           ),
       },
     );
@@ -127,14 +133,23 @@ export function DiscoveryPanel({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <p className="max-w-2xl text-sm leading-relaxed text-steel">
           {discovery
-            ? `${discovery.answers.length} answers from ${discovery.source}, imported ${formatDate(discovery.importedAt)}. Every agent reads the answered ones before it plans, writes or designs.`
-            : "No questionnaire yet. Import the discovery sheet (exported as CSV) so the agents work from the client's own answers."}
+            ? t(
+                "{count} answers from {source}, imported {date}. Every agent reads the answered ones before it plans, writes or designs.",
+                {
+                  count: discovery.answers.length,
+                  source: discovery.source,
+                  date: formatDate(discovery.importedAt),
+                },
+              )
+            : t(
+                "No questionnaire yet. Import the discovery sheet (exported as CSV) so the agents work from the client's own answers.",
+              )}
         </p>
         {readOnlyReason ? (
           <span className="text-xs text-steel">{readOnlyReason}</span>
         ) : (
           <DiscoveryFileButton
-            label={discovery ? "Replace with a new CSV" : "Import questionnaire (CSV)"}
+            label={discovery ? t("Replace with a new CSV") : t("Import questionnaire (CSV)")}
             disabled={update.isPending}
             onImport={(next) => replace(next)}
           />
@@ -143,11 +158,13 @@ export function DiscoveryPanel({
       {update.isError ? <FormAlert>{errorMessage(update.error)}</FormAlert> : null}
       {notes.length > 0 ? (
         <section
-          aria-label="Not in the profile yet"
+          aria-label={t("Not in the profile yet")}
           className="flex flex-col gap-2 rounded-xl border border-line bg-paper/[0.03] px-5 py-4"
         >
-          <h3 className="text-xs font-medium tracking-wide text-steel">Not in the profile yet</h3>
-          <ul className="flex list-disc flex-col gap-1.5 pl-4 text-sm leading-relaxed text-paper/90">
+          <h3 className="text-xs font-medium tracking-wide text-steel">
+            {t("Not in the profile yet")}
+          </h3>
+          <ul className="flex list-disc flex-col gap-1.5 ps-4 text-sm leading-relaxed text-paper/90">
             {notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
@@ -158,7 +175,12 @@ export function DiscoveryPanel({
         ? bySection(discovery.answers).map(([section, answers]) => (
             <section key={section || "general"} className="flex flex-col gap-4">
               {section ? (
-                <h3 className="font-display text-lg font-medium text-paper">{section}</h3>
+                <h3
+                  dir="auto"
+                  className="font-display text-lg font-medium text-paper text-app-start"
+                >
+                  {section}
+                </h3>
               ) : null}
               <dl className="flex flex-col divide-y divide-line rounded-xl border border-line bg-panel/60">
                 {answers.map((item, index) => (
@@ -166,7 +188,9 @@ export function DiscoveryPanel({
                     key={index}
                     className="grid grid-cols-1 gap-1 px-5 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
                   >
-                    <dt className="text-sm text-steel">{item.question}</dt>
+                    <dt dir="auto" className="text-sm text-steel text-app-start">
+                      {item.question}
+                    </dt>
                     <dd
                       dir="auto"
                       className={
@@ -175,7 +199,7 @@ export function DiscoveryPanel({
                           : "text-sm whitespace-pre-line text-paper"
                       }
                     >
-                      {isBlankAnswer(item.answer) ? "No answer" : item.answer}
+                      {isBlankAnswer(item.answer) ? t("No answer") : item.answer}
                     </dd>
                   </div>
                 ))}

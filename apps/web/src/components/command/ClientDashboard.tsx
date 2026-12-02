@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ClientDto } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { AlertsPanel } from "@/components/dashboard/AlertsPanel";
@@ -44,7 +45,7 @@ export function ClientDashboard({
 
   if (pipeline.isPending) {
     return (
-      <LoadingRegion label="Loading the Overview">
+      <LoadingRegion label={t("Loading the Overview")}>
         <Skeleton className="mb-6 h-14 w-full rounded-xl" />
         <div className="mb-6 grid grid-cols-4 gap-3">
           {Array.from({ length: 4 }, (_, index) => (
@@ -63,7 +64,7 @@ export function ClientDashboard({
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>{errorMessage(pipeline.error)}</FormAlert>
-        <Button onClick={() => void pipeline.refetch()}>Try again</Button>
+        <Button onClick={() => void pipeline.refetch()}>{t("Try again")}</Button>
       </div>
     );
   }
@@ -81,10 +82,12 @@ export function ClientDashboard({
         empty
       ) : null}
       {!idle || history ? (
-        <section aria-label="Growth" className="flex flex-col gap-4">
-          <h2 className="font-display text-base font-medium tracking-tight text-paper">Growth</h2>
+        <section aria-label={t("Growth")} className="flex flex-col gap-4">
+          <h2 className="font-display text-base font-medium tracking-tight text-paper">
+            {t("Growth")}
+          </h2>
           {growth.isPending ? (
-            <LoadingRegion label="Loading growth">
+            <LoadingRegion label={t("Loading growth")}>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {Array.from({ length: 4 }, (_, index) => (
                   <Skeleton key={index} className="h-32 rounded-xl" />
@@ -95,7 +98,7 @@ export function ClientDashboard({
             <div className="flex flex-col items-start gap-3">
               <FormAlert>{errorMessage(growth.error)}</FormAlert>
               <Button size="sm" onClick={() => void growth.refetch()}>
-                Try again
+                {t("Try again")}
               </Button>
             </div>
           ) : (

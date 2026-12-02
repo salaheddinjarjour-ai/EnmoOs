@@ -1,3 +1,4 @@
+import { t, tPlural, apart } from "@/i18n";
 import type { ApprovalRequestDto, CampaignDto } from "@enmo/shared";
 import { withClient } from "@/lib/client-param";
 
@@ -51,7 +52,7 @@ export function nextStep({
     return {
       kind: "review",
       count: mine.length,
-      context: `${first.client.name} · ${first.campaign.name}`,
+      context: `${apart(first.client.name)} · ${apart(first.campaign.name)}`,
       href: withClient("/approvals", clientId),
     };
   }
@@ -63,11 +64,11 @@ export function nextStep({
       (clientId === null || campaign.client?.id === clientId),
   );
   if (waitingPlan) {
-    const version = `plan v${waitingPlan.latestGraph?.version ?? 1}`;
+    const version = t("plan v{version}", { version: waitingPlan.latestGraph?.version ?? 1 });
     return {
       kind: "plan",
       campaignName: waitingPlan.name,
-      context: waitingPlan.client ? `${waitingPlan.client.name} · ${version}` : version,
+      context: waitingPlan.client ? `${apart(waitingPlan.client.name)} · ${version}` : version,
       href: `/brief/${encodeURIComponent(waitingPlan.id)}`,
       mine: canApprovePlan,
     };
@@ -78,7 +79,10 @@ export function nextStep({
 
 /** "1 post needs your review" / "3 posts need your review". */
 export function reviewTitle(count: number): string {
-  return count === 1 ? "1 post needs your review" : `${count} posts need your review`;
+  return tPlural(count, {
+    one: "1 post needs your review",
+    other: "{count} posts need your review",
+  });
 }
 
 /** The campaigns Home lists under "Recent work": the newest few, archived ones left out. */

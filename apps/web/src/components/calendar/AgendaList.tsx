@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { CalendarItemDto } from "@enmo/shared";
 import { formatDayLabel, type AgendaDay } from "./calendar-model";
 import { EventChip } from "./CalendarEvent";
@@ -24,17 +25,17 @@ export function AgendaList({
   onOpen: (item: CalendarItemDto) => void;
 }) {
   if (days.length === 0) {
-    return <p className="py-10 text-center text-sm text-steel">Nothing this month.</p>;
+    return <p className="py-10 text-center text-sm text-steel">{t("Nothing this month.")}</p>;
   }
   return (
-    <ol aria-label="Agenda" className="flex flex-col gap-3">
+    <ol aria-label={t("Agenda")} className="flex flex-col gap-3">
       {days.map(({ day, entries }) => (
         <li key={day} className="rounded-2xl border border-line bg-panel p-3">
           <h3 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-paper">
             {formatDayLabel(day)}
             {day === today ? (
               <span className="rounded-full bg-enmo-soft px-2 py-px text-xs font-medium text-enmo">
-                Today
+                {t("Today")}
               </span>
             ) : null}
           </h3>

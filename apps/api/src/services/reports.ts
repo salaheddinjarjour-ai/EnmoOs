@@ -19,6 +19,7 @@ import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
 import { isPrismaError } from "./clients";
+import { readerLanguage } from "./reader-language";
 import { activeClient, type ResultsClient } from "./results";
 import { emptyReportNumbers, reportTitle } from "./results-model";
 import { invalidShareLink, resolveShareLink } from "./share-links";
@@ -147,7 +148,11 @@ export async function claimReport(
         clientId: client.id,
         periodStart: where.clientId_periodStart_periodEnd.periodStart,
         periodEnd: where.clientId_periodStart_periodEnd.periodEnd,
-        title: reportTitle(period.periodStart, period.periodEnd),
+        title: reportTitle(
+          period.periodStart,
+          period.periodEnd,
+          await readerLanguage(deps.prisma, { campaignId: null, readerId: createdById }),
+        ),
         createdById,
         data: reportDataJson({
           ...emptyReportNumbers(client.timezone),

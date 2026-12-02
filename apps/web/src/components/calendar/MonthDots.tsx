@@ -1,10 +1,12 @@
 "use client";
 
+import { t, tPlural } from "@/i18n";
 import { cx } from "@/components/ui/cx";
 import {
   formatDayLabel,
   monthOf,
   WEEKDAY_LABELS,
+  WEEKDAY_SHORT_LABELS,
   type CalendarEntry,
   type MonthGrid,
 } from "./calendar-model";
@@ -32,17 +34,17 @@ export function MonthDots({
   return (
     <div className="rounded-2xl border border-line bg-panel p-2">
       <table className="w-full table-fixed border-collapse text-center">
-        <caption className="sr-only">The month, with the days that have posts</caption>
+        <caption className="sr-only">{t("The month, with the days that have posts")}</caption>
         <thead>
           <tr>
-            {WEEKDAY_LABELS.map((weekday) => (
+            {WEEKDAY_LABELS.map((weekday, index) => (
               <th
                 key={weekday}
                 scope="col"
                 abbr={weekday}
                 className="py-1.5 text-[11px] font-medium text-steel"
               >
-                {weekday.slice(0, 2)}
+                {WEEKDAY_SHORT_LABELS[index]}
               </th>
             ))}
           </tr>
@@ -109,7 +111,11 @@ function Day({
     <button
       type="button"
       onClick={onShow}
-      aria-label={`${formatDayLabel(day)}, ${count} ${count === 1 ? "post" : "posts"}`}
+      aria-label={tPlural(
+        count,
+        { one: "{day}, {count} post", other: "{day}, {count} posts" },
+        { day: formatDayLabel(day) },
+      )}
       className={box}
     >
       {face}

@@ -1,5 +1,6 @@
+import { t } from "@/i18n";
 import {
-  AGENT_LABEL,
+  AGENT_LABEL as SERVER_AGENT_LABEL,
   ONBOARDING_QUESTIONS_CLOSING,
   type BriefGap,
   type CampaignDto,
@@ -7,6 +8,7 @@ import {
   type PostDto,
   type ProgressEntry,
 } from "@enmo/shared";
+import { AGENT_LABEL, AGENT_PROGRESS_VERB } from "@/i18n/shared";
 
 /*
  * What the thread page derives from the campaign and its messages. Pure, so the rules are tested
@@ -88,13 +90,13 @@ export function composerMode(
   now: number = Date.now(),
 ): ComposerMode {
   if (campaign.status === "ARCHIVED") {
-    return { kind: "closed", reason: "This campaign is archived." };
+    return { kind: "closed", reason: t("This campaign is archived.") };
   }
   if (managerThinking(campaign, messages, now)) {
-    return { kind: "closed", reason: "The Manager is thinking…" };
+    return { kind: "closed", reason: t("The Manager is thinking…") };
   }
   if (campaign.status === "BRIEFING") {
-    return { kind: "message", placeholder: "Answer the Manager, or add to the brief…" };
+    return { kind: "message", placeholder: t("Answer the Manager, or add to the brief…") };
   }
   if (campaign.status === "PLANNING") {
     const graph = campaign.latestGraph;
@@ -102,13 +104,13 @@ export function composerMode(
       return {
         kind: "plan-changes",
         graphId: graph.id,
-        placeholder: "Tell the Manager what to change in the plan…",
+        placeholder: t("Tell the Manager what to change in the plan…"),
       };
     }
     // The last planning attempt failed: the Manager asked what to adjust.
-    return { kind: "message", placeholder: "Tell the Manager what to adjust…" };
+    return { kind: "message", placeholder: t("Tell the Manager what to adjust…") };
   }
-  return { kind: "message", placeholder: "Ask the Manager, or tell it what to change…" };
+  return { kind: "message", placeholder: t("Ask the Manager, or tell it what to change…") };
 }
 
 /** The newest CLARIFY message, and whether the team has answered it yet. */
@@ -120,13 +122,13 @@ export function clarifyState(messages: readonly ChatMessageDto[], messageId: str
 }
 
 export const GAP_LABEL: Readonly<Record<BriefGap, string>> = {
-  client: "Client",
-  platforms: "Platforms",
-  postCount: "Post count",
-  postMix: "Post mix",
-  window: "Dates",
-  objective: "Objective",
-  productFocus: "Product focus",
+  client: t("Client"),
+  platforms: t("Platforms"),
+  postCount: t("Post count"),
+  postMix: t("Post mix"),
+  window: t("Dates"),
+  objective: t("Objective"),
+  productFocus: t("Product focus"),
 };
 
 /**
@@ -173,7 +175,8 @@ export function hasPosts(campaign: ThreadCampaign): boolean {
 
 /* ── Batch lines ────────────────────────────────────────────────────────────────────────────── */
 
-const AGENT_NAMES = Object.values(AGENT_LABEL)
+// As the server writes them, in English: this reads its lines, it shows nothing.
+const AGENT_NAMES = Object.values(SERVER_AGENT_LABEL)
   .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
 
@@ -254,22 +257,58 @@ export function groupThread(messages: readonly ChatMessageDto[]): ThreadItem[] {
   return items;
 }
 
+function progressPart(entry: ProgressEntry): string {
+  const { done, total, escalated } = entry;
+  const agent = AGENT_LABEL[entry.agent];
+  if (done >= total) return t("{agent} ✓ {done}/{total}", { agent, done, total });
+  if (entry.running + entry.waiting > 0) {
+    const activity = AGENT_PROGRESS_VERB[entry.agent];
+    return escalated > 0
+      ? t("{agent} {activity} {done}/{total} · {escalated} escalated…", {
+          agent,
+          activity,
+          done,
+          total,
+          escalated,
+        })
+      : t("{agent} {activity} {done}/{total}…", { agent, activity, done, total });
+  }
+  if (escalated > 0) {
+    return t("{agent} {done}/{total} · {escalated} escalated", { agent, done, total, escalated });
+  }
+  return done === 0
+    ? t("{agent} queued {done}/{total}", { agent, done, total })
+    : t("{agent} {done}/{total}", { agent, done, total });
+}
+
+/**
+ * "Copywriter ✓ 12/12 — Visual Director rendering 2/4…": the live progress in one line. The server
+ * stores the same line (formatProgress), in English; it is put together here from the same counts,
+ * so it reads in the app's language.
+ */
+export function progressLine(entries: readonly ProgressEntry[]): string {
+  return entries
+    .filter((entry) => entry.total > 0)
+    .map(progressPart)
+    .join(" — ");
+}
+
 /** The one line the team's work reads as. */
 export function teamSummary(item: Extract<ThreadItem, { kind: "team" }>): string {
   const entries = item.progress?.payload.aggregate;
-  if (!entries) return "The team made another pass";
+  if (!entries) return t("The team made another pass");
   const sum = (read: (entry: ProgressEntry) => number) =>
     entries.reduce((total, entry) => total + read(entry), 0);
   const total = sum((entry) => entry.total);
   const done = sum((entry) => entry.done);
   if (sum((entry) => entry.running + entry.waiting) > 0) {
-    return `The team is working on it · ${done} of ${total} steps done`;
+    return t("The team is working on it · {done} of {total} steps done", { done, total });
   }
-  if (total > 0 && done >= total) return `The team is done · ${total} steps`;
+  if (total > 0 && done >= total) return t("The team is done · {total} steps", { total });
   if (sum((entry) => entry.escalated + entry.blocked) > 0) {
-    return `The team stopped on a problem · ${done} of ${total} steps done`;
+    return t("The team stopped on a problem · {done} of {total} steps done", { done, total });
   }
-  return "The team is about to start";
+  return t("The team is about to start");
 }
 
 const MAKING = new Set<PostDto["status"]>(["DRAFTING", "VISUALIZING", "ADAPTING", "QA"]);
@@ -280,9 +319,9 @@ const BEFORE_VISUALS = new Set<PostDto["status"]>(["DRAFTING", "VISUALIZING"]);
 export type DraftStage = "stopped" | "visuals" | "finishing";
 
 export const DRAFT_STAGE_WORDS: Readonly<Record<DraftStage, string>> = {
-  stopped: "draft, work on it has stopped and needs a person",
-  visuals: "draft, the visuals are on the way",
-  finishing: "draft, being finished",
+  stopped: t("draft, work on it has stopped and needs a person"),
+  visuals: t("draft, the visuals are on the way"),
+  finishing: t("draft, being finished"),
 };
 
 /** A post that needs a person is stopped, whatever step it stopped on. */

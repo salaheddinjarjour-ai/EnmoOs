@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ShareKind, ShareLinkDto, ShareLinkListQuery } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -17,6 +18,7 @@ import { useCan } from "@/lib/auth";
 import {
   absoluteShareUrl,
   EXPIRY_CHOICES,
+  LINK_WORDS,
   linkStatusLine,
   shareMessage,
   whatsappShareUrl,
@@ -29,22 +31,7 @@ import {
  * isn't stored. Making and revoking need shareLinks.manage; others see why there is no button.
  */
 
-const WHAT: Readonly<Record<ShareKind, string>> = {
-  APPROVAL: "review link",
-  REPORT: "report link",
-  CONTRACT: "contract link",
-};
-
-/** What a revoked link stops opening. */
-const OPENS: Readonly<Record<ShareKind, string>> = {
-  APPROVAL: "the review page",
-  REPORT: "the report",
-  CONTRACT: "the contract",
-};
-
-const LABEL_REQUIRED = "Say who the link is for, so the team can tell the links apart later.";
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const LABEL_REQUIRED = t("Say who the link is for, so the team can tell the links apart later.");
 
 export function ShareLinkPanel({
   kind,
@@ -58,6 +45,7 @@ export function ShareLinkPanel({
   clientName: string;
   className?: string;
 }) {
+  const words = LINK_WORDS[kind];
   const canManage = useCan("shareLinks.manage");
   const toast = useToast();
   const links = useShareLinks({ kind, ...target }, { enabled: canManage });
@@ -70,11 +58,7 @@ export function ShareLinkPanel({
   const [revoking, setRevoking] = useState<ShareLinkDto | null>(null);
 
   if (!canManage) {
-    return (
-      <p className={cx("text-sm text-steel", className)}>
-        A manager or admin makes the {WHAT[kind]} for {clientName}.
-      </p>
-    );
+    return <p className={cx("text-sm text-steel", className)}>{words.managersOnly(clientName)}</p>;
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -93,10 +77,7 @@ export function ShareLinkPanel({
             url: absoluteShareUrl(window.location.origin, created.path),
           });
           setLabel("");
-          toast.success(
-            `${capitalize(WHAT[kind])} made for ${name}`,
-            "Copy it now: the address is shown this once.",
-          );
+          toast.success(words.made(name), t("Copy it now: the address is shown this once."));
         },
       },
     );
@@ -109,24 +90,23 @@ export function ShareLinkPanel({
       onSuccess: () => {
         setRevoking(null);
         toast.success(
-          `${capitalize(WHAT[kind])} for ${link.label || "the client"} revoked`,
-          `It no longer opens ${OPENS[kind]}. Make a new one if ${clientName} still needs a link.`,
+          words.revoked(link.label || t("the client")),
+          words.revokedDetail(clientName),
         );
       },
     });
   }
 
   return (
-    <section
-      aria-label={`${clientName}: ${WHAT[kind]}s`}
-      className={cx("flex flex-col gap-4", className)}
-    >
+    <section aria-label={words.links(clientName)} className={cx("flex flex-col gap-4", className)}>
       {fresh ? (
         <div className="flex flex-col gap-3 rounded-xl border border-enmo/40 bg-enmo/[0.04] p-4">
           <CopyField
-            label={`The ${WHAT[kind]} for ${clientName}`}
+            label={words.fresh(clientName)}
             value={fresh.url}
-            hint="Copy it now: it is shown this once. Anyone with the link can open it, so send it only to the client."
+            hint={t(
+              "Copy it now: it is shown this once. Anyone with the link can open it, so send it only to the client.",
+            )}
             buttonVariant="primary"
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -137,10 +117,10 @@ export function ShareLinkPanel({
               variant="secondary"
               size="sm"
             >
-              Send on WhatsApp
+              {t("Send on WhatsApp")}
             </ButtonLink>
             <Button variant="ghost" size="sm" onClick={() => setFresh(null)}>
-              Done
+              {t("Done")}
             </Button>
           </div>
         </div>
@@ -148,19 +128,19 @@ export function ShareLinkPanel({
 
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
         <Input
-          label="Who is it for?"
+          label={t("Who is it for?")}
           value={label}
           onChange={(event) => {
             setLabel(event.target.value);
             if (labelError && event.target.value.trim()) setLabelError(null);
           }}
           maxLength={120}
-          placeholder="Ahmad, marketing lead"
+          placeholder={t("Ahmad, marketing lead")}
           error={labelError}
           className="min-w-48 flex-1"
         />
         <Select
-          label="Works for"
+          label={t("Works for")}
           options={EXPIRY_CHOICES.map((choice) => ({
             value: String(choice.days),
             label: choice.label,
@@ -170,13 +150,16 @@ export function ShareLinkPanel({
           className="w-32"
         />
         <Button type="submit" variant="primary" loading={create.isPending}>
-          Make a {WHAT[kind]}
+          {words.make}
         </Button>
       </form>
       {create.isError ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}
 
       {links.data && links.data.length > 0 ? (
-        <ul aria-label="Links made" className="divide-y divide-line rounded-xl border border-line">
+        <ul
+          aria-label={t("Links made")}
+          className="divide-y divide-line rounded-xl border border-line"
+        >
           {links.data.map((link) => (
             <LinkRow
               key={link.id}
@@ -188,7 +171,9 @@ export function ShareLinkPanel({
         </ul>
       ) : links.data ? (
         <p className="text-sm text-steel">
-          No link yet. Make one, then send it to {clientName}: they need no account.
+          {t("No link yet. Make one, then send it to {clientName}: they need no account.", {
+            clientName,
+          })}
         </p>
       ) : null}
 
@@ -197,9 +182,9 @@ export function ShareLinkPanel({
         onClose={() => {
           if (!revoke.isPending) setRevoking(null);
         }}
-        title={`Revoke the ${WHAT[kind]} for ${revoking?.label || clientName}?`}
-        description={`Anyone who has it is shut out at once: it stops opening ${OPENS[kind]}. This can't be undone; make a new link if ${clientName} still needs one.`}
-        confirmLabel="Revoke link"
+        title={words.revokeTitle(revoking?.label || clientName)}
+        description={words.revokeText(clientName)}
+        confirmLabel={t("Revoke link")}
         pending={revoke.isPending}
         error={revoke.isError ? errorMessage(revoke.error) : null}
         onConfirm={confirmRevoke}
@@ -222,17 +207,35 @@ function LinkRow({
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className={cx("truncate text-sm", active ? "text-paper" : "text-steel")}>
-          {link.label || "No name given"}
+          {link.label || t("No name given")}
         </span>
         <span className="text-xs text-steel">
-          {linkStatusLine(link)}
-          {active ? ` · works until ${formatDate(link.expiresAt)}` : ""}
-          {link.createdBy ? ` · made by ${link.createdBy.name}` : ""}
+          {active ? (
+            link.createdBy ? (
+              rich("{linkStatusLine} · works until {date} · made by {createdBy}", {
+                linkStatusLine: linkStatusLine(link),
+                date: formatDate(link.expiresAt),
+                createdBy: link.createdBy.name,
+              })
+            ) : (
+              rich("{linkStatusLine} · works until {date}", {
+                linkStatusLine: linkStatusLine(link),
+                date: formatDate(link.expiresAt),
+              })
+            )
+          ) : link.createdBy ? (
+            rich("{linkStatusLine} · made by {createdBy}", {
+              linkStatusLine: linkStatusLine(link),
+              createdBy: link.createdBy.name,
+            })
+          ) : (
+            <>{linkStatusLine(link)}</>
+          )}
         </span>
       </span>
       {active ? (
         <Button variant="ghost" size="sm" loading={revoking} onClick={onRevoke}>
-          Revoke
+          {t("Revoke")}
         </Button>
       ) : null}
     </li>

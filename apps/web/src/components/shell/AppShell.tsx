@@ -9,6 +9,7 @@ import { openTasksFor } from "@/components/tasks/tasks-model";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Topbar } from "@/components/ui/Topbar";
 import { useApprovals } from "@/hooks/useApprovals";
+import { AccountLanguage } from "@/i18n/AccountLanguage";
 import { useTeamTasks } from "@/hooks/useTeamTasks";
 import { AuthGate, useSession } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
@@ -93,6 +94,7 @@ function SignedInLayout({ children }: { children: ReactNode }) {
         {compact ? null : <ContextRail capabilities={capabilities} counts={counts} />}
       </div>
       {compact ? <TabBar capabilities={capabilities} counts={counts} /> : null}
+      <AccountLanguage language={user.language} />
       <HiggsfieldTour />
     </div>
   );

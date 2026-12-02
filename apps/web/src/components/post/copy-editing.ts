@@ -1,3 +1,4 @@
+import { t, tMessage, tPlural } from "@/i18n";
 import {
   BannedWordsErrorDetails,
   compileBannedWords,
@@ -8,6 +9,7 @@ import {
   type CopywriterOutput,
 } from "@enmo/shared";
 import { ApiError } from "../../lib/api";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * Banned-word plumbing for the CopyEditor. The editor scans the draft with the same matcher and
@@ -44,7 +46,7 @@ export function ruleIssuesOf(error: unknown): Map<string, string> {
   const parsed = CopyRuleErrorDetails.safeParse(error.details);
   if (!parsed.success) return byPath;
   for (const issue of parsed.data.issues) {
-    if (!byPath.has(issue.path)) byPath.set(issue.path, issue.message);
+    if (!byPath.has(issue.path)) byPath.set(issue.path, tMessage(issue.message));
   }
   return byPath;
 }
@@ -67,7 +69,11 @@ export function hitsByPath(hits: readonly BannedWordHitDto[]): Map<string, Banne
 export function describeHits(hits: readonly BannedWordHitDto[] | undefined): string | null {
   if (!hits || hits.length === 0) return null;
   const terms = [...new Set(hits.map((hit) => hit.match))];
-  return `Banned ${terms.length === 1 ? "word" : "words"}: ${terms.map((term) => `“${term}”`).join(", ")}`;
+  return tPlural(
+    terms.length,
+    { one: "Banned word: {terms}", other: "Banned words: {terms}" },
+    { terms: commaList(terms.map((term) => t("“{term}”", { term }))) },
+  );
 }
 
 /** Hashtags are stored with or without "#"; the editor keeps what the writer typed. */

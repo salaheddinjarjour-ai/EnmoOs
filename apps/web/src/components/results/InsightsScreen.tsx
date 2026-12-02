@@ -1,10 +1,15 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { type Confidence, type LearningDto } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
-import { conditionLabel, learningStanding } from "@/components/dashboard/learning-model";
+import {
+  conditionLabel,
+  CONFIDENCE_LABEL,
+  learningStanding,
+} from "@/components/dashboard/learning-model";
 import { formatWeek } from "@/components/dashboard/growth-model";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -45,12 +50,6 @@ const CONFIDENCE_TONE: Readonly<Record<Confidence, BadgeTone>> = {
   LOW: "warning",
 };
 
-const CONFIDENCE_WORD: Readonly<Record<Confidence, string>> = {
-  HIGH: "High confidence",
-  MEDIUM: "Medium confidence",
-  LOW: "Low confidence",
-};
-
 export function InsightsScreen() {
   const router = useRouter();
   const pathname = usePathname();
@@ -72,7 +71,7 @@ export function InsightsScreen() {
   usePageTools([
     {
       id: "insights",
-      label: "What we learned",
+      label: t("What we learned"),
       icon: "insights",
       href: insightsHref(requested),
       active: true,
@@ -86,10 +85,12 @@ export function InsightsScreen() {
   if (roster.length === 0 || !client) {
     return (
       <>
-        <PageHeader title="What we learned" />
+        <PageHeader title={t("What we learned")} />
         <EmptyState
-          title="No clients yet."
-          description="The Analyst learns from each client's published posts. Add a client and publish for it first."
+          title={t("No clients yet.")}
+          description={t(
+            "The Analyst learns from each client's published posts. Add a client and publish for it first.",
+          )}
         />
       </>
     );
@@ -100,11 +101,13 @@ export function InsightsScreen() {
       <PageHeader
         eyebrow={
           <span className="max-lg:hidden">
-            <UserText>{client.name}</UserText> / Results
+            {rich("{client} / Results", { client: <UserText>{client.name}</UserText> })}
           </span>
         }
-        title="What we learned"
-        description="What the Analyst measured in this client's posts, what it suggests trying next, and the posts it rests on. The suggestions are yours to use or leave."
+        title={t("What we learned")}
+        description={t(
+          "What the Analyst measured in this client's posts, what it suggests trying next, and the posts it rests on. The suggestions are yours to use or leave.",
+        )}
         actions={
           <ButtonLink
             href={withClient("/results", requested)}
@@ -112,7 +115,7 @@ export function InsightsScreen() {
             size="sm"
             className="max-lg:hidden"
           >
-            Metrics
+            {t("Metrics")}
           </ButtonLink>
         }
       />
@@ -123,20 +126,24 @@ export function InsightsScreen() {
         <div className="flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(learnings.error)}</FormAlert>
           <Button size="sm" onClick={() => void learnings.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : items.length === 0 ? (
         <EmptyState
           title={
             <>
-              Nothing learned for <UserText>{client.name}</UserText> yet.
+              {rich("Nothing learned for {client} yet.", {
+                client: <UserText>{client.name}</UserText>,
+              })}
             </>
           }
-          description="Every Monday the Analyst reads the week's scored posts and writes down what worked, with the posts it is based on. Posts are scored a day or more after they go live."
+          description={t(
+            "Every Monday the Analyst reads the week's scored posts and writes down what worked, with the posts it is based on. Posts are scored a day or more after they go live.",
+          )}
           action={
             <ButtonLink href={withClient("/results", requested)} variant="secondary">
-              See the numbers so far
+              {t("See the numbers so far")}
             </ButtonLink>
           }
         />
@@ -147,7 +154,7 @@ export function InsightsScreen() {
             learnings.isPlaceholderData && "opacity-60",
           )}
         >
-          <ol aria-label="Learnings, newest first" className="flex flex-col gap-5">
+          <ol aria-label={t("Learnings, newest first")} className="flex flex-col gap-5">
             {items.map((learning) => (
               <li key={learning.id}>
                 <LearningCard
@@ -167,7 +174,7 @@ export function InsightsScreen() {
               loading={learnings.isFetchingNextPage}
               onClick={() => void learnings.fetchNextPage()}
             >
-              Show older learnings
+              {t("Show older learnings")}
             </Button>
           ) : null}
         </div>
@@ -178,7 +185,7 @@ export function InsightsScreen() {
 
 function InsightsSkeleton() {
   return (
-    <LoadingRegion label="Loading what we learned">
+    <LoadingRegion label={t("Loading what we learned")}>
       <div className="flex flex-col gap-4">
         <Skeleton className="h-56 w-full rounded-2xl" />
         <Skeleton className="h-56 w-full rounded-2xl" />
@@ -212,56 +219,66 @@ function LearningCard({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-steel">
           <span>{conditionLabel(learning)}</span>
           <span aria-hidden>·</span>
-          <span>{learning.weekOf ? `Week of ${formatWeek(learning.weekOf)}` : "No report"}</span>
-          <Badge tone={CONFIDENCE_TONE[learning.confidence]} className="ml-auto">
-            {CONFIDENCE_WORD[learning.confidence]}
+          <span>
+            {learning.weekOf
+              ? t("Week of {week}", { week: formatWeek(learning.weekOf) })
+              : t("No report")}
+          </span>
+          <Badge tone={CONFIDENCE_TONE[learning.confidence]} className="ms-auto">
+            {CONFIDENCE_LABEL[learning.confidence]}
           </Badge>
         </p>
         <h2
           id={headingId}
           className="font-display text-lg font-semibold tracking-tight text-pretty text-paper"
         >
-          {learning.takeaway}
+          <UserText>{learning.takeaway}</UserText>
         </h2>
       </div>
 
-      <section aria-label="What was measured" className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold tracking-wide text-steel uppercase">Measured</h3>
+      <section aria-label={t("What was measured")} className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold tracking-wide text-steel uppercase">
+          {t("Measured")}
+        </h3>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs text-steel">The scores show</dt>
+            <dt className="text-xs text-steel">{t("The scores show")}</dt>
             <dd className="font-display text-xl font-semibold tabular-nums text-paper">
               {fact.measured}
             </dd>
           </div>
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs text-steel">The Analyst claimed</dt>
+            <dt className="text-xs text-steel">{t("The Analyst claimed")}</dt>
             <dd className="font-display text-xl tabular-nums text-paper/70">{fact.claimed}</dd>
           </div>
           <div className="col-span-2 flex flex-col justify-end gap-0.5 sm:col-span-1">
-            <dt className="sr-only">How they compare</dt>
+            <dt className="sr-only">{t("How they compare")}</dt>
             <dd className={cx("text-xs", fact.gap ? "text-amber-200" : "text-steel")}>
-              {fact.gap ?? "The scores bear the claim out."}
+              {fact.gap ?? t("The scores bear the claim out.")}
             </dd>
           </div>
         </dl>
       </section>
 
-      <section aria-label="What it suggests" className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold tracking-wide text-steel uppercase">Suggestion</h3>
-        <blockquote className="rounded-xl border-l-2 border-enmo/50 bg-raised/60 px-4 py-3 text-sm leading-relaxed text-paper">
-          {learning.recommendation}
+      <section aria-label={t("What it suggests")} className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold tracking-wide text-steel uppercase">
+          {t("Suggestion")}
+        </h3>
+        <blockquote className="rounded-xl border-s-2 border-enmo/50 bg-raised/60 px-4 py-3 text-sm leading-relaxed text-paper">
+          <UserText>{learning.recommendation}</UserText>
         </blockquote>
       </section>
 
-      <section aria-label="The posts it rests on" className="flex flex-col gap-2">
+      <section aria-label={t("The posts it rests on")} className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold tracking-wide text-steel uppercase">
-          Evidence · {evidenceCount(learning.evidence)}
+          {t("Evidence")} · {evidenceCount(learning.evidence)}
         </h3>
         {learning.evidence.length === 0 ? (
-          <p className="text-sm text-steel">The posts it was based on are no longer there.</p>
+          <p className="text-sm text-steel">
+            {t("The posts it was based on are no longer there.")}
+          </p>
         ) : (
-          <ul aria-label="Evidence posts" className="flex flex-col divide-y divide-line">
+          <ul aria-label={t("Evidence posts")} className="flex flex-col divide-y divide-line">
             {learning.evidence.map((post) => {
               const link = evidenceLink(post, timeZone);
               return (
@@ -273,11 +290,13 @@ function LearningCard({
                     <Link
                       href={link.href}
                       dir="auto"
-                      className="truncate text-sm text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60 text-left"
+                      className="truncate text-sm text-paper underline decoration-paper/20 underline-offset-4 hover:decoration-paper/60 text-app-start"
                     >
                       {link.label}
                     </Link>
-                    <span className="truncate text-xs text-steel">{link.campaign}</span>
+                    <span dir="auto" className="truncate text-app-start text-xs text-steel">
+                      {link.campaign}
+                    </span>
                   </span>
                   <span className="flex flex-none items-center gap-2 text-xs">
                     {link.test ? (
@@ -292,7 +311,7 @@ function LearningCard({
                         rel="noopener noreferrer"
                         className="text-paper underline decoration-paper/30 underline-offset-4 hover:decoration-paper"
                       >
-                        Live post
+                        {t("Live post")}
                         <span aria-hidden> ↗</span>
                       </a>
                     ) : null}
@@ -314,28 +333,31 @@ function LearningCard({
           {standing.kind === "applied" ? (
             <>
               <Badge tone="positive" dot>
-                Applied
+                {t("Applied")}
               </Badge>
               {learning.appliedInCampaign ? (
                 <>
-                  in
-                  <Link
-                    href={`/brief/${encodeURIComponent(learning.appliedInCampaign.id)}`}
-                    className="text-paper underline decoration-paper/30 underline-offset-4 hover:decoration-paper"
-                  >
-                    <UserText>{learning.appliedInCampaign.name}</UserText>
-                  </Link>
+                  {rich("in {campaign}", {
+                    campaign: (
+                      <Link
+                        href={`/brief/${encodeURIComponent(learning.appliedInCampaign.id)}`}
+                        className="text-paper underline decoration-paper/30 underline-offset-4 hover:decoration-paper"
+                      >
+                        <UserText>{learning.appliedInCampaign.name}</UserText>
+                      </Link>
+                    ),
+                  })}
                 </>
               ) : null}
             </>
           ) : standing.kind === "waiting" ? (
             <>
-              <Badge tone="muted">Not applied yet</Badge>
-              The next brief&apos;s Strategist sees it.
+              <Badge tone="muted">{t("Not applied yet")}</Badge>
+              {t("The next brief's Strategist sees it.")}
             </>
           ) : (
             <>
-              <Badge tone="muted">Not applied</Badge>
+              <Badge tone="muted">{t("Not applied")}</Badge>
               {standing.note}
             </>
           )}
@@ -346,7 +368,7 @@ function LearningCard({
             variant="primary"
             size="sm"
           >
-            Use in a new Brief
+            {t("Use in a new Brief")}
           </ButtonLink>
         ) : null}
       </div>

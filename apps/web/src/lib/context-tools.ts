@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { Capability } from "@enmo/shared";
 import { withClient } from "./client-param";
 import {
@@ -72,10 +73,10 @@ export interface ContextRailModel {
 
 /** What a screen is called in its own tab's rail, where the tab already says the rest. */
 const RAIL_LABELS: Readonly<Record<string, string>> = {
-  "/brief": "Chat",
-  "/lab": "Assets",
-  "/results": "Metrics",
-  "/clients": "Clients",
+  "/brief": t("Chat"),
+  "/lab": t("Assets"),
+  "/results": t("Metrics"),
+  "/clients": t("Clients"),
 };
 
 const RAIL_ICONS: Readonly<Record<string, ToolIconName>> = {
@@ -139,7 +140,11 @@ export function contextRail({
   const placed = new Set(standIns.values());
   const fromPage: ContextTool[] = pageTools.filter((tool) => !placed.has(tool)).map(ofPage);
 
-  return { tab: tab.id, heading: `${tab.label} tools`, tools: [...screens, ...fromPage] };
+  return {
+    tab: tab.id,
+    heading: t("{tab} tools", { tab: tab.label }),
+    tools: [...screens, ...fromPage],
+  };
 }
 
 /**

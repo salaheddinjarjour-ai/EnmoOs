@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage } from "@/i18n";
 import type { IntegrationDto } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -38,8 +39,8 @@ export function IntegrationsScreen() {
   if (!canRead) {
     return (
       <EmptyState
-        title="Integrations are for Managers and Admins."
-        description="Ask one of them which services are connected, or what is still needed."
+        title={t("Integrations are for Managers and Admins.")}
+        description={t("Ask one of them which services are connected, or what is still needed.")}
       />
     );
   }
@@ -48,12 +49,14 @@ export function IntegrationsScreen() {
     <>
       <div className="mb-10 flex max-w-3xl flex-col gap-3">
         <p className="text-[15px] leading-relaxed text-pretty text-paper">
-          Keys and tokens are set in the server&apos;s environment (the host&apos;s dashboard),
-          never typed into this screen. This screen only shows whether each one is present.
+          {t(
+            "Keys and tokens are set in the server's environment (the host's dashboard), never typed into this screen. This screen only shows whether each one is present.",
+          )}
         </p>
         <p className="text-sm leading-relaxed text-pretty text-steel">
-          What each service asks for changes: check the provider&apos;s current terms before
-          applying. A reserved service is a place waiting for its account; nothing calls it yet.
+          {t(
+            "What each service asks for changes: check the provider's current terms before applying. A reserved service is a place waiting for its account; nothing calls it yet.",
+          )}
         </p>
         {integrations.data ? (
           <p className="text-xs font-medium text-steel">{overviewLine(integrations.data.items)}</p>
@@ -63,9 +66,9 @@ export function IntegrationsScreen() {
       {integrations.data ? (
         <div className="flex flex-col gap-12">
           {groupIntegrations(integrations.data.items).map(({ group, items }) => (
-            <section key={group} aria-labelledby={`group-${slug(group)}`}>
+            <section key={group} aria-labelledby={groupId(items)}>
               <h2
-                id={`group-${slug(group)}`}
+                id={groupId(items)}
                 className="mb-4 font-display text-xl font-medium tracking-tight text-paper"
               >
                 {group}
@@ -86,10 +89,10 @@ export function IntegrationsScreen() {
       ) : integrations.isError ? (
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(integrations.error)}</FormAlert>
-          <Button onClick={() => void integrations.refetch()}>Try again</Button>
+          <Button onClick={() => void integrations.refetch()}>{t("Try again")}</Button>
         </div>
       ) : (
-        <LoadingRegion label="Loading integrations">
+        <LoadingRegion label={t("Loading integrations")}>
           <Skeleton className="mb-4 h-6 w-32" />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Skeleton className="h-72 w-full rounded-xl" />
@@ -101,7 +104,9 @@ export function IntegrationsScreen() {
   );
 }
 
-const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+/** "group-ai-and-media": from the API's own name for the group, the same in both languages. */
+const groupId = (items: readonly IntegrationDto[]) =>
+  `group-${(items[0]?.group ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
 function IntegrationCard({
   integration,
@@ -122,7 +127,7 @@ function IntegrationCard({
             id={`integration-${integration.id}`}
             className="min-w-0 font-display text-lg font-medium tracking-tight text-balance text-paper"
           >
-            {integration.name}
+            {tMessage(integration.name)}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge
@@ -133,31 +138,33 @@ function IntegrationCard({
               {statusLabel(integration.status, integration.stage)}
             </Badge>
             {reserved ? (
-              <Badge tone="muted" title="The place is ready; nothing calls this service yet">
+              <Badge tone="muted" title={t("The place is ready; nothing calls this service yet")}>
                 {reserved}
               </Badge>
             ) : null}
           </div>
         </div>
-        <p className="text-sm leading-relaxed text-pretty text-paper/90">{integration.usedFor}</p>
+        <p className="text-sm leading-relaxed text-pretty text-paper/90">
+          {tMessage(integration.usedFor)}
+        </p>
       </header>
 
-      <Detail label="Shows up in">
-        <p className="text-sm text-paper/90">{integration.showsUpIn.join(" · ")}</p>
+      <Detail label={t("Shows up in")}>
+        <p className="text-sm text-paper/90">{integration.showsUpIn.map(tMessage).join(" · ")}</p>
       </Detail>
 
-      <Detail label="What you need">
+      <Detail label={t("What you need")}>
         <ul className="flex flex-col gap-1.5 text-sm leading-relaxed text-paper/90">
           {integration.needs.map((need) => (
             <li key={need} className="flex gap-2">
               <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-steel" />
-              <span className="min-w-0 text-pretty">{need}</span>
+              <span className="min-w-0 text-pretty">{tMessage(need)}</span>
             </li>
           ))}
         </ul>
       </Detail>
 
-      <Detail label="Server settings" aside={settingsSummary(integration.settings)}>
+      <Detail label={t("Server settings")} aside={settingsSummary(integration.settings)}>
         <ul className="flex flex-col gap-1.5">
           {integration.settings.map((setting) => (
             <li
@@ -188,7 +195,7 @@ function IntegrationCard({
       </Detail>
 
       {integration.clientFields.length > 0 ? (
-        <Detail label="Per client">
+        <Detail label={t("Per client")}>
           <ul className="flex flex-col gap-1.5 text-sm text-paper/90">
             {integration.clientFields.map(({ field, filled }) => (
               <li key={field} className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -197,14 +204,14 @@ function IntegrationCard({
               </li>
             ))}
           </ul>
-          <p className="text-xs text-steel">Filled in on each client&apos;s Connections tab.</p>
+          <p className="text-xs text-steel">{t("Filled in on each client's Connections tab.")}</p>
         </Detail>
       ) : null}
 
       {integration.note ? (
-        <p className="border-l-2 border-amber-300/40 pl-3 text-sm leading-relaxed text-pretty text-amber-100/90">
-          <span className="font-medium">The catch: </span>
-          {integration.note}
+        <p className="border-s-2 border-amber-300/40 ps-3 text-sm leading-relaxed text-pretty text-amber-100/90">
+          <span className="font-medium">{t("The catch:")} </span>
+          {tMessage(integration.note)}
         </p>
       ) : null}
 
@@ -214,8 +221,11 @@ function IntegrationCard({
         rel="noopener noreferrer"
         className="mt-auto inline-flex w-fit items-center gap-1.5 text-xs font-medium text-steel underline-offset-4 transition-colors duration-200 hover:text-paper hover:underline"
       >
-        Official docs <span aria-hidden>↗</span>
-        <span className="sr-only">(opens in a new tab)</span>
+        {t("Official docs")}{" "}
+        <span aria-hidden className="flip-rtl">
+          ↗
+        </span>
+        <span className="sr-only">{t("(opens in a new tab)")}</span>
       </a>
     </article>
   );

@@ -1,7 +1,8 @@
+import { t, tPlural } from "@/i18n";
 import {
   chainShortfalls,
-  describeShortfall,
   type ApprovalChain,
+  type ChainShortfall,
   type ClientDto,
   type TeamMember,
 } from "@enmo/shared";
@@ -13,8 +14,30 @@ import {
  * someone is deactivated or changes role, so the editor and the Team screen both flag it.
  */
 
-export const DEPARTED_APPROVERS =
-  "Remove the named approvers who are deactivated or no longer on the team.";
+export const DEPARTED_APPROVERS = t(
+  "Remove the named approvers who are deactivated or no longer on the team.",
+);
+
+/**
+ * What a step lacks, in the words of the shared describeShortfall (what the API answers), written
+ * out here because both of its numbers change the sentence in Arabic. With somebody eligible, a
+ * shortfall always needs two approvals or more.
+ */
+function shortfallWords({ eligible, required }: ChainShortfall): string {
+  return eligible === 0
+    ? tPlural(required, {
+        one: "needs {count} approval, but no active teammate can approve it",
+        other: "needs {count} approvals, but no active teammate can approve it",
+      })
+    : tPlural(
+        eligible,
+        {
+          one: "needs {required} approvals, but only {count} active teammate can approve it",
+          other: "needs {required} approvals, but only {count} active teammates can approve it",
+        },
+        { required },
+      );
+}
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -35,7 +58,9 @@ export function chainTeamIssues(
   for (const shortfall of chainShortfalls(chain, team)) {
     add(
       shortfall.step,
-      `${capitalize(describeShortfall(shortfall))}. Add approvers or ask for fewer approvals.`,
+      t("{problem}. Add approvers or ask for fewer approvals.", {
+        problem: capitalize(shortfallWords(shortfall)),
+      }),
     );
   }
   return issues;
@@ -60,9 +85,13 @@ export function chainsNeedingAttention<T extends Pick<ClientDto, "approvalChain"
       .map((index) => {
         const shortfall = shortfalls.get(index);
         const problem = shortfall
-          ? describeShortfall(shortfall)
-          : "names an approver who is deactivated or no longer on the team";
-        return `Step ${index + 1} "${steps[index]?.name ?? ""}": ${problem}`;
+          ? shortfallWords(shortfall)
+          : t("names an approver who is deactivated or no longer on the team");
+        return t('Step {number} "{name}": {problem}', {
+          number: index + 1,
+          name: steps[index]?.name ?? "",
+          problem,
+        });
       });
     return lines.length > 0 ? [{ client, steps: lines }] : [];
   });

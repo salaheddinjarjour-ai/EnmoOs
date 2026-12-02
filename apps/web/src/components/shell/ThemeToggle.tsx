@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { applyTheme } from "@/lib/theme";
 import { useTheme } from "@/lib/use-theme";
 
@@ -10,8 +11,8 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={() => applyTheme(dark ? "light" : "dark")}
-      aria-label={dark ? "Use light appearance" : "Use dark appearance"}
-      title={dark ? "Use light appearance" : "Use dark appearance"}
+      aria-label={dark ? t("Use light appearance") : t("Use dark appearance")}
+      title={dark ? t("Use light appearance") : t("Use dark appearance")}
       className="flex size-9 items-center justify-center rounded-full border border-transparent text-steel transition-colors duration-200 hover:bg-raised hover:text-paper"
     >
       <svg

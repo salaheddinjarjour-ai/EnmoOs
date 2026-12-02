@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ReactNode } from "react";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -47,8 +48,12 @@ export function WhatsAppLink({
   className?: string;
 }) {
   const title = phone
-    ? `Open WhatsApp on a chat with ${name ?? "them"}, the message typed in`
-    : `No WhatsApp number saved${name ? ` for ${name}` : ""}: WhatsApp will ask which chat`;
+    ? name
+      ? t("Open WhatsApp on a chat with {name}, the message typed in", { name })
+      : t("Open WhatsApp on a chat with them, the message typed in")
+    : name
+      ? t("No WhatsApp number saved for {name}: WhatsApp will ask which chat", { name })
+      : t("No WhatsApp number saved: WhatsApp will ask which chat");
   return (
     <a
       href={whatsappHref(phone, text)}
@@ -58,7 +63,7 @@ export function WhatsAppLink({
       className={buttonClasses(variant, size, className)}
     >
       <WhatsAppIcon />
-      {children ?? "WhatsApp"}
+      {children ?? t("WhatsApp")}
     </a>
   );
 }

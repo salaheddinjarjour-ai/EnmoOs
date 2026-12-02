@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { Capability } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -92,7 +93,9 @@ function Strip(props: ContextRailProps) {
                     >
                       {badge}
                     </span>
-                    <span className="sr-only">{`, ${tool.count} waiting on you`}</span>
+                    <span className="sr-only">
+                      {t(", {count} waiting on you", { count: tool.count })}
+                    </span>
                   </>
                 ) : null}
               </Link>
@@ -113,7 +116,7 @@ function Rail(props: ContextRailProps) {
   if (!rail) return null;
 
   return (
-    <div className="sticky top-[var(--shell-top)] z-20 flex h-[calc(100dvh-var(--shell-top))] w-[4.75rem] shrink-0 scrollbar-none flex-col gap-1 overflow-y-auto border-l border-line bg-panel px-1.5 py-3">
+    <div className="sticky top-[var(--shell-top)] z-20 flex h-[calc(100dvh-var(--shell-top))] w-[4.75rem] shrink-0 scrollbar-none flex-col gap-1 overflow-y-auto border-s border-line bg-panel px-1.5 py-3">
       {/* Decorative: the nav below carries the same name. The text runs down the rail, in a
           span of its own so the line is as tall as its words and no taller. */}
       <p aria-hidden className="mb-1 flex shrink-0 justify-center">
@@ -143,11 +146,13 @@ function Rail(props: ContextRailProps) {
                     <>
                       <span
                         aria-hidden
-                        className="absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-enmo px-1 text-[10px] font-semibold tabular-nums text-on-enmo"
+                        className="absolute top-1 end-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-enmo px-1 text-[10px] font-semibold tabular-nums text-on-enmo"
                       >
                         {badge}
                       </span>
-                      <span className="sr-only">{`, ${tool.count} waiting on you`}</span>
+                      <span className="sr-only">
+                        {t(", {count} waiting on you", { count: tool.count })}
+                      </span>
                     </>
                   ) : null}
                 </Link>
@@ -162,7 +167,7 @@ function Rail(props: ContextRailProps) {
         className={cx(TOOL_CLASSES, "mt-auto text-steel hover:bg-raised hover:text-paper")}
       >
         <ToolIcon name="help" className="size-[18px]" />
-        <span>Help</span>
+        <span>{t("Help")}</span>
       </button>
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>

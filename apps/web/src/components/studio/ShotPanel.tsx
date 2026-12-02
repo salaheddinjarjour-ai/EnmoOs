@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import { aspectRatioFor, type AssetThumbDto, type PostDto } from "@enmo/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -44,15 +45,16 @@ export function ShotPanel({
   if (place.kind === "caption") {
     return (
       <p className="text-sm leading-relaxed text-steel">
-        Pick a scene, a slide or the image under the canvas to see its shot and ask for another take
-        of it.
+        {t(
+          "Pick a scene, a slide or the image under the canvas to see its shot and ask for another take of it.",
+        )}
       </p>
     );
   }
   if (!take) {
     return (
       <p className="text-sm leading-relaxed text-steel">
-        The Visual Director hasn&apos;t planned this shot yet.
+        {t("The Visual Director hasn't planned this shot yet.")}
       </p>
     );
   }
@@ -80,7 +82,7 @@ function Shot({
 
   if (detail.isPending) {
     return (
-      <LoadingRegion label="Loading the shot">
+      <LoadingRegion label={t("Loading the shot")}>
         <Skeleton className="mx-auto aspect-[9/16] w-40 rounded-lg" />
         <Skeleton className="mt-4 h-16 w-full rounded-lg" />
       </LoadingRegion>
@@ -96,17 +98,17 @@ function Shot({
   const ratio = aspectRatioFor(post.type);
   const blockedReason =
     !mayRegenerate || !canRegenerate(data)
-      ? "This shot can't be regenerated from here."
+      ? t("This shot can't be regenerated from here.")
       : lineageInFlight(data)
-        ? "A take of this shot is still rendering."
+        ? t("A take of this shot is still rendering.")
         : mode.kind === "working"
-          ? "The team is working on this post; ask once it is back for review."
+          ? t("The team is working on this post; ask once it is back for review.")
           : mode.kind === "out"
             ? mode.notPosted
-              ? "This post finished a test run."
-              : "This post has gone out."
+              ? t("This post finished a test run.")
+              : t("This post has gone out.")
             : mode.kind === "attention"
-              ? "This post needs a person first."
+              ? t("This post needs a person first.")
               : null;
 
   function submit() {
@@ -122,8 +124,8 @@ function Shot({
           setSelectedId(created.id);
           setNote("");
           toast.success(
-            `Another take of ${shotLabel(data)} is rendering`,
-            "It lands here; the post keeps its current take until the new one passes review.",
+            t("Another take of {shotLabel} is rendering", { shotLabel: shotLabel(data) }),
+            t("It lands here; the post keeps its current take until the new one passes review."),
           );
         },
         onError: () => setSelectedId(null),
@@ -141,14 +143,17 @@ function Shot({
           href={vaultTakeHref(data.id)}
           className="text-xs text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
         >
-          Open in the Lab
+          {t("Open in the Lab")}
         </Link>
       </div>
       <div className="mx-auto w-40">
         <TakeFrame
           take={shown}
           size={frameSizeOf(shown, ratio)}
-          alt={`${placeLabel(place)}, take v${shown.version}`}
+          alt={t("{placeLabel}, take v{version}", {
+            placeLabel: placeLabel(place),
+            version: shown.version,
+          })}
           labelled
         />
       </div>
@@ -160,15 +165,28 @@ function Shot({
       />
       {shown.review ? (
         <p className="text-xs leading-relaxed text-steel">
-          Visual Director:{" "}
-          {shown.review.verdict === "accept" ? "accepted" : "asked for another take"} ·{" "}
-          {shown.review.score}/10
-          {shown.review.issues[0] ? ` · ${shown.review.issues[0]}` : ""}
+          {shown.review.verdict === "accept"
+            ? shown.review.issues[0]
+              ? rich("Visual Director: accepted · {score}/10 · {issues}", {
+                  score: shown.review.score,
+                  issues: shown.review.issues[0],
+                })
+              : rich("Visual Director: accepted · {score}/10", { score: shown.review.score })
+            : shown.review.issues[0]
+              ? rich("Visual Director: asked for another take · {score}/10 · {issues}", {
+                  score: shown.review.score,
+                  issues: shown.review.issues[0],
+                })
+              : rich("Visual Director: asked for another take · {score}/10", {
+                  score: shown.review.score,
+                })}
         </p>
       ) : null}
       <details className="text-xs text-steel">
-        <summary className="cursor-pointer font-medium">Prompt</summary>
-        <pre className="mt-2 whitespace-pre-wrap text-paper/80">{shown.prompt}</pre>
+        <summary className="cursor-pointer font-medium">{t("Prompt")}</summary>
+        <pre dir="auto" className="mt-2 whitespace-pre-wrap text-paper/80 text-app-start">
+          {tMessage(shown.prompt)}
+        </pre>
       </details>
       <RegenerateForm
         note={note}

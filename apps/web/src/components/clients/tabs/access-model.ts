@@ -1,3 +1,5 @@
+import { t, tPlural } from "@/i18n";
+
 /*
  * The Client access tab's wording. Turning "wait for the client's approval" on takes the posts that
  * were already scheduled, and that the client hasn't approved, off the schedule; the API says how
@@ -8,9 +10,11 @@
 /** What to tell the person about the posts the switch held; null when no post was held. */
 export function heldPostsNotice(heldPosts: number | undefined): string | null {
   if (!heldPosts || heldPosts < 1) return null;
-  return heldPosts === 1
-    ? "1 scheduled post is now waiting for the client's approval and was taken off the schedule."
-    : `${heldPosts} scheduled posts are now waiting for the client's approval and were taken off the schedule.`;
+  return tPlural(heldPosts, {
+    one: "{count} scheduled post is now waiting for the client's approval and was taken off the schedule.",
+    other:
+      "{count} scheduled posts are now waiting for the client's approval and were taken off the schedule.",
+  });
 }
 
 /**
@@ -24,22 +28,23 @@ export function switchSavedNotice(
 ): { title: string; detail: string } {
   if (saved.requireClientApproval) {
     return {
-      title: `${clientName}'s posts now wait for the client's approval`,
+      title: t("{client}'s posts now wait for the client's approval", { client: clientName }),
       detail:
         heldPostsNotice(saved.heldPosts) ??
-        "A post the team approves is scheduled once the client approves the same version.",
+        t("A post the team approves is scheduled once the client approves the same version."),
     };
   }
   return {
-    title: `${clientName}'s posts no longer wait for the client`,
-    detail: "Posts held for the client's approval go ahead to the Publisher.",
+    title: t("{client}'s posts no longer wait for the client", { client: clientName }),
+    detail: t("Posts held for the client's approval go ahead to the Publisher."),
   };
 }
 
 /** The switch's own words, so the box and the toast say the same thing. */
-export const SCHEDULE_APPROVAL_LABEL = "Approve each publishing time first";
-export const SCHEDULE_APPROVAL_DESCRIPTION =
-  "Once a post's content is approved, the Publisher suggests a time for each platform. With this on, a manager approves each time in the publishing plan before anything is scheduled. With it off, the Publisher's time is scheduled at once.";
+export const SCHEDULE_APPROVAL_LABEL = t("Approve each publishing time first");
+export const SCHEDULE_APPROVAL_DESCRIPTION = t(
+  "Once a post's content is approved, the Publisher suggests a time for each platform. With this on, a manager approves each time in the publishing plan before anything is scheduled. With it off, the Publisher's time is scheduled at once.",
+);
 
 /** The toast after "Approve each publishing time first" was saved, either way. */
 export function scheduleSavedNotice(
@@ -48,12 +53,15 @@ export function scheduleSavedNotice(
 ): { title: string; detail: string } {
   return saved.scheduleApproval
     ? {
-        title: `${clientName}'s publishing times now wait for approval`,
-        detail: "The Publisher's next times show in the publishing plan for a manager to approve.",
+        title: t("{client}'s publishing times now wait for approval", { client: clientName }),
+        detail: t(
+          "The Publisher's next times show in the publishing plan for a manager to approve.",
+        ),
       }
     : {
-        title: `${clientName}'s publishing times are scheduled at once`,
-        detail:
+        title: t("{client}'s publishing times are scheduled at once", { client: clientName }),
+        detail: t(
           "The Publisher's new times are scheduled at once. Times already waiting stay in the publishing plan until a manager approves or changes them.",
+        ),
       };
 }

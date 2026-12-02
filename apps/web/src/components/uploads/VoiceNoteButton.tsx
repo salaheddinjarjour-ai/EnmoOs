@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useTranscript, useUpload } from "@/hooks/useUploads";
@@ -61,24 +62,30 @@ export function VoiceNoteButton({
   async function finishRecording() {
     const file = await recorder.stop();
     if (file) await send(file);
-    else setRecordError("Nothing was recorded.");
+    else setRecordError(t("Nothing was recorded."));
   }
 
   const noClient = clientId === null;
-  const why = noClient ? "Pick a client first: a voice note is kept with its client." : undefined;
+  const why = noClient
+    ? t("Pick a client first: a voice note is kept with its client.")
+    : undefined;
 
   if (recorder.recording) {
     return (
-      <div className="flex items-center gap-2" role="group" aria-label="Recording a voice note">
+      <div
+        className="flex items-center gap-2"
+        role="group"
+        aria-label={t("Recording a voice note")}
+      >
         <span className="flex items-center gap-2 text-xs tabular-nums text-paper" aria-live="off">
           <span className="size-2 animate-pulse rounded-full bg-red-400" aria-hidden="true" />
-          Recording {formatClock(recorder.elapsedMs)}
+          {rich("Recording {clock}", { clock: formatClock(recorder.elapsedMs) })}
         </span>
         <Button size="sm" variant="secondary" onClick={() => void finishRecording()}>
-          Stop and transcribe
+          {t("Stop and transcribe")}
         </Button>
         <Button size="sm" variant="ghost" onClick={recorder.discard}>
-          Discard
+          {t("Discard##recording")}
         </Button>
       </div>
     );
@@ -90,18 +97,21 @@ export function VoiceNoteButton({
       <div className="flex min-w-0 flex-wrap items-center gap-2" role="status" aria-live="polite">
         {failed ? (
           <span className="text-xs text-red-300">
-            {task.error ?? upload.data?.error ?? "The upload failed."}
+            {task.error ??
+              (upload.data?.error ? tMessage(upload.data.error) : t("The upload failed."))}
           </span>
         ) : upload.data?.transcript?.status === "FAILED" ? (
           <span className="text-xs text-red-300">
-            {upload.data.transcript.error ?? "The transcript failed."}
+            {upload.data.transcript.error
+              ? tMessage(upload.data.transcript.error)
+              : t("The transcript failed.")}
           </span>
         ) : transcriptReady ? (
           <span className={sample ? "text-xs text-amber-200" : "text-xs text-steel"}>
-            {sample ?? "The transcript is ready."}
+            {sample ?? t("The transcript is ready.")}
           </span>
         ) : task.state === "finishing" || upload.data?.status === "READY" ? (
-          <span className="text-xs text-steel">Writing out what was said…</span>
+          <span className="text-xs text-steel">{t("Writing out what was said…")}</span>
         ) : (
           <span className="text-xs tabular-nums text-steel">{taskLine(task)}</span>
         )}
@@ -132,11 +142,11 @@ export function VoiceNoteButton({
               setTaskKey(null);
             }}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
         ) : (
           <Button size="sm" variant="ghost" onClick={reset}>
-            {transcriptReady ? "Discard" : failed ? "Dismiss" : "Hide"}
+            {transcriptReady ? t("Discard##recording") : failed ? t("Dismiss") : t("Hide")}
           </Button>
         )}
       </div>
@@ -155,7 +165,7 @@ export function VoiceNoteButton({
             void recorder.start();
           }}
         >
-          Record a voice note
+          {t("Record a voice note")}
         </Button>
       ) : null}
       <input
@@ -163,7 +173,7 @@ export function VoiceNoteButton({
         type="file"
         accept="audio/*"
         className="sr-only"
-        aria-label="Choose an audio file"
+        aria-label={t("Choose an audio file")}
         tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -172,7 +182,7 @@ export function VoiceNoteButton({
         }}
       />
       <Button size="sm" variant="ghost" disabled={noClient} onClick={() => input.current?.click()}>
-        {recorder.supported ? "or choose a file" : "Choose an audio file"}
+        {recorder.supported ? t("or choose a file") : t("Choose an audio file")}
       </Button>
       {recorder.error || recordError ? (
         <span role="alert" className="text-xs text-red-300">

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import {
   BRAINSTORM_TEXT_MAX_LENGTH,
   BRAINSTORM_TITLE_MAX_LENGTH,
@@ -53,7 +54,7 @@ export function BrainstormComposer({
     setTitle("");
     setText("");
     create.reset();
-    toast.success(`Idea saved for ${clientName}`);
+    toast.success(t("Idea saved for {clientName}", { clientName }));
   }
 
   function submit(event: FormEvent) {
@@ -72,7 +73,7 @@ export function BrainstormComposer({
     <div>
       <div
         role="tablist"
-        aria-label="What to add"
+        aria-label={t("What to add")}
         className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-[1.25rem] border border-line p-1"
       >
         {modes.map((item) => (
@@ -103,13 +104,13 @@ export function BrainstormComposer({
         <form onSubmit={submit} className="flex flex-col gap-3">
           {needsAddress ? (
             <Input
-              label={mode === "LINK" ? "Link" : "Image address"}
+              label={mode === "LINK" ? t("Link") : t("Image address")}
               dir="ltr"
               inputMode="url"
               autoComplete="off"
               placeholder={
                 mode === "LINK"
-                  ? "Paste a YouTube, Instagram, TikTok or any other link"
+                  ? t("Paste a YouTube, Instagram, TikTok or any other link")
                   : "https://…"
               }
               value={address}
@@ -118,7 +119,7 @@ export function BrainstormComposer({
           ) : null}
           {mode === "NOTE" ? (
             <Input
-              label="Title (optional)"
+              label={t("Title (optional)")}
               dir="auto"
               value={title}
               maxLength={BRAINSTORM_TITLE_MAX_LENGTH}
@@ -126,7 +127,7 @@ export function BrainstormComposer({
             />
           ) : null}
           <Textarea
-            label={mode === "NOTE" ? "Note" : "Why it matters (optional)"}
+            label={mode === "NOTE" ? t("Note") : t("Why it matters (optional)")}
             dir="auto"
             rows={mode === "NOTE" ? 4 : 2}
             maxLength={BRAINSTORM_TEXT_MAX_LENGTH}
@@ -136,11 +137,15 @@ export function BrainstormComposer({
           {create.isError ? <FormAlert>{errorMessage(create.error)}</FormAlert> : null}
           <div className="flex items-center gap-3">
             <Button type="submit" variant="primary" loading={create.isPending} disabled={!ready}>
-              {mode === "NOTE" ? "Save note" : mode === "LINK" ? "Save link" : "Save image"}
+              {mode === "NOTE"
+                ? t("Save note")
+                : mode === "LINK"
+                  ? t("Save link")
+                  : t("Save image")}
             </Button>
             {create.isPending && mode === "LINK" ? (
               <span className="text-xs text-steel" role="status">
-                Fetching the preview…
+                {t("Fetching the preview…")}
               </span>
             ) : null}
           </div>

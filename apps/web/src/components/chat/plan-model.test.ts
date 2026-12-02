@@ -1,6 +1,8 @@
 import type { PlannedPost } from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  commaList,
+  countPlannedAsVideo,
   deliverables,
   expectedOutput,
   isVideoPost,
@@ -72,15 +74,26 @@ describe("outputMix", () => {
   });
 
   it("can word a post planned as video without promising a video", () => {
-    const planned = ["post planned as video", "posts planned as video"] as const;
-    expect(outputMix(posts, planned)).toBe("3 posts planned as video, 1 image post and 1 story");
-    expect(outputMix([post({ type: "REEL" })], planned)).toBe("1 post planned as video");
+    expect(outputMix(posts, countPlannedAsVideo)).toBe(
+      "3 posts planned as video, 1 image post and 1 story",
+    );
+    expect(outputMix([post({ type: "REEL" })], countPlannedAsVideo)).toBe(
+      "1 post planned as video",
+    );
   });
 
   it("knows which post types are video", () => {
     expect(
       (["REEL", "TIKTOK", "CAROUSEL", "STATIC", "STORY"] as const).filter(isVideoPost),
     ).toEqual(["REEL", "TIKTOK"]);
+  });
+});
+
+describe("commaList", () => {
+  it("puts labels side by side", () => {
+    expect(commaList([])).toBe("");
+    expect(commaList(["Instagram"])).toBe("Instagram");
+    expect(commaList(["Instagram", "Facebook", "TikTok"])).toBe("Instagram, Facebook, TikTok");
   });
 });
 

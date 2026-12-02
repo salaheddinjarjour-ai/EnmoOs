@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { AssetStatus } from "@enmo/shared";
 import { formatSeconds } from "@/components/post/format";
 import { cx } from "@/components/ui/cx";
@@ -42,11 +43,11 @@ function markClass(
 }
 
 const STATUS_LABEL: Readonly<Record<AssetStatus, string>> = {
-  QUEUED: "Queued",
-  RENDERING: "Rendering",
-  READY: "Ready",
-  FAILED: "Failed",
-  REJECTED: "Rejected",
+  QUEUED: t("Queued"),
+  RENDERING: t("Rendering"),
+  READY: t("Ready"),
+  FAILED: t("Failed##render"),
+  REJECTED: t("Rejected"),
 };
 
 const STATUS_TONE: Readonly<Record<AssetStatus, string>> = {
@@ -91,17 +92,20 @@ export function TakeStatusPill({
 export function TestPictureChip(mark: MarkProps) {
   return (
     <span
-      title="Drawn by the test server, not a real render"
+      title={t("Drawn by the test server, not a real render")}
       className={markClass(mark, "border-paper/30 font-semibold text-paper")}
     >
-      Test picture
+      {t("Test picture")}
     </span>
   );
 }
 
 export function VersionBadge({ version, ...mark }: MarkProps & { version: number }) {
   return (
-    <span title={`Version ${version}`} className={markClass(mark, "border-line text-paper")}>
+    <span
+      title={t("Version {version}", { version })}
+      className={markClass(mark, "border-line text-paper")}
+    >
       v{version}
     </span>
   );
@@ -118,8 +122,8 @@ export function ProviderChip({ label, ...mark }: MarkProps & { label: string }) 
     <span
       title={
         provider === "OpenDesign"
-          ? "Made by a person in OpenDesign and brought into EnmoLab"
-          : `Made by ${label}`
+          ? t("Made by a person in OpenDesign and brought into EnmoLab")
+          : t("Made by {label}", { label })
       }
       className={markClass(mark, "max-w-full truncate border-line text-steel")}
     >
@@ -135,10 +139,10 @@ export function ProviderChip({ label, ...mark }: MarkProps & { label: string }) 
 export function StandInChip(mark: MarkProps) {
   return (
     <span
-      title="A branded placeholder from MockProvider, not provider output"
+      title={t("A branded placeholder from MockProvider, not provider output")}
       className={markClass(mark, "border-dashed border-paper/30 text-paper/80")}
     >
-      Stand-in
+      {t("Stand-in")}
     </span>
   );
 }
@@ -147,10 +151,10 @@ export function StandInChip(mark: MarkProps) {
 export function MockChip(mark: MarkProps) {
   return (
     <span
-      title="A branded placeholder from MockProvider, not provider output"
+      title={t("A branded placeholder from MockProvider, not provider output")}
       className={markClass(mark, "border-dashed border-paper/30 text-paper/80")}
     >
-      Placeholder
+      {t("Placeholder")}
     </span>
   );
 }
@@ -172,7 +176,7 @@ export function VideoBadge({ durationSec, ...mark }: MarkProps & { durationSec: 
       <svg aria-hidden viewBox="0 0 8 8" className="size-2 fill-current">
         <path d="M1.5 1v6l5-3z" />
       </svg>
-      <span className="sr-only">Video</span>
+      <span className="sr-only">{t("Video")}</span>
       {durationSec === null ? null : (
         <span className="tabular-nums">{formatSeconds(durationSec)}</span>
       )}

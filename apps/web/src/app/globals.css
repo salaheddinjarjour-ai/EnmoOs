@@ -160,11 +160,21 @@ dialog {
   }
 }
 
+/* Arabic letters in the interface: Tajawal at its own size among English words, larger when the
+   interface itself is Arabic (app/layout.tsx). */
+:root {
+  --font-arabic: var(--font-tajawal-file);
+}
+:root[lang="ar"] {
+  --font-arabic: var(--font-tajawal-interface-file);
+}
+
 @theme inline {
   --font-display:
-    var(--font-poppins-file), var(--font-tajawal-file), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-inter), var(--font-tajawal-file), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    var(--font-poppins-file), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    var(--font-jetbrains-mono), var(--font-arabic), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-grotesk: var(--font-space-grotesk), var(--font-tajawal-file), ui-sans-serif, sans-serif;
   --font-poppins: var(--font-poppins-file), var(--font-tajawal-file), ui-sans-serif, sans-serif;
   --font-tajawal: var(--font-tajawal-file), ui-sans-serif, sans-serif;
@@ -309,6 +319,66 @@ dialog {
   }
 }
 
+/*
+ * Right to left. Styles say start and end, not left and right, so the whole layout mirrors by
+ * itself. These are for what doesn't:
+ * - text-app-start, for a name somebody typed (dir="auto"): it reads in its own direction but lines
+ *   up with the interface around it, whichever way that runs;
+ * - flip-rtl, for arrows and chevrons that mean forward or back.
+ */
+@utility text-app-start {
+  text-align: left;
+
+  :root[dir="rtl"] & {
+    text-align: right;
+  }
+}
+@utility text-app-end {
+  text-align: right;
+
+  :root[dir="rtl"] & {
+    text-align: left;
+  }
+}
+@utility flip-rtl {
+  display: inline-block;
+
+  :root[dir="rtl"] & {
+    transform: scaleX(-1);
+  }
+}
+
+/*
+ * What people type reads in its own direction: an English note in the Arabic app keeps its full stops
+ * at the end. An empty field has no direction of its own yet, so it starts where the app does.
+ */
+@layer base {
+  :root[dir="rtl"]
+    :is(textarea, input:is(:not([type]), [type="text"], [type="search"])):not([dir]) {
+    unicode-bidi: plaintext;
+  }
+  :root[dir="rtl"] :is(textarea, input)[dir="auto"]:placeholder-shown {
+    direction: rtl;
+  }
+}
+
+/*
+ * With truncate, on a line of names side by side ("client · campaign"). Cut at the line's end, an
+ * English name in the Arabic app would lose its first letters; here each name is cut at its own end.
+ */
+@utility names-row {
+  :root[dir="rtl"] & {
+    display: flex;
+    column-gap: 0.25em;
+
+    & > * {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
 /* A row that scrolls sideways without drawing a bar under it. */
 @utility scrollbar-none {
   scrollbar-width: none;
@@ -424,6 +494,17 @@ dialog {
     outline: 2px solid var(--color-enmo);
     outline-offset: 2px;
   }
+}
+
+/*
+ * Arabic letters join: any space between them breaks the word apart. They also stand taller than
+ * Latin ones, so the tightest lines get a little air. Outside the layers, over every utility.
+ */
+:root[lang="ar"] * {
+  letter-spacing: 0 !important;
+}
+:root[lang="ar"] :is(h1, h2, h3, .leading-none, .leading-tight, .leading-snug) {
+  line-height: 1.45;
 }
 
 /*

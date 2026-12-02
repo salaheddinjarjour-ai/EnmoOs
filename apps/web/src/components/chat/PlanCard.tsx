@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, richPlural, t, tPlural } from "@/i18n";
 import type { TaskGraphDto } from "@enmo/shared";
 import { formatCalendarDay } from "@/components/post/format";
 import { PlatformChips, PostTypeChip } from "@/components/post/PlatformChips";
@@ -30,7 +31,7 @@ export function PlanCard({ graphId, version }: { graphId: string; version: numbe
   if (graph.isPending) {
     return (
       <section
-        aria-label={`Plan v${version}`}
+        aria-label={t("Plan v{version}", { version })}
         aria-busy="true"
         className="flex flex-col gap-4 rounded-xl border border-line bg-panel px-5 py-4"
       >
@@ -42,10 +43,13 @@ export function PlanCard({ graphId, version }: { graphId: string; version: numbe
   }
   if (graph.isError) {
     return (
-      <section aria-label={`Plan v${version}`} className="flex flex-col items-start gap-3">
+      <section
+        aria-label={t("Plan v{version}", { version })}
+        className="flex flex-col items-start gap-3"
+      >
         <FormAlert>{errorMessage(graph.error)}</FormAlert>
         <Button size="sm" onClick={() => void graph.refetch()}>
-          Try again
+          {t("Try again")}
         </Button>
       </section>
     );
@@ -64,7 +68,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
 
   return (
     <section
-      aria-label={`Plan v${graph.version}`}
+      aria-label={t("Plan v{version}", { version: graph.version })}
       className={cx(
         "flex flex-col gap-5 rounded-xl border bg-panel px-5 py-4 transition-opacity duration-300 ease-enmo",
         graph.status === "APPROVED" ? "border-enmo/40" : "border-line",
@@ -73,15 +77,17 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2.5 font-display text-lg font-medium tracking-tight text-paper">
-          The plan
-          <span className="tabular-nums text-xs text-steel">v{graph.version}</span>
+          {t("The plan")}
+          <span className="tabular-nums text-xs text-steel">
+            {t("v{version}", { version: graph.version })}
+          </span>
         </h3>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </header>
 
       {graph.changeRequest !== null ? (
-        <blockquote className="border-l border-paper/20 pl-3 text-sm text-steel">
-          <span className="mb-1 block text-xs font-medium">You asked</span>
+        <blockquote className="border-s border-paper/20 ps-3 text-sm text-steel">
+          <span className="mb-1 block text-xs font-medium">{t("You asked")}</span>
           <span dir="auto" className="whitespace-pre-wrap text-paper/80">
             {graph.changeRequest}
           </span>
@@ -94,7 +100,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
 
       <details className="text-sm">
         <summary className="cursor-pointer text-xs font-medium text-steel hover:text-paper">
-          Timeline
+          {t("Timeline")}
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <PlanChecklist graph={graph} />
@@ -106,10 +112,13 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
 
       <div className="flex flex-col gap-2">
         <h4 className="text-xs text-steel font-medium">
-          {graph.posts.length} planned {graph.posts.length === 1 ? "post" : "posts"}
+          {tPlural(graph.posts.length, {
+            one: "{count} planned post",
+            other: "{count} planned posts",
+          })}
         </h4>
         <ol
-          aria-label="Planned posts"
+          aria-label={t("Planned posts")}
           tabIndex={0}
           className="flex max-h-96 flex-col divide-y divide-line overflow-y-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-enmo"
         >
@@ -123,7 +132,7 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
                 <PostTypeChip type={post.type} />
               </span>
               <span className="col-span-2 text-sm leading-snug text-paper/85 sm:col-span-1">
-                {post.angle}
+                <UserText>{post.angle}</UserText>
               </span>
               <span className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:justify-end">
                 <PlatformChips platforms={post.platforms} compact />
@@ -141,13 +150,19 @@ function PlanBody({ graph }: { graph: TaskGraphDto }) {
       ) : null}
       {graph.status === "APPROVED" && !graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">
-          Started right away: it&apos;s a small request.
+          {t("Started right away: it's a small request.")}
         </p>
       ) : null}
       {graph.status === "APPROVED" && graph.approvedBy ? (
         <p className="text-xs text-steel font-medium">
-          Approved by <UserText>{graph.approvedBy.name}</UserText>
-          {graph.approvedAt ? ` · ${formatDateTime(graph.approvedAt)}` : ""}
+          {graph.approvedAt
+            ? rich("Approved by {approvedBy} · {dateTime}", {
+                approvedBy: <UserText>{graph.approvedBy.name}</UserText>,
+                dateTime: formatDateTime(graph.approvedAt),
+              })
+            : rich("Approved by {approvedBy}", {
+                approvedBy: <UserText>{graph.approvedBy.name}</UserText>,
+              })}
         </p>
       ) : null}
     </section>
@@ -162,10 +177,10 @@ function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
 
   return (
     <ol
-      aria-label="Plan checklist"
+      aria-label={t("Plan checklist")}
       className="flex flex-col gap-3.5 rounded-lg border border-line bg-void/40 px-4 py-3.5"
     >
-      <CheckItem state="done" title="Deliverables">
+      <CheckItem state="done" title={t("Deliverables")}>
         <ul className="flex flex-col gap-0.5">
           {delivered.map((item) => (
             <li key={item.platform}>
@@ -174,10 +189,10 @@ function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
           ))}
         </ul>
       </CheckItem>
-      <CheckItem state="done" title="Expected output">
+      <CheckItem state="done" title={t("Expected output")}>
         {expectedOutput(graph.posts)}
       </CheckItem>
-      <CheckItem state="done" title="Posting timeline">
+      <CheckItem state="done" title={t("Posting timeline")}>
         {timeline.range ? <p className="tabular-nums">{timeline.range}</p> : null}
         <ul className="mt-1 flex flex-wrap gap-1.5">
           {timeline.weeks.map((week) => (
@@ -185,22 +200,28 @@ function PlanChecklist({ graph }: { graph: TaskGraphDto }) {
               key={week.monday}
               className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-xs tabular-nums"
             >
-              {week.label} · {week.count} {week.count === 1 ? "post" : "posts"}
+              {richPlural(
+                week.count,
+                { one: "{week} · {count} post", other: "{week} · {count} posts" },
+                { week: week.label },
+              )}
             </li>
           ))}
         </ul>
       </CheckItem>
       <CheckItem
         state={approved ? "done" : proposed ? "waiting" : "inactive"}
-        title={approved ? "Approved" : proposed ? "Waiting for your approval" : "Not approved"}
+        title={
+          approved ? t("Approved") : proposed ? t("Waiting for your approval") : t("Not approved")
+        }
       >
         {approved
-          ? "Production started when this plan was approved."
+          ? t("Production started when this plan was approved.")
           : proposed
-            ? "Nothing is made until this is started. Start it below, or ask for changes."
+            ? t("Nothing is made until this is started. Start it below, or ask for changes.")
             : graph.status === "REJECTED"
-              ? "This plan was set aside without being approved."
-              : "A newer version replaced this one."}
+              ? t("This plan was set aside without being approved.")
+              : t("A newer version replaced this one.")}
       </CheckItem>
     </ol>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   BANNED_WORDS_MAX,
   CreateClientRequest,
@@ -60,8 +61,10 @@ export function CreateClientDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="New client"
-      description="Add the client's files and website: the profile is proposed from them for you to review."
+      title={t("New client")}
+      description={t(
+        "Add the client's files and website: the profile is proposed from them for you to review.",
+      )}
       size="lg"
     >
       <CreateClientForm
@@ -78,9 +81,9 @@ export function folderUrlError(value: string): string | null {
   const text = value.trim();
   if (!text) return null;
   try {
-    return new URL(text).protocol === "https:" ? null : "Use the https:// link to the folder";
+    return new URL(text).protocol === "https:" ? null : t("Use the https:// link to the folder");
   } catch {
-    return "Paste the folder's full link, starting with https://";
+    return t("Paste the folder's full link, starting with https://");
   }
 }
 
@@ -104,9 +107,9 @@ function styleFrom(
 }
 
 const FRIENDLY_ERRORS: Readonly<Record<string, string>> = {
-  name: "Give the client a name",
-  enabledPlatforms: "Pick at least one platform",
-  website: "Use the full address, starting with https://",
+  name: t("Give the client a name"),
+  enabledPlatforms: t("Pick at least one platform"),
+  website: t("Use the full address, starting with https://"),
 };
 
 function CreateClientForm({
@@ -168,7 +171,7 @@ function CreateClientForm({
     );
     setSending(null);
     const failures = uploadFailuresLine(results);
-    if (failures) toast.error("Some files did not arrive", failures);
+    if (failures) toast.error(t("Some files did not arrive"), failures);
   }
 
   // Colour codes the client gave are used as they are. Colours guessed from their names start the
@@ -222,21 +225,23 @@ function CreateClientForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
       <div className="grid gap-6">
         <Input
-          label="Name"
+          label={t("Name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoFocus
           maxLength={120}
-          placeholder="Qahwa Co"
+          placeholder={t("Qahwa Co")}
           hint={
             clash ? (
               <span role="status" className="text-amber-200">
                 {clash}
               </span>
             ) : slug ? (
-              <span className="tabular-nums">/{slug}</span>
+              <span dir="ltr" className="tabular-nums">
+                /{slug}
+              </span>
             ) : (
-              "Shown across the app and in every brief."
+              t("Shown across the app and in every brief.")
             )
           }
           error={errors.name}
@@ -244,24 +249,28 @@ function CreateClientForm({
         />
       </div>
       <Input
-        label="Website"
+        label={t("Website")}
         type="url"
         inputMode="url"
         value={website}
         onChange={(event) => setWebsite(event.target.value)}
         placeholder="https://www.qahwa.example"
-        hint="Optional. Read with the files for the profile, which you review before anything is applied."
+        hint={t(
+          "Optional. Read with the files for the profile, which you review before anything is applied.",
+        )}
         error={errors.website}
         autoComplete="off"
         spellCheck={false}
+        dir="ltr"
+        inputClassName="text-app-start"
       />
       <div className="flex flex-col gap-2 rounded-lg border border-line p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-paper">
-            Client files
-            <span className="block text-xs text-steel">
-              Optional. Decks, guidelines, sheets, pictures, videos. Read once the client exists.
-            </span>
+            {rich(
+              "Client files<span>Optional. Decks, guidelines, sheets, pictures, videos. Read once the client exists.</span>",
+              { span: (text) => <span className="block text-xs text-steel">{text}</span> },
+            )}
           </p>
           <input
             ref={fileInput}
@@ -269,7 +278,7 @@ function CreateClientForm({
             multiple
             accept={CLIENT_FILE_ACCEPT}
             className="sr-only"
-            aria-label="Client files"
+            aria-label={t("Client files")}
             tabIndex={-1}
             onChange={(event) => addFiles(event.target.files)}
           />
@@ -280,14 +289,14 @@ function CreateClientForm({
             disabled={busy}
             onClick={() => fileInput.current?.click()}
           >
-            Add files
+            {t("Add files")}
           </Button>
         </div>
         {files.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-line" aria-label="Files to upload">
+          <ul className="flex flex-col divide-y divide-line" aria-label={t("Files to upload")}>
             {files.map((file) => (
               <li key={file.name} className="flex items-center justify-between gap-3 py-1.5">
-                <span className="truncate text-sm text-paper text-left" dir="auto">
+                <span className="truncate text-sm text-paper text-app-start" dir="auto">
                   {file.name}
                 </span>
                 <Button
@@ -297,7 +306,7 @@ function CreateClientForm({
                   disabled={busy}
                   onClick={() => setFiles(files.filter((other) => other !== file))}
                 >
-                  Remove
+                  {t("Remove")}
                 </Button>
               </li>
             ))}
@@ -310,13 +319,15 @@ function CreateClientForm({
         className="group"
       >
         <summary className="cursor-pointer text-sm font-medium text-steel hover:text-paper">
-          More details (you can add these later)
+          {t("More details (you can add these later)")}
         </summary>
         <div className="mt-4 flex flex-col gap-6">
           <div className="flex flex-col gap-2 rounded-lg border border-line bg-paper/[0.02] p-4">
             <DiscoveryFileButton
               label={
-                discovery ? "Use a different questionnaire" : "Import discovery questionnaire (CSV)"
+                discovery
+                  ? t("Use a different questionnaire")
+                  : t("Import discovery questionnaire (CSV)")
               }
               onImport={importDiscovery}
               disabled={busy}
@@ -324,11 +335,16 @@ function CreateClientForm({
             <p className="text-xs leading-relaxed text-steel">
               {discovery && profile
                 ? importNote(discovery, profile)
-                : "From the first meeting's sheet, exported as CSV: name, voice, visual style, fonts and platforms are drafted from it."}
+                : t(
+                    "From the first meeting's sheet, exported as CSV: name, voice, visual style, fonts and platforms are drafted from it.",
+                  )}
             </p>
             {profile?.palette ? (
               <div className="flex flex-col gap-2 border-t border-line pt-3">
-                <ul className="flex flex-wrap gap-2" aria-label="Colours from the questionnaire">
+                <ul
+                  className="flex flex-wrap gap-2"
+                  aria-label={t("Colours from the questionnaire")}
+                >
                   {PALETTE_SLOTS.map((slot) => {
                     const color = profile.palette?.[slot];
                     if (!color) return null;
@@ -336,7 +352,7 @@ function CreateClientForm({
                     return (
                       <li
                         key={slot}
-                        className="flex items-center gap-2 rounded-full border border-line py-1 pl-1.5 pr-3 text-xs text-steel"
+                        className="flex items-center gap-2 rounded-full border border-line py-1 ps-1.5 pe-3 text-xs text-steel"
                       >
                         <span
                           aria-hidden
@@ -344,7 +360,9 @@ function CreateClientForm({
                           style={{ backgroundColor: color.hex }}
                         />
                         <span className="text-paper/90">{PALETTE_LABEL[slot]}</span>
-                        <span className="font-mono">{color.hex}</span>
+                        <span dir="ltr" className="font-mono">
+                          {color.hex}
+                        </span>
                         {note ? <span>{note}</span> : null}
                       </li>
                     );
@@ -354,20 +372,26 @@ function CreateClientForm({
                   checked={keepPalette}
                   onChange={(event) => setPaletteChoice(event.target.checked)}
                   disabled={busy}
-                  label="Start the palette from these colours"
+                  label={t("Start the palette from these colours")}
                   description={
                     guessed
                       ? website.trim()
-                        ? "Guessed from the colour names. The website's own colours are read after the client is created, so these are left out unless you tick this."
-                        : "Guessed from the colour names, not the brand guidelines: check them on the Visual style tab, or add the website above to read the real ones."
-                      : "The colour codes from the questionnaire."
+                        ? t(
+                            "Guessed from the colour names. The website's own colours are read after the client is created, so these are left out unless you tick this.",
+                          )
+                        : t(
+                            "Guessed from the colour names, not the brand guidelines: check them on the Visual style tab, or add the website above to read the real ones.",
+                          )
+                      : t("The colour codes from the questionnaire.")
                   }
                 />
               </div>
             ) : profile?.colorsNamed ? (
               <p className="border-t border-line pt-3 text-xs leading-relaxed text-steel">
-                Colours named: “{profile.colorsNamed}”, with no codes to read. Add the website above
-                to read them from the site, or set them on the Visual style tab.
+                {rich(
+                  "Colours named: “{colours}”, with no codes to read. Add the website above to read them from the site, or set them on the Visual style tab.",
+                  { colours: profile.colorsNamed },
+                )}
               </p>
             ) : null}
           </div>
@@ -378,55 +402,67 @@ function CreateClientForm({
             error={errors.enabledPlatforms}
           />
           <Textarea
-            label="Brand voice"
+            label={t("Brand voice")}
             value={brandVoice}
             onChange={(event) => setBrandVoice(event.target.value)}
             rows={4}
             maxLength={10_000}
-            placeholder="Warm, confident and rooted in Gulf coffee culture. Short sentences. Never salesy."
+            placeholder={t(
+              "Warm, confident and rooted in Gulf coffee culture. Short sentences. Never salesy.",
+            )}
             hint={
               voiceDrafted
-                ? "Drafted from the questionnaire's answers on how the brand speaks: check it. Every agent reads it before writing."
-                : "Optional now. Every agent reads it before writing."
+                ? t(
+                    "Drafted from the questionnaire's answers on how the brand speaks: check it. Every agent reads it before writing.",
+                  )
+                : t("Optional now. Every agent reads it before writing.")
             }
             error={errors.brandVoice}
           />
           <ChipInput
-            label="Banned words"
+            label={t("Banned words")}
             value={bannedWords}
             onChange={setBannedWords}
             max={BANNED_WORDS_MAX}
             maxLength={100}
-            placeholder="Type a word or phrase, then Enter"
-            hint="Captions containing any of these are blocked. Matching ignores case."
+            placeholder={t("Type a word or phrase, then Enter")}
+            hint={t("Captions containing any of these are blocked. Matching ignores case.")}
             error={errors.bannedWords}
           />
           {withStartingMaterial ? (
             <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
-              <legend className="px-1 text-xs font-medium text-steel">For the first brief</legend>
+              <legend className="px-1 text-xs font-medium text-steel">
+                {t("For the first brief")}
+              </legend>
               <Input
-                label="Brand folder link"
+                label={t("Brand folder link")}
                 type="url"
                 inputMode="url"
                 value={folderUrl}
                 onChange={(event) => setFolderUrl(event.target.value)}
                 placeholder="https://drive.google.com/drive/folders/…"
-                hint="Google Drive or Dropbox. The link goes into the first brief for the Manager; pulling the files in automatically comes next."
+                hint={t(
+                  "Google Drive or Dropbox. The link goes into the first brief for the Manager; pulling the files in automatically comes next.",
+                )}
                 error={errors.folderUrl}
+                dir="ltr"
+                inputClassName="text-app-start"
               />
               <Textarea
-                label="What you know so far"
+                label={t("What you know so far")}
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 rows={3}
                 maxLength={4000}
-                placeholder="Launching a new iced line in March. Wants reels and a media plan for Jordan and the Gulf."
-                hint="Optional. Starts the brief; you can edit it before sending."
+                placeholder={t(
+                  "Launching a new iced line in March. Wants reels and a media plan for Jordan and the Gulf.",
+                )}
+                hint={t("Optional. Starts the brief; you can edit it before sending.")}
               />
               <p className="rounded-md border border-dashed border-line px-3 py-2.5 text-sm leading-relaxed text-steel">
-                Have a recording of the client call? Add it as a file above, or record it in
-                Brainstorm or when you start the brief. It is transcribed there, and the transcript
-                can go into the brief.
+                {t(
+                  "Have a recording of the client call? Add it as a file above, or record it in Brainstorm or when you start the brief. It is transcribed there, and the transcript can go into the brief.",
+                )}
               </p>
             </fieldset>
           ) : null}
@@ -437,10 +473,12 @@ function CreateClientForm({
       ) : null}
       <DialogActions>
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" variant="primary" loading={busy}>
-          {sending ? `Sending ${sending.done} of ${sending.total}…` : "Create client"}
+          {sending
+            ? t("Sending {done} of {total}…", { done: sending.done, total: sending.total })
+            : t("Create client")}
         </Button>
       </DialogActions>
     </form>

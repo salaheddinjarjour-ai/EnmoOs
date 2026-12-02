@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
@@ -46,7 +47,7 @@ export function HiggsfieldTour() {
       onClose={finish}
       size="sm"
       title={current.title}
-      description={`Step ${step + 1} of ${steps.length}`}
+      description={t("Step {step} of {count}", { step: step + 1, count: steps.length })}
     >
       <p className="text-sm leading-relaxed text-paper">{current.body}</p>
       <div className="mt-5 flex gap-1.5" aria-hidden>
@@ -60,20 +61,20 @@ export function HiggsfieldTour() {
       <DialogActions className="mt-5">
         {step === 0 ? (
           <Button variant="ghost" onClick={finish}>
-            Skip
+            {t("Skip")}
           </Button>
         ) : (
           <Button variant="ghost" onClick={() => setStep(step - 1)}>
-            Back
+            {t("Back")}
           </Button>
         )}
         {last ? (
           <ButtonLink variant="primary" href="/brief" onClick={finish}>
-            Write a brief
+            {t("Write a brief")}
           </ButtonLink>
         ) : (
           <Button variant="primary" onClick={() => setStep(step + 1)}>
-            Next
+            {t("Next")}
           </Button>
         )}
       </DialogActions>

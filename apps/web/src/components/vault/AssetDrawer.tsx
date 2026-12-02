@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import { MASTER_ASPECT_RATIO, aspectRatioFor, type AssetDetailDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -69,9 +70,9 @@ export function AssetDrawer({ assetId, onClose }: { assetId: string | null; onCl
         if (event.target === event.currentTarget) onClose();
       }}
       className={cx(
-        "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-2xl overflow-visible bg-transparent p-0 text-paper",
+        "fixed inset-y-0 end-0 start-auto m-0 h-dvh max-h-dvh w-full max-w-2xl overflow-visible bg-transparent p-0 text-paper",
         "backdrop:bg-void/70 backdrop:backdrop-blur-sm",
-        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 max-sm:starting:translate-x-full max-sm:starting:opacity-100",
+        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 rtl:starting:-translate-x-6 max-sm:starting:translate-x-full max-sm:starting:opacity-100 max-sm:rtl:starting:-translate-x-full",
       )}
     >
       {assetId ? (
@@ -94,8 +95,8 @@ function DrawerBody({
 
   if (asset.isPending) {
     return (
-      <Panel titleId={titleId} title="Loading take…" onClose={onClose}>
-        <LoadingRegion label="Loading take">
+      <Panel titleId={titleId} title={t("Loading take…")} onClose={onClose}>
+        <LoadingRegion label={t("Loading take")}>
           <Skeleton className="h-[min(58vh,600px)] w-full rounded-xl" />
           <SkeletonText className="mt-8" lines={4} />
         </LoadingRegion>
@@ -104,10 +105,10 @@ function DrawerBody({
   }
   if (asset.isError) {
     return (
-      <Panel titleId={titleId} title="Take unavailable" onClose={onClose}>
+      <Panel titleId={titleId} title={t("Take unavailable")} onClose={onClose}>
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(asset.error)}</FormAlert>
-          <Button onClick={() => void asset.refetch()}>Try again</Button>
+          <Button onClick={() => void asset.refetch()}>{t("Try again")}</Button>
         </div>
       </Panel>
     );
@@ -147,7 +148,7 @@ function TakeView({
       const how = await downloadTake(take);
       setUnreadableId(how === "unreadable" ? take.id : null);
     } catch (error) {
-      toast.error("Download failed", errorMessage(error));
+      toast.error(t("Download failed"), errorMessage(error));
     } finally {
       setDownloading(false);
     }
@@ -169,10 +170,10 @@ function TakeView({
           setSelectedId(created.id);
           setNote("");
           toast.success(
-            `v${created.version} is rendering`,
+            t("v{version} is rendering", { version: created.version }),
             instruction === null
-              ? "The Visual Director has the shot back."
-              : "The Visual Director has the shot back, with your note word for word.",
+              ? t("The Visual Director has the shot back.")
+              : t("The Visual Director has the shot back, with your note word for word."),
           );
         },
         onError: () => setSelectedId(source.id),
@@ -188,8 +189,8 @@ function TakeView({
           <span className="tabular-nums text-base">
             {take.role === "STANDALONE"
               ? take.kind === "VIDEO"
-                ? "Video"
-                : "Picture"
+                ? t("Video")
+                : t("Picture")
               : shotLabel(take)}
           </span>{" "}
           <VersionBadge version={take.version} size="md" />
@@ -234,15 +235,15 @@ function TakeView({
           {current || take.status === "REJECTED" ? (
             <span
               className={cx(
-                "pointer-events-none absolute top-3 left-3 inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium",
+                "pointer-events-none absolute top-3 start-3 inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium",
                 current ? "bg-paper/90 text-void" : "border border-line bg-void/75 text-steel",
               )}
             >
               {!current
-                ? "Rejected take"
+                ? t("Rejected take")
                 : take.role === "STANDALONE"
-                  ? "Newest version"
-                  : "Current take"}
+                  ? t("Newest version")
+                  : t("Current take")}
             </span>
           ) : null}
         </TakeFrame>
@@ -251,16 +252,21 @@ function TakeView({
           <div className="-mt-4 flex flex-wrap items-center justify-end gap-3">
             {unreadableId === take.id ? (
               <p className="text-xs text-steel">
-                The file host didn&apos;t allow a direct download.{" "}
-                <a
-                  href={take.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-paper underline underline-offset-4"
-                >
-                  Open the file
-                </a>{" "}
-                and save it from there.
+                {rich(
+                  "The file host didn't allow a direct download. <link>Open the file</link> and save it from there.",
+                  {
+                    link: (text) => (
+                      <a
+                        href={take.url ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-paper underline underline-offset-4"
+                      >
+                        {text}
+                      </a>
+                    ),
+                  },
+                )}
               </p>
             ) : null}
             <Button
@@ -269,12 +275,17 @@ function TakeView({
               loading={downloading}
               onClick={() => void download()}
             >
-              Download
+              {t("Download")}
             </Button>
           </div>
         ) : null}
 
-        <Detail label={`Lineage · ${steps.length} ${steps.length === 1 ? "version" : "versions"}`}>
+        <Detail
+          label={tPlural(steps.length, {
+            one: "Lineage · {count} version",
+            other: "Lineage · {count} versions",
+          })}
+        >
           <LineageTimeline
             steps={steps}
             selectedId={take.id}
@@ -284,19 +295,23 @@ function TakeView({
         </Detail>
 
         {mayRevise || turns.length > 0 ? (
-          <Detail label={turns.length > 0 ? `Revisions · ${turns.length}` : "Revisions"}>
+          <Detail
+            label={
+              turns.length > 0 ? t("Revisions · {count}", { count: turns.length }) : t("Revisions")
+            }
+          >
             <RevisionChat turns={turns} />
           </Detail>
         ) : null}
 
         {mayRevise ? (
-          <Detail label="Ask for a revision">
+          <Detail label={t("Ask for a revision")}>
             <RegenerateForm
               note={note}
               onNoteChange={setNote}
               blockedReason={
                 lineageInFlight(detail)
-                  ? "A take of this shot is still rendering. Regenerate once it lands."
+                  ? t("A take of this shot is still rendering. Regenerate once it lands.")
                   : null
               }
               pending={regenerate.isPending}
@@ -314,12 +329,12 @@ function TakeView({
             href={`/brief/${encodeURIComponent(take.campaign.id)}`}
             className="self-start text-sm text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
           >
-            Open the campaign thread
+            {t("Open the campaign thread")}
           </Link>
         ) : null}
         {take.threadId ? (
           <ButtonLink href={quickConversationHref(take.threadId)} size="sm" className="self-start">
-            Ask for a change in its conversation
+            {t("Ask for a change in its conversation")}
           </ButtonLink>
         ) : null}
       </div>
@@ -343,10 +358,10 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
+    <div className="flex h-full flex-col border-s border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-3 border-b border-line px-4 pt-[calc(0.75rem+var(--safe-top))] pb-3 sm:gap-6 sm:px-6 sm:pt-5 sm:pb-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="truncate text-xs text-steel font-medium">{eyebrow || "EnmoLab"}</p>
+          <p className="truncate text-xs text-steel font-medium">{eyebrow || t("EnmoLab")}</p>
           <h2
             id={titleId}
             className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight"
@@ -358,8 +373,8 @@ function Panel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
-          className="-mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
+          aria-label={t("Close")}
+          className="-me-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
         >
           <svg
             aria-hidden

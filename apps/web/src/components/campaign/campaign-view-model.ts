@@ -1,6 +1,8 @@
+import { intlLocale, t, tList, tMessage, tPlural, apart } from "@/i18n";
 import {
   ACTIVITY_MAX_EVENTS,
-  AGENT_LABEL,
+  Platform,
+  PLATFORM_LABEL as SERVER_PLATFORM_LABEL,
   type ActivityEventDto,
   type AgentName,
   type AgentResultDto,
@@ -12,15 +14,17 @@ import {
   type NamedRef,
   type PipelineAction,
   type PlanMedia,
-  type Platform,
   type PostDto,
   type PostType,
   type TaskGraphDto,
   type TaskNode,
   type TaskStatus,
 } from "@enmo/shared";
+import { AGENT_LABEL, PLATFORM_LABEL } from "@/i18n/shared";
 import { campaignHref } from "@/components/chat/conversation-model";
 import {
+  commaList,
+  countPlannedAsVideo,
   deliverables,
   isVideoPost,
   outputMix,
@@ -70,18 +74,18 @@ export function campaignViewHref(campaignId: string, view: CampaignView): string
 }
 
 const VIEW_TOOL: Readonly<Record<CampaignView, Pick<PageTool, "label" | "icon">>> = {
-  chat: { label: "Chat", icon: "chat" },
-  plan: { label: "Plan", icon: "plan" },
-  agents: { label: "Agents", icon: "agents" },
-  activity: { label: "Activity", icon: "activity" },
+  chat: { label: t("Chat"), icon: "chat" },
+  plan: { label: t("Plan"), icon: "plan" },
+  agents: { label: t("Agents"), icon: "agents" },
+  activity: { label: t("Activity"), icon: "activity" },
 };
 
 /** What the title of each view is, on the page and in the trail above the campaign's name. */
 export const VIEW_TITLE: Readonly<Record<CampaignView, string>> = {
-  chat: "Campaign chat",
-  plan: "Plan",
-  agents: "Agent results",
-  activity: "Activity",
+  chat: t("Campaign chat"),
+  plan: t("Plan"),
+  agents: t("Agent results"),
+  activity: t("Activity"),
 };
 
 /**
@@ -131,10 +135,6 @@ export function questionOpen(messages: readonly ChatMessageDto[]): boolean {
   return asked >= 0 && !messages.slice(asked + 1).some((message) => message.role === "USER");
 }
 
-function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 /**
  * The one thing the header offers, in this order: answer the Manager's question, review the plan
  * that waits, look at what stopped, review the posts that wait on the viewer. While the team works
@@ -151,29 +151,32 @@ export function headerState({
     return {
       step: { kind: "none" },
       label: null,
-      line: "This campaign is archived. Its posts and plan stay readable; nothing more is made.",
+      line: t("This campaign is archived. Its posts and plan stay readable; nothing more is made."),
     };
   }
   const line = teamHeadline(teamSteps(campaign, messages, waitingApprovals));
   const thinking = managerThinking(campaign, messages, now);
   if (campaign.status === "BRIEFING" && !thinking && questionOpen(messages)) {
-    return { step: { kind: "answer" }, label: "Answer the question", line };
+    return { step: { kind: "answer" }, label: t("Answer the question"), line };
   }
   const graph = campaign.latestGraph;
   if (campaign.status === "PLANNING" && graph?.status === "PROPOSED" && !thinking) {
-    return { step: { kind: "plan", version: graph.version }, label: "Review the plan", line };
+    return { step: { kind: "plan", version: graph.version }, label: t("Review the plan"), line };
   }
   if (needsAttention) {
     return {
       step: { kind: "attention" },
-      label: "See what needs attention",
-      line: "Some of the work stopped and is waiting for a person",
+      label: t("See what needs attention"),
+      line: t("Some of the work stopped and is waiting for a person"),
     };
   }
   if (waitingApprovals > 0) {
     return {
       step: { kind: "posts", count: waitingApprovals },
-      label: `Review ${plural(waitingApprovals, "post")}`,
+      label: tPlural(waitingApprovals, {
+        one: "Review {count} post",
+        other: "Review {count} posts",
+      }),
       line,
     };
   }
@@ -193,12 +196,14 @@ export function planStarted(graph: Pick<TaskGraphDto, "status">): boolean {
 }
 
 /** What a plan that started with nobody's sign-off is called: no person is ever named for it. */
-export const NO_SIGN_OFF = "Started on its own (no sign-off on record)";
+export const NO_SIGN_OFF = t("Started on its own (no sign-off on record)");
 
 /** "Awaiting approval", "Approved by Sara", "Started on its own (no sign-off on record)". */
 export function planStatusLabel(graph: Pick<TaskGraphDto, "status" | "approvedBy">): string {
   if (planStarted(graph)) {
-    return graph.approvedBy ? `Approved by ${graph.approvedBy.name}` : NO_SIGN_OFF;
+    return graph.approvedBy
+      ? t("Approved by {approvedBy}", { approvedBy: graph.approvedBy.name })
+      : NO_SIGN_OFF;
   }
   return PLAN_STATUS_BADGE[graph.status].label;
 }
@@ -212,26 +217,27 @@ export function planHeadline(
   media: Pick<PlanMedia, "videoOutput">,
 ): string {
   const mix =
-    media.videoOutput === "joined"
-      ? outputMix(posts)
-      : outputMix(posts, ["post planned as video", "posts planned as video"]);
+    media.videoOutput === "joined" ? outputMix(posts) : outputMix(posts, countPlannedAsVideo);
   const places = deliverables(posts).map((item) => item.label);
-  return [mix, places.join(", ")].filter(Boolean).join(" · ");
+  return [mix, commaList(places)].filter(Boolean).map(apart).join(" · ");
 }
 
 /** The note under the plan's title: nothing made yet, or who approved it and when. */
 export function planNote(graph: PlanGraph, when: (iso: string) => string): string {
-  const on = graph.approvedAt ? ` on ${when(graph.approvedAt)}` : "";
+  const date = graph.approvedAt ? when(graph.approvedAt) : null;
   switch (graph.status) {
     case "PROPOSED":
-      return "No campaign media has been made yet";
+      return t("No campaign media has been made yet");
     case "APPROVED":
     case "COMPLETED":
-      return graph.approvedBy ? `Approved by ${graph.approvedBy.name}${on}` : `${NO_SIGN_OFF}${on}`;
+      if (date === null) return planStatusLabel(graph);
+      return graph.approvedBy
+        ? t("Approved by {approvedBy} on {date}", { approvedBy: graph.approvedBy.name, date })
+        : t("Started on its own (no sign-off on record) on {date}", { date });
     case "SUPERSEDED":
-      return "A newer version replaced this plan";
+      return t("A newer version replaced this plan");
     case "REJECTED":
-      return "This plan was set aside without being approved";
+      return t("This plan was set aside without being approved");
   }
 }
 
@@ -263,8 +269,8 @@ export function planRows(
         ? deliverableStatus(post)
         : null
       : graph.status === "PROPOSED"
-        ? { label: "Planned", tone: "planned" }
-        : { label: "Not made", tone: "planned" };
+        ? { label: t("Planned"), tone: "planned" }
+        : { label: t("Not made"), tone: "planned" };
     return {
       number: String(index + 1).padStart(2, "0"),
       ref: planned.ref,
@@ -281,19 +287,19 @@ export function planRows(
 const ACTION_ORDER: readonly PipelineAction[] = ["strategy", "write", "direct", "adapt", "qa"];
 
 const STEP_NAME: Readonly<Record<PipelineAction, string>> = {
-  strategy: "Strategy",
-  write: "Writing",
-  direct: "Shots",
-  adapt: "Platform versions",
-  qa: "Check",
+  strategy: t("Strategy"),
+  write: t("Writing"),
+  direct: t("Shots"),
+  adapt: t("Platform versions"),
+  qa: t("Check"),
 };
 
 const STEP_WHAT: Readonly<Record<PipelineAction, string>> = {
-  strategy: "The angles and hooks for the whole campaign",
-  write: "The caption and script of each post",
-  direct: "The pictures and video shots of each post",
-  adapt: "Each post fitted to the platforms it goes to",
-  qa: "Every post checked before it reaches you",
+  strategy: t("The angles and hooks for the whole campaign"),
+  write: t("The caption and script of each post"),
+  direct: t("The pictures and video shots of each post"),
+  adapt: t("Each post fitted to the platforms it goes to"),
+  qa: t("Every post checked before it reaches you"),
 };
 
 export interface ProductionStep {
@@ -351,21 +357,27 @@ export function productionSteps(nodes: readonly PlanNode[]): ProductionStep[] {
         name: STEP_NAME[action],
         what: STEP_WHAT[action],
         agents,
-        who: agents.map((agent) => AGENT_LABEL[agent]).join(" and "),
-        scope: posts.size > 0 ? plural(posts.size, "post") : "The whole campaign",
+        who: tList(agents.map((agent) => AGENT_LABEL[agent])),
+        scope:
+          posts.size > 0
+            ? tPlural(posts.size, { one: "{count} post", other: "{count} posts" })
+            : t("The whole campaign"),
       };
     });
 }
 
 /** "Strategy → writing → shots → platform versions → check" */
 export function orderLine(steps: readonly ProductionStep[]): string {
-  return steps
-    .map((step, index) => (index === 0 ? step.name : step.name.toLowerCase()))
-    .join(" → ");
+  const names = steps.map((step, index) => (index === 0 ? step.name : step.name.toLowerCase()));
+  if (names.length === 0) return "";
+  return names.reduce((before, next) => t("{before} → {next}", { before, next }));
 }
 
-function providerName(provider: string): string {
-  return provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "the renderer";
+function renderedBy(provider: string): string {
+  if (!provider) return t("Rendered on this server by the renderer");
+  return t("Rendered on this server by {provider}", {
+    provider: provider.charAt(0).toUpperCase() + provider.slice(1),
+  });
 }
 
 /**
@@ -377,39 +389,52 @@ export function mediaLines(media: PlanMedia): string[] {
   const lines: string[] = [];
   const videos = media.videoPosts;
   if (videos > 0) {
-    const one = videos === 1;
-    const planned = plural(videos, "post planned as video", "posts planned as video");
     switch (media.videoOutput) {
       case "joined":
         lines.push(
-          one
-            ? "1 video: its clips are joined into one video"
-            : `${videos} videos: their clips are joined into one video each`,
+          tPlural(videos, {
+            one: "{count} video: its clips are joined into one video",
+            other: "{count} videos: their clips are joined into one video each",
+          }),
         );
         break;
       case "first_clip":
         lines.push(
-          `${planned}: no video assembler is set up on this server, so ${one ? "it comes" : "each comes"} out as its first clip only`,
+          tPlural(videos, {
+            one: "{count} post planned as video: no video assembler is set up on this server, so it comes out as its first clip only",
+            other:
+              "{count} posts planned as video: no video assembler is set up on this server, so each comes out as its first clip only",
+          }),
         );
         break;
       case "stills":
         lines.push(
-          `${planned}: this server's provider renders no video, so ${one ? "it comes" : "they come"} out as still pictures`,
+          tPlural(videos, {
+            one: "{count} post planned as video: this server's provider renders no video, so it comes out as still pictures",
+            other:
+              "{count} posts planned as video: this server's provider renders no video, so they come out as still pictures",
+          }),
         );
         break;
     }
   }
   if (media.imagePosts > 0) {
-    lines.push(`${plural(media.imagePosts, "image post")}: one or more pictures each`);
+    lines.push(
+      tPlural(media.imagePosts, {
+        one: "{count} image post: one or more pictures each",
+        other: "{count} image posts: one or more pictures each",
+      }),
+    );
   }
-  if (lines.length === 0) return ["This plan has no pictures or video to render"];
-  lines.push(`Rendered on this server by ${providerName(media.provider)}`);
+  if (lines.length === 0) return [t("This plan has no pictures or video to render")];
+  lines.push(renderedBy(media.provider));
   return lines;
 }
 
 /** Said next to the media line on a test server. */
-export const STAND_IN_MEDIA_NOTE =
-  "This is a test server: pictures and video are stand-ins, not real renders.";
+export const STAND_IN_MEDIA_NOTE = t(
+  "This is a test server: pictures and video are stand-ins, not real renders.",
+);
 
 export interface GateRow {
   id: "media" | "publishing" | "client";
@@ -419,32 +444,42 @@ export interface GateRow {
   href: string | null;
 }
 
+/** Whether the pictures and video have been started, and by whose leave. */
+function mediaStart(graph: PlanGraph, when: (iso: string) => string): string {
+  if (!planStarted(graph)) {
+    return graph.status === "PROPOSED"
+      ? t("Not started until you approve this plan")
+      : t("Not started: this plan was not approved");
+  }
+  const date = graph.approvedAt ? when(graph.approvedAt) : null;
+  if (graph.approvedBy) {
+    return date === null
+      ? t("Started after approval")
+      : t("Started after approval on {date}", { date });
+  }
+  return date === null
+    ? t("Started without a sign-off")
+    : t("Started on {date} without a sign-off", { date });
+}
+
 /** What approving the plan starts, and what still needs its own approval afterwards. */
 export function gateRows(
   graph: PlanGraph,
   client: NamedRef | null,
   when: (iso: string) => string,
 ): GateRow[] {
-  const on = graph.approvedAt ? ` on ${when(graph.approvedAt)}` : "";
-  const media = planStarted(graph)
-    ? graph.approvedBy
-      ? `Started after approval${on}`
-      : `Started${on} without a sign-off`
-    : graph.status === "PROPOSED"
-      ? "Not started until you approve this plan"
-      : "Not started: this plan was not approved";
   return [
-    { id: "media", label: "Images and video", value: media, href: null },
+    { id: "media", label: t("Images and video"), value: mediaStart(graph, when), href: null },
     {
       id: "publishing",
-      label: "Publishing",
-      value: "Every post needs its own approval before it can be scheduled",
+      label: t("Publishing"),
+      value: t("Every post needs its own approval before it can be scheduled"),
       href: null,
     },
     {
       id: "client",
-      label: "Client profile",
-      value: client?.name ?? "Client to be confirmed",
+      label: t("Client profile"),
+      value: client?.name ?? t("Client to be confirmed"),
       href: client ? `/clients/${encodeURIComponent(client.id)}` : null,
     },
   ];
@@ -495,8 +530,6 @@ const TASK_STAND: Readonly<Record<TaskStatus, TaskStand | null>> = {
   CANCELLED: null,
 };
 
-const HELD = "waiting for today's AI allowance";
-
 /** How a task's stand shows: held work is not done, and says why. */
 const STAND_STATE: Readonly<Record<TaskStand, TrackerState>> = {
   todo: "todo",
@@ -536,19 +569,19 @@ function standOf(task: TrackerTask | undefined): TaskStand | null {
 }
 
 const WRITTEN: Readonly<Record<TaskStand, string>> = {
-  done: "Written",
-  working: "Writing now",
-  todo: "Not written yet",
-  held: `Not written: ${HELD}`,
-  stuck: "Writing stopped",
+  done: t("Written"),
+  working: t("Writing now"),
+  todo: t("Not written yet"),
+  held: t("Not written: waiting for today's AI allowance"),
+  stuck: t("Writing stopped"),
 };
 
 const CHECKED: Readonly<Record<TaskStand, string>> = {
-  done: "Checked",
-  working: "Being checked now",
-  todo: "Not checked yet",
-  held: `Not checked: ${HELD}`,
-  stuck: "The check stopped",
+  done: t("Checked"),
+  working: t("Being checked now"),
+  todo: t("Not checked yet"),
+  held: t("Not checked: waiting for today's AI allowance"),
+  stuck: t("The check stopped"),
 };
 
 type TrackerPost = Pick<
@@ -567,44 +600,48 @@ type TrackerPost = Pick<
   | "currentApproval"
 >;
 
+/** How many of a post's takes are there, or null while none has been asked for. */
+function shotsCounted(post: TrackerPost): string | null {
+  const total = post.currentAssets.length;
+  if (total === 0) return null;
+  const ready = post.currentAssets.filter((take) => take.status === "READY").length;
+  const failed = post.currentAssets.filter((take) => take.status === "FAILED").length;
+  if (post.placeholderVisuals) {
+    return failed > 0
+      ? t("Shots: {ready} of {total} stand-ins drawn, {failed} failed", { ready, total, failed })
+      : t("Shots: {ready} of {total} stand-ins drawn", { ready, total });
+  }
+  return failed > 0
+    ? t("Shots: {ready} of {total} rendered, {failed} failed", { ready, total, failed })
+    : t("Shots: {ready} of {total} rendered", { ready, total });
+}
+
 function shotsStep(
   post: TrackerPost,
   task: TrackerTask | undefined,
   stand: TaskStand,
 ): TrackerStep {
-  const total = post.currentAssets.length;
-  const ready = post.currentAssets.filter((take) => take.status === "READY").length;
-  const failed = post.currentAssets.filter((take) => take.status === "FAILED").length;
-  const counted =
-    total === 0
-      ? null
-      : post.placeholderVisuals
-        ? `${ready} of ${total} stand-ins drawn`
-        : `${ready} of ${total} rendered`;
-  const withFailed = counted && failed > 0 ? `${counted}, ${failed} failed` : counted;
+  const counted = shotsCounted(post);
   switch (stand) {
     case "done":
       return {
         id: "shots",
-        text: withFailed ? `Shots: ${withFailed}` : "Shots planned",
-        state: post.placeholderVisuals && total > 0 ? "limited" : "done",
+        text: counted ?? t("Shots planned"),
+        state: post.placeholderVisuals && counted !== null ? "limited" : "done",
       };
     case "working":
       // WAITING is the task waiting for its renders; RUNNING is the shot list being planned.
       return {
         id: "shots",
-        text:
-          task?.status === "WAITING" && withFailed
-            ? `Shots: ${withFailed}`
-            : "Shots being planned now",
+        text: (task?.status === "WAITING" ? counted : null) ?? t("Shots being planned now"),
         state: "working",
       };
     case "stuck":
-      return { id: "shots", text: "The shots stopped", state: "stuck" };
+      return { id: "shots", text: t("The shots stopped"), state: "stuck" };
     case "held":
-      return { id: "shots", text: `No shots: ${HELD}`, state: "todo" };
+      return { id: "shots", text: t("No shots: waiting for today's AI allowance"), state: "todo" };
     case "todo":
-      return { id: "shots", text: "No shots yet", state: "todo" };
+      return { id: "shots", text: t("No shots yet"), state: "todo" };
   }
 }
 
@@ -623,32 +660,34 @@ function assembledStep(
   if (videos.length === 0) {
     // The failure as recorded on the post's platform version.
     if (post.variants.some((variant) => variant.videoFailed)) {
-      return { id: "assembled", text: "The video couldn't be assembled", state: "stuck" };
+      return { id: "assembled", text: t("The video couldn't be assembled"), state: "stuck" };
     }
     // No failure is recorded: the step that makes the video stopped before it got that far.
     if (adapt === "stuck") {
-      return { id: "assembled", text: "Stopped before a video was made", state: "stuck" };
+      return { id: "assembled", text: t("Stopped before a video was made"), state: "stuck" };
     }
     if (adapt === "working") {
-      return { id: "assembled", text: "Being put together now", state: "working" };
+      return { id: "assembled", text: t("Being put together now"), state: "working" };
     }
-    return { id: "assembled", text: "Not assembled yet", state: "todo" };
+    return { id: "assembled", text: t("Not assembled yet"), state: "todo" };
   }
   const joined = videos.every((video) => video.assembler !== "noop");
   if (post.placeholderVisuals) {
     return {
       id: "assembled",
-      text: joined ? "Test video made from stand-in pictures" : "Stand-in picture, not a video",
+      text: joined
+        ? t("Test video made from stand-in pictures")
+        : t("Stand-in picture, not a video"),
       state: "limited",
     };
   }
-  if (joined) return { id: "assembled", text: "Assembled", state: "done" };
+  if (joined) return { id: "assembled", text: t("Assembled"), state: "done" };
   return {
     id: "assembled",
     text:
       videoOutput === "stills"
-        ? "Still pictures, not a video"
-        : "First clip only, the scenes are not joined",
+        ? t("Still pictures, not a video")
+        : t("First clip only, the scenes are not joined"),
     state: "limited",
   };
 }
@@ -657,24 +696,26 @@ function approvalStep(post: TrackerPost): TrackerStep {
   const round = post.currentApproval;
   if (round?.status === "PENDING" && post.status === "PENDING_APPROVAL") {
     return round.canDecide
-      ? { id: "approval", text: "Waiting for your approval", state: "you" }
+      ? { id: "approval", text: t("Waiting for your approval"), state: "you" }
       : {
           id: "approval",
-          text: `Waiting for ${round.stepName ?? "another approver"}`,
+          text: round.stepName
+            ? t("Waiting for {stepName}", { stepName: round.stepName })
+            : t("Waiting for another approver"),
           state: "todo",
         };
   }
   if (post.approved) {
     return {
       id: "approval",
-      text: post.placeholderVisuals ? "Approved (test stand-ins)" : "Approved",
+      text: post.placeholderVisuals ? t("Approved (test stand-ins)") : t("Approved"),
       state: post.placeholderVisuals ? "limited" : "done",
     };
   }
   if (post.status === "CHANGES_REQUESTED" || round?.status === "CHANGES_REQUESTED") {
-    return { id: "approval", text: "Changes asked", state: "working" };
+    return { id: "approval", text: t("Changes asked"), state: "working" };
   }
-  return { id: "approval", text: "Not sent for approval yet", state: "todo" };
+  return { id: "approval", text: t("Not sent for approval yet"), state: "todo" };
 }
 
 function refOrder(ref: string): number {
@@ -722,13 +763,47 @@ export function trackerRows(
 
 /** What a step's state is called, for a reader who cannot see its mark. */
 export const TRACKER_STATE_LABEL: Readonly<Record<TrackerState, string>> = {
-  done: "done",
-  working: "happening now",
-  todo: "not done",
-  stuck: "stopped",
-  you: "waiting on you",
-  limited: "not the finished thing",
+  done: t("done"),
+  working: t("happening now"),
+  todo: t("not done"),
+  stuck: t("stopped"),
+  you: t("waiting on you"),
+  limited: t("not the finished thing"),
 };
+
+/* ── The record's own lines ─────────────────────────────────────────────────────────────────── */
+
+const PLATFORM_BY_SERVER_NAME = new Map<string, string>(
+  Platform.options.map((platform) => [SERVER_PLATFORM_LABEL[platform], PLATFORM_LABEL[platform]]),
+);
+
+/**
+ * The second line of a finished piece of work: the agent's own words, which stay as written, or
+ * the platforms a post was cut for ("Instagram · TikTok"), which have names in the app's language.
+ */
+export function outputDetail(detail: string): string {
+  const names = detail.split(" · ").map((part) => PLATFORM_BY_SERVER_NAME.get(part));
+  return names.every((name) => name !== undefined) ? names.map(apart).join(" · ") : detail;
+}
+
+/**
+ * An event's second line. A finished task's says what it made, in the server's words, and then
+ * what it holds, in the agent's ("Script: 4 scenes, 20 seconds. Fresh every morning…"); every
+ * other event's is one or two sentences of the server's.
+ */
+export function activityDetail(event: Pick<ActivityEventDto, "kind" | "detail">): string | null {
+  const { detail } = event;
+  if (detail === null) return null;
+  if (event.kind !== "task_finished") {
+    return detail
+      .split(/(?<=\.) /)
+      .map(tMessage)
+      .join(" ");
+  }
+  const end = detail.indexOf(". ");
+  if (end < 0) return tMessage(detail);
+  return `${tMessage(detail.slice(0, end))}. ${outputDetail(detail.slice(end + 2))}`;
+}
 
 /* ── Agent results ──────────────────────────────────────────────────────────────────────────── */
 
@@ -737,23 +812,30 @@ export type PillTone = "neutral" | "muted" | "positive" | "warning";
 export const AGENT_STATE_PILL: Readonly<
   Record<AgentResultState, { label: string; tone: PillTone }>
 > = {
-  waiting: { label: "Waiting", tone: "muted" },
-  working: { label: "Working", tone: "neutral" },
-  done: { label: "Finished", tone: "positive" },
-  needs_attention: { label: "Needs attention", tone: "warning" },
+  waiting: { label: t("Waiting"), tone: "muted" },
+  working: { label: t("Working"), tone: "neutral" },
+  done: { label: t("Finished"), tone: "positive" },
+  needs_attention: { label: t("Needs attention"), tone: "warning" },
   // The campaign was archived with this agent's work unfinished.
-  stopped: { label: "Stopped", tone: "muted" },
+  stopped: { label: t("Stopped"), tone: "muted" },
 };
 
 /** "3 of 5 agents finished": only an agent whose every task is done counts. */
 export function finishedLine(agents: readonly Pick<AgentResultDto, "state">[]): string {
   const finished = agents.filter((agent) => agent.state === "done").length;
-  return `${finished} of ${plural(agents.length, "agent")} finished`;
+  return tPlural(
+    agents.length,
+    {
+      one: "{finished} of {count} agent finished",
+      other: "{finished} of {count} agents finished",
+    },
+    { finished },
+  );
 }
 
 /** "3 of 5 done" */
 export function agentCount(agent: Pick<AgentResultDto, "done" | "total">): string {
-  return `${agent.done} of ${agent.total} done`;
+  return t("{done} of {total} done", { done: agent.done, total: agent.total });
 }
 
 /** What holds an agent's unfinished work up, each said only when it is so. */
@@ -761,11 +843,13 @@ export function agentHolds(
   agent: Pick<AgentResultDto, "stuck" | "waitingForBudget" | "cancelled">,
 ): string[] {
   return [
-    agent.stuck > 0 ? `${agent.stuck} handed to a person` : null,
+    agent.stuck > 0 ? t("{count} handed to a person", { count: agent.stuck }) : null,
     agent.waitingForBudget > 0
-      ? `${agent.waitingForBudget} waiting for today's AI allowance`
+      ? t("{count} waiting for today's AI allowance", { count: agent.waitingForBudget })
       : null,
-    agent.cancelled > 0 ? `${agent.cancelled} stopped when the campaign was archived` : null,
+    agent.cancelled > 0
+      ? t("{count} stopped when the campaign was archived", { count: agent.cancelled })
+      : null,
   ].filter((line): line is string => line !== null);
 }
 
@@ -791,23 +875,27 @@ export function decisionGroups(decisions: CampaignDecisions): DecisionGroup[] {
   const groups: DecisionGroup[] = [
     {
       id: "assumptions",
-      title: "What the Manager assumed",
+      title: t("What the Manager assumed"),
       items: decisions.assumptions.map((text) => ({ postRef: null, text })),
     },
     {
       id: "sentBack",
-      title: "What the check sent back for another pass",
+      title: t("What the check sent back for another pass"),
       items: decisions.sentBack.map((item) => ({ postRef: item.postRef, text: item.problem })),
     },
     {
       id: "learnings",
-      title: "Earlier findings acted on",
+      title: t("Earlier findings acted on"),
       items:
         decisions.learningsApplied > 0
           ? [
               {
                 postRef: null,
-                text: `${plural(decisions.learningsApplied, "earlier finding")} about this client ${decisions.learningsApplied === 1 ? "was" : "were"} recorded as applied in this campaign`,
+                text: tPlural(decisions.learningsApplied, {
+                  one: "{count} earlier finding about this client was recorded as applied in this campaign",
+                  other:
+                    "{count} earlier findings about this client were recorded as applied in this campaign",
+                }),
               },
             ]
           : [],
@@ -821,7 +909,7 @@ export function decisionGroups(decisions: CampaignDecisions): DecisionGroup[] {
 export type ActivityOrder = "newest" | "oldest";
 
 function timeFormat(timeZone: string | undefined): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale("en-GB"), {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -831,7 +919,7 @@ function timeFormat(timeZone: string | undefined): Intl.DateTimeFormat {
 }
 
 function dayKeyFormat(timeZone: string | undefined): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale("en-GB"), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -840,7 +928,7 @@ function dayKeyFormat(timeZone: string | undefined): Intl.DateTimeFormat {
 }
 
 function dayLabelFormat(timeZone: string | undefined): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale("en-GB"), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -866,29 +954,31 @@ function dayKeyOf(format: Intl.DateTimeFormat, at: Date): string {
 /** "Thu, 5 Nov 2026" */
 function dayLabelOf(format: Intl.DateTimeFormat, at: Date): string {
   const { weekday, day, month, year } = partsOf(format, at);
-  return `${weekday}, ${day} ${month} ${year}`;
+  return t("{weekday}, {day} {month} {year}", { weekday, day, month, year });
 }
 
 /** "took 4 s" without the "took": "less than a second", "4 s", "2 min 5 s", "1 h 3 min". */
 export function durationText(durationMs: number | null): string | null {
   if (durationMs === null) return null;
-  if (durationMs < 1000) return "less than a second";
+  if (durationMs < 1000) return t("less than a second");
   const seconds = Math.round(durationMs / 1000);
-  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 60) return t("{seconds} s", { seconds });
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) {
     const rest = seconds - minutes * 60;
-    return rest > 0 ? `${minutes} min ${rest} s` : `${minutes} min`;
+    return rest > 0
+      ? t("{minutes} min {rest} s", { minutes, rest })
+      : t("{minutes} min", { minutes });
   }
   const hours = Math.floor(minutes / 60);
   const rest = minutes - hours * 60;
-  return rest > 0 ? `${hours} h ${rest} min` : `${hours} h`;
+  return rest > 0 ? t("{hours} h {rest} min", { hours, rest }) : t("{hours} h", { hours });
 }
 
 /** Who an event is about: the agent whose work it is, else the person, else the system. */
 export function whoOf(event: Pick<ActivityEventDto, "agent" | "actor">): string {
   if (event.agent) return AGENT_LABEL[event.agent];
-  return event.actor?.name ?? "The system";
+  return event.actor?.name ?? t("The system");
 }
 
 export interface ActivityRow {
@@ -939,7 +1029,10 @@ export function activityDays(
 /** "Thu, 5 Nov 2026, 14:03:27" */
 export function whenOf(iso: string, timeZone?: string): string {
   const at = new Date(iso);
-  return `${dayLabelOf(dayLabelFormat(timeZone), at)}, ${timeFormat(timeZone).format(at)}`;
+  return t("{day}, {time}", {
+    day: dayLabelOf(dayLabelFormat(timeZone), at),
+    time: timeFormat(timeZone).format(at),
+  });
 }
 
 /** Whether an event has a task behind it whose full record the drawer can open. */
@@ -949,7 +1042,9 @@ export function recordOf(
   return event.agent && event.taskId ? { agent: event.agent, taskId: event.taskId } : null;
 }
 
-export const TRUNCATED_NOTE = `Showing the newest ${ACTIVITY_MAX_EVENTS} events.`;
+export const TRUNCATED_NOTE = t("Showing the newest {count} events.", {
+  count: ACTIVITY_MAX_EVENTS,
+});
 
 /** The points where a person decides, as they stand now. */
 export function humanGates(
@@ -957,19 +1052,28 @@ export function humanGates(
   posts: readonly Pick<PostDto, "approved">[] | undefined,
 ): string[] {
   const plan = !graph
-    ? "No plan yet"
+    ? t("No plan yet")
     : planStarted(graph)
       ? graph.approvedBy
-        ? `Plan approved by ${graph.approvedBy.name}`
-        : "Plan started on its own (no sign-off on record)"
+        ? t("Plan approved by {approvedBy}", { approvedBy: graph.approvedBy.name })
+        : t("Plan started on its own (no sign-off on record)")
       : graph.status === "PROPOSED"
-        ? "Plan waiting for approval"
-        : "Plan not approved";
+        ? t("Plan waiting for approval")
+        : t("Plan not approved");
   const gates = [plan];
   if (posts && posts.length > 0) {
     const approved = posts.filter((post) => post.approved).length;
-    gates.push(`${approved} of ${plural(posts.length, "post")} approved`);
+    gates.push(
+      tPlural(
+        posts.length,
+        {
+          one: "{approved} of {count} post approved",
+          other: "{approved} of {count} posts approved",
+        },
+        { approved },
+      ),
+    );
   }
-  gates.push("Each post needs its own approval before it is scheduled");
+  gates.push(t("Each post needs its own approval before it is scheduled"));
   return gates;
 }

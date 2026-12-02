@@ -1,12 +1,13 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import {
-  PLATFORM_LABEL,
   SCHEDULE_APPROVE_CAPABILITY,
   SCHEDULE_APPROVE_MAX,
   type PublishingReadiness,
   type ScheduleProposalDto,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -35,6 +36,7 @@ import { useCan } from "@/lib/auth";
 import { clientIdFromParams, withClient, withoutClient } from "@/lib/client-param";
 import { useShownClient, useStaleClient } from "@/lib/current-client";
 import { usePageTools } from "@/lib/page-tools";
+import { slotReasonText } from "./calendar-model";
 import { EventThumb } from "./CalendarEvent";
 import { ChangeTimeForm } from "./ChangeTimeForm";
 import {
@@ -55,20 +57,24 @@ import {
   confidenceLabel,
   decidedLine,
   modeLabel,
+  newVersionTitle,
   planDescription,
   planHref,
   postCounts,
   proposalSource,
   proposalWhen,
   READ_ONLY_NOTE,
+  refusalLine,
   scheduleSettingHref,
   settingOffNote,
+  timeName,
   timezoneNote,
   TOO_SOON_NOTE,
   versionLabel,
   type CheckLine,
   type RowOutcome,
 } from "./plan-model";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * The publishing plan (full experience plan, milestone 7), one client at a time like Results, or
@@ -197,7 +203,7 @@ export function PlanScreen() {
   usePageTools([
     {
       id: "publishing-plan",
-      label: "Publishing plan",
+      label: t("Publishing plan"),
       icon: "schedule",
       href: planHref(requested, campaignId),
       active: true,
@@ -217,14 +223,7 @@ export function PlanScreen() {
         setRefusals(
           results
             .filter((result) => result.outcome === "refused")
-            .map((result) => ({
-              id: result.id,
-              text: `${
-                result.proposal
-                  ? `${result.proposal.ref} on ${PLATFORM_LABEL[result.proposal.platform]}, ${proposalWhen(result.proposal)} (${versionLabel(result.proposal.version).toLowerCase()})`
-                  : "A suggested time"
-              } wasn't approved: ${result.message ?? "no reason was given."}`,
-            })),
+            .map((result) => ({ id: result.id, text: refusalLine(result) })),
         );
         toast.show(approveSummary(results));
       },
@@ -250,11 +249,11 @@ export function PlanScreen() {
   if (clients.isError && roster.length === 0) {
     return (
       <>
-        <PageHeader title="Publishing plan" />
+        <PageHeader title={t("Publishing plan")} />
         <div className="flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(clients.error)}</FormAlert>
           <Button size="sm" onClick={() => void clients.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       </>
@@ -263,10 +262,12 @@ export function PlanScreen() {
   if (roster.length === 0) {
     return (
       <>
-        <PageHeader title="Publishing plan" />
+        <PageHeader title={t("Publishing plan")} />
         <EmptyState
-          title="No clients yet."
-          description="The publishing plan shows when each client's approved posts go out. Add a client first."
+          title={t("No clients yet.")}
+          description={t(
+            "The publishing plan shows when each client's approved posts go out. Add a client first.",
+          )}
         />
       </>
     );
@@ -280,12 +281,15 @@ export function PlanScreen() {
       <PageHeader
         eyebrow={
           <span className="max-lg:hidden">
-            <UserText>{client?.name}</UserText>
-            {" / Calendar"}
-            {campaign ? ` / ${campaign.name}` : ""}
+            {campaign
+              ? rich("{client} / Calendar / {campaign}", {
+                  client: <UserText>{client?.name}</UserText>,
+                  campaign: campaign.name,
+                })
+              : rich("{client} / Calendar", { client: <UserText>{client?.name}</UserText> })}
           </span>
         }
-        title="Publishing plan"
+        title={t("Publishing plan")}
         description={planDescription(settingOn)}
         actions={
           <>
@@ -295,7 +299,7 @@ export function PlanScreen() {
               size="sm"
               className="max-lg:hidden"
             >
-              Calendar
+              {t("Calendar")}
             </ButtonLink>
             {/* One waiting time is approved on its own row: "Approve all" is for more than one. */}
             {canDecide && batch.length > 1 ? (
@@ -315,11 +319,11 @@ export function PlanScreen() {
 
       <div className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-2 sm:mb-6">
         <Select
-          label="Campaign"
+          label={t("Campaign")}
           value={campaignId ?? ""}
           onChange={(event) => narrow(event.target.value)}
           options={[
-            { value: "", label: "All campaigns" },
+            { value: "", label: t("All campaigns") },
             ...(campaigns.data ?? []).map((item) => ({ value: item.id, label: item.name })),
           ]}
           className="w-72 max-w-full max-sm:w-full"
@@ -333,7 +337,7 @@ export function PlanScreen() {
         <div className="flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(plan.error)}</FormAlert>
           <Button size="sm" onClick={() => void plan.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : !data ? (
@@ -357,7 +361,7 @@ export function PlanScreen() {
                   href={scheduleSettingHref(client.id)}
                   className={buttonClasses("secondary", "sm")}
                 >
-                  Open the setting
+                  {t("Open the setting")}
                 </Link>
               </div>
             ) : null}
@@ -384,12 +388,14 @@ export function PlanScreen() {
             ) : null}
             <Section
               id="waiting"
-              title="Waiting for approval"
+              title={t("Waiting for approval")}
               count={waiting.length}
               empty={
                 settingOn
-                  ? "Nothing is waiting. Once a post's content is approved, the Publisher's times for it show up here."
-                  : "Nothing waits here for this client: its times are scheduled at once."
+                  ? t(
+                      "Nothing is waiting. Once a post's content is approved, the Publisher's times for it show up here.",
+                    )
+                  : t("Nothing waits here for this client: its times are scheduled at once.")
               }
             >
               {waiting.map((proposal) => (
@@ -408,20 +414,28 @@ export function PlanScreen() {
                     setGone(null);
                     setChanging({
                       id: proposal.id,
-                      where: `${proposal.ref} on ${PLATFORM_LABEL[proposal.platform]}, ${proposalWhen(proposal)}`,
+                      where: timeName(proposal),
                     });
                   }}
                   onChanged={(saved) => {
                     setChanging(null);
                     returnFocusTo(saved.id);
                     toast.success(
-                      `${saved.ref} · ${PLATFORM_LABEL[saved.platform]}: ${versionLabel(saved.version).toLowerCase()}`,
-                      `${proposalWhen(saved)} (${saved.timezone}), waiting for approval.`,
+                      newVersionTitle(saved.ref, saved.platform, saved.version),
+                      t("{time} ({timezone}), waiting for approval.", {
+                        time: proposalWhen(saved),
+                        timezone: zoneName(saved.timezone),
+                      }),
                     );
                   }}
                   onRefusedUnseen={(error) =>
                     toast.error(
-                      changeRefusedTitle(`${proposal.ref} · ${PLATFORM_LABEL[proposal.platform]}`),
+                      changeRefusedTitle(
+                        t("{a} · {b}", {
+                          a: proposal.ref,
+                          b: PLATFORM_LABEL[proposal.platform],
+                        }),
+                      ),
                       errorMessage(error),
                     )
                   }
@@ -435,10 +449,10 @@ export function PlanScreen() {
 
             <Section
               id="approved"
-              title="Approved"
+              title={t("Approved")}
               count={data.approved.length}
               note={APPROVED_NOTE}
-              empty="No approved times to come, and none went out in the last 7 days."
+              empty={t("No approved times to come, and none went out in the last 7 days.")}
             >
               {data.approved.map((proposal) => (
                 <ApprovedRow
@@ -458,7 +472,7 @@ export function PlanScreen() {
 
 function PlanSkeleton() {
   return (
-    <LoadingRegion label="Loading the publishing plan">
+    <LoadingRegion label={t("Loading the publishing plan")}>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-3">
           {Array.from({ length: 3 }, (_, index) => (
@@ -574,16 +588,12 @@ function ProposalRow({
   onCancelChange: () => void;
 }) {
   const confidence = confidenceLabel(proposal);
-  const where = `${proposal.ref} on ${PLATFORM_LABEL[proposal.platform]}`;
   return (
-    <li
-      aria-label={`${where}, ${proposalWhen(proposal)}`}
-      className="flex flex-col gap-3 px-5 py-4"
-    >
+    <li aria-label={timeName(proposal)} className="flex flex-col gap-3 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PostLine proposal={proposal} />
         <span className="flex flex-wrap items-center gap-2">
-          <PublishMark status={{ label: "Suggested", tone: "suggested" }} />
+          <PublishMark status={{ label: t("Suggested"), tone: "suggested" }} />
           <Badge tone="muted">{versionLabel(proposal.version)}</Badge>
         </span>
       </div>
@@ -594,25 +604,29 @@ function ProposalRow({
       ) : null}
       <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <dt className="text-xs font-medium text-steel">Why this time</dt>
+          <dt className="text-xs font-medium text-steel">{t("Why this time")}</dt>
           <dd className="text-paper/90">{proposalSource(proposal)}</dd>
           {proposal.reason ? (
-            <dd className="text-xs leading-relaxed text-steel">{proposal.reason}</dd>
+            <dd className="text-xs leading-relaxed text-steel">
+              <UserText>{slotReasonText(proposal.source, proposal.reason)}</UserText>
+            </dd>
           ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <dt className="text-xs font-medium text-steel">How sure</dt>
+          <dt className="text-xs font-medium text-steel">{t("How sure")}</dt>
           <dd className="text-paper/90">
             {confidence ? (
               <Badge tone={proposal.confidence === "LOW" ? "warning" : "neutral"}>
                 {confidence}
               </Badge>
             ) : (
-              "A person chose it"
+              t("A person chose it")
             )}
           </dd>
           {proposal.confidenceNote ? (
-            <dd className="text-xs leading-relaxed text-steel">{proposal.confidenceNote}</dd>
+            <dd className="text-xs leading-relaxed text-steel">
+              {tMessage(proposal.confidenceNote)}
+            </dd>
           ) : null}
         </div>
       </dl>
@@ -640,10 +654,14 @@ function ProposalRow({
             loading={deciding}
             disabled={locked || proposal.tooSoon}
             onClick={onApprove}
-            aria-label={`Approve ${where} at ${proposalWhen(proposal)}`}
+            aria-label={t("Approve {post} on {platform} at {time}", {
+              post: proposal.ref,
+              platform: PLATFORM_LABEL[proposal.platform],
+              time: proposalWhen(proposal),
+            })}
             title={proposal.tooSoon ? TOO_SOON_NOTE : undefined}
           >
-            Approve
+            {t("Approve")}
           </Button>
           <Button
             id={changeButtonId(proposal.id)}
@@ -652,7 +670,7 @@ function ProposalRow({
             onClick={onChange}
             disabled={locked}
           >
-            Change time
+            {t("Change time")}
           </Button>
         </div>
       ) : null}
@@ -671,10 +689,7 @@ function ApprovedRow({
 }) {
   const state = approvedState(proposal, nowMs);
   return (
-    <li
-      aria-label={`${proposal.ref} on ${PLATFORM_LABEL[proposal.platform]}, ${proposalWhen(proposal)}`}
-      className="flex flex-col gap-2 px-5 py-4"
-    >
+    <li aria-label={timeName(proposal)} className="flex flex-col gap-2 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PostLine proposal={proposal} />
         <span className="flex flex-wrap items-center gap-2">
@@ -707,7 +722,7 @@ function PublishingChecks({ readiness }: { readiness: PublishingReadiness }) {
         id="publishing-checks"
         className="font-display text-lg font-semibold tracking-tight text-paper"
       >
-        Publishing checks
+        {t("Publishing checks")}
       </h2>
 
       <dl className="grid grid-cols-2 gap-2">
@@ -721,14 +736,14 @@ function PublishingChecks({ readiness }: { readiness: PublishingReadiness }) {
         ))}
       </dl>
 
-      <CheckRow title="Client approval" line={approval} />
+      <CheckRow title={t("Client approval")} line={approval} />
 
       <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold text-paper">Accounts</h3>
+        <h3 className="text-sm font-semibold text-paper">{t("Accounts")}</h3>
         {readiness.accounts.length === 0 ? (
-          <p className="text-sm text-steel">No platform is in this plan yet.</p>
+          <p className="text-sm text-steel">{t("No platform is in this plan yet.")}</p>
         ) : (
-          <ul aria-label="Publishing accounts" className="flex flex-col gap-3">
+          <ul aria-label={t("Publishing accounts")} className="flex flex-col gap-3">
             {readiness.accounts.map((check) => {
               const line = accountCheck(check);
               return (
@@ -750,12 +765,12 @@ function PublishingChecks({ readiness }: { readiness: PublishingReadiness }) {
           href={accountsHref(readiness.client.id)}
           className="w-fit text-sm text-paper underline decoration-paper/30 underline-offset-4 hover:decoration-paper"
         >
-          The client&apos;s accounts
+          {t("The client's accounts")}
         </Link>
       </div>
 
       <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-semibold text-paper">Time zone</h3>
+        <h3 className="text-sm font-semibold text-paper">{t("Time zone")}</h3>
         <p className="text-sm text-steel">{timezoneNote(readiness.timezone)}</p>
       </div>
 

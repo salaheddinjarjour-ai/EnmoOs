@@ -1,3 +1,4 @@
+import { t, tMessage } from "@/i18n";
 import {
   CLIP_LIMITS,
   type ClipCandidateDto,
@@ -46,29 +47,29 @@ export function previewSrc(url: string, startMs: number, endMs: number): string 
 export function clipLength(startMs: number, endMs: number): string {
   const seconds = Math.max(0, Math.round((endMs - startMs) / 1000));
   return seconds < 60
-    ? `${seconds} s`
+    ? t("{seconds} s", { seconds })
     : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** "8.4 / 10". */
 export function scoreLabel(score: number): string {
-  return `${(Math.round(score * 10) / 10).toFixed(1)} / 10`;
+  return t("{score} / 10", { score: (Math.round(score * 10) / 10).toFixed(1) });
 }
 
 export function clipBadge(status: ClipCandidateDto["status"]): { label: string; tone: BadgeTone } {
   switch (status) {
     case "PROPOSED":
-      return { label: "Suggested", tone: "muted" };
+      return { label: t("Suggested"), tone: "muted" };
     case "SELECTED":
-      return { label: "Kept", tone: "neutral" };
+      return { label: t("Kept"), tone: "neutral" };
     case "RENDERING":
-      return { label: "Rendering", tone: "warning" };
+      return { label: t("Rendering"), tone: "warning" };
     case "READY":
-      return { label: "Ready", tone: "positive" };
+      return { label: t("Ready"), tone: "positive" };
     case "FAILED":
-      return { label: "Failed", tone: "negative" };
+      return { label: t("Failed##clip"), tone: "negative" };
     case "DISMISSED":
-      return { label: "Dropped", tone: "muted" };
+      return { label: t("Dropped"), tone: "muted" };
   }
 }
 
@@ -90,26 +91,30 @@ export function trimProblem(
   durationMs: number | null,
 ): string | null {
   if (startMs === null || endMs === null)
-    return "Type the start and end as minutes and seconds, like 1:23.4.";
-  if (endMs <= startMs) return "The clip has to end after it starts.";
+    return t("Type the start and end as minutes and seconds, like 1:23.4.");
+  if (endMs <= startMs) return t("The clip has to end after it starts.");
   if (endMs - startMs < CLIP_LIMITS.editMinMs) {
-    return `A clip needs at least ${CLIP_LIMITS.editMinMs / 1000} seconds.`;
+    return t("A clip needs at least {count} seconds.", { count: CLIP_LIMITS.editMinMs / 1000 });
   }
   if (endMs - startMs > CLIP_LIMITS.editMaxMs) {
-    return `A clip can be at most ${CLIP_LIMITS.editMaxMs / 1000} seconds.`;
+    return t("A clip can be at most {count} seconds.", { count: CLIP_LIMITS.editMaxMs / 1000 });
   }
   if (durationMs !== null && endMs > durationMs + 1000) {
-    return `The recording is ${formatClipTime(durationMs)} long.`;
+    return t("The recording is {length} long.", { length: formatClipTime(durationMs) });
   }
   return null;
 }
 
 /** What the panel says about the last search; null when there is nothing to say. */
 export function pickLine(pick: ClipPickState | null, clipCount: number): string | null {
-  if (pick?.state === "QUEUED") return "Waiting to look for clips…";
-  if (pick?.state === "RUNNING") return "Reading the transcript for clips…";
-  if (pick?.state === "FAILED") return pick.message ?? "Looking for clips failed.";
-  if (pick?.state === "DONE" && clipCount === 0) return pick.message ?? "No clips found.";
+  if (pick?.state === "QUEUED") return t("Waiting to look for clips…");
+  if (pick?.state === "RUNNING") return t("Reading the transcript for clips…");
+  if (pick?.state === "FAILED") {
+    return pick.message ? tMessage(pick.message) : t("Looking for clips failed.");
+  }
+  if (pick?.state === "DONE" && clipCount === 0) {
+    return pick.message ? tMessage(pick.message) : t("No clips found.");
+  }
   return null;
 }
 
@@ -139,7 +144,7 @@ export function keptCount(items: readonly ClipCandidateDto[]): number {
 /** The line a clip found in a sample transcript carries; null otherwise or when not known. */
 export function sampleClipLine(clip: Pick<ClipCandidateDto, "transcriptProvider">): string | null {
   return clip.transcriptProvider === "mock"
-    ? "Found in a sample transcript, so its words and times don't match the recording."
+    ? t("Found in a sample transcript, so its words and times don't match the recording.")
     : null;
 }
 
@@ -149,5 +154,11 @@ export function sampleClipsLine(
 ): string | null {
   const samples = items.filter((clip) => sampleClipLine(clip) !== null).length;
   if (samples === 0) return null;
-  return `${samples === items.length ? "These" : "Some of these"} clips were found in a sample transcript, so their words and times don't match the recording.`;
+  return samples === items.length
+    ? t(
+        "These clips were found in a sample transcript, so their words and times don't match the recording.",
+      )
+    : t(
+        "Some of these clips were found in a sample transcript, so their words and times don't match the recording.",
+      );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import type { NamedRef, UploadDto } from "@enmo/shared";
 import { useRef, useState, type DragEvent } from "react";
 import { ClipsPanel } from "@/components/clips/ClipsPanel";
@@ -45,9 +46,9 @@ import { useUploader, type Uploader } from "./useUploader";
  */
 
 const LANGUAGES = [
-  { value: "", label: "Detect the language" },
-  { value: "ar", label: "Arabic" },
-  { value: "en", label: "English" },
+  { value: "", label: t("Detect the language") },
+  { value: "ar", label: t("Arabic") },
+  { value: "en", label: t("English") },
 ] as const;
 
 export function FootageShelf({ client }: { client: NamedRef | null }) {
@@ -73,8 +74,8 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
       const kind = kindForFile(file);
       if (kind === null) {
         toast.error(
-          "Can't upload that",
-          `${file.name} isn't a video, audio, image or document file.`,
+          t("Can't upload that"),
+          t("{file} isn't a video, audio, image or document file.", { file: file.name }),
         );
         continue;
       }
@@ -106,12 +107,15 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="flex min-w-0 flex-col gap-1">
           <h3 id="footage-title" className="text-sm font-medium text-paper">
-            Raw footage and voice notes
+            {t("Raw footage and voice notes")}
           </h3>
           <p className="text-sm text-steel">
             {client
-              ? `Upload long videos and voice notes for ${client.name}: each is written out as text the team can cut short posts from. Documents and images (decks, guidelines, sheets, reports) are kept here too and read for the client's profile.`
-              : "Pick a client to upload its footage, voice notes, PDFs and images."}
+              ? t(
+                  "Upload long videos and voice notes for {client}: each is written out as text the team can cut short posts from. Documents and images (decks, guidelines, sheets, reports) are kept here too and read for the client's profile.",
+                  { client: client.name },
+                )
+              : t("Pick a client to upload its footage, voice notes, PDFs and images.")}
           </p>
           {protection ? <p className="text-xs text-steel">{protection}</p> : null}
         </div>
@@ -123,19 +127,19 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
               multiple
               accept="video/*,audio/*,image/*,application/pdf,.pdf,.docx,.pptx,.xlsx,.csv,.txt,.md"
               className="sr-only"
-              aria-label="Choose files to upload"
+              aria-label={t("Choose files to upload")}
               tabIndex={-1}
               onChange={(event) => take(event.target.files)}
             />
             <Button variant="primary" size="sm" onClick={() => input.current?.click()}>
-              Choose files
+              {t("Choose files")}
             </Button>
           </>
         ) : null}
       </div>
 
       {tasks.length > 0 ? (
-        <ul className="flex flex-col gap-3" aria-label="Uploading now">
+        <ul className="flex flex-col gap-3" aria-label={t("Uploading now")}>
           {tasks.map((task) => (
             <TaskRow key={task.key} task={task} uploader={uploader} />
           ))}
@@ -148,15 +152,20 @@ export function FootageShelf({ client }: { client: NamedRef | null }) {
         <div className="flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(uploads.error)}</FormAlert>
           <Button size="sm" onClick={() => void uploads.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : rows.length === 0 && tasks.length === 0 ? (
         <p className="text-sm text-steel">
-          Nothing uploaded for <UserText>{client.name}</UserText> yet.
+          {rich("Nothing uploaded for {client} yet.", {
+            client: <UserText>{client.name}</UserText>,
+          })}
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line" aria-label={`${client.name}'s uploads`}>
+        <ul
+          className="flex flex-col divide-y divide-line"
+          aria-label={t("{client}'s uploads", { client: client.name })}
+        >
           {rows.map((upload) => (
             <UploadItem
               key={upload.id}
@@ -177,25 +186,27 @@ function TaskRow({ task, uploader }: { task: UploadTask; uploader: Uploader }) {
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-line bg-panel px-4 py-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-medium text-paper">{task.fileName}</p>
+        <p dir="auto" className="min-w-0 truncate text-sm font-medium text-paper text-app-start">
+          {task.fileName}
+        </p>
         <div className="flex shrink-0 items-center gap-1">
           {task.state === "uploading" ? (
             <Button variant="ghost" size="sm" onClick={() => uploader.pause(task.key)}>
-              Pause
+              {t("Pause")}
             </Button>
           ) : null}
           {task.state === "paused" ? (
             <Button variant="ghost" size="sm" onClick={() => uploader.resume(task.key)}>
-              Resume
+              {t("Resume")}
             </Button>
           ) : null}
           {task.state === "failed" ? (
             <Button variant="ghost" size="sm" onClick={() => uploader.dismiss(task.key)}>
-              Dismiss
+              {t("Dismiss")}
             </Button>
           ) : task.state !== "finishing" ? (
             <Button variant="ghost" size="sm" onClick={() => uploader.cancel(task.key)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           ) : null}
         </div>
@@ -208,7 +219,7 @@ function TaskRow({ task, uploader }: { task: UploadTask; uploader: Uploader }) {
         <>
           <div
             role="progressbar"
-            aria-label={`Uploading ${task.fileName}`}
+            aria-label={t("Uploading {fileName}", { fileName: task.fileName })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={value}
@@ -247,7 +258,7 @@ function UploadItem({
   const saveNote = useUpdateUploadNote();
   const [note, setNote] = useState(upload.note);
   const status = interrupted
-    ? { label: "Interrupted", tone: "warning" as const }
+    ? { label: t("Interrupted"), tone: "warning" as const }
     : uploadStatus(upload);
   const hasTranscript = upload.transcript !== null;
   const canCut = upload.kind === "FOOTAGE" && upload.transcript?.status === "READY";
@@ -261,7 +272,7 @@ function UploadItem({
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="truncate text-sm font-medium text-paper text-left" dir="auto">
+          <p className="truncate text-sm font-medium text-paper text-app-start" dir="auto">
             {upload.fileName}
           </p>
           <p className="text-xs text-steel">
@@ -273,21 +284,26 @@ function UploadItem({
 
       {interrupted ? (
         <p className="text-sm text-steel">
-          This upload stopped before the end. Choose the same file again and it carries on from
-          where it got to.{" "}
+          {t(
+            "This upload stopped before the end. Choose the same file again and it carries on from where it got to.",
+          )}{" "}
           <button
             type="button"
             onClick={onChoose}
             className="text-paper underline underline-offset-2"
           >
-            Choose the file
+            {t("Choose the file")}
           </button>
         </p>
       ) : upload.status === "FAILED" ? (
-        <p className="text-sm text-red-300">{upload.error ?? "This upload failed."}</p>
+        <p className="text-sm text-red-300">
+          {upload.error ? tMessage(upload.error) : t("This upload failed.")}
+        </p>
       ) : upload.transcript?.status === "FAILED" ? (
         <p className="text-sm text-red-300">
-          {upload.transcript.error ?? "The transcript failed."}
+          {upload.transcript.error
+            ? tMessage(upload.transcript.error)
+            : t("The transcript failed.")}
         </p>
       ) : upload.transcript?.snippet ? (
         <p dir="auto" className="line-clamp-2 text-sm text-steel">
@@ -305,17 +321,17 @@ function UploadItem({
               rel="noreferrer"
               className="inline-flex h-8 items-center rounded-md px-3 pointer-coarse:h-10 text-xs font-medium text-steel transition duration-200 hover:bg-paper/[0.05] hover:text-paper"
             >
-              Open file
+              {t("Open file")}
             </a>
           ) : null}
           <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open
-              ? "Hide details"
+              ? t("Hide details")
               : canCut
-                ? "Transcript, clips and note"
+                ? t("Transcript, clips and note")
                 : hasTranscript
-                  ? "Transcript and note"
-                  : "Note"}
+                  ? t("Transcript and note")
+                  : t("Note")}
           </Button>
           {canWrite ? (
             <Button
@@ -324,11 +340,11 @@ function UploadItem({
               loading={archive.isPending}
               onClick={() =>
                 archive.mutate(upload.id, {
-                  onError: (error) => toast.error("Couldn't remove it", errorMessage(error)),
+                  onError: (error) => toast.error(t("Couldn't remove it"), errorMessage(error)),
                 })
               }
             >
-              Remove from the shelf
+              {t("Remove from the shelf")}
             </Button>
           ) : null}
         </div>
@@ -343,7 +359,7 @@ function UploadItem({
           {canAsk ? (
             <div className="flex flex-wrap items-end gap-3">
               <Select
-                label="Language"
+                label={t("Language")}
                 options={LANGUAGES}
                 value={language}
                 onChange={(event) => setLanguage(event.target.value)}
@@ -357,19 +373,19 @@ function UploadItem({
                     { id: upload.id, language: language || null },
                     {
                       onSuccess: () =>
-                        toast.success("Transcribing again", "The new text will appear here."),
-                      onError: (error) => toast.error("Couldn't start it", errorMessage(error)),
+                        toast.success(t("Transcribing again"), t("The new text will appear here.")),
+                      onError: (error) => toast.error(t("Couldn't start it"), errorMessage(error)),
                     },
                   )
                 }
               >
-                Transcribe again
+                {t("Transcribe again")}
               </Button>
             </div>
           ) : null}
           <Textarea
-            label="Note for the team"
-            hint="Which parts matter, who is speaking."
+            label={t("Note for the team")}
+            hint={t("Which parts matter, who is speaking.")}
             value={note}
             maxLength={2000}
             rows={2}
@@ -380,7 +396,8 @@ function UploadItem({
                 saveNote.mutate(
                   { id: upload.id, note },
                   {
-                    onError: (error) => toast.error("Couldn't save the note", errorMessage(error)),
+                    onError: (error) =>
+                      toast.error(t("Couldn't save the note"), errorMessage(error)),
                   },
                 );
               }

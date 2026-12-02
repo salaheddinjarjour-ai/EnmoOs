@@ -1,3 +1,6 @@
+import { tPlural } from "@/i18n";
+import { commaList } from "@/lib/comma-list";
+
 /*
  * A line diff for a rewritten craft note (roadmap item 6): the team reads what changed, not the
  * whole note twice. Longest common subsequence over trimmed lines; the bodies are a few dozen
@@ -55,7 +58,10 @@ export function diffLines(before: string, after: string): DiffLine[] {
 export function diffSummary(lines: readonly DiffLine[]): string {
   const added = lines.filter((line) => line.kind === "added").length;
   const removed = lines.filter((line) => line.kind === "removed").length;
-  const part = (count: number, sign: string) =>
-    count > 0 ? `${sign}${count} ${count === 1 ? "line" : "lines"}` : null;
-  return [part(added, "+"), part(removed, "-")].filter(Boolean).join(", ");
+  return commaList(
+    [
+      added > 0 ? tPlural(added, { one: "+{count} line", other: "+{count} lines" }) : null,
+      removed > 0 ? tPlural(removed, { one: "-{count} line", other: "-{count} lines" }) : null,
+    ].filter((part) => part !== null),
+  );
 }

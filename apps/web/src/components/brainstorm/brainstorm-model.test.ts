@@ -1,4 +1,6 @@
 import type { BrainstormItemDto } from "@enmo/shared";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { briefHandoffHref, setBriefHandoff, takeBriefHandoff } from "@/lib/brief-handoff";
 import {
@@ -6,7 +8,6 @@ import {
   briefTarget,
   CHOOSE_CLIENT_TO_CAPTURE,
   ideaFlow,
-  stepText,
   briefTextFromItems,
   clip,
   itemHeading,
@@ -55,18 +56,19 @@ const video = item({
 
 describe("from idea to work", () => {
   it("names the client whose Brief the ideas go to, and says nothing is sent by itself", () => {
-    const steps = ideaFlow("Qahwa Co");
+    const steps = ideaFlow(createElement("bdi", null, "Qahwa Co"));
     expect(steps.map((step) => step.title)).toEqual([
       "Save an idea",
       "Turn it into a brief",
       "Make it in Brief",
     ]);
-    expect(stepText(steps[1]!)).toBe(
-      "Choose ideas and they open in Qahwa Co's Brief as your message, sent only when you send it.",
+    // The client's name comes as the screen shows it: isolated, whatever it is written in.
+    expect(renderToStaticMarkup(steps[1]!.body)).toBe(
+      "Choose ideas and they open in <bdi>Qahwa Co</bdi>&#x27;s Brief as your message, sent only when you send it.",
     );
-    // The client's name is a piece of its own, isolated where it is shown.
-    expect(steps[1]!.parts).toContainEqual({ client: "Qahwa Co" });
-    expect(stepText(ideaFlow(null)[1]!)).toMatch(/in the client's Brief/);
+    expect(ideaFlow(null)[1]!.body).toBe(
+      "Choose ideas and they open in the client's Brief as your message, sent only when you send it.",
+    );
     expect(CHOOSE_CLIENT_TO_CAPTURE).toMatch(/Choose a client in the bar above/);
   });
 });

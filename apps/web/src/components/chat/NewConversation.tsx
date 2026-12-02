@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  INTENT_LABEL,
-  type ClientListItem,
-  type CreationIntent,
-  type IntentQuestion,
-} from "@enmo/shared";
+import { rich, t, tMessage } from "@/i18n";
+import type { ClientListItem, CreationIntent, IntentQuestion } from "@enmo/shared";
+import { INTENT_LABEL } from "@/i18n/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -33,7 +30,7 @@ import { MessageField } from "./MessageField";
  */
 
 /** The composer's name, for assistive tech and the browser tests. */
-export const NEW_CONVERSATION_LABEL = "What do you need?";
+export const NEW_CONVERSATION_LABEL = t("What do you need?");
 
 interface Asked {
   clientId: string;
@@ -104,7 +101,7 @@ export function NewConversation({
     <div className="flex flex-col gap-3">
       <div role="group" aria-labelledby={`${id}-starters`} className="flex flex-col gap-2">
         <p id={`${id}-starters`} className="sr-only">
-          Ways to start
+          {t("Ways to start")}
         </p>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {STARTERS.map((starter) => {
@@ -115,7 +112,7 @@ export function NewConversation({
                 className={cx(
                   // The whole card presses the button (its ::after covers the card); the button's
                   // name is its own words, and the note under it is its description.
-                  "relative flex h-full min-h-16 min-w-0 flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition duration-200 ease-enmo has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-enmo",
+                  "relative flex h-full min-h-16 min-w-0 flex-col items-start gap-1 rounded-xl border px-4 py-3 text-start transition duration-200 ease-enmo has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-enmo",
                   pressed
                     ? "border-enmo bg-enmo-soft"
                     : "border-dashed border-line-strong bg-panel hover:border-paper/25 hover:bg-raised",
@@ -127,13 +124,13 @@ export function NewConversation({
                     aria-pressed={pressed}
                     aria-describedby={`${id}-starter-${starter.intent}-note`}
                     onClick={() => setIntent(pressed ? null : starter.intent)}
-                    className="text-left text-sm font-semibold text-paper outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+                    className="text-start text-sm font-semibold text-paper outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
                   >
                     {starter.label}
                   </button>
                   {pressed ? (
                     <span aria-hidden className="shrink-0 text-xs font-semibold text-enmo">
-                      ✓ Chosen
+                      {t("✓ Chosen")}
                     </span>
                   ) : null}
                 </span>
@@ -151,7 +148,7 @@ export function NewConversation({
         label={NEW_CONVERSATION_LABEL}
         labelHidden
         placeholder={composerPlaceholder(intent, client.name)}
-        submitLabel="Send"
+        submitLabel={t("Send")}
         pending={start.isPending}
         error={start.isError && sentFrom === "composer" ? errorMessage(start.error) : null}
         onSubmit={(text) => send(text, intent, "composer")}
@@ -165,7 +162,7 @@ export function NewConversation({
             onUse={(text) => setVoiceNote({ key: `${Date.now()}`, text })}
           />
         }
-        className="w-full text-left"
+        className="w-full text-start"
       />
 
       {/* Always in the page, so the question is read out when it arrives. */}
@@ -179,12 +176,14 @@ export function NewConversation({
           >
             <div className="flex flex-col gap-1">
               <p id={`${id}-asked`} className="text-sm font-semibold text-paper">
-                {asked.ask.question}
+                {tMessage(asked.ask.question)}
               </p>
               <p dir="auto" className="line-clamp-3 text-xs leading-relaxed break-words text-steel">
-                You wrote: “{asked.message.trim()}”
+                {rich("You wrote: “{message}”", { message: asked.message.trim() })}
               </p>
-              <p className="text-xs leading-relaxed text-steel">Nothing has been made yet.</p>
+              <p className="text-xs leading-relaxed text-steel">
+                {t("Nothing has been made yet.")}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               {asked.ask.options.map((option) => (

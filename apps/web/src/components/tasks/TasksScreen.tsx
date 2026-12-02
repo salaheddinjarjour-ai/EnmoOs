@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import {
   TEAM_TASK_DONE_DAYS_DEFAULT,
   TEAM_TASK_DONE_DAYS_MAX,
@@ -129,7 +130,7 @@ export function TasksScreen() {
         clientId: start.clientId || null,
       });
     } catch (error) {
-      toast.error("The task wasn't added", errorMessage(error));
+      toast.error(t("The task wasn't added"), errorMessage(error));
     }
   };
 
@@ -137,9 +138,11 @@ export function TasksScreen() {
     move.mutate(
       { id: task.id, status, beforeId },
       {
-        onError: (error) => toast.error(`#${task.number} didn't move`, errorMessage(error)),
+        onError: (error) =>
+          toast.error(t("#{number} didn't move", { number: task.number }), errorMessage(error)),
         onSuccess: () => {
-          if (status === "DONE" && task.status !== "DONE") toast.success(`#${task.number} done`);
+          if (status === "DONE" && task.status !== "DONE")
+            toast.success(t("#{number} done", { number: task.number }));
         },
       },
     );
@@ -150,10 +153,10 @@ export function TasksScreen() {
       { id: deleted.id, archived: false },
       {
         onSuccess: () => {
-          toast.success(`#${deleted.number} is back`);
+          toast.success(t("#{number} is back", { number: deleted.number }));
           setDeleted(null);
         },
-        onError: (error) => toast.error("It couldn't come back", errorMessage(error)),
+        onError: (error) => toast.error(t("It couldn't come back"), errorMessage(error)),
       },
     );
   };
@@ -171,15 +174,18 @@ export function TasksScreen() {
   return (
     <>
       <PageHeader
-        title="Tasks"
+        title={t("Tasks")}
         description={
           <>
             {mine > 0
-              ? `You have ${mine} open ${mine === 1 ? "task" : "tasks"}.`
-              : "Who's doing what, by when."}
+              ? tPlural(mine, {
+                  one: "You have {count} open task.",
+                  other: "You have {count} open tasks.",
+                })
+              : t("Who's doing what, by when.")}
             <span className="max-md:hidden">
               {" "}
-              Drag a card to move it, or click it to see everything.
+              {t("Drag a card to move it, or click it to see everything.")}
             </span>
           </>
         }
@@ -188,7 +194,7 @@ export function TasksScreen() {
             variant="primary"
             onClick={() => setEditing({ task: null, initial: startingValues("TODO") })}
           >
-            + New task
+            {t("+ New task")}
           </Button>
         }
       />
@@ -196,7 +202,7 @@ export function TasksScreen() {
       <div className="mb-4 flex flex-wrap items-end gap-3 md:mb-5">
         <div
           role="group"
-          aria-label="Whose tasks"
+          aria-label={t("Whose tasks")}
           className="flex max-w-full scrollbar-none overflow-x-auto rounded-full border border-line p-1 max-sm:w-full"
         >
           {TASK_VIEWS.map((option) => (
@@ -219,12 +225,12 @@ export function TasksScreen() {
         </div>
         <div className="contents max-sm:flex max-sm:w-full max-sm:gap-2">
           <Input
-            label="Search tasks"
+            label={t("Search tasks")}
             labelHidden
             type="search"
             value={filters.search}
             onChange={(event) => setFilters({ search: event.target.value })}
-            placeholder="Search tasks or #number"
+            placeholder={t("Search tasks or #number")}
             className="sm:order-2 w-56 max-sm:flex-1"
           />
           {/* The two lists are rarely needed on a phone: one button keeps them a tap away. */}
@@ -234,7 +240,7 @@ export function TasksScreen() {
             onClick={() => setFiltersOpen((open) => !open)}
             className="sm:hidden"
           >
-            Filter
+            {t("Filter")}
             {narrowing > 0 ? (
               <span className="inline-flex size-5 items-center justify-center rounded-full bg-enmo text-xs font-semibold text-on-enmo tabular-nums">
                 {narrowing}
@@ -250,27 +256,27 @@ export function TasksScreen() {
           )}
         >
           <Select
-            label="Person"
+            label={t("Person")}
             labelHidden
             value={filters.assigneeId ?? ""}
             onChange={(event) => setFilters({ assigneeId: event.target.value || null })}
             options={[
-              { value: "", label: "Anyone" },
-              { value: "none", label: "Unassigned" },
+              { value: "", label: t("Anyone") },
+              { value: "none", label: t("Unassigned") },
               ...people.map((member) => ({
                 value: member.id,
-                label: member.id === me.id ? `${member.name} (me)` : member.name,
+                label: member.id === me.id ? t("{name} (me)", { name: member.name }) : member.name,
               })),
             ]}
             className="w-44 max-sm:w-full"
           />
           <Select
-            label="Client"
+            label={t("Client")}
             labelHidden
             value={filters.clientId ?? ""}
             onChange={(event) => setFilters({ clientId: event.target.value || null })}
             options={[
-              { value: "", label: "All clients" },
+              { value: "", label: t("All clients") },
               ...clientList.map((client) => ({ value: client.id, label: client.name })),
             ]}
             className="w-44 max-sm:w-full"
@@ -278,7 +284,7 @@ export function TasksScreen() {
         </div>
         {filtered ? (
           <Button variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>
-            Clear filters
+            {t("Clear filters")}
           </Button>
         ) : null}
       </div>
@@ -289,14 +295,17 @@ export function TasksScreen() {
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-2.5 text-sm"
         >
           <span className="text-paper">
-            Deleted #{deleted.number} “<UserText>{deleted.title}</UserText>”.
+            {rich("Deleted #{number} “{deleted}”.", {
+              number: deleted.number,
+              deleted: <UserText>{deleted.title}</UserText>,
+            })}
           </span>
           <span className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={undoDelete} disabled={update.isPending}>
-              Undo
+              {t("Undo")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setDeleted(null)}>
-              Dismiss
+              {t("Dismiss")}
             </Button>
           </span>
         </div>
@@ -312,14 +321,16 @@ export function TasksScreen() {
         <FormAlert>{errorMessage(board.error)}</FormAlert>
       ) : tasks && tasks.length === 0 ? (
         <EmptyState
-          title="No tasks yet"
-          description="Add what needs doing and give it to a teammate. Everyone sees the same board."
+          title={t("No tasks yet")}
+          description={t(
+            "Add what needs doing and give it to a teammate. Everyone sees the same board.",
+          )}
           action={
             <Button
               variant="primary"
               onClick={() => setEditing({ task: null, initial: startingValues("TODO") })}
             >
-              + Add the first task
+              {t("+ Add the first task")}
             </Button>
           }
         />
@@ -327,13 +338,13 @@ export function TasksScreen() {
         <>
           {filtered && shown.length === 0 ? (
             <p className="mb-4 text-sm text-steel">
-              No tasks match these filters.{" "}
+              {t("No tasks match these filters.")}{" "}
               <button
                 type="button"
                 className="text-enmo underline-offset-2 hover:underline"
                 onClick={() => setFilters(NO_FILTERS)}
               >
-                Show every task
+                {t("Show every task")}
               </button>
             </p>
           ) : null}
@@ -348,9 +359,12 @@ export function TasksScreen() {
                 <button
                   type="button"
                   onClick={() => setDoneDays(TEAM_TASK_DONE_DAYS_MAX)}
-                  className="text-left text-xs text-steel underline-offset-2 hover:text-paper hover:underline"
+                  className="text-start text-xs text-steel underline-offset-2 hover:text-paper hover:underline"
                 >
-                  Showing the last {doneDays} days. Show {board.data.olderDoneCount} older
+                  {t("Showing the last {days} days. Show {count} older", {
+                    days: doneDays,
+                    count: board.data.olderDoneCount,
+                  })}
                 </button>
               ) : null
             }

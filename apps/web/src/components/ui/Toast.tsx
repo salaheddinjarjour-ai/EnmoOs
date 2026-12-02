@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import Link from "next/link";
 import {
   createContext,
@@ -72,9 +73,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext value={api}>
       {children}
       <div
-        aria-label="Notifications"
+        aria-label={t("Notifications")}
         role="region"
-        className="pointer-events-none fixed right-4 bottom-[calc(var(--shell-bottom)+max(1rem,var(--safe-bottom)))] z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 sm:right-6 sm:bottom-[calc(var(--shell-bottom)+1.5rem)]"
+        className="pointer-events-none fixed end-4 bottom-[calc(var(--shell-bottom)+max(1rem,var(--safe-bottom)))] z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 sm:end-6 sm:bottom-[calc(var(--shell-bottom)+1.5rem)]"
       >
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
@@ -129,8 +130,8 @@ function ToastItem({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: n
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
-        aria-label="Dismiss notification"
-        className="-my-1 -mr-2 flex size-7 items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:text-paper pointer-coarse:-my-2.5 pointer-coarse:size-10"
+        aria-label={t("Dismiss notification")}
+        className="-my-1 -me-2 flex size-7 items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:text-paper pointer-coarse:-my-2.5 pointer-coarse:size-10"
       >
         <svg
           aria-hidden

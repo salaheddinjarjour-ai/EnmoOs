@@ -1,11 +1,13 @@
+import { t, tMessage, tPlural } from "@/i18n";
 import {
-  LEARNING_METRIC_LABEL,
   SLOT_RULES,
   isNumericLearningMetric,
   isStrategyLearningMetric,
   type AnalyzeClientResponse,
+  type Confidence,
   type LearningDto,
 } from "@enmo/shared";
+import { LEARNING_METRIC_LABEL } from "@/i18n/shared";
 import { formatVsUsual } from "@/components/results/results-model";
 import { formatWeek } from "./growth-model";
 
@@ -13,6 +15,13 @@ import { formatWeek } from "./growth-model";
  * The learnings feed as plain data: how a learning's condition, lift and standing read, and what
  * "Run analysis now" reports back. Pure, so it is unit-tested.
  */
+
+/** How sure the Analyst is of a learning. */
+export const CONFIDENCE_LABEL: Readonly<Record<Confidence, string>> = {
+  HIGH: t("High confidence"),
+  MEDIUM: t("Medium confidence"),
+  LOW: t("Low confidence"),
+};
 
 /** 2.9437 → "2.9×": a ratio is written as Results writes it, everywhere. */
 export function formatLift(lift: number): string {
@@ -42,12 +51,25 @@ export function bucketHours(bucket: number): string {
   return `${pad(from)}:00–${pad(from + SLOT_RULES.bucketHours - 1)}:59`;
 }
 
-const NUMERIC_UNIT: Partial<Record<LearningDto["metric"], string>> = {
-  hook_sec: " s",
-  caption_length: " characters",
-  hashtag_count: " hashtags",
-  scene_count: " scenes",
-};
+/** A threshold in its metric's own unit: "1.2 s", "5 hashtags", "18:00–20:59". */
+function thresholdText(metric: LearningDto["metric"], threshold: number): string {
+  switch (metric) {
+    case "hook_sec":
+      return t("{seconds} s", { seconds: threshold });
+    case "caption_length":
+      return t("{count} characters", { count: threshold });
+    case "hashtag_count":
+      return t("{count} hashtags", { count: threshold });
+    case "scene_count":
+      return t("{count} scenes", { count: threshold });
+    case "time_bucket":
+      return bucketHours(threshold);
+    case "hook_type":
+    case "post_type":
+    case "pillar":
+      return String(threshold);
+  }
+}
 
 /**
  * The condition as a short tag: "Hook timing under 1.2 s", "Time of day 18:00–20:59",
@@ -60,15 +82,15 @@ export function conditionLabel(
   const label = LEARNING_METRIC_LABEL[learning.metric];
   const { threshold } = learning;
   if (!isNumericLearningMetric(learning.metric) || threshold === null) return label;
-  if (learning.metric === "time_bucket") return `${label} ${bucketHours(threshold)}`;
-  const value = `${threshold}${NUMERIC_UNIT[learning.metric] ?? ""}`;
+  const value = thresholdText(learning.metric, threshold);
+  if (learning.metric === "time_bucket") return t("{label} {value}", { label, value });
   switch (learning.direction) {
     case "lower":
-      return `${label} under ${value}`;
+      return t("{label} under {value}", { label, value });
     case "higher":
-      return `${label} ${value} or more`;
+      return t("{label} {value} or more", { label, value });
     case "equals":
-      return `${label} ${value}`;
+      return t("{label} {value}", { label, value });
   }
 }
 
@@ -87,15 +109,29 @@ export function learningStanding(
   if (isStrategyLearningMetric(learning.metric)) return { kind: "waiting" };
   switch (learning.metric) {
     case "post_type":
-      return { kind: "team", note: "Post types are the plan's call: weigh it in the next brief." };
+      return {
+        kind: "team",
+        note: t("Post types are the plan's call: weigh it in the next brief."),
+      };
     case "time_bucket":
-      return { kind: "team", note: "The scheduler learns posting times from the scores itself." };
+      return {
+        kind: "team",
+        note: t("The scheduler learns posting times from the scores itself."),
+      };
     case "caption_length":
+      return {
+        kind: "team",
+        note: t("The Strategist doesn't set caption length: weigh it when briefing or editing."),
+      };
     case "hashtag_count":
+      return {
+        kind: "team",
+        note: t("The Strategist doesn't set hashtags: weigh it when briefing or editing."),
+      };
     case "scene_count":
       return {
         kind: "team",
-        note: `The Strategist doesn't set ${LEARNING_METRIC_LABEL[learning.metric].toLowerCase()}: weigh it when briefing or editing.`,
+        note: t("The Strategist doesn't set scenes: weigh it when briefing or editing."),
       };
   }
 }
@@ -119,7 +155,7 @@ const ISO_DAY = /\b\d{4}-\d{2}-\d{2}\b/g;
 
 /** A sentence from the API with its ISO dates in the feed's own format: "2027-03-01" → "1 Mar". */
 export function readableDates(text: string): string {
-  return text.replace(ISO_DAY, (day) => formatWeek(day));
+  return tMessage(text).replace(ISO_DAY, (day) => formatWeek(day));
 }
 
 /** The week as people say it, Monday to Sunday: "1–7 Mar", or "29 Mar–4 Apr" across months. */
@@ -137,51 +173,73 @@ const TOO_FEW =
   /^Only (\d+) posts? (went live|were scored) in the week of \d{4}-\d{2}-\d{2}; the Analyst needs at least (\d+) scored posts\.$/;
 
 /** Which week the Analyst reads, and why: the toast says it so a date two weeks back is no puzzle. */
-const WHICH_WEEK =
-  "The Analyst reads the last full week, Monday to Sunday, once its posts have had time to be scored.";
+const WHICH_WEEK = t(
+  "The Analyst reads the last full week, Monday to Sunday, once its posts have had time to be scored.",
+);
 
 function skippedDescription(reason: string | null): string {
-  if (!reason) return `There are not enough scored posts yet. ${WHICH_WEEK}`;
+  if (!reason) return `${t("There are not enough scored posts yet.")} ${WHICH_WEEK}`;
   const match = TOO_FEW.exec(reason);
   if (!match) return readableDates(reason);
   const count = Number(match[1]);
-  const posts = `${count} post${count === 1 ? "" : "s"}`;
-  const happened =
+  const needed = { needed: match[3] };
+  const why =
     match[2] === "went live"
-      ? `${posts} went live that week`
-      : `${posts} ${count === 1 ? "was" : "were"} scored that week`;
-  return `Only ${happened}; the Analyst needs at least ${match[3]} scored posts, and a post is scored a day or more after it goes live. ${WHICH_WEEK}`;
+      ? tPlural(
+          count,
+          {
+            one: "Only {count} post went live that week; the Analyst needs at least {needed} scored posts, and a post is scored a day or more after it goes live.",
+            other:
+              "Only {count} posts went live that week; the Analyst needs at least {needed} scored posts, and a post is scored a day or more after it goes live.",
+          },
+          needed,
+        )
+      : tPlural(
+          count,
+          {
+            one: "Only {count} post was scored that week; the Analyst needs at least {needed} scored posts, and a post is scored a day or more after it goes live.",
+            other:
+              "Only {count} posts were scored that week; the Analyst needs at least {needed} scored posts, and a post is scored a day or more after it goes live.",
+          },
+          needed,
+        );
+  return `${why} ${WHICH_WEEK}`;
 }
 
 /** What the team is told after "Run analysis now". */
 export function analysisNotice(result: AnalyzeClientResponse): AnalysisNotice {
-  const week = `the week of ${formatWeekSpan(result.weekOf)}`;
+  const week = { week: formatWeekSpan(result.weekOf) };
   switch (result.status) {
     case "analyzed": {
       const count = result.learningIds.length;
       return {
         tone: "success",
-        title: `Analysis written for ${week}`,
+        title: t("Analysis written for the week of {week}", week),
         description:
           count === 0
-            ? "Nothing new stood out this week."
-            : `${count} new ${count === 1 ? "learning" : "learnings"} for the next brief.`,
+            ? t("Nothing new stood out this week.")
+            : tPlural(count, {
+                one: "{count} new learning for the next brief.",
+                other: "{count} new learnings for the next brief.",
+              }),
       };
     }
     case "skipped":
       return {
         tone: "info",
-        title: `Nothing to analyse for ${week}`,
+        title: t("Nothing to analyse for the week of {week}", week),
         description: skippedDescription(result.reason),
       };
     case "queued":
       return {
         tone: "info",
-        title: `The Analyst is reading ${week}`,
+        title: t("The Analyst is reading the week of {week}", week),
         // The run may still find too little scored to read, or fail: say so up front.
         description: result.reason
           ? readableDates(result.reason)
-          : "New learnings land in this feed once its report is written. A week without enough scored posts yet waits for a later run; a run that fails shows in Alerts.",
+          : t(
+              "New learnings land in this feed once its report is written. A week without enough scored posts yet waits for a later run; a run that fails shows in Alerts.",
+            ),
       };
   }
 }

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { CampaignDto } from "@enmo/shared";
 
 /*
@@ -38,5 +39,6 @@ export function planRows(campaigns: readonly CampaignDto[], clientId: string | n
 
 /** The first message of a follow-up brief: it names the plan it builds on, then the ask as typed. */
 export function followUpBrief(campaignName: string, ask: string): string {
-  return `Follow-up to the approved plan "${campaignName}": ${ask}`;
+  // The ask stays out of the message, so it is sent exactly as typed.
+  return `${t('Follow-up to the approved plan "{campaign}":', { campaign: campaignName })} ${ask}`;
 }

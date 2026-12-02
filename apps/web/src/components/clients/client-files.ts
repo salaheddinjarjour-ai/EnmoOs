@@ -1,3 +1,4 @@
+import { t, tMessage, apart } from "@/i18n";
 import { UPLOAD_TUS_PATH } from "@enmo/shared";
 import { Upload } from "tus-js-client";
 import {
@@ -26,7 +27,7 @@ const RETRY_DELAYS_MS = [0, 1000, 3000];
 function failureMessage(error: unknown): string {
   const response = (error as { originalResponse?: { getBody(): string } | null }).originalResponse;
   const body = response?.getBody().trim();
-  return body && body.length < 300 ? body : "The upload stopped.";
+  return body && body.length < 300 ? tMessage(body) : t("The upload stopped.");
 }
 
 function send(clientId: string, file: File): Promise<ClientFileResult> {
@@ -35,7 +36,7 @@ function send(clientId: string, file: File): Promise<ClientFileResult> {
     return Promise.resolve({
       name: file.name,
       uploadId: null,
-      error: "Not a file type the shelf takes.",
+      error: t("Not a file type the shelf takes."),
     });
   }
   const refusal = refusalFor(file, kind);
@@ -77,7 +78,10 @@ export async function uploadClientFiles(
 export function uploadFailuresLine(results: readonly ClientFileResult[]): string | null {
   const failed = results.filter((result) => result.error !== null);
   if (failed.length === 0) return null;
-  return failed.map((result) => `${result.name}: ${result.error}`).join(" · ");
+  return failed
+    .map((result) => `${result.name}: ${result.error}`)
+    .map(apart)
+    .join(" · ");
 }
 
 /** The file types the picker offers: everything the shelf and the onboarding readers take. */

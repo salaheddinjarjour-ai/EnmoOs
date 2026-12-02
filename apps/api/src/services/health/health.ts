@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   getAgentDefinition,
+  promptVersionOf,
   skillsFingerprint,
   withSkills,
   type AgentDefinition,
@@ -197,7 +198,7 @@ export async function diagnoseTasks(
       action: run.action,
       attempt: run.attempt,
       outcome: run.outcome,
-      promptVersion: run.promptVersion,
+      promptVersion: promptVersionOf(run.promptVersion),
       issues: issuesOf(run.validationErrors),
       createdAt: run.createdAt,
     });

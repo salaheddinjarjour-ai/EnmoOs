@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { initials } from "@/components/shell/UserMenu";
@@ -41,16 +42,16 @@ export function ClientStatusList({
           id="client-status"
           className="font-display text-[15px] font-semibold tracking-tight text-paper"
         >
-          Clients at a glance
+          {t("Clients at a glance")}
         </h2>
         {rows.length > 0 ? (
           <span className="text-xs font-medium tabular-nums text-steel">
-            {rows.filter((row) => !row.quiet).length} need attention
+            {t("{count} need attention", { count: rows.filter((row) => !row.quiet).length })}
           </span>
         ) : null}
       </header>
       {loading ? (
-        <LoadingRegion label="Loading client status">
+        <LoadingRegion label={t("Loading client status")}>
           <ul className="divide-y divide-line">
             {Array.from({ length: Math.max(1, loadingRows ?? 3) }, (_, index) => (
               <RowSkeleton key={index} />
@@ -59,14 +60,15 @@ export function ClientStatusList({
         </LoadingRegion>
       ) : rows.length === 0 ? (
         <p className="px-5 py-8 text-sm text-steel">
-          No clients yet.{" "}
-          {canAddClient ? (
-            <Link href="/clients" className="text-enmo underline underline-offset-4">
-              Add the first one
-            </Link>
-          ) : (
-            "An admin or manager adds them."
-          )}
+          {canAddClient
+            ? rich("No clients yet. <link>Add the first one</link>", {
+                link: (text) => (
+                  <Link href="/clients" className="text-enmo underline underline-offset-4">
+                    {text}
+                  </Link>
+                ),
+              })
+            : t("No clients yet. An admin or manager adds them.")}
         </p>
       ) : (
         <ul className="divide-y divide-line">
@@ -82,52 +84,62 @@ export function ClientStatusList({
                 <button
                   type="button"
                   onClick={() => onOpen(row.id)}
-                  className="w-fit max-w-full truncate text-left text-sm font-medium text-paper hover:underline hover:underline-offset-4"
+                  dir="auto"
+                  className="w-fit max-w-full truncate text-app-start text-sm font-medium text-paper hover:underline hover:underline-offset-4"
                 >
                   {row.name}
                 </button>
                 <span className="flex flex-wrap gap-1.5">
                   {row.needsInput > 0 ? (
                     <Pill tone="amber" onClick={() => onOpen(row.id)}>
-                      {row.needsInput} {row.needsInput === 1 ? "question" : "questions"} for you
+                      {tPlural(row.needsInput, {
+                        one: "{count} question for you",
+                        other: "{count} questions for you",
+                      })}
                     </Pill>
                   ) : null}
                   {row.failed > 0 ? (
                     <Pill tone="red" onClick={() => onOpen(row.id)}>
-                      {row.failed} failed or stuck
+                      {t("{count} failed or stuck", { count: row.failed })}
                     </Pill>
                   ) : null}
                   {row.held > 0 ? (
                     <Pill tone="amber" onClick={() => onOpen(row.id)}>
-                      {row.held} held
+                      {t("{count} held", { count: row.held })}
                     </Pill>
                   ) : null}
                   {row.unscheduled > 0 ? (
                     <Pill tone="amber" href={withClient("/calendar", row.id)}>
-                      {row.unscheduled} approved, not scheduled
+                      {t("{count} approved, not scheduled", { count: row.unscheduled })}
                     </Pill>
                   ) : null}
                   {row.waiting > 0 ? (
                     <Pill tone="green" href={withClient("/approvals", row.id)}>
-                      {row.waiting} to approve
+                      {t("{count} to approve", { count: row.waiting })}
                     </Pill>
                   ) : null}
-                  {row.scheduled > 0 ? <Pill>{row.scheduled} scheduled this week</Pill> : null}
-                  {row.rendering > 0 ? <Pill>{row.rendering} rendering</Pill> : null}
-                  {row.quiet && row.scheduled + row.rendering === 0 ? <Pill>All quiet</Pill> : null}
+                  {row.scheduled > 0 ? (
+                    <Pill>{t("{count} scheduled this week", { count: row.scheduled })}</Pill>
+                  ) : null}
+                  {row.rendering > 0 ? (
+                    <Pill>{t("{rendering} rendering", { rendering: row.rendering })}</Pill>
+                  ) : null}
+                  {row.quiet && row.scheduled + row.rendering === 0 ? (
+                    <Pill>{t("All quiet")}</Pill>
+                  ) : null}
                 </span>
               </div>
               <div className={ROW_END_CLASS}>
                 <span className="text-[13px] font-medium tabular-nums text-paper">
-                  {row.posts} {row.posts === 1 ? "post" : "posts"}
+                  {tPlural(row.posts, { one: "{count} post", other: "{count} posts" })}
                 </span>
                 <nav
-                  aria-label={`${row.name} shortcuts`}
-                  className="-mr-2 flex shrink-0 items-center gap-1 text-xs text-steel"
+                  aria-label={t("{client} shortcuts", { client: row.name })}
+                  className="-me-2 flex shrink-0 items-center gap-1 text-xs text-steel"
                 >
-                  <Shortcut href={withClient("/brief", row.id)}>Brief</Shortcut>
-                  <Shortcut href={withClient("/lab", row.id)}>Lab</Shortcut>
-                  <Shortcut href={withClient("/calendar", row.id)}>Calendar</Shortcut>
+                  <Shortcut href={withClient("/brief", row.id)}>{t("Brief")}</Shortcut>
+                  <Shortcut href={withClient("/lab", row.id)}>{t("Lab")}</Shortcut>
+                  <Shortcut href={withClient("/calendar", row.id)}>{t("Calendar")}</Shortcut>
                 </nav>
               </div>
             </li>

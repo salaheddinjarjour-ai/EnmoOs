@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { withClient } from "./client-param";
 import { activeNavItem, navHref, type NavItem } from "./nav";
 
@@ -25,6 +26,8 @@ export interface PaletteEntry {
   /** The second line: what choosing it does, or the shortcut that already does it. */
   hint: string;
   href: string;
+  /** What it is also found by: a screen's English name, for whoever types it in the Arabic app. */
+  alsoFoundBy?: string;
 }
 
 /** How many rows the palette shows at once; the rest are reached by typing more. */
@@ -41,6 +44,19 @@ export interface PaletteSource {
   clientId: string | null;
 }
 
+/** The English names of the screens whose address is another word, joined as in an address. */
+const ENGLISH_NAME: Readonly<Record<string, string>> = {
+  "/command": "overview",
+  "/lab": "enmolab",
+  "/logo": "logo-ideas",
+  "/team": "the-team",
+};
+
+/** "/calendar" is "calendar", "/logo" is "logo ideas". */
+function englishName(href: string): string {
+  return (ENGLISH_NAME[href] ?? href.split("/")[1] ?? "").replaceAll("-", " ");
+}
+
 /** Everything the palette can open from where the person is standing, before any filtering. */
 export function paletteEntries({
   clients,
@@ -55,7 +71,7 @@ export function paletteEntries({
     kind: "client",
     id: `client:${client.id}`,
     label: client.name,
-    hint: onClientScreen ? `Open on ${screen.label}` : "Open the client",
+    hint: onClientScreen ? t("Open on {screen}", { screen: screen.label }) : t("Open the client"),
     href: onClientScreen
       ? withClient(screen.href, client.id)
       : `/clients/${encodeURIComponent(client.id)}`,
@@ -68,8 +84,8 @@ export function paletteEntries({
           {
             kind: "all",
             id: "client:all",
-            label: "All clients",
-            hint: `Clear the client on ${screen.label}`,
+            label: t("All clients"),
+            hint: t("Clear the client on {screen}", { screen: screen.label }),
             href: screen.href,
           },
         ]
@@ -79,8 +95,9 @@ export function paletteEntries({
     kind: "screen",
     id: `screen:${item.href}`,
     label: item.label,
-    hint: `G then ${item.shortcut.toUpperCase()}`,
+    hint: t("G then {key}", { key: item.shortcut.toUpperCase() }),
     href: navHref(item, clientId),
+    alsoFoundBy: englishName(item.href),
   }));
 
   return [...clientEntries, ...allClients, ...screenEntries];
@@ -134,7 +151,14 @@ export function paletteResults(
 ): PaletteEntry[] {
   if (normalizeForSearch(query) === "") return entries.slice(0, limit);
   return entries
-    .map((entry, index) => ({ entry, index, score: matchScore(query, entry.label) }))
+    .map((entry, index) => ({
+      entry,
+      index,
+      score: Math.max(
+        matchScore(query, entry.label),
+        entry.alsoFoundBy ? matchScore(query, entry.alsoFoundBy) : 0,
+      ),
+    }))
     .filter((row) => row.score > 0)
     .sort(
       (a, b) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tPlural } from "@/i18n";
 import Link from "next/link";
 import { useId } from "react";
 import { Pill } from "./ClientStatusList";
@@ -31,10 +32,13 @@ export function BeforeBoardList({
           id={headingId}
           className="font-display text-[15px] font-semibold tracking-tight text-paper"
         >
-          Not on the board yet
+          {t("Not on the board yet")}
         </h2>
         <span className="text-xs font-medium tabular-nums text-steel">
-          {rows.length} {rows.length === 1 ? "campaign" : "campaigns"} in briefing or planning
+          {tPlural(rows.length, {
+            one: "{count} campaign in briefing or planning",
+            other: "{count} campaigns in briefing or planning",
+          })}
         </span>
       </header>
       <ul className="divide-y divide-line">
@@ -48,13 +52,14 @@ export function BeforeBoardList({
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <Link
                   href={href}
-                  className="w-fit max-w-full truncate text-sm font-medium text-paper hover:underline hover:underline-offset-4"
+                  dir="auto"
+                  className="w-fit max-w-full truncate text-app-start text-sm font-medium text-paper hover:underline hover:underline-offset-4"
                 >
                   {row.name}
                 </Link>
                 {showClient ? (
                   <span className="text-xs text-steel">
-                    {row.client?.name ?? "No client picked yet"}
+                    {row.client?.name ?? t("No client picked yet")}
                   </span>
                 ) : null}
               </div>

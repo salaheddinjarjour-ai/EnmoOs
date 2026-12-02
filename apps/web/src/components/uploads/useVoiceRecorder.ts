@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { recorderMimeType, recordingFileName } from "./upload-model";
 
@@ -25,10 +26,12 @@ export interface VoiceRecorder {
 function micMessage(error: unknown): string {
   const name = error instanceof DOMException ? error.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") {
-    return "The microphone is blocked. Allow it in the browser, or choose an audio file instead.";
+    return t(
+      "The microphone is blocked. Allow it in the browser, or choose an audio file instead.",
+    );
   }
-  if (name === "NotFoundError") return "No microphone was found. Choose an audio file instead.";
-  return "The microphone couldn't start. Choose an audio file instead.";
+  if (name === "NotFoundError") return t("No microphone was found. Choose an audio file instead.");
+  return t("The microphone couldn't start. Choose an audio file instead.");
 }
 
 export function useVoiceRecorder(): VoiceRecorder {

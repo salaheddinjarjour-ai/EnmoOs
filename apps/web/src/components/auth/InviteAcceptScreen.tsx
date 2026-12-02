@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  AcceptInviteRequest,
-  PASSWORD_MIN_LENGTH,
-  ROLE_LABEL,
-  type InvitePreviewResponse,
-} from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import { AcceptInviteRequest, PASSWORD_MIN_LENGTH, type InvitePreviewResponse } from "@enmo/shared";
+import { ROLE_LABEL } from "@/i18n/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -29,9 +26,9 @@ export function InviteAcceptScreen({ token }: { token: string }) {
       ) : preview.isError ? (
         <InviteUnavailable error={preview.error} onRetry={() => void preview.refetch()} />
       ) : (
-        <AuthPanel title="Checking your invitation">
+        <AuthPanel title={t("Checking your invitation")}>
           <div role="status" aria-live="polite">
-            <span className="sr-only">Checking the invite link…</span>
+            <span className="sr-only">{t("Checking the invite link…")}</span>
             <SkeletonText lines={3} />
           </div>
         </AuthPanel>
@@ -44,19 +41,21 @@ function InviteUnavailable({ error, onRetry }: { error: unknown; onRetry: () => 
   if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
     return (
       <AuthPanel
-        title="This invite has closed."
-        description="Invite links work once and expire after seven days. Ask an admin for a fresh one."
+        title={t("This invite has closed.")}
+        description={t(
+          "Invite links work once and expire after seven days. Ask an admin for a fresh one.",
+        )}
       >
         <ButtonLink href="/login" variant="secondary" className="w-full">
-          Go to sign in
+          {t("Go to sign in")}
         </ButtonLink>
       </AuthPanel>
     );
   }
   return (
-    <AuthPanel title="Can't check this invite right now." description={errorMessage(error)}>
+    <AuthPanel title={t("Can't check this invite right now.")} description={errorMessage(error)}>
       <Button variant="secondary" onClick={onRetry} className="w-full">
-        Try again
+        {t("Try again")}
       </Button>
     </AuthPanel>
   );
@@ -74,8 +73,8 @@ function AcceptInviteForm({ token, invite }: { token: string; invite: InvitePrev
     event.preventDefault();
     const parsed = AcceptInviteRequest.safeParse({ name, password });
     const nextErrors: Record<string, string> = parsed.success ? {} : fieldErrors(parsed.error);
-    if (!parsed.success && nextErrors.name) nextErrors.name = "Tell the team what to call you";
-    if (confirm !== password) nextErrors.confirm = "The passwords don't match";
+    if (!parsed.success && nextErrors.name) nextErrors.name = t("Tell the team what to call you");
+    if (confirm !== password) nextErrors.confirm = t("The passwords don't match");
     setErrors(nextErrors);
     if (!parsed.success || nextErrors.confirm) return;
 
@@ -87,23 +86,25 @@ function AcceptInviteForm({ token, invite }: { token: string; invite: InvitePrev
 
   return (
     <AuthPanel
-      title="Join ENMO OS"
+      title={t("Join ENMO OS")}
       description={
         <span className="flex flex-wrap items-center gap-2">
-          You&apos;re invited as <Badge tone="neutral">{ROLE_LABEL[invite.role]}</Badge>
+          {rich("You're invited as {role}", {
+            role: <Badge tone="neutral">{ROLE_LABEL[invite.role]}</Badge>,
+          })}
         </span>
       }
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <div className="flex flex-col gap-1 rounded-md border border-line bg-void/50 px-3.5 py-3">
-          <span className="text-xs text-steel">Signing in as</span>
+          <span className="text-xs text-steel">{t("Signing in as")}</span>
           <span className="truncate tabular-nums text-sm text-paper">{invite.email}</span>
           <span className="tabular-nums text-xs text-steel">
-            Link expires {formatDate(invite.expiresAt)}
+            {rich("Link expires {date}", { date: formatDate(invite.expiresAt) })}
           </span>
         </div>
         <Input
-          label="Your name"
+          label={t("Your name")}
           name="name"
           autoComplete="name"
           autoFocus
@@ -113,18 +114,18 @@ function AcceptInviteForm({ token, invite }: { token: string; invite: InvitePrev
           required
         />
         <Input
-          label="Password"
+          label={t("Password")}
           type="password"
           name="password"
           autoComplete="new-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
+          hint={t("At least {count} characters.", { count: PASSWORD_MIN_LENGTH })}
           error={errors.password}
           required
         />
         <Input
-          label="Confirm password"
+          label={t("Confirm password")}
           type="password"
           name="confirm"
           autoComplete="new-password"
@@ -141,7 +142,7 @@ function AcceptInviteForm({ token, invite }: { token: string; invite: InvitePrev
           loading={accept.isPending || accept.isSuccess}
           className="mt-1 w-full"
         >
-          Join ENMO OS
+          {t("Join ENMO OS")}
         </Button>
       </form>
     </AuthPanel>

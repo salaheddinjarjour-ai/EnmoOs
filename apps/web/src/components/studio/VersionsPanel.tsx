@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -46,16 +47,16 @@ export function VersionsPanel({
   if (entries.length === 0) {
     return (
       <p className="text-sm leading-relaxed text-steel">
-        Nothing yet: this is the first version, and the team hasn&apos;t started on it.
+        {t("Nothing yet: this is the first version, and the team hasn't started on it.")}
       </p>
     );
   }
   return (
-    <ol aria-label="Version log" className="flex flex-col">
+    <ol aria-label={t("Version log")} className="flex flex-col">
       {entries.map((entry, index) => (
         <li key={entry.id} className="relative flex gap-3 pb-4">
           {index < entries.length - 1 ? (
-            <span aria-hidden className="absolute top-3 left-[3px] bottom-0 w-px bg-line" />
+            <span aria-hidden className="absolute top-3 start-[3px] bottom-0 w-px bg-line" />
           ) : null}
           <span
             aria-hidden
@@ -65,7 +66,7 @@ export function VersionsPanel({
             <div className="flex items-start justify-between gap-2">
               <p className="text-sm text-paper/90">
                 {entry.cut ? (
-                  <span className="mr-1.5 rounded bg-paper/[0.08] px-1.5 py-0.5 text-xs font-semibold tabular-nums">
+                  <span className="me-1.5 rounded bg-paper/[0.08] px-1.5 py-0.5 text-xs font-semibold tabular-nums">
                     v{entry.cut.version}
                   </span>
                 ) : null}
@@ -74,7 +75,7 @@ export function VersionsPanel({
               {entry.cut ? (
                 entry.cut.current ? (
                   <span className="shrink-0 rounded-full bg-enmo-soft px-2 py-0.5 text-xs font-medium text-enmo">
-                    Current
+                    {t("Current##version")}
                   </span>
                 ) : onRestore ? (
                   <Button
@@ -82,9 +83,9 @@ export function VersionsPanel({
                     disabled={!canRestore}
                     loading={restoring}
                     onClick={() => onRestore(entry.cut!.id)}
-                    aria-label={`Restore version ${entry.cut.version}`}
+                    aria-label={t("Restore version {version}", { version: entry.cut.version })}
                   >
-                    Restore
+                    {t("Restore")}
                   </Button>
                 ) : null
               ) : null}
@@ -93,7 +94,7 @@ export function VersionsPanel({
             {entry.detail ? (
               <blockquote
                 dir="auto"
-                className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/80"
+                className="border-s-2 border-paper/20 ps-3 text-sm whitespace-pre-wrap text-paper/80"
               >
                 {entry.detail}
               </blockquote>

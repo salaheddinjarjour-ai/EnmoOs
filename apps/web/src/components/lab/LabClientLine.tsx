@@ -1,3 +1,4 @@
+import { tPlural } from "@/i18n";
 import type { ClientCounts } from "@enmo/shared";
 import { Name } from "@/components/ui/Name";
 
@@ -10,8 +11,11 @@ export function LabClientLine({
   const { campaigns, posts } = client.counts;
   return (
     <>
-      <Name>{client.name}</Name> · {campaigns} {campaigns === 1 ? "campaign" : "campaigns"} ·{" "}
-      {posts} {posts === 1 ? "deliverable" : "deliverables"}
+      <Name>{client.name}</Name>
+      {" · "}
+      {tPlural(campaigns, { one: "{count} campaign", other: "{count} campaigns" })}
+      {" · "}
+      {tPlural(posts, { one: "{count} deliverable", other: "{count} deliverables" })}
     </>
   );
 }

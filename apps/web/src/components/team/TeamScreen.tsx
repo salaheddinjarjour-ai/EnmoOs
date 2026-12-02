@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { AgentName } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -12,7 +13,7 @@ import { useCan } from "@/lib/auth";
 import { CURRENT_WORK_ID } from "./current-work-model";
 import { CurrentWork } from "./CurrentWork";
 import { AgentMap } from "./map/AgentMap";
-import { HOUSE_SKILLS, Roster } from "./Roster";
+import { HOUSE_SKILLS, Roster, shownSkill } from "./Roster";
 import { TeachPanel } from "./teach/TeachPanel";
 
 /*
@@ -41,7 +42,10 @@ export function TeamScreen() {
   const [selected, setSelected] = useState<AgentName | null>(null);
   const canTeach = useCan("clientProfile.write");
   const skills = useTeamSkills();
-  const catalogue = useMemo(() => skills.data?.items ?? HOUSE_SKILLS, [skills.data]);
+  const catalogue = useMemo(
+    () => skills.data?.items.map(shownSkill) ?? HOUSE_SKILLS,
+    [skills.data],
+  );
   const uploads = useMemo(() => skills.data?.uploads ?? [], [skills.data]);
   const taught = catalogue.filter((skill) => skill.source === "team").length;
 
@@ -68,7 +72,7 @@ export function TeamScreen() {
     () => [
       {
         id: "roster",
-        label: "Roster",
+        label: t("Roster"),
         content: (
           <Roster
             skills={catalogue}
@@ -80,12 +84,12 @@ export function TeamScreen() {
       },
       {
         id: "map",
-        label: "Map",
+        label: t("Map"),
         content: <AgentMap skills={catalogue} onOpenAgent={openInRoster} />,
       },
       {
         id: "teach",
-        label: "Teach",
+        label: t("Teach"),
         badge:
           uploads.length > 0 ? (
             <span className="tabular-nums text-xs text-steel">{uploads.length}</span>
@@ -100,24 +104,28 @@ export function TeamScreen() {
     <>
       <PageHeader
         hidden
-        title="The Team"
+        title={t("The Team")}
         wideActions
-        description="The eight agents that run a brief, what each one knows, and how work moves between them."
+        description={t(
+          "The eight agents that run a brief, what each one knows, and how work moves between them.",
+        )}
         actions={
           <>
             <Badge
               tone="muted"
-              title="Every agent also reads the client's own profile and skill file"
+              title={t("Every agent also reads the client's own profile and skill file")}
             >
-              {catalogue.length} notes{taught > 0 ? ` · ${taught} taught` : ""}
+              {taught > 0
+                ? t("{count} notes · {taught} taught", { count: catalogue.length, taught })
+                : t("{count} notes", { count: catalogue.length })}
             </Badge>
             <ButtonLink href={`/team#${CURRENT_WORK_ID}`} size="sm" variant="primary">
-              View current work
+              {t("View current work")}
             </ButtonLink>
           </>
         }
       />
-      <Tabs label="Team sections" items={items} value={tab} onValueChange={setTab} />
+      <Tabs label={t("Team sections")} items={items} value={tab} onValueChange={setTab} />
     </>
   );
 }

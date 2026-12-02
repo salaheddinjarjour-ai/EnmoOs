@@ -119,11 +119,13 @@ export async function draftMediaPlan(deps: Deps, mediaPlanId: string, attempt: R
   const subject = { id: row.id, clientId: row.clientId, campaignId: row.campaignId };
   try {
     const input = await inputOf(deps, row);
-    const { output } = await runAgentFor(deps, "MEDIA_BUYER.plan", input, {
-      taskId: null,
-      campaignId: row.campaignId,
-      clientId: row.clientId,
-    });
+    const { output } = await runAgentFor(
+      deps,
+      "MEDIA_BUYER.plan",
+      input,
+      { taskId: null, campaignId: row.campaignId, clientId: row.clientId },
+      { readerId: row.requestedById },
+    );
     const issues = validateMediaPlan(input, output);
     if (issues.length > 0) {
       await markFailed(deps, subject, `${PLAN_FAILED_NOTE} (${issues[0]?.message ?? ""})`);

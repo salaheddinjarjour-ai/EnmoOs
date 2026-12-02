@@ -1,3 +1,4 @@
+import { intlLocale, t, tPlural, apart } from "@/i18n";
 import type { LearningDto, LearningEvidenceDto } from "@enmo/shared";
 import { formatLift, liftCheck } from "@/components/dashboard/learning-model";
 import { CLIENT_PARAM, withClient } from "@/lib/client-param";
@@ -50,8 +51,8 @@ export function measuredFact(
       check === "matches"
         ? null
         : check === "overstated"
-          ? "The scores show less than the Analyst claimed."
-          : "The scores show more than the Analyst claimed.",
+          ? t("The scores show less than the Analyst claimed.")
+          : t("The scores show more than the Analyst claimed."),
   };
 }
 
@@ -72,11 +73,13 @@ export interface EvidenceLink {
 /** "3 Nov": the day, in the client's own zone (the day it went live there). */
 function dayIn(iso: string, timeZone: string): string {
   try {
-    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone }).format(
-      new Date(iso),
-    );
+    return new Intl.DateTimeFormat(intlLocale("en-GB"), {
+      day: "numeric",
+      month: "short",
+      timeZone,
+    }).format(new Date(iso));
   } catch {
-    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(
+    return new Intl.DateTimeFormat(intlLocale("en-GB"), { day: "numeric", month: "short" }).format(
       new Date(iso),
     );
   }
@@ -86,15 +89,15 @@ function dayIn(iso: string, timeZone: string): string {
 export function evidenceLink(evidence: LearningEvidenceDto, timeZone: string): EvidenceLink {
   return {
     key: evidence.postId,
-    label: `${evidence.ref} · ${evidence.title}`,
+    label: `${apart(evidence.ref)} · ${apart(evidence.title)}`,
     campaign: evidence.campaign.name,
     href: `/brief/${encodeURIComponent(evidence.campaign.id)}`,
     liveUrl: evidence.testOnly ? null : evidence.liveUrl,
     note: evidence.testOnly
-      ? "Test numbers"
+      ? t("Test numbers")
       : evidence.liveAt
-        ? `Live ${dayIn(evidence.liveAt, timeZone)}`
-        : "Never went live",
+        ? t("Live {day}", { day: dayIn(evidence.liveAt, timeZone) })
+        : t("Never went live"),
     test: evidence.testOnly,
   };
 }
@@ -107,14 +110,22 @@ export function testEvidenceNote(evidence: readonly LearningEvidenceDto[]): stri
   const test = evidence.filter((post) => post.testOnly).length;
   if (test === 0) return null;
   if (test === evidence.length) {
-    return "Every post behind this learning has test numbers: they were never really published, so this is a rehearsal of the Analyst, not a finding.";
+    return t(
+      "Every post behind this learning has test numbers: they were never really published, so this is a rehearsal of the Analyst, not a finding.",
+    );
   }
-  return test === 1
-    ? `1 of the ${evidence.length} posts behind this learning has test numbers: it was never really published.`
-    : `${test} of the ${evidence.length} posts behind this learning have test numbers: they were never really published.`;
+  return tPlural(
+    test,
+    {
+      one: "1 of the {total} posts behind this learning has test numbers: it was never really published.",
+      other:
+        "{count} of the {total} posts behind this learning have test numbers: they were never really published.",
+    },
+    { total: evidence.length },
+  );
 }
 
 /** "3 posts", "1 post". */
 export function evidenceCount(evidence: readonly unknown[]): string {
-  return `${evidence.length} ${evidence.length === 1 ? "post" : "posts"}`;
+  return tPlural(evidence.length, { one: "{count} post", other: "{count} posts" });
 }

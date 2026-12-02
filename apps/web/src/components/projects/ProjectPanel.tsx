@@ -1,20 +1,23 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
-  PROJECT_HEALTH_LABEL,
-  PROJECT_STAGES,
-  PROJECT_STATUS_LABEL,
-  PROJECT_TRACK_LABEL,
   ProjectHealth,
   ProjectStatus,
   ProjectTrack,
   TEAM_TASK_DONE_DAYS_DEFAULT,
-  nextProjectStage,
   type ClientListItem,
   type ProjectDto,
   type TeamMember,
   type UpdateProjectRequest,
 } from "@enmo/shared";
+import {
+  PROJECT_HEALTH_LABEL,
+  PROJECT_STAGES,
+  PROJECT_STATUS_LABEL,
+  PROJECT_TRACK_LABEL,
+  nextProjectStage,
+} from "@/i18n/shared";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Avatar } from "@/components/tasks/TaskCard";
@@ -64,7 +67,7 @@ export function ProjectPanel(props: ProjectPanelProps) {
     <Dialog
       open={project !== null}
       onClose={onClose}
-      title={project ? `P-${project.number}` : "Project"}
+      title={project ? `P-${project.number}` : t("Project")}
       size="lg"
     >
       {project ? <PanelBody key={project.id} {...props} project={project} /> : null}
@@ -100,20 +103,20 @@ function PanelBody({
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-1">
         <SaveOnBlur
-          label="Project name"
+          label={t("Project name")}
           labelHidden
           value={project.name}
           onSave={(name) => name && save({ name })}
           inputClassName="text-lg font-semibold"
         />
         <p className="px-1 text-xs text-steel">
-          <UserText>{clientOf(project) || "No client yet"}</UserText> ·{" "}
+          <UserText>{clientOf(project) || t("No client yet")}</UserText> ·{" "}
           {PROJECT_TRACK_LABEL[project.track]}
         </p>
       </div>
 
-      <Section title="Stage">
-        <ol className="flex flex-wrap gap-1.5" aria-label="Stages">
+      <Section title={t("Stage")}>
+        <ol className="flex flex-wrap gap-1.5" aria-label={t("Stages")}>
           {stages.map((stage, i) => (
             <li key={stage.key}>
               <button
@@ -142,19 +145,21 @@ function PanelBody({
               onClick={() => save({ stage: next.key })}
               disabled={update.isPending}
             >
-              Move to “{next.label}”
+              {t("Move to “{stage}”", { stage: next.label })}
             </Button>
           ) : null}
           {current.gate ? (
-            <span className="text-xs text-steel">Moves on when: {current.gate}</span>
+            <span className="text-xs text-steel">
+              {t("Moves on when: {gate}", { gate: current.gate })}
+            </span>
           ) : null}
         </div>
       </Section>
 
-      <Section title="Where it stands">
+      <Section title={t("Where it stands")}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
-            label="Status"
+            label={t("Status")}
             value={project.status}
             options={ProjectStatus.options.map((s) => ({
               value: s,
@@ -163,7 +168,7 @@ function PanelBody({
             onChange={(e) => save({ status: e.target.value as ProjectStatus })}
           />
           <Select
-            label="Health"
+            label={t("Health##project")}
             value={project.health}
             options={ProjectHealth.options.map((h) => ({
               value: h,
@@ -172,29 +177,29 @@ function PanelBody({
             onChange={(e) => save({ health: e.target.value as ProjectHealth })}
           />
           <Select
-            label="Owner"
+            label={t("Owner")}
             value={project.owner?.id ?? ""}
             options={[
-              { value: "", label: "No owner" },
+              { value: "", label: t("No owner") },
               ...people.map((m) => ({
                 value: m.id,
-                label: m.id === me.id ? `${m.name} (me)` : m.name,
+                label: m.id === me.id ? t("{name} (me)", { name: m.name }) : m.name,
               })),
             ]}
             onChange={(e) => save({ ownerId: e.target.value || null })}
           />
           <SaveOnBlur
-            label="Next step"
+            label={t("Next step")}
             value={project.nextStep}
             onSave={(nextStep) => save({ nextStep })}
           />
           <DateField
-            label="Next step date"
+            label={t("Next step date")}
             value={project.nextDate}
             onSave={(nextDate) => save({ nextDate })}
           />
           <DateField
-            label="Delivery date"
+            label={t("Delivery date")}
             value={project.dueDate}
             onSave={(dueDate) => save({ dueDate })}
           />
@@ -206,7 +211,7 @@ function PanelBody({
               name={project.owner.name}
               text={projectMessage(project, project.owner, appOrigin())}
             >
-              Send to {project.owner.name} on WhatsApp
+              {rich("Send to {owner} on WhatsApp", { owner: project.owner.name })}
             </WhatsAppLink>
           </div>
         ) : null}
@@ -214,57 +219,57 @@ function PanelBody({
 
       <Tasks project={project} me={me} />
 
-      <Section title="Project and client">
+      <Section title={t("Project and client")}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
-            label="ENMO client"
+            label={t("ENMO client")}
             value={project.client?.id ?? ""}
             options={[
-              { value: "", label: "Not in ENMO yet (a prospect)" },
+              { value: "", label: t("Not in ENMO yet (a prospect)") },
               ...clients.map((c) => ({ value: c.id, label: c.name })),
             ]}
             onChange={(e) => save({ clientId: e.target.value || null })}
           />
           {project.client ? null : (
             <SaveOnBlur
-              label="Prospect's name"
+              label={t("Prospect's name")}
               value={project.clientName}
               onSave={(clientName) => save({ clientName })}
             />
           )}
           <Select
-            label="Kind"
+            label={t("Kind")}
             value={project.track}
             options={ProjectTrack.options.map((t) => ({ value: t, label: PROJECT_TRACK_LABEL[t] }))}
             onChange={(e) => save({ track: e.target.value as ProjectTrack })}
-            hint="Changing it starts the project at that kind's first stage"
+            hint={t("Changing it starts the project at that kind's first stage")}
           />
           <DateField
-            label="Start date"
+            label={t("Start date")}
             value={project.startDate}
             onSave={(startDate) => save({ startDate })}
           />
           <SaveOnBlur
-            label="Contact person"
+            label={t("Contact person")}
             value={project.contactName}
             onSave={(contactName) => save({ contactName })}
           />
           <SaveOnBlur
-            label="Phone"
+            label={t("Phone")}
             type="tel"
             dir="ltr"
             value={project.contactPhone}
             onSave={(contactPhone) => save({ contactPhone })}
           />
           <SaveOnBlur
-            label="E-mail"
+            label={t("E-mail")}
             type="email"
             dir="ltr"
             value={project.contactEmail}
             onSave={(contactEmail) => save({ contactEmail })}
           />
           <SaveOnBlur
-            label="Description"
+            label={t("Description")}
             multiline
             value={project.description}
             onSave={(description) => save({ description })}
@@ -278,24 +283,28 @@ function PanelBody({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p aria-live="polite" className="text-xs">
           {saved === "saved" ? (
-            <span className="text-enmo">Saved</span>
+            <span className="text-enmo">{t("Saved")}</span>
           ) : saved === "error" ? (
-            <span className="text-red-300">Not saved: {errorMessage(update.error)}</span>
+            <span className="text-red-300">
+              {t("Not saved: {reason}", { reason: errorMessage(update.error) })}
+            </span>
           ) : (
             <span className="text-steel">
-              Added by {project.createdBy?.name ?? "a former teammate"} ·{" "}
-              <RelativeTime iso={project.createdAt} />
+              {rich("Added by {createdBy} · {time}", {
+                createdBy: project.createdBy?.name ?? t("a former teammate"),
+                time: <RelativeTime iso={project.createdAt} />,
+              })}
             </span>
           )}
         </p>
         <div className="flex gap-2">
           {mayDelete ? (
             <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
-              Delete project
+              {t("Delete project")}
             </Button>
           ) : null}
           <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
+            {t("Close")}
           </Button>
         </div>
       </div>
@@ -315,9 +324,12 @@ function PanelBody({
             () => undefined, // the dialog shows the error
           );
         }}
-        title={`Delete P-${project.number}?`}
-        description={`“${project.name}” comes off the boards. Its tasks stay on the team's board. You can bring it back from the message that follows.`}
-        confirmLabel="Delete project"
+        title={t("Delete P-{number}?", { number: project.number })}
+        description={t(
+          "“{project}” comes off the boards. Its tasks stay on the team's board. You can bring it back from the message that follows.",
+          { project: project.name },
+        )}
+        confirmLabel={t("Delete project")}
         tone="danger"
         pending={update.isPending}
         error={update.isError ? errorMessage(update.error) : null}
@@ -440,11 +452,13 @@ function Tasks({ project, me }: { project: ProjectDto; me: { id: string } }) {
   };
 
   return (
-    <Section title="Tasks">
+    <Section title={t("Tasks")}>
       {board.isPending ? (
-        <p className="text-xs text-steel">Loading…</p>
+        <p className="text-xs text-steel">{t("Loading…")}</p>
       ) : tasks.length === 0 ? (
-        <p className="text-sm text-steel">No tasks yet. They also show on the Tasks board.</p>
+        <p className="text-sm text-steel">
+          {t("No tasks yet. They also show on the Tasks board.")}
+        </p>
       ) : (
         <ul className="flex flex-col gap-1">
           {tasks.map((task) => {
@@ -458,7 +472,11 @@ function Tasks({ project, me }: { project: ProjectDto; me: { id: string } }) {
                 <input
                   type="checkbox"
                   checked={done}
-                  aria-label={`${done ? "Reopen" : "Mark done"}: ${task.title}`}
+                  aria-label={
+                    done
+                      ? t("Reopen: {task}", { task: task.title })
+                      : t("Mark done: {task}", { task: task.title })
+                  }
                   onChange={() =>
                     move.mutate({ id: task.id, status: done ? "TODO" : "DONE", beforeId: null })
                   }
@@ -466,7 +484,7 @@ function Tasks({ project, me }: { project: ProjectDto; me: { id: string } }) {
                 />
                 <Link
                   href={taskHref(task)}
-                  title="Open it on the Tasks board"
+                  title={t("Open it on the Tasks board")}
                   className={cx(
                     "min-w-0 flex-1 text-sm break-words hover:underline",
                     done ? "text-steel line-through" : "text-paper",
@@ -493,11 +511,11 @@ function Tasks({ project, me }: { project: ProjectDto; me: { id: string } }) {
       )}
       <form onSubmit={submit} className="mt-3 flex gap-2">
         <Input
-          label="New task for this project"
+          label={t("New task for this project")}
           labelHidden
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Add a task (it goes to the owner)"
+          placeholder={t("Add a task (it goes to the owner)")}
           className="flex-1"
         />
         <Button
@@ -506,7 +524,7 @@ function Tasks({ project, me }: { project: ProjectDto; me: { id: string } }) {
           variant="secondary"
           disabled={!title.trim() || add.isPending}
         >
-          Add
+          {t("Add")}
         </Button>
       </form>
       {add.isError ? <FormAlert className="mt-2">{errorMessage(add.error)}</FormAlert> : null}
@@ -527,10 +545,10 @@ function Notes({ project, me }: { project: ProjectDto; me: { id: string } }) {
     add.mutate({ id: project.id, text: trimmed }, { onSuccess: () => setText("") });
   };
   return (
-    <Section title="Notes and history">
+    <Section title={t("Notes and history")}>
       <form onSubmit={submit} className="flex flex-col gap-2">
         <Textarea
-          label="Add a note"
+          label={t("Add a note")}
           labelHidden
           value={text}
           rows={2}
@@ -538,7 +556,7 @@ function Notes({ project, me }: { project: ProjectDto; me: { id: string } }) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e);
           }}
-          placeholder="A meeting's outcome, an agreement with the client, anything to remember"
+          placeholder={t("A meeting's outcome, an agreement with the client, anything to remember")}
         />
         <div className="flex justify-end">
           <Button
@@ -547,13 +565,13 @@ function Notes({ project, me }: { project: ProjectDto; me: { id: string } }) {
             variant="secondary"
             disabled={!text.trim() || add.isPending}
           >
-            {add.isPending ? "Adding…" : "Add note"}
+            {add.isPending ? t("Adding…") : t("Add note")}
           </Button>
         </div>
       </form>
       {add.isError ? <FormAlert className="mt-2">{errorMessage(add.error)}</FormAlert> : null}
       {notes.isPending ? (
-        <p className="mt-3 text-xs text-steel">Loading…</p>
+        <p className="mt-3 text-xs text-steel">{t("Loading…")}</p>
       ) : notes.isError ? (
         <FormAlert className="mt-3">{errorMessage(notes.error)}</FormAlert>
       ) : (
@@ -567,10 +585,17 @@ function Notes({ project, me }: { project: ProjectDto; me: { id: string } }) {
               )}
             >
               <p className="text-xs text-steel">
-                <span className="font-medium text-paper">
-                  {note.actor?.id === me.id ? "You" : (note.actor?.name ?? "A former teammate")}
-                </span>{" "}
-                {noteSentence(note, project.track)} · <RelativeTime iso={note.createdAt} />
+                {rich("{person} {did}", {
+                  person: (
+                    <span className="font-medium text-paper">
+                      {note.actor?.id === me.id
+                        ? t("You")
+                        : (note.actor?.name ?? t("A former teammate"))}
+                    </span>
+                  ),
+                  did: noteSentence(note, project.track),
+                })}{" "}
+                · <RelativeTime iso={note.createdAt} />
               </p>
               {note.kind === "note" ? (
                 <p className="mt-1 rounded-lg bg-raised px-3 py-2 text-sm whitespace-pre-wrap break-words text-paper">

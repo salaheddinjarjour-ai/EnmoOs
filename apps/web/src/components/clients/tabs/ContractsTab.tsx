@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ClientDto } from "@enmo/shared";
 import { ContractsPanel } from "@/components/contracts/ContractsPanel";
 import { EditorSection } from "../EditorFrame";
@@ -21,8 +22,10 @@ export function ContractsTab({
 }) {
   return (
     <EditorSection
-      title="Contracts"
-      description="Agreements for this client. Draft one, send it by private link, and keep the copy the client accepted."
+      title={t("Contracts")}
+      description={t(
+        "Agreements for this client. Draft one, send it by private link, and keep the copy the client accepted.",
+      )}
     >
       <ContractsPanel client={client} canDraft={client.archivedAt === null} />
     </EditorSection>

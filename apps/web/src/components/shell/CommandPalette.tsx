@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -58,8 +59,8 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Jump to a client or a screen"
-        title="Jump to a client or a screen (Ctrl K)"
+        aria-label={t("Jump to a client or a screen")}
+        title={t("Jump to a client or a screen (Ctrl K)")}
         className="flex size-9 flex-none items-center justify-center rounded-xl pointer-coarse:size-11 text-paper/70 transition-colors hover:bg-raised hover:text-paper"
       >
         <svg
@@ -79,8 +80,8 @@ export function CommandPalette() {
         open={open}
         onClose={() => setOpen(false)}
         size="md"
-        title="Jump to"
-        description="A client opens on the screen you are on. Type a name, then Enter."
+        title={t("Jump to")}
+        description={t("A client opens on the screen you are on. Type a name, then Enter.")}
       >
         <Suspense fallback={null}>
           <PaletteBody onClose={() => setOpen(false)} />
@@ -137,7 +138,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={results[active] ? `palette-${results[active].id}` : undefined}
-        placeholder="Search clients and screens"
+        placeholder={t("Search clients and screens")}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -160,10 +161,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       />
       {results.length === 0 ? (
         <p className="px-1 py-6 text-center text-sm text-steel">
-          {clients.isLoading ? "Loading the clients…" : `Nothing matches “${query}”.`}
+          {clients.isLoading
+            ? t("Loading the clients…")
+            : t("Nothing matches “{query}”.", { query })}
         </p>
       ) : (
-        <ul id={listId} role="listbox" aria-label="Clients and screens" className="mt-2">
+        <ul id={listId} role="listbox" aria-label={t("Clients and screens")} className="mt-2">
           {results.map((entry, index) => (
             <li
               key={entry.id}
@@ -176,11 +179,11 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                 tabIndex={-1}
                 onMouseEnter={() => setHighlight(index)}
                 onClick={() => choose(entry)}
-                className={`flex w-full items-center justify-between gap-4 rounded-lg px-3 py-2 text-left transition-colors ${
+                className={`flex w-full items-center justify-between gap-4 rounded-lg px-3 py-2 text-start transition-colors ${
                   index === active ? "bg-raised text-paper" : "text-paper/80 hover:bg-raised"
                 }`}
               >
-                <span className="min-w-0 truncate text-sm font-medium text-left" dir="auto">
+                <span className="min-w-0 truncate text-sm font-medium text-app-start" dir="auto">
                   {entry.label}
                 </span>
                 <span className="flex-none text-xs whitespace-nowrap text-steel">{entry.hint}</span>

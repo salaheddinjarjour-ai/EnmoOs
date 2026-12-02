@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural, apart } from "@/i18n";
 import type { PostDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
@@ -51,14 +52,13 @@ export function DeliverablesPanel({
   const [shelf, setShelf] = useState<DeliverableShelf>("all");
   const [waitingOnMe, setWaitingOnMe] = useState(false);
   const { pictures, list: pictureList } = useConversationPictures(client?.id ?? null);
-  const pictureCount = `${pictures.length}${pictureList.hasNextPage ? "+" : ""}`;
   const fromConversations = (
     <ConversationPictures clientId={client?.id ?? null} onOpen={onOpenPicture} />
   );
 
   if (posts.isPending) {
     return (
-      <LoadingRegion label="Loading the deliverables">
+      <LoadingRegion label={t("Loading the deliverables")}>
         <div className={DELIVERABLES_GRID}>
           {Array.from({ length: 4 }, (_, index) => (
             <Skeleton key={index} className="h-[26rem] w-full rounded-2xl" />
@@ -71,7 +71,7 @@ export function DeliverablesPanel({
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>{errorMessage(posts.error)}</FormAlert>
-        <Button onClick={() => void posts.refetch()}>Try again</Button>
+        <Button onClick={() => void posts.refetch()}>{t("Try again")}</Button>
       </div>
     );
   }
@@ -84,17 +84,19 @@ export function DeliverablesPanel({
           title={
             client ? (
               <>
-                Nothing for <UserText>{client.name}</UserText> yet.
+                {rich("Nothing for {client} yet.", { client: <UserText>{client.name}</UserText> })}
               </>
             ) : (
-              "Nothing here yet."
+              t("Nothing here yet.")
             )
           }
-          description="Each post a brief produces lands here as one deliverable: open it, play it, change it, approve it."
+          description={t(
+            "Each post a brief produces lands here as one deliverable: open it, play it, change it, approve it.",
+          )}
           action={
             canBrief ? (
               <ButtonLink href={briefHref} variant="primary" size="lg">
-                Make something
+                {t("Make something")}
               </ButtonLink>
             ) : null
           }
@@ -104,7 +106,7 @@ export function DeliverablesPanel({
               href={designHref}
               className="underline underline-offset-4 transition-colors duration-200 hover:text-paper"
             >
-              Or make something yourself in the design workspace
+              {t("Or make something yourself in the design workspace")}
             </Link>
           ) : null}
         </EmptyState>
@@ -115,11 +117,28 @@ export function DeliverablesPanel({
 
   const shown = filterDeliverables(all, shelf, waitingOnMe, isDecidable);
   const waiting = all.filter(isDecidable).length;
+  const countLine =
+    shown.length === all.length
+      ? tPlural(shown.length, { one: "{count} deliverable", other: "{count} deliverables" })
+      : tPlural(
+          shown.length,
+          { one: "{count} deliverable of {total}", other: "{count} deliverables of {total}" },
+          { total: all.length },
+        );
+  const picturesLine =
+    shelf !== "all" || waitingOnMe || pictures.length === 0
+      ? null
+      : pictureList.hasNextPage
+        ? t("{count}+ pictures from conversations", { count: pictures.length })
+        : tPlural(pictures.length, {
+            one: "{count} picture from conversations",
+            other: "{count} pictures from conversations",
+          });
 
   return (
     <div className="flex flex-col gap-4">
       <div className="sticky top-[var(--shell-top)] z-20 -mx-2 chip-row gap-2 bg-void/90 px-2 py-2 backdrop-blur-md">
-        <div role="group" aria-label="Kind" className="flex gap-1.5 sm:flex-wrap">
+        <div role="group" aria-label={t("Kind")} className="flex gap-1.5 sm:flex-wrap">
           {DELIVERABLE_SHELVES.map((item) => (
             <button
               key={item.id}
@@ -143,29 +162,25 @@ export function DeliverablesPanel({
           onClick={() => setWaitingOnMe((value) => !value)}
           className={cx(
             // On a phone it leads the row: it is what most people came to look at.
-            "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo max-sm:order-first sm:ml-auto pointer-coarse:h-9",
+            "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200 ease-enmo max-sm:order-first sm:ms-auto pointer-coarse:h-9",
             waitingOnMe
               ? "border-enmo/60 bg-enmo-soft text-enmo"
               : "border-line text-steel hover:text-paper",
           )}
         >
-          Waiting on you
+          {t("Waiting on you")}
           <span className="tabular-nums text-xs">{waiting}</span>
         </button>
       </div>
 
       <p className="text-xs font-medium text-steel">
-        {shown.length} {shown.length === 1 ? "deliverable" : "deliverables"}
-        {shown.length !== all.length ? ` of ${all.length}` : ""}
-        {shelf === "all" && !waitingOnMe && pictures.length > 0
-          ? ` · ${pictureCount} ${pictureCount === "1" ? "picture" : "pictures"} from conversations`
-          : ""}
+        {[countLine, picturesLine].filter(Boolean).map(apart).join(" · ")}
       </p>
 
       {shown.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-16 text-center">
           <p className="text-sm text-steel">
-            {waitingOnMe ? "Nothing is waiting on you." : "Nothing of this kind yet."}
+            {waitingOnMe ? t("Nothing is waiting on you.") : t("Nothing of this kind yet.")}
           </p>
           <Button
             variant="secondary"
@@ -175,11 +190,11 @@ export function DeliverablesPanel({
               setWaitingOnMe(false);
             }}
           >
-            Show everything
+            {t("Show everything")}
           </Button>
         </div>
       ) : (
-        <ul aria-label="Deliverables" className={DELIVERABLES_GRID}>
+        <ul aria-label={t("Deliverables")} className={DELIVERABLES_GRID}>
           {shown.map((post) => (
             <li key={post.id} className="min-w-0">
               <DeliverableCard post={post} showClient={client === null} />

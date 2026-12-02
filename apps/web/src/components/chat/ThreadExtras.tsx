@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { CampaignDto } from "@enmo/shared";
 import { ContractAction } from "@/components/contracts/ContractAction";
 import { MediaPlanSection } from "@/components/media-plan/MediaPlanSection";
@@ -26,7 +27,7 @@ export function ThreadExtras({ campaign }: { campaign: CampaignDto }) {
       {/* keyed, so it opens when the first contract or plan arrives after the page has loaded */}
       <details key={inUse ? "in-use" : "unused"} open={inUse}>
         <summary className="cursor-pointer text-sm font-medium text-steel hover:text-paper">
-          Contract and media plan
+          {t("Contract and media plan")}
         </summary>
         <div className="mt-4 flex flex-col gap-4">
           <ContractAction campaign={campaign} />

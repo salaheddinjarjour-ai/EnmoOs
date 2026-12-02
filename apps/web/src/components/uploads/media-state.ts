@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+
 /*
  * What a video or audio player says to the person while a private file starts: nothing until they
  * press play, a loading note while it starts, buffers or seeks, and a plain sentence when the file
@@ -36,9 +38,11 @@ export type MediaNoun = "recording" | "clip";
 
 /** The sentence shown in place of a player whose file can't be read. */
 export function mediaUnavailableMessage(noun: MediaNoun): string {
-  return `This ${noun} can't be opened. It may have been removed.`;
+  return noun === "clip"
+    ? t("This clip can't be opened. It may have been removed.")
+    : t("This recording can't be opened. It may have been removed.");
 }
 
 export function mediaLoadingMessage(noun: MediaNoun): string {
-  return `Loading the ${noun}…`;
+  return noun === "clip" ? t("Loading the clip…") : t("Loading the recording…");
 }

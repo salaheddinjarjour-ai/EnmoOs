@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { SKILL_MAX_CHARS, type ClientDto, type ClientSkillResponse } from "@enmo/shared";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -41,12 +42,12 @@ export function SkillFileEditor({
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>{errorMessage(skill.error)}</FormAlert>
-        <Button onClick={() => void skill.refetch()}>Try again</Button>
+        <Button onClick={() => void skill.refetch()}>{t("Try again")}</Button>
       </div>
     );
   }
   return (
-    <LoadingRegion label="Loading the skill file">
+    <LoadingRegion label={t("Loading the skill file")}>
       <Skeleton className="h-96 w-full rounded-xl" />
     </LoadingRegion>
   );
@@ -85,7 +86,10 @@ function SkillForm({
         onSuccess: (next) => {
           setEdit(null);
           setNote("");
-          toast.success("Skill file saved", `Version ${next.version} is what the agents read now.`);
+          toast.success(
+            t("Skill file saved"),
+            t("Version {version} is what the agents read now.", { version: next.version }),
+          );
         },
       },
     );
@@ -95,29 +99,31 @@ function SkillForm({
     <div className="flex flex-col gap-12">
       <EditorForm onSubmit={submit}>
         <EditorSection
-          title="Skill file"
+          title={t("Skill file")}
           description={
             <>
-              What every agent reads about <UserText>{client.name}</UserText> before it writes: what
-              the business does, who it serves, how it sounds, what to say and what to avoid. Plain
-              Markdown. Each save makes a new version, and earlier ones stay in the list below.
+              {rich(
+                "What every agent reads about {client} before it writes: what the business does, who it serves, how it sounds, what to say and what to avoid. Plain Markdown. Each save makes a new version, and earlier ones stay in the list below.",
+                { client: <UserText>{client.name}</UserText> },
+              )}
             </>
           }
         >
           {saved ? (
             <p className="text-xs text-steel">
-              Version {saved.version} · {SKILL_SOURCE_LABEL[saved.source]}
+              {t("Version {version}", { version: saved.version })}
+              {` · ${SKILL_SOURCE_LABEL[saved.source]} · `}
               {saved.createdBy ? (
                 <>
-                  {" "}
-                  · <Name>{saved.createdBy.name}</Name>
+                  <Name>{saved.createdBy.name}</Name>
+                  {" · "}
                 </>
-              ) : null}{" "}
-              · <RelativeTime iso={saved.createdAt} />
+              ) : null}
+              <RelativeTime iso={saved.createdAt} />
             </p>
           ) : (
             <p className="text-xs text-steel">
-              No skill file yet. Write one, or read the website below to get a first draft.
+              {t("No skill file yet. Write one, or read the website below to get a first draft.")}
             </p>
           )}
           {newer && dirty ? (
@@ -125,26 +131,26 @@ function SkillForm({
               <span className="flex flex-wrap items-center gap-3">
                 {/* One span, so the name's <bdi> doesn't become a flex item of its own. */}
                 <span>
-                  Version {newer.version}
-                  {newer.createdBy ? (
-                    <>
-                      {" "}
-                      (<Name>{newer.createdBy.name}</Name>)
-                    </>
-                  ) : (
-                    ` (${SKILL_SOURCE_LABEL[newer.source]})`
-                  )}{" "}
-                  was saved while you were editing. Saving is refused until you load it, which
-                  replaces your changes.
+                  {rich(
+                    "Version {version} ({by}) was saved while you were editing. Saving is refused until you load it, which replaces your changes.",
+                    {
+                      version: newer.version,
+                      by: newer.createdBy ? (
+                        <Name>{newer.createdBy.name}</Name>
+                      ) : (
+                        SKILL_SOURCE_LABEL[newer.source]
+                      ),
+                    },
+                  )}
                 </span>
                 <Button size="sm" onClick={() => setEdit(null)}>
-                  Load version {newer.version}
+                  {rich("Load version {version}", { version: newer.version })}
                 </Button>
               </span>
             </FormAlert>
           ) : null}
           <Textarea
-            label="Skill file"
+            label={t("Skill file")}
             labelHidden
             value={view.text}
             onChange={(event) => type(event.target.value)}
@@ -162,16 +168,16 @@ function SkillForm({
               className="w-fit"
               onClick={() => type(skillTemplate(client.name))}
             >
-              Start from the usual sections
+              {t("Start from the usual sections")}
             </Button>
           ) : null}
           {readOnlyReason === null ? (
             <Input
-              label="What changed (optional)"
+              label={t("What changed (optional)")}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               maxLength={200}
-              placeholder="Added the opening hours"
+              placeholder={t("Added the opening hours")}
             />
           ) : null}
         </EditorSection>
@@ -180,7 +186,7 @@ function SkillForm({
           saving={save.isPending}
           error={save.isError ? errorMessage(save.error) : null}
           invalid={newer !== null && dirty}
-          saveLabel="Save as a new version"
+          saveLabel={t("Save as a new version")}
           onDiscard={() => setEdit(null)}
           readOnlyReason={readOnlyReason}
         />

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { ClientDto } from "@enmo/shared";
 import { OnboardingPanel } from "@/components/clients/OnboardingPanel";
 import { BrandKitPanel } from "@/components/profile/BrandKitPanel";
@@ -23,7 +24,7 @@ export function ProfileTab({
   // Saving needs clientProfile.write, which Managers and Admins hold.
   const canWrite = useCan("clientProfile.write");
   const reason =
-    readOnlyReason ?? (canWrite ? null : "View only · Managers and Admins edit client settings");
+    readOnlyReason ?? (canWrite ? null : t("View only · Managers and Admins edit client settings"));
 
   return (
     <div className="flex flex-col gap-12">

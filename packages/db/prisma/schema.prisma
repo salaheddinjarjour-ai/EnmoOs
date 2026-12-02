@@ -213,6 +213,9 @@ model User {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 
+  /// "en" or "ar": the language they chose for the app; null until they choose.
+  language String?
+
   passwordResets     PasswordReset[] @relation("PasswordResetSubject")
   passwordResetsMade PasswordReset[] @relation("PasswordResetIssuer")
 

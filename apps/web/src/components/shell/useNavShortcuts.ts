@@ -13,6 +13,15 @@ import {
 } from "@/lib/nav";
 
 /**
+ * The letter on the key that was pressed. With an Arabic layout the G key reports "ل", so there it
+ * is read from the key's place on the keyboard.
+ */
+function letterOf(event: KeyboardEvent): string {
+  if (/^[a-z]$/i.test(event.key)) return event.key;
+  return /^Key([A-Z])$/.exec(event.code)?.[1] ?? event.key;
+}
+
+/**
  * The navigation's keyboard layer: G then a screen's letter opens it. Keys typed into a field,
  * with a modifier held, or behind an open dialog are left alone. Returns whether a chord is
  * waiting for its second key.
@@ -45,7 +54,7 @@ export function useNavShortcuts({
     }
     if (pendingRef.current) {
       setChord(false);
-      const item = navItemForShortcut(event.key, items);
+      const item = navItemForShortcut(letterOf(event), items);
       if (!item) return;
       event.preventDefault();
       onNavigate?.();
@@ -53,7 +62,7 @@ export function useNavShortcuts({
       router.push(navHref(item, currentClientIdNow()));
       return;
     }
-    if (event.key.toLowerCase() === NAV_CHORD_LEADER) {
+    if (letterOf(event).toLowerCase() === NAV_CHORD_LEADER) {
       setChord(true);
     }
   });

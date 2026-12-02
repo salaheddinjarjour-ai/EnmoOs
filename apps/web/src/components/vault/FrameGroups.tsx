@@ -1,5 +1,6 @@
 "use client";
 
+import { richPlural, t } from "@/i18n";
 import { ASPECT_RATIO_SIZE, MASTER_ASPECT_RATIO, type AssetDto } from "@enmo/shared";
 import { Button } from "@/components/ui/Button";
 import { usePostsById } from "@/hooks/usePosts";
@@ -48,7 +49,7 @@ export function FrameGroups({
         return (
           <section
             key={group.masterId ?? "without-master"}
-            aria-label={`Cut from ${name}`}
+            aria-label={t("Cut from {name}", { name })}
             className="flex flex-col gap-4"
           >
             <header className="flex items-center gap-3 border-b border-line pb-3">
@@ -63,25 +64,28 @@ export function FrameGroups({
               ) : null}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate tabular-nums text-xs text-paper">
-                  {name} <span className="text-steel">· master</span>
+                  <bdi>{name}</bdi> <span className="text-steel">{t("· master")}</span>
                 </span>
                 <span className="truncate text-xs text-steel">
-                  {group.frames.length} {group.frames.length === 1 ? "frame" : "frames"} ·{" "}
-                  {first.campaign?.name ?? first.client.name}
+                  {richPlural(
+                    group.frames.length,
+                    { one: "{count} frame · {campaign}", other: "{count} frames · {campaign}" },
+                    { campaign: first.campaign?.name ?? first.client.name },
+                  )}
                 </span>
               </div>
               {group.masterId ? (
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Open the master ${name}`}
+                  aria-label={t("Open the master {name}", { name })}
                   onClick={() => onOpen(group.masterId!)}
                 >
-                  Open master
+                  {t("Open master")}
                 </Button>
               ) : null}
             </header>
-            <ul aria-label={`Frames cut from ${name}`} className={gridClassName}>
+            <ul aria-label={t("Frames cut from {name}", { name })} className={gridClassName}>
               {group.frames.map((frame) => {
                 const place = frame.variantId ? (places.get(frame.variantId) ?? null) : null;
                 return (

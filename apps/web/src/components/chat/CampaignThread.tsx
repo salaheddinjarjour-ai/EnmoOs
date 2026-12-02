@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tPlural } from "@/i18n";
 import type { AgentTaskDto, CampaignDto, ChatMessageDto, PostDto } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -80,7 +81,7 @@ export function CampaignThread({ campaignId }: { campaignId: string }) {
 
   if (campaign.isPending) {
     return (
-      <LoadingRegion label="Loading the campaign">
+      <LoadingRegion label={t("Loading the campaign")}>
         <Skeleton className="mb-4 h-4 w-40" />
         <Skeleton className="mb-10 h-10 w-2/3" />
         <SkeletonText lines={4} className="max-w-2xl" />
@@ -92,18 +93,18 @@ export function CampaignThread({ campaignId }: { campaignId: string }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>
-          {missing ? "This campaign doesn't exist." : errorMessage(campaign.error)}
+          {missing ? t("This campaign doesn't exist.") : errorMessage(campaign.error)}
         </FormAlert>
         <div className="flex gap-2">
           <Link
             href="/brief"
             className="text-sm text-steel underline underline-offset-4 hover:text-paper"
           >
-            Back to Brief
+            {t("Back to Brief")}
           </Link>
           {missing ? null : (
             <Button size="sm" onClick={() => void campaign.refetch()}>
-              Try again
+              {t("Try again")}
             </Button>
           )}
         </div>
@@ -253,9 +254,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
     }
     const field =
       (wanted === "reply"
-        ? root.querySelector<HTMLTextAreaElement>(
-            'section[aria-label="Clarifying question"] textarea:not(:disabled)',
-          )
+        ? root.querySelector<HTMLTextAreaElement>("[data-clarify] textarea:not(:disabled)")
         : null) ??
       root.querySelector<HTMLTextAreaElement>("[data-composer] textarea:not(:disabled)");
     field?.focus({ preventScroll: true });
@@ -323,9 +322,9 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
             onToggle={() => setConversationOpen(!conversationOpen)}
           >
             {messages.isPending ? (
-              <LoadingRegion label="Loading the thread">
+              <LoadingRegion label={t("Loading the thread")}>
                 <div className="flex flex-col gap-8">
-                  <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
+                  <Skeleton className="ms-auto h-20 w-2/3 rounded-2xl" />
                   <SkeletonText lines={3} className="max-w-xl" />
                 </div>
               </LoadingRegion>
@@ -333,7 +332,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
               <div className="flex flex-col items-start gap-4">
                 <FormAlert>{errorMessage(messages.error)}</FormAlert>
                 <Button size="sm" onClick={() => void messages.refetch()}>
-                  Try again
+                  {t("Try again")}
                 </Button>
               </div>
             ) : (
@@ -397,22 +396,22 @@ function Conversation({
   // The live progress line is the team's work, not a message someone wrote.
   const count = messages?.filter((message) => message.kind !== "PROGRESS").length;
   return (
-    <section aria-label="Conversation section" className="flex flex-col">
+    <section aria-label={t("Conversation section")} className="flex flex-col">
       <h2 className="mb-6">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={onToggle}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-left transition-colors duration-200 hover:bg-raised"
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-start transition-colors duration-200 hover:bg-raised"
         >
           <span className="flex flex-wrap items-baseline gap-x-2.5">
             <span className="font-display text-base font-semibold tracking-tight text-paper">
-              Conversation
+              {t("Conversation")}
             </span>
             {count === undefined ? null : (
               <span className="text-xs tabular-nums text-steel">
-                {count} {count === 1 ? "message" : "messages"}
+                {tPlural(count, { one: "{count} message", other: "{count} messages" })}
               </span>
             )}
           </span>
@@ -487,8 +486,8 @@ function ThreadBody({
             campaignId={campaign.id}
             label={
               messages.at(-1)?.kind === "BRIEF" || campaign.status === "PLANNING"
-                ? "Manager is drafting the plan…"
-                : "Manager is thinking…"
+                ? t("Manager is drafting the plan…")
+                : t("Manager is thinking…")
             }
           />
         </div>

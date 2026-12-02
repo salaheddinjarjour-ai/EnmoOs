@@ -1,14 +1,15 @@
+import { t, tMessage, tPlural } from "@/i18n";
 import {
   missingMetricsScopes,
   missingPublishScopes,
   OAuthResultQuery,
-  PLATFORM_LABEL,
   tiktokTokenDueForRefresh,
   type OAuthProviderName,
   type OAuthSelectionAccount,
   type Platform,
   type SocialAccountDto,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 
 /*
  * The Accounts tab's view model (DESIGN §E "OAuth", §F "Meta"): how a connected account is named
@@ -38,25 +39,25 @@ export function accountNames(account: SocialAccountDto): AccountNames {
       return {
         primary: `@${meta.username ?? account.handle}`,
         secondary: meta.pageName
-          ? `Instagram · via ${meta.pageName}`
-          : `Instagram · ${account.displayName ?? account.externalId}`,
+          ? t("Instagram · via {page}", { page: meta.pageName })
+          : t("Instagram · {account}", { account: account.displayName ?? account.externalId }),
       };
     case "FACEBOOK":
       return {
         primary: meta.pageName ?? `@${account.handle}`,
-        secondary: `Facebook Page · ${account.externalId}`,
+        secondary: t("Facebook Page · {id}", { id: account.externalId }),
       };
     case "TIKTOK":
       return {
         primary: `@${meta.username ?? account.handle}`,
-        secondary: `TikTok · ${account.displayName ?? account.externalId}`,
+        secondary: t("TikTok · {account}", { account: account.displayName ?? account.externalId }),
       };
   }
 }
 
-export function accountSource(account: SocialAccountDto): "OAuth" | "Manual" | null {
+export function accountSource(account: SocialAccountDto): string | null {
   if (account.meta.source === "oauth") return "OAuth";
-  if (account.meta.source === "manual") return "Manual";
+  if (account.meta.source === "manual") return t("Manual");
   return null;
 }
 
@@ -160,16 +161,20 @@ export function selectionName(account: OAuthSelectionAccount): string {
 
 /** "Facebook Page · 1000…1", "Instagram · via Qahwa Co". */
 export function selectionDetail(account: OAuthSelectionAccount): string {
-  if (account.platform === "FACEBOOK") return `Facebook Page · ${account.externalId}`;
-  const via = account.meta.pageName ? `via ${account.meta.pageName}` : account.externalId;
+  if (account.platform === "FACEBOOK") return t("Facebook Page · {id}", { id: account.externalId });
+  const via = account.meta.pageName
+    ? t("via {page}", { page: account.meta.pageName })
+    : account.externalId;
   return `${PLATFORM_LABEL[account.platform]} · ${via}`;
 }
 
 /** Why an account can't be picked, or null when it can. */
 export function selectionBlock(account: OAuthSelectionAccount): string | null {
   if (account.status !== "taken") return null;
-  const owner = account.takenBy?.clientName ?? "another client";
-  return `Already connected to ${owner}. Disconnect it there first.`;
+  const owner = account.takenBy?.clientName;
+  return owner
+    ? t("Already connected to {client}. Disconnect it there first.", { client: owner })
+    : t("Already connected to another client. Disconnect it there first.");
 }
 
 /**
@@ -224,14 +229,28 @@ export function withoutOAuthResult(search: string): string {
 }
 
 const PROVIDER_LABEL: Readonly<Record<OAuthProviderName, string>> = {
-  meta: "Meta",
-  tiktok: "TikTok",
+  meta: t("Meta"),
+  tiktok: t("TikTok"),
 };
 
 const CONNECTED_DETAIL: Readonly<Record<OAuthProviderName, string>> = {
-  meta: "Each account you picked is connected with an encrypted long-lived token. Where several share a platform, choose the one the Publisher posts through.",
-  tiktok: "The account can publish now. Its tokens are encrypted at rest.",
+  meta: t(
+    "Each account you picked is connected with an encrypted long-lived token. Where several share a platform, choose the one the Publisher posts through.",
+  ),
+  tiktok: t("The account can publish now. Its tokens are encrypted at rest."),
 };
+
+/** "2 Meta accounts connected". */
+export function accountsConnected(count: number, provider: OAuthProviderName): string {
+  return tPlural(
+    count,
+    {
+      one: "{count} {provider} account connected",
+      other: "{count} {provider} accounts connected",
+    },
+    { provider: PROVIDER_LABEL[provider] },
+  );
+}
 
 export interface OAuthNotice {
   tone: "success" | "error";
@@ -244,15 +263,17 @@ export function oauthNotice(result: OAuthResultQuery): OAuthNotice {
   if (result.outcome === "choose") {
     return {
       tone: "success",
-      title: `Choose the ${provider} accounts to connect`,
-      description: "Pick this client's Pages and Instagram accounts from what Meta returned.",
+      title: t("Choose the {provider} accounts to connect", { provider }),
+      description: t("Pick this client's Pages and Instagram accounts from what Meta returned."),
     };
   }
   if (result.outcome === "error") {
     return {
       tone: "error",
-      title: `Couldn't connect ${provider}`,
-      description: result.message ?? "Start the connection again from the client's accounts.",
+      title: t("Couldn't connect {provider}", { provider }),
+      description: result.message
+        ? tMessage(result.message)
+        : t("Start the connection again from the client's accounts."),
     };
   }
   const count = result.connected;
@@ -260,8 +281,8 @@ export function oauthNotice(result: OAuthResultQuery): OAuthNotice {
     tone: "success",
     title:
       count === undefined
-        ? `${provider} connected`
-        : `${count} ${provider} account${count === 1 ? "" : "s"} connected`,
+        ? t("{provider} connected", { provider })
+        : accountsConnected(count, result.oauth),
     description: CONNECTED_DETAIL[result.oauth],
   };
 }

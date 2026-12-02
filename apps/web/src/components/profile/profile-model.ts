@@ -1,3 +1,4 @@
+import { intlLocale, t, tMessage, tPlural } from "@/i18n";
 import {
   BrandFont,
   DEFAULT_VISUAL_STYLE,
@@ -19,22 +20,39 @@ export const PALETTE_SLOTS = ["primary", "secondary", "accent", "background", "t
 export type PaletteSlot = (typeof PALETTE_SLOTS)[number];
 
 export const PALETTE_LABEL: Record<PaletteSlot, string> = {
-  primary: "Primary",
-  secondary: "Secondary",
-  accent: "Accent",
-  background: "Background",
-  text: "Text",
+  primary: t("Primary"),
+  secondary: t("Secondary"),
+  accent: t("Accent"),
+  background: t("Background"),
+  text: t("Text"),
+};
+
+/** The same as names of their own, for the box each colour is typed in. */
+export const PALETTE_COLOUR_LABEL: Record<PaletteSlot, string> = {
+  primary: t("Primary colour"),
+  secondary: t("Secondary colour"),
+  accent: t("Accent colour"),
+  background: t("Background colour"),
+  text: t("Text colour"),
 };
 
 export const TYPE_SLOTS = ["display", "body"] as const;
 export type TypeSlot = (typeof TYPE_SLOTS)[number];
 
-export const TYPE_LABEL: Record<TypeSlot, string> = { display: "Headlines", body: "Body text" };
+export const TYPE_LABEL: Record<TypeSlot, string> = {
+  display: t("Headlines"),
+  body: t("Body text"),
+};
+
+export const TYPE_FONT_LABEL: Record<TypeSlot, string> = {
+  display: t("Headlines font"),
+  body: t("Body text font"),
+};
 
 export const FONT_LABEL: Record<BrandFont, string> = {
   SPACE_GROTESK: "Space Grotesk",
   INTER: "Inter",
-  JETBRAINS_MONO: "JetBrains Mono",
+  JETBRAINS_MONO: t("JetBrains Mono"),
   POPPINS: "Poppins",
   TAJAWAL: "Tajawal",
 };
@@ -57,12 +75,12 @@ export const STATUS_WORDS: Record<
   ProposalStatus,
   { label: string; tone: "neutral" | "muted" | "positive" | "warning" | "negative" }
 > = {
-  QUEUED: { label: "Waiting to start", tone: "muted" },
-  RUNNING: { label: "Reading the site", tone: "warning" },
-  READY: { label: "Ready to review", tone: "positive" },
-  FAILED: { label: "Could not read the site", tone: "negative" },
-  APPLIED: { label: "Applied", tone: "neutral" },
-  DISMISSED: { label: "Set aside", tone: "muted" },
+  QUEUED: { label: t("Waiting to start"), tone: "muted" },
+  RUNNING: { label: t("Reading the site"), tone: "warning" },
+  READY: { label: t("Ready to review"), tone: "positive" },
+  FAILED: { label: t("Could not read the site"), tone: "negative" },
+  APPLIED: { label: t("Applied"), tone: "neutral" },
+  DISMISSED: { label: t("Set aside##status"), tone: "muted" },
 };
 
 export function isScanActive(proposals: readonly BrandKitProposalDto[]): boolean {
@@ -95,14 +113,20 @@ export function brandKitNotice(
   if (active) {
     return {
       kind: "reading",
-      text: `Reading ${siteName(active.url)} for a logo, colours and fonts. The proposal appears on the Profile tab.`,
+      text: t(
+        "Reading {site} for a logo, colours and fonts. The proposal appears on the Profile tab.",
+        { site: siteName(active.url) },
+      ),
     };
   }
   const ready = proposalToReview(proposals);
   if (!ready) return null;
   return {
     kind: "ready",
-    text: `A brand kit from ${siteName(ready.url)} is ready to review on the Profile tab. Nothing changes until you apply it.`,
+    text: t(
+      "A brand kit from {site} is ready to review on the Profile tab. Nothing changes until you apply it.",
+      { site: siteName(ready.url) },
+    ),
   };
 }
 
@@ -144,9 +168,9 @@ export function typeSlotIsSet(style: VisualStyleTokens, slot: TypeSlot): boolean
 }
 
 /** The word before the client's current value on a review row. */
-export function currentNote(use: boolean, isSet: boolean): "Keep current" | "Replaces" | "Default" {
-  if (!isSet) return "Default";
-  return use ? "Replaces" : "Keep current";
+export function currentNote(use: boolean, isSet: boolean): string {
+  if (!isSet) return t("Default");
+  return use ? t("Replaces") : t("Keep current");
 }
 
 /**
@@ -202,28 +226,31 @@ export function toReviewDraft(
   };
 }
 
+const tooLong = (max: number) =>
+  t("Keep it under {max} characters", { max: max.toLocaleString(intlLocale("en-US")) });
+
 export type DraftErrorKey = "logo" | `palette.${PaletteSlot}` | "voice" | "skill";
 
 /** The first problem with each ticked part. */
 export function draftErrors(draft: ReviewDraft): Partial<Record<DraftErrorKey, string>> {
   const errors: Partial<Record<DraftErrorKey, string>> = {};
-  if (draft.logo.use && draft.logo.url === null) errors.logo = "Pick a logo";
+  if (draft.logo.use && draft.logo.url === null) errors.logo = t("Pick a logo");
   for (const slot of PALETTE_SLOTS) {
     const { use, hex } = draft.palette[slot];
-    if (use && !HEX.test(hex.trim())) errors[`palette.${slot}`] = "Use a colour like #7A4B2A";
+    if (use && !HEX.test(hex.trim())) errors[`palette.${slot}`] = t("Use a colour like #7A4B2A");
   }
   if (draft.voice.use) {
     const text = draft.voice.text.trim();
-    if (text === "") errors.voice = "Write the voice, or untick it";
+    if (text === "") errors.voice = t("Write the voice, or untick it");
     else if (text.length > VOICE_MAX_CHARS) {
-      errors.voice = `Keep it under ${VOICE_MAX_CHARS.toLocaleString("en-US")} characters`;
+      errors.voice = tooLong(VOICE_MAX_CHARS);
     }
   }
   if (draft.skill.use) {
     const text = draft.skill.text;
-    if (text.trim() === "") errors.skill = "Write the skill file, or untick it";
+    if (text.trim() === "") errors.skill = t("Write the skill file, or untick it");
     else if (text.length > SKILL_MAX_CHARS) {
-      errors.skill = `Keep it under ${SKILL_MAX_CHARS.toLocaleString("en-US")} characters`;
+      errors.skill = tooLong(SKILL_MAX_CHARS);
     }
   }
   return errors;
@@ -239,6 +266,26 @@ export function chosenCount(draft: ReviewDraft): number {
     draft.voice.use,
     draft.skill.use,
   ].filter(Boolean).length;
+}
+
+/**
+ * What was saved, once the ticked parts of a proposal are applied or accepted. The server adds a
+ * sentence when it had to leave something out (a logo it could not copy from the site).
+ */
+export function savedParts(
+  count: number,
+  client: string,
+  notice: string | null | undefined,
+): string {
+  const saved = tPlural(
+    count,
+    {
+      one: "One part is saved to {client}.",
+      other: "{count} parts are saved to {client}.",
+    },
+    { client },
+  );
+  return notice ? `${saved} ${tMessage(notice)}` : saved;
 }
 
 /** The request that applies exactly the ticked parts, with the values as edited. */
@@ -271,13 +318,16 @@ export function skillIsDirty(text: string, savedText: string): boolean {
 
 /** The word for where a version came from. */
 export const SKILL_SOURCE_LABEL = {
-  ONBOARDING: "Onboarding",
-  MANUAL: "Edited by hand",
-  ANALYST: "The Analyst",
-  BRAND_KIT: "Website scan",
+  ONBOARDING: t("Onboarding"),
+  MANUAL: t("Edited by hand"),
+  ANALYST: t("The Analyst"),
+  BRAND_KIT: t("Website scan"),
 } as const;
 
-/** The usual sections, for a client with no skill file yet. */
+/**
+ * The usual sections, for a client with no skill file yet. English in both languages: they are the
+ * headings the website scan and the onboarding write, and the agents know the file by them.
+ */
 export function skillTemplate(clientName: string): string {
   return [
     `# ${clientName}`,

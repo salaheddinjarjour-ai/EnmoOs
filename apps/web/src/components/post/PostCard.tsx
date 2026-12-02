@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage } from "@/i18n";
 import type { Platform, PostDto } from "@enmo/shared";
 import { useState } from "react";
 import { viewerTimeZone } from "@/components/calendar/zoned-time";
@@ -8,6 +9,7 @@ import { ClientAnswerLine } from "@/components/review/ClientAnswerLine";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { UserText } from "@/components/ui/UserText";
 import { useClient } from "@/hooks/useClients";
 import { formatCalendarDay, qaNoteOf } from "./format";
 import { PlatformChips, PostTypeChip } from "./PlatformChips";
@@ -44,13 +46,17 @@ export interface PostCardProps {
 function roundLine(post: PostDto): string | null {
   const approval = post.currentApproval;
   if (post.status === "CHANGES_REQUESTED" || (post.status === "DRAFTING" && post.revision > 0)) {
-    return "Making your changes";
+    return t("Making your changes");
   }
   if (!approval || approval.status !== "PENDING") return null;
   const waiting = approval.canDecide
-    ? "Waiting for your OK"
-    : `Waiting on ${approval.stepName ?? "someone else"}`;
-  return approval.round > 1 ? `Version ${approval.round} · ${waiting}` : waiting;
+    ? t("Waiting for your OK")
+    : t("Waiting on {stepName}", {
+        stepName: approval.stepName ? tMessage(approval.stepName) : t("someone else"),
+      });
+  return approval.round > 1
+    ? t("Version {round} · {waiting}", { round: approval.round, waiting })
+    : waiting;
 }
 
 export function PostCard({ post, variant = "full", onOpen, className }: PostCardProps) {
@@ -59,6 +65,8 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
   const [drawer, setDrawer] = useState<{ mode: DrawerMode; platform: Platform | null } | null>(
     null,
   );
+
+  const attention = post.attentionReason ? tMessage(post.attentionReason) : null;
 
   const open = (mode: DrawerMode, platform: Platform | null = null) =>
     onOpen ? onOpen(post, mode) : setDrawer({ mode, platform });
@@ -83,7 +91,9 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
     const compact = variant === "compact";
     return (
       <article
-        aria-label={compact ? `Post ${post.ref}` : `Thumbnail of ${post.ref}`}
+        aria-label={
+          compact ? t("Post {ref}", { ref: post.ref }) : t("Thumbnail of {ref}", { ref: post.ref })
+        }
         className={cx(
           frame,
           "flex items-start gap-2.5 p-2 hover:-translate-y-px hover:border-paper/20",
@@ -99,19 +109,21 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
               <PlatformChips platforms={post.platforms} compact />
             </div>
             <p className="line-clamp-2 text-xs leading-snug break-words text-steel">
-              {post.copy?.caption ?? post.angle ?? "Drafting…"}
+              {post.copy?.caption ?? post.angle ?? t("Drafting…")}
             </p>
             <div className="flex items-center gap-1.5">
               <PostTypeChip type={post.type} />
               {post.needsAttention || post.failed ? (
                 <span
-                  title={post.attentionReason ?? (post.failed ? "Failed" : "Needs attention")}
+                  title={attention ?? (post.failed ? t("Failed") : t("Needs attention"))}
                   className={cx(
                     "size-1.5 shrink-0 rounded-full",
                     post.failed ? "bg-red-400" : "bg-amber-300",
                   )}
                 >
-                  <span className="sr-only">{post.failed ? "Failed" : "Needs attention"}</span>
+                  <span className="sr-only">
+                    {post.failed ? t("Failed") : t("Needs attention")}
+                  </span>
                 </span>
               ) : null}
             </div>
@@ -121,7 +133,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
         <button
           type="button"
           onClick={() => open("view")}
-          aria-label={`Open ${post.ref} details`}
+          aria-label={t("Open {ref} details", { ref: post.ref })}
           className="absolute inset-0 rounded-xl"
         />
         {drawerElement}
@@ -132,13 +144,16 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
   const round = roundLine(post);
   const qaNote = qaNoteOf(post.qaNotes);
   return (
-    <article aria-label={`Post ${post.ref}`} className={cx(frame, "flex gap-4 p-4")}>
+    <article
+      aria-label={t("Post {ref}", { ref: post.ref })}
+      className={cx(frame, "flex gap-4 p-4")}
+    >
       <div className="relative shrink-0">
         <PostPreview post={post} palette={palette} />
         <button
           type="button"
           onClick={() => open("view")}
-          aria-label={`Open ${post.ref} details`}
+          aria-label={t("Open {ref} details", { ref: post.ref })}
           className="absolute inset-0 rounded-lg transition-colors duration-200 ease-enmo hover:bg-paper/[0.03]"
         />
       </div>
@@ -153,8 +168,8 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
             failed={post.failed}
           />
           {post.needsAttention ? (
-            <Badge tone="warning" title={post.attentionReason ?? undefined}>
-              Needs attention
+            <Badge tone="warning" title={attention ?? undefined}>
+              {t("Needs attention")}
             </Badge>
           ) : null}
         </header>
@@ -184,7 +199,7 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
             {post.copy.caption}
           </p>
         ) : (
-          <p className="text-sm text-steel">{post.angle ?? "The Copywriter is on it."}</p>
+          <p className="text-sm text-steel">{post.angle ?? t("The Copywriter is on it.")}</p>
         )}
         {qaNote ? (
           <p
@@ -195,15 +210,15 @@ export function PostCard({ post, variant = "full", onOpen, className }: PostCard
                 : "border-line text-steel",
             )}
           >
-            <span className="mr-1.5 text-xs font-medium">Manager QA</span>
-            {qaNote.text}
+            <span className="me-1.5 text-xs font-medium">{t("Manager QA")}</span>
+            <UserText>{qaNote.text}</UserText>
           </p>
         ) : null}
         {round ? <p className="text-xs text-steel font-medium">{round}</p> : null}
         <div className="mt-auto flex flex-wrap items-center gap-2">
           <PostActions post={post} onEdit={() => open("edit")} />
           <ButtonLink href={studioHref(post.id)} variant="ghost" size="sm">
-            Open in Studio
+            {t("Open in Studio")}
           </ButtonLink>
         </div>
       </div>

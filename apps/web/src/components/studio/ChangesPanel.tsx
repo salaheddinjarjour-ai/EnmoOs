@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { VerbatimText, type FeedbackTarget, type PostDto } from "@enmo/shared";
 import { useState } from "react";
 import { agentsCanRevise } from "@/components/clips/clip-post-model";
@@ -10,6 +11,7 @@ import { FormAlert } from "@/components/ui/Field";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatDateTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import { useDecide } from "@/hooks/useApprovals";
 import { errorMessage } from "@/lib/api";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
@@ -34,9 +36,9 @@ import {
  */
 
 const TARGETS: ReadonlyArray<{ value: FeedbackTarget; label: string; hint: string }> = [
-  { value: "COPY", label: "Words", hint: "The Copywriter redrafts." },
-  { value: "VISUAL", label: "Visuals", hint: "The Visual Director reshoots." },
-  { value: "BOTH", label: "Both", hint: "Words first, then new visuals." },
+  { value: "COPY", label: t("Words"), hint: t("The Copywriter redrafts.") },
+  { value: "VISUAL", label: t("Visuals"), hint: t("The Visual Director reshoots.") },
+  { value: "BOTH", label: t("Both"), hint: t("Words first, then new visuals.") },
 ];
 
 export function ChangesPanel({
@@ -83,7 +85,7 @@ export function ChangesPanel({
     const requestId = post.currentApproval?.id;
     if (!requestId || !canSend) return;
     if (!VerbatimText.safeParse(feedback).success) {
-      setError("Pin a note, or say what should change.");
+      setError(t("Pin a note, or say what should change."));
       return;
     }
     setError(null);
@@ -92,8 +94,10 @@ export function ChangesPanel({
       {
         onSuccess: () => {
           toast.success(
-            `Changes requested on ${post.ref}`,
-            "The team has your notes, word for word. The canvas updates here as the new version lands.",
+            t("Changes requested on {ref}", { ref: post.ref }),
+            t(
+              "The team has your notes, word for word. The canvas updates here as the new version lands.",
+            ),
           );
           onNotesChange([]);
           setText("");
@@ -106,12 +110,13 @@ export function ChangesPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-label="Asked so far" className="flex flex-col gap-3">
+      <section aria-label={t("Asked so far")} className="flex flex-col gap-3">
         <ClientAnswerLine review={post.clientReview} />
         {asked.length === 0 ? (
           <p className="text-sm leading-relaxed text-steel">
-            Nothing asked yet. Pick a place under the canvas, pin a note on it, and send your notes
-            to the team in one go.
+            {t(
+              "Nothing asked yet. Pick a place under the canvas, pin a note on it, and send your notes to the team in one go.",
+            )}
           </p>
         ) : (
           <ol className="flex flex-col gap-3">
@@ -123,7 +128,7 @@ export function ChangesPanel({
                 {entry.detail ? (
                   <blockquote
                     dir="auto"
-                    className="border-l-2 border-paper/20 pl-3 text-sm whitespace-pre-wrap text-paper/85"
+                    className="border-s-2 border-paper/20 ps-3 text-sm whitespace-pre-wrap text-paper/85"
                   >
                     {entry.detail}
                   </blockquote>
@@ -134,9 +139,9 @@ export function ChangesPanel({
         )}
       </section>
 
-      <section aria-label="Notes" className="flex flex-col gap-3">
+      <section aria-label={t("Notes")} className="flex flex-col gap-3">
         {notes.length > 0 ? (
-          <ul aria-label="Pinned notes" className="flex flex-col gap-2">
+          <ul aria-label={t("Pinned notes")} className="flex flex-col gap-2">
             {notes.map((note) => (
               <li
                 key={note.id}
@@ -146,13 +151,15 @@ export function ChangesPanel({
                   {placeLabel(note.place)}
                 </span>
                 <span className="min-w-0 flex-1 text-sm leading-snug text-paper/90">
-                  {note.text}
+                  <UserText>{note.text}</UserText>
                 </span>
                 <button
                   type="button"
-                  aria-label={`Remove the note on ${placeLabel(note.place)}`}
+                  aria-label={t("Remove the note on {placeLabel}", {
+                    placeLabel: placeLabel(note.place),
+                  })}
                   onClick={() => onNotesChange(notes.filter((other) => other.id !== note.id))}
-                  className="-mr-1 rounded p-1 text-steel transition-colors duration-200 hover:text-paper"
+                  className="-me-1 rounded p-1 text-steel transition-colors duration-200 hover:text-paper"
                 >
                   <svg
                     aria-hidden
@@ -172,37 +179,37 @@ export function ChangesPanel({
         ) : null}
         <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
           <Textarea
-            label={`Note on ${placeLabel(selected)}`}
+            label={t("Note on {placeLabel}", { placeLabel: placeLabel(selected) })}
             value={noteText}
             onChange={(event) => setNoteText(event.target.value)}
             rows={2}
             placeholder={
               selected.kind === "caption"
-                ? "Shorter, and lead with the offer."
-                : "Slower push-in, warmer light, keep the roll in frame."
+                ? t("Shorter, and lead with the offer.")
+                : t("Slower push-in, warmer light, keep the roll in frame.")
             }
-            hint="Pick another place under the canvas to pin a note there."
+            hint={t("Pick another place under the canvas to pin a note there.")}
             disabled={decide.isPending}
           />
           <div className="flex justify-end">
             <Button size="sm" onClick={pin} disabled={noteText.trim().length === 0}>
-              Pin the note
+              {t("Pin the note")}
             </Button>
           </div>
         </div>
       </section>
 
-      <section aria-label="Send" className="flex flex-col gap-4">
+      <section aria-label={t("Send")} className="flex flex-col gap-4">
         <Textarea
-          label="Anything else, in your own words"
+          label={t("Anything else, in your own words")}
           value={text}
           onChange={(event) => setText(event.target.value)}
           rows={3}
-          placeholder="Keep the ending as it is."
+          placeholder={t("Keep the ending as it is.")}
           disabled={decide.isPending}
         />
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-xs font-medium text-steel">Who does the work</legend>
+          <legend className="mb-2 text-xs font-medium text-steel">{t("Who does the work")}</legend>
           <div role="group" className="grid grid-cols-3 gap-1.5">
             {TARGETS.map((option) => {
               const disabled = option.value !== "COPY" && !visualsEnabled;
@@ -227,7 +234,9 @@ export function ChangesPanel({
               );
             })}
           </div>
-          <p className="text-xs text-steel">{TARGETS.find((t) => t.value === chosen)?.hint}</p>
+          <p className="text-xs text-steel">
+            {TARGETS.find((option) => option.value === chosen)?.hint}
+          </p>
         </fieldset>
         {error ? <FormAlert>{error}</FormAlert> : null}
         {notice ? <p className="text-sm leading-relaxed text-steel">{notice}</p> : null}
@@ -238,7 +247,7 @@ export function ChangesPanel({
             loading={decide.isPending}
             disabled={!canSend || feedback.length === 0}
           >
-            Send to the team
+            {t("Send to the team")}
           </Button>
         </div>
       </section>

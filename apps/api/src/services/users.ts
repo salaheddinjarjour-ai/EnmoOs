@@ -1,5 +1,6 @@
 import type { DbClient, DbTransaction, Prisma } from "@enmo/db";
 import {
+  AppLanguage,
   ApprovalChain,
   AUDIT_ACTIONS,
   chainShortfalls,
@@ -70,6 +71,7 @@ export const USER_DTO_SELECT = {
   createdAt: true,
   welcomedAt: true,
   phone: true,
+  language: true,
 } as const satisfies Prisma.UserSelect;
 
 export type UserDtoRow = Prisma.UserGetPayload<{ select: typeof USER_DTO_SELECT }>;
@@ -84,6 +86,7 @@ export function toUserDto(user: UserDtoRow): UserDto {
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
     phone: user.phone,
+    language: AppLanguage.nullable().catch(null).parse(user.language),
   };
 }
 

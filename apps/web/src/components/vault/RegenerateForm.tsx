@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { VERBATIM_TEXT_MAX_LENGTH } from "@enmo/shared";
 import Link from "next/link";
 import type { FormEvent } from "react";
@@ -46,42 +47,45 @@ export function RegenerateForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {designHref ? (
         <p className="text-sm leading-relaxed text-steel">
-          This version was made in Design. Regenerate asks the Visual Director for a fresh take of
-          the shot from its plan; it doesn&apos;t change the design. To change the design itself,
-          change it in{" "}
-          <Link
-            href={designHref}
-            className="text-paper underline underline-offset-4 transition-colors duration-200 hover:text-enmo"
-          >
-            Design
-          </Link>{" "}
-          and bring it in again.
+          {rich(
+            "This version was made in Design. Regenerate asks the Visual Director for a fresh take of the shot from its plan; it doesn't change the design. To change the design itself, change it in <link>Design</link> and bring it in again.",
+            {
+              link: (text) => (
+                <Link
+                  href={designHref}
+                  className="text-paper underline underline-offset-4 transition-colors duration-200 hover:text-enmo"
+                >
+                  {text}
+                </Link>
+              ),
+            },
+          )}
         </p>
       ) : (
         <p className="text-sm leading-relaxed text-steel">
-          Say what to change. The Visual Director gets this take&apos;s shot, the post&apos;s copy
-          and the brand back, and renders the next version here. Posts keep the current take until
-          the new one passes review.
+          {t(
+            "Say what to change. The Visual Director gets this take's shot, the post's copy and the brand back, and renders the next version here. Posts keep the current take until the new one passes review.",
+          )}
         </p>
       )}
       <Textarea
-        label="Instruction (optional)"
+        label={t("Instruction (optional)")}
         value={note}
         onChange={(event) => onNoteChange(event.target.value)}
         rows={3}
         maxLength={VERBATIM_TEXT_MAX_LENGTH}
         showCount
-        placeholder="Warmer light, and bring the glass closer to camera."
-        hint="Sent verbatim. Leave it empty to let the Visual Director re-roll the shot."
+        placeholder={t("Warmer light, and bring the glass closer to camera.")}
+        hint={t("Sent verbatim. Leave it empty to let the Visual Director re-roll the shot.")}
         disabled={pending}
       />
       {error ? <FormAlert>{errorMessage(error)}</FormAlert> : null}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {blockedReason && !pending ? (
-          <p className="mr-auto text-xs text-steel">{blockedReason}</p>
+          <p className="me-auto text-xs text-steel">{blockedReason}</p>
         ) : null}
         <Button type="submit" variant="primary" loading={pending} disabled={blockedReason !== null}>
-          Regenerate
+          {t("Regenerate")}
         </Button>
       </div>
     </form>

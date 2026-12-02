@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { LANGUAGE_BOOT_SCRIPT } from "@/i18n/language";
 import { THEME_BOOT_SCRIPT, THEME_COLOR } from "@/lib/theme";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -55,6 +56,22 @@ const tajawal = localFont({
   preload: false,
 });
 
+// The same letters for the interface in Arabic, drawn larger: beside Inter at the same size Tajawal
+// looks a step smaller. Apart from the one above, which client previews must show at its true size.
+const tajawalInterface = localFont({
+  src: [
+    { path: "../../../../packages/providers/fonts/Tajawal-Medium.ttf", weight: "400 500" },
+    { path: "../../../../packages/providers/fonts/Tajawal-Bold.ttf", weight: "600 800" },
+  ],
+  variable: "--font-tajawal-interface-file",
+  display: "swap",
+  preload: false,
+  declarations: [
+    { prop: "size-adjust", value: "112%" },
+    { prop: "unicode-range", value: "U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF" },
+  ],
+});
+
 export const metadata: Metadata = {
   title: { default: "ENMO OS", template: "%s · ENMO OS" },
   description: "ENMO's workspace for planning, making, approving and scheduling client content.",
@@ -80,14 +97,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    // The boot script may set data-theme before React hydrates, so that attribute can differ.
+    // The boot scripts may set data-theme, lang and dir before React hydrates, so those can differ.
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable} ${poppins.variable} ${tajawal.variable}`}
+      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable} ${poppins.variable} ${tajawal.variable} ${tajawalInterface.variable}`}
       suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-dvh bg-void font-sans text-paper antialiased">
         <Providers>{children}</Providers>

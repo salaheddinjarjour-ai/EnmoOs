@@ -1,8 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
 import {
   ADAPTER_LIMITS,
-  FRAME_TEMPLATES,
   FrameOverlayAlign,
   FrameOverlayPosition,
   FrameOverlayScrim,
@@ -14,6 +14,7 @@ import {
   type Platform,
   type PostDto,
 } from "@enmo/shared";
+import { FRAME_TEMPLATES } from "@/i18n/shared";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -32,17 +33,17 @@ import type { StudioPlace } from "./studio-model";
  */
 
 const LABEL: Readonly<Record<string, string>> = {
-  top: "Top",
-  center: "Centre",
-  bottom: "Bottom",
-  left: "Left",
-  right: "Right",
-  headline: "Headline",
-  body: "Body",
-  caption: "Caption",
-  none: "None",
-  soft: "Soft",
-  strong: "Strong",
+  top: t("Top"),
+  center: t("Centre"),
+  bottom: t("Bottom"),
+  left: t("Left"),
+  right: t("Right"),
+  headline: t("Headline##type-style"),
+  body: t("Body##type-style"),
+  caption: t("Caption##type-style"),
+  none: t("None##option"),
+  soft: t("Soft"),
+  strong: t("Strong"),
 };
 
 function Section({
@@ -98,6 +99,7 @@ function Range({
   min,
   max,
   step,
+  across = false,
   disabled,
   onChange,
 }: {
@@ -106,6 +108,8 @@ function Range({
   min: number;
   max: number;
   step: number;
+  /** Moves the picture sideways: its left end is the picture's left in Arabic too. */
+  across?: boolean;
   disabled: boolean;
   onChange: (value: number) => void;
 }) {
@@ -117,6 +121,7 @@ function Range({
       </span>
       <input
         type="range"
+        dir={across ? "ltr" : undefined}
         min={min}
         max={max}
         step={step}
@@ -157,17 +162,17 @@ export function LayoutPanel({
   dispatch: (action: CutAction) => void;
 }) {
   if (!draft.frames)
-    return <p className="text-sm text-steel">This post has no frames to lay out.</p>;
+    return <p className="text-sm text-steel">{t("This post has no frames to lay out.")}</p>;
   const platforms = Object.keys(draft.frames) as Platform[];
   const position = place.kind === "slide" ? place.index : place.kind === "image" ? 0 : null;
   if (position === null) {
-    return <p className="text-sm text-steel">Pick a slide or the image under the canvas.</p>;
+    return <p className="text-sm text-steel">{t("Pick a slide or the image under the canvas.")}</p>;
   }
   const first = draft.frames[platforms[0]!] ?? [];
   const frame: AdapterFrame | undefined = first.find(
     (candidate) => candidate.position === position,
   );
-  if (!frame) return <p className="text-sm text-steel">This frame isn&apos;t cut yet.</p>;
+  if (!frame) return <p className="text-sm text-steel">{t("This frame isn't cut yet.")}</p>;
   const disabled = !editable;
   const template = templateOf(first);
   const sources = sourcesFor(post, place);
@@ -187,9 +192,9 @@ export function LayoutPanel({
 
   return (
     <div className="flex flex-col gap-7">
-      <Section title="Template">
+      <Section title={t("Template")}>
         <Select
-          label="Every frame"
+          label={t("Every frame")}
           value={template?.id ?? "custom"}
           disabled={disabled}
           options={[
@@ -197,7 +202,7 @@ export function LayoutPanel({
               value: candidate.id,
               label: candidate.label,
             })),
-            ...(template ? [] : [{ value: "custom", label: "Custom", disabled: true }]),
+            ...(template ? [] : [{ value: "custom", label: t("Custom"), disabled: true }]),
           ]}
           onChange={(event) => {
             const picked = FRAME_TEMPLATES.find((candidate) => candidate.id === event.target.value);
@@ -207,7 +212,9 @@ export function LayoutPanel({
       </Section>
 
       <Section
-        title={place.kind === "slide" ? `Slide ${position + 1}` : "The image"}
+        title={
+          place.kind === "slide" ? t("Slide {index}", { index: position + 1 }) : t("The image")
+        }
         aside={
           place.kind === "slide" && slides > 1 ? (
             <span className="flex gap-2">
@@ -217,7 +224,7 @@ export function LayoutPanel({
                 onClick={() => dispatch({ type: "moveSlide", from: position, to: position - 1 })}
                 className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
               >
-                ← Earlier
+                {t("← Earlier")}
               </button>
               <button
                 type="button"
@@ -225,7 +232,7 @@ export function LayoutPanel({
                 onClick={() => dispatch({ type: "moveSlide", from: position, to: position + 1 })}
                 className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
               >
-                Later →
+                {t("Later →")}
               </button>
             </span>
           ) : null
@@ -234,7 +241,7 @@ export function LayoutPanel({
         {frame.overlay ? (
           <>
             <Input
-              label="Words on the frame"
+              label={t("Words on the frame")}
               dir="auto"
               value={frame.overlay.text}
               maxLength={ADAPTER_LIMITS.overlayTextMaxChars}
@@ -247,7 +254,7 @@ export function LayoutPanel({
                     onClick={() => patchOverlay(null)}
                     className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
                   >
-                    No words
+                    {t("No words")}
                   </button>
                 ) : null
               }
@@ -255,28 +262,28 @@ export function LayoutPanel({
             />
             <div className="grid grid-cols-2 gap-3">
               <Choice
-                label="Position"
+                label={t("Position")}
                 value={frame.overlay.position}
                 values={FrameOverlayPosition.options}
                 disabled={disabled}
                 onChange={(value) => patchOverlay({ position: value })}
               />
               <Choice
-                label="Align"
+                label={t("Align")}
                 value={frame.overlay.align}
                 values={FrameOverlayAlign.options}
                 disabled={disabled}
                 onChange={(align) => patchOverlay({ align })}
               />
               <Choice
-                label="Type"
+                label={t("Type##type-style")}
                 value={frame.overlay.style}
                 values={FrameOverlayStyle.options}
                 disabled={disabled}
                 onChange={(style) => patchOverlay({ style })}
               />
               <Choice
-                label="Scrim"
+                label={t("Scrim")}
                 value={frame.overlay.scrim}
                 values={FrameOverlayScrim.options}
                 disabled={disabled}
@@ -286,13 +293,14 @@ export function LayoutPanel({
           </>
         ) : editable ? (
           <Button size="sm" onClick={() => patchOverlay({})}>
-            Put words on the frame
+            {t("Put words on the frame")}
           </Button>
         ) : (
-          <p className="text-sm text-steel">A clean frame, no words.</p>
+          <p className="text-sm text-steel">{t("A clean frame, no words.")}</p>
         )}
         <Range
-          label="Focus, left to right"
+          label={t("Focus, left to right")}
+          across
           value={frame.crop.focusX}
           min={0}
           max={1}
@@ -301,7 +309,7 @@ export function LayoutPanel({
           onChange={(focusX) => patchFrame({ crop: { ...frame.crop, focusX } })}
         />
         <Range
-          label="Focus, top to bottom"
+          label={t("Focus, top to bottom")}
           value={frame.crop.focusY}
           min={0}
           max={1}
@@ -310,7 +318,7 @@ export function LayoutPanel({
           onChange={(focusY) => patchFrame({ crop: { ...frame.crop, focusY } })}
         />
         <Range
-          label="Zoom"
+          label={t("Zoom")}
           value={frame.crop.zoom}
           min={ADAPTER_LIMITS.zoomMin}
           max={ADAPTER_LIMITS.zoomMax}
@@ -320,13 +328,13 @@ export function LayoutPanel({
         />
         {sources.length > 1 ? (
           <Select
-            label="Cut from"
+            label={t("Cut from")}
             value={frame.sourceAssetId}
             disabled={disabled}
             error={problem(".sourceAssetId")}
             options={sources.map((take) => ({
               value: take.id,
-              label: `${take.shotId ?? "Take"} v${take.version}`,
+              label: `${take.shotId ?? t("Take")} v${take.version}`,
             }))}
             onChange={(event) => patchFrame({ sourceAssetId: event.target.value })}
           />
@@ -334,9 +342,9 @@ export function LayoutPanel({
       </Section>
 
       {slide ? (
-        <Section title="Slide text">
+        <Section title={t("Slide text")}>
           <Input
-            label="Headline"
+            label={t("Headline")}
             dir="auto"
             value={slide.headline}
             disabled={disabled}
@@ -349,7 +357,7 @@ export function LayoutPanel({
             }
           />
           <Textarea
-            label="Body"
+            label={t("Body")}
             dir="auto"
             rows={2}
             value={slide.body}
@@ -360,9 +368,9 @@ export function LayoutPanel({
           />
         </Section>
       ) : draft.copy.onScreenText !== null ? (
-        <Section title="On-screen text">
+        <Section title={t("On-screen text")}>
           <Textarea
-            label="Text"
+            label={t("Text")}
             dir="auto"
             rows={2}
             value={draft.copy.onScreenText}

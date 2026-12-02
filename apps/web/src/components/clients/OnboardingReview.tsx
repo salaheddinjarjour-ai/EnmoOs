@@ -1,5 +1,6 @@
 "use client";
 
+import { isArabic, rich, t, tMessage, tPlural } from "@/i18n";
 import {
   SKILL_MAX_CHARS,
   type BrandFont,
@@ -8,8 +9,16 @@ import {
   type OnboardingFields,
   type OnboardingProposalDto,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState, type ReactNode } from "react";
-import { FONT_LABEL, FONT_OPTIONS } from "@/components/profile/profile-model";
+import {
+  FONT_LABEL,
+  FONT_OPTIONS,
+  PALETTE_COLOUR_LABEL,
+  PALETTE_LABEL,
+  TYPE_FONT_LABEL,
+  savedParts,
+} from "@/components/profile/profile-model";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ChipInput } from "@/components/ui/ChipInput";
@@ -36,12 +45,11 @@ import {
   textField,
   toReviewDraft,
   type ListKey,
-  type PaletteSlot,
   type ReviewDraft,
   type TextKey,
-  type TypeSlot,
 } from "./onboarding-model";
 import { PlatformPicker } from "./platforms";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * A proposed profile, for a person to go through: one row per field with its source. A field the
@@ -49,15 +57,6 @@ import { PlatformPicker } from "./platforms";
  * kept and cannot be ticked. Only the ticked parts are accepted, with the values as edited, and
  * until then the client is unchanged.
  */
-
-const SLOT_LABEL: Record<PaletteSlot, string> = {
-  primary: "Primary",
-  secondary: "Secondary",
-  accent: "Accent",
-  background: "Background",
-  text: "Text",
-};
-const TYPE_LABEL: Record<TypeSlot, string> = { display: "Headlines", body: "Body text" };
 
 function Swatch({ hex }: { hex: string }) {
   const valid = /^#[0-9a-fA-F]{6}$/.test(hex.trim());
@@ -75,12 +74,12 @@ function Source({ label, quote }: { label: string | null; quote: string | null }
   if (!label) return null;
   return (
     <span className="text-xs text-steel" title={quote || undefined}>
-      from {label}
+      {rich("from {source}", { source: tMessage(label) })}
     </span>
   );
 }
 
-/** One row: the tick (or the kept note) on the left, the value and its source on the right. */
+/** One row: the tick (or the kept note) first, the value and its source beside it. */
 function Row({
   label,
   state,
@@ -127,9 +126,13 @@ function Row({
   );
 }
 
+/** A field's value as one line: a text as it is, a list as "a, b, c". */
+const asLine = (value: string | readonly string[]): string =>
+  typeof value === "string" ? value : value.length > 0 ? commaList(value) : "";
+
 const now = (value: string | readonly string[]): string => {
-  const text = Array.isArray(value) ? value.join(", ") : (value as string);
-  return text.trim() ? `Now: ${text}` : "Now: none";
+  const text = asLine(value);
+  return text.trim() ? t("Now: {text}", { text }) : t("Now: none");
 };
 
 export function OnboardingReview({
@@ -158,12 +161,7 @@ export function OnboardingReview({
     void accept
       .mutateAsync({ proposalId: proposal.id, body: draftToRequest(draft, fields) })
       .then((result) =>
-        toast.success(
-          "Profile accepted",
-          `${count === 1 ? "One part is" : `${count} parts are`} saved to ${client.name}.${
-            result.notice ? ` ${result.notice}` : ""
-          }`,
-        ),
+        toast.success(t("Profile accepted"), savedParts(count, client.name, result.notice)),
       )
       .catch(() => undefined);
   }
@@ -171,7 +169,12 @@ export function OnboardingReview({
   function setAside() {
     void dismiss
       .mutateAsync(proposal.id)
-      .then(() => toast.success("Proposal set aside", `${client.name} is unchanged.`))
+      .then(() =>
+        toast.success(
+          t("Proposal set aside"),
+          t("{client} is unchanged.", { client: client.name }),
+        ),
+      )
       .catch(() => undefined);
   }
 
@@ -185,7 +188,7 @@ export function OnboardingReview({
   return (
     <form
       noValidate
-      aria-label="Proposed profile"
+      aria-label={t("Proposed profile")}
       onSubmit={(event) => {
         event.preventDefault();
         if (canWrite && count > 0 && Object.keys(errors).length === 0) submit();
@@ -208,7 +211,7 @@ export function OnboardingReview({
             disabled={disabled}
           >
             <Textarea
-              label={`${FIELD_LABEL[key]}, proposed`}
+              label={t("{field}, proposed", { field: FIELD_LABEL[key] })}
               labelHidden
               rows={key === "voice" ? 4 : 2}
               maxLength={key === "voice" ? 10_000 : 1000}
@@ -237,7 +240,7 @@ export function OnboardingReview({
             disabled={disabled}
           >
             <ChipInput
-              label={`${FIELD_LABEL[key]}, proposed`}
+              label={t("{field}, proposed", { field: FIELD_LABEL[key] })}
               labelHidden
               value={draft.lists[key].items}
               onChange={(items) => setList(key, { use: true, items })}
@@ -259,10 +262,11 @@ export function OnboardingReview({
           onUse={(use) => setDraft({ ...draft, palette: { ...draft.palette, use } })}
           current={
             <span className="inline-flex flex-wrap items-center gap-1.5">
-              Now{" "}
-              {PALETTE_SLOTS.map((slot) => (
-                <Swatch key={slot} hex={client.visualStyle.palette[slot]} />
-              ))}
+              {rich("Now {colours}", {
+                colours: PALETTE_SLOTS.map((slot) => (
+                  <Swatch key={slot} hex={client.visualStyle.palette[slot]} />
+                )),
+              })}
             </span>
           }
           source={
@@ -278,7 +282,7 @@ export function OnboardingReview({
               <div key={slot} className="flex items-center gap-2">
                 <Swatch hex={draft.palette.hex[slot] ?? ""} />
                 <Input
-                  label={`${SLOT_LABEL[slot]} colour`}
+                  label={PALETTE_COLOUR_LABEL[slot]}
                   labelHidden
                   value={draft.palette.hex[slot] ?? ""}
                   disabled={disabled}
@@ -293,9 +297,10 @@ export function OnboardingReview({
                   }
                   autoComplete="off"
                   spellCheck={false}
-                  inputClassName="font-mono"
+                  dir="ltr"
+                  inputClassName="font-mono text-app-start"
                   className="w-32"
-                  aside={<span className="text-xs text-steel">{SLOT_LABEL[slot]}</span>}
+                  aside={<span className="text-xs text-steel">{PALETTE_LABEL[slot]}</span>}
                 />
               </div>
             ))}
@@ -311,7 +316,10 @@ export function OnboardingReview({
           keptReason={fields.typography.keptReason}
           use={draft.typography.use}
           onUse={(use) => setDraft({ ...draft, typography: { ...draft.typography, use } })}
-          current={`Now: ${FONT_LABEL[client.visualStyle.typography.display]} / ${FONT_LABEL[client.visualStyle.typography.body]}`}
+          current={t("Now: {display} / {body}", {
+            display: FONT_LABEL[client.visualStyle.typography.display],
+            body: FONT_LABEL[client.visualStyle.typography.body],
+          })}
           source={
             <Source
               label={fields.typography.sourceLabel}
@@ -324,7 +332,7 @@ export function OnboardingReview({
             {TYPE_SLOTS.filter((slot) => draft.typography.fonts[slot] !== undefined).map((slot) => (
               <Select<BrandFont>
                 key={slot}
-                label={`${TYPE_LABEL[slot]} font`}
+                label={TYPE_FONT_LABEL[slot]}
                 labelHidden
                 options={FONT_OPTIONS}
                 value={draft.typography.fonts[slot]}
@@ -352,7 +360,12 @@ export function OnboardingReview({
           keptReason={fields.platforms.keptReason}
           use={draft.platforms.use}
           onUse={(use) => setDraft({ ...draft, platforms: { ...draft.platforms, use } })}
-          current={now(client.enabledPlatforms)}
+          // English has always shown the platforms' codes here; Arabic has their names.
+          current={now(
+            isArabic()
+              ? client.enabledPlatforms.map((platform) => PLATFORM_LABEL[platform])
+              : client.enabledPlatforms,
+          )}
           source={
             <Source
               label={fields.platforms.sourceLabel}
@@ -371,35 +384,34 @@ export function OnboardingReview({
 
       {fields.logo.uploadId !== null ? (
         <Row
-          label="Logo"
+          label={t("Logo")}
           state={fields.logo.state}
           keptReason={fields.logo.keptReason}
           use={draft.logo.use}
           onUse={(use) => setDraft({ ...draft, logo: { use } })}
-          current={fields.logo.current ? "Now: a logo is set" : "Now: none"}
+          current={fields.logo.current ? t("Now: a logo is set") : t("Now: none")}
           source={<Source label={fields.logo.fileName} quote={null} />}
           disabled={disabled}
         >
-          <p className="text-sm text-paper">Use {fields.logo.fileName} as the logo.</p>
+          <p className="text-sm text-paper">
+            {rich("Use {fileName} as the logo.", { fileName: fields.logo.fileName })}
+          </p>
         </Row>
       ) : null}
 
       {knowledge.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[12rem_1fr]">
           <p className="text-sm text-paper">
-            In the skill file
-            <span className="block text-xs text-steel">Accepted with it, below.</span>
+            {rich("In the skill file<span>Accepted with it, below.</span>", {
+              span: (text) => <span className="block text-xs text-steel">{text}</span>,
+            })}
           </p>
           <dl className="flex flex-col gap-2">
             {knowledge.map((field) => (
               <div key={field.key} className="flex flex-col gap-0.5">
                 <dt className="text-xs font-medium text-steel">{FIELD_LABEL[field.key]}</dt>
                 <dd className="text-sm text-paper" dir="auto">
-                  {field.state === "kept"
-                    ? keptWords(field.keptReason)
-                    : Array.isArray(field.proposed)
-                      ? field.proposed.join(", ")
-                      : field.proposed}{" "}
+                  {field.state === "kept" ? keptWords(field.keptReason) : asLine(field.proposed)}{" "}
                   <Source label={field.sourceLabel} quote={field.source?.quote ?? null} />
                 </dd>
               </div>
@@ -409,17 +421,17 @@ export function OnboardingReview({
       ) : null}
 
       <Row
-        label="Skill file"
+        label={t("Skill file")}
         state={fields.skillFile.state}
         keptReason={fields.skillFile.keptReason}
         use={draft.skill.use}
         onUse={(use) => setDraft({ ...draft, skill: { ...draft.skill, use } })}
-        current={fields.skillFile.current ? "Now: a version is on file" : "Now: none"}
+        current={fields.skillFile.current ? t("Now: a version is on file") : t("Now: none")}
         source={null}
         disabled={disabled}
       >
         <Textarea
-          label="Skill file, proposed"
+          label={t("Skill file, proposed")}
           labelHidden
           rows={10}
           maxLength={SKILL_MAX_CHARS}
@@ -439,12 +451,15 @@ export function OnboardingReview({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
           <p className="text-xs text-steel">
             {count === 0
-              ? "Nothing is ticked."
-              : `${count} ${count === 1 ? "part" : "parts"} will be accepted.`}
+              ? t("Nothing is ticked.")
+              : tPlural(count, {
+                  one: "{count} part will be accepted.",
+                  other: "{count} parts will be accepted.",
+                })}
           </p>
           <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={setAside} disabled={busy} loading={dismiss.isPending}>
-              Set aside
+              {t("Set aside")}
             </Button>
             <Button
               type="submit"
@@ -452,7 +467,7 @@ export function OnboardingReview({
               loading={accept.isPending}
               disabled={busy || count === 0 || Object.keys(errors).length > 0}
             >
-              Accept
+              {t("Accept")}
             </Button>
           </div>
         </div>

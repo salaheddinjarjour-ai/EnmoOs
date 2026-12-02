@@ -1,17 +1,12 @@
 "use client";
 
-import {
-  AGENT_LABEL,
-  AGENT_PROFILES,
-  type AgentName,
-  type TaskStatus,
-  type TeamSkillDto,
-  type TeamTaskDto,
-} from "@enmo/shared";
+import { t, tPlural } from "@/i18n";
+import type { AgentName, TaskStatus, TeamSkillDto, TeamTaskDto } from "@enmo/shared";
+import { AGENT_LABEL, AGENT_PROFILES } from "@/i18n/shared";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { UserText } from "@/components/ui/UserText";
-import { actionVerb, type NodeState } from "./map-model";
+import { actionWork, type NodeState } from "./map-model";
 
 /*
  * Beside the map: the agent that was clicked, one line on what it is doing, its live tasks (where
@@ -20,30 +15,43 @@ import { actionVerb, type NodeState } from "./map-model";
  */
 
 const TASK_BADGE: Readonly<Record<TaskStatus, { tone: BadgeTone; label: string }>> = {
-  PENDING: { tone: "muted", label: "Waiting" },
-  QUEUED: { tone: "muted", label: "Queued" },
-  RUNNING: { tone: "positive", label: "Working" },
-  WAITING: { tone: "neutral", label: "Rendering" },
-  SUCCEEDED: { tone: "neutral", label: "Done" },
-  ESCALATED: { tone: "warning", label: "Needs a person" },
-  FAILED: { tone: "negative", label: "Failed" },
-  BLOCKED_BUDGET: { tone: "warning", label: "Budget" },
-  CANCELLED: { tone: "muted", label: "Cancelled" },
+  PENDING: { tone: "muted", label: t("Waiting") },
+  QUEUED: { tone: "muted", label: t("Queued") },
+  RUNNING: { tone: "positive", label: t("Working") },
+  WAITING: { tone: "neutral", label: t("Rendering") },
+  SUCCEEDED: { tone: "neutral", label: t("Done") },
+  ESCALATED: { tone: "warning", label: t("Needs a person") },
+  FAILED: { tone: "negative", label: t("Failed") },
+  BLOCKED_BUDGET: { tone: "warning", label: t("Budget") },
+  CANCELLED: { tone: "muted", label: t("Cancelled") },
 };
 
 function headline(tasks: readonly TeamTaskDto[]): string {
   const working = tasks.filter((task) => task.status === "RUNNING" || task.status === "WAITING");
   const queued = tasks.filter((task) => task.status === "QUEUED").length;
   if (working.length > 0) {
-    const [first] = working;
-    return `${actionVerb(first!.action).replace(/^./, (c) => c.toUpperCase())}${first!.postRef ? ` ${first!.postRef}` : ""} for ${first!.clientName ?? first!.campaignName}${working.length > 1 ? ` and ${working.length - 1} more` : ""}.`;
+    const first = working[0]!;
+    const values = {
+      // The phrase opens the sentence: English gives it a capital, Arabic has none.
+      work: actionWork(first.action, first.postRef).replace(/^./, (letter) => letter.toUpperCase()),
+      clientName: first.clientName ?? first.campaignName,
+    };
+    const more = working.length - 1;
+    return more > 0
+      ? t("{work} for {clientName} and {count} more.", { ...values, count: more })
+      : t("{work} for {clientName}.", values);
   }
-  if (queued > 0) return `${queued} ${queued === 1 ? "task" : "tasks"} queued.`;
+  if (queued > 0)
+    return tPlural(queued, { one: "{count} task queued.", other: "{count} tasks queued." });
   const stuck = tasks.filter(
     (task) => task.status === "ESCALATED" || task.status === "BLOCKED_BUDGET",
   ).length;
-  if (stuck > 0) return `${stuck} ${stuck === 1 ? "task needs" : "tasks need"} a person.`;
-  return "Idle.";
+  if (stuck > 0)
+    return tPlural(stuck, {
+      one: "{count} task needs a person.",
+      other: "{count} tasks need a person.",
+    });
+  return t("Idle.");
 }
 
 export function AgentPanel({
@@ -63,12 +71,12 @@ export function AgentPanel({
 }) {
   return (
     <aside
-      aria-label="Agent details"
+      aria-label={t("Agent details")}
       className="flex min-h-48 flex-col gap-4 rounded-2xl border border-line bg-panel px-4 py-4"
     >
       {!agent ? (
         <p className="m-auto max-w-56 text-center text-sm leading-relaxed text-steel">
-          Pick an agent to see what it is doing and what it knows.
+          {t("Pick an agent to see what it is doing and what it knows.")}
         </p>
       ) : (
         <>
@@ -85,8 +93,8 @@ export function AgentPanel({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close agent details"
-              className="-mr-1 rounded-md p-1.5 text-steel transition-colors hover:text-paper"
+              aria-label={t("Close agent details")}
+              className="-me-1 rounded-md p-1.5 text-steel transition-colors hover:text-paper"
             >
               <svg
                 aria-hidden
@@ -104,11 +112,11 @@ export function AgentPanel({
           </p>
 
           <section className="flex flex-col gap-2">
-            <h4 className="text-xs font-medium text-steel">Live tasks</h4>
+            <h4 className="text-xs font-medium text-steel">{t("Live tasks")}</h4>
             {tasks.length === 0 ? (
-              <p className="text-xs text-steel">Nothing right now.</p>
+              <p className="text-xs text-steel">{t("Nothing right now.")}</p>
             ) : (
-              <ul aria-label="Live tasks" className="flex flex-col gap-1.5">
+              <ul aria-label={t("Live tasks")} className="flex flex-col gap-1.5">
                 {tasks.slice(0, 6).map((task) => {
                   const badge = TASK_BADGE[task.status];
                   return (
@@ -119,28 +127,32 @@ export function AgentPanel({
                       <span className="min-w-0 truncate text-paper">
                         <UserText>{task.campaignName}</UserText>
                         {task.postRef ? ` · ${task.postRef}` : ""}
-                        <span className="text-steel"> · {actionVerb(task.action)}</span>
+                        <span className="text-steel"> · {actionWork(task.action)}</span>
                       </span>
                       <Badge tone={badge.tone}>{badge.label}</Badge>
                     </li>
                   );
                 })}
                 {tasks.length > 6 ? (
-                  <li className="text-xs text-steel">and {tasks.length - 6} more</li>
+                  <li className="text-xs text-steel">
+                    {t("and {count} more", { count: tasks.length - 6 })}
+                  </li>
                 ) : null}
               </ul>
             )}
           </section>
 
           <section className="flex flex-col gap-2">
-            <h4 className="text-xs font-medium text-steel">Expertise</h4>
-            <ul aria-label="Expertise" className="flex flex-col gap-1">
+            <h4 className="text-xs font-medium text-steel">{t("Expertise")}</h4>
+            <ul aria-label={t("Expertise")} className="flex flex-col gap-1">
               {skills.map((skill) => (
                 <li key={skill.id} className="flex min-w-0 items-center gap-2 text-sm text-paper">
                   <span aria-hidden className="size-1 shrink-0 rounded-full bg-steel/60" />
-                  <span className="min-w-0 truncate">{skill.title}</span>
+                  <span dir="auto" className="min-w-0 truncate text-app-start">
+                    {skill.title}
+                  </span>
                   {skill.source === "team" ? (
-                    <Badge tone="positive" title="Taught in the Team tab">
+                    <Badge tone="positive" title={t("Taught in the Team tab")}>
                       {skill.version}
                     </Badge>
                   ) : null}
@@ -152,7 +164,7 @@ export function AgentPanel({
               onClick={() => onOpenAgent(agent)}
               className="w-fit text-xs font-medium text-enmo transition-colors hover:text-enmo-hover"
             >
-              Read the notes in the roster
+              {t("Read the notes in the roster")}
             </button>
           </section>
         </>

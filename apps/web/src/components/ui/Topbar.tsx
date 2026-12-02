@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import type { Capability } from "@enmo/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,7 +47,7 @@ export function Topbar({
       <header className="sticky top-0 z-30 border-b border-line bg-panel px-4 pt-[var(--safe-top)] sm:px-6 print:hidden">
         <div className="flex h-14 items-center justify-between gap-2">
           {showsClientBar(pathname) ? (
-            <div className="-ml-1 flex min-w-0 items-center">
+            <div className="-ms-1 flex min-w-0 items-center">
               <Suspense fallback={null}>
                 <ClientPicker />
               </Suspense>
@@ -54,7 +55,7 @@ export function Topbar({
           ) : (
             <HomeLink />
           )}
-          <div className="-mr-1 flex flex-none items-center gap-0.5">
+          <div className="-me-1 flex flex-none items-center gap-0.5">
             {children}
             <UserMenu compact />
           </div>
@@ -66,9 +67,9 @@ export function Topbar({
 
   return (
     <header className="sticky top-0 z-30 flex items-center gap-x-4 border-b border-line bg-void/85 px-6 backdrop-blur-md xl:px-8 print:hidden">
-      <HomeLink className="mr-1 xl:mr-3" />
+      <HomeLink className="me-1 xl:me-3" />
       <TopNav capabilities={capabilities} counts={counts} />
-      <div className="ml-auto flex h-16 items-center gap-1">
+      <div className="ms-auto flex h-16 items-center gap-1">
         <ThemeToggle />
         {children}
         <UserMenu />
@@ -81,7 +82,7 @@ function HomeLink({ className }: { className?: string }) {
   return (
     <Link
       href="/home"
-      aria-label="ENMO OS home"
+      aria-label={t("ENMO OS home")}
       className={cx("flex h-14 shrink-0 items-center gap-2.5 text-paper lg:h-16", className)}
     >
       <Logo className="text-[17px]" />

@@ -1,4 +1,6 @@
-import { AGENT_LABEL, type AgentName } from "@enmo/shared";
+import { t } from "@/i18n";
+import type { AgentName } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import { cx } from "@/components/ui/cx";
 
 /*
@@ -35,7 +37,7 @@ export function AgentAvatar({ agent, active = false, size = "md", className }: A
   return (
     <span
       role="img"
-      aria-label={active ? `${name}, working` : name}
+      aria-label={active ? t("{name}, working", { name }) : name}
       title={name}
       className={cx(
         "relative inline-flex shrink-0 items-center justify-center rounded-full border bg-panel tabular-nums font-medium transition-colors duration-300 ease-enmo",
@@ -48,7 +50,7 @@ export function AgentAvatar({ agent, active = false, size = "md", className }: A
       <span
         aria-hidden
         className={cx(
-          "absolute -right-0.5 -bottom-0.5 rounded-full border-void",
+          "absolute -end-0.5 -bottom-0.5 rounded-full border-void",
           SIZES[size].dot,
           active ? "animate-agent-pulse bg-enmo" : "bg-steel/35",
         )}

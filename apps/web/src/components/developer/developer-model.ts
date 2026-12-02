@@ -1,4 +1,6 @@
+import { t, tList } from "@/i18n";
 import type { CapabilitiesResponse } from "@enmo/shared";
+import { utcStamp } from "@/components/health/health-model";
 
 /*
  * The Developer tab (/developer): its sub-tabs, kept in the address as ?tab=, and the plain rows of
@@ -8,16 +10,23 @@ import type { CapabilitiesResponse } from "@enmo/shared";
 export type DeveloperTab = "status" | "health" | "integrations" | "usage" | "updates";
 
 export const DEVELOPER_TABS: ReadonlyArray<{ id: DeveloperTab; label: string }> = [
-  { id: "status", label: "Status" },
-  { id: "health", label: "Health" },
-  { id: "integrations", label: "Integrations" },
-  { id: "usage", label: "Usage" },
-  { id: "updates", label: "Updates" },
+  { id: "status", label: t("Status") },
+  { id: "health", label: t("Health") },
+  { id: "integrations", label: t("Integrations") },
+  { id: "usage", label: t("Usage") },
+  { id: "updates", label: t("Updates") },
 ];
 
 /** The tab the address names; anything else is Status. */
 export function developerTabOf(value: string | null): DeveloperTab {
   return DEVELOPER_TABS.find((tab) => tab.id === value)?.id ?? "status";
+}
+
+/** The API writes a build as "<commit> · 13 Nov 2026 06:14 UTC": its date in the app's language. */
+function inThisLanguage(build: string): string {
+  const [commit, time = ""] = build.split(" · ");
+  const at = new Date(time);
+  return Number.isNaN(at.getTime()) ? build : `${commit} · ${utcStamp(at.toISOString())}`;
 }
 
 /**
@@ -27,12 +36,15 @@ export function developerTabOf(value: string | null): DeveloperTab {
 export function runningBuildLine(capabilities: CapabilitiesResponse | undefined): string | null {
   const build = capabilities?.build;
   if (build === undefined) return null;
-  return `Running build: ${build ?? "not a packaged build"}`;
+  return build === null
+    ? t("Running build: not a packaged build")
+    : t("Running build: {build}", { build: inThisLanguage(build) });
 }
 
 /** Said under the readiness cards: what this page shows, and what it never does. */
-export const KEYS_NOTE =
-  "Keys live in server settings; this page shows readiness, never credentials.";
+export const KEYS_NOTE = t(
+  "Keys live in server settings; this page shows readiness, never credentials.",
+);
 
 /**
  * set-up: configured on the server (nothing here says it has run); partly: some of it;
@@ -55,13 +67,6 @@ const ENGINE: Readonly<Record<"ffmpeg" | "remotion", string>> = {
   remotion: "Remotion",
 };
 
-/** "Instagram and Facebook", "Instagram, Facebook and TikTok". */
-function listed(names: readonly string[]): string {
-  return names.length <= 1
-    ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
 /**
  * Status's four cards (full experience plan, milestone 8): image generation, video generation,
  * publishing and analytics, from GET /v1/capabilities only. A service the server is configured for
@@ -82,94 +87,108 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
   const { integrations, tiktok } = capabilities;
   const tiktokKeys = tiktok.configured || integrations.tiktok;
   const live = [
-    ...(integrations.meta ? ["Instagram", "Facebook"] : []),
-    ...(tiktokKeys ? ["TikTok"] : []),
+    ...(integrations.meta ? [t("Instagram"), t("Facebook")] : []),
+    ...(tiktokKeys ? [t("TikTok")] : []),
   ];
   const asTest = [
-    ...(integrations.meta ? [] : ["Instagram", "Facebook"]),
-    ...(tiktokKeys ? [] : ["TikTok"]),
+    ...(integrations.meta ? [] : [t("Instagram"), t("Facebook")]),
+    ...(tiktokKeys ? [] : [t("TikTok")]),
   ];
-  const measuredBy = [integrations.meta ? "Meta" : null, tiktokKeys ? "TikTok" : null].filter(
+  const measuredBy = [integrations.meta ? t("Meta") : null, tiktokKeys ? t("TikTok") : null].filter(
     (name): name is string => name !== null,
   );
 
   const image: ReadinessCard = standInImages
     ? {
         id: "image",
-        title: "Image generation",
-        badge: "Stand-in images",
+        title: t("Image generation"),
+        badge: t("Stand-in images"),
         readiness: "stand-in",
-        note: "Pictures are placeholders: Higgsfield isn't called.",
+        note: t("Pictures are placeholders: Higgsfield isn't called."),
       }
     : {
         id: "image",
-        title: "Image generation",
-        badge: "Set up",
+        title: t("Image generation"),
+        badge: t("Set up"),
         readiness: "set-up",
-        note: "The server is set up to have Higgsfield make the pictures.",
+        note: t("The server is set up to have Higgsfield make the pictures."),
       };
 
   const video: ReadinessCard =
     assembler === "noop"
       ? {
           id: "video",
-          title: "Video generation",
-          badge: "First clip only",
+          title: t("Video generation"),
+          badge: t("First clip only"),
           readiness: "limited",
           note: stillsOnly
-            ? "No video engine on this server, and no video model is set (HIGGSFIELD_VIDEO_MODEL): a video goes out as the still picture of its first scene, its text only in previews."
-            : "No video engine on this server: a video goes out as its first scene, its text only in previews.",
+            ? t(
+                "No video engine on this server, and no video model is set (HIGGSFIELD_VIDEO_MODEL): a video goes out as the still picture of its first scene, its text only in previews.",
+              )
+            : t(
+                "No video engine on this server: a video goes out as its first scene, its text only in previews.",
+              ),
         }
       : standInImages
         ? {
             id: "video",
-            title: "Video generation",
-            badge: "Stand-in clips",
+            title: t("Video generation"),
+            badge: t("Stand-in clips"),
             readiness: "stand-in",
-            note: `${ENGINE[assembler]} is set up to join the scenes, but the clips are placeholders.`,
+            note: t("{engine} is set up to join the scenes, but the clips are placeholders.", {
+              engine: ENGINE[assembler],
+            }),
           }
         : stillsOnly
           ? {
               id: "video",
-              title: "Video generation",
-              badge: "Stills only",
+              title: t("Video generation"),
+              badge: t("Stills only"),
               readiness: "limited",
-              note: `No video model is set on the server (HIGGSFIELD_VIDEO_MODEL), so a video is made of still pictures, joined by ${ENGINE[assembler]}.`,
+              note: t(
+                "No video model is set on the server (HIGGSFIELD_VIDEO_MODEL), so a video is made of still pictures, joined by {engine}.",
+                { engine: ENGINE[assembler] },
+              ),
             }
           : {
               id: "video",
-              title: "Video generation",
-              badge: "Set up",
+              title: t("Video generation"),
+              badge: t("Set up"),
               readiness: "set-up",
-              note: `Higgsfield makes the clips and ${ENGINE[assembler]} is set up to join them; nothing here shows it has run.`,
+              note: t(
+                "Higgsfield makes the clips and {engine} is set up to join them; nothing here shows it has run.",
+                { engine: ENGINE[assembler] },
+              ),
             };
 
-  const accounts = "A client's posts go out only where its account is connected.";
+  const accounts = t("A client's posts go out only where its account is connected.");
   const publishing: ReadinessCard = dryRun
     ? {
         id: "publishing",
-        title: "Publishing",
-        badge: "Dry run",
+        title: t("Publishing"),
+        badge: t("Dry run"),
         readiness: "stand-in",
-        note: "Nothing is posted: each post is checked and simulated.",
+        note: t("Nothing is posted: each post is checked and simulated."),
       }
     : live.length === 0
       ? {
           id: "publishing",
-          title: "Publishing",
-          badge: "Test runs only",
+          title: t("Publishing"),
+          badge: t("Test runs only"),
           readiness: "stand-in",
-          note: "No platform's app keys are set, so every post goes out as a test.",
+          note: t("No platform's app keys are set, so every post goes out as a test."),
         }
       : {
           id: "publishing",
-          title: "Publishing",
-          badge: asTest.length === 0 ? "Live" : "Partly live",
+          title: t("Publishing"),
+          badge: asTest.length === 0 ? t("Live##publishing") : t("Partly live"),
           readiness: asTest.length === 0 && (!tiktokKeys || tiktok.audited) ? "set-up" : "partly",
           note: [
-            `Live on ${listed(live)}${asTest.length > 0 ? `; ${listed(asTest)} as a test` : ""}.`,
+            asTest.length > 0
+              ? t("Live on {live}; {test} as a test.", { live: tList(live), test: tList(asTest) })
+              : t("Live on {live}.", { live: tList(live) }),
             tiktokKeys && !tiktok.audited
-              ? "TikTok shows posts only to the account until it audits the app."
+              ? t("TikTok shows posts only to the account until it audits the app.")
               : null,
             accounts,
           ]
@@ -180,29 +199,32 @@ export function readinessCards(capabilities: CapabilitiesResponse): ReadinessCar
   const analytics: ReadinessCard = dryRun
     ? {
         id: "analytics",
-        title: "Analytics",
-        badge: "Test numbers",
+        title: t("Analytics"),
+        badge: t("Test numbers"),
         readiness: "stand-in",
         // Only an API that says it leaves them out; an older one doesn't say, and showed them.
         note:
           capabilities.simulatedResults === false
-            ? "Test runs get simulated numbers; this server leaves them out of Results."
-            : "Test runs get simulated numbers, marked as test numbers in Results.",
+            ? t("Test runs get simulated numbers; this server leaves them out of Results.")
+            : t("Test runs get simulated numbers, marked as test numbers in Results."),
       }
     : measuredBy.length > 0
       ? {
           id: "analytics",
-          title: "Analytics",
-          badge: "Set up",
+          title: t("Analytics"),
+          badge: t("Set up"),
           readiness: "set-up",
-          note: `The server has keys to read numbers from ${listed(measuredBy)}; a test run's numbers are still simulated.`,
+          note: t(
+            "The server has keys to read numbers from {platforms}; a test run's numbers are still simulated.",
+            { platforms: tList(measuredBy) },
+          ),
         }
       : {
           id: "analytics",
-          title: "Analytics",
-          badge: "Not connected",
+          title: t("Analytics"),
+          badge: t("Not connected"),
           readiness: "limited",
-          note: "No platform's app keys are set on the server, so posts can't be measured.",
+          note: t("No platform's app keys are set on the server, so posts can't be measured."),
         };
 
   return [image, video, publishing, analytics];
@@ -220,40 +242,40 @@ export interface RuntimeRow {
 export function runtimeRows(capabilities: CapabilitiesResponse): RuntimeRow[] {
   return [
     {
-      label: "Model",
+      label: t("Model"),
       value:
         capabilities.llm.provider === "mock"
-          ? "A stand-in (test answers, Claude isn't called)"
+          ? t("A stand-in (test answers, Claude isn't called)")
           : `${capabilities.llm.provider} · ${capabilities.llm.model}`,
     },
     {
-      label: "Images",
+      label: t("Images"),
       value:
         capabilities.visual.provider === "mock"
-          ? "A stand-in (placeholder images)"
+          ? t("A stand-in (placeholder images)")
           : capabilities.visual.provider,
     },
     {
-      label: "Transcripts",
+      label: t("Transcripts"),
       value: !capabilities.transcription
-        ? "Not reported (the API runs an older version)"
+        ? t("Not reported (the API runs an older version)")
         : capabilities.transcription.provider === "mock"
-          ? "A stand-in (sample text, not what was said)"
-          : "OpenAI-compatible service",
+          ? t("A stand-in (sample text, not what was said)")
+          : t("OpenAI-compatible service"),
     },
     {
-      label: "Publishing",
+      label: t("Publishing"),
       value:
         capabilities.publish.mode === "dry-run"
-          ? "Dry run (nothing is posted)"
-          : "Live (posts go out on the connected accounts)",
+          ? t("Dry run (nothing is posted)")
+          : t("Live (posts go out on the connected accounts)"),
     },
-    { label: "File storage", value: capabilities.storage.driver },
+    { label: t("File storage"), value: capabilities.storage.driver },
     {
-      label: "Recordings private",
+      label: t("Recordings private"),
       value: capabilities.storage.footagePrivate
-        ? "Yes"
-        : "No (they sit in the public bucket, protected only by an unguessable link)",
+        ? t("Yes")
+        : t("No (they sit in the public bucket, protected only by an unguessable link)"),
     },
   ];
 }

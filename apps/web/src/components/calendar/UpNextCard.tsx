@@ -1,6 +1,8 @@
 "use client";
 
-import { PLATFORM_LABEL, type CalendarJobItem } from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import type { CalendarJobItem } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { cx } from "@/components/ui/cx";
 import { formatDayTimeIn, formatMonth } from "./calendar-model";
@@ -31,7 +33,7 @@ export function UpNextCard({
           id="calendar-up-next"
           className="font-display text-[15px] font-semibold tracking-tight text-paper"
         >
-          Up next
+          {t("Up next")}
         </h2>
         {items.length > 0 ? (
           <span className="text-xs font-medium tabular-nums text-steel">{items.length}</span>
@@ -39,7 +41,9 @@ export function UpNextCard({
       </header>
       {items.length === 0 ? (
         <p className="px-4 py-5 text-sm leading-relaxed text-steel">
-          Nothing is scheduled to go out in {formatMonth(month)} from now on.
+          {rich("Nothing is scheduled to go out in {month} from now on.", {
+            month: formatMonth(month),
+          })}
         </p>
       ) : (
         <ul className="flex flex-col gap-1.5 p-2">
@@ -48,7 +52,7 @@ export function UpNextCard({
               <button
                 type="button"
                 onClick={() => onOpen(item)}
-                className="flex w-full items-center gap-3 rounded-xl bg-raised px-3 py-2.5 text-left transition-colors duration-200 hover:bg-paper/[0.07]"
+                className="flex w-full items-center gap-3 rounded-xl bg-raised px-3 py-2.5 text-start transition-colors duration-200 hover:bg-paper/[0.07]"
               >
                 <span
                   aria-hidden
@@ -57,7 +61,7 @@ export function UpNextCard({
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span
                     dir="auto"
-                    className="truncate text-[13px] font-medium text-paper text-left"
+                    className="truncate text-[13px] font-medium text-paper text-app-start"
                   >
                     {item.clientName}
                   </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage } from "@/i18n";
 import { UPLOAD_TUS_PATH, type UploadKind } from "@enmo/shared";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { Upload } from "tus-js-client";
@@ -22,14 +23,15 @@ import {
  */
 
 const RETRY_DELAYS_MS = [0, 1000, 3000, 5000, 10_000];
-const STOPPED =
-  "The upload stopped. Check your connection, then choose the file again to carry on.";
+const STOPPED = t(
+  "The upload stopped. Check your connection, then choose the file again to carry on.",
+);
 
 /** The server's one-line reason, when it gave one, else a general sentence. */
 function failureMessage(error: unknown): string {
   const response = (error as { originalResponse?: { getBody(): string } | null }).originalResponse;
   const body = response?.getBody().trim();
-  return body && body.length < 300 ? body : STOPPED;
+  return body && body.length < 300 ? tMessage(body) : STOPPED;
 }
 
 function newKey(): string {
@@ -79,12 +81,9 @@ export function useUploader({
         uploadId: null,
         resumed: false,
       };
-      const refusal = clientId === null ? "Pick a client first" : refusalFor(file, kind);
+      const refusal = clientId === null ? t("Pick a client first") : refusalFor(file, kind);
       if (clientId === null || refusal) {
-        dispatch({
-          type: "add",
-          task: { ...base, state: "failed", error: refusal ?? "Pick a client first" },
-        });
+        dispatch({ type: "add", task: { ...base, state: "failed", error: refusal } });
         return null;
       }
       dispatch({ type: "add", task: { ...base, state: "uploading", error: null } });

@@ -1,6 +1,5 @@
+import { t, tPlural } from "@/i18n";
 import {
-  AGENT_LABEL,
-  agentHandoffs,
   handoffKey,
   mapAgentOrder,
   type AgentHandoff,
@@ -10,6 +9,7 @@ import {
   type TeamLastRunDto,
   type TeamTaskDto,
 } from "@enmo/shared";
+import { AGENT_LABEL, agentHandoffs } from "@/i18n/shared";
 
 /*
  * The agent map's pure model (roadmap item 5): where the nodes sit, what state each is in from the
@@ -162,39 +162,62 @@ export function tasksOf(tasks: readonly TeamTaskDto[], agent: AgentName): TeamTa
 
 /** "Copywriter is writing p3 for Bayt Coffee · 2 more working" or "Quiet: nothing is running." */
 export function statusLine(activity: TeamActivityResponse | undefined): string {
-  if (!activity) return "Loading the team…";
+  if (!activity) return t("Loading the team…");
   const live = activity.tasks.filter((task) => taskState(task, activity.at) === "running");
   if (live.length === 0) {
     const queued = activity.tasks.filter((task) => task.status === "QUEUED").length;
     if (queued > 0)
-      return `${queued} ${queued === 1 ? "task" : "tasks"} queued, nothing running yet.`;
+      return tPlural(queued, {
+        one: "{count} task queued, nothing running yet.",
+        other: "{count} tasks queued, nothing running yet.",
+      });
     const stuck = activity.tasks.filter((task) => taskState(task, activity.at) === "stuck").length;
-    if (stuck > 0) return `Quiet: ${stuck} ${stuck === 1 ? "task needs" : "tasks need"} a person.`;
-    return "Quiet: nothing is running.";
+    if (stuck > 0)
+      return tPlural(stuck, {
+        one: "Quiet: {count} task needs a person.",
+        other: "Quiet: {count} tasks need a person.",
+      });
+    return t("Quiet: nothing is running.");
   }
-  const agents = new Set(live.map((task) => task.agent));
-  const [first] = live;
-  const where = first!.postRef ? ` on ${first!.postRef}` : "";
-  const forWhom = first!.clientName ? ` for ${first!.clientName}` : "";
-  const more = agents.size - 1;
-  return `${AGENT_LABEL[first!.agent]} is working${where}${forWhom}${more > 0 ? ` · ${more} more ${more === 1 ? "agent" : "agents"} working` : ""}.`;
+  const more = new Set(live.map((task) => task.agent)).size - 1;
+  const working = whoIsWorking(live[0]!);
+  return more > 0
+    ? `${working} · ${tPlural(more, { one: "{count} more agent working.", other: "{count} more agents working." })}`
+    : `${working}.`;
 }
 
-/** The verb for an action, for a task row. */
-export function actionVerb(action: string): string {
+/** "Copywriter is working on p3 for Bayt Coffee", with what is known of the post and the client. */
+function whoIsWorking(task: TeamTaskDto): string {
+  const agent = AGENT_LABEL[task.agent];
+  const { postRef, clientName } = task;
+  if (postRef && clientName) {
+    return t("{agent} is working on {postRef} for {clientName}", { agent, postRef, clientName });
+  }
+  if (postRef) return t("{agent} is working on {postRef}", { agent, postRef });
+  if (clientName) return t("{agent} is working for {clientName}", { agent, clientName });
+  return t("{agent} is working", { agent });
+}
+
+/**
+ * What a task is about, as a phrase: "writing", or "writing p3" when it is one post's. An action
+ * this version doesn't know keeps the server's word.
+ */
+export function actionWork(action: string, postRef: string | null = null): string {
   switch (action) {
     case "strategy":
-      return "setting the angles";
+      return postRef
+        ? t("setting the angles {postRef}", { postRef })
+        : t("setting the angles##task");
     case "write":
-      return "writing";
+      return postRef ? t("writing {postRef}", { postRef }) : t("writing##task");
     case "direct":
-      return "directing";
+      return postRef ? t("directing {postRef}", { postRef }) : t("directing##task");
     case "adapt":
-      return "adapting";
+      return postRef ? t("adapting {postRef}", { postRef }) : t("adapting##task");
     case "qa":
-      return "checking";
+      return postRef ? t("checking {postRef}", { postRef }) : t("checking##task");
     default:
-      return action;
+      return postRef ? `${action} ${postRef}` : action;
   }
 }
 
@@ -229,7 +252,12 @@ export function replayFrames(run: TeamLastRunDto): { frames: ReplayFrame[]; fram
       agent: step.agent,
       edges: step.from.filter((from) => from !== step.agent).map((from) => `${from}>${step.agent}`),
       done: [...done],
-      caption: `${index + 1}/${steps.length} · ${AGENT_LABEL[step.agent]} ${actionVerb(step.action)}${step.postRef ? ` ${step.postRef}` : ""}`,
+      caption: t("{step}/{steps} · {agent} {work}", {
+        step: index + 1,
+        steps: steps.length,
+        agent: AGENT_LABEL[step.agent],
+        work: actionWork(step.action, step.postRef),
+      }),
     };
     if (!done.includes(step.agent)) done.push(step.agent);
     return frame;
@@ -239,7 +267,14 @@ export function replayFrames(run: TeamLastRunDto): { frames: ReplayFrame[]; fram
     agent: null,
     edges: [],
     done: [...done],
-    caption: `Done: ${steps.length} ${steps.length === 1 ? "step" : "steps"} for ${run.campaignName}.`,
+    caption: tPlural(
+      steps.length,
+      {
+        one: "Done: {count} step for {campaignName}.",
+        other: "Done: {count} steps for {campaignName}.",
+      },
+      { campaignName: run.campaignName },
+    ),
   });
   return { frames, frameMs };
 }

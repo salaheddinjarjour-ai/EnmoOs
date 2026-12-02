@@ -1,6 +1,6 @@
+import { intlLocale, t, tMessage, apart } from "@/i18n";
 import {
   CANCELLABLE_PUBLISH_STATUSES,
-  PLATFORM_LABEL,
   RESCHEDULABLE_PUBLISH_STATUSES,
   RETRYABLE_PUBLISH_STATUSES,
   type CalendarGhostItem,
@@ -13,6 +13,7 @@ import {
   type PublishJobDto,
   type SlotSource,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { publishMark, type PublishMarkStatus } from "@/components/post/publishing";
 import { formatDayTimeIn, formatTimeIn, joined, partsOf } from "./zoned-time";
 
@@ -75,7 +76,26 @@ function lastDayOf(month: MonthKey): string {
   return addDays(`${shiftMonth(month, 1)}-01`, -1);
 }
 
-export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export const WEEKDAY_LABELS = [
+  t("Mon"),
+  t("Tue"),
+  t("Wed"),
+  t("Thu"),
+  t("Fri"),
+  t("Sat"),
+  t("Sun"),
+] as const;
+
+/** The same days where a column is a thumb wide (MonthDots). */
+export const WEEKDAY_SHORT_LABELS = [
+  t("Mo"),
+  t("Tu"),
+  t("We"),
+  t("Th"),
+  t("Fr"),
+  t("Sa"),
+  t("Su"),
+] as const;
 
 export interface MonthGrid {
   month: MonthKey;
@@ -103,19 +123,19 @@ export function calendarQuery(grid: MonthGrid, clientId: string | null): Calenda
   return { from: grid.from, to: grid.to, ...(clientId ? { clientId } : {}) };
 }
 
-const MONTH_LABEL = new Intl.DateTimeFormat("en-GB", {
+const MONTH_LABEL = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   month: "long",
   year: "numeric",
   timeZone: "UTC",
 });
-const DAY_LABEL = new Intl.DateTimeFormat("en-GB", {
+const DAY_LABEL = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   weekday: "long",
   day: "numeric",
   month: "long",
   year: "numeric",
   timeZone: "UTC",
 });
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
+const SHORT_DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   weekday: "short",
   day: "numeric",
   month: "short",
@@ -166,8 +186,13 @@ export function eventTime(scheduledFor: string, clientZone: string, viewerZone: 
   const viewerDayTime = formatDayTimeIn(scheduledFor, viewerZone);
   const viewer = viewerDayTime === clientDayTime ? null : viewerDayTime;
   const tooltip = viewer
-    ? `${clientDayTime} client time (${clientZone}) · ${viewer} your time (${viewerZone})`
-    : `${clientDayTime} (${clientZone}, also your time)`;
+    ? t("{clientDayTime} client time ({clientZone}) · {viewer} your time ({viewerZone})", {
+        clientDayTime,
+        clientZone,
+        viewer,
+        viewerZone,
+      })
+    : t("{clientDayTime} ({clientZone}, also your time)", { clientDayTime, clientZone });
   return { local, viewer, tooltip };
 }
 
@@ -220,7 +245,7 @@ export function isGhostSchedulable(item: CalendarItemDto): item is CalendarGhost
   return item.kind === "ghost" && SCHEDULABLE_GHOST_POST_STATUSES.includes(item.postStatus);
 }
 
-const PUT_IT_ON_A_DAY = "Put it on a day: the optimizer picks that day's best free hour.";
+const PUT_IT_ON_A_DAY = t("Put it on a day: the optimizer picks that day's best free hour.");
 
 /**
  * What a ghost means for its post: a planned slot waiting on approval or, once the post is past
@@ -232,14 +257,26 @@ export function ghostNote(item: CalendarGhostItem): string {
   switch (item.postStatus) {
     case "APPROVED":
     case "SCHEDULED":
-      return `The post is approved, but nothing is scheduled on ${platform}: the Publisher found no free slot for it inside the campaign window (or the window had passed), or its publish there was cancelled. ${PUT_IT_ON_A_DAY}`;
+      return `${t(
+        "The post is approved, but nothing is scheduled on {platform}: the Publisher found no free slot for it inside the campaign window (or the window had passed), or its publish there was cancelled.",
+        { platform },
+      )} ${PUT_IT_ON_A_DAY}`;
     case "FAILED":
-      return `Nothing is scheduled on ${platform}, and another platform's publish failed: retry or cancel that one from its own chip. ${PUT_IT_ON_A_DAY}`;
+      return `${t(
+        "Nothing is scheduled on {platform}, and another platform's publish failed: retry or cancel that one from its own chip.",
+        { platform },
+      )} ${PUT_IT_ON_A_DAY}`;
     case "PUBLISHING":
     case "LIVE":
-      return `The post is going out without ${platform}: nothing is scheduled there (the Publisher found no free slot for it inside the campaign window, or its publish there was cancelled). ${PUT_IT_ON_A_DAY}`;
+      return `${t(
+        "The post is going out without {platform}: nothing is scheduled there (the Publisher found no free slot for it inside the campaign window, or its publish there was cancelled).",
+        { platform },
+      )} ${PUT_IT_ON_A_DAY}`;
     case "SCORED":
-      return `The post went out without ${platform}, and it has been scored: nothing is scheduled there any more.`;
+      return t(
+        "The post went out without {platform}, and it has been scored: nothing is scheduled there any more.",
+        { platform },
+      );
     case "IDEA":
     case "DRAFTING":
     case "VISUALIZING":
@@ -247,7 +284,10 @@ export function ghostNote(item: CalendarGhostItem): string {
     case "QA":
     case "CHANGES_REQUESTED":
     case "PENDING_APPROVAL":
-      return `The campaign plan puts this post here; nothing is scheduled yet. Once the post is approved, the Publisher picks its slot on ${platform}.`;
+      return t(
+        "The campaign plan puts this post here; nothing is scheduled yet. Once the post is approved, the Publisher picks its slot on {platform}.",
+        { platform },
+      );
   }
 }
 
@@ -261,31 +301,43 @@ export function liveUrlOf(item: CalendarItemDto): string | null {
  * suggested is Suggested until a person approves it, never Scheduled.
  */
 export function eventStatus(item: CalendarItemDto): PublishMarkStatus {
-  if (item.kind === "ghost") return { label: "Planned", tone: "planned" };
-  if (item.kind === "proposal") return { label: "Suggested", tone: "suggested" };
+  if (item.kind === "ghost") return { label: t("Planned"), tone: "planned" };
+  if (item.kind === "proposal") return { label: t("Suggested"), tone: "suggested" };
   return item.status === "PUBLISHED" && item.dryRun
-    ? { label: "Not posted (test)", tone: "waiting" }
+    ? { label: t("Not posted (test)"), tone: "waiting" }
     : publishMark(item.status);
 }
 
 export const SLOT_SOURCE_LABEL: Readonly<Record<SlotSource, string>> = {
-  publisher: "Picked by the Publisher",
-  optimizer: "The optimizer's best hour",
-  manual: "Set by a teammate",
+  publisher: t("Picked by the Publisher"),
+  optimizer: t("The optimizer's best hour"),
+  manual: t("Set by a teammate"),
 };
+
+/**
+ * Why that time, as it is shown: the Publisher (an agent) wrote its own words, which stay as they
+ * are; the optimizer's and a teammate's reason is the server's sentence.
+ */
+export function slotReasonText(source: SlotSource, reason: string): string {
+  return source === "publisher" ? reason : tMessage(reason);
+}
 
 /**
  * A chip's accessible name: who, where, when, what state, then the post's title. A chip being
  * moved has no time yet (the optimizer picks the hour on the new day).
  */
 export function eventLabel(item: CalendarItemDto, time: string | null): string {
-  const where = `${item.clientName} · ${PLATFORM_LABEL[item.platform]}`;
-  if (item.kind === "ghost") return `${where} · planned · ${item.title}`;
+  const where = `${apart(item.clientName)} · ${PLATFORM_LABEL[item.platform]}`;
+  if (item.kind === "ghost") return t("{where} · planned · {title}", { where, title: item.title });
   if (item.kind === "proposal") {
-    return `${where} · ${time ?? "time to come"} · suggested, waiting for approval · ${item.title}`;
+    return t("{where} · {time} · suggested, waiting for approval · {title}", {
+      where,
+      time: time ?? t("time to come"),
+      title: item.title,
+    });
   }
-  const when = time ?? "moving";
-  return `${where} · ${when} · ${eventStatus(item).label} · ${item.title}`;
+  const when = time ?? t("moving");
+  return `${where} · ${when} · ${eventStatus(item).label} · ${apart(item.title)}`;
 }
 
 /** An item where the grid draws it: on its own day, or on the day a pending drag moves it to. */
@@ -429,13 +481,13 @@ export type LegendState =
  * the "Test" tag any test run wears (scheduled or done).
  */
 export const CALENDAR_LEGEND: ReadonlyArray<{ id: LegendState; label: string; note: string }> = [
-  { id: "planned", label: "Planned", note: "In the campaign plan, no time yet" },
-  { id: "suggested", label: "Suggested", note: "A time waiting for a manager's approval" },
-  { id: "scheduled", label: "Scheduled", note: "Approved: goes out at its time" },
-  { id: "live", label: "Live", note: "Out on the platform" },
-  { id: "not-posted", label: "Not posted (test)", note: "A test run whose time came" },
-  { id: "failed", label: "Failed", note: "Publishing failed: open it to retry" },
-  { id: "test-tag", label: "Test", note: "A test run: nothing is posted on the account" },
+  { id: "planned", label: t("Planned"), note: t("In the campaign plan, no time yet") },
+  { id: "suggested", label: t("Suggested"), note: t("A time waiting for a manager's approval") },
+  { id: "scheduled", label: t("Scheduled"), note: t("Approved: goes out at its time") },
+  { id: "live", label: t("Live"), note: t("Out on the platform") },
+  { id: "not-posted", label: t("Not posted (test)"), note: t("A test run whose time came") },
+  { id: "failed", label: t("Failed"), note: t("Publishing failed: open it to retry") },
+  { id: "test-tag", label: t("Test"), note: t("A test run: nothing is posted on the account") },
 ];
 
 /**

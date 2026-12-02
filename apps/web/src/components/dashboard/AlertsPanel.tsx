@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage, tPlural } from "@/i18n";
 import type { AlertAction, AlertKind } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, type ReactNode } from "react";
@@ -80,39 +81,63 @@ export function AlertsPanel({
   if (hideWhenClear && (clear || alerts.isPending)) return null;
 
   return (
-    <section aria-label="Alerts" className="flex flex-col gap-3">
+    <section aria-label={t("Alerts")} className="flex flex-col gap-3">
       <h2 className="flex items-baseline gap-2.5 font-display text-base font-medium tracking-tight text-paper">
-        Alerts
+        {t("Alerts")}
         {alerts.isSuccess ? (
           <span className="tabular-nums text-xs text-steel ">{count}</span>
         ) : null}
       </h2>
       {alerts.isError ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/25 bg-red-500/[0.04] px-4 py-3 text-sm text-red-200">
-          <span>Alerts couldn&apos;t load: {errorMessage(alerts.error)}</span>
+          <span>
+            {t("Alerts couldn't load: {message}", { message: errorMessage(alerts.error) })}
+          </span>
           <Button size="sm" variant="ghost" onClick={() => void alerts.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : null}
       {alerts.isPending ? (
         <p className="rounded-xl border border-line bg-panel/50 px-4 py-3 text-sm text-steel">
-          Checking what needs a human…
+          {t("Checking what needs a human…")}
         </p>
       ) : clear ? (
         <p className="rounded-xl border border-line bg-panel/50 px-4 py-3 text-sm text-steel">
-          All clear. No failures, stuck work, held posts or unusual results to act on.
+          {t("All clear. No failures, stuck work, held posts or unusual results to act on.")}
         </p>
       ) : count > 0 ? (
         <ul className="flex flex-col gap-2">
           {budgetAlert ? (
             <AlertRow kind="budget">
               {use?.exhausted
-                ? `Today's token budget is spent (${formatTokens(budgetAlert.used)}/${formatTokens(budgetAlert.cap)}).`
-                : `${formatTokens(budgetAlert.remaining)} tokens left today.`}{" "}
-              {budgetAlert.blockedTasks > 0
-                ? `${budgetAlert.blockedTasks} ${budgetAlert.blockedTasks === 1 ? "task waits" : "tasks wait"} for the reset at UTC midnight.`
-                : ""}
+                ? budgetAlert.blockedTasks > 0
+                  ? tPlural(
+                      budgetAlert.blockedTasks,
+                      {
+                        one: "Today's token budget is spent ({used}/{cap}). {count} task waits for the reset at UTC midnight.",
+                        other:
+                          "Today's token budget is spent ({used}/{cap}). {count} tasks wait for the reset at UTC midnight.",
+                      },
+                      { used: formatTokens(budgetAlert.used), cap: formatTokens(budgetAlert.cap) },
+                    )
+                  : t("Today's token budget is spent ({used}/{cap}).", {
+                      used: formatTokens(budgetAlert.used),
+                      cap: formatTokens(budgetAlert.cap),
+                    })
+                : budgetAlert.blockedTasks > 0
+                  ? tPlural(
+                      budgetAlert.blockedTasks,
+                      {
+                        one: "{tokens} tokens left today. {count} task waits for the reset at UTC midnight.",
+                        other:
+                          "{tokens} tokens left today. {count} tasks wait for the reset at UTC midnight.",
+                      },
+                      { tokens: formatTokens(budgetAlert.remaining) },
+                    )
+                  : t("{tokens} tokens left today.", {
+                      tokens: formatTokens(budgetAlert.remaining),
+                    })}
             </AlertRow>
           ) : null}
           {open.map((alert) => (
@@ -130,7 +155,7 @@ export function AlertsPanel({
                 ) : null
               }
             >
-              {alert.message}
+              {tMessage(alert.message)}
             </AlertRow>
           ))}
           {extra.map((alert) => (
@@ -145,7 +170,7 @@ export function AlertsPanel({
                       href={`/brief/${encodeURIComponent(alert.campaignId)}`}
                       className={LINK_CLASS}
                     >
-                      Open thread
+                      {t("Open thread")}
                     </Link>
                   ) : null}
                   <button
@@ -153,12 +178,12 @@ export function AlertsPanel({
                     onClick={() => dismissAlert(alert.id)}
                     className={LINK_CLASS}
                   >
-                    Dismiss
+                    {t("Dismiss")}
                   </button>
                 </>
               }
             >
-              {alert.message}
+              {tMessage(alert.message)}
             </AlertRow>
           ))}
         </ul>
@@ -178,19 +203,19 @@ export function RetryAnalysis({ action }: { action: AlertAction }) {
     <button
       type="button"
       disabled={analyze.isPending}
-      title={`Run the weekly analysis of the week of ${action.weekOf} again`}
+      title={t("Run the weekly analysis of the week of {weekOf} again", { weekOf: action.weekOf })}
       onClick={() =>
         analyze.mutate(
           { weekOf: action.weekOf },
           {
             onSuccess: (result) => toast.show(analysisNotice(result)),
-            onError: (error) => toast.error("The analysis didn't run", errorMessage(error)),
+            onError: (error) => toast.error(t("The analysis didn't run"), errorMessage(error)),
           },
         )
       }
       className={cx(LINK_CLASS, "disabled:opacity-50")}
     >
-      {analyze.isPending ? "Asking…" : "Retry analysis"}
+      {analyze.isPending ? t("Asking…") : t("Retry analysis")}
     </button>
   );
 }

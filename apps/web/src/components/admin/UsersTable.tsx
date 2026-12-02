@@ -1,6 +1,8 @@
 "use client";
 
-import { Role, ROLE_LABEL, type PasswordResetState, type UserDto } from "@enmo/shared";
+import { intlLocale, rich, t } from "@/i18n";
+import { Role, type PasswordResetState, type UserDto } from "@enmo/shared";
+import { ROLE_LABEL } from "@/i18n/shared";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -27,28 +29,30 @@ export function UsersTable() {
 
   return (
     <TableSection
-      title="Members"
-      description="Deactivating someone ends their sessions at once. The last active admin can't be demoted or deactivated. Someone who forgot their password gets a one-time link from Reset password."
+      title={t("Members")}
+      description={t(
+        "Deactivating someone ends their sessions at once. The last active admin can't be demoted or deactivated. Someone who forgot their password gets a one-time link from Reset password.",
+      )}
     >
       {users.isError ? (
         <div className="flex flex-col items-start gap-3 p-5">
           <FormAlert>{errorMessage(users.error)}</FormAlert>
           <Button size="sm" onClick={() => void users.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : (
         <table className={TABLE_CLASS}>
-          <caption className="sr-only">Team members</caption>
+          <caption className="sr-only">{t("Team members")}</caption>
           <thead className={THEAD_CLASS}>
             <tr>
-              <Th>Member</Th>
-              <Th className="w-44">Role</Th>
-              <Th className="w-48">WhatsApp</Th>
-              <Th>Status</Th>
-              <Th>Last sign-in</Th>
-              <Th className="text-right">
-                <span className="sr-only">Actions</span>
+              <Th>{t("Member")}</Th>
+              <Th className="w-44">{t("Role")}</Th>
+              <Th className="w-48">{t("WhatsApp")}</Th>
+              <Th>{t("Status")}</Th>
+              <Th>{t("Last sign-in")}</Th>
+              <Th className="text-end">
+                <span className="sr-only">{t("Actions")}</span>
               </Th>
             </tr>
           </thead>
@@ -98,8 +102,11 @@ function UserRow({
     update.mutate(
       { userId: user.id, changes: { role } },
       {
-        onSuccess: (updated) => toast.success(`${updated.name} is now ${ROLE_LABEL[updated.role]}`),
-        onError: (error) => toast.error("Role not changed", errorMessage(error)),
+        onSuccess: (updated) =>
+          toast.success(
+            t("{name} is now {role}", { name: updated.name, role: ROLE_LABEL[updated.role] }),
+          ),
+        onError: (error) => toast.error(t("Role not changed"), errorMessage(error)),
       },
     );
   }
@@ -111,12 +118,14 @@ function UserRow({
         onSuccess: (updated) => {
           setConfirmingDeactivate(false);
           toast.success(
-            updated.isActive ? `${updated.name} can sign in again` : `${updated.name} deactivated`,
+            updated.isActive
+              ? t("{name} can sign in again", { name: updated.name })
+              : t("{name} deactivated", { name: updated.name }),
           );
         },
         onError: (error) => {
           if (!isActive) return; // the confirm dialog shows it
-          toast.error("Couldn't reactivate", errorMessage(error));
+          toast.error(t("Couldn't reactivate"), errorMessage(error));
         },
       },
     );
@@ -128,76 +137,76 @@ function UserRow({
         <div className="flex flex-col">
           <span className="flex items-center gap-2 text-paper">
             <span dir="auto">{user.name}</span>
-            {isSelf ? <Badge tone="muted">You</Badge> : null}
+            {isSelf ? <Badge tone="muted">{t("You")}</Badge> : null}
           </span>
           <span className="tabular-nums text-xs text-steel">{user.email}</span>
           {reset ? <ResetLine user={user} reset={reset} /> : null}
         </div>
       </Td>
-      <Td label="Role">
+      <Td label={t("Role")}>
         <Select
-          label={`Role for ${user.name}`}
+          label={t("Role for {user}", { user: user.name })}
           labelHidden
           value={pendingRole ?? user.role}
           options={ROLE_OPTIONS}
           disabled={isSelf || !user.isActive || update.isPending}
           onChange={(event) => changeRole(Role.parse(event.target.value))}
           selectClassName="h-9"
-          title={isSelf ? "You can't change your own role" : undefined}
+          title={isSelf ? t("You can't change your own role") : undefined}
         />
       </Td>
-      <Td label="WhatsApp">
+      <Td label={t("WhatsApp")}>
         <WhatsAppNumberField
           userId={user.id}
-          whose={`${user.name}'s`}
+          owner={user.name}
           phone={user.phone}
-          label={`WhatsApp number for ${user.name}`}
+          label={t("WhatsApp number for {user}", { user: user.name })}
           labelHidden
           // An example number in every empty row would read as everyone's number.
-          placeholder="Add a number"
+          placeholder={t("Add a number")}
         />
       </Td>
-      <Td label="Status">
+      <Td label={t("Status")}>
         {user.isActive ? (
           <Badge tone="neutral" dot>
-            Active
+            {t("Active")}
           </Badge>
         ) : (
-          <Badge tone="muted">Deactivated</Badge>
+          <Badge tone="muted">{t("Deactivated")}</Badge>
         )}
       </Td>
-      <Td label="Last sign-in" className="tabular-nums text-xs text-steel">
-        {user.lastLoginAt ? <RelativeTime iso={user.lastLoginAt} /> : "Never"}
+      <Td label={t("Last sign-in")} className="tabular-nums text-xs text-steel">
+        {user.lastLoginAt ? <RelativeTime iso={user.lastLoginAt} /> : t("Never")}
       </Td>
       {/* Your own row has no action: on a phone its empty cell would leave a gap in the card. */}
-      <Td className={`text-right max-sm:justify-end${isSelf ? " max-sm:hidden!" : ""}`}>
+      <Td className={`text-end max-sm:justify-end${isSelf ? " max-sm:hidden!" : ""}`}>
         {isSelf ? null : user.isActive ? (
           <span className="inline-flex flex-wrap justify-end gap-2">
             <Button
               size="sm"
               variant={reset?.requestedAt ? "primary" : "secondary"}
-              aria-label={`Reset password for ${user.name}`}
+              aria-label={t("Reset password for {user}", { user: user.name })}
               onClick={() => setResettingPassword(true)}
             >
-              Reset password
+              {t("Reset password")}
             </Button>
             <Button
               size="sm"
               variant="danger"
-              aria-label={`Deactivate ${user.name}`}
+              aria-label={t("Deactivate {user}", { user: user.name })}
               onClick={() => setConfirmingDeactivate(true)}
             >
-              Deactivate
+              {t("Deactivate")}
             </Button>
           </span>
         ) : (
           <Button
             size="sm"
-            aria-label={`Reactivate ${user.name}`}
+            aria-label={t("Reactivate {user}", { user: user.name })}
             loading={update.isPending}
             onClick={() => setActive(true)}
           >
-            Reactivate
+            {t("Reactivate")}
           </Button>
         )}
         <PasswordResetDialog
@@ -208,9 +217,11 @@ function UserRow({
         <ConfirmDialog
           open={confirmingDeactivate}
           onClose={() => setConfirmingDeactivate(false)}
-          title={`Deactivate ${user.name}?`}
-          description="They are signed out everywhere immediately and can't sign in until reactivated. Their work stays."
-          confirmLabel="Deactivate"
+          title={t("Deactivate {user}?", { user: user.name })}
+          description={t(
+            "They are signed out everywhere immediately and can't sign in until reactivated. Their work stays.",
+          )}
+          confirmLabel={t("Deactivate")}
           pending={update.isPending}
           error={
             update.isError && update.variables.changes.isActive === false
@@ -236,12 +247,16 @@ function ResetLine({ user, reset }: { user: UserDto; reset: PasswordResetState }
       {reset.requestedAt ? (
         <Badge tone="warning">
           <span>
-            Forgot their password · <RelativeTime iso={reset.requestedAt} />
+            {rich("Forgot their password · {time}", {
+              time: <RelativeTime iso={reset.requestedAt} />,
+            })}
           </span>
         </Badge>
       ) : reset.link ? (
         <Badge tone="positive">
-          <span>Reset link works until {clockTime(reset.link.expiresAt)}</span>
+          <span>
+            {t("Reset link works until {time}", { time: clockTime(reset.link.expiresAt) })}
+          </span>
         </Badge>
       ) : null}
       <button
@@ -249,24 +264,25 @@ function ResetLine({ user, reset }: { user: UserDto; reset: PasswordResetState }
         disabled={cancel.isPending}
         aria-label={
           reset.link
-            ? `Cancel the reset link for ${user.name}`
-            : `Dismiss the request of ${user.name}`
+            ? t("Cancel the reset link for {user}", { user: user.name })
+            : t("Dismiss the request of {user}", { user: user.name })
         }
         onClick={() =>
           cancel.mutate(undefined, {
-            onSuccess: () => toast.success(reset.link ? "Link cancelled" : "Request dismissed"),
-            onError: (error) => toast.error("That didn't work", errorMessage(error)),
+            onSuccess: () =>
+              toast.success(reset.link ? t("Link cancelled") : t("Request dismissed")),
+            onError: (error) => toast.error(t("That didn't work"), errorMessage(error)),
           })
         }
         className="text-steel underline underline-offset-4 hover:text-paper disabled:opacity-50 pointer-coarse:min-h-10"
       >
-        {reset.link ? "Cancel link" : "Dismiss"}
+        {reset.link ? t("Cancel link") : t("Dismiss")}
       </button>
     </span>
   );
 }
 
-const CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const CLOCK = new Intl.DateTimeFormat(intlLocale("en-GB"), { hour: "2-digit", minute: "2-digit" });
 
 /** "14:30", on the admin's own clock. */
 const clockTime = (iso: string) => CLOCK.format(new Date(iso));

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, richPlural, t, tPlural } from "@/i18n";
 import type { ClientListItem } from "@enmo/shared";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
@@ -54,16 +55,18 @@ export function ClientsScreen() {
       <OAuthResultNotice />
       <PageHeader
         hidden
-        title="Clients"
-        description="Each client's discovery answers, brand voice, visual style, words to avoid, accounts and approvers."
+        title={t("Clients")}
+        description={t(
+          "Each client's discovery answers, brand voice, visual style, words to avoid, accounts and approvers.",
+        )}
         actions={
           rosterEmpty ? null : canWrite ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
-              New client
+              {t("New client")}
             </Button>
           ) : canCreate ? (
             <ButtonLink href={NEW_CLIENT_PATH} variant="primary">
-              New client
+              {t("New client")}
             </ButtonLink>
           ) : null
         }
@@ -71,23 +74,23 @@ export function ClientsScreen() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 sm:mb-6">
         <Input
-          label="Search clients"
+          label={t("Search clients")}
           labelHidden
           type="search"
-          placeholder="Search by name or slug"
+          placeholder={t("Search by name or slug")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="w-full sm:max-w-xs"
         />
         <Checkbox
-          label="Show archived"
+          label={t("Show archived")}
           checked={showArchived}
           onChange={(event) => setShowArchived(event.target.checked)}
         />
       </div>
 
       {clients.isPending || (rosterEmpty && !showArchived && archivedCount === undefined) ? (
-        <LoadingRegion label="Loading clients">
+        <LoadingRegion label={t("Loading clients")}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 3 }, (_, index) => (
               <Skeleton key={index} className="h-48 rounded-xl" />
@@ -97,24 +100,28 @@ export function ClientsScreen() {
       ) : clients.isError ? (
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(clients.error)}</FormAlert>
-          <Button onClick={() => void clients.refetch()}>Try again</Button>
+          <Button onClick={() => void clients.refetch()}>{t("Try again")}</Button>
         </div>
       ) : clients.data.length === 0 && archivedCount ? (
         <EmptyState
-          title="No active clients."
-          description={`${archivedCount === 1 ? "1 archived client is" : `${archivedCount} archived clients are`} hidden. Archived clients stay readable but can't be changed.`}
+          title={t("No active clients.")}
+          description={tPlural(archivedCount, {
+            one: "1 archived client is hidden. Archived clients stay readable but can't be changed.",
+            other:
+              "{count} archived clients are hidden. Archived clients stay readable but can't be changed.",
+          })}
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Button variant="secondary" size="lg" onClick={() => setShowArchived(true)}>
-                Show archived
+                {t("Show archived")}
               </Button>
               {canWrite ? (
                 <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
-                  New client
+                  {t("New client")}
                 </Button>
               ) : canCreate ? (
                 <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
-                  New client
+                  {t("New client")}
                 </ButtonLink>
               ) : null}
             </div>
@@ -122,27 +129,32 @@ export function ClientsScreen() {
         />
       ) : clients.data.length === 0 ? (
         <EmptyState
-          title="No clients yet."
+          title={t("No clients yet.")}
           description={
             canWrite
-              ? "Add a client with the answers from its discovery questionnaire: voice, look, words to avoid and approvers."
-              : "Start a client project with its name. You add what you know about it next."
+              ? t(
+                  "Add a client with the answers from its discovery questionnaire: voice, look, words to avoid and approvers.",
+                )
+              : t("Start a client project with its name. You add what you know about it next.")
           }
           action={
             canWrite ? (
               <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
-                New client
+                {t("New client")}
               </Button>
             ) : canCreate ? (
               <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
-                New client
+                {t("New client")}
               </ButtonLink>
             ) : null
           }
         />
       ) : visible.length === 0 ? (
         <p className="py-16 text-center text-sm text-steel">
-          No client matches <span className="text-paper">“{deferredQuery.trim()}”</span>.
+          {rich("No client matches <name>“{query}”</name>.", {
+            name: (text) => <span className="text-paper">{text}</span>,
+            query: deferredQuery.trim(),
+          })}
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
@@ -168,9 +180,21 @@ export function ClientsScreen() {
 
       {clients.data && clients.data.length > 0 ? (
         <p className="mt-8 flex items-center gap-2 text-xs text-steel font-medium">
-          <Badge tone="muted">{clients.data.length}</Badge>
-          {clients.data.length === 1 ? "client" : "clients"}
-          {showArchived ? " including archived" : ""}
+          {/* The number in its badge, and the word beside it. */}
+          {showArchived
+            ? richPlural(
+                clients.data.length,
+                {
+                  one: "<badge>{count}</badge>client including archived",
+                  other: "<badge>{count}</badge>clients including archived",
+                },
+                { badge: (text) => <Badge tone="muted">{text}</Badge> },
+              )
+            : richPlural(
+                clients.data.length,
+                { one: "<badge>{count}</badge>client", other: "<badge>{count}</badge>clients" },
+                { badge: (text) => <Badge tone="muted">{text}</Badge> },
+              )}
         </p>
       ) : null}
 

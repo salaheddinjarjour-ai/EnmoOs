@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tPlural } from "@/i18n";
 import type { CalendarItemDto } from "@enmo/shared";
 import { Dialog } from "@/components/ui/Dialog";
 import { Name } from "@/components/ui/Name";
@@ -47,13 +48,16 @@ export function DayDialog({
       title={title}
       description={
         clientName
-          ? `${shown.length} ${shown.length === 1 ? "post" : "posts"} that day. Open one to see it or move it to another date.`
-          : "Drag from the month to move a post; here, open one to move it to another date."
+          ? tPlural(shown.length, {
+              one: "{count} post that day. Open one to see it or move it to another date.",
+              other: "{count} posts that day. Open one to see it or move it to another date.",
+            })
+          : t("Drag from the month to move a post; here, open one to move it to another date.")
       }
       size="sm"
     >
       <ul
-        aria-label={day ? `Everything on ${formatDayLabel(day)}` : undefined}
+        aria-label={day ? t("Everything on {day}", { day: formatDayLabel(day) }) : undefined}
         className="flex flex-col gap-1.5"
       >
         {shown.map((entry) => (

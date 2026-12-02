@@ -33,12 +33,16 @@ export function SkillBody({ body, className }: { body: string; className?: strin
                   aria-hidden
                   className="mt-[0.45rem] size-1 shrink-0 rounded-full bg-steel/60"
                 />
-                <span className="min-w-0">{line}</span>
+                <span dir="auto" className="min-w-0 text-app-start">
+                  {line}
+                </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p key={index}>{block.lines.join(" ")}</p>
+          <p key={index} dir="auto" className="text-app-start">
+            {block.lines.join(" ")}
+          </p>
         ),
       )}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import { CreateClientRequest } from "@enmo/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -70,8 +71,8 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
     if (!parsed.success) {
       const issues = fieldErrors(parsed.error);
       setErrors({
-        ...(issues.name && { name: "Give the client a name" }),
-        ...(issues.website && { website: "Use the full address, starting with https://" }),
+        ...(issues.name && { name: t("Give the client a name") }),
+        ...(issues.website && { website: t("Use the full address, starting with https://") }),
       });
       return;
     }
@@ -95,84 +96,97 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
   return (
     <>
       <PageHeader
-        eyebrow={welcome ? "Welcome to ENMO OS" : "Clients"}
-        title={first ? "Create your first client project" : "Create a client project"}
-        description="Give the client a name to start. You can add what you know about it next, or later."
-        actions={<Badge tone="muted">Step 1 of 3</Badge>}
+        eyebrow={welcome ? t("Welcome to ENMO OS") : t("Clients")}
+        title={first ? t("Create your first client project") : t("Create a client project")}
+        description={t(
+          "Give the client a name to start. You can add what you know about it next, or later.",
+        )}
+        actions={<Badge tone="muted">{t("Step 1 of 3")}</Badge>}
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <form
           onSubmit={submit}
           noValidate
-          aria-label="New client project"
+          aria-label={t("New client project")}
           className="card-shadow flex flex-col gap-6 rounded-2xl border border-line bg-panel p-6"
         >
           <div className="flex flex-col gap-1.5">
-            <p className="text-xs font-semibold tracking-[0.12em] text-steel uppercase">Required</p>
+            <p className="text-xs font-semibold tracking-[0.12em] text-steel uppercase">
+              {t("Required")}
+            </p>
             <h2 className="font-display text-xl font-semibold tracking-tight text-paper">
-              Who is this work for?
+              {t("Who is this work for?")}
             </h2>
           </div>
           <Input
-            label="Client name"
+            label={t("Client name")}
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoFocus
             maxLength={120}
-            placeholder="Test Cafe"
+            placeholder={t("Test Cafe")}
             hint={
               clash ? (
                 <span role="status" className="text-amber-200">
                   {clash}
                 </span>
               ) : (
-                "This name creates the project and appears in Brief, EnmoLab, Calendar and Results."
+                t(
+                  "This name creates the project and appears in Brief, EnmoLab, Calendar and Results.",
+                )
               )
             }
             error={errors.name}
             required
           />
           <Input
-            label="Website"
+            label={t("Website")}
             type="url"
             inputMode="url"
             value={website}
             onChange={(event) => setWebsite(event.target.value)}
             placeholder="https://example.com"
-            hint="Optional. It is read for the profile you review in step 3."
+            hint={t("Optional. It is read for the profile you review in step 3.")}
             error={errors.website}
             autoComplete="off"
             spellCheck={false}
+            dir="ltr"
+            inputClassName="text-app-start"
           />
           {create.isError && Object.keys(fieldErrors(create.error)).length === 0 ? (
             <FormAlert>{errorMessage(create.error)}</FormAlert>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-steel">
-              The website can be added or changed on the next step.
+              {t("The website can be added or changed on the next step.")}
             </p>
             <Button type="submit" variant="primary" size="lg" loading={busy}>
-              Create client &amp; continue <span aria-hidden>→</span>
+              {t("Create client & continue")}{" "}
+              <span aria-hidden className="flip-rtl">
+                →
+              </span>
             </Button>
           </div>
         </form>
 
         <aside
-          aria-label="What happens next"
+          aria-label={t("What happens next")}
           className="flex flex-col gap-4 rounded-2xl border border-line bg-raised p-6"
         >
           <h2 className="font-display text-lg font-semibold tracking-tight text-paper">
-            What happens next
+            {t("What happens next")}
           </h2>
           <ol className="flex flex-col gap-4">
-            <Step n={1} title="Create the project" now>
-              Name the client.
+            <Step n={1} title={t("Create the project")} now>
+              {t("Name the client.")}
             </Step>
-            <Step n={2} title="Add materials">
-              Files, a website, a brand guide, photos or a recording.
+            <Step n={2} title={t("Add materials")}>
+              {t("Files, a website, a brand guide, photos or a recording.")}
             </Step>
-            <Step n={3} title="Review the profile">
-              An agent proposes facts, each with the source it came from. You decide what is kept.
+            <Step n={3} title={t("Review the profile")}>
+              {t(
+                "An agent proposes facts, each with the source it came from. You decide what is kept.",
+              )}
             </Step>
           </ol>
         </aside>
@@ -187,7 +201,9 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
             id="welcome-other-ways"
             className="font-display text-base font-semibold tracking-tight text-paper"
           >
-            {active.length > 0 ? "Or open an existing project" : "Not creating a client today?"}
+            {active.length > 0
+              ? t("Or open an existing project")
+              : t("Not creating a client today?")}
           </h2>
           {active.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
@@ -197,7 +213,7 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
                     type="button"
                     disabled={busy}
                     onClick={() => leave(`/clients/${encodeURIComponent(client.id)}`)}
-                    className="flex min-h-11 items-center gap-2.5 rounded-xl border border-line bg-panel py-1.5 pr-4 pl-2 text-sm font-medium text-paper transition-colors hover:border-line-strong hover:bg-raised"
+                    className="flex min-h-11 items-center gap-2.5 rounded-xl border border-line bg-panel py-1.5 pe-4 ps-2 text-sm font-medium text-paper transition-colors hover:border-line-strong hover:bg-raised"
                   >
                     <span
                       aria-hidden
@@ -217,7 +233,7 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
                     onClick={() => leave("/clients")}
                     className="flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-steel hover:text-paper"
                   >
-                    All {active.length} clients
+                    {rich("All {count} clients", { count: active.length })}
                   </button>
                 </li>
               ) : null}
@@ -225,8 +241,10 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
           ) : null}
           {welcomeError ? (
             <FormAlert>
-              That could not be saved, so this page would only come back. Try again in a moment. (
-              {welcomeError})
+              {rich(
+                "That could not be saved, so this page would only come back. Try again in a moment. ({error})",
+                { error: welcomeError },
+              )}
             </FormAlert>
           ) : null}
           <div>
@@ -235,14 +253,14 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
               disabled={busy}
               onClick={() => leave(afterWelcomePath(params.get("next"), window.location.origin))}
             >
-              Not now
+              {t("Not now")}
             </Button>
           </div>
         </section>
       ) : (
         <p className="mt-6 text-sm text-steel">
           <Link href="/clients" className="underline underline-offset-4 hover:text-paper">
-            Back to clients
+            {t("Back to clients")}
           </Link>
         </p>
       )}
@@ -272,7 +290,7 @@ function Step({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-paper">
           {title}
-          {now ? <Badge tone="positive">Now</Badge> : null}
+          {now ? <Badge tone="positive">{t("Now")}</Badge> : null}
         </p>
         <p className="text-sm leading-relaxed text-steel">{children}</p>
       </div>

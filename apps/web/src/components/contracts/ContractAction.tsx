@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { CampaignDto } from "@enmo/shared";
 import { UserText } from "@/components/ui/UserText";
 import { ContractsPanel } from "./ContractsPanel";
@@ -16,14 +17,18 @@ export function ContractAction({ campaign }: { campaign: CampaignDto }) {
   if (!client || !hasApprovedPlan(campaign)) return null;
   return (
     <section
-      aria-label="Contract"
+      aria-label={t("Contract")}
       className="flex flex-col gap-4 rounded-2xl border border-line bg-panel/50 p-5"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-lg font-medium tracking-tight text-paper">Contract</h2>
+        <h2 className="font-display text-lg font-medium tracking-tight text-paper">
+          {t("Contract")}
+        </h2>
         <p className="text-sm leading-relaxed text-steel">
-          Draft an agreement for <UserText>{client.name}</UserText> from this campaign&apos;s
-          approved plan, send it by private link, and keep the accepted copy.
+          {rich(
+            "Draft an agreement for {client} from this campaign's approved plan, send it by private link, and keep the accepted copy.",
+            { client: <UserText>{client.name}</UserText> },
+          )}
         </p>
       </div>
       <ContractsPanel client={client} campaign={campaign} />

@@ -1,7 +1,9 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useMemo } from "react";
 import { Select, type SelectOption } from "@/components/ui/Select";
+import { zoneOption } from "@/lib/zone-name";
 
 let cachedZones: readonly string[] | undefined;
 
@@ -16,7 +18,7 @@ export function TimeZoneSelect({
   onChange,
   disabled,
   error,
-  hint = "Publishing slots and the calendar use this zone.",
+  hint = t("Publishing slots and the calendar use this zone."),
 }: {
   value: string;
   onChange: (zone: string) => void;
@@ -28,12 +30,12 @@ export function TimeZoneSelect({
     const zones = timeZones();
     // Keep a stored zone selectable even if this browser's Intl data doesn't list it.
     const all = zones.includes(value) ? zones : [value, ...zones];
-    return all.map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
+    return all.map((zone) => ({ value: zone, label: zoneOption(zone) }));
   }, [value]);
 
   return (
     <Select
-      label="Time zone"
+      label={t("Time zone")}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       options={options}

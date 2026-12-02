@@ -1,3 +1,4 @@
+import { intlLocale, t } from "@/i18n";
 import type {
   AlertDto,
   ApprovalRequestDto,
@@ -220,12 +221,12 @@ function standing(
   failed: boolean,
 ): Pick<BeforeBoardRow, "label" | "tone"> {
   const briefing = campaign.status === "BRIEFING";
-  if (failed) return { label: briefing ? "Brief failed" : "Plan failed", tone: "red" };
+  if (failed) return { label: briefing ? t("Brief failed") : t("Plan failed"), tone: "red" };
   if (!briefing && campaign.latestGraph?.status === "PROPOSED") {
-    return { label: "Plan to approve", tone: "green" };
+    return { label: t("Plan to approve"), tone: "green" };
   }
-  if (briefing && campaign.clarifyCount > 0) return { label: "Question for you", tone: "amber" };
-  return { label: briefing ? "Briefing" : "Planning", tone: null };
+  if (briefing && campaign.clarifyCount > 0) return { label: t("Question for you"), tone: "amber" };
+  return { label: briefing ? t("Briefing") : t("Planning"), tone: null };
 }
 
 /** Failures first, then a plan to approve, then a question, then the rest. */
@@ -298,12 +299,13 @@ export function settledStatusRows(
 }
 
 /** "Resets at 03:00 UTC" style time for the budget tile. */
-const RESET = new Intl.DateTimeFormat("en-GB", {
+const RESET = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
   timeZone: "UTC",
 });
 
 export function resetLabel(resetsAt: string): string {
-  return `resets ${RESET.format(new Date(resetsAt))} UTC`;
+  return t("resets {time} UTC", { time: RESET.format(new Date(resetsAt)) });
 }

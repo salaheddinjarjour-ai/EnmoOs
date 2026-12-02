@@ -14,6 +14,7 @@ import {
 import { Player, type ErrorFallback, type PlayerRef } from "@remotion/player";
 import { useEffect, useMemo, useRef, type ComponentType } from "react";
 import type { PlayerComposition } from "./reel";
+import { usePlayerLabels } from "./usePlayerLabels";
 
 /*
  * A video variant's reel, live: @enmo/motion's composition in Remotion's Player (9:16, with
@@ -82,6 +83,8 @@ export default function ReelPlayer({
     [onError],
   );
   const ref = useRef<PlayerRef>(null);
+  const box = useRef<HTMLDivElement>(null);
+  usePlayerLabels(box);
 
   useEffect(() => onReady(), [onReady]);
 
@@ -98,7 +101,7 @@ export default function ReelPlayer({
   }, [onPlayer, onFrame]);
 
   return (
-    <div role="group" aria-label={label} className="absolute inset-0">
+    <div ref={box} role="group" aria-label={label} className="absolute inset-0">
       <Player
         ref={ref}
         component={playable.component}

@@ -1,5 +1,6 @@
 "use client";
 
+import { isArabic, t } from "@/i18n";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@enmo/shared";
 import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
@@ -94,7 +95,7 @@ export function MessageField({
         "flex flex-col gap-2 rounded-2xl border border-line bg-panel p-3 transition duration-200 ease-enmo focus-within:border-paper/30 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-enmo",
         // With nothing but Send beside it, a phone gets one row: the words, then the button.
         inline &&
-          "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-end max-sm:p-2 max-sm:pl-3",
+          "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-end max-sm:p-2 max-sm:ps-3",
         className,
       )}
     >
@@ -110,6 +111,9 @@ export function MessageField({
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
         rows={rows}
+        // In Arabic an English message still reads left to right as it is typed; an empty field
+        // keeps the page's direction, for its placeholder.
+        dir={isArabic() && text ? "auto" : undefined}
         maxLength={CHAT_MESSAGE_MAX_LENGTH}
         placeholder={placeholder}
         disabled={disabled}
@@ -133,7 +137,7 @@ export function MessageField({
           {toolbar}
           <span id={`${id}-hint`} className="text-xs font-medium text-steel">
             <span className="pointer-coarse:hidden">
-              Enter to send · Shift+Enter for a new line
+              {t("Enter to send · Shift+Enter for a new line")}
             </span>
           </span>
         </div>

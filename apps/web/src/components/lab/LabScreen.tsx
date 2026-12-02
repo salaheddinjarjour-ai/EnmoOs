@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import type { AssetDto, NamedRef } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -144,7 +145,7 @@ export function LabScreen() {
       ? [
           {
             id: "design",
-            label: "Design",
+            label: t("Design"),
             icon: "design",
             href: designLink,
             active: view === "design",
@@ -184,21 +185,22 @@ export function LabScreen() {
   };
   const shelf = shelfOf(filters);
   const narrowed = hasActiveFilters({ ...applied, clientId: null, kind: null, variants: false });
-  const unit = applied.variants ? ["frame", "frames"] : ["take", "takes"];
   const settling = filters.q !== q || (list.isPlaceholderData && list.isFetching);
   const shelfNote = videoShelfNote(shelf, assets);
 
   if (clients.isSuccess && roster.length === 0) {
     return (
       <>
-        <PageHeader hidden title="EnmoLab" />
+        <PageHeader hidden title={t("EnmoLab")} />
         <EmptyState
-          title="No clients yet."
-          description="Everything the team makes, client by client. Add a client, then start a brief."
+          title={t("No clients yet.")}
+          description={t(
+            "Everything the team makes, client by client. Add a client, then start a brief.",
+          )}
           action={
             canAddClient ? (
               <ButtonLink href="/clients" variant="primary" size="lg">
-                Add a client
+                {t("Add a client")}
               </ButtonLink>
             ) : null
           }
@@ -233,7 +235,7 @@ export function LabScreen() {
       </div>
 
       {list.isPending ? (
-        <LoadingRegion label="Loading the Lab">
+        <LoadingRegion label={t("Loading the Lab")}>
           <div className={GRID_CLASS}>
             {Array.from({ length: 8 }, (_, index) => (
               <Skeleton key={index} className="aspect-[4/5] w-full rounded-2xl" />
@@ -243,30 +245,30 @@ export function LabScreen() {
       ) : list.isError ? (
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(list.error)}</FormAlert>
-          <Button onClick={() => void list.refetch()}>Try again</Button>
+          <Button onClick={() => void list.refetch()}>{t("Try again")}</Button>
         </div>
       ) : assets.length === 0 && !narrowed ? (
         <EmptyState
           title={
             shelf === "frames" ? (
-              "No platform frames yet."
+              t("No platform frames yet.")
             ) : client ? (
-              <>
-                Nothing for <Name>{client.name}</Name> yet.
-              </>
+              <>{rich("Nothing for {client} yet.", { client: <Name>{client.name}</Name> })}</>
             ) : (
-              "Nothing here yet."
+              t("Nothing here yet.")
             )
           }
           description={
             shelf === "frames"
-              ? "The Adapter cuts a 4:5, 1:1 and 9:16 frame from every approved master take."
-              : "Videos and images appear here as they render, after you approve a campaign plan."
+              ? t("The Adapter cuts a 4:5, 1:1 and 9:16 frame from every approved master take.")
+              : t(
+                  "Videos and images appear here as they render, after you approve a campaign plan.",
+                )
           }
           action={
             canBrief ? (
               <ButtonLink href={briefFor("/brief", client?.id)} variant="primary" size="lg">
-                Make something
+                {t("Make something")}
               </ButtonLink>
             ) : null
           }
@@ -274,13 +276,19 @@ export function LabScreen() {
       ) : assets.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-16 text-center">
           <p className="text-sm text-steel">
-            {applied.q.trim() ? (
-              <>
-                No {unit[0]} matches <span className="text-paper">“{applied.q.trim()}”</span>.
-              </>
-            ) : (
-              `No ${unit[1]} match these filters.`
-            )}
+            {applied.q.trim()
+              ? rich(
+                  applied.variants
+                    ? "No frame matches <quoted>“{query}”</quoted>."
+                    : "No take matches <quoted>“{query}”</quoted>.",
+                  {
+                    quoted: (text) => <span className="text-paper">{text}</span>,
+                    query: applied.q.trim(),
+                  },
+                )
+              : applied.variants
+                ? t("No frames match these filters.")
+                : t("No takes match these filters.")}
           </p>
           <Button
             variant="secondary"
@@ -294,7 +302,7 @@ export function LabScreen() {
               }))
             }
           >
-            Clear filters
+            {t("Clear filters")}
           </Button>
         </div>
       ) : (
@@ -303,16 +311,14 @@ export function LabScreen() {
           className={cx("transition-opacity duration-200 ease-enmo", settling && "opacity-60")}
         >
           <p className="mb-3 text-xs font-medium text-steel">
-            {assets.length}
-            {list.hasNextPage ? "+" : ""} {assets.length === 1 ? unit[0] : unit[1]}
-            {applied.allVersions ? " · every version" : ` · current ${unit[1]}`}
+            {countLine(assets.length, list.hasNextPage, applied)}
           </p>
           {shelfNote ? (
             <p
               role="note"
               className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-steel"
             >
-              <Badge tone="warning">Stand-ins</Badge>
+              <Badge tone="warning">{t("Stand-ins")}</Badge>
               <span>{shelfNote}</span>
             </p>
           ) : null}
@@ -370,12 +376,14 @@ export function LabScreen() {
           <RenderingNow clientId={filters.clientId} onOpen={openTake} />
         ) : (
           <EmptyState
-            title="Nothing here yet."
-            description="Videos and images queue here while they render, with the time each probably has left."
+            title={t("Nothing here yet.")}
+            description={t(
+              "Videos and images queue here while they render, with the time each probably has left.",
+            )}
             action={
               canBrief ? (
                 <ButtonLink href={briefFor("/brief", client?.id)} variant="primary">
-                  Make something
+                  {t("Make something")}
                 </ButtonLink>
               ) : null
             }
@@ -394,13 +402,13 @@ export function LabScreen() {
     <>
       <PageHeader
         hidden
-        title="EnmoLab"
+        title={t("EnmoLab")}
         wideActions
         description={
           client ? (
             <LabClientLine client={client} />
           ) : (
-            "Pick a client to see only its work and download it in one zip."
+            t("Pick a client to see only its work and download it in one zip.")
           )
         }
         actions={
@@ -408,7 +416,7 @@ export function LabScreen() {
             <>
               {canBrief ? (
                 <ButtonLink href={briefFor("/brief", client.id)} variant="secondary" size="sm">
-                  Make something
+                  {t("Make something")}
                 </ButtonLink>
               ) : null}
               {/* A third button does not fit beside the others on a phone, where the rail's
@@ -416,7 +424,7 @@ export function LabScreen() {
               {designReady ? (
                 <span className="hidden sm:contents">
                   <ButtonLink href={designLink} variant="secondary" size="sm">
-                    Design workspace
+                    {t("Design workspace")}
                   </ButtonLink>
                 </span>
               ) : null}
@@ -435,7 +443,7 @@ export function LabScreen() {
         />
         <div className="min-w-0">
           <Tabs
-            label="Lab sections"
+            label={t("Lab sections")}
             value={tab.id}
             onValueChange={(id) => setTab({ id: tabOf(id), chosen: true })}
             items={items}
@@ -447,6 +455,27 @@ export function LabScreen() {
       <AssetDrawer assetId={openId} onClose={() => openTake(null)} />
     </>
   );
+}
+
+/** "16+ takes · current takes", "1 frame · every version": what the grid holds so far. */
+function countLine(
+  count: number,
+  more: boolean,
+  { variants, allVersions }: Pick<Filters, "variants" | "allVersions">,
+): string {
+  const counted = variants
+    ? more
+      ? tPlural(count, { one: "{count}+ frame", other: "{count}+ frames" })
+      : tPlural(count, { one: "{count} frame", other: "{count} frames" })
+    : more
+      ? tPlural(count, { one: "{count}+ take", other: "{count}+ takes" })
+      : tPlural(count, { one: "{count} take", other: "{count} takes" });
+  const which = allVersions
+    ? t("every version")
+    : variants
+      ? t("current frames")
+      : t("current takes");
+  return `${counted} · ${which}`;
 }
 
 function CountChip({ value, live = false }: { value: string | undefined; live?: boolean }) {
@@ -477,37 +506,46 @@ function DownloadAll({ client }: { client: NamedRef }) {
       const result = await downloadClientZip(client, setProgress, controller.signal);
       const notes = [
         result.missed.length > 0
-          ? `Couldn't read ${namesLine(result.missed)}: download from the take instead.`
+          ? t("Couldn't read {names}: download from the take instead.", {
+              names: namesLine(result.missed),
+            })
           : null,
         result.left.length > 0
-          ? `Too much for one zip, so ${namesLine(result.left)} ${result.left.length === 1 ? "is" : "are"} left for their own download.`
+          ? tPlural(
+              result.left.length,
+              {
+                one: "Too much for one zip, so {names} is left for their own download.",
+                other: "Too much for one zip, so {names} are left for their own download.",
+              },
+              { names: namesLine(result.left) },
+            )
           : null,
       ].filter(Boolean);
       if (result.saved === 0 && notes.length === 0) {
         toast.show({
-          title: "Nothing to download yet",
+          title: t("Nothing to download yet"),
           description: (
-            <>
-              <Name>{client.name}</Name> has no finished files.
-            </>
+            <>{rich("{client} has no finished files.", { client: <Name>{client.name}</Name> })}</>
           ),
         });
       } else if (result.saved === 0) {
-        toast.error("Nothing could be saved", notes.join(" "));
+        toast.error(t("Nothing could be saved"), notes.join(" "));
       } else {
         toast.success(
-          `Saved ${result.saved} ${result.saved === 1 ? "file" : "files"}`,
+          tPlural(result.saved, { one: "Saved {count} file", other: "Saved {count} files" }),
           notes.length > 0 ? (
             notes.join(" ")
           ) : (
             <>
-              Everything finished for <Name>{client.name}</Name>, in one zip.
+              {rich("Everything finished for {client}, in one zip.", {
+                client: <Name>{client.name}</Name>,
+              })}
             </>
           ),
         );
       }
     } catch (error) {
-      if (!controller.signal.aborted) toast.error("Download failed", errorMessage(error));
+      if (!controller.signal.aborted) toast.error(t("Download failed"), errorMessage(error));
     } finally {
       abort.current = null;
       setProgress(null);
@@ -519,18 +557,18 @@ function DownloadAll({ client }: { client: NamedRef }) {
       <div className="flex items-center gap-3">
         <span className="text-xs tabular-nums text-steel" aria-live="polite">
           {progress.phase === "listing"
-            ? "Finding files…"
-            : `Packing ${progress.done} of ${progress.total}`}
+            ? t("Finding files…")
+            : t("Packing {done} of {total}", { done: progress.done, total: progress.total })}
         </span>
         <Button variant="ghost" size="sm" onClick={() => abort.current?.abort()}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     );
   }
   return (
     <Button variant="primary" size="sm" onClick={() => void start()}>
-      Download all (.zip)
+      {t("Download all (.zip)")}
     </Button>
   );
 }

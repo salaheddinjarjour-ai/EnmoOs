@@ -1,3 +1,4 @@
+import { t, tMessage, apart } from "@/i18n";
 import {
   designFitsAspect,
   type ApplyDesignResponse,
@@ -8,6 +9,7 @@ import {
   type DesignFileDto,
   type PostStatus,
 } from "@enmo/shared";
+import { sizeLabel, type SizeUnit } from "@/components/uploads/upload-model";
 import { mediaUrl } from "@/lib/api";
 
 /*
@@ -23,33 +25,30 @@ import { mediaUrl } from "@/lib/api";
 
 /* ── Words ──────────────────────────────────────────────────────────────────────────────────── */
 
-export const BRING_IN_TITLE = "Bring into EnmoLab";
+export const BRING_IN_TITLE = t("Bring into EnmoLab");
 
 /** The one note the file list carries: what bringing in means, and what it doesn't. */
-export const BRING_IN_NOTE =
-  "Bringing a file in copies it exactly as it is now. Later changes in OpenDesign don't change ENMO's copy: bring it in again to use them.";
+export const BRING_IN_NOTE = t(
+  "Bringing a file in copies it exactly as it is now. Later changes in OpenDesign don't change ENMO's copy: bring it in again to use them.",
+);
 
-export const BRING_IN_EMPTY =
-  "Nothing to bring in yet. Make a picture, a video or a page in the workspace, then refresh.";
+export const BRING_IN_EMPTY = t(
+  "Nothing to bring in yet. Make a picture, a video or a page in the workspace, then refresh.",
+);
 
 /** While the frame is still opening: the project's files are read once it is open. */
-export const BRING_IN_WAITING = "The files show once the workspace is open.";
+export const BRING_IN_WAITING = t("The files show once the workspace is open.");
 
-export const DESIGN_SHELF_TITLE = "From Design";
+export const DESIGN_SHELF_TITLE = t("From Design");
 
-export const DESIGN_SHELF_NOTE =
-  "Files brought in from this client's design workspace, as ENMO's own copies. A draft is used only when someone chooses to; a post's approval covers the exact version it shows.";
+export const DESIGN_SHELF_NOTE = t(
+  "Files brought in from this client's design workspace, as ENMO's own copies. A draft is used only when someone chooses to; a post's approval covers the exact version it shows.",
+);
 
 const KIND_LABEL: Readonly<Record<DesignArtifactKind, string>> = {
-  IMAGE: "Picture",
-  VIDEO: "Video",
-  FILE: "File",
-};
-
-const KIND_WORD: Readonly<Record<DesignArtifactKind, string>> = {
-  IMAGE: "picture",
-  VIDEO: "video",
-  FILE: "file",
+  IMAGE: t("Picture"),
+  VIDEO: t("Video"),
+  FILE: t("File"),
 };
 
 /** "Picture", "Video", "File". */
@@ -57,17 +56,12 @@ export function kindLabel(kind: DesignArtifactKind): string {
   return KIND_LABEL[kind];
 }
 
-/** "picture", "video", "file". */
-export function kindWord(kind: DesignArtifactKind): string {
-  return KIND_WORD[kind];
-}
-
 /* ── Sizes and fingerprints ─────────────────────────────────────────────────────────────────── */
 
 /** 512 → "512 B", 2_150 → "2.1 KB", 48_000 → "47 KB", 3_500_000 → "3.3 MB". */
 export function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"] as const;
+  if (bytes < 1024) return sizeLabel(bytes, "B");
+  const units = ["KB", "MB", "GB"] as const satisfies readonly SizeUnit[];
   let value = bytes / 1024;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
@@ -75,12 +69,12 @@ export function fileSize(bytes: number): string {
     unit += 1;
   }
   const shown = value < 10 ? value.toFixed(1).replace(/\.0$/, "") : String(Math.round(value));
-  return `${shown} ${units[unit]}`;
+  return sizeLabel(shown, units[unit]!);
 }
 
 /** "sha256 1a2b3c4d5e6f…": enough to tell two copies apart at a glance; null without one. */
 export function shortFingerprint(digest: string | null | undefined): string | null {
-  return digest ? `sha256 ${digest.slice(0, 12)}…` : null;
+  return digest ? t("sha256 {digest}…", { digest: digest.slice(0, 12) }) : null;
 }
 
 /** "1080×1920"; null when the size isn't known. */
@@ -93,10 +87,15 @@ export function lengthLabel(seconds: number | null): string | null {
   if (seconds === null || seconds <= 0) return null;
   if (seconds < 60) {
     const rounded = Math.round(seconds * 10) / 10;
-    return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} s`;
+    return t("{seconds} s", {
+      seconds: Number.isInteger(rounded) ? rounded : rounded.toFixed(1),
+    });
   }
   const whole = Math.round(seconds);
-  return `${Math.floor(whole / 60)} min ${whole % 60} s`;
+  return t("{minutes} min {seconds} s", {
+    minutes: Math.floor(whole / 60),
+    seconds: whole % 60,
+  });
 }
 
 /** The folder a file sits in ("brand/social"), or null at the top of the project. */
@@ -120,20 +119,18 @@ export interface FileChip {
 export function fileChip(file: Pick<DesignFileDto, "blocked" | "broughtIn">): FileChip | null {
   const copy = file.broughtIn;
   if (file.blocked || !copy) return null;
-  if (copy.status === "IMPORTING") return { tone: "muted", label: "Being brought in" };
+  if (copy.status === "IMPORTING") return { tone: "muted", label: t("Being brought in") };
   if (copy.changedSince) {
-    return { tone: "warning", label: "Changed in Design since it was brought in" };
+    return { tone: "warning", label: t("Changed in Design since it was brought in") };
   }
-  return { tone: "positive", label: "In EnmoLab" };
+  return { tone: "positive", label: t("In EnmoLab") };
 }
 
 /** The file's button: none when it can't be brought in, or while a copy is being made. */
-export function fileAction(
-  file: Pick<DesignFileDto, "blocked" | "broughtIn">,
-): "Bring in" | "Bring in again" | null {
+export function fileAction(file: Pick<DesignFileDto, "blocked" | "broughtIn">): string | null {
   if (file.blocked) return null;
   if (file.broughtIn?.status === "IMPORTING") return null;
-  return file.broughtIn ? "Bring in again" : "Bring in";
+  return file.broughtIn ? t("Bring in again") : t("Bring in");
 }
 
 /* ── A draft, as the shelf and the dialog say it ────────────────────────────────────────────── */
@@ -147,27 +144,41 @@ type ArtifactState = Pick<DesignArtifactDto, "kind" | "status" | "error" | "asse
 export function usedAs(artifact: Pick<DesignArtifactDto, "kind" | "asset">): string | null {
   const { asset } = artifact;
   if (!asset) return null;
-  const word = kindWord(artifact.kind);
-  if (asset.post) return `v${asset.version} of ${asset.post.ref}'s shot`;
-  if (asset.threadId) return `v${asset.version} of a conversation ${word}`;
-  return asset.version === 1 ? `v1, a new ${word}` : `v${asset.version} of a ${word}`;
+  const { version } = asset;
+  const video = artifact.kind === "VIDEO";
+  if (asset.post) return t("v{version} of {ref}'s shot", { version, ref: asset.post.ref });
+  if (asset.threadId) {
+    return video
+      ? t("v{version} of a conversation video", { version })
+      : t("v{version} of a conversation picture", { version });
+  }
+  if (version === 1) return video ? t("v1, a new video") : t("v1, a new picture");
+  return video
+    ? t("v{version} of a video", { version })
+    : t("v{version} of a picture", { version });
 }
 
 /** The line under a draft's name. */
 export function artifactStatusLine(artifact: ArtifactState): string {
   switch (artifact.status) {
     case "IMPORTING":
-      return "Being brought in…";
+      return t("Being brought in…");
     case "FAILED":
-      return artifact.error ?? "Bringing it in stopped. Bring it in again.";
+      return artifact.error
+        ? tMessage(artifact.error)
+        : t("Bringing it in stopped. Bring it in again.");
     case "DISCARDED":
-      return "Set aside";
+      return t("Set aside##state");
     case "STAGED":
-      return artifact.kind === "FILE" ? "Design file · download only" : "Draft · not used yet";
+      return artifact.kind === "FILE"
+        ? t("Design file · download only")
+        : t("Draft · not used yet");
     case "APPLIED": {
       const where = usedAs(artifact);
-      if (!where) return "In use";
-      return `In use · ${where}${artifact.asset?.isCurrent === false ? " · replaced since" : ""}`;
+      if (!where) return t("In use");
+      return artifact.asset?.isCurrent === false
+        ? t("In use · {where} · replaced since", { where })
+        : t("In use · {where}", { where });
     }
   }
 }
@@ -212,6 +223,11 @@ export interface DraftActions {
   openAsset: { id: string; label: string } | null;
 }
 
+/** "Use as a new picture" / "Use as a new video". */
+export function newUseLabel(kind: DesignArtifactKind): string {
+  return kind === "VIDEO" ? t("Use as a new video") : t("Use as a new picture");
+}
+
 /** What the dialog offers for a draft in its state. */
 export function draftActions(
   artifact: Pick<DesignArtifactDto, "kind" | "status" | "fileUrl" | "asset">,
@@ -228,7 +244,7 @@ export function draftActions(
       const media = artifact.kind !== "FILE";
       return {
         ...none,
-        useNew: media ? `Use as a new ${kindWord(artifact.kind)}` : null,
+        useNew: media ? newUseLabel(artifact.kind) : null,
         useVersion: media,
         download: artifact.fileUrl !== null,
         setAside: true,
@@ -240,7 +256,10 @@ export function draftActions(
       return artifact.asset
         ? {
             ...none,
-            openAsset: { id: artifact.asset.id, label: `Open v${artifact.asset.version}` },
+            openAsset: {
+              id: artifact.asset.id,
+              label: t("Open v{version}", { version: artifact.asset.version }),
+            },
           }
         : none;
     case "IMPORTING":
@@ -252,7 +271,7 @@ export function draftActions(
 /** "In use as v4" for a draft that became a version; null otherwise. */
 export function inUseLabel(artifact: Pick<DesignArtifactDto, "status" | "asset">): string | null {
   return artifact.status === "APPLIED" && artifact.asset
-    ? `In use as v${artifact.asset.version}`
+    ? t("In use as v{version}", { version: artifact.asset.version })
     : null;
 }
 
@@ -268,24 +287,35 @@ export function targetLabel(asset: TargetAsset): string {
   if (asset.role === "SHOT") {
     const place =
       asset.sceneIndex !== null
-        ? `Scene ${asset.sceneIndex + 1}`
+        ? t("Scene {sceneIndex}", { sceneIndex: asset.sceneIndex + 1 })
         : asset.slideIndex !== null
-          ? `Slide ${asset.slideIndex + 1}`
+          ? t("Slide {slideIndex}", { slideIndex: asset.slideIndex + 1 })
           : asset.shotId;
-    return [asset.post?.ref, place, `v${asset.version}`].filter(Boolean).join(" · ");
+    return [asset.post?.ref, place, t("v{version}", { version: asset.version })]
+      .filter(Boolean)
+      .map(apart)
+      .join(" · ");
   }
-  const word = kindWord(asset.kind);
-  if (asset.threadId) return `Conversation ${word} v${asset.version}`;
-  return `${word.charAt(0).toUpperCase()}${word.slice(1)} from Design v${asset.version}`;
+  const { version } = asset;
+  const video = asset.kind === "VIDEO";
+  if (asset.threadId) {
+    return video
+      ? t("Conversation video v{version}", { version })
+      : t("Conversation picture v{version}", { version });
+  }
+  return video
+    ? t("Video from Design v{version}", { version })
+    : t("Picture from Design v{version}", { version });
 }
 
 /** The line under a target: its campaign and the shape it was planned in. */
 export function targetNote(asset: Pick<AssetDto, "campaign" | "aspectRatio" | "role">): string {
   return [
-    asset.campaign?.name ?? (asset.role === "STANDALONE" ? "On no post" : null),
+    asset.campaign?.name ?? (asset.role === "STANDALONE" ? t("On no post") : null),
     asset.aspectRatio,
   ]
     .filter(Boolean)
+    .map(apart)
     .join(" · ");
 }
 
@@ -330,18 +360,18 @@ export function targetBlock(
   postStatus: PostStatus | null,
 ): string | null {
   if (target.role !== "SHOT") return null;
-  const ref = target.post?.ref ?? "This post";
+  const ref = target.post?.ref ?? t("This post");
   if (postStatus !== null && FROZEN_POST_STATUSES.has(postStatus)) {
     return postStatus === "PUBLISHING"
-      ? `${ref} is being published, so its visuals can't change any more`
+      ? t("{ref} is being published, so its visuals can't change any more", { ref })
       : postStatus === "FAILED"
-        ? `${ref}'s visuals can't change any more`
-        : `${ref} is published, so its visuals can't change any more`;
+        ? t("{ref}'s visuals can't change any more", { ref })
+        : t("{ref} is published, so its visuals can't change any more", { ref });
   }
   const aspect = target.params.shot?.aspectRatio ?? null;
   const { width, height } = design;
   if (aspect && width && height && !designFitsAspect(width, height, aspect)) {
-    return `Made at ${width}×${height}; this shot is ${aspect}`;
+    return t("Made at {width}×{height}; this shot is {aspect}", { width, height, aspect });
   }
   return null;
 }
@@ -362,25 +392,62 @@ export function applyPreview(
   nextVersion: number | null,
   postStatus: PostStatus | null,
 ): string {
-  const v = nextVersion === null ? "the next version" : `v${nextVersion}`;
   if (target.role === "SHOT" && target.post) {
     const ref = target.post.ref;
-    const made = `Makes it ${v} of ${ref}'s shot.`;
-    if (postStatus === null) return made;
-    if (postStatus === "SCHEDULED") {
-      return `${made} ${ref} goes back to approval, and its scheduled publish is called off.`;
-    }
-    if (IN_APPROVAL_STATUSES.has(postStatus)) return `${made} ${ref} goes back to approval.`;
-    return `${made} ${ref} isn't in approval, so its approval doesn't change.`;
+    const made =
+      nextVersion === null
+        ? t("Makes it the next version of {ref}'s shot.", { ref })
+        : t("Makes it v{version} of {ref}'s shot.", { version: nextVersion, ref });
+    return postStatus === null ? made : `${made} ${approvalEffect(ref, postStatus)}`;
   }
-  const word = kindWord(target.kind);
-  const what = target.threadId ? `this conversation ${word}` : `this ${word}`;
-  return `Makes it ${v} of ${what}. It's on no post, so nothing goes to approval.`;
+  return `${madeStandalone(target, nextVersion)} ${onNoPost()}`;
 }
+
+/** What a design on one of a post's shots does to the post's approval. */
+function approvalEffect(ref: string, postStatus: PostStatus): string {
+  if (postStatus === "SCHEDULED") {
+    return t("{ref} goes back to approval, and its scheduled publish is called off.", { ref });
+  }
+  return IN_APPROVAL_STATUSES.has(postStatus)
+    ? t("{ref} goes back to approval.", { ref })
+    : t("{ref} isn't in approval, so its approval doesn't change.", { ref });
+}
+
+/** Which version of a picture or video on no post the draft becomes. */
+function madeStandalone(
+  target: Pick<TargetAsset, "kind" | "threadId">,
+  version: number | null,
+): string {
+  const video = target.kind === "VIDEO";
+  if (target.threadId) {
+    if (version === null) {
+      return video
+        ? t("Makes it the next version of this conversation video.")
+        : t("Makes it the next version of this conversation picture.");
+    }
+    return video
+      ? t("Makes it v{version} of this conversation video.", { version })
+      : t("Makes it v{version} of this conversation picture.", { version });
+  }
+  if (version === null) {
+    return video
+      ? t("Makes it the next version of this video.")
+      : t("Makes it the next version of this picture.");
+  }
+  return video
+    ? t("Makes it v{version} of this video.", { version })
+    : t("Makes it v{version} of this picture.", { version });
+}
+
+const onNoPost = () => t("It's on no post, so nothing goes to approval.");
 
 /** What using the draft as a new picture or video will do. */
 export function newPreview(kind: DesignArtifactKind, clientName: string): string {
-  return `Adds it to EnmoLab as a new ${kindWord(kind)} of ${clientName}, v1. It's on no post, so nothing goes to approval.`;
+  const added =
+    kind === "VIDEO"
+      ? t("Adds it to EnmoLab as a new video of {clientName}, v1.", { clientName })
+      : t("Adds it to EnmoLab as a new picture of {clientName}, v1.", { clientName });
+  return `${added} ${onNoPost()}`;
 }
 
 /** The toast after a draft was used: what it became, and what that did to approval. */
@@ -390,36 +457,68 @@ export function applyOutcome(response: Pick<ApplyDesignResponse, "artifact" | "a
 } {
   const { artifact, approval } = response;
   const asset = artifact.asset;
-  const word = kindWord(artifact.kind);
-  if (!asset) return { title: "In use", description: "It's in EnmoLab now." };
-  const v = `v${asset.version}`;
+  if (!asset) return { title: t("In use"), description: t("It's in EnmoLab now.") };
+  const { version } = asset;
   const ref = asset.post?.ref ?? null;
   const title = ref
-    ? `Now ${v} of ${ref}'s shot`
-    : asset.version === 1
-      ? `Added as a new ${word}`
-      : asset.threadId
-        ? `Now ${v} of the conversation ${word}`
-        : `Now ${v} of the ${word}`;
+    ? t("Now v{version} of {ref}'s shot", { version, ref })
+    : becameStandalone(artifact.kind, asset);
   switch (approval) {
     case "reopened":
-      return { title, description: `${ref ?? "The post"} is back in approval, on ${v}.` };
+      return {
+        title,
+        description: ref
+          ? t("{ref} is back in approval, on v{version}.", { ref, version })
+          : t("The post is back in approval, on v{version}.", { version }),
+      };
     case "recut":
       return {
         title,
-        description: `${ref ? `${ref}'s` : "Its"} platform versions are being cut again from ${v}; approval opens after.`,
+        description: ref
+          ? t(
+              "{ref}'s platform versions are being cut again from v{version}; approval opens after.",
+              { ref, version },
+            )
+          : t("Its platform versions are being cut again from v{version}; approval opens after.", {
+              version,
+            }),
       };
     case "revision":
       return {
         title,
-        description: `The Adapter cuts ${ref ? `${ref}'s` : "its"} platform versions again, and QA opens the next approval round.`,
+        description: ref
+          ? t(
+              "The Adapter cuts {ref}'s platform versions again, and QA opens the next approval round.",
+              { ref },
+            )
+          : t(
+              "The Adapter cuts its platform versions again, and QA opens the next approval round.",
+            ),
       };
     case "none":
-      return { title, description: `${v} is now current.` };
+      return { title, description: t("v{version} is now current.", { version }) };
   }
+}
+
+/** What a draft that went to no post became. */
+function becameStandalone(
+  kind: DesignArtifactKind,
+  asset: { version: number; threadId: string | null },
+): string {
+  const { version } = asset;
+  const video = kind === "VIDEO";
+  if (version === 1) return video ? t("Added as a new video") : t("Added as a new picture");
+  if (asset.threadId) {
+    return video
+      ? t("Now v{version} of the conversation video", { version })
+      : t("Now v{version} of the conversation picture", { version });
+  }
+  return video
+    ? t("Now v{version} of the video", { version })
+    : t("Now v{version} of the picture", { version });
 }
 
 /** What "Set aside" says before it is done. */
 export function setAsideNote(name: string): string {
-  return `ENMO's copy of ${name} is removed. The file in OpenDesign stays as it is.`;
+  return t("ENMO's copy of {name} is removed. The file in OpenDesign stays as it is.", { name });
 }

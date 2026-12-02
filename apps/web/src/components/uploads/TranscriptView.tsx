@@ -1,11 +1,12 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import { FormAlert } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useTranscript } from "@/hooks/useUploads";
 import { errorMessage } from "@/lib/api";
 import { SampleTranscriptNote } from "./SampleTranscriptNote";
-import { formatClock } from "./upload-model";
+import { formatClock, transcriptLanguage } from "./upload-model";
 
 /*
  * A transcript, line by line with the time each stretch starts. Each line takes its own direction,
@@ -26,14 +27,19 @@ export function TranscriptView({ uploadId }: { uploadId: string }) {
   if (transcript.isError) return <FormAlert>{errorMessage(transcript.error)}</FormAlert>;
 
   const { segments, text, language, provider, error } = transcript.data;
-  if (error) return <FormAlert>{error}</FormAlert>;
+  if (error) return <FormAlert>{tMessage(error)}</FormAlert>;
   if (!text && segments.length === 0) {
-    return <p className="text-sm text-steel">Nothing was said in this recording.</p>;
+    return <p className="text-sm text-steel">{t("Nothing was said in this recording.")}</p>;
   }
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-steel">
-        {language ? `Language: ${language} · ` : ""}made by {provider}
+        {language
+          ? rich("Language: {language} · made by {provider}", {
+              language: transcriptLanguage(language),
+              provider,
+            })
+          : rich("made by {provider}", { provider })}
       </p>
       <SampleTranscriptNote transcript={transcript.data} />
       {segments.length > 0 ? (

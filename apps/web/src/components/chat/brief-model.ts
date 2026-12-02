@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { CampaignDto } from "@enmo/shared";
 
 /*
@@ -25,7 +26,7 @@ export function groupByClient(campaigns: readonly CampaignDto[]): ClientGroup[] 
     const id = campaign.client?.id ?? UNASSIGNED;
     let group = groups.get(id);
     if (!group) {
-      group = { id, name: campaign.client?.name ?? "Client to be confirmed", campaigns: [] };
+      group = { id, name: campaign.client?.name ?? t("Client to be confirmed"), campaigns: [] };
       groups.set(id, group);
     }
     group.campaigns.push(campaign);

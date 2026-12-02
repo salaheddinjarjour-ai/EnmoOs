@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { AlertDto, AlertKind } from "@enmo/shared";
 import type { LiveAlert } from "@/lib/realtime";
 
@@ -14,14 +15,14 @@ import type { LiveAlert } from "@/lib/realtime";
 
 /** One word per kind, the same in the bell and the Alerts panel. */
 export const ALERT_KIND_LABEL: Readonly<Record<AlertKind, string>> = {
-  failed: "Failed",
-  stuck: "Stuck",
-  escalated: "Needs your input",
-  held: "Held",
-  budget: "Budget",
-  token_expiring: "Account",
-  underperforming: "Below its usual",
-  outperforming: "Beating its usual",
+  failed: t("Failed"),
+  stuck: t("Stuck"),
+  escalated: t("Needs your input"),
+  held: t("Held"),
+  budget: t("Budget"),
+  token_expiring: t("Account"),
+  underperforming: t("Below its usual"),
+  outperforming: t("Beating its usual"),
 };
 
 /** Red for trouble, amber for something to look at or wait on, green for good news. */
@@ -99,11 +100,11 @@ export function openAlertsToShow(
 
 /** The link text for an alert's way out, from the route it points at. */
 export function alertActionLabel(href: string): string {
-  if (href.startsWith("/brief")) return "Open thread";
-  if (href.startsWith("/calendar")) return "Open calendar";
-  if (href.startsWith("/approvals")) return "Open approvals";
-  if (href.startsWith("/clients")) return "Open client";
-  if (href.startsWith("/results")) return "Open results";
-  if (href.startsWith("/lab") || href.startsWith("/vault")) return "Open EnmoLab";
-  return "Open";
+  if (href.startsWith("/brief")) return t("Open thread");
+  if (href.startsWith("/calendar")) return t("Open calendar");
+  if (href.startsWith("/approvals")) return t("Open approvals");
+  if (href.startsWith("/clients")) return t("Open client");
+  if (href.startsWith("/results")) return t("Open results");
+  if (href.startsWith("/lab") || href.startsWith("/vault")) return t("Open EnmoLab");
+  return t("Open");
 }

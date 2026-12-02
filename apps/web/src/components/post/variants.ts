@@ -1,7 +1,7 @@
+import { intlLocale, t, tPlural, apart } from "@/i18n";
 import {
   COPY_SHAPE_BY_POST_TYPE,
   FORMAT_PIXELS,
-  PLATFORM_LABEL,
   PLATFORM_LIMITS,
   VARIANT_FORMAT_ASPECT_RATIO,
   publishedTextFit,
@@ -22,7 +22,9 @@ import {
   type VariantText,
   type VideoAssemblerName,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { playableVideoUrl, stillUrlOf } from "@/components/vault/media";
+import { formatPixels } from "./format";
 
 /*
  * The per-platform view of a post (DESIGN §F "Adapter formats", MASTER_PLAN §03): one tab per
@@ -100,30 +102,54 @@ export function tabName(tab: Pick<VariantTab, "platform" | "format">): string {
   return tab.format ? `${label} ${aspectOf(tab.format)}` : label;
 }
 
-const UNIT: Readonly<Record<VariantKind, readonly [string, string]>> = {
-  video: ["scene", "scenes"],
-  carousel: ["slide", "slides"],
-  single: ["frame", "frames"],
-};
+function frameCount(kind: VariantKind, count: number): string {
+  switch (kind) {
+    case "video":
+      return tPlural(count, { one: "{count} scene", other: "{count} scenes" });
+    case "carousel":
+      return tPlural(count, { one: "{count} slide", other: "{count} slides" });
+    case "single":
+      return tPlural(count, { one: "{count} frame", other: "{count} frames" });
+  }
+}
 
 /** "4:5 · 1080×1350 · 5 slides" */
 export function formatFacts(format: VariantFormat, kind: VariantKind, frames: number): string {
   const { width, height } = FORMAT_PIXELS[format];
-  const parts = [aspectOf(format), `${width}×${height}`];
-  if (frames > 0) parts.push(`${frames} ${UNIT[kind][frames === 1 ? 0 : 1]}`);
-  return parts.join(" · ");
+  const parts = [aspectOf(format), formatPixels(width, height)];
+  if (frames > 0) parts.push(frameCount(kind, frames));
+  return parts.map(apart).join(" · ");
 }
 
 /** "Slide 2 of 5", "Scene 1 of 4", "Instagram 4:5 cut". */
 export function frameName(tab: VariantTab, position: number, count: number): string {
-  if (count <= 1 || tab.kind === "single") return `${tabName(tab)} cut`;
-  const unit = UNIT[tab.kind][0];
-  return `${unit[0]!.toUpperCase()}${unit.slice(1)} ${position + 1} of ${count}`;
+  if (count <= 1 || tab.kind === "single") return t("{tabName} cut", { tabName: tabName(tab) });
+  const place = { position: position + 1, count };
+  return tab.kind === "video"
+    ? t("Scene {position} of {count}", place)
+    : t("Slide {position} of {count}", place);
+}
+
+/** "Instagram 4:5, slide 2 of 5", and the words set on it: the frame for who can't see it. */
+export function frameAlt(
+  tab: VariantTab,
+  frame: Pick<VariantFrameDto, "overlay">,
+  position: number,
+  count: number,
+): string {
+  const place = { tabName: tabName(tab), position: position + 1, count };
+  const name =
+    count <= 1 || tab.kind === "single"
+      ? frameName(tab, position, count)
+      : tab.kind === "video"
+        ? t("{tabName}, scene {position} of {count}", place)
+        : t("{tabName}, slide {position} of {count}", place);
+  return frame.overlay ? t("{name}: “{words}”", { name, words: frame.overlay.text }) : name;
 }
 
 /* ── Text against the platform's limits ──────────────────────────────────────────────────────── */
 
-const COUNT = new Intl.NumberFormat("en-GB");
+const COUNT = new Intl.NumberFormat(intlLocale("en-GB"));
 
 export interface TextFit extends PublishedTextFit {
   /** "184 / 2,200" */
@@ -137,14 +163,16 @@ export interface TextFit extends PublishedTextFit {
 /** How the text a variant publishes (caption plus appended hashtags) fits its platform. */
 export function textFit(platform: Platform, text: VariantText): TextFit {
   const fit = publishedTextFit(platform, text.caption, text.hashtags);
-  const noun = fit.hashtags === 1 ? "hashtag" : "hashtags";
   return {
     ...fit,
     chars: `${COUNT.format(fit.length)} / ${COUNT.format(fit.maxChars)}`,
     tags:
       fit.maxHashtags === null
-        ? `${fit.hashtags} ${noun}`
-        : `${fit.hashtags} / ${fit.maxHashtags} hashtags`,
+        ? tPlural(fit.hashtags, { one: "{count} hashtag", other: "{count} hashtags" })
+        : t("{hashtags} / {maxHashtags} hashtags", {
+            hashtags: fit.hashtags,
+            maxHashtags: fit.maxHashtags,
+          }),
     overChars: fit.length > fit.maxChars,
     overTags: fit.maxHashtags !== null && fit.hashtags > fit.maxHashtags,
   };
@@ -193,7 +221,7 @@ export interface VideoStage {
 }
 
 /** Said beside an assembled video whose scenes are the test server's stand-in pictures. */
-export const STAND_IN_VIDEO_NOTE = "Test video made from stand-in pictures";
+export const STAND_IN_VIDEO_NOTE = t("Test video made from stand-in pictures");
 
 /**
  * What an assembled video has to say about itself: a real file joined by ffmpeg or Remotion from

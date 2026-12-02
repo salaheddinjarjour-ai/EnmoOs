@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cx } from "./cx";
 import { useSheetDrag } from "./use-sheet-drag";
@@ -74,7 +75,7 @@ export function Dialog({
       }}
       className={cx(
         // Its own alignment: one opened from a right-aligned table cell would inherit that.
-        "m-auto max-h-[calc(100dvh-4rem)] w-[calc(100%-2rem)] overflow-visible bg-transparent p-0 text-left text-paper",
+        "m-auto max-h-[calc(100dvh-4rem)] w-[calc(100%-2rem)] overflow-visible bg-transparent p-0 text-start text-paper",
         // A phone: the sheet, against the bottom edge and as wide as the window.
         "max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[calc(100dvh-var(--safe-top)-1.5rem)] max-sm:w-full max-sm:max-w-none",
         "backdrop:bg-void/75 backdrop:backdrop-blur-sm max-sm:backdrop:bg-black/45 max-sm:backdrop:backdrop-blur-none",
@@ -114,8 +115,8 @@ export function Dialog({
               type="button"
               onClick={onClose}
               disabled={!dismissible}
-              aria-label="Close"
-              className="-mt-1.5 -mr-3 flex size-9 flex-none pointer-coarse:-mt-2.5 pointer-coarse:size-11 items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-raised hover:text-paper disabled:opacity-40"
+              aria-label={t("Close")}
+              className="-mt-1.5 -me-3 flex size-9 flex-none pointer-coarse:-mt-2.5 pointer-coarse:size-11 items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-raised hover:text-paper disabled:opacity-40"
             >
               <svg
                 aria-hidden

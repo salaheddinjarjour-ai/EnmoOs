@@ -1,13 +1,14 @@
 "use client";
 
+import { t } from "@/i18n";
 import {
   CreateSocialAccountRequest,
   Platform,
-  PLATFORM_LABEL,
   type ClientDto,
   type CreateSocialAccountInput,
   type SocialAccountMeta,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
@@ -20,9 +21,9 @@ import { errorMessage, fieldErrors } from "@/lib/api";
 /** Manual token connect (POST /clients/:id/social-accounts). ADMIN only; the parent gates it. */
 
 const EXTERNAL_ID_LABEL: Readonly<Record<Platform, string>> = {
-  INSTAGRAM: "Instagram user ID",
-  FACEBOOK: "Facebook page ID",
-  TIKTOK: "TikTok open_id",
+  INSTAGRAM: t("Instagram user ID"),
+  FACEBOOK: t("Facebook page ID"),
+  TIKTOK: t("TikTok open_id"),
 };
 
 /** The non-secret identifiers the publishers look up in SocialAccount.meta. */
@@ -91,8 +92,11 @@ export function ConnectAccountForm({
     connect.mutate(input, {
       onSuccess: (account) => {
         toast.success(
-          `Connected @${account.handle}`,
-          `${PLATFORM_LABEL[account.platform]} is ready for ${client.name}.`,
+          t("Connected {handle}", { handle: `@${account.handle}` }),
+          t("{platform} is ready for {client}.", {
+            platform: PLATFORM_LABEL[account.platform],
+            client: client.name,
+          }),
         );
         onConnected();
       },
@@ -112,16 +116,18 @@ export function ConnectAccountForm({
     >
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Select
-          label="Platform"
+          label={t("Platform")}
           value={platform}
           onChange={(event) => setPlatform(Platform.parse(event.target.value))}
           options={platformOptions}
         />
         <Input
-          label="Handle"
+          label={t("Handle")}
           value={handle}
           onChange={(event) => setHandle(event.target.value)}
-          placeholder="@qahwaco"
+          placeholder={t("@qahwaco")}
+          dir="ltr"
+          inputClassName="text-app-start"
           error={errors.handle}
           required
         />
@@ -129,61 +135,65 @@ export function ConnectAccountForm({
           label={EXTERNAL_ID_LABEL[platform]}
           value={externalId}
           onChange={(event) => setExternalId(event.target.value)}
-          inputClassName="tabular-nums text-[13px]"
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
           error={errors.externalId}
           required
         />
         <Input
-          label="Display name"
+          label={t("Display name")}
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
-          placeholder="Optional"
+          placeholder={t("Optional")}
           error={errors.displayName}
         />
         <Input
-          label="Access token"
+          label={t("Access token")}
           type="password"
           value={accessToken}
           onChange={(event) => setAccessToken(event.target.value)}
           autoComplete="off"
           spellCheck={false}
-          inputClassName="tabular-nums text-[13px]"
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
           error={errors.accessToken}
           required
         />
         <Input
-          label="Refresh token"
+          label={t("Refresh token")}
           type="password"
           value={refreshToken}
           onChange={(event) => setRefreshToken(event.target.value)}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Optional"
-          inputClassName="tabular-nums text-[13px]"
+          placeholder={t("Optional")}
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
           error={errors.refreshToken}
         />
         <Input
-          label="Token expires"
+          label={t("Token expires")}
           type="datetime-local"
           value={tokenExpiresAt}
           onChange={(event) => setTokenExpiresAt(event.target.value)}
-          hint="Leave empty for long-lived tokens."
+          hint={t("Leave empty for long-lived tokens.")}
           error={errors.tokenExpiresAt}
         />
         <Input
-          label="Scopes"
+          label={t("Scopes")}
           value={scopes}
           onChange={(event) => setScopes(event.target.value)}
-          placeholder="pages_manage_posts, instagram_content_publish"
-          inputClassName="tabular-nums text-[13px]"
-          hint="Comma or space separated. Optional."
+          placeholder={["pages_manage_posts", "instagram_content_publish"].join(", ")}
+          dir="ltr"
+          inputClassName="tabular-nums text-[13px] text-app-start"
+          hint={t("Comma or space separated. Optional.")}
           error={errors.scopes}
         />
       </div>
       {formError ? <FormAlert>{formError}</FormAlert> : null}
       <div className="flex justify-end">
         <Button type="submit" variant="primary" loading={connect.isPending}>
-          Connect account
+          {t("Connect account")}
         </Button>
       </div>
     </form>

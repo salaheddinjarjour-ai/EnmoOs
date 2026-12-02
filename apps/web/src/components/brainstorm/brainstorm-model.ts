@@ -1,11 +1,13 @@
+import { rich, t, apart } from "@/i18n";
 import {
-  BRAINSTORM_PROVIDER_LABEL,
   BrainstormKind,
   brainstormLinkHost,
   youtubeEmbedSrc,
   youtubeVideoId,
   type BrainstormItemDto,
 } from "@enmo/shared";
+import type { ReactNode } from "react";
+import { BRAINSTORM_PROVIDER_LABEL } from "@/i18n/shared";
 
 /*
  * Brainstorm's pure logic (Phase 2, unit C): how a card names itself, which links are safe to open
@@ -14,59 +16,59 @@ import {
  */
 
 export const KIND_LABEL: Readonly<Record<BrainstormKind, string>> = {
-  LINK: "Link",
-  NOTE: "Note",
-  IMAGE: "Image",
-  VOICE: "Voice note",
+  LINK: t("Link"),
+  NOTE: t("Note"),
+  IMAGE: t("Image"),
+  VOICE: t("Voice note"),
 };
 
 export const KIND_FILTERS: ReadonlyArray<{ kind: BrainstormKind | null; label: string }> = [
-  { kind: null, label: "All" },
-  { kind: "LINK", label: "Links" },
-  { kind: "NOTE", label: "Notes" },
-  { kind: "IMAGE", label: "Images" },
-  { kind: "VOICE", label: "Voice notes" },
+  { kind: null, label: t("All") },
+  { kind: "LINK", label: t("Links") },
+  { kind: "NOTE", label: t("Notes") },
+  { kind: "IMAGE", label: t("Images") },
+  { kind: "VOICE", label: t("Voice notes") },
 ];
 
 /** Said where "Capture an idea" would be while no client is chosen in the client bar. */
-export const CHOOSE_CLIENT_TO_CAPTURE =
-  "Choose a client in the bar above to capture an idea for it.";
+export const CHOOSE_CLIENT_TO_CAPTURE = t(
+  "Choose a client in the bar above to capture an idea for it.",
+);
 
 export interface IdeaStep {
   title: string;
-  /** The sentence in pieces: a client's name is its own piece, so it can be isolated inline. */
-  parts: ReadonlyArray<string | { client: string }>;
-}
-
-/** A step's sentence as plain text. */
-export function stepText(step: IdeaStep): string {
-  return step.parts.map((part) => (typeof part === "string" ? part : part.client)).join("");
+  body: ReactNode;
 }
 
 /**
  * "From idea to work": what the app does with an idea, step by step, and nothing it doesn't. Ideas
  * become the Brief composer's text (never sent by themselves); in the Brief one picture is made as
- * soon as it is asked for, and a campaign only once its plan is approved.
+ * soon as it is asked for, and a campaign only once its plan is approved. `client` is the chosen
+ * client's name as the screen shows it (isolated inline), or null without one.
  */
-export function ideaFlow(clientName: string | null): IdeaStep[] {
+export function ideaFlow(client: ReactNode): IdeaStep[] {
   return [
     {
-      title: "Save an idea",
-      parts: ["A note, a link, an image or a voice note, kept with the client for the whole team."],
+      title: t("Save an idea"),
+      body: t("A note, a link, an image or a voice note, kept with the client for the whole team."),
     },
     {
-      title: "Turn it into a brief",
-      parts: [
-        "Choose ideas and they open in ",
-        ...(clientName ? [{ client: clientName }, "'s"] : ["the client's"]),
-        " Brief as your message, sent only when you send it.",
-      ],
+      title: t("Turn it into a brief"),
+      body:
+        client === null
+          ? t(
+              "Choose ideas and they open in the client's Brief as your message, sent only when you send it.",
+            )
+          : rich(
+              "Choose ideas and they open in {client}'s Brief as your message, sent only when you send it.",
+              { client },
+            ),
     },
     {
-      title: "Make it in Brief",
-      parts: [
+      title: t("Make it in Brief"),
+      body: t(
         "Ask for one picture and it is made right away; a campaign is made once its plan is approved.",
-      ],
+      ),
     },
   ];
 }
@@ -115,7 +117,7 @@ export function itemHeading(item: BrainstormItemDto): string {
 export function previewByline(item: BrainstormItemDto): string | null {
   if (!item.provider) return null;
   const parts = [BRAINSTORM_PROVIDER_LABEL[item.provider], item.embed?.authorName];
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).map(apart).join(" · ");
 }
 
 /** The address to open in a new tab: only a plain http(s) link, never anything else. */
@@ -145,9 +147,9 @@ export function briefTarget(
   chosen: readonly BrainstormItemDto[],
 ): { ok: true; clientId: string; clientName: string } | { ok: false; reason: string } {
   const first = chosen[0];
-  if (!first) return { ok: false, reason: "Choose at least one idea first." };
+  if (!first) return { ok: false, reason: t("Choose at least one idea first.") };
   if (chosen.some((item) => item.client.id !== first.client.id)) {
-    return { ok: false, reason: "A brief is for one client. Choose ideas from one client." };
+    return { ok: false, reason: t("A brief is for one client. Choose ideas from one client.") };
   }
   return { ok: true, clientId: first.client.id, clientName: first.client.name };
 }
@@ -168,7 +170,9 @@ export function briefTextFromItems(
     return lines.join("\n");
   });
   return [
-    `Ideas saved in Brainstorm for ${clientName}. Use them as the starting point for a brief:`,
+    t("Ideas saved in Brainstorm for {clientName}. Use them as the starting point for a brief:", {
+      clientName,
+    }),
     ...entries,
   ].join("\n\n");
 }

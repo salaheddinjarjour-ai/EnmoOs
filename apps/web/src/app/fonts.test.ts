@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
  * scripts. Only what every screen's first paint is drawn in is preloaded: Inter (body text) and
  * Poppins (headings and the Command Center numbers). The others load when text first uses them:
  * JetBrains Mono (ids, JSON), Space Grotesk (client previews) and Tajawal, a fallback after Inter
- * and Poppins that only Arabic text reaches, except in Tajawal client previews (--font-tajawal).
+ * and Poppins that only Arabic text reaches, except in Tajawal client previews (--font-tajawal);
+ * the interface in Arabic has a larger copy of it.
  */
 
 const LAYOUT = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
@@ -20,13 +21,14 @@ function preloadedFamilies(source: string): string[] {
 }
 
 describe("root layout fonts", () => {
-  it("declares the five families", () => {
+  it("declares the six families", () => {
     expect([...LAYOUT.matchAll(/const (\w+) = localFont\(/g)].map(([, name]) => name)).toEqual([
       "spaceGrotesk",
       "inter",
       "jetbrainsMono",
       "poppins",
       "tajawal",
+      "tajawalInterface",
     ]);
   });
 

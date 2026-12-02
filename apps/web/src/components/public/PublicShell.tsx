@@ -1,6 +1,8 @@
+import { rich, t } from "@/i18n";
 import type { PublicLinkHeader } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { UserText } from "@/components/ui/UserText";
+import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { formatDate } from "@/components/ui/time";
 
 /*
@@ -39,7 +41,10 @@ export function PublicShell({
               {header?.clientName ?? ""}
             </span>
           </div>
-          <span className="flex-none text-xs text-steel">Prepared by ENMO</span>
+          <span className="flex flex-none items-center gap-1">
+            <span className="flex-none text-xs text-steel">{t("Prepared by ENMO")}</span>
+            <LanguageSwitch className="-me-2 print:hidden" />
+          </span>
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-5 sm:py-8">
@@ -51,8 +56,13 @@ export function PublicShell({
       {header ? (
         <footer className="border-t border-line print:hidden">
           <p className="mx-auto w-full max-w-3xl px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] text-xs text-steel sm:px-5">
-            This private link was made for <UserText>{header.clientName}</UserText> and works until{" "}
-            {formatDate(header.expiresAt)}. Please don&apos;t forward it.
+            {rich(
+              "This private link was made for {clientName} and works until {date}. Please don't forward it.",
+              {
+                clientName: <UserText>{header.clientName}</UserText>,
+                date: formatDate(header.expiresAt),
+              },
+            )}
           </p>
         </footer>
       ) : null}
@@ -66,10 +76,10 @@ export function PublicLinkInvalid() {
     <div className="flex min-h-dvh items-center justify-center bg-void px-5 text-paper">
       <div className="flex max-w-md flex-col gap-3 text-center">
         <h1 className="font-display text-2xl font-medium tracking-tight">
-          This link is no longer valid.
+          {t("This link is no longer valid.")}
         </h1>
         <p className="text-sm leading-relaxed text-steel">
-          It may have expired or been replaced. Ask your contact at ENMO for a new one.
+          {t("It may have expired or been replaced. Ask your contact at ENMO for a new one.")}
         </p>
       </div>
     </div>
@@ -81,7 +91,7 @@ export function PublicLinkLoading() {
   return (
     <div
       role="status"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       className="flex min-h-dvh items-center justify-center bg-void"
     >
       <span className="size-6 animate-spin rounded-full border-2 border-line border-t-paper" />

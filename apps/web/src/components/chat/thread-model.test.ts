@@ -1,4 +1,10 @@
-import { ONBOARDING_QUESTIONS_CLOSING, type CampaignDto, type ChatMessageDto } from "@enmo/shared";
+import {
+  formatProgress,
+  ONBOARDING_QUESTIONS_CLOSING,
+  type CampaignDto,
+  type ChatMessageDto,
+  type ProgressEntry,
+} from "@enmo/shared";
 import { describe, expect, it } from "vitest";
 import {
   agentsAtWork,
@@ -11,6 +17,7 @@ import {
   latestCardMessage,
   managerNotes,
   managerThinking,
+  progressLine,
   requestsWithCards,
 } from "./thread-model";
 
@@ -261,6 +268,34 @@ describe("agentsAtWork", () => {
     // Every post settled (approved, or waiting on a human): PRODUCING, but nobody is working.
     expect(agentsAtWork([plan("m1"), progress("m2", 0), card("m3", ["a"])])).toBe(false);
     expect(agentsAtWork([plan("m1")])).toBe(false);
+  });
+});
+
+describe("progressLine", () => {
+  const entry = (agent: ProgressEntry["agent"], counts: Partial<ProgressEntry>): ProgressEntry => ({
+    agent,
+    done: 0,
+    total: 4,
+    running: 0,
+    waiting: 0,
+    escalated: 0,
+    blocked: 0,
+    ...counts,
+  });
+
+  it("reads exactly like the line the server stores", () => {
+    const entries = [
+      entry("STRATEGIST", { done: 4 }),
+      entry("COPYWRITER", { done: 1, running: 2 }),
+      entry("VISUAL_DIRECTOR", { waiting: 1, escalated: 1 }),
+      entry("ADAPTER", {}),
+      entry("MANAGER", { done: 2, escalated: 1 }),
+      entry("PUBLISHER", { done: 2 }),
+      entry("ANALYST", { total: 0 }),
+    ];
+    expect(progressLine(entries)).toBe(formatProgress(entries));
+    expect(progressLine(entries)).toContain("Strategist ✓ 4/4 — Copywriter writing 1/4… — ");
+    expect(progressLine([])).toBe("");
   });
 });
 

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ClientDto } from "@enmo/shared";
 
 /*
@@ -20,13 +21,16 @@ export function websiteNote(client: ClientDto): string | null {
   } catch {
     // Kept as given: the API only stores https addresses, so this is not expected.
   }
-  return `Reading ${site} for a logo, colours and fonts. You review what it finds on the Profile tab before anything is applied.`;
+  return t(
+    "Reading {site} for a logo, colours and fonts. You review what it finds on the Profile tab before anything is applied.",
+    { site },
+  );
 }
 
 /** The toast on the new client's page. */
 export function createdNotice(client: ClientDto): { title: string; description: string } {
   return {
-    title: `${client.name} added`,
-    description: websiteNote(client) ?? "Refine its voice, look and approval chain here.",
+    title: t("{client} added", { client: client.name }),
+    description: websiteNote(client) ?? t("Refine its voice, look and approval chain here."),
   };
 }

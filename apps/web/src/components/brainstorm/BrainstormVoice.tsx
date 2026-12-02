@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import { BRAINSTORM_TITLE_MAX_LENGTH } from "@enmo/shared";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -35,14 +36,15 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
   async function send(file: File) {
     setProblem(null);
     const key = await uploader.add(file, "VOICE_NOTE");
-    if (key === null) setProblem("That file can't be used as a voice note. Choose an audio file.");
+    if (key === null)
+      setProblem(t("That file can't be used as a voice note. Choose an audio file."));
     setTaskKey(key);
   }
 
   async function finishRecording() {
     const file = await recorder.stop();
     if (file) await send(file);
-    else setProblem("Nothing was recorded.");
+    else setProblem(t("Nothing was recorded."));
   }
 
   function reset() {
@@ -72,17 +74,17 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
       <div
         className="flex flex-wrap items-center gap-2"
         role="group"
-        aria-label="Recording a voice note"
+        aria-label={t("Recording a voice note")}
       >
         <span className="flex items-center gap-2 text-xs tabular-nums text-paper">
           <span className="size-2 animate-pulse rounded-full bg-red-400" aria-hidden="true" />
-          Recording {formatClock(recorder.elapsedMs)}
+          {rich("Recording {clock}", { clock: formatClock(recorder.elapsedMs) })}
         </span>
         <Button size="sm" variant="secondary" onClick={() => void finishRecording()}>
-          Stop and upload
+          {t("Stop and upload")}
         </Button>
         <Button size="sm" variant="ghost" onClick={recorder.discard}>
-          Discard
+          {t("Discard##recording")}
         </Button>
       </div>
     );
@@ -93,14 +95,14 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
       <div className="flex flex-col gap-3" role="status" aria-live="polite">
         <p className={failed ? "text-xs text-red-300" : "text-xs tabular-nums text-steel"}>
           {failed
-            ? (task.error ?? upload.data?.error ?? "The upload failed.")
+            ? tMessage(task.error ?? upload.data?.error ?? t("The upload failed."))
             : ready
-              ? "The recording is uploaded. Its transcript follows on the card."
+              ? t("The recording is uploaded. Its transcript follows on the card.")
               : taskLine(task)}
         </p>
         {ready ? (
           <Input
-            label="Title (optional)"
+            label={t("Title (optional)")}
             value={title}
             maxLength={BRAINSTORM_TITLE_MAX_LENGTH}
             onChange={(event) => setTitle(event.target.value)}
@@ -110,7 +112,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
         <div className="flex flex-wrap gap-2">
           {ready ? (
             <Button size="sm" variant="primary" loading={create.isPending} onClick={save}>
-              Save the voice note
+              {t("Save the voice note")}
             </Button>
           ) : null}
           {task.state === "uploading" || task.state === "paused" ? (
@@ -122,11 +124,11 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
                 setTaskKey(null);
               }}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
           ) : (
             <Button size="sm" variant="ghost" onClick={reset}>
-              {failed ? "Dismiss" : "Discard"}
+              {failed ? t("Dismiss") : t("Discard##recording")}
             </Button>
           )}
         </div>
@@ -145,7 +147,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
             void recorder.start();
           }}
         >
-          Record a voice note
+          {t("Record a voice note")}
         </Button>
       ) : null}
       <input
@@ -153,7 +155,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
         type="file"
         accept="audio/*"
         className="sr-only"
-        aria-label="Choose an audio file"
+        aria-label={t("Choose an audio file")}
         tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -162,7 +164,7 @@ export function BrainstormVoice({ clientId, onSaved }: { clientId: string; onSav
         }}
       />
       <Button size="sm" variant="ghost" onClick={() => input.current?.click()}>
-        {recorder.supported ? "or choose a file" : "Choose an audio file"}
+        {recorder.supported ? t("or choose a file") : t("Choose an audio file")}
       </Button>
       {recorder.error || problem ? (
         <span role="alert" className="text-xs text-red-300">

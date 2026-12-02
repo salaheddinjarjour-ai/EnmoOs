@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import {
   ASPECT_RATIO_SIZE,
   type AspectRatio,
@@ -49,7 +50,7 @@ export function isVideoTake(take: { kind: AssetKind; params?: { mockVideo: boole
 }
 
 /** What a finished take from the test server is called: it is ready, and it is not a render. */
-export const STAND_IN_READY = "Stand-in ready";
+export const STAND_IN_READY = t("Stand-in ready");
 
 /** Whether a take's status chip must say "Stand-in ready": plain "Ready" would say too much. */
 export function isStandInReady(status: AssetStatus, standIn: boolean): boolean {

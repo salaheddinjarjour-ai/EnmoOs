@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { TaskGraphDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { PLAN_STATUS_BADGE } from "@/components/chat/plan-model";
@@ -33,12 +34,14 @@ export function PlanSummaryCard({
   const plan = graph.data;
   return (
     <section
-      aria-label="Plan summary"
+      aria-label={t("Plan summary")}
       className="mb-6 flex flex-col gap-3 rounded-2xl border border-line bg-panel px-4 py-4 card-shadow sm:px-5"
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <h2 className="font-display text-base font-semibold tracking-tight text-paper">
-          Plan <span className="tabular-nums">v{version}</span>
+          {rich("Plan {version}", {
+            version: <span className="tabular-nums">{t("v{version}", { version })}</span>,
+          })}
         </h2>
         {plan ? (
           // Green is for a plan a person approved: one that started on its own stays neutral.
@@ -59,18 +62,18 @@ export function PlanSummaryCard({
         </p>
       ) : graph.isError ? (
         <p className="text-sm text-steel">
-          The plan couldn&apos;t be loaded here. Open it to try again.
+          {t("The plan couldn't be loaded here. Open it to try again.")}
         </p>
       ) : (
         <Skeleton className="h-4 w-64 max-w-full" />
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={onReview}>
-          Review the plan
+          {t("Review the plan")}
         </Button>
         {canAskChange ? (
           <Button variant="ghost" size="sm" onClick={onAskChange}>
-            Ask for a plan change
+            {t("Ask for a plan change")}
           </Button>
         ) : null}
       </div>

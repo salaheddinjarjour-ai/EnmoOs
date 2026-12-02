@@ -1,4 +1,6 @@
+import { t } from "@/i18n";
 import { cx } from "@/components/ui/cx";
+import { UserText } from "@/components/ui/UserText";
 
 /*
  * An agent's JSON as something a person reads: keys become labels ("platformCaptions" →
@@ -23,9 +25,9 @@ function Primitive({ value }: { value: string | number | boolean | null }) {
   if (value === null) return <span className="text-steel">—</span>;
   if (typeof value === "string") {
     return value === "" ? (
-      <span className="text-steel">(empty)</span>
+      <span className="text-steel">{t("(empty)")}</span>
     ) : (
-      <span className="whitespace-pre-wrap text-paper/90">{value}</span>
+      <UserText className="whitespace-pre-wrap text-paper/90">{value}</UserText>
     );
   }
   return <span className="font-mono text-[12px] text-paper">{String(value)}</span>;
@@ -37,7 +39,7 @@ function Value({ value, depth }: { value: unknown; depth: number }) {
     return <code className="font-mono text-xs break-all text-steel">{JSON.stringify(value)}</code>;
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-steel">none</span>;
+    if (value.length === 0) return <span className="text-steel">{t("none")}</span>;
     const items: readonly unknown[] = value;
     if (items.every((entry) => isPrimitive(entry) && String(entry).length <= 40)) {
       return (
@@ -47,7 +49,7 @@ function Value({ value, depth }: { value: unknown; depth: number }) {
               key={index}
               className="rounded-md border border-line bg-paper/[0.03] px-2 py-0.5 text-[13px] text-paper/85"
             >
-              {entry === null ? "—" : String(entry)}
+              {entry === null ? "—" : <UserText>{String(entry)}</UserText>}
             </span>
           ))}
         </span>
@@ -57,7 +59,7 @@ function Value({ value, depth }: { value: unknown; depth: number }) {
       <ol className="flex flex-col gap-2">
         {items.map((entry, index) => (
           <li key={index} className="flex gap-3">
-            <span className="w-5 shrink-0 pt-0.5 text-right font-mono text-xs text-steel">
+            <span className="w-5 shrink-0 pt-0.5 text-end font-mono text-xs text-steel">
               {index + 1}
             </span>
             <div

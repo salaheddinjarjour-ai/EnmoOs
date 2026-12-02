@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { CUT_NOTE_MAX_CHARS, specTimeline, type PostDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
@@ -16,6 +17,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
+import { Name } from "@/components/ui/Name";
 import { LoadingRegion, Skeleton } from "@/components/ui/Skeleton";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
@@ -73,7 +75,7 @@ export function StudioScreen({ postId }: { postId: string }) {
   const post = usePost(postId);
   if (post.isPending) {
     return (
-      <LoadingRegion label="Loading the Studio">
+      <LoadingRegion label={t("Loading the Studio")}>
         <Skeleton className="h-10 w-72 rounded-md" />
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <Skeleton className="h-[32rem] w-full rounded-2xl" />
@@ -85,11 +87,11 @@ export function StudioScreen({ postId }: { postId: string }) {
   if (post.isError) {
     return (
       <EmptyState
-        title="This deliverable can't be opened."
+        title={t("This deliverable can't be opened.")}
         description={errorMessage(post.error)}
         action={
           <ButtonLink href="/lab" variant="primary">
-            Back to EnmoLab
+            {t("Back to EnmoLab")}
           </ButtonLink>
         }
       />
@@ -199,7 +201,10 @@ function Studio({ post }: { post: PostDto }) {
     save.mutate(cutRequestOf(draft), {
       onSuccess: () => {
         setCard(null);
-        toast.success(`${post.ref} saved`, "The new cut is rendering; it lands here in place.");
+        toast.success(
+          t("{ref} saved", { ref: post.ref }),
+          t("The new cut is rendering; it lands here in place."),
+        );
       },
     });
   }
@@ -208,8 +213,12 @@ function Studio({ post }: { post: PostDto }) {
     restore.mutate(
       { versionId },
       {
-        onSuccess: () => toast.success(`${post.ref} restored`, "That version is rendering again."),
-        onError: (caught) => toast.error("Couldn't restore it", errorMessage(caught)),
+        onSuccess: () =>
+          toast.success(
+            t("{ref} restored", { ref: post.ref }),
+            t("That version is rendering again."),
+          ),
+        onError: (caught) => toast.error(t("Couldn't restore it"), errorMessage(caught)),
       },
     );
   }
@@ -217,7 +226,7 @@ function Studio({ post }: { post: PostDto }) {
   const items: TabItem[] = [
     {
       id: "changes",
-      label: "Changes",
+      label: t("Changes"),
       badge: notes.length > 0 ? <Count value={notes.length} live /> : null,
       content: (
         <ChangesPanel
@@ -232,7 +241,7 @@ function Studio({ post }: { post: PostDto }) {
     },
     {
       id: "design",
-      label: reel ? "Design" : "Layout",
+      label: reel ? t("Design##panel") : t("Layout"),
       badge: issues.size > 0 ? <Count value={issues.size} warn /> : null,
       content:
         saved === null ? (
@@ -261,7 +270,7 @@ function Studio({ post }: { post: PostDto }) {
     },
     {
       id: "edit",
-      label: "Edit",
+      label: t("Edit"),
       content:
         mayEdit && canEditPost(post) && post.copy ? (
           <CopyEditor
@@ -273,22 +282,23 @@ function Studio({ post }: { post: PostDto }) {
         ) : (
           <p className="text-sm leading-relaxed text-steel">
             {!mayEdit
-              ? "Your role can't edit the words here."
+              ? t("Your role can't edit the words here.")
               : post.copy === null
-                ? "The Copywriter hasn't drafted the words yet."
-                : (notice ?? "The words can't be edited while an agent still owes this post work.")}
+                ? t("The Copywriter hasn't drafted the words yet.")
+                : (notice ??
+                  t("The words can't be edited while an agent still owes this post work."))}
           </p>
         ),
     },
     {
       id: "shot",
-      label: "Shot",
+      label: t("Shot"),
       badge: picked.kind !== "caption" ? <Count value={placeLabel(picked)} /> : null,
       content: <ShotPanel post={post} place={picked} mode={mode} />,
     },
     {
       id: "versions",
-      label: "Versions",
+      label: t("Versions"),
       badge: log.length > 0 ? <Count value={log.length} /> : null,
       content: (
         <VersionsPanel
@@ -310,15 +320,20 @@ function Studio({ post }: { post: PostDto }) {
             href={labHref}
             className="text-xs font-medium text-steel transition-colors duration-200 hover:text-paper max-lg:hidden"
           >
-            ← EnmoLab
+            {t("← EnmoLab")}
           </Link>
           <h1 className="font-display text-2xl font-medium tracking-tight text-paper">
             <span className="tabular-nums text-steel">{post.ref}</span> · {kind}
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-steel">
-            <span className="truncate">
-              {client.data?.name ?? "…"}
-              {campaign.data ? ` · ${campaign.data.name}` : ""}
+            <span className="names-row truncate">
+              <Name>{client.data?.name ?? "…"}</Name>
+              {campaign.data ? (
+                <>
+                  {" · "}
+                  <Name>{campaign.data.name}</Name>
+                </>
+              ) : null}
             </span>
             <span
               className={cx(
@@ -337,7 +352,7 @@ function Studio({ post }: { post: PostDto }) {
             variant="ghost"
             size="sm"
           >
-            Share with the client
+            {t("Share with the client")}
           </ButtonLink>
           <DownloadMenu post={post} />
           <PostActions
@@ -352,16 +367,17 @@ function Studio({ post }: { post: PostDto }) {
       {mode.kind === "attention" ? (
         <p
           role="status"
-          className="rounded-xl border border-amber-300/25 bg-amber-300/[0.05] px-4 py-3 text-sm text-amber-100"
+          dir="auto"
+          className="rounded-xl border border-amber-300/25 bg-amber-300/[0.05] px-4 py-3 text-sm text-amber-100 text-app-start"
         >
           {mode.reason}
         </p>
       ) : mode.kind === "working" || mode.kind === "rendering" ? (
         <p role="status" className="text-sm text-steel">
-          <span className="mr-2 inline-block size-1.5 animate-agent-pulse rounded-full bg-enmo align-middle" />
+          <span className="me-2 inline-block size-1.5 animate-agent-pulse rounded-full bg-enmo align-middle" />
           {mode.kind === "rendering"
-            ? "Rendering the new cut. It lands here in place."
-            : `${mode.line} The canvas updates here as the new version lands.`}
+            ? t("Rendering the new cut. It lands here in place.")
+            : t("{line} The canvas updates here as the new version lands.", { line: mode.line })}
         </p>
       ) : null}
 
@@ -391,7 +407,7 @@ function Studio({ post }: { post: PostDto }) {
         />
         <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
           <Tabs
-            label="Studio panels"
+            label={t("Studio panels")}
             value={panel}
             onValueChange={(id) => setPanel(id as Panel)}
             items={items}
@@ -400,13 +416,13 @@ function Studio({ post }: { post: PostDto }) {
           {editable && dirty ? (
             <div
               role="region"
-              aria-label="Unsaved changes"
+              aria-label={t("Unsaved changes")}
               className="sticky bottom-[calc(var(--shell-bottom)+0.5rem)] z-10 mt-4 flex flex-col gap-2 rounded-xl border border-enmo/40 bg-panel p-3 shadow-[0_-12px_32px_-16px_rgb(0_0_0/0.8)]"
             >
               <Input
-                label="Name this version"
+                label={t("Name this version")}
                 labelHidden
-                placeholder="Name this version (optional)"
+                placeholder={t("Name this version (optional)")}
                 value={draft.note}
                 maxLength={CUT_NOTE_MAX_CHARS}
                 onChange={(event) => dispatch({ type: "note", note: event.target.value })}
@@ -414,10 +430,13 @@ function Studio({ post }: { post: PostDto }) {
               <div className="flex items-center justify-between gap-3">
                 <p className="min-w-0 truncate text-xs text-steel">
                   {localIssues.length > 0
-                    ? `${localIssues.length} to fix: ${localIssues[0]!.message}`
+                    ? t("{count} to fix: {message}", {
+                        count: localIssues.length,
+                        message: localIssues[0]!.message,
+                      })
                     : save.isError && submitted === draft
                       ? errorMessage(save.error)
-                      : "Save re-renders the cut in place."}
+                      : t("Save re-renders the cut in place.")}
                 </p>
                 <div className="flex shrink-0 items-center gap-2">
                   <Button
@@ -426,7 +445,7 @@ function Studio({ post }: { post: PostDto }) {
                     onClick={() => saved && dispatch({ type: "reset", draft: saved })}
                     disabled={save.isPending}
                   >
-                    Discard
+                    {t("Discard")}
                   </Button>
                   <Button
                     size="sm"
@@ -435,7 +454,7 @@ function Studio({ post }: { post: PostDto }) {
                     loading={save.isPending}
                     disabled={localIssues.length > 0}
                   >
-                    Save
+                    {t("Save")}
                   </Button>
                 </div>
               </div>

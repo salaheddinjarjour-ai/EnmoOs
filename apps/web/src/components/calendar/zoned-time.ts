@@ -1,3 +1,5 @@
+import { intlLocale, t } from "@/i18n";
+
 /*
  * Instants read in a given IANA time zone (a client's, or the viewer's), and calendar days read in
  * UTC so no zone can shift them. Labels are assembled from formatToParts rather than taken whole:
@@ -36,10 +38,10 @@ function cachedFormat(
   let format = cache.get(timeZone);
   if (!format) {
     try {
-      format = new Intl.DateTimeFormat("en-GB", { ...options, timeZone });
+      format = new Intl.DateTimeFormat(intlLocale("en-GB"), { ...options, timeZone });
     } catch {
       // An unknown zone reads as UTC rather than taking the screen down.
-      format = new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+      format = new Intl.DateTimeFormat(intlLocale("en-GB"), { ...options, timeZone: "UTC" });
     }
     cache.set(timeZone, format);
   }
@@ -70,7 +72,10 @@ export function formatDayTimeIn(iso: string, timeZone: string): string {
     hourCycle: "h23",
   });
   const parts = partsOf(format, new Date(iso));
-  return `${joined(parts, ["weekday", "day", "month"])}, ${clockTime(parts)}`;
+  return t("{day}, {time}", {
+    day: joined(parts, ["weekday", "day", "month"]),
+    time: clockTime(parts),
+  });
 }
 
 /** The viewer's IANA time zone ("UTC" when the browser doesn't say). */

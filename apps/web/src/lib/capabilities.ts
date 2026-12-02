@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { CapabilitiesResponse } from "@enmo/shared";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { z } from "zod";
@@ -67,12 +68,14 @@ export function runtimeView(
 /** Why the runtime couldn't be read, in a sentence. */
 export function runtimeProblem(error: unknown): string {
   if (error instanceof z.ZodError) {
-    return "The API answered in a form this version of the web app can't read. The two may be on different versions: deploy them together.";
+    return t(
+      "The API answered in a form this version of the web app can't read. The two may be on different versions: deploy them together.",
+    );
   }
   if (error instanceof ApiError && error.status === 0) return error.message;
   if (error instanceof ApiError)
-    return `The API didn't say how it runs (it answered ${error.status}).`;
-  return "The API didn't say how it runs.";
+    return t("The API didn't say how it runs (it answered {status}).", { status: error.status });
+  return t("The API didn't say how it runs.");
 }
 
 /**
@@ -96,33 +99,34 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
     chips.push({
       id: "llm",
       kind: "simulated",
-      label: "Test agents",
-      description: "The agents give fixed test answers; Claude isn't called.",
+      label: t("Test agents"),
+      description: t("The agents give fixed test answers; Claude isn't called."),
     });
   }
   if (capabilities.visual.provider === "mock") {
     chips.push({
       id: "visual",
       kind: "simulated",
-      label: "Placeholder images",
-      description: "Images are placeholders, not Higgsfield renders.",
+      label: t("Placeholder images"),
+      description: t("Images are placeholders, not Higgsfield renders."),
     });
   }
   if (capabilities.publish.mode === "dry-run") {
     chips.push({
       id: "publish",
       kind: "simulated",
-      label: "Dry run",
-      description: "Nothing is posted: publishing is checked and simulated.",
+      label: t("Dry run"),
+      description: t("Nothing is posted: publishing is checked and simulated."),
     });
   }
   if (capabilities.transcription?.provider === "mock") {
     chips.push({
       id: "transcription",
       kind: "simulated",
-      label: "Sample transcripts",
-      description:
+      label: t("Sample transcripts"),
+      description: t(
         "No transcription service is set (TRANSCRIPTION_PROVIDER), so footage and voice notes get sample text, not what was said.",
+      ),
     });
   }
   if (capabilities.visual.provider === "higgsfield") {
@@ -130,45 +134,48 @@ export function modeChips(capabilities: CapabilitiesResponse): ModeChip[] {
       id: "visual",
       kind: "provider",
       label: "Higgsfield",
-      description: "Shots are rendered by Higgsfield.",
+      description: t("Shots are rendered by Higgsfield."),
     });
   }
   if (capabilities.videoAssembly === "remotion") {
     chips.push({
       id: "video",
       kind: "provider",
-      label: "Motion · Remotion",
-      description:
+      label: t("Motion · Remotion"),
+      description: t(
         "Reels are rendered by Remotion: every scene in order, with transitions, animated overlays in the brand's fonts and an end card.",
+      ),
     });
   }
   if (capabilities.videoAssembly === "noop") {
     chips.push({
       id: "video",
       kind: "limited",
-      label: "First clip only",
-      description:
+      label: t("First clip only"),
+      description: t(
         "This server has no video engine (FFMPEG_PATH or VIDEO_ASSEMBLER=remotion), so a video goes out as its first scene only, and its text overlays only show in previews.",
+      ),
     });
   }
   if (!capabilities.tiktok.audited) {
     chips.push({
       id: "tiktok",
       kind: "limited",
-      label: "TikTok private",
-      description:
+      label: t("TikTok private"),
+      description: t(
         "TikTok hasn't approved the app yet (TIKTOK_APP_AUDITED), so TikTok posts are visible to the account only.",
+      ),
     });
   }
   return chips;
 }
 
 /**
- * The one badge narrow screens show in place of the chips: "Simulated" while anything is, else
- * "Limited" while anything falls short, else none (a provider name alone needs no warning).
+ * The one warning that stands for the chips: "simulated" while anything is, else "limited" while
+ * anything falls short, else none (a provider name alone needs no warning).
  */
-export function modeSummary(chips: readonly ModeChip[]): "Simulated" | "Limited" | null {
-  if (chips.some((chip) => chip.kind === "simulated")) return "Simulated";
-  if (chips.some((chip) => chip.kind === "limited")) return "Limited";
+export function modeSummary(chips: readonly ModeChip[]): "simulated" | "limited" | null {
+  if (chips.some((chip) => chip.kind === "simulated")) return "simulated";
+  if (chips.some((chip) => chip.kind === "limited")) return "limited";
   return null;
 }

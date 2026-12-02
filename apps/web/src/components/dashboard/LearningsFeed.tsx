@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import { type ClientDto, type Confidence, type LearningDto } from "@enmo/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -20,6 +21,7 @@ import {
   analysisNotice,
   arrivedSince,
   conditionLabel,
+  CONFIDENCE_LABEL,
   formatLift,
   learningStanding,
   liftCheck,
@@ -62,12 +64,12 @@ export function LearningsFeed({
 
   return (
     <section
-      aria-label="Learnings"
+      aria-label={t("Learnings")}
       className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-panel/60 p-5"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-baseline gap-2.5 text-xs text-steel font-medium">
-          Learnings
+          {t("Learnings")}
           {learnings.isSuccess ? (
             <span className="text-xs tracking-normal tabular-nums">
               {items.length}
@@ -79,7 +81,7 @@ export function LearningsFeed({
       </header>
 
       {learnings.isPending ? (
-        <LoadingRegion label="Loading learnings">
+        <LoadingRegion label={t("Loading learnings")}>
           <div className="flex flex-col gap-3">
             <Skeleton className="h-24 w-full rounded-lg" />
             <Skeleton className="h-24 w-full rounded-lg" />
@@ -89,18 +91,19 @@ export function LearningsFeed({
         <div className="flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(learnings.error)}</FormAlert>
           <Button size="sm" onClick={() => void learnings.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : items.length === 0 ? (
         <p className="text-sm leading-relaxed text-steel">
-          No learnings yet. Every Monday the Analyst reads the week&apos;s scored posts and writes
-          down what worked; the Strategist picks it up in the next brief.
+          {t(
+            "No learnings yet. Every Monday the Analyst reads the week's scored posts and writes down what worked; the Strategist picks it up in the next brief.",
+          )}
         </p>
       ) : (
         <>
           <ol
-            aria-label="Learnings, newest first"
+            aria-label={t("Learnings, newest first")}
             className={cx(
               "flex flex-col gap-3 transition-opacity duration-200",
               learnings.isPlaceholderData && "opacity-60",
@@ -124,7 +127,7 @@ export function LearningsFeed({
               loading={learnings.isFetchingNextPage}
               onClick={() => void learnings.fetchNextPage()}
             >
-              Show older learnings
+              {t("Show older learnings")}
             </Button>
           ) : null}
         </>
@@ -146,7 +149,7 @@ function LearningItem({
   const evidence = learning.evidencePostIds.length;
   return (
     <article
-      aria-label={`Learning: ${learning.takeaway}`}
+      aria-label={t("Learning: {takeaway}", { takeaway: learning.takeaway })}
       className="flex flex-col gap-3 rounded-lg border border-line bg-void/40 p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -155,7 +158,9 @@ function LearningItem({
           ·
         </span>
         <span className="text-xs text-steel font-medium">
-          {learning.weekOf ? `Week of ${formatWeek(learning.weekOf)}` : "No report"}
+          {learning.weekOf
+            ? t("Week of {week}", { week: formatWeek(learning.weekOf) })
+            : t("No report")}
         </span>
         {clientName ? (
           <>
@@ -165,40 +170,44 @@ function LearningItem({
             <span className="text-xs text-steel">{clientName}</span>
           </>
         ) : null}
-        <span className="ml-auto flex items-center gap-1.5">
-          {isNew ? <Badge tone="neutral">New</Badge> : null}
-          <Badge tone={CONFIDENCE_TONE[learning.confidence]} title="The Analyst's confidence">
-            {learning.confidence.charAt(0)}
-            {learning.confidence.slice(1).toLowerCase()} confidence
+        <span className="ms-auto flex items-center gap-1.5">
+          {isNew ? <Badge tone="neutral">{t("New")}</Badge> : null}
+          <Badge tone={CONFIDENCE_TONE[learning.confidence]} title={t("The Analyst's confidence")}>
+            {CONFIDENCE_LABEL[learning.confidence]}
           </Badge>
         </span>
       </div>
 
       <div className="flex flex-col gap-1">
-        <p className="text-[15px] leading-snug text-paper">{learning.takeaway}</p>
-        <p className="text-sm leading-relaxed text-steel">{learning.recommendation}</p>
+        <p className="text-[15px] leading-snug text-paper">
+          <UserText>{learning.takeaway}</UserText>
+        </p>
+        <p className="text-sm leading-relaxed text-steel">
+          <UserText>{learning.recommendation}</UserText>
+        </p>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
         <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-steel font-medium">Claimed</dt>
+          <dt className="text-xs text-steel font-medium">{t("Claimed")}</dt>
           <dd className="tabular-nums text-sm text-paper/80 ">
             {formatLift(learning.claimedLift)}
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-steel font-medium">Measured</dt>
+          <dt className="text-xs text-steel font-medium">{t("Measured")}</dt>
           <dd className="tabular-nums text-sm text-paper ">{formatLift(learning.computedLift)}</dd>
         </div>
         <div className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
-          <dt className="text-xs text-steel font-medium">Evidence</dt>
+          <dt className="text-xs text-steel font-medium">{t("Evidence")}</dt>
           <dd className="text-xs text-steel">
-            {evidence} {evidence === 1 ? "post" : "posts"}
+            {tPlural(evidence, { one: "{count} post", other: "{count} posts" })}
             {check === "matches" ? null : (
               <span className="text-amber-200">
-                {" "}
-                · the scores show {check === "overstated" ? "less" : "more"} than the Analyst
-                claimed
+                {" · "}
+                {check === "overstated"
+                  ? t("the scores show less than the Analyst claimed")
+                  : t("the scores show more than the Analyst claimed")}
               </span>
             )}
           </dd>
@@ -223,7 +232,7 @@ function AppliedState({ learning }: { learning: LearningDto }) {
   if (standing.kind === "team") {
     return (
       <span className="flex items-center gap-2 text-xs text-steel">
-        <Badge tone="muted">For the team</Badge>
+        <Badge tone="muted">{t("For the team")}</Badge>
         {standing.note}
       </span>
     );
@@ -231,8 +240,8 @@ function AppliedState({ learning }: { learning: LearningDto }) {
   if (standing.kind === "waiting") {
     return (
       <span className="flex items-center gap-2 text-xs text-steel">
-        <Badge tone="muted">Not applied yet</Badge>
-        The next brief&apos;s Strategist sees it.
+        <Badge tone="muted">{t("Not applied yet")}</Badge>
+        {t("The next brief's Strategist sees it.")}
       </span>
     );
   }
@@ -240,17 +249,20 @@ function AppliedState({ learning }: { learning: LearningDto }) {
   return (
     <span className="flex flex-wrap items-center gap-2 text-xs text-steel">
       <Badge tone="positive" dot>
-        Applied
+        {t("Applied")}
       </Badge>
       {campaign ? (
         <>
-          in
-          <Link
-            href={`/brief/${encodeURIComponent(campaign.id)}`}
-            className="text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
-          >
-            <UserText>{campaign.name}</UserText>
-          </Link>
+          {rich("in {campaign}", {
+            campaign: (
+              <Link
+                href={`/brief/${encodeURIComponent(campaign.id)}`}
+                className="text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
+              >
+                <UserText>{campaign.name}</UserText>
+              </Link>
+            ),
+          })}
         </>
       ) : null}
       {learning.appliedAt ? (
@@ -273,18 +285,20 @@ function RunAnalysisButton({ client }: { client: Pick<ClientDto, "id" | "name"> 
     <Button
       size="sm"
       loading={analyze.isPending}
-      title={`Run the weekly Analyst for ${client.name} now, on the week it would read on Monday`}
+      title={t("Run the weekly Analyst for {client} now, on the week it would read on Monday", {
+        client: client.name,
+      })}
       onClick={() =>
         analyze.mutate(
           {},
           {
             onSuccess: (result) => toast.show(analysisNotice(result)),
-            onError: (error) => toast.error("The analysis didn't run", errorMessage(error)),
+            onError: (error) => toast.error(t("The analysis didn't run"), errorMessage(error)),
           },
         )
       }
     >
-      Run analysis now
+      {t("Run analysis now")}
     </Button>
   );
 }

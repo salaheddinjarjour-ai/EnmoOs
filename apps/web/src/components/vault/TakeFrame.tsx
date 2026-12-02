@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { PixelSize } from "@enmo/shared";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
@@ -90,13 +91,18 @@ function TakeContent({
 }) {
   if (isRendering(take.status)) {
     return (
-      <div role="img" aria-label={`${alt}, rendering`} className="shimmer absolute inset-0">
+      <div
+        role="img"
+        aria-label={t("{alt}, rendering", { alt })}
+        className="shimmer absolute inset-0"
+      >
         {labelled ? (
           <span
             aria-hidden
+            dir="auto"
             className="absolute inset-x-0 bottom-3 text-center text-xs text-steel font-medium"
           >
-            Rendering…
+            {t("Rendering…")}
           </span>
         ) : null}
       </div>
@@ -134,11 +140,11 @@ function TakeContent({
   return (
     <div
       role="img"
-      aria-label={`${alt}, no render`}
+      aria-label={t("{alt}, no render", { alt })}
       className="absolute inset-0 grid place-items-center p-2 text-center"
     >
       <span aria-hidden className="text-xs text-steel font-medium">
-        {take.status === "FAILED" ? "Render failed" : "No render"}
+        {take.status === "FAILED" ? t("Render failed") : t("No render")}
       </span>
     </div>
   );

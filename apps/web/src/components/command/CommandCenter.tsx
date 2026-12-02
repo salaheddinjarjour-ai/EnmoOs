@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, viewerToday } from "@/components/calendar/calendar-model";
@@ -117,7 +118,7 @@ export function CommandCenter() {
 
   return (
     <>
-      <PageHeader hidden title="Overview" actions={<LiveStatus />} />
+      <PageHeader hidden title={t("Overview")} actions={<LiveStatus />} />
       <OverviewTiles
         // A read that failed shows a dash (null), not a skeleton that never resolves.
         clients={clients.isError ? null : clients.data?.length}
@@ -147,7 +148,7 @@ export function CommandCenter() {
 
       <div ref={tabsRef} className="scroll-mt-[calc(var(--shell-top)+1rem)]">
         {clients.isPending ? (
-          <LoadingRegion label="Loading clients">
+          <LoadingRegion label={t("Loading clients")}>
             <div className="flex gap-3 border-b border-line pb-3">
               <Skeleton className="h-6 w-24" />
               <Skeleton className="h-6 w-28" />
@@ -158,17 +159,17 @@ export function CommandCenter() {
         ) : clients.isError ? (
           <div className="flex flex-col items-start gap-4">
             <FormAlert>{errorMessage(clients.error)}</FormAlert>
-            <Button onClick={() => void clients.refetch()}>Try again</Button>
+            <Button onClick={() => void clients.refetch()}>{t("Try again")}</Button>
           </div>
         ) : (
           <Tabs
-            label="Clients"
+            label={t("Clients")}
             value={tab}
             onValueChange={setTab}
             items={[
               {
                 id: "all",
-                label: "All clients",
+                label: t("All clients"),
                 content: (
                   <ClientDashboard
                     clientNames={clientNames}

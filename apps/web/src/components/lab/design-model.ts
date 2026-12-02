@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ClientListItem, DesignSessionResponse } from "@enmo/shared";
 import { ApiError, errorMessage } from "@/lib/api";
 import { clientSearch } from "@/lib/client-param";
@@ -40,22 +41,23 @@ export function designHref(clientId: string): string {
 
 /* ── The header and the frame ───────────────────────────────────────────────────────────────── */
 
-export const DESIGN_TITLE = "Design workspace";
+export const DESIGN_TITLE = t("Design workspace");
 
 /**
  * True as written: what is made in the workspace comes back only as a copy someone brings in
  * (design-sync-model.ts), and a post that uses one goes back to approval on that exact version.
  */
-export const DESIGN_NOTE =
-  "OpenDesign, opened inside ENMO. Your ENMO sign-in opens this client's project only. Nothing made here is published until it comes back through ENMO's approval.";
+export const DESIGN_NOTE = t(
+  "OpenDesign, opened inside ENMO. Your ENMO sign-in opens this client's project only. Nothing made here is published until it comes back through ENMO's approval.",
+);
 
-export const DESIGN_UNAVAILABLE = "The design workspace isn't set up on this server.";
+export const DESIGN_UNAVAILABLE = t("The design workspace isn't set up on this server.");
 
-export const DESIGN_OPENING = "Opening the workspace…";
+export const DESIGN_OPENING = t("Opening the workspace…");
 
 /** The frame's accessible name. */
 export function designFrameTitle(clientName: string): string {
-  return `Design workspace for ${clientName}`;
+  return t("Design workspace for {clientName}", { clientName });
 }
 
 /**
@@ -64,9 +66,15 @@ export function designFrameTitle(clientName: string): string {
  * origin, copies to the clipboard, goes full screen, and opens its previews, downloads and
  * dialogs. A change here is a change to what the workspace may do inside ENMO's page.
  */
-export const DESIGN_FRAME_ALLOW = "clipboard-write; fullscreen";
-export const DESIGN_FRAME_SANDBOX =
-  "allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-modals";
+export const DESIGN_FRAME_ALLOW = ["clipboard-write", "fullscreen"].join("; ");
+export const DESIGN_FRAME_SANDBOX = [
+  "allow-scripts",
+  "allow-same-origin",
+  "allow-forms",
+  "allow-downloads",
+  "allow-popups",
+  "allow-modals",
+].join(" ");
 
 /** The shortest the frame gets, so a short window scrolls the page rather than squash it. */
 export const DESIGN_FRAME_MIN_HEIGHT = 360;

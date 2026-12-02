@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { PostPlatformPublishDto, PublishStatus } from "@enmo/shared";
 import { formatDayTimeIn } from "@/components/calendar/zoned-time";
 
@@ -27,17 +28,17 @@ export interface PublishMarkStatus {
 export function publishMark(status: PublishStatus): PublishMarkStatus {
   switch (status) {
     case "SCHEDULED":
-      return { label: "Scheduled", tone: "waiting" };
+      return { label: t("Scheduled"), tone: "waiting" };
     case "QUEUED":
-      return { label: "Queued", tone: "working" };
+      return { label: t("Queued"), tone: "working" };
     case "PUBLISHING":
-      return { label: "Publishing", tone: "working" };
+      return { label: t("Publishing##state"), tone: "working" };
     case "PUBLISHED":
-      return { label: "Live", tone: "live" };
+      return { label: t("Live"), tone: "live" };
     case "FAILED":
-      return { label: "Failed", tone: "failed" };
+      return { label: t("Failed##publishing"), tone: "failed" };
     case "CANCELLED":
-      return { label: "Cancelled", tone: "cancelled" };
+      return { label: t("Cancelled"), tone: "cancelled" };
   }
 }
 
@@ -66,7 +67,7 @@ export function publishLine(entry: PostPlatformPublishDto, timeZone: string): Pu
   // it replaces a cancelled job's word, since it says what happens next.
   if (entry.suggestedFor !== null && (entry.status === null || entry.status === "CANCELLED")) {
     return {
-      mark: { label: "Time suggested", tone: "suggested" },
+      mark: { label: t("Time suggested"), tone: "suggested" },
       when: formatDayTimeIn(entry.suggestedFor, timeZone),
       liveUrl: null,
       dryRun: false,
@@ -75,7 +76,7 @@ export function publishLine(entry: PostPlatformPublishDto, timeZone: string): Pu
   }
   if (entry.status === null) {
     return {
-      mark: { label: "Not scheduled", tone: "planned" },
+      mark: { label: t("Not scheduled"), tone: "planned" },
       when: null,
       liveUrl: null,
       dryRun: false,
@@ -86,7 +87,7 @@ export function publishLine(entry: PostPlatformPublishDto, timeZone: string): Pu
   return {
     mark:
       entry.status === "PUBLISHED" && entry.dryRun === true
-        ? { label: "Not posted (test)", tone: "waiting" }
+        ? { label: t("Not posted (test)"), tone: "waiting" }
         : publishMark(entry.status),
     when: at && entry.status !== "CANCELLED" ? formatDayTimeIn(at, timeZone) : null,
     // A dry run's link goes nowhere: nothing was posted.

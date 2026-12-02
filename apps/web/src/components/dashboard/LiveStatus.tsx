@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { cx } from "@/components/ui/cx";
 import { useRealtimeStatus } from "@/lib/realtime";
 
@@ -10,14 +11,24 @@ import { useRealtimeStatus } from "@/lib/realtime";
 export function LiveStatus() {
   const status = useRealtimeStatus();
   const label =
-    status === "open" ? "Live" : status === "connecting" ? "Connecting" : "Reconnecting";
+    status === "open"
+      ? t("Live##connection")
+      : status === "connecting"
+        ? t("Connecting")
+        : t("Reconnecting");
   return (
     <span
       role="status"
-      aria-label={`Live updates: ${label.toLowerCase()}`}
+      aria-label={
+        status === "open"
+          ? t("Live updates: live")
+          : status === "connecting"
+            ? t("Live updates: connecting")
+            : t("Live updates: reconnecting")
+      }
       title={
         status === "reconnecting"
-          ? "Live updates dropped; reconnecting. What you see may be a little behind."
+          ? t("Live updates dropped; reconnecting. What you see may be a little behind.")
           : undefined
       }
       className="inline-flex items-center gap-1.5 text-xs text-steel font-medium"

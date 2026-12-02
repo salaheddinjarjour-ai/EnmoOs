@@ -1,13 +1,14 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import {
-  PLATFORM_LABEL,
   SCHEDULE_APPROVE_CAPABILITY,
   type CalendarGhostItem,
   type CalendarItemDto,
   type CalendarJobItem,
   type CalendarProposalItem,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { PostTypeChip } from "@/components/post/PlatformChips";
@@ -21,6 +22,7 @@ import { Input } from "@/components/ui/Input";
 import { Name } from "@/components/ui/Name";
 import { formatDateTime } from "@/components/ui/time";
 import { useToast } from "@/components/ui/Toast";
+import { UserText } from "@/components/ui/UserText";
 import {
   useCancelPublishJob,
   useRetryPublishJob,
@@ -41,17 +43,20 @@ import {
   isRetryable,
   liveUrlOf,
   SLOT_SOURCE_LABEL,
+  slotReasonText,
 } from "./calendar-model";
 import { EventThumb } from "./CalendarEvent";
 import { ChangeTimeForm } from "./ChangeTimeForm";
 import {
   changeRefusedTitle,
   CONFIDENCE_LABEL,
+  newVersionTitle,
   planHref,
   proposalSource,
   versionLabel,
 } from "./plan-model";
 import { formatTimeIn } from "./zoned-time";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * One calendar item in full: when it goes out (client time, and the viewer's), who picked the slot
@@ -99,7 +104,7 @@ export function EventDialog({
           ""
         )
       }
-      description={item?.title}
+      description={item ? <UserText>{item.title}</UserText> : undefined}
     >
       {item ? (
         <div className="flex gap-5">
@@ -134,7 +139,7 @@ export function EventDialog({
                   onOpenPost(item.postId);
                 }}
               >
-                Open post
+                {t("Open post")}
               </Button>
             </div>
           </div>
@@ -175,45 +180,56 @@ function ProposalDetails({
   return (
     <>
       <dl className="flex flex-col gap-2.5">
-        <Fact label="Status">
+        <Fact label={t("Status")}>
           <span className="flex flex-wrap items-center gap-2">
             <PublishMark status={eventStatus(item)} />
             <span className="text-xs text-steel">{versionLabel(item.version)}</span>
           </span>
         </Fact>
-        <Fact label="Suggested">
+        <Fact label={t("Suggested")}>
           <span className="flex flex-col">
             <span>
               {formatDayTimeIn(item.slotStart, item.timezone)}{" "}
-              <span className="tabular-nums text-xs text-steel">{item.timezone}</span>
+              <span className="tabular-nums text-xs text-steel">{zoneName(item.timezone)}</span>
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">
-                {time.viewer} your time ({viewerZone})
+                {t("{time} your time ({timezone})", {
+                  time: time.viewer,
+                  timezone: zoneName(viewerZone),
+                })}
               </span>
             ) : null}
           </span>
         </Fact>
-        <Fact label="Why">
+        <Fact label={t("Why")}>
           <span className="flex flex-col">
             <span>{proposalSource({ source: item.slotSource, createdBy: item.createdBy })}</span>
             {item.reason ? (
-              <span className="text-xs leading-relaxed text-steel">{item.reason}</span>
+              <span className="text-xs leading-relaxed text-steel">
+                <UserText>{slotReasonText(item.slotSource, item.reason)}</UserText>
+              </span>
             ) : null}
           </span>
         </Fact>
-        <Fact label="Backed by">
+        <Fact label={t("Backed by")}>
           <span className="flex flex-col">
-            <span>{item.confidence ? CONFIDENCE_LABEL[item.confidence] : "A person chose it"}</span>
+            <span>
+              {item.confidence ? CONFIDENCE_LABEL[item.confidence] : t("A person chose it")}
+            </span>
             {item.confidenceNote ? (
-              <span className="text-xs leading-relaxed text-steel">{item.confidenceNote}</span>
+              <span className="text-xs leading-relaxed text-steel">
+                {tMessage(item.confidenceNote)}
+              </span>
             ) : null}
           </span>
         </Fact>
       </dl>
       <p className="text-sm leading-relaxed text-steel">
-        Nothing is scheduled on {platform} until a manager approves this time in the publishing
-        plan, beside the checks that still stand before it.
+        {rich(
+          "Nothing is scheduled on {platform} until a manager approves this time in the publishing plan, beside the checks that still stand before it.",
+          { platform },
+        )}
       </p>
 
       {canDecide && changing ? (
@@ -226,13 +242,19 @@ function ProposalDetails({
           onCancel={() => setChanging(false)}
           onSaved={(saved) => {
             toast.success(
-              `${item.clientName} · ${platform}: version ${saved.version}`,
-              `${formatDayTimeIn(saved.slotStart, saved.timezone)} (${saved.timezone}), waiting for approval.`,
+              newVersionTitle(item.clientName, item.platform, saved.version),
+              t("{time} ({timezone}), waiting for approval.", {
+                time: formatDayTimeIn(saved.slotStart, saved.timezone),
+                timezone: zoneName(saved.timezone),
+              }),
             );
             onCloseItem(item.id);
           }}
           onRefusedUnseen={(error) =>
-            toast.error(changeRefusedTitle(`${item.clientName} · ${platform}`), errorMessage(error))
+            toast.error(
+              changeRefusedTitle(t("{a} · {b}", { a: item.clientName, b: platform })),
+              errorMessage(error),
+            )
           }
         />
       ) : null}
@@ -243,7 +265,7 @@ function ProposalDetails({
           onClick={() => onCloseItem(item.id)}
           className={buttonClasses("primary", "sm")}
         >
-          Open the publishing plan
+          {t("Open the publishing plan")}
         </Link>
         {canDecide && !changing ? (
           <Button
@@ -253,12 +275,14 @@ function ProposalDetails({
               setChanging(true);
             }}
           >
-            Change time
+            {t("Change time")}
           </Button>
         ) : null}
       </div>
       {canDecide ? null : (
-        <p className="text-xs leading-relaxed text-steel">A manager approves publishing times.</p>
+        <p className="text-xs leading-relaxed text-steel">
+          {t("A manager approves publishing times.")}
+        </p>
       )}
     </>
   );
@@ -288,8 +312,8 @@ function GhostDetails({
       {
         onSuccess: (job) => {
           toast.success(
-            `Scheduled on ${platform}`,
-            `${formatDayTimeIn(job.scheduledFor, job.timezone)} (${job.timezone}).`,
+            t("Scheduled on {platform}", { platform }),
+            `${formatDayTimeIn(job.scheduledFor, job.timezone)} (${zoneName(job.timezone)}).`,
           );
           onClose();
         },
@@ -300,13 +324,13 @@ function GhostDetails({
   return (
     <>
       <dl className="flex flex-col gap-2.5">
-        <Fact label="Status">
+        <Fact label={t("Status")}>
           <span className="flex flex-wrap items-center gap-2">
             <PublishMark status={eventStatus(item)} />
             <PostStatusPill status={item.postStatus} />
           </span>
         </Fact>
-        <Fact label="Planned">
+        <Fact label={t("Planned")}>
           <span className="flex flex-wrap items-center gap-2">
             {formatShortDay(item.date)}
             <PostTypeChip type={item.postType} />
@@ -318,17 +342,19 @@ function GhostDetails({
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end gap-2">
             <Input
-              label="Schedule on date"
+              label={t("Schedule on date")}
               type="date"
               value={date}
               min={today}
               required
               onChange={(event) => setDate(event.target.value)}
-              hint="The optimizer picks the best free hour that day, even outside the campaign window."
+              hint={t(
+                "The optimizer picks the best free hour that day, even outside the campaign window.",
+              )}
               className="w-52"
             />
             <Button type="submit" size="md" variant="primary" loading={schedule.isPending}>
-              Schedule
+              {t("Schedule")}
             </Button>
           </div>
           {schedule.isError ? <FormAlert>{errorMessage(schedule.error)}</FormAlert> : null}
@@ -373,45 +399,54 @@ function JobDetails({
   return (
     <>
       <dl className="flex flex-col gap-2.5">
-        <Fact label="Status">
+        <Fact label={t("Status")}>
           <span className="flex flex-wrap items-center gap-2">
             <PublishMark status={eventStatus(item)} />
             {item.dryRun ? <DryRunTag long /> : null}
           </span>
         </Fact>
-        <Fact label="Goes out">
+        <Fact label={t("Goes out")}>
           <span className="flex flex-col">
             <span>
               {formatDayTimeIn(item.scheduledFor, item.timezone)}{" "}
-              <span className="tabular-nums text-xs text-steel">{item.timezone}</span>
+              <span className="tabular-nums text-xs text-steel">{zoneName(item.timezone)}</span>
             </span>
             {time.viewer ? (
               <span className="text-xs text-steel">
-                {time.viewer} your time ({viewerZone})
+                {t("{time} your time ({timezone})", {
+                  time: time.viewer,
+                  timezone: zoneName(viewerZone),
+                })}
               </span>
             ) : null}
           </span>
         </Fact>
-        <Fact label="Slot">
+        <Fact label={t("Slot")}>
           <span className="flex flex-col">
             <span>{SLOT_SOURCE_LABEL[item.slotSource]}</span>
             {item.slotReason ? (
-              <span className="text-xs leading-relaxed text-steel">{item.slotReason}</span>
+              <span className="text-xs leading-relaxed text-steel">
+                <UserText>{slotReasonText(item.slotSource, item.slotReason)}</UserText>
+              </span>
             ) : null}
           </span>
         </Fact>
         {item.publishedAt ? (
-          <Fact label="Published">{formatDateTime(item.publishedAt)}</Fact>
+          <Fact label={t("Published")}>{formatDateTime(item.publishedAt)}</Fact>
         ) : null}
       </dl>
 
       {item.dryRun ? (
         <p className="text-xs leading-relaxed text-steel">
-          Test only: this is checked like a real post, and the link is a dryrun.enmo.marketing
-          address. Nothing is posted to {platform}.
+          {rich(
+            "Test only: this is checked like a real post, and the link is a dryrun.enmo.marketing address. Nothing is posted to {platform}.",
+            { platform },
+          )}
         </p>
       ) : null}
-      {item.status === "FAILED" && item.lastError ? <FormAlert>{item.lastError}</FormAlert> : null}
+      {item.status === "FAILED" && item.lastError ? (
+        <FormAlert>{tMessage(item.lastError)}</FormAlert>
+      ) : null}
 
       {liveUrl ? (
         <a
@@ -420,7 +455,7 @@ function JobDetails({
           rel="noopener noreferrer"
           className={buttonClasses("primary", "sm", "self-start")}
         >
-          View live post
+          {t("View live post")}
           <span aria-hidden>↗</span>
         </a>
       ) : null}
@@ -428,17 +463,17 @@ function JobDetails({
       {canMove ? (
         <form onSubmit={move} className="flex flex-wrap items-end gap-2">
           <Input
-            label="Move to date"
+            label={t("Move to date")}
             type="date"
             value={date}
             min={today}
             required
             onChange={(event) => setDate(event.target.value)}
-            hint="The optimizer picks the best free hour that day."
+            hint={t("The optimizer picks the best free hour that day.")}
             className="w-52"
           />
           <Button type="submit" size="md" disabled={!date || date === item.date}>
-            Move
+            {t("Move")}
           </Button>
         </form>
       ) : null}
@@ -453,19 +488,22 @@ function JobDetails({
               onClick={() =>
                 retry.mutate(item.id, {
                   onSuccess: () => {
-                    toast.success(`Publishing to ${platform} again`, "Queued now.");
+                    toast.success(
+                      t("Publishing to {platform} again", { platform }),
+                      t("Queued now."),
+                    );
                     onClose();
                   },
-                  onError: (error) => toast.error("Couldn't retry", errorMessage(error)),
+                  onError: (error) => toast.error(t("Couldn't retry"), errorMessage(error)),
                 })
               }
             >
-              Retry publish
+              {t("Retry publish")}
             </Button>
           ) : null}
           {canCancel ? (
             <Button size="sm" variant="danger" onClick={() => setConfirmingCancel(true)}>
-              Cancel publish
+              {t("Cancel publish")}
             </Button>
           ) : null}
         </div>
@@ -474,21 +512,23 @@ function JobDetails({
       <ConfirmDialog
         open={confirmingCancel}
         onClose={() => setConfirmingCancel(false)}
-        title={`Cancel publishing to ${platform}?`}
+        title={t("Cancel publishing to {platform}?", { platform })}
         description={
           <>
-            <Name>{item.clientName}</Name>&apos;s post won&apos;t go out on {platform}. While none
-            of the post is out, editing it and approving it again schedules it anew.
+            {rich(
+              "{client}'s post won't go out on {platform}. While none of the post is out, editing it and approving it again schedules it anew.",
+              { client: <Name>{item.clientName}</Name>, platform },
+            )}
           </>
         }
-        confirmLabel="Cancel publish"
+        confirmLabel={t("Cancel publish##confirm")}
         pending={cancel.isPending}
         error={cancel.isError ? errorMessage(cancel.error) : null}
         onConfirm={() =>
           cancel.mutate(item.id, {
             onSuccess: () => {
               setConfirmingCancel(false);
-              toast.success(`Publishing to ${platform} cancelled`);
+              toast.success(t("Publishing to {platform} cancelled", { platform }));
               onClose();
             },
           })

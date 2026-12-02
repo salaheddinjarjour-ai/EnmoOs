@@ -1,9 +1,12 @@
 "use client";
 
-import { PLATFORM_LABEL, type AgentTaskDto, type PlanMedia, type PostDto } from "@enmo/shared";
+import { t, tPlural } from "@/i18n";
+import type { AgentTaskDto, PlanMedia, PostDto } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId } from "react";
+import { commaList } from "@/components/chat/plan-model";
 import { PostTypeChip } from "@/components/post/PlatformChips";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -101,12 +104,15 @@ export function DeliverablesTracker({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 pb-3 sm:px-5">
         <h2 id={titleId} className="font-display text-base font-semibold tracking-tight text-paper">
-          Deliverables
+          {t("Deliverables")}
         </h2>
         <p className="text-xs text-steel">
           {loaded
-            ? `${rows.length} ${rows.length === 1 ? "post" : "posts"} · each step shows only what is recorded`
-            : "Each step shows only what is recorded"}
+            ? tPlural(rows.length, {
+                one: "{count} post · each step shows only what is recorded",
+                other: "{count} posts · each step shows only what is recorded",
+              })
+            : t("Each step shows only what is recorded")}
         </p>
       </div>
 
@@ -114,27 +120,27 @@ export function DeliverablesTracker({
         <div className="flex flex-col items-start gap-3 px-4 pb-4 sm:px-5">
           <FormAlert>{errorMessage(failed.error)}</FormAlert>
           <Button size="sm" onClick={() => void failed.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : !loaded ? (
-        <LoadingRegion label="Loading the deliverables">
+        <LoadingRegion label={t("Loading the deliverables")}>
           <div className="flex flex-col gap-3 px-4 pb-4 sm:px-5">
             <Skeleton className="h-12 w-full" />
             <Skeleton className="h-12 w-full" />
           </div>
         </LoadingRegion>
       ) : rows.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-steel sm:px-5">No posts are on record yet.</p>
+        <p className="px-4 pb-4 text-sm text-steel sm:px-5">{t("No posts are on record yet.")}</p>
       ) : (
         <ol
-          aria-label="Deliverables"
+          aria-label={t("Deliverables")}
           className="flex flex-col divide-y divide-line border-t border-line"
         >
           {rows.map((row) => (
             <li
               key={row.postId}
-              aria-label={`Deliverable ${row.ref}`}
+              aria-label={t("Deliverable {ref}", { ref: row.ref })}
               className="flex flex-col gap-2.5 px-4 py-3.5 sm:px-5"
             >
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -152,23 +158,23 @@ export function DeliverablesTracker({
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">
                       <PostTypeChip type={row.type} />
                       <span>
-                        {row.platforms.map((platform) => PLATFORM_LABEL[platform]).join(", ")}
+                        {commaList(row.platforms.map((platform) => PLATFORM_LABEL[platform]))}
                       </span>
-                      {row.standIn ? <Badge tone="warning">Test stand-ins</Badge> : null}
+                      {row.standIn ? <Badge tone="warning">{t("Test stand-ins")}</Badge> : null}
                     </p>
                   </div>
                 </div>
                 <Link
                   href={row.href}
-                  aria-label={`Open in EnmoLab: ${row.ref}`}
+                  aria-label={t("Open in EnmoLab: {ref}", { ref: row.ref })}
                   className="shrink-0 rounded-md text-xs font-medium text-steel underline decoration-steel/40 underline-offset-4 transition-colors duration-200 hover:text-paper"
                 >
-                  Open in EnmoLab
+                  {t("Open in EnmoLab")}
                 </Link>
               </div>
               <ol
-                aria-label={`${row.ref}: steps`}
-                className="flex flex-wrap gap-x-5 gap-y-1.5 sm:pl-8"
+                aria-label={t("{ref}: steps", { ref: row.ref })}
+                className="flex flex-wrap gap-x-5 gap-y-1.5 sm:ps-8"
               >
                 {row.steps.map((step) => (
                   <Step key={step.id} step={step} />

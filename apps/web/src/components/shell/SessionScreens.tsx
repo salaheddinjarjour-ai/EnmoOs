@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/Button";
 
@@ -12,7 +13,7 @@ export function SessionLoading() {
     >
       <Logo className="text-[26px] text-paper opacity-90" />
       <div aria-hidden className="shimmer h-px w-40 bg-paper/10" />
-      <span className="sr-only">Opening ENMO OS…</span>
+      <span className="sr-only">{t("Opening ENMO OS…")}</span>
     </div>
   );
 }
@@ -23,15 +24,16 @@ export function SessionUnavailable({ onRetry }: { onRetry: () => void }) {
       <Logo className="text-[26px] text-paper" />
       <div className="flex max-w-md flex-col gap-2">
         <h1 className="font-display text-2xl font-medium tracking-tight">
-          The API is out of reach.
+          {t("The API is out of reach.")}
         </h1>
         <p className="text-sm leading-relaxed text-steel">
-          ENMO OS couldn&apos;t confirm your session. The API may be waking up; give it a moment and
-          try again.
+          {t(
+            "ENMO OS couldn't confirm your session. The API may be waking up; give it a moment and try again.",
+          )}
         </p>
       </div>
       <Button variant="secondary" onClick={onRetry}>
-        Try again
+        {t("Try again")}
       </Button>
     </div>
   );

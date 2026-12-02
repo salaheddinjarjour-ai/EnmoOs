@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage, tPlural } from "@/i18n";
 import type { UploadDto } from "@enmo/shared";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -35,13 +36,14 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
   const body = { uploadId: upload.id, clientId: upload.clientId };
 
   return (
-    <section aria-label="Short clips" className="flex flex-col gap-3">
+    <section aria-label={t("Short clips")} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h4 className="text-sm font-medium text-paper">Short clips</h4>
+          <h4 className="text-sm font-medium text-paper">{t("Short clips")}</h4>
           <p className="text-xs text-steel">
-            Stretches of 15 to 60 seconds that stand alone as a post. Keep the ones you want, then
-            render them with captions.
+            {t(
+              "Stretches of 15 to 60 seconds that stand alone as a post. Keep the ones you want, then render them with captions.",
+            )}
           </p>
         </div>
         {canManage ? (
@@ -52,11 +54,12 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
               loading={find.isPending || searching}
               onClick={() =>
                 find.mutate(body, {
-                  onError: (error) => toast.error("Couldn't start the search", errorMessage(error)),
+                  onError: (error) =>
+                    toast.error(t("Couldn't start the search"), errorMessage(error)),
                 })
               }
             >
-              {items.length === 0 ? "Find clips" : "Find more clips"}
+              {items.length === 0 ? t("Find clips") : t("Find more clips")}
             </Button>
             {list?.canRender && kept > 0 ? (
               <Button
@@ -65,12 +68,16 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
                 loading={render.isPending}
                 onClick={() =>
                   render.mutate(body, {
-                    onSuccess: () => toast.success("Rendering", "The clips will appear here."),
-                    onError: (error) => toast.error("Couldn't render", errorMessage(error)),
+                    onSuccess: () =>
+                      toast.success(t("Rendering"), t("The clips will appear here.")),
+                    onError: (error) => toast.error(t("Couldn't render"), errorMessage(error)),
                   })
                 }
               >
-                {kept === 1 ? "Render the kept clip" : `Render ${kept} kept clips`}
+                {tPlural(kept, {
+                  one: "Render the kept clip",
+                  other: "Render {count} kept clips",
+                })}
               </Button>
             ) : null}
           </div>
@@ -79,7 +86,7 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
 
       {sample ? <p className="text-xs leading-snug text-amber-200">{sample}</p> : null}
       {list && !list.canRender && list.renderNote ? (
-        <p className="text-xs text-steel">{list.renderNote}</p>
+        <p className="text-xs text-steel">{tMessage(list.renderNote)}</p>
       ) : null}
       {line ? (
         <p
@@ -96,11 +103,11 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
         <div className="flex flex-col items-start gap-3">
           <FormAlert>{errorMessage(clips.error)}</FormAlert>
           <Button size="sm" onClick={() => void clips.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : items.length > 0 ? (
-        <ul className="flex flex-col gap-3" aria-label="Clips">
+        <ul className="flex flex-col gap-3" aria-label={t("Clips")}>
           {items.map((clip) => (
             <ClipCard
               key={`${clip.id}-${clip.startMs}-${clip.endMs}-${clip.status}`}
@@ -113,13 +120,13 @@ export function ClipsPanel({ upload, canManage }: { upload: UploadDto; canManage
           ))}
         </ul>
       ) : line === null ? (
-        <p className="text-sm text-steel">No clips yet. Find clips to have some proposed.</p>
+        <p className="text-sm text-steel">{t("No clips yet. Find clips to have some proposed.")}</p>
       ) : null}
 
       {items.length > 0 || showDropped ? (
         <div>
           <Button variant="ghost" size="sm" onClick={() => setShowDropped(!showDropped)}>
-            {showDropped ? "Hide dropped clips" : "Show dropped clips"}
+            {showDropped ? t("Hide dropped clips") : t("Show dropped clips")}
           </Button>
         </div>
       ) : null}

@@ -1,12 +1,13 @@
 "use client";
 
+import { t, tPlural, apart } from "@/i18n";
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { cx } from "./cx";
 import { FieldShell, useFieldIds, type FieldProps } from "./Field";
 
 /*
- * Tag-style list editor (banned words, mood keywords, "never show" items). Enter or a comma adds
- * the typed entry, pasting a comma/newline separated list adds them all, Backspace on an empty
+ * Tag-style list editor (banned words, mood keywords, "never show" items). Enter or a comma (the
+ * Arabic one too) adds the typed entry, pasting a comma/newline separated list adds them all, Backspace on an empty
  * input removes the last chip. Entries are trimmed and de-duplicated case-insensitively, matching
  * how the shared BannedWords schema normalises them.
  */
@@ -37,7 +38,7 @@ export function addEntries(
   let tooLong = 0;
   let overflow = 0;
 
-  for (const candidate of raw.split(/[,\n]/)) {
+  for (const candidate of raw.split(/[,،\n]/)) {
     const entry = candidate.trim();
     if (!entry) continue;
     if (limits.maxLength !== undefined && entry.length > limits.maxLength) {
@@ -58,11 +59,18 @@ export function addEntries(
   }
 
   const notes = [
-    duplicates ? `${duplicates === 1 ? "Already listed" : `${duplicates} already listed`}` : null,
-    tooLong ? `${tooLong} longer than ${limits.maxLength} characters` : null,
-    overflow ? `Limit of ${limits.max} reached` : null,
+    duplicates
+      ? tPlural(duplicates, { one: "Already listed", other: "{count} already listed" })
+      : null,
+    tooLong
+      ? t("{count} longer than {maxLength} characters", {
+          count: tooLong,
+          maxLength: limits.maxLength,
+        })
+      : null,
+    overflow ? t("Limit of {max} reached", { max: limits.max }) : null,
   ].filter(Boolean);
-  return { next, note: notes.length ? notes.join(" · ") : null };
+  return { next, note: notes.length ? notes.map(apart).join(" · ") : null };
 }
 
 export function ChipInput({
@@ -92,7 +100,7 @@ export function ChipInput({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter" || event.key === ",") {
+    if (event.key === "Enter" || event.key === "," || event.key === "،") {
       event.preventDefault();
       if (draft.trim()) commit(draft);
     } else if (event.key === "Backspace" && draft === "" && value.length > 0) {
@@ -102,7 +110,7 @@ export function ChipInput({
 
   function onPaste(event: ClipboardEvent<HTMLInputElement>) {
     const text = event.clipboardData.getData("text");
-    if (!/[,\n]/.test(text)) return;
+    if (!/[,،\n]/.test(text)) return;
     event.preventDefault();
     commit(`${draft}${text}`);
   }
@@ -135,13 +143,13 @@ export function ChipInput({
         {value.map((entry) => (
           <span
             key={entry}
-            className="inline-flex h-7 max-w-full pointer-coarse:h-9 items-center gap-1 rounded-full border border-line bg-paper/[0.05] pr-1 pl-2.5 text-xs text-paper transition-colors duration-200"
+            className="inline-flex h-7 max-w-full pointer-coarse:h-9 items-center gap-1 rounded-full border border-line bg-paper/[0.05] pe-1 ps-2.5 text-xs text-paper transition-colors duration-200"
           >
             <span className="truncate">{entry}</span>
             {disabled ? null : (
               <button
                 type="button"
-                aria-label={`Remove ${entry}`}
+                aria-label={t("Remove {entry}", { entry })}
                 onClick={(event) => {
                   event.stopPropagation();
                   onChange(value.filter((item) => item !== entry));
@@ -177,7 +185,7 @@ export function ChipInput({
           onBlur={() => {
             if (draft.trim()) commit(draft);
           }}
-          placeholder={value.length === 0 ? (disabled ? "None" : placeholder) : undefined}
+          placeholder={value.length === 0 ? (disabled ? t("None") : placeholder) : undefined}
           aria-invalid={invalid}
           aria-describedby={describedBy}
           enterKeyHint="enter"

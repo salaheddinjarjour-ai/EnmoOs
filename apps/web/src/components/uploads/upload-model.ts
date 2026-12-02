@@ -1,12 +1,12 @@
+import { intlLocale, isArabic, t, apart } from "@/i18n";
 import {
   DOCUMENT_TYPES,
-  refuseUpload,
-  uploadKindLabel,
   type TranscriptSegment,
   type TranscriptSummaryDto,
   type UploadDto,
   type UploadKind,
 } from "@enmo/shared";
+import { refuseUpload } from "@/i18n/shared";
 
 /*
  * Pure logic of the uploader and the Footage shelf (Phase 2, unit B): which kind a picked file is,
@@ -20,16 +20,34 @@ import {
  */
 export const TUS_CHUNK_BYTES = 8 * 1024 * 1024;
 
+export type SizeUnit = "B" | "KB" | "MB" | "GB" | "TB";
+
+/** "3.3 MB", with the unit in the app's language. */
+export function sizeLabel(size: number | string, unit: SizeUnit): string {
+  switch (unit) {
+    case "B":
+      return t("{size} B", { size });
+    case "KB":
+      return t("{size} KB", { size });
+    case "MB":
+      return t("{size} MB", { size });
+    case "GB":
+      return t("{size} GB", { size });
+    case "TB":
+      return t("{size} TB", { size });
+  }
+}
+
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
+  if (bytes < 1024) return sizeLabel(bytes, "B");
+  const units = ["KB", "MB", "GB", "TB"] as const satisfies readonly SizeUnit[];
   let value = bytes;
   let unit = -1;
   do {
     value /= 1024;
     unit += 1;
   } while (value >= 1024 && unit < units.length - 1);
-  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+  return sizeLabel(value >= 100 ? Math.round(value) : value.toFixed(1), units[unit]!);
 }
 
 /** 83_000 ms → "1:23"; 3_725_000 ms → "1:02:05". */
@@ -104,7 +122,8 @@ export function recordingFileName(mimeType: string, at: Date): string {
   const stamp = `${at.getFullYear()}-${part(at.getMonth() + 1)}-${part(at.getDate())} ${part(at.getHours())}.${part(at.getMinutes())}`;
   const essence = mimeType.split(";")[0]!.trim().toLowerCase();
   const extension = essence === "audio/mp4" ? "m4a" : essence === "audio/ogg" ? "ogg" : "webm";
-  return `Voice note ${stamp}.${extension}`;
+  // The extension stays out of the message: a Latin value there is wrapped in direction marks.
+  return `${t("Voice note {stamp}", { stamp })}.${extension}`;
 }
 
 /** The Upload-Metadata of a new upload (the API reads exactly these keys). */
@@ -192,8 +211,9 @@ export function tasksReducer(tasks: readonly UploadTask[], action: TaskAction): 
 }
 
 /** What the Footage shelf says when recordings sit in a public bucket (no R2_PRIVATE_BUCKET). */
-export const FOOTAGE_NOT_PRIVATE_LINE =
-  "Recordings are protected only by their link until a private bucket is set.";
+export const FOOTAGE_NOT_PRIVATE_LINE = t(
+  "Recordings are protected only by their link until a private bucket is set.",
+);
 
 /**
  * The one quiet line under the shelf's heading when footage is not private; null while the
@@ -227,13 +247,23 @@ export function visibleTasks(
 export function taskLine(task: UploadTask): string {
   switch (task.state) {
     case "uploading":
-      return `${task.resumed ? "Continuing · " : ""}${formatBytes(task.sent)} of ${formatBytes(task.total)} · ${percent(task.sent, task.total)}%`;
+      return task.resumed
+        ? t("Continuing · {sent} of {total} · {percent}%", {
+            sent: formatBytes(task.sent),
+            total: formatBytes(task.total),
+            percent: percent(task.sent, task.total),
+          })
+        : t("{sent} of {total} · {percent}%", {
+            sent: formatBytes(task.sent),
+            total: formatBytes(task.total),
+            percent: percent(task.sent, task.total),
+          });
     case "paused":
-      return `Paused at ${percent(task.sent, task.total)}%`;
+      return t("Paused at {percent}%", { percent: percent(task.sent, task.total) });
     case "finishing":
-      return "Saving the file…";
+      return t("Saving the file…");
     case "failed":
-      return task.error ?? "The upload stopped";
+      return task.error ?? t("The upload stopped");
   }
 }
 
@@ -242,21 +272,21 @@ export function taskLine(task: UploadTask): string {
 export type RowTone = "neutral" | "muted" | "positive" | "warning" | "negative";
 
 export function uploadStatus(upload: UploadDto): { label: string; tone: RowTone } {
-  if (upload.status === "FAILED") return { label: "Failed", tone: "negative" };
-  if (upload.status === "UPLOADING") return { label: "Uploading", tone: "warning" };
+  if (upload.status === "FAILED") return { label: t("Failed##upload"), tone: "negative" };
+  if (upload.status === "UPLOADING") return { label: t("Uploading"), tone: "warning" };
   const transcript = upload.transcript;
-  if (!transcript) return { label: "Ready", tone: "positive" };
+  if (!transcript) return { label: t("Ready"), tone: "positive" };
   switch (transcript.status) {
     case "QUEUED":
-      return { label: "Waiting to transcribe", tone: "muted" };
+      return { label: t("Waiting to transcribe"), tone: "muted" };
     case "RUNNING":
-      return { label: "Transcribing", tone: "warning" };
+      return { label: t("Transcribing"), tone: "warning" };
     case "FAILED":
-      return { label: "Transcript failed", tone: "negative" };
+      return { label: t("Transcript failed"), tone: "negative" };
     case "READY":
       return isSampleTranscript(transcript)
-        ? { label: "Sample transcript", tone: "warning" }
-        : { label: "Transcribed", tone: "positive" };
+        ? { label: t("Sample transcript"), tone: "warning" }
+        : { label: t("Transcribed"), tone: "positive" };
   }
 }
 
@@ -279,7 +309,7 @@ export function sampleTranscriptLine(
   transcript: TranscriptSource | null | undefined,
 ): string | null {
   return isSampleTranscript(transcript)
-    ? "Sample text made without a transcription service, not what was said."
+    ? t("Sample text made without a transcription service, not what was said.")
     : null;
 }
 
@@ -292,8 +322,8 @@ export function voiceNoteUse(transcript: TranscriptSource | null | undefined): {
   variant: "primary" | "secondary";
 } {
   return isSampleTranscript(transcript)
-    ? { label: "Use the sample anyway", variant: "secondary" }
-    : { label: "Use in the brief", variant: "primary" };
+    ? { label: t("Use the sample anyway"), variant: "secondary" }
+    : { label: t("Use in the brief"), variant: "primary" };
 }
 
 /** True while the transcript is still being made, so a screen keeps asking. */
@@ -310,17 +340,35 @@ export function isInterrupted(
   return upload.status === "UPLOADING" && !activeIds.has(upload.id);
 }
 
+/** What an upload is, in a row that already reads as a file. */
+const ROW_KIND: Readonly<Record<UploadKind, string>> = {
+  FOOTAGE: t("footage##upload"),
+  VOICE_NOTE: t("voice note##upload"),
+  BRAND_FILE: t("brand##upload"),
+  REFERENCE: t("reference##upload"),
+};
+
 export function uploadMeta(upload: UploadDto): string {
   const parts = [
-    uploadKindLabel(upload.kind).replace(/ file$/, ""),
+    ROW_KIND[upload.kind],
     formatBytes(upload.bytes),
     upload.durationSec ? formatClock(upload.durationSec * 1000) : null,
     upload.createdBy?.name ?? null,
   ];
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).map(apart).join(" · ");
 }
 
 /* ── Transcripts ── */
+
+/** The language of a transcript: its code ("ar"), and in Arabic the language's own name. */
+export function transcriptLanguage(code: string): string {
+  if (!isArabic()) return code;
+  try {
+    return new Intl.DisplayNames([intlLocale()], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 /** One line per segment: "0:03  text". */
 export function segmentLine(segment: Pick<TranscriptSegment, "startMs" | "text">): string {

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { CampaignDto } from "@enmo/shared";
 import { ShareLinkPanel } from "@/components/share/ShareLinkPanel";
 import { UserText } from "@/components/ui/UserText";
@@ -18,16 +19,18 @@ export function ReviewLinkAction({ campaign }: { campaign: CampaignDto }) {
   return (
     <section
       id="client-review"
-      aria-label="Client review"
+      aria-label={t("Client review")}
       className="flex flex-col gap-4 rounded-2xl border border-line bg-panel/50 p-5"
     >
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-lg font-medium tracking-tight text-paper">
-          Client review
+          {t("Client review")}
         </h2>
         <p className="text-sm leading-relaxed text-steel">
-          Send <UserText>{client.name}</UserText> a private link to read this campaign&apos;s posts
-          and approve them or ask for changes. They need no account.
+          {rich(
+            "Send {client} a private link to read this campaign's posts and approve them or ask for changes. They need no account.",
+            { client: <UserText>{client.name}</UserText> },
+          )}
         </p>
       </div>
       <ShareLinkPanel
@@ -36,10 +39,10 @@ export function ReviewLinkAction({ campaign }: { campaign: CampaignDto }) {
         clientName={client.name}
       />
       <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-medium tracking-wide text-steel">What they answered</h3>
+        <h3 className="text-xs font-medium tracking-wide text-steel">{t("What they answered")}</h3>
         <ClientAnswers
           query={{ campaignId: campaign.id }}
-          emptyText={`${client.name} hasn't answered yet.`}
+          emptyText={t("{client} hasn't answered yet.", { client: client.name })}
         />
       </div>
     </section>

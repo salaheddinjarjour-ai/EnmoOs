@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tMessage, tPlural } from "@/i18n";
 import type { AlertDto, ApprovalRequestDto } from "@enmo/shared";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -20,6 +21,7 @@ import { useDashboardAlerts } from "@/hooks/useDashboard";
 import { usePasswordResets } from "@/hooks/usePasswordReset";
 import { useCan, useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
+import { commaList } from "@/lib/comma-list";
 import { formatNavCount } from "@/lib/nav";
 import { appOrigin, notificationMessage } from "@/lib/whatsapp";
 import { BELL_BADGE_CLASS, BELL_STALE_DAYS, bellAlerts, bellBadge } from "./bell-model";
@@ -93,22 +95,23 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
     };
   }, [open]);
 
-  const alertRow = (alert: AlertDto, tone: RowTone) => (
-    <Row
-      key={alert.id}
-      href={alert.href ?? "/command"}
-      tone={tone}
-      label={ALERT_KIND_LABEL[alert.kind]}
-      text={alert.message}
-      at={alert.createdAt}
-      onNavigate={() => setOpen(false)}
-      share={{ text: alert.message }}
-      dismissal={{
-        what: `${ALERT_KIND_LABEL[alert.kind]}, ${alert.message}`,
-        onDismiss: () => dismiss(alert),
-      }}
-    />
-  );
+  const alertRow = (alert: AlertDto, tone: RowTone) => {
+    const label = ALERT_KIND_LABEL[alert.kind];
+    const text = tMessage(alert.message);
+    return (
+      <Row
+        key={alert.id}
+        href={alert.href ?? "/command"}
+        tone={tone}
+        label={label}
+        text={text}
+        at={alert.createdAt}
+        onNavigate={() => setOpen(false)}
+        share={{ text }}
+        dismissal={{ what: commaList([label, text]), onDismiss: () => dismiss(alert) }}
+      />
+    );
+  };
 
   return (
     <div ref={root} className="relative">
@@ -118,7 +121,9 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={count > 0 ? `Notifications, ${count} need attention` : "Notifications"}
+        aria-label={
+          count > 0 ? t("Notifications, {count} need attention", { count }) : t("Notifications")
+        }
         className="relative flex size-9 items-center justify-center rounded-full pointer-coarse:size-11 text-paper/75 transition-colors hover:bg-paper/[0.06] hover:text-paper"
       >
         <svg
@@ -137,7 +142,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
           <span
             data-tone={badge.tone}
             className={cx(
-              "absolute -top-0.5 -right-0.5 min-w-4 pointer-coarse:top-0.5 pointer-coarse:right-0.5 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums",
+              "absolute -top-0.5 -end-0.5 min-w-4 pointer-coarse:top-0.5 pointer-coarse:end-0.5 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums",
               BELL_BADGE_CLASS[badge.tone],
             )}
           >
@@ -149,25 +154,28 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
         <div
           id={panelId}
           role="dialog"
-          aria-label="What needs you"
-          className="animate-fade-in fixed inset-x-2 top-[calc(var(--shell-top)+0.25rem)] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
+          aria-label={t("What needs you")}
+          className="animate-fade-in fixed inset-x-2 top-[calc(var(--shell-top)+0.25rem)] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:end-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
         >
           <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
-            <span className="text-sm font-medium text-paper">Notifications</span>
+            <span className="text-sm font-medium text-paper">{t("Notifications")}</span>
             <span className="text-xs text-steel">
               {count > 0
-                ? `${count} need${count === 1 ? "s" : ""} attention`
+                ? tPlural(count, {
+                    one: "{count} needs attention",
+                    other: "{count} need attention",
+                  })
                 : listed
-                  ? "Nothing needs you"
-                  : "All clear"}
+                  ? t("Nothing needs you")
+                  : t("All clear")}
             </span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
             {!listed ? (
               <p className="px-4 py-8 text-center text-sm text-steel">
-                Nothing needs you right now. Failed renders, questions from the agents, posts held
-                back or waiting for your approval, changes a client asked for and agreements a
-                client declined show up here.
+                {t(
+                  "Nothing needs you right now. Failed renders, questions from the agents, posts held back or waiting for your approval, changes a client asked for and agreements a client declined show up here.",
+                )}
               </p>
             ) : null}
             {lockedOut.map((person) => (
@@ -175,10 +183,12 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 key={person.userId}
                 href="/admin/users"
                 tone="amber"
-                label="Forgot their password"
+                label={t("Forgot their password")}
                 text={
                   <>
-                    <Name>{person.name}</Name> asked for a reset link
+                    {rich("{person} asked for a reset link", {
+                      person: <Name>{person.name}</Name>,
+                    })}
                   </>
                 }
                 at={person.requestedAt}
@@ -191,7 +201,9 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 key={review.id}
                 href={`/brief/${encodeURIComponent(review.campaign.id)}`}
                 tone="amber"
-                label={`${review.reviewerName || "The client"} asked for changes`}
+                label={t("{who} asked for changes", {
+                  who: review.reviewerName || t("The client"),
+                })}
                 text={
                   <>
                     <Name>{review.client.name}</Name> · {review.post.ref}
@@ -214,7 +226,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 key={contract.id}
                 href={`/clients/${encodeURIComponent(contract.client.id)}?tab=contracts`}
                 tone="amber"
-                label={`${contract.client.name} declined an agreement`}
+                label={t("{client} declined an agreement", { client: contract.client.name })}
                 text={`${contract.number}${contract.declinedReason ? `: ${contract.declinedReason}` : ""}`}
                 at={contract.declinedAt ?? contract.updatedAt}
                 onNavigate={() => setOpen(false)}
@@ -229,7 +241,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 key={request.id}
                 href={withClient("/approvals", request.client.id)}
                 tone="green"
-                label="Waiting for your approval"
+                label={t("Waiting for your approval")}
                 text={
                   <>
                     <Name>{request.client.name}</Name> · <Name>{request.campaign.name}</Name> ·{" "}
@@ -240,7 +252,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 onNavigate={() => setOpen(false)}
                 share={{
                   // It waits on the viewer; passed on, it is a post waiting for an approval.
-                  label: "A post waiting for approval",
+                  label: t("A post waiting for approval"),
                   text: `${request.client.name} · ${request.campaign.name} · ${request.post.ref}`,
                 }}
               />
@@ -248,20 +260,22 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
             {older.length > 0 ? (
               <div className="mt-1 border-t border-line pt-1">
                 <p className="px-4 pt-2 pb-1 text-xs font-medium text-steel">
-                  Older than {BELL_STALE_DAYS / 7} weeks · not counted
+                  {t("Older than {count} weeks · not counted", { count: BELL_STALE_DAYS / 7 })}
                 </p>
                 {older.map((alert) => alertRow(alert, "steel"))}
               </div>
             ) : null}
             {renders.length > 0 ? (
               <div className="mt-1 border-t border-line pt-1">
-                <p className="px-4 pt-2 pb-1 text-xs font-medium text-steel">Rendering now</p>
+                <p className="px-4 pt-2 pb-1 text-xs font-medium text-steel">
+                  {t("Rendering now")}
+                </p>
                 {renders.slice(0, RENDERING_SHOWN).map((take) => (
                   <Row
                     key={take.id}
                     href={`/lab?asset=${encodeURIComponent(take.id)}`}
                     tone="steel"
-                    label={take.status === "QUEUED" ? "Queued" : "Rendering"}
+                    label={take.status === "QUEUED" ? t("Queued") : t("Rendering")}
                     text={
                       <>
                         <Name>{take.client.name}</Name> · {shotLabel(take)} v{take.version}
@@ -277,7 +291,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                     onClick={() => setOpen(false)}
                     className="block px-4 py-2 text-xs text-steel hover:text-paper"
                   >
-                    More rendering in EnmoLab
+                    {t("More rendering in EnmoLab")}
                   </Link>
                 ) : null}
               </div>
@@ -339,7 +353,7 @@ function Row({
       {share ? (
         <WhatsAppPicker
           className="mt-1"
-          what={`${label}, ${share.text}`}
+          what={commaList([label, share.text])}
           message={(to) =>
             notificationMessage(
               { label: share.label ?? label, text: share.text, href },
@@ -353,9 +367,9 @@ function Row({
         <button
           type="button"
           onClick={dismissal.onDismiss}
-          aria-label={`Dismiss: ${dismissal.what}`}
-          title="Dismiss from this browser"
-          className="mt-1 mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors hover:bg-paper/[0.06] hover:text-paper"
+          aria-label={t("Dismiss: {what}", { what: dismissal.what })}
+          title={t("Dismiss from this browser")}
+          className="mt-1 me-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors hover:bg-paper/[0.06] hover:text-paper"
         >
           <svg
             aria-hidden

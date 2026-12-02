@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ClientConnectionField } from "@enmo/shared";
 
 /*
@@ -14,43 +15,51 @@ export interface ConnectionFieldInfo {
 
 export const CONNECTION_FIELD_INFO: Readonly<Record<ClientConnectionField, ConnectionFieldInfo>> = {
   metaAdAccountId: {
-    label: "Meta ad account id",
-    hint: "In Meta Ads Manager, the account ID shown in the account menu. Write it as act_ and the digits.",
+    label: t("Meta ad account id"),
+    hint: t(
+      "In Meta Ads Manager, the account ID shown in the account menu. Write it as act_ and the digits.",
+    ),
     placeholder: "act_1234567890",
   },
   linkedinOrganizationId: {
-    label: "LinkedIn organization id",
-    hint: "The number in the address of the company page's admin view.",
+    label: t("LinkedIn organization id"),
+    hint: t("The number in the address of the company page's admin view."),
     placeholder: "12345678",
   },
   tiktokAdvertiserId: {
-    label: "TikTok advertiser id",
-    hint: "In TikTok Ads Manager, the advertiser ID shown next to the account name.",
+    label: t("TikTok advertiser id"),
+    hint: t("In TikTok Ads Manager, the advertiser ID shown next to the account name."),
     placeholder: "7012345678901234567",
   },
   whatsappNumber: {
-    label: "WhatsApp number",
-    hint: "The client's number in international format: + and the country code, no spaces.",
+    label: t("WhatsApp number"),
+    hint: t("The client's number in international format: + and the country code, no spaces."),
     placeholder: "+971501234567",
   },
   telegramChatId: {
-    label: "Telegram chat id",
-    hint: "The chat's number (a group's or channel's is negative), or @name for a public channel.",
+    label: t("Telegram chat id"),
+    hint: t(
+      "The chat's number (a group's or channel's is negative), or @name for a public channel.",
+    ),
     placeholder: "-1001234567890",
   },
   googleDriveFolderId: {
-    label: "Google Drive folder id",
-    hint: "Open the shared folder in Drive: the id is the last part of its address, after /folders/.",
+    label: t("Google Drive folder id"),
+    hint: t(
+      "Open the shared folder in Drive: the id is the last part of its address, after /folders/.",
+    ),
     placeholder: "1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
   },
   canvaBrandTemplateId: {
-    label: "Canva brand template id",
-    hint: "The id of the client's brand template in Canva. Brand templates need a Canva Enterprise plan.",
+    label: t("Canva brand template id"),
+    hint: t(
+      "The id of the client's brand template in Canva. Brand templates need a Canva Enterprise plan.",
+    ),
     placeholder: "EAFxyz123abc",
   },
   elevenLabsVoiceId: {
-    label: "ElevenLabs voice id",
-    hint: "In ElevenLabs, the voice's ID in its details in the voice library.",
+    label: t("ElevenLabs voice id"),
+    hint: t("In ElevenLabs, the voice's ID in its details in the voice library."),
     placeholder: "21m00Tcm4TlvDq8ikWAM",
   },
 };

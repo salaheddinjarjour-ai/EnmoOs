@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import Link from "next/link";
 import type { CampaignDto, ChatMessageDto } from "@enmo/shared";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
@@ -14,10 +15,10 @@ import { teamHeadline, teamSteps, type StepState } from "./team-model";
  */
 
 const STATE_LABEL: Readonly<Record<StepState, string>> = {
-  done: "done",
-  active: "in progress",
-  you: "waiting on you",
-  upcoming: "not started",
+  done: t("done"),
+  active: t("in progress"),
+  you: t("waiting on you"),
+  upcoming: t("not started"),
 };
 
 export function TeamPanel({
@@ -32,7 +33,7 @@ export function TeamPanel({
   if (campaign.status === "ARCHIVED") {
     return (
       <p className="mb-10 rounded-2xl border border-line px-5 py-3 text-sm text-steel">
-        This campaign is archived. Its posts and plan stay readable; nothing more is made.
+        {t("This campaign is archived. Its posts and plan stay readable; nothing more is made.")}
       </p>
     );
   }
@@ -47,7 +48,7 @@ export function TeamPanel({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="team-at-work" className="text-xs font-medium text-steel">
           <Link href="/team" className="transition-colors hover:text-paper">
-            Team at work
+            {t("Team at work")}
           </Link>
         </h2>
         <p aria-live="polite" className="text-sm text-paper">
@@ -56,7 +57,7 @@ export function TeamPanel({
       </div>
       <details>
         <summary className="cursor-pointer text-xs font-medium text-steel hover:text-paper">
-          Show the steps
+          {t("Show the steps")}
         </summary>
         <div className="-mx-1 mt-3 overflow-x-auto px-1 pb-1">
           <ol className="grid min-w-[44rem] grid-cols-6 gap-2">
@@ -98,7 +99,7 @@ export function TeamPanel({
                     ))
                   ) : (
                     <span className="inline-flex h-7 items-center rounded-full border border-line px-2.5 text-xs text-steel">
-                      You
+                      {t("You")}
                     </span>
                   )}
                 </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import {
   CaptionIcon,
   CardAnim,
@@ -12,7 +13,6 @@ import {
   EmphasisTone,
   EndCardTheme,
   LineSize,
-  MUSIC_BEDS,
   MUSIC_BED_IDS,
   SceneCutIn,
   SceneTreatment,
@@ -27,6 +27,7 @@ import {
   type CutawayItem,
   type MusicBedId,
 } from "@enmo/shared";
+import { MUSIC_BEDS } from "@/i18n/shared";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -45,46 +46,47 @@ import { cutawayWithKind, issueAt, type CutAction } from "./cut-draft";
  */
 
 const LABEL: Readonly<Record<string, string>> = {
-  hold: "Hold",
-  push: "Push in",
-  pull: "Pull out",
-  drift: "Drift",
-  cut: "Cut",
-  punch: "Punch",
-  fade: "Crossfade",
-  slideUp: "Slide up",
-  whipLeft: "Whip left",
-  whipRight: "Whip right",
-  type: "Type letter by letter",
-  rise: "Rise in whole",
-  lower: "Lower band",
-  middle: "Middle band",
-  none: "None",
-  underline: "Underline",
-  swoosh: "Swoosh",
-  circle: "Circle",
-  text: "Text colour",
-  accent: "Brand accent",
-  alert: "Alert red",
-  soft: "Soft settle",
-  hard: "Hard hit",
-  key: "Key word",
-  stretch: "Kashida stretch",
-  icon: "Stretch with icon",
-  strike: "Strike through",
-  pop: "Pop",
-  clock: "Clock",
-  phone: "Phone",
-  heart: "Heart",
-  eye: "Eye",
-  coin: "Coin",
-  small: "Small",
-  medium: "Medium",
-  large: "Large",
-  stats: "Counters",
-  chips: "Chips",
-  dark: "Dark",
-  light: "Light",
+  hold: t("Hold"),
+  push: t("Push in"),
+  pull: t("Pull out"),
+  drift: t("Drift"),
+  cut: t("Cut##transition"),
+  punch: t("Punch"),
+  fade: t("Crossfade"),
+  slideUp: t("Slide up"),
+  whipLeft: t("Whip left"),
+  whipRight: t("Whip right"),
+  type: t("Type letter by letter"),
+  rise: t("Rise in whole"),
+  upper: t("upper"),
+  lower: t("Lower band"),
+  middle: t("Middle band"),
+  none: t("None##option"),
+  underline: t("Underline"),
+  swoosh: t("Swoosh"),
+  circle: t("Circle"),
+  text: t("Text colour"),
+  accent: t("Brand accent"),
+  alert: t("Alert red"),
+  soft: t("Soft settle"),
+  hard: t("Hard hit"),
+  key: t("Key word"),
+  stretch: t("Kashida stretch"),
+  icon: t("Stretch with icon"),
+  strike: t("Strike through"),
+  pop: t("Pop"),
+  clock: t("Clock"),
+  phone: t("Phone##icon"),
+  heart: t("Heart"),
+  eye: t("Eye"),
+  coin: t("Coin"),
+  small: t("Small"),
+  medium: t("Medium##size"),
+  large: t("Large"),
+  stats: t("Counters"),
+  chips: t("Chips"),
+  dark: t("Dark"),
+  light: t("Light"),
 };
 
 function options<V extends string>(values: readonly V[], disabled: readonly V[] = []) {
@@ -211,7 +213,7 @@ export function DesignPanel({
   const scene = script?.scenes[position];
   const entry = spec.scenes[position];
   if (!script || !scene || !entry) {
-    return <p className="text-sm text-steel">Pick a scene under the canvas.</p>;
+    return <p className="text-sm text-steel">{t("Pick a scene under the canvas.")}</p>;
   }
   const path = `scenes[${position}]`;
   const problem = (sub: string) => issueAt(issues, sub);
@@ -221,7 +223,7 @@ export function DesignPanel({
   return (
     <div className="flex flex-col gap-7">
       <Section
-        title={`Scene ${position + 1}`}
+        title={t("Scene {index}", { index: position + 1 })}
         aside={
           <span className="flex gap-2">
             <button
@@ -230,7 +232,7 @@ export function DesignPanel({
               onClick={() => dispatch({ type: "moveScene", from: position, to: position - 1 })}
               className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
             >
-              ↑ Earlier
+              {t("↑ Earlier")}
             </button>
             <button
               type="button"
@@ -238,14 +240,14 @@ export function DesignPanel({
               onClick={() => dispatch({ type: "moveScene", from: position, to: position + 1 })}
               className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
             >
-              ↓ Later
+              {t("↓ Later")}
             </button>
           </span>
         }
       >
         <Pair>
           <Num
-            label="Length (s)"
+            label={t("Length (s)")}
             value={scene.durationSec}
             min={0.5}
             max={sceneMaxSec(script, position)}
@@ -253,7 +255,7 @@ export function DesignPanel({
             onChange={(durationSec) => dispatch({ type: "sceneLength", position, durationSec })}
           />
           <Choice
-            label="Camera"
+            label={t("Camera##move")}
             value={entry.treatment}
             values={SceneTreatment.options}
             error={problem(`${path}.treatment`)}
@@ -262,7 +264,7 @@ export function DesignPanel({
           />
         </Pair>
         <Choice
-          label="Cuts in with"
+          label={t("Cuts in with")}
           value={entry.cutIn}
           values={SceneCutIn.options}
           disabledValues={position === 0 ? SceneCutIn.options.filter((v) => v !== "cut") : []}
@@ -271,18 +273,18 @@ export function DesignPanel({
           onChange={(cutIn) => dispatch({ type: "scene", position, patch: { cutIn } })}
         />
         <Textarea
-          label="On-screen text"
+          label={t("On-screen text")}
           dir="auto"
           rows={2}
           value={scene.overlayText}
           disabled={disabled}
-          hint="Caption words come from here, the voiceover, the hook or the call to action."
+          hint={t("Caption words come from here, the voiceover, the hook or the call to action.")}
           onChange={(event) =>
             dispatch({ type: "sceneText", position, patch: { overlayText: event.target.value } })
           }
         />
         <Textarea
-          label="Voiceover"
+          label={t("Voiceover")}
           dir="auto"
           rows={2}
           value={scene.voiceover}
@@ -293,7 +295,13 @@ export function DesignPanel({
         />
       </Section>
 
-      <Section title="Cards" aside={`${entry.cards.length} of ${DESIGN_LIMITS.cardsPerSceneMax}`}>
+      <Section
+        title={t("Cards")}
+        aside={t("{count} of {max}", {
+          count: entry.cards.length,
+          max: DESIGN_LIMITS.cardsPerSceneMax,
+        })}
+      >
         {problem(`${path}.cards`) && entry.cards.length === 0 ? (
           <p className="text-xs text-red-300">{problem(`${path}.cards`)}</p>
         ) : null}
@@ -319,14 +327,14 @@ export function DesignPanel({
               onPickCard(entry.cards.length);
             }}
           >
-            Add a card
+            {t("Add a card")}
           </Button>
         ) : null}
       </Section>
 
-      <Section title="Data cutaway">
+      <Section title={t("Data cutaway")}>
         <Choice
-          label="Kind"
+          label={t("Kind")}
           value={entry.cutaway.kind}
           values={CutawayKind.options}
           error={problem(`${path}.cutaway`)}
@@ -338,7 +346,7 @@ export function DesignPanel({
         {entry.cutaway.kind !== "none" ? (
           <>
             <Input
-              label="Title"
+              label={t("Title")}
               dir="auto"
               value={entry.cutaway.title}
               error={problem(`${path}.cutaway.title`)}
@@ -397,16 +405,16 @@ export function DesignPanel({
                   })
                 }
               >
-                Add an item
+                {t("Add an item")}
               </Button>
             ) : null}
           </>
         ) : null}
       </Section>
 
-      <Section title="Music" aside={MUSIC_BEDS[spec.music.bed].mood}>
+      <Section title={t("Music")} aside={MUSIC_BEDS[spec.music.bed].mood}>
         <Select
-          label="Bed"
+          label={t("Bed")}
           value={spec.music.bed}
           disabled={disabled}
           options={MUSIC_BED_IDS.map((bed) => ({ value: bed, label: MUSIC_BEDS[bed].title }))}
@@ -414,9 +422,9 @@ export function DesignPanel({
         />
       </Section>
 
-      <Section title="End card">
+      <Section title={t("End card")}>
         <Input
-          label="Headline"
+          label={t("Headline")}
           dir="auto"
           value={spec.endCard.headline}
           maxLength={DESIGN_LIMITS.endCardTextMaxChars}
@@ -427,7 +435,7 @@ export function DesignPanel({
           }
         />
         <Input
-          label="Line"
+          label={t("Line")}
           dir="auto"
           value={spec.endCard.line}
           maxLength={DESIGN_LIMITS.endCardTextMaxChars}
@@ -437,7 +445,7 @@ export function DesignPanel({
         />
         <Pair>
           <Input
-            label="Contact"
+            label={t("Contact")}
             dir="auto"
             value={spec.endCard.contact}
             maxLength={DESIGN_LIMITS.endCardTextMaxChars}
@@ -448,7 +456,7 @@ export function DesignPanel({
             }
           />
           <Choice
-            label="Theme"
+            label={t("Theme")}
             value={spec.endCard.theme}
             values={EndCardTheme.options}
             disabled={disabled}
@@ -457,9 +465,9 @@ export function DesignPanel({
         </Pair>
       </Section>
 
-      <Section title="Notes">
+      <Section title={t("Notes")}>
         <Textarea
-          label="For the team"
+          label={t("For the team")}
           rows={2}
           value={spec.notes}
           maxLength={DESIGN_LIMITS.notesMaxChars}
@@ -509,22 +517,25 @@ function CardFields({
           onClick={onPick}
           className="text-sm font-medium text-paper hover:text-enmo"
         >
-          Card {cardIndex + 1}
+          {t("Card {index}", { index: cardIndex + 1 })}
         </button>
         {!disabled ? (
           <button
             type="button"
-            aria-label={`Remove card ${cardIndex + 1} of scene ${position + 1}`}
+            aria-label={t("Remove card {card} of scene {scene}", {
+              card: cardIndex + 1,
+              scene: position + 1,
+            })}
             onClick={() => dispatch({ type: "removeCard", position, cardIndex })}
             className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
           >
-            Remove
+            {t("Remove")}
           </button>
         ) : null}
       </div>
       <Pair>
         <Num
-          label="Starts at (s)"
+          label={t("Starts at (s)")}
           value={card.startSec}
           min={0}
           max={sceneSec}
@@ -533,7 +544,7 @@ function CardFields({
           onChange={(startSec) => patch({ startSec })}
         />
         <Num
-          label="Ends at (s)"
+          label={t("Ends at (s)")}
           value={card.endSec}
           min={0}
           max={sceneSec}
@@ -557,19 +568,19 @@ function CardFields({
       ))}
       {!disabled && card.lines.length < DESIGN_LIMITS.linesPerCardMax ? (
         <Button size="sm" onClick={() => dispatch({ type: "addLine", position, cardIndex })}>
-          Add a line
+          {t("Add a line")}
         </Button>
       ) : null}
       <Pair>
         <Choice
-          label="Comes in"
+          label={t("Comes in")}
           value={card.anim}
           values={CardAnim.options}
           disabled={disabled}
           onChange={(anim) => patch({ anim })}
         />
         <Choice
-          label="Sits"
+          label={t("Sits")}
           value={card.placement}
           values={CardPlacement.options}
           disabled={disabled}
@@ -578,14 +589,14 @@ function CardFields({
       </Pair>
       <Pair>
         <Choice
-          label="Stroke"
+          label={t("Stroke")}
           value={card.stroke}
           values={CardStroke.options}
           disabled={disabled}
           onChange={(stroke) => patch({ stroke })}
         />
         <Choice
-          label="Stroke colour"
+          label={t("Stroke colour")}
           value={card.strokeTone}
           values={StrokeTone.options}
           disabled={disabled || card.stroke === "none"}
@@ -594,7 +605,7 @@ function CardFields({
       </Pair>
       <Pair>
         <Choice
-          label="Camera punch"
+          label={t("Camera punch")}
           value={card.punch}
           values={CardPunch.options}
           disabled={disabled}
@@ -602,7 +613,7 @@ function CardFields({
         />
         <div className="flex items-end pb-2">
           <Checkbox
-            label="Plate under the words"
+            label={t("Plate under the words")}
             checked={card.plate}
             disabled={disabled}
             onChange={(event) => patch({ plate: event.target.checked })}
@@ -641,7 +652,7 @@ function LineFields({
     <div className="flex flex-col gap-2 rounded-lg border border-line/70 p-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
         <Input
-          label={`Line ${lineIndex + 1}`}
+          label={t("Line {index}", { index: lineIndex + 1 })}
           dir="auto"
           value={line.text}
           error={problem(".text")}
@@ -653,14 +664,14 @@ function LineFields({
                 onClick={() => dispatch({ type: "removeLine", position, cardIndex, lineIndex })}
                 className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
               >
-                Remove
+                {t("Remove")}
               </button>
             ) : null
           }
           onChange={(event) => patch({ text: event.target.value })}
         />
         <Choice
-          label="Size"
+          label={t("Size")}
           value={line.size}
           values={LineSize.options}
           disabled={disabled}
@@ -693,7 +704,7 @@ function LineFields({
           }
           className="self-start text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
         >
-          + Emphasise a word
+          {t("+ Emphasise a word")}
         </button>
       ) : null}
     </div>
@@ -720,14 +731,14 @@ function EmphasisFields({
     <div className="flex flex-col gap-2 rounded-md bg-raised/60 p-2">
       <div className="grid grid-cols-2 gap-2">
         <Select
-          label="Word"
+          label={t("Word")}
           value={String(mark.wordIndex)}
           disabled={disabled}
           options={words.map((word, index) => ({ value: String(index), label: word }))}
           onChange={(event) => onChange({ ...mark, wordIndex: Number(event.target.value) })}
         />
         <Choice
-          label="Emphasis"
+          label={t("Emphasis")}
           value={mark.kind}
           values={EmphasisKind.options}
           disabled={disabled}
@@ -736,7 +747,7 @@ function EmphasisFields({
           }
         />
         <Choice
-          label="Colour"
+          label={t("Colour")}
           value={mark.tone}
           values={EmphasisTone.options}
           disabled={disabled}
@@ -744,7 +755,7 @@ function EmphasisFields({
         />
         {mark.kind === "icon" ? (
           <Choice
-            label="Icon"
+            label={t("Icon")}
             value={mark.icon}
             values={CaptionIcon.options}
             disabled={disabled}
@@ -752,7 +763,7 @@ function EmphasisFields({
           />
         ) : stretching ? (
           <Num
-            label="Letters before the stretch"
+            label={t("Letters before the stretch")}
             value={mark.kashidaSplit}
             min={0}
             step={1}
@@ -767,7 +778,7 @@ function EmphasisFields({
         <span className="text-red-300">{error}</span>
         {!disabled ? (
           <button type="button" onClick={onRemove} className="text-steel hover:text-paper">
-            Remove
+            {t("Remove")}
           </button>
         ) : null}
       </div>
@@ -796,7 +807,7 @@ function CutawayItemFields({
     <div className="flex flex-col gap-1.5">
       <div className={`grid gap-2 ${stats ? "grid-cols-[minmax(0,1fr)_6rem]" : "grid-cols-1"}`}>
         <Input
-          label={`Item ${index + 1}`}
+          label={t("Item {index}", { index: index + 1 })}
           dir="auto"
           value={item.label}
           disabled={disabled}
@@ -807,7 +818,7 @@ function CutawayItemFields({
                 onClick={onRemove}
                 className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
               >
-                Remove
+                {t("Remove")}
               </button>
             ) : null
           }
@@ -815,7 +826,7 @@ function CutawayItemFields({
         />
         {stats ? (
           <Input
-            label="Number"
+            label={t("Number")}
             dir="auto"
             value={item.value}
             disabled={disabled}

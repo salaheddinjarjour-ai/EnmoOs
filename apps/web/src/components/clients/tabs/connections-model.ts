@@ -1,11 +1,12 @@
+import { t, tMessage } from "@/i18n";
 import {
   CLIENT_CONNECTION_FIELDS,
   ClientConnections,
-  INTEGRATIONS,
   type ClientConnectionField,
   type IntegrationDefinition,
   type UpdateClientConnectionsRequest,
 } from "@enmo/shared";
+import { INTEGRATIONS } from "@/i18n/shared";
 
 /*
  * The Connections tab's form logic: a draft of text boxes (every field a string) turned into the
@@ -39,7 +40,9 @@ export function draftErrors(
     const value = draft[field].trim();
     if (value === "") continue;
     const result = ClientConnections.shape[field].safeParse(value);
-    if (!result.success) errors[field] = result.error.issues[0]?.message ?? "Not a valid id";
+    if (result.success) continue;
+    const [issue] = result.error.issues;
+    errors[field] = issue ? tMessage(issue.message) : t("Not a valid id");
   }
   return errors;
 }

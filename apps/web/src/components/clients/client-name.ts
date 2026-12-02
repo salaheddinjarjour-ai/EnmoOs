@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { slugify } from "@enmo/shared";
 
 /*
@@ -19,13 +20,24 @@ export function nameClash(name: string, clients: readonly NamedClient[]): string
   const key = typed.toLocaleLowerCase();
   const sameName = clients.find((client) => client.name.trim().toLocaleLowerCase() === key);
   if (sameName) {
-    const state = sameName.archivedAt ? " (archived)" : "";
-    return `A client called “${sameName.name}”${state} already exists. Continue only if this is a different business.`;
+    return sameName.archivedAt
+      ? t(
+          "A client called “{name}” (archived) already exists. Continue only if this is a different business.",
+          { name: sameName.name },
+        )
+      : t(
+          "A client called “{name}” already exists. Continue only if this is a different business.",
+          { name: sameName.name },
+        );
   }
   const slug = slugify(typed);
   const sameSlug = clients.find((client) => client.slug === slug);
   if (sameSlug) {
-    return `/${slug} belongs to “${sameSlug.name}”, so this client would be /${slug}-2.`;
+    return t("{address} belongs to “{name}”, so this client would be {next}.", {
+      address: `/${slug}`,
+      name: sameSlug.name,
+      next: `/${slug}-2`,
+    });
   }
   return null;
 }

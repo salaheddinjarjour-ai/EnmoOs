@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tMessage } from "@/i18n";
 import { LOGO_LIMITS, type ClientDto, type LogoIdeaDto, type LogoSetDto } from "@enmo/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -80,19 +81,23 @@ function IdeaCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={idea.url}
-            alt={`Logo idea ${index + 1} for ${set.businessName}: ${idea.concept}`}
+            alt={t("Logo idea {number} for {businessName}: {concept}", {
+              number: index + 1,
+              businessName: set.businessName,
+              concept: idea.concept,
+            })}
             className="size-full object-contain"
           />
         ) : idea.state === "making" ? (
           <Skeleton className="size-full rounded-none" />
         ) : (
           <div className="flex size-full items-center justify-center p-4 text-center text-sm text-steel">
-            {idea.error}
+            {idea.error === null ? null : tMessage(idea.error)}
           </div>
         )}
         {idea.state === "ready" && idea.standIn ? (
-          <span className="absolute top-2 left-2 rounded-full bg-void/80 px-2.5 py-1 text-xs font-medium text-paper">
-            Stand-in, not a logo
+          <span className="absolute top-2 start-2 rounded-full bg-void/80 px-2.5 py-1 text-xs font-medium text-paper">
+            {t("Stand-in, not a logo")}
           </span>
         ) : null}
       </div>
@@ -108,16 +113,19 @@ function IdeaCard({
             size="sm"
             onClick={() => void downloadLogo(idea.url!, fileName(set.businessName, index))}
           >
-            Download
+            {t("Download")}
           </Button>
         ) : null}
         {client && idea.state !== "making" && idea.concept.trim() ? (
           <ButtonLink
             href={logoBriefHref(client.id, set.businessName, idea.concept, index)}
             size="sm"
-            aria-label={`Take it further in Brief: ${label.toLowerCase()} for ${set.businessName}, in ${client.name}'s Brief`}
+            aria-label={t(
+              "Take it further in Brief: direction {number} for {businessName}, in {client}'s Brief",
+              { number: index + 1, businessName: set.businessName, client: client.name },
+            )}
           >
-            Take it further in Brief
+            {t("Take it further in Brief")}
           </ButtonLink>
         ) : null}
       </div>
@@ -146,7 +154,7 @@ function SetView({
   const failed = set.error !== null || set.ideas.some((idea) => idea.state === "failed");
   return (
     <section
-      aria-label={`Logo ideas for ${set.businessName}`}
+      aria-label={t("Logo ideas for {businessName}", { businessName: set.businessName })}
       className="flex flex-col gap-4 rounded-2xl border border-line bg-panel/40 p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -162,16 +170,19 @@ function SetView({
       </div>
       {set.making ? (
         <p role="status" className="text-sm text-paper/90">
-          Making your logos… This takes a minute or two. You can leave this page and come back.
+          {t(
+            "Making your logos… This takes a minute or two. You can leave this page and come back.",
+          )}
         </p>
       ) : null}
       {standIn ? (
         <p className="rounded-xl border border-line px-4 py-3 text-sm text-paper/90">
-          This server can&apos;t draw real logos yet, so these are stand-ins that show the steps.
-          They aren&apos;t logos and can&apos;t be downloaded.
+          {t(
+            "This server can't draw real logos yet, so these are stand-ins that show the steps. They aren't logos and can't be downloaded.",
+          )}
         </p>
       ) : null}
-      {set.error ? <FormAlert>{set.error}</FormAlert> : null}
+      {set.error ? <FormAlert>{tMessage(set.error)}</FormAlert> : null}
       {set.ideas.length > 0 ? (
         <>
           <h3 className="text-sm font-medium text-paper">{directionsHeading(set.ideas.length)}</h3>
@@ -185,7 +196,7 @@ function SetView({
           </p>
         </>
       ) : set.making ? (
-        <LoadingRegion label="Making your logos">
+        <LoadingRegion label={t("Making your logos")}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {[0, 1, 2].map((slot) => (
               <Skeleton key={slot} className="aspect-square w-full rounded-2xl" />
@@ -195,12 +206,12 @@ function SetView({
       ) : null}
       {ready ? (
         <p className="text-xs text-steel">
-          Check the spelling before you use one: AI can get letters wrong.
+          {t("Check the spelling before you use one: AI can get letters wrong.")}
         </p>
       ) : null}
       {!set.making && canMake ? (
         <Button className="w-fit" onClick={onAgain} disabled={pending}>
-          {failed ? "Try again" : "Make 3 more"}
+          {failed ? t("Try again") : t("Make 3 more")}
         </Button>
       ) : null}
     </section>
@@ -267,12 +278,14 @@ export function LogoScreen() {
         eyebrow={
           client ? (
             <span>
-              <span dir="auto">{client.name}</span> / Brief
+              {rich("{client} / Brief", { client: <span dir="auto">{client.name}</span> })}
             </span>
           ) : undefined
         }
-        title="Logo ideas"
-        description="Three logo directions from a business name, as a starting point. The business doesn't need to be a client yet."
+        title={t("Logo ideas")}
+        description={t(
+          "Three logo directions from a business name, as a starting point. The business doesn't need to be a client yet.",
+        )}
       />
       <div className="flex flex-col gap-8">
         {canMake ? (
@@ -284,38 +297,42 @@ export function LogoScreen() {
               id="logo-form"
               className="font-display text-lg font-semibold tracking-tight text-paper"
             >
-              Describe the business
+              {t("Describe the business")}
             </h2>
             <p className="mt-1 mb-4 text-sm leading-relaxed text-steel">
               {client ? (
                 <>
-                  Filled in from <span dir="auto">{client.name}</span>. Any business name works.
+                  {rich("Filled in from {client}. Any business name works.", {
+                    client: <span dir="auto">{client.name}</span>,
+                  })}
                 </>
               ) : (
-                "Any business name works. Choose a client in the bar above to start from its name."
+                t(
+                  "Any business name works. Choose a client in the bar above to start from its name.",
+                )
               )}
             </p>
             <form onSubmit={submit} noValidate className="flex flex-col gap-4">
               <Input
-                label="Business name"
+                label={t("Business name")}
                 dir="auto"
                 value={name}
                 maxLength={LOGO_LIMITS.businessNameMaxChars}
                 onChange={(event) => setTypedName(event.target.value)}
-                error={blank ? "Type the business name" : null}
+                error={blank ? t("Type the business name") : null}
                 autoFocus={name.length === 0}
               />
               <Input
-                label="What does the business do? (optional)"
+                label={t("What does the business do? (optional)")}
                 dir="auto"
                 value={about}
                 maxLength={LOGO_LIMITS.aboutMaxChars}
                 onChange={(event) => setAbout(event.target.value)}
               />
               <Input
-                label="What style do you like? (optional)"
+                label={t("What style do you like? (optional)")}
                 dir="auto"
-                placeholder="For example: simple and green"
+                placeholder={t("For example: simple and green")}
                 value={style}
                 maxLength={LOGO_LIMITS.styleMaxChars}
                 onChange={(event) => setStyle(event.target.value)}
@@ -323,11 +340,11 @@ export function LogoScreen() {
               {make.isError ? <FormAlert>{errorMessage(make.error)}</FormAlert> : null}
               {make.data?.notice ? (
                 <p role="status" className="text-sm text-paper/90">
-                  {make.data.notice}
+                  {tMessage(make.data.notice)}
                 </p>
               ) : null}
               <Button type="submit" variant="primary" className="w-fit" disabled={make.isPending}>
-                Make logo ideas
+                {t("Make logo ideas")}
               </Button>
             </form>
           </section>
@@ -335,13 +352,13 @@ export function LogoScreen() {
 
         <div ref={results} className="flex scroll-mt-[calc(var(--shell-top)+2rem)] flex-col gap-8">
           {sets.isPending ? (
-            <LoadingRegion label="Loading your logo ideas">
+            <LoadingRegion label={t("Loading your logo ideas")}>
               <Skeleton className="h-64 w-full rounded-2xl" />
             </LoadingRegion>
           ) : sets.isError ? (
             <div className="flex flex-col items-start gap-4">
               <FormAlert>{errorMessage(sets.error)}</FormAlert>
-              <Button onClick={() => void sets.refetch()}>Try again</Button>
+              <Button onClick={() => void sets.refetch()}>{t("Try again")}</Button>
             </div>
           ) : newest ? (
             <SetView
@@ -354,13 +371,13 @@ export function LogoScreen() {
           ) : (
             <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm leading-relaxed text-steel">
               {canMake
-                ? "No logo ideas yet. Describe a business above to get three directions."
-                : "No logo ideas yet."}
+                ? t("No logo ideas yet. Describe a business above to get three directions.")
+                : t("No logo ideas yet.")}
             </p>
           )}
           {earlier.length > 0 ? (
             <div className="flex flex-col gap-6 border-t border-line pt-8">
-              <h2 className="text-sm font-medium text-steel">Earlier logo ideas</h2>
+              <h2 className="text-sm font-medium text-steel">{t("Earlier logo ideas")}</h2>
               {earlier.map((set) => (
                 <SetView
                   key={set.id}

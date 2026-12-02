@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import {
   UpdateClientRequest,
   type ClientDto,
@@ -48,8 +49,8 @@ function changedFields(before: Profile, after: Profile): UpdateClientInput {
 }
 
 const FRIENDLY_ERRORS: Readonly<Record<string, string>> = {
-  name: "Give the client a name",
-  enabledPlatforms: "Pick at least one platform",
+  name: t("Give the client a name"),
+  enabledPlatforms: t("Pick at least one platform"),
 };
 
 export function BrandVoiceForm({
@@ -88,7 +89,7 @@ export function BrandVoiceForm({
         const profile = profileOf(next);
         setSaved(profile);
         setDraft(profile);
-        toast.success("Brand voice saved");
+        toast.success(t("Brand voice saved"));
       },
       onError: (error) => setErrors(fieldErrors(error)),
     });
@@ -100,31 +101,33 @@ export function BrandVoiceForm({
   return (
     <EditorForm onSubmit={save}>
       <EditorSection
-        title="Voice"
-        description="How the brand sounds: personality, vocabulary, the dos and the don'ts. Every agent reads this before it writes a word."
+        title={t("Voice")}
+        description={t(
+          "How the brand sounds: personality, vocabulary, the dos and the don'ts. Every agent reads this before it writes a word.",
+        )}
       >
         <Textarea
-          label="Brand voice"
+          label={t("Brand voice")}
           value={draft.brandVoice}
           onChange={(event) => set("brandVoice", event.target.value)}
           rows={12}
           maxLength={10_000}
           showCount
           readOnly={readOnly}
-          placeholder={
-            "Warm, confident, rooted in Gulf coffee culture.\nShort sentences. Arabic phrases welcome, never forced.\nNever salesy; never 'cheap'."
-          }
+          placeholder={t(
+            "Warm, confident, rooted in Gulf coffee culture.\nShort sentences. Arabic phrases welcome, never forced.\nNever salesy; never 'cheap'.",
+          )}
           error={errors.brandVoice}
         />
       </EditorSection>
 
       <EditorSection
-        title="Profile"
-        description="How the client appears across ENMO OS, and when its posts go out."
+        title={t("Profile")}
+        description={t("How the client appears across ENMO OS, and when its posts go out.")}
       >
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <Input
-            label="Name"
+            label={t("Name")}
             value={draft.name}
             onChange={(event) => set("name", event.target.value)}
             maxLength={120}
@@ -132,13 +135,14 @@ export function BrandVoiceForm({
             error={errors.name}
           />
           <Input
-            label="Slug"
+            label={t("Slug")}
             value={draft.slug}
             onChange={(event) => set("slug", event.target.value.toLowerCase())}
             maxLength={48}
             readOnly={readOnly}
-            inputClassName="tabular-nums text-[13px]"
-            hint="Lowercase letters, digits and hyphens; used in asset paths."
+            dir="ltr"
+            inputClassName="tabular-nums text-[13px] text-app-start"
+            hint={t("Lowercase letters, digits and hyphens; used in asset paths.")}
             error={errors.slug}
           />
         </div>
@@ -160,7 +164,7 @@ export function BrandVoiceForm({
         dirty={dirty}
         saving={update.isPending}
         error={formError}
-        saveLabel="Save brand voice"
+        saveLabel={t("Save brand voice")}
         onDiscard={() => {
           setDraft(saved);
           setErrors({});

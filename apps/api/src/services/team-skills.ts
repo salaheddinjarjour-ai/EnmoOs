@@ -292,11 +292,13 @@ export async function teach(
     })),
     standingRules: [...TEACH_STANDING_RULES],
   };
-  const { output } = await runAgentFor(deps, "MANAGER.teach", input, {
-    taskId: null,
-    campaignId: null,
-    clientId: null,
-  });
+  const { output } = await runAgentFor(
+    deps,
+    "MANAGER.teach",
+    input,
+    { taskId: null, campaignId: null, clientId: null },
+    { readerId: user.id },
+  );
 
   const stored: StoredTeach = { output, decisions: initialDecisions(output, catalogue) };
   const created = await deps.prisma.teamUpload.create({

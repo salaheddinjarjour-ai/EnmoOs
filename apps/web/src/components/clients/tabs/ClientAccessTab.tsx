@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClientDto, ShareLinkDto } from "@enmo/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -63,8 +64,11 @@ export function ClientAccessTab({
       onSuccess: () => {
         setRevoking(null);
         toast.success(
-          `Review link for ${link.label || client.name} revoked`,
-          `It no longer opens the review page. Make a new one in the campaign's thread if ${client.name} still needs a link.`,
+          t("Review link for {name} revoked", { name: link.label || client.name }),
+          t(
+            "It no longer opens the review page. Make a new one in the campaign's thread if {client} still needs a link.",
+            { client: client.name },
+          ),
         );
       },
     });
@@ -73,13 +77,17 @@ export function ClientAccessTab({
   return (
     <div className="flex flex-col gap-12">
       <EditorSection
-        title="Approval before publishing"
-        description="Decide what a post waits for before it goes into the calendar: the client's own approval, and a manager's approval of its publishing time."
+        title={t("Approval before publishing")}
+        description={t(
+          "Decide what a post waits for before it goes into the calendar: the client's own approval, and a manager's approval of its publishing time.",
+        )}
       >
         <div className="flex flex-col gap-3">
           <Checkbox
-            label="Wait for the client's approval before scheduling"
-            description="A post the team approved is scheduled only once the client has approved the same version through their review link. If the post changes after that, the client is asked again. Turning this off lets held posts go ahead."
+            label={t("Wait for the client's approval before scheduling")}
+            description={t(
+              "A post the team approved is scheduled only once the client has approved the same version through their review link. If the post changes after that, the client is asked again. Turning this off lets held posts go ahead.",
+            )}
             checked={client.requireClientApproval}
             disabled={readOnlyReason !== null || update.isPending}
             onChange={(event) =>
@@ -118,14 +126,16 @@ export function ClientAccessTab({
       </EditorSection>
 
       <EditorSection
-        title="Review links"
-        description="Private links that let the client read a campaign's posts and answer them, with no account. Each link belongs to one campaign."
+        title={t("Review links")}
+        description={t(
+          "Private links that let the client read a campaign's posts and answer them, with no account. Each link belongs to one campaign.",
+        )}
       >
         {canManageLinks ? (
           <div className="flex flex-col gap-3">
             {links.data && links.data.length > 0 ? (
               <ul
-                aria-label="Review links"
+                aria-label={t("Review links")}
                 className="divide-y divide-line rounded-xl border border-line"
               >
                 {links.data.map((link) => (
@@ -139,7 +149,9 @@ export function ClientAccessTab({
               </ul>
             ) : links.data ? (
               <p className="text-sm text-steel">
-                No review link has been made for <UserText>{client.name}</UserText>.
+                {rich("No review link has been made for {client}.", {
+                  client: <UserText>{client.name}</UserText>,
+                })}
               </p>
             ) : links.isError ? (
               <FormAlert>{errorMessage(links.error)}</FormAlert>
@@ -149,9 +161,14 @@ export function ClientAccessTab({
               onClose={() => {
                 if (!revoke.isPending) setRevoking(null);
               }}
-              title={`Revoke the review link for ${revoking?.label || client.name}?`}
-              description={`Anyone who has it is shut out at once: it stops opening the review page. This can't be undone; make a new link in the campaign's thread if ${client.name} still needs one.`}
-              confirmLabel="Revoke link"
+              title={t("Revoke the review link for {name}?", {
+                name: revoking?.label || client.name,
+              })}
+              description={t(
+                "Anyone who has it is shut out at once: it stops opening the review page. This can't be undone; make a new link in the campaign's thread if {client} still needs one.",
+                { client: client.name },
+              )}
+              confirmLabel={t("Revoke link")}
               pending={revoke.isPending}
               error={revoke.isError ? errorMessage(revoke.error) : null}
               onConfirm={confirmRevoke}
@@ -160,7 +177,7 @@ export function ClientAccessTab({
               reviewable.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   <p className="text-sm text-steel">
-                    Make a link in the campaign&apos;s thread, under Client review:
+                    {t("Make a link in the campaign's thread, under Client review:")}
                   </p>
                   <ul className="flex flex-wrap gap-2">
                     {reviewable.map((campaign) => (
@@ -178,25 +195,31 @@ export function ClientAccessTab({
                 </div>
               ) : (
                 <p className="text-sm text-steel">
-                  No campaign of <UserText>{client.name}</UserText> has posts to show yet. Once one
-                  is in production, its link is made in the campaign&apos;s thread.
+                  {rich(
+                    "No campaign of {client} has posts to show yet. Once one is in production, its link is made in the campaign's thread.",
+                    { client: <UserText>{client.name}</UserText> },
+                  )}
                 </p>
               )
             ) : null}
           </div>
         ) : (
-          <p className="text-sm text-steel">A manager or admin makes and ends review links.</p>
+          <p className="text-sm text-steel">
+            {t("A manager or admin makes and ends review links.")}
+          </p>
         )}
       </EditorSection>
 
       <EditorSection
-        title="What they answered"
-        description="The client's newest answer about each post."
+        title={t("What they answered")}
+        description={t("The client's newest answer about each post.")}
       >
         <ClientAnswers
           query={{ clientId: client.id }}
           showCampaign
-          emptyText={`${client.name} hasn't answered through a review link yet.`}
+          emptyText={t("{client} hasn't answered through a review link yet.", {
+            client: client.name,
+          })}
         />
       </EditorSection>
     </div>
@@ -216,13 +239,34 @@ function LinkRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className={cx("truncate text-sm", active ? "text-paper" : "text-steel")}>
-          {link.label || "No name given"}
+        <span
+          dir="auto"
+          className={cx("truncate text-sm text-app-start", active ? "text-paper" : "text-steel")}
+        >
+          {link.label || t("No name given")}
         </span>
         <span className="text-xs text-steel">
-          {linkStatusLine(link)}
-          {active ? ` · works until ${formatDate(link.expiresAt)}` : ""}
-          {link.createdBy ? ` · made by ${link.createdBy.name}` : ""}
+          {active ? (
+            link.createdBy ? (
+              rich("{linkStatusLine} · works until {date} · made by {createdBy}", {
+                linkStatusLine: linkStatusLine(link),
+                date: formatDate(link.expiresAt),
+                createdBy: link.createdBy.name,
+              })
+            ) : (
+              rich("{linkStatusLine} · works until {date}", {
+                linkStatusLine: linkStatusLine(link),
+                date: formatDate(link.expiresAt),
+              })
+            )
+          ) : link.createdBy ? (
+            rich("{linkStatusLine} · made by {createdBy}", {
+              linkStatusLine: linkStatusLine(link),
+              createdBy: link.createdBy.name,
+            })
+          ) : (
+            <>{linkStatusLine(link)}</>
+          )}
         </span>
       </span>
       <span className="flex items-center gap-1">
@@ -231,12 +275,12 @@ function LinkRow({
             href={`/brief/${encodeURIComponent(link.campaignId)}`}
             className="px-2 text-xs text-steel hover:text-paper"
           >
-            Open the thread
+            {t("Open the thread")}
           </Link>
         ) : null}
         {active ? (
           <Button variant="ghost" size="sm" loading={revoking} onClick={onRevoke}>
-            Revoke
+            {t("Revoke")}
           </Button>
         ) : null}
       </span>

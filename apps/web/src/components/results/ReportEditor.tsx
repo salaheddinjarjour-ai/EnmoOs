@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { REPORT_SUMMARY_MAX, REPORT_TITLE_MAX, type ReportDto } from "@enmo/shared";
 import { useState } from "react";
 import { ShareLinkPanel } from "@/components/share/ShareLinkPanel";
@@ -65,19 +66,22 @@ export function ReportEditor({
       () => {
         setConfirmSend(false);
         if (extra.status === "READY") {
-          toast.success("Marked ready", `Make the link for ${clientName} below and send it.`);
+          toast.success(
+            t("Marked ready"),
+            t("Make the link for {client} below and send it.", { client: clientName }),
+          );
         } else if (extra.status === "SENT") {
-          toast.success("Marked sent");
+          toast.success(t("Marked sent"));
         } else if (extra.status === "DRAFT") {
           toast.success(
-            "Back to draft",
-            "The link shows the client nothing until it is ready again.",
+            t("Back to draft"),
+            t("The link shows the client nothing until it is ready again."),
           );
         } else {
-          toast.success("Saved");
+          toast.success(t("Saved"));
         }
       },
-      (error: unknown) => toast.error("Couldn't save the report", errorMessage(error)),
+      (error: unknown) => toast.error(t("Couldn't save the report"), errorMessage(error)),
     );
   }
 
@@ -89,8 +93,8 @@ export function ReportEditor({
         periodEnd: report.periodEnd,
       },
       {
-        onSuccess: () => toast.success("Building the report again"),
-        onError: (error) => toast.error("Couldn't build the report", errorMessage(error)),
+        onSuccess: () => toast.success(t("Building the report again")),
+        onError: (error) => toast.error(t("Couldn't build the report"), errorMessage(error)),
       },
     );
   }
@@ -99,8 +103,16 @@ export function ReportEditor({
     <div className={cx("rounded-xl border border-line bg-panel/40 p-5", className)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-sm text-steel">
-          {formatPeriod(report.periodStart, report.periodEnd)} · {report.data.timezone} time
-          {report.sentAt ? ` · sent ${formatDateTime(report.sentAt)}` : ""}
+          {report.sentAt
+            ? t("{period} · {timezone} time · sent {time}", {
+                period: formatPeriod(report.periodStart, report.periodEnd),
+                timezone: report.data.timezone,
+                time: formatDateTime(report.sentAt),
+              })
+            : t("{period} · {timezone} time", {
+                period: formatPeriod(report.periodStart, report.periodEnd),
+                timezone: report.data.timezone,
+              })}
         </p>
         <Badge tone={state.tone}>{state.label}</Badge>
       </div>
@@ -112,11 +124,11 @@ export function ReportEditor({
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
         {[
-          ["Posts", formatCount(totals.posts)],
-          ["Views", formatMeasured(totals.views, totals)],
-          ["Reach", formatMeasured(totals.reach, totals)],
-          ["Engagement rate", formatRate(totals.engagementRate)],
-          ["Against usual", formatVsUsual(totals.vsBaseline)],
+          [t("Posts"), formatCount(totals.posts)],
+          [t("Views"), formatMeasured(totals.views, totals)],
+          [t("Reach"), formatMeasured(totals.reach, totals)],
+          [t("Engagement rate"), formatRate(totals.engagementRate)],
+          [t("Against usual"), formatVsUsual(totals.vsBaseline)],
         ].map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-steel">{label}</dt>
@@ -127,15 +139,18 @@ export function ReportEditor({
 
       <div className="mt-5 flex flex-col gap-4">
         <Input
-          label="Title"
+          label={t("Title")}
           value={title}
           maxLength={REPORT_TITLE_MAX}
           disabled={!editable}
           onChange={(event) => setTitle(event.target.value)}
         />
         <Textarea
-          label="Summary"
-          hint={`What ${clientName} reads at the top of the report. Plain paragraphs; separate them with a blank line.`}
+          label={t("Summary")}
+          hint={t(
+            "What {client} reads at the top of the report. Plain paragraphs; separate them with a blank line.",
+            { client: clientName },
+          )}
           value={summary}
           rows={9}
           maxLength={REPORT_SUMMARY_MAX}
@@ -154,7 +169,7 @@ export function ReportEditor({
               loading={update.isPending}
               onClick={() => save()}
             >
-              Save
+              {t("Save")}
             </Button>
           ) : null}
           {actions.markReady ? (
@@ -163,7 +178,7 @@ export function ReportEditor({
               loading={update.isPending}
               onClick={() => save({ status: "READY" })}
             >
-              Mark ready
+              {t("Mark ready")}
             </Button>
           ) : null}
           {actions.backToDraft ? (
@@ -172,38 +187,43 @@ export function ReportEditor({
               loading={update.isPending}
               onClick={() => save({ status: "DRAFT" })}
             >
-              Back to draft
+              {t("Back to draft")}
             </Button>
           ) : null}
           {actions.markSent ? (
             <Button variant="secondary" onClick={() => setConfirmSend(true)}>
-              Mark as sent
+              {t("Mark as sent")}
             </Button>
           ) : null}
           {actions.buildAgain ? (
             <Button variant="ghost" loading={again.isPending} onClick={buildAgain}>
-              Build again
+              {t("Build again")}
             </Button>
           ) : null}
         </div>
       ) : (
-        <p className="mt-4 text-sm text-steel">A manager or admin edits and sends reports.</p>
+        <p className="mt-4 text-sm text-steel">
+          {t("A manager or admin edits and sends reports.")}
+        </p>
       )}
       {actions.buildAgain && canManage ? (
         <p className="mt-2 text-xs text-steel">
-          Building again replaces the numbers and the summary, and puts the report back to a draft.
+          {t(
+            "Building again replaces the numbers and the summary, and puts the report back to a draft.",
+          )}
         </p>
       ) : null}
 
       <div className="mt-6 border-t border-line pt-5">
         <h3 className="mb-1 font-display text-base font-medium text-paper">
-          Link for {clientName}
+          {t("Link for {clientName}", { clientName })}
         </h3>
         {actions.link ? (
           <>
             <p className="mb-3 text-sm text-steel">
-              The page shows the summary, the numbers and the top posts, and prints cleanly as a
-              PDF. Nothing about the team or other clients is on it.
+              {t(
+                "The page shows the summary, the numbers and the top posts, and prints cleanly as a PDF. Nothing about the team or other clients is on it.",
+              )}
             </p>
             <ShareLinkPanel
               kind="REPORT"
@@ -213,7 +233,9 @@ export function ReportEditor({
           </>
         ) : (
           <p className="text-sm text-steel">
-            Mark the report ready first. A draft shows the client nothing, even through a link.
+            {t(
+              "Mark the report ready first. A draft shows the client nothing, even through a link.",
+            )}
           </p>
         )}
       </div>
@@ -222,9 +244,11 @@ export function ReportEditor({
         open={confirmSend}
         onClose={() => setConfirmSend(false)}
         onConfirm={() => save({ status: "SENT" })}
-        title="Mark this report as sent?"
-        description="A sent report can't be edited or built again. Its link keeps working until it expires."
-        confirmLabel="Mark as sent"
+        title={t("Mark this report as sent?")}
+        description={t(
+          "A sent report can't be edited or built again. Its link keeps working until it expires.",
+        )}
+        confirmLabel={t("Mark as sent")}
         tone="primary"
         pending={update.isPending}
       />

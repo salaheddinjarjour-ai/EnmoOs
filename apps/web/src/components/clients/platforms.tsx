@@ -1,4 +1,6 @@
-import { Platform, PLATFORM_LABEL } from "@enmo/shared";
+import { t } from "@/i18n";
+import { Platform } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { cx } from "@/components/ui/cx";
 import { FieldError } from "@/components/ui/Field";
@@ -53,7 +55,9 @@ export function PlatformPicker({
 
   return (
     <fieldset className="flex flex-col gap-2.5" disabled={disabled}>
-      <legend className="mb-2.5 text-xs font-medium tracking-wide text-steel">Platforms</legend>
+      <legend className="mb-2.5 text-xs font-medium tracking-wide text-steel">
+        {t("Platforms")}
+      </legend>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         {Platform.options.map((platform) => (
           <Checkbox

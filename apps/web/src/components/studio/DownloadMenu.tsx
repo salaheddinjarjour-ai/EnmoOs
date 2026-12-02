@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { PostDto } from "@enmo/shared";
 import { buttonClasses } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -15,11 +16,11 @@ export function DownloadMenu({ post }: { post: PostDto }) {
   return (
     <details className="relative">
       <summary className={cx(buttonClasses("secondary", "sm"), "cursor-pointer list-none")}>
-        Download
+        {t("Download")}
       </summary>
       <ul
-        aria-label="Files"
-        className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-line bg-panel p-1.5 shadow-[0_24px_64px_-24px_rgb(0_0_0/0.8)]"
+        aria-label={t("Files")}
+        className="absolute end-0 z-30 mt-2 w-64 rounded-xl border border-line bg-panel p-1.5 shadow-[0_24px_64px_-24px_rgb(0_0_0/0.8)]"
       >
         {files.map((file) => (
           <li key={file.url}>

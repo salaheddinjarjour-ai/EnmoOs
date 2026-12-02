@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import {
   PostDto,
   PostListResponse,
@@ -78,10 +79,10 @@ export function copySavedNotice(
   const round = post.currentApproval?.round ?? null;
   const reopened = round !== null && round !== previousRound;
   return {
-    title: `${post.ref} copy saved`,
+    title: t("{ref} copy saved", { ref: post.ref }),
     detail: reopened
-      ? `Approval round ${round} is open for it; the earlier round is closed.`
-      : "The edit is on the post.",
+      ? t("Approval round {round} is open for it; the earlier round is closed.", { round })
+      : t("The edit is on the post."),
   };
 }
 

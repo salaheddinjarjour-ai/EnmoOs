@@ -49,7 +49,7 @@ export function Select<V extends string = string>({
           aria-describedby={describedBy}
           className={cx(
             CONTROL_CLASS,
-            "h-10 appearance-none truncate pr-9 pl-3 pointer-coarse:h-11",
+            "h-10 appearance-none truncate pe-9 ps-3 pointer-coarse:h-11",
             selectClassName,
           )}
           title={chosen}
@@ -64,7 +64,7 @@ export function Select<V extends string = string>({
         <svg
           aria-hidden
           viewBox="0 0 16 16"
-          className="pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2 text-steel"
+          className="pointer-events-none absolute top-1/2 end-3 size-3.5 -translate-y-1/2 text-steel"
           fill="none"
           stroke="currentColor"
           strokeWidth={1.5}

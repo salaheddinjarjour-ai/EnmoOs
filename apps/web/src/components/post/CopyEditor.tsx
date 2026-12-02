@@ -1,16 +1,17 @@
 "use client";
 
+import { t, tList, tPlural } from "@/i18n";
 import {
   carryCaptionEdit,
   COPY_LIMITS,
   EDITED_COPY_BOUNDS,
-  PLATFORM_LABEL,
   type CopywriterOutput,
   type Platform,
   type PostDto,
   type Scene,
   type Slide,
 } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ChipInput } from "@/components/ui/ChipInput";
@@ -43,28 +44,30 @@ import { formatSeconds } from "./format";
  * edit). Saving a post that is in (or past) approval opens a new approval round.
  */
 
-/** "Instagram and Facebook" */
-function listNames(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
 /** What the editor says, before anything is typed, about the round an edit would close. */
 export function roundNotice(post: PostDto): string | null {
   const approval = post.currentApproval;
   if (!approval) return null;
   if (approval.status === "PENDING") {
-    const step =
-      approval.stepCount > 1
-        ? `, at step ${approval.currentStep + 1} of ${approval.stepCount}`
-        : "";
-    return `Round ${approval.round} is open on this post${step}. Saving closes it, approvals already given with it, and opens a new round.`;
+    return approval.stepCount > 1
+      ? t(
+          "Round {round} is open on this post, at step {step} of {steps}. Saving closes it, approvals already given with it, and opens a new round.",
+          { round: approval.round, step: approval.currentStep + 1, steps: approval.stepCount },
+        )
+      : t(
+          "Round {round} is open on this post. Saving closes it, approvals already given with it, and opens a new round.",
+          { round: approval.round },
+        );
   }
   if (approval.status === "APPROVED") {
     const scheduled = post.publishing.some(
       (entry) => entry.status === "SCHEDULED" || entry.status === "QUEUED",
     );
-    return `This post is approved${scheduled ? " and scheduled" : ""}. Saving opens a new approval round${scheduled ? " and takes it off the schedule" : ""}.`;
+    return scheduled
+      ? t(
+          "This post is approved and scheduled. Saving opens a new approval round and takes it off the schedule.",
+        )
+      : t("This post is approved. Saving opens a new approval round.");
   }
   return null;
 }
@@ -106,9 +109,7 @@ export function CopyEditor({
   const reopensApproval =
     post.currentApproval?.status === "PENDING" || post.currentApproval?.status === "APPROVED";
   const notice = roundNotice(post);
-  const platformNames = listNames(
-    draft.platformCaptions.map((entry) => PLATFORM_LABEL[entry.platform]),
-  );
+  const platforms = tList(draft.platformCaptions.map((entry) => PLATFORM_LABEL[entry.platform]));
 
   function patch(changes: Partial<CopywriterOutput>) {
     setDraft((current) => ({ ...current, ...changes }));
@@ -181,7 +182,7 @@ export function CopyEditor({
     <form
       onSubmit={submit}
       noValidate
-      aria-label={`Edit ${post.ref} copy`}
+      aria-label={t("Edit {ref} copy", { ref: post.ref })}
       className="flex flex-col gap-7"
     >
       {notice ? (
@@ -190,9 +191,9 @@ export function CopyEditor({
         </p>
       ) : null}
 
-      <Section title="Captions">
+      <Section title={t("Captions")}>
         <Textarea
-          label="Caption"
+          label={t("Caption")}
           value={draft.caption}
           onChange={(event) => patchCaption(event.target.value)}
           rows={6}
@@ -200,7 +201,15 @@ export function CopyEditor({
           showCount
           hint={
             draft.platformCaptions.length > 0
-              ? `The ${platformNames} ${draft.platformCaptions.length === 1 ? "caption" : "captions"} below ${draft.platformCaptions.length === 1 ? "is" : "are"} what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.`
+              ? tPlural(
+                  draft.platformCaptions.length,
+                  {
+                    one: "The {platforms} caption below is what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.",
+                    other:
+                      "The {platforms} captions below are what goes out. While one matches this caption it follows your edits here; edit it by hand to make it different.",
+                  },
+                  { platforms },
+                )
               : undefined
           }
           error={warn("caption")}
@@ -208,7 +217,7 @@ export function CopyEditor({
         {draft.platformCaptions.map((entry, index) => (
           <Textarea
             key={entry.platform}
-            label={`${PLATFORM_LABEL[entry.platform]} caption`}
+            label={t("{platform} caption", { platform: PLATFORM_LABEL[entry.platform] })}
             value={entry.caption}
             onChange={(event) => patchPlatformCaption(entry.platform, event.target.value)}
             rows={3}
@@ -221,11 +230,14 @@ export function CopyEditor({
 
       {draft.script ? (
         <Section
-          title="Script"
-          aside={`${formatSeconds(draft.script.totalDurationSec)} · hook at ${formatSeconds(draft.script.hookTimestampSec)}`}
+          title={t("Script")}
+          aside={t("{length} · hook at {hookTime}", {
+            length: formatSeconds(draft.script.totalDurationSec),
+            hookTime: formatSeconds(draft.script.hookTimestampSec),
+          })}
         >
           <Input
-            label="Hook"
+            label={t("Hook")}
             value={draft.script.hookText}
             onChange={(event) =>
               setDraft((current) =>
@@ -240,26 +252,29 @@ export function CopyEditor({
             {draft.script.scenes.map((scene, index) => (
               <li key={scene.index} className="rounded-lg border border-line p-4">
                 <p className="mb-3 text-xs text-steel font-medium">
-                  Scene {index + 1} · {formatSeconds(scene.startSec)}–
-                  {formatSeconds(scene.startSec + scene.durationSec)}
+                  {t("Scene {index} · {from}–{to}", {
+                    index: index + 1,
+                    from: formatSeconds(scene.startSec),
+                    to: formatSeconds(scene.startSec + scene.durationSec),
+                  })}
                 </p>
                 <div className="flex flex-col gap-3">
                   <Textarea
-                    label={`Scene ${index + 1} voiceover`}
+                    label={t("Scene {index} voiceover", { index: index + 1 })}
                     value={scene.voiceover}
                     onChange={(event) => patchScene(index, { voiceover: event.target.value })}
                     rows={2}
                     error={warn(`script.scenes[${index}].voiceover`)}
                   />
                   <Input
-                    label={`Scene ${index + 1} on-screen text`}
+                    label={t("Scene {index} on-screen text", { index: index + 1 })}
                     value={scene.overlayText}
                     onChange={(event) => patchScene(index, { overlayText: event.target.value })}
                     error={warn(`script.scenes[${index}].overlayText`)}
                   />
                   <Input
-                    label={`Scene ${index + 1} visual note`}
-                    hint="For the Visual Director; never shown to the audience."
+                    label={t("Scene {index} visual note", { index: index + 1 })}
+                    hint={t("For the Visual Director; never shown to the audience.")}
                     value={scene.visualNote}
                     onChange={(event) => patchScene(index, { visualNote: event.target.value })}
                     error={warn(`script.scenes[${index}].visualNote`)}
@@ -272,7 +287,7 @@ export function CopyEditor({
       ) : null}
 
       {draft.slides ? (
-        <Section title="Slides" aside={`${draft.slides.length} slides`}>
+        <Section title={t("Slides")} aside={t("{count} slides", { count: draft.slides.length })}>
           <ol className="flex flex-col gap-4">
             {draft.slides.map((slide, index) => (
               <li
@@ -280,13 +295,13 @@ export function CopyEditor({
                 className="flex flex-col gap-3 rounded-lg border border-line p-4"
               >
                 <Input
-                  label={`Slide ${index + 1} headline`}
+                  label={t("Slide {index} headline", { index: index + 1 })}
                   value={slide.headline}
                   onChange={(event) => patchSlide(index, { headline: event.target.value })}
                   error={warn(`slides[${index}].headline`)}
                 />
                 <Textarea
-                  label={`Slide ${index + 1} body`}
+                  label={t("Slide {index} body", { index: index + 1 })}
                   value={slide.body}
                   onChange={(event) => patchSlide(index, { body: event.target.value })}
                   rows={2}
@@ -299,9 +314,9 @@ export function CopyEditor({
       ) : null}
 
       {draft.onScreenText !== null ? (
-        <Section title="On-screen text">
+        <Section title={t("On-screen text")}>
           <Textarea
-            label="On-screen text"
+            label={t("On-screen text")}
             value={draft.onScreenText}
             onChange={(event) => patch({ onScreenText: event.target.value })}
             rows={2}
@@ -310,25 +325,27 @@ export function CopyEditor({
         </Section>
       ) : null}
 
-      <Section title="Details">
+      <Section title={t("Details")}>
         <ChipInput
-          label="Hashtags"
+          label={t("Hashtags")}
           value={draft.hashtags}
           onChange={(hashtags) => patch({ hashtags })}
           max={COPY_LIMITS.hashtagsMax}
           maxLength={EDITED_COPY_BOUNDS.hashtagMaxChars}
-          placeholder="Type a hashtag, then Enter"
-          hint={`Up to ${COPY_LIMITS.hashtagsMax}, each a "#" and one word.`}
+          placeholder={t("Type a hashtag, then Enter")}
+          hint={t('Up to {hashtagsMax}, each a "#" and one word.', {
+            hashtagsMax: COPY_LIMITS.hashtagsMax,
+          })}
           error={hashtagWarning}
         />
         <Input
-          label="Call to action"
+          label={t("Call to action")}
           value={draft.cta}
           onChange={(event) => patch({ cta: event.target.value })}
           error={warn("cta")}
         />
         <Textarea
-          label="Alt text"
+          label={t("Alt text")}
           value={draft.altText}
           onChange={(event) => patch({ altText: event.target.value })}
           rows={2}
@@ -338,7 +355,7 @@ export function CopyEditor({
 
       {bannedError ? (
         <FormAlert>
-          The API refused the copy: it still uses banned words. They are flagged above.
+          {t("The API refused the copy: it still uses banned words. They are flagged above.")}
         </FormAlert>
       ) : update.isError && answered ? (
         <FormAlert>{errorMessage(update.error)}</FormAlert>
@@ -347,17 +364,17 @@ export function CopyEditor({
       <div className="sticky bottom-[calc(var(--shell-bottom)-var(--pinned-inset,0px))] -mx-4 -mb-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-panel px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:px-6 sm:py-4">
         <p className="text-xs text-steel">
           {localHits.length > 0
-            ? "Remove the flagged words: the API refuses banned words."
+            ? t("Remove the flagged words: the API refuses banned words.")
             : reopensApproval
-              ? "Saving opens a new approval round for this post."
-              : "Edits are counted on the post."}
+              ? t("Saving opens a new approval round for this post.")
+              : t("Edits are counted on the post.")}
         </p>
         <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={update.isPending}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" variant="primary" loading={update.isPending} disabled={!dirty}>
-            Save copy
+            {t("Save copy")}
           </Button>
         </div>
       </div>

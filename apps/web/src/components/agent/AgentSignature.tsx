@@ -1,9 +1,11 @@
-import { AGENT_LABEL, type AgentName } from "@enmo/shared";
+import { intlLocale } from "@/i18n";
+import type { AgentName } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import { cx } from "@/components/ui/cx";
 
 /** Agents sign their chat messages: name and time, in mono ("The machines speak mono"). */
 
-const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const TIME = new Intl.DateTimeFormat(intlLocale("en-GB"), { hour: "2-digit", minute: "2-digit" });
 
 export interface AgentSignatureProps {
   agent: AgentName;

@@ -1,12 +1,13 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import {
   SIGNER_NAME_MAX,
-  TYPED_NAME_NOTICE,
   VERBATIM_TEXT_MAX_LENGTH,
   type PublicContract,
   type PublicContractResponse,
 } from "@enmo/shared";
+import { TYPED_NAME_NOTICE } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
 import { PublicLinkInvalid, PublicLinkLoading, PublicShell } from "@/components/public/PublicShell";
 import { Button } from "@/components/ui/Button";
@@ -48,11 +49,11 @@ export function PublicContractScreen({ token }: { token: string }) {
   }
   if (!page.data) {
     return page.isError ? (
-      <PublicShell header={null} title="Agreement">
+      <PublicShell header={null} title={t("Agreement")}>
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="text-sm text-paper/80">{errorMessage(page.error)}</p>
           <Button variant="secondary" onClick={() => void page.refetch()}>
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       </PublicShell>
@@ -69,14 +70,16 @@ function ContractPage({ token, data }: { token: string; data: PublicContractResp
     <PublicShell header={header} title={contract.title}>
       <style>{PRINT_CSS}</style>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-steel">Agreement {contract.number}</p>
+        <p className="text-sm text-steel">
+          {rich("Agreement {number}", { number: contract.number })}
+        </p>
         <Button variant="secondary" className="print:hidden" onClick={() => window.print()}>
-          Print
+          {t("Print")}
         </Button>
       </div>
 
       <article
-        aria-label={`Agreement ${contract.number}`}
+        aria-label={t("Agreement {number}", { number: contract.number })}
         className="rounded-xl border border-line bg-panel/40 p-6 sm:p-8"
       >
         <ContractText body={contract.body} />
@@ -125,17 +128,17 @@ function AnswerPanel({
 
   return (
     <section
-      aria-label="Your answer"
+      aria-label={t("Your answer")}
       className="flex flex-col gap-4 rounded-xl border border-line bg-panel/40 p-6 print:hidden"
     >
       {declining ? (
         <form onSubmit={decline} className="flex flex-col gap-4">
           <h2 className="font-display text-xl font-medium tracking-tight text-paper">
-            Decline this agreement
+            {t("Decline this agreement")}
           </h2>
           <Textarea
-            label="Why are you declining?"
-            hint="ENMO reads this and may send you a changed version."
+            label={t("Why are you declining?")}
+            hint={t("ENMO reads this and may send you a changed version.")}
             value={reason}
             rows={4}
             maxLength={VERBATIM_TEXT_MAX_LENGTH}
@@ -150,24 +153,26 @@ function AnswerPanel({
               loading={answer.isPending}
               disabled={!reason.trim()}
             >
-              Send decline
+              {t("Send decline")}
             </Button>
             <Button variant="ghost" disabled={answer.isPending} onClick={() => setDeclining(false)}>
-              Back to the agreement
+              {t("Back to the agreement")}
             </Button>
           </div>
         </form>
       ) : (
         <form onSubmit={accept} className="flex flex-col gap-4">
           <h2 className="font-display text-xl font-medium tracking-tight text-paper">
-            Accept this agreement
+            {t("Accept this agreement")}
           </h2>
           <p className="text-sm leading-relaxed text-paper/80">
-            After reading the agreement above, type your full name to accept it on behalf of{" "}
-            {clientName}.
+            {rich(
+              "After reading the agreement above, type your full name to accept it on behalf of {clientName}.",
+              { clientName },
+            )}
           </p>
           <Input
-            label="Your full name"
+            label={t("Your full name")}
             value={name}
             maxLength={SIGNER_NAME_MAX}
             autoComplete="name"
@@ -182,10 +187,10 @@ function AnswerPanel({
               loading={answer.isPending}
               disabled={nameError !== null}
             >
-              I agree
+              {t("I agree")}
             </Button>
             <Button variant="ghost" disabled={answer.isPending} onClick={() => setDeclining(true)}>
-              Decline instead
+              {t("Decline instead")}
             </Button>
           </div>
         </form>
@@ -197,20 +202,30 @@ function AnswerPanel({
 function AcceptedPanel({ contract }: { contract: PublicContract }) {
   return (
     <section
-      aria-label="Accepted"
+      aria-label={t("Accepted##agreement")}
       className="flex flex-col gap-3 rounded-xl border border-enmo/40 bg-panel/40 p-6"
     >
       <h2 className="font-display text-xl font-medium tracking-tight text-paper">
-        Accepted by {contract.acceptedName}
-        {contract.acceptedAt ? ` on ${formatDateTime(contract.acceptedAt)}` : ""}
+        {contract.acceptedAt
+          ? rich("Accepted by {acceptedName} on {dateTime}", {
+              acceptedName: contract.acceptedName,
+              dateTime: formatDateTime(contract.acceptedAt),
+            })
+          : rich("Accepted by {acceptedName}", { acceptedName: contract.acceptedName })}
       </h2>
       <p className="text-sm leading-relaxed text-paper/80">
-        ENMO has kept this agreement exactly as shown above. It can&apos;t be changed. Print this
-        page to keep a copy.
+        {t(
+          "ENMO has kept this agreement exactly as shown above. It can't be changed. Print this page to keep a copy.",
+        )}
       </p>
       <p className="text-xs leading-relaxed text-steel">
-        Fingerprint of the text (SHA-256):{" "}
-        <span className="font-mono break-all">{fingerprint(contract.version)}</span>
+        {rich("Fingerprint of the text (SHA-256): {fingerprint}", {
+          fingerprint: (
+            <bdi dir="ltr" className="font-mono break-all">
+              {fingerprint(contract.version)}
+            </bdi>
+          ),
+        })}
       </p>
       <p className="text-xs leading-relaxed text-steel">{TYPED_NAME_NOTICE}</p>
     </section>
@@ -220,12 +235,15 @@ function AcceptedPanel({ contract }: { contract: PublicContract }) {
 function DeclinedPanel({ contract }: { contract: PublicContract }) {
   return (
     <section
-      aria-label="Declined"
+      aria-label={t("Declined")}
       className="flex flex-col gap-3 rounded-xl border border-line bg-panel/40 p-6"
     >
       <h2 className="font-display text-xl font-medium tracking-tight text-paper">
-        You declined this agreement
-        {contract.declinedAt ? ` on ${formatDateTime(contract.declinedAt)}` : ""}
+        {contract.declinedAt
+          ? rich("You declined this agreement on {dateTime}", {
+              dateTime: formatDateTime(contract.declinedAt),
+            })
+          : t("You declined this agreement")}
       </h2>
       {contract.declinedReason ? (
         <p dir="auto" className="text-sm leading-relaxed whitespace-pre-line text-paper/80">
@@ -233,7 +251,7 @@ function DeclinedPanel({ contract }: { contract: PublicContract }) {
         </p>
       ) : null}
       <p className="text-sm leading-relaxed text-steel">
-        If you have changed your mind, ask your contact at ENMO to send it again.
+        {t("If you have changed your mind, ask your contact at ENMO to send it again.")}
       </p>
     </section>
   );

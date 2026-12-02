@@ -1,7 +1,9 @@
 "use client";
 
+import { t } from "@/i18n";
 import { REEL_FPS } from "@enmo/motion/props";
-import { PLATFORM_LABEL, type ClientDto, type Platform, type PostDto } from "@enmo/shared";
+import type { ClientDto, Platform, PostDto } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import type { PlayerRef } from "@remotion/player";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
@@ -100,9 +102,9 @@ export function StudioCanvas({
       : null;
 
   return (
-    <section aria-label="Canvas" className="flex min-w-0 flex-col gap-4">
+    <section aria-label={t("Canvas")} className="flex min-w-0 flex-col gap-4">
       {tabs.length > 1 ? (
-        <div role="tablist" aria-label="Platforms" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label={t("Platforms")} className="flex flex-wrap gap-2">
           {tabs.map((candidate) => {
             const active = candidate.platform === tab?.platform;
             return (
@@ -143,7 +145,16 @@ export function StudioCanvas({
             masters={post.currentAssets}
             visualStyle={client?.visualStyle}
             stageHeight={STAGE_HEIGHT}
-            label={`${PLATFORM_LABEL[tab.platform]} ${placeLabel(selected).toLowerCase()}, as laid out`}
+            label={
+              selected.kind === "slide"
+                ? t("{platform} slide {index}, as laid out", {
+                    platform: PLATFORM_LABEL[tab.platform],
+                    index: selected.index + 1,
+                  })
+                : t("{platform} the image, as laid out", {
+                    platform: PLATFORM_LABEL[tab.platform],
+                  })
+            }
           />
         ) : tab ? (
           <div className="relative shrink-0" style={stage}>
@@ -210,7 +221,7 @@ function PlacesRail({
   const scenes = post.copy?.script?.scenes ?? null;
   const slides = post.copy?.slides ?? null;
   return (
-    <ol aria-label="Places" className="flex gap-2 overflow-x-auto pb-1">
+    <ol aria-label={t("Places")} className="flex gap-2 overflow-x-auto pb-1">
       {places.map((place) => {
         const take = takeAt(post.currentAssets, place);
         const still = take ? stillUrlOf(take) : null;
@@ -234,7 +245,7 @@ function PlacesRail({
               aria-describedby={words ? wordsId : undefined}
               onClick={() => onSelect(place)}
               className={cx(
-                "flex w-full flex-col gap-1.5 rounded-xl border p-2 text-left transition-colors duration-200 ease-enmo",
+                "flex w-full flex-col gap-1.5 rounded-xl border p-2 text-start transition-colors duration-200 ease-enmo",
                 active ? "border-enmo/70 bg-raised" : "border-line hover:border-paper/20",
               )}
             >
@@ -254,7 +265,10 @@ function PlacesRail({
               <span className="text-xs font-medium text-paper">
                 {placeLabel(place)}
                 {seconds !== null ? (
-                  <span className="tabular-nums text-steel">{` · ${seconds}s`}</span>
+                  <span className="tabular-nums text-steel">
+                    {" · "}
+                    {t("{seconds}s", { seconds })}
+                  </span>
                 ) : null}
               </span>
             </button>

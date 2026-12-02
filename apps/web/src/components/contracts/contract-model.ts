@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import {
   CONTRACT_BODY_MAX,
   CONTRACT_TITLE_MAX,
@@ -21,33 +22,36 @@ import type { BadgeTone } from "@/components/ui/Badge";
  * the buttons honest.
  */
 
-export const LAWYER_NOTE =
-  "This is a starting template, not legal advice. Have a lawyer check the text before you send it.";
+export const LAWYER_NOTE = t(
+  "This is a starting template, not legal advice. Have a lawyer check the text before you send it.",
+);
 
 export const CONTRACT_STATE: Readonly<
   Record<ContractStatus, { label: string; tone: BadgeTone; note: string }>
 > = {
   DRAFT: {
-    label: "Draft",
+    label: t("Draft"),
     tone: "muted",
-    note: "Only the team can see a draft. Edit it as much as you like, then send it.",
+    note: t("Only the team can see a draft. Edit it as much as you like, then send it."),
   },
   SENT: {
-    label: "Sent",
+    label: t("Sent"),
     tone: "warning",
-    note: "Waiting for the client. The text is frozen. To change it, withdraw it, edit and send it again.",
+    note: t(
+      "Waiting for the client. The text is frozen. To change it, withdraw it, edit and send it again.",
+    ),
   },
   ACCEPTED: {
-    label: "Accepted",
+    label: t("Accepted##agreement"),
     tone: "positive",
-    note: "Accepted by the client. This record can't be changed or removed.",
+    note: t("Accepted by the client. This record can't be changed or removed."),
   },
   DECLINED: {
-    label: "Declined",
+    label: t("Declined"),
     tone: "negative",
-    note: "The client declined. Withdraw it to change the text and send it again, or void it.",
+    note: t("The client declined. Withdraw it to change the text and send it again, or void it."),
   },
-  VOID: { label: "Void", tone: "muted", note: "Ended. It can't be sent or accepted." },
+  VOID: { label: t("Void##state"), tone: "muted", note: t("Ended. It can't be sent or accepted.") },
 };
 
 export interface ContractActions {
@@ -69,7 +73,20 @@ export function contractActions(status: ContractStatus): ContractActions {
   };
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [
+  t("Jan"),
+  t("Feb"),
+  t("Mar"),
+  t("Apr"),
+  t("May"),
+  t("Jun"),
+  t("Jul"),
+  t("Aug"),
+  t("Sep"),
+  t("Oct"),
+  t("Nov"),
+  t("Dec"),
+];
 
 /** "2027-02-08" as "8 Feb 2027". */
 export function formatTermDate(isoDate: string): string {
@@ -80,16 +97,20 @@ export function formatTermDate(isoDate: string): string {
 
 export function feeLine(contract: Pick<ContractDto, "amountMinor" | "currency">): string {
   return contract.amountMinor === null
-    ? "No fee named"
+    ? t("No fee named")
     : formatContractMoney(contract.amountMinor, contract.currency);
 }
 
 export function termLine(contract: Pick<ContractDto, "startsOn" | "endsOn">): string {
   const { startsOn, endsOn } = contract;
-  if (startsOn && endsOn) return `${formatTermDate(startsOn)} to ${formatTermDate(endsOn)}`;
-  if (startsOn) return `From ${formatTermDate(startsOn)}`;
-  if (endsOn) return `Until ${formatTermDate(endsOn)}`;
-  return "No term set";
+  if (startsOn && endsOn)
+    return t("{from} to {until}", {
+      from: formatTermDate(startsOn),
+      until: formatTermDate(endsOn),
+    });
+  if (startsOn) return t("From {date}", { date: formatTermDate(startsOn) });
+  if (endsOn) return t("Until {date}", { date: formatTermDate(endsOn) });
+  return t("No term set");
 }
 
 /** The parts of a draft still marked {{like this}}; the API won't send it until they are written. */
@@ -112,7 +133,7 @@ export function hasApprovedPlan(campaign: Pick<CampaignDto, "status">): boolean 
 
 type FieldErrors = Partial<Record<"title" | "currency" | "amount" | "endsOn" | "body", string>>;
 
-const CURRENCY_ERROR = "Use a three-letter currency code, like USD";
+const CURRENCY_ERROR = t("Use a three-letter currency code, like USD");
 
 /** `amount` is as typed ("2,500"); empty means the contract names no fee. */
 function parseAmount(text: string, currency: string): number | null | "invalid" {
@@ -120,11 +141,11 @@ function parseAmount(text: string, currency: string): number | null | "invalid" 
   return parseMajorAmount(text, currency) ?? "invalid";
 }
 
-const AMOUNT_ERROR = "Type an amount like 2500 or 2,500.50, in the currency's own units";
+const AMOUNT_ERROR = t("Type an amount like 2500 or 2,500.50, in the currency's own units");
 
 function termError(startsOn: string, endsOn: string): string | undefined {
   return startsOn && endsOn && startsOn > endsOn
-    ? "The end date can't be before the start date"
+    ? t("The end date can't be before the start date")
     : undefined;
 }
 
@@ -162,7 +183,7 @@ export function buildCreateRequest(
   const amountMinor = errors.currency ? null : parseAmount(fields.amount, currency);
   if (amountMinor === "invalid") errors.amount = AMOUNT_ERROR;
   if (fields.title.trim().length > CONTRACT_TITLE_MAX) {
-    errors.title = `Keep the title under ${CONTRACT_TITLE_MAX} characters`;
+    errors.title = t("Keep the title under {count} characters", { count: CONTRACT_TITLE_MAX });
   }
   const endsOn = termError(fields.startsOn, fields.endsOn);
   if (endsOn) errors.endsOn = endsOn;
@@ -214,12 +235,12 @@ export function buildUpdateRequest(
   const title = fields.title.trim();
   const body = fields.body.trim();
   const currency = fields.currency.trim().toUpperCase();
-  if (!title) errors.title = "A contract needs a title";
+  if (!title) errors.title = t("A contract needs a title");
   else if (title.length > CONTRACT_TITLE_MAX) {
-    errors.title = `Keep the title under ${CONTRACT_TITLE_MAX} characters`;
+    errors.title = t("Keep the title under {count} characters", { count: CONTRACT_TITLE_MAX });
   }
-  if (!body) errors.body = "The text can't be empty";
-  else if (body.length > CONTRACT_BODY_MAX) errors.body = "The text is too long";
+  if (!body) errors.body = t("The text can't be empty");
+  else if (body.length > CONTRACT_BODY_MAX) errors.body = t("The text is too long");
   if (!/^[A-Z]{3}$/.test(currency)) errors.currency = CURRENCY_ERROR;
   const amountMinor = errors.currency ? null : parseAmount(fields.amount, currency);
   if (amountMinor === "invalid") errors.amount = AMOUNT_ERROR;
@@ -247,8 +268,9 @@ export function buildUpdateRequest(
 /** Why the typed name can't be used to accept yet; null when it can. */
 export function signerNameError(name: string): string | null {
   const typed = name.trim();
-  if (typed.length < SIGNER_NAME_MIN) return "Type your full name to accept";
-  if (typed.length > SIGNER_NAME_MAX) return `Keep your name under ${SIGNER_NAME_MAX} characters`;
+  if (typed.length < SIGNER_NAME_MIN) return t("Type your full name to accept");
+  if (typed.length > SIGNER_NAME_MAX)
+    return t("Keep your name under {count} characters", { count: SIGNER_NAME_MAX });
   return null;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t, tPlural } from "@/i18n";
 import type { CampaignDto, ClientListItem } from "@enmo/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,7 @@ import {
   START_TEXT,
 } from "./conversation-model";
 import { NewConversation } from "./NewConversation";
+import { PLAN_STATUS_WORD } from "./plan-model";
 
 /*
  * The Brief's first page, "New conversation", for the client chosen in the client bar (`?client=`,
@@ -87,20 +89,22 @@ export function BriefScreen({
   return (
     <>
       <PageHeader
-        title="New conversation"
+        title={t("New conversation")}
         description={
           client ? (
             <>
-              Say what you want for <UserText>{client.name}</UserText> in your own words. Nothing
-              goes out until you approve it.
+              {rich(
+                "Say what you want for {client} in your own words. Nothing goes out until you approve it.",
+                { client: <UserText>{client.name}</UserText> },
+              )}
             </>
           ) : (
-            "Say what you want in your own words. Nothing goes out until you approve it."
+            t("Say what you want in your own words. Nothing goes out until you approve it.")
           )
         }
       />
       {clients.isPending ? (
-        <LoadingRegion label="Loading the Brief">
+        <LoadingRegion label={t("Loading the Brief")}>
           <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-16 w-full rounded-xl" />
@@ -111,7 +115,7 @@ export function BriefScreen({
       ) : clients.isError ? (
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{errorMessage(clients.error)}</FormAlert>
-          <Button onClick={() => void clients.refetch()}>Try again</Button>
+          <Button onClick={() => void clients.refetch()}>{t("Try again")}</Button>
         </div>
       ) : (
         <div className="flex flex-col gap-8">
@@ -121,15 +125,22 @@ export function BriefScreen({
               className="flex items-center justify-between gap-4 rounded-xl border border-line-strong bg-raised px-4 py-3 text-sm font-medium text-paper hover:bg-panel"
             >
               <span>
-                {waiting === 1 ? "1 post is" : `${waiting} posts are`} waiting for you to approve
+                {tPlural(waiting, {
+                  one: "1 post is waiting for you to approve",
+                  other: "{count} posts are waiting for you to approve",
+                })}
               </span>
-              <span aria-hidden>→</span>
+              <span aria-hidden className="flip-rtl">
+                →
+              </span>
             </Link>
           ) : null}
           {client ? (
             <section aria-labelledby="start-conversation" className="flex flex-col gap-3">
               <h2 id="start-conversation" className="sr-only">
-                Start a conversation for <UserText>{client.name}</UserText>
+                {rich("Start a conversation for {client}", {
+                  client: <UserText>{client.name}</UserText>,
+                })}
               </h2>
               {client.inSetup ? (
                 <div
@@ -137,11 +148,13 @@ export function BriefScreen({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
                 >
                   <p className="text-sm text-paper">
-                    <UserText>{client.name}</UserText> is still being set up. Open its project
-                    first, then start a conversation.
+                    {rich(
+                      "{client} is still being set up. Open its project first, then start a conversation.",
+                      { client: <UserText>{client.name}</UserText> },
+                    )}
                   </p>
                   <ButtonLink href={setupPath(client.id)} variant="primary" size="sm">
-                    Continue setup
+                    {t("Continue setup")}
                   </ButtonLink>
                 </div>
               ) : canBrief ? (
@@ -154,19 +167,21 @@ export function BriefScreen({
                 />
               ) : (
                 <p className="rounded-xl border border-line px-4 py-3 text-sm text-steel">
-                  Your account can look at work here, but can&apos;t start something new.
+                  {t("Your account can look at work here, but can't start something new.")}
                 </p>
               )}
               <BriefHints />
             </section>
           ) : roster.length === 0 ? (
             <EmptyState
-              title="No clients yet."
-              description="Every conversation belongs to a client. Create a client project first, then come back and say what you want."
+              title={t("No clients yet.")}
+              description={t(
+                "Every conversation belongs to a client. Create a client project first, then come back and say what you want.",
+              )}
               action={
                 canAddClient ? (
                   <ButtonLink href={NEW_CLIENT_PATH} variant="primary" size="lg">
-                    Create a client project
+                    {t("Create a client project")}
                   </ButtonLink>
                 ) : null
               }
@@ -204,22 +219,23 @@ function ChooseClient({
           id="choose-client"
           className="font-display text-lg font-semibold tracking-tight text-paper"
         >
-          Choose a client
+          {t("Choose a client")}
         </h2>
         <p className="text-sm leading-relaxed text-steel">
-          Every conversation belongs to one client. Choose who this one is for, here or in the bar
-          at the top.
+          {t(
+            "Every conversation belongs to one client. Choose who this one is for, here or in the bar at the top.",
+          )}
         </p>
       </div>
       <ul className="flex flex-wrap gap-2">
         {sorted.map((client) => (
           <li key={client.id} className="max-w-full min-w-0">
             <ButtonLink href={newConversationHref(client.id, start)} className="max-w-full">
-              <span dir="auto" className="truncate text-left">
+              <span dir="auto" className="truncate text-app-start">
                 {client.name}
               </span>
               {client.inSetup ? (
-                <span className="text-xs font-normal text-steel">In setup</span>
+                <span className="text-xs font-normal text-steel">{t("In setup")}</span>
               ) : null}
             </ButtonLink>
           </li>
@@ -230,7 +246,7 @@ function ChooseClient({
           href={NEW_CLIENT_PATH}
           className="w-fit text-sm text-steel underline underline-offset-4 transition-colors duration-200 hover:text-paper"
         >
-          Create a new client project
+          {t("Create a new client project")}
         </Link>
       ) : null}
     </section>
@@ -242,18 +258,25 @@ function BriefHints() {
   return (
     <ul className="flex flex-col gap-1 px-1 text-xs leading-relaxed text-steel">
       <li>
-        We make images, social posts, videos, ads and{" "}
-        <Link href="/logo" className="text-paper underline underline-offset-4">
-          logo ideas
-        </Link>
-        . Websites aren&apos;t built here: contact the ENMO team for those.
+        {rich(
+          "We make images, social posts, videos, ads and <link>logo ideas</link>. Websites aren't built here: contact the ENMO team for those.",
+          {
+            link: (text) => (
+              <Link href="/logo" className="text-paper underline underline-offset-4">
+                {text}
+              </Link>
+            ),
+          },
+        )}
       </li>
       <li>
-        Have your own video to cut into short posts? Add it in{" "}
-        <Link href="/lab" className="text-paper underline underline-offset-4">
-          EnmoLab
-        </Link>
-        .
+        {rich("Have your own video to cut into short posts? Add it in <link>EnmoLab</link>.", {
+          link: (text) => (
+            <Link href="/lab" className="text-paper underline underline-offset-4">
+              {text}
+            </Link>
+          ),
+        })}
       </li>
     </ul>
   );
@@ -264,7 +287,7 @@ function AllCampaigns() {
   const campaigns = useCampaigns();
   if (campaigns.isPending) {
     return (
-      <LoadingRegion label="Loading campaigns">
+      <LoadingRegion label={t("Loading campaigns")}>
         <div className="flex flex-col gap-3">
           <Skeleton className="h-16 w-full rounded-xl" />
           <Skeleton className="h-16 w-full rounded-xl" />
@@ -276,7 +299,7 @@ function AllCampaigns() {
     return (
       <div className="flex flex-col items-start gap-4">
         <FormAlert>{errorMessage(campaigns.error)}</FormAlert>
-        <Button onClick={() => void campaigns.refetch()}>Try again</Button>
+        <Button onClick={() => void campaigns.refetch()}>{t("Try again")}</Button>
       </div>
     );
   }
@@ -290,17 +313,17 @@ function AllCampaigns() {
           id="no-campaigns"
           className="font-display text-lg font-medium tracking-tight text-paper"
         >
-          Nothing here yet.
+          {t("Nothing here yet.")}
         </h2>
         <p className="mt-2 text-sm text-steel">
-          Choose a client above and say what you want. Campaigns show up here.
+          {t("Choose a client above and say what you want. Campaigns show up here.")}
         </p>
       </section>
     );
   }
   return (
     <div className="flex flex-col gap-8">
-      <p className="text-xs font-medium text-steel">Campaigns, by client</p>
+      <p className="text-xs font-medium text-steel">{t("Campaigns, by client")}</p>
       {groupByClient(campaigns.data).map((group) => (
         <section
           key={group.id}
@@ -335,14 +358,29 @@ function CampaignRow({ campaign }: { campaign: CampaignDto }) {
       className="group flex items-center justify-between gap-3 rounded-xl border border-line bg-panel/60 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4 transition duration-200 ease-enmo hover:-translate-y-px hover:border-paper/20 hover:bg-panel"
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span dir="auto" className="truncate text-[15px] text-paper text-left">
+        <span dir="auto" className="truncate text-[15px] text-paper text-app-start">
           {campaign.name}
         </span>
         <span className="text-xs font-medium text-steel">
-          {campaign.brief ? `${campaign.brief.postCount} posts` : "Briefing"}
-          {plan ? ` · plan v${plan.version} ${plan.status.toLowerCase()}` : ""}
-          {" · "}
-          <RelativeTime iso={campaign.createdAt} />
+          {campaign.brief
+            ? plan
+              ? rich("{count} posts · plan v{version} {status} · {time}", {
+                  count: campaign.brief.postCount,
+                  version: plan.version,
+                  status: PLAN_STATUS_WORD[plan.status],
+                  time: <RelativeTime iso={campaign.createdAt} />,
+                })
+              : rich("{count} posts · {time}", {
+                  count: campaign.brief.postCount,
+                  time: <RelativeTime iso={campaign.createdAt} />,
+                })
+            : plan
+              ? rich("Briefing · plan v{version} {status} · {time}", {
+                  version: plan.version,
+                  status: PLAN_STATUS_WORD[plan.status],
+                  time: <RelativeTime iso={campaign.createdAt} />,
+                })
+              : rich("Briefing · {time}", { time: <RelativeTime iso={campaign.createdAt} /> })}
         </span>
       </span>
       <CampaignStatusBadge status={campaign.status} />

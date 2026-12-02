@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import {
   COPY_SHAPE_BY_POST_TYPE,
   EMPTY_CUTAWAY,
@@ -12,7 +13,6 @@ import {
   newCardFor,
   retimeScene,
   syncSceneText,
-  validateCompositionSpec,
   type AdapterFrame,
   type CaptionCard,
   type CaptionLine,
@@ -34,6 +34,7 @@ import {
   type SceneCutaway,
   type Slide,
 } from "@enmo/shared";
+import { validateCompositionSpec } from "@/i18n/shared";
 import { API_URL } from "@/lib/api";
 
 /*
@@ -60,14 +61,14 @@ export interface CutDraft {
 
 /** Why a post can't be edited in the Studio yet, or null when its draft can be made. */
 export function whyNoDraft(post: Pick<PostDto, "type" | "copy" | "variants">): string | null {
-  if (!post.copy) return "The Copywriter hasn't drafted the words yet.";
+  if (!post.copy) return t("The Copywriter hasn't drafted the words yet.");
   const video = COPY_SHAPE_BY_POST_TYPE[post.type] === "script";
-  if (video && !post.copy.script) return "The words have no script to design.";
+  if (video && !post.copy.script) return t("The words have no script to design.");
   if (video && !post.variants.some((variant) => variant.design)) {
-    return "The Visual Director hasn't composed this reel yet; the editor opens once it has.";
+    return t("The Visual Director hasn't composed this reel yet; the editor opens once it has.");
   }
   if (!video && !post.variants.some((variant) => variant.frames.length > 0)) {
-    return "The Adapter hasn't cut this post yet; the editor opens once it has.";
+    return t("The Adapter hasn't cut this post yet; the editor opens once it has.");
   }
   return null;
 }

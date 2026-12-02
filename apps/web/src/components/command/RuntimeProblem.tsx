@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { Button } from "@/components/ui/Button";
 import { runtimeProblem, type useRuntimeCapabilities } from "@/lib/capabilities";
 
@@ -23,7 +24,7 @@ export function RuntimeProblem({
         loading={runtime.fetchStatus === "fetching"}
         onClick={() => void runtime.refetch()}
       >
-        Try again
+        {t("Try again")}
       </Button>
     </div>
   );

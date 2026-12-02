@@ -1,7 +1,9 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useDraggable } from "@dnd-kit/core";
-import { PLATFORM_LABEL, type Platform } from "@enmo/shared";
+import type { Platform } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import type { ReactNode } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { DryRunTag } from "@/components/post/PublishStatus";
@@ -21,6 +23,7 @@ import {
   type CalendarState,
 } from "./calendar-model";
 import { CalendarStateMark, STATE_WORD } from "./CalendarStateMark";
+import { commaList } from "@/lib/comma-list";
 
 /*
  * One item in a day cell: a thumbnail, the time in the client's zone (the viewer's on hover), the
@@ -109,9 +112,9 @@ export function EventChip({
   const draggable = Boolean(dragProps);
 
   const className = cx(
-    "group/event relative flex w-full min-w-0 items-center overflow-hidden rounded-md border text-left transition duration-200 ease-enmo",
+    "group/event relative flex w-full min-w-0 items-center overflow-hidden rounded-md border text-start transition duration-200 ease-enmo",
     // In a month cell every pixel counts: tight gaps, so the time, state and DRY tag all fit.
-    roomy ? "min-h-11 gap-2 py-2 pr-2.5 pl-3" : "gap-1 py-0.5 pr-1 pl-2",
+    roomy ? "min-h-11 gap-2 py-2 pe-2.5 ps-3" : "gap-1 py-0.5 pe-1 ps-2",
     STATE_SURFACE[state],
     item.kind === "proposal"
       ? "hover:border-amber-400"
@@ -130,7 +133,7 @@ export function EventChip({
       <span
         aria-hidden
         className={cx(
-          "absolute inset-y-0 left-0 w-[3px]",
+          "absolute inset-y-0 start-0 w-[3px]",
           PLATFORM_DOT[item.platform],
           item.kind === "ghost" && "opacity-70",
         )}
@@ -160,7 +163,10 @@ export function EventChip({
             line are each isolated, so the separator stays between them. */}
         <span
           dir="auto"
-          className={cx("min-w-0 flex-1 truncate text-left leading-tight text-steel", textClass)}
+          className={cx(
+            "min-w-0 flex-1 truncate text-app-start leading-tight text-steel",
+            textClass,
+          )}
         >
           {roomy && showClient ? (
             <>
@@ -189,11 +195,11 @@ export function EventChip({
       : showClient
         ? item.clientName
         : item.title,
-    item.kind === "job" && item.dryRun ? "Test" : null,
+    item.kind === "job" && item.dryRun ? t("Test") : null,
   ]
     .filter(Boolean)
     .join(" ");
-  const name = `${shown}, ${label}`;
+  const name = commaList([shown, label]);
 
   if (liveUrl && !overlay) {
     return (
@@ -201,7 +207,7 @@ export function EventChip({
         href={liveUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`${name}, open the live post`}
+        aria-label={t("{name}, open the live post", { name })}
         title={title}
         data-state={state}
         className={className}

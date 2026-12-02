@@ -1,5 +1,6 @@
 "use client";
 
+import { intlLocale, t } from "@/i18n";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProviderUsageCard } from "@/components/command/ProviderUsageCard";
 import { RuntimeProblem } from "@/components/command/RuntimeProblem";
@@ -51,7 +52,14 @@ const KIND_TONE: Record<ChangeKind, BadgeTone> = {
   security: "warning",
 };
 
-const DAY = new Intl.DateTimeFormat("en-US", {
+const KIND_LABEL: Record<ChangeKind, string> = {
+  new: t("new##change"),
+  improved: t("improved##change"),
+  fixed: t("fixed##change"),
+  security: t("security##change"),
+};
+
+const DAY = new Intl.DateTimeFormat(intlLocale("en-US"), {
   day: "numeric",
   month: "long",
   year: "numeric",
@@ -68,10 +76,12 @@ export function DeveloperScreen() {
   if (!allowed) {
     return (
       <>
-        <PageHeader hidden title="Developer" />
+        <PageHeader hidden title={t("Developer")} />
         <EmptyState
-          title="Developer isn't open to your role."
-          description="It holds the system's status, its outside connections, usage and updates. Ask an admin or manager."
+          title={t("Developer isn't open to your role.")}
+          description={t(
+            "It holds the system's status, its outside connections, usage and updates. Ask an admin or manager.",
+          )}
         />
       </>
     );
@@ -102,11 +112,13 @@ export function DeveloperScreen() {
     <>
       <PageHeader
         hidden
-        title="Developer"
-        description="How the system runs, what it is connected to, what it uses, and what changed."
+        title={t("Developer")}
+        description={t(
+          "How the system runs, what it is connected to, what it uses, and what changed.",
+        )}
       />
       <Tabs
-        label="Developer"
+        label={t("Developer")}
         value={tab}
         onValueChange={(id) =>
           router.replace(`${pathname}?tab=${developerTabOf(id)}`, { scroll: false })
@@ -125,10 +137,10 @@ function ReadinessCards() {
   return (
     <section aria-labelledby="readiness" className="flex flex-col gap-3">
       <h2 id="readiness" className="text-xs font-medium text-steel">
-        What is ready
+        {t("What is ready")}
       </h2>
       {view === "loading" ? (
-        <LoadingRegion label="Loading what is ready">
+        <LoadingRegion label={t("Loading what is ready")}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((slot) => (
               <Skeleton key={slot} className="h-28 w-full rounded-2xl" />
@@ -138,19 +150,19 @@ function ReadinessCards() {
       ) : view === "failed" || runtime.data === undefined ? (
         <div className="flex flex-col items-start gap-3">
           <FormAlert>
-            The server didn&apos;t say what is ready. Check that the API is up, then try again.
+            {t("The server didn't say what is ready. Check that the API is up, then try again.")}
           </FormAlert>
           <Button
             size="sm"
             loading={runtime.fetchStatus === "fetching"}
             onClick={() => void runtime.refetch()}
           >
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       ) : (
         <ul
-          aria-label="What is ready"
+          aria-label={t("What is ready")}
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
         >
           {readinessCards(runtime.data).map((card) => (
@@ -185,7 +197,7 @@ function RuntimeCard() {
         id="runtime-card"
         className="font-display text-[15px] font-semibold tracking-tight text-paper"
       >
-        Runtime
+        {t("Runtime")}
       </h2>
       {runtime.data !== undefined ? (
         <dl className="flex flex-col gap-2">
@@ -195,7 +207,7 @@ function RuntimeCard() {
               className="flex items-baseline justify-between gap-4 rounded-xl bg-raised px-3 py-2.5"
             >
               <dt className="shrink-0 text-xs font-medium text-steel">{row.label}</dt>
-              <dd className="min-w-0 text-right text-[13px] text-paper">{row.value}</dd>
+              <dd className="min-w-0 text-end text-[13px] text-paper">{row.value}</dd>
             </div>
           ))}
         </dl>
@@ -218,7 +230,7 @@ function Updates() {
   return (
     <div className="flex flex-col gap-4">
       {running ? <p className="text-xs font-medium text-steel">{running}</p> : null}
-      <ol aria-label="Updates" className="flex flex-col gap-4">
+      <ol aria-label={t("Updates")} className="flex flex-col gap-4">
         {CHANGELOG.map((entry) => (
           <li key={entry.date} className="card-shadow rounded-2xl border border-line bg-panel p-5">
             <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -236,7 +248,7 @@ function Updates() {
                     tone={KIND_TONE[item.kind]}
                     className="mt-0.5 w-20 justify-center capitalize"
                   >
-                    {item.kind}
+                    {KIND_LABEL[item.kind]}
                   </Badge>
                   <span className="min-w-0 text-sm leading-relaxed text-paper/90">{item.text}</span>
                 </li>

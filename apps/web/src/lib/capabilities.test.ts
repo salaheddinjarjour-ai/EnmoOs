@@ -57,7 +57,7 @@ describe("modeChips", () => {
     expect(modeChips(LIVE).map((chip) => chip.id)).not.toContain("transcription");
     // Everything else real, the transcripts alone still make the runtime Simulated.
     expect(modeSummary(modeChips({ ...LIVE, transcription: { provider: "mock" } }))).toBe(
-      "Simulated",
+      "simulated",
     );
   });
 
@@ -184,8 +184,8 @@ describe("runtimeProblem", () => {
 
 describe("modeSummary", () => {
   it("says Simulated while anything is, else Limited, else nothing", () => {
-    expect(modeSummary(modeChips(capabilities()))).toBe("Simulated");
-    expect(modeSummary(modeChips({ ...LIVE, videoAssembly: "noop" }))).toBe("Limited");
+    expect(modeSummary(modeChips(capabilities()))).toBe("simulated");
+    expect(modeSummary(modeChips({ ...LIVE, videoAssembly: "noop" }))).toBe("limited");
     expect(modeSummary(modeChips(LIVE))).toBeNull();
     expect(modeSummary([])).toBeNull();
   });

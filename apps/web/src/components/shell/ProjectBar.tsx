@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useId } from "react";
 import { Glyph } from "@/components/ui/NavIcon";
@@ -8,6 +9,7 @@ import { clientSwitchHref, needsClient, showsClientBar } from "@/lib/context-too
 import { useCurrentClientId, useShownClientId } from "@/lib/current-client";
 import { activeNavItem } from "@/lib/nav";
 import { initials } from "./UserMenu";
+import { zoneName } from "@/lib/zone-name";
 
 /*
  * Which client the person is working for, and the one place to change it. It is on every screen
@@ -47,7 +49,7 @@ function useProject() {
     pathname,
     options,
     current,
-    name: current?.name ?? (clientId && clients.isLoading ? "…" : "All clients"),
+    name: current?.name ?? (clientId && clients.isLoading ? "…" : t("All clients")),
   };
 }
 
@@ -68,7 +70,9 @@ function Bar() {
         ) : null}
       </div>
       {current ? (
-        <span className="hidden text-xs font-medium text-steel sm:block">{current.timezone}</span>
+        <span className="hidden text-xs font-medium text-steel sm:block">
+          {zoneName(current.timezone)}
+        </span>
       ) : null}
     </div>
   );
@@ -85,18 +89,18 @@ export function ClientPicker() {
   return (
     <>
       <label htmlFor={selectId} className="sr-only">
-        Client
+        {t("Client")}
       </label>
-      <div className="relative flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 pl-1 transition-colors hover:bg-raised has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-enmo">
+      <div className="relative flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl py-1 pe-2 ps-1 transition-colors hover:bg-raised has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-enmo">
         <span
           aria-hidden
           className="grid size-8 flex-none place-items-center rounded-full bg-enmo-soft text-xs font-semibold text-enmo"
         >
-          {current ? initials(current.name) || "·" : "All"}
+          {current ? initials(current.name) || "·" : t("All")}
         </span>
         <span
           dir="auto"
-          className="min-w-0 truncate text-left font-display text-[15px] font-semibold text-paper"
+          className="min-w-0 truncate text-app-start font-display text-[15px] font-semibold text-paper"
         >
           {name}
         </span>
@@ -113,7 +117,7 @@ export function ClientPicker() {
           }}
           className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
         >
-          {oneClientOnly && current ? null : <option value={ALL}>All clients</option>}
+          {oneClientOnly && current ? null : <option value={ALL}>{t("All clients")}</option>}
           {options.map((client) => (
             <option key={client.id} value={client.id}>
               {client.name}

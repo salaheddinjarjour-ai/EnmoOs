@@ -1,3 +1,4 @@
+import { intlLocale, isArabic, t } from "@/i18n";
 import { QA_STILL_OPEN_HEADING, type CopywriterOutput, type PostDto } from "@enmo/shared";
 
 /* Display helpers for posts and plans. Pure, so they are unit-tested. */
@@ -6,12 +7,12 @@ import { QA_STILL_OPEN_HEADING, type CopywriterOutput, type PostDto } from "@enm
  * Calendar dates ("2027-03-01") are days, not instants: formatting them in the viewer's zone could
  * move them a day, so they are read and written in UTC.
  */
-const CALENDAR_DAY = new Intl.DateTimeFormat("en-GB", {
+const CALENDAR_DAY = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
 });
-const CALENDAR_DAY_YEAR = new Intl.DateTimeFormat("en-GB", {
+const CALENDAR_DAY_YEAR = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -44,6 +45,15 @@ export function formatSeconds(seconds: number): string {
   return `${minutes}:${rest < 10 ? "0" : ""}${restText}`;
 }
 
+/**
+ * 1080 and 1350 → "1080×1350". Width comes first in Arabic too, where two numbers with only a sign
+ * between them would swap places: isolated, they keep their order.
+ */
+export function formatPixels(width: number, height: number): string {
+  const text = `${width}×${height}`;
+  return isArabic() ? `\u2066${text}\u2069` : text;
+}
+
 export interface PreviewText {
   /** The line the viewer sees first. */
   hook: string;
@@ -71,7 +81,10 @@ export function previewText(
         .map((scene) => scene.overlayText.trim())
         .filter(Boolean)
         .slice(0, 3),
-      meta: `${formatSeconds(script.totalDurationSec)} · ${script.scenes.length} scenes`,
+      meta: t("{length} · {count} scenes", {
+        length: formatSeconds(script.totalDurationSec),
+        count: script.scenes.length,
+      }),
     };
   }
   if (copy?.slides && copy.slides.length > 0) {
@@ -82,14 +95,19 @@ export function previewText(
         .map((slide) => slide.headline.trim())
         .filter(Boolean)
         .slice(0, 3),
-      meta: `${copy.slides.length} slides`,
+      meta: t("{count} slides", { count: copy.slides.length }),
     };
   }
   return {
     hook: firstNonEmpty(copy?.onScreenText, post.hook, copy?.caption.split("\n")[0], post.angle),
     lines: [],
-    meta: post.type === "STORY" ? "Story" : "Static",
+    meta: post.type === "STORY" ? t("Story") : t("Static"),
   };
+}
+
+/** Manager QA's notes: its own words, under the heading the pipeline adds to what is left open. */
+export function qaNotesText(qaNotes: string): string {
+  return qaNotes.replace(QA_STILL_OPEN_HEADING, t("Still open after the automatic revision:"));
 }
 
 /**
@@ -100,5 +118,5 @@ export function qaNoteOf(qaNotes: string | null): { text: string; open: boolean 
   if (!qaNotes?.trim()) return null;
   const at = qaNotes.indexOf(QA_STILL_OPEN_HEADING);
   if (at < 0) return { text: qaNotes.trim(), open: false };
-  return { text: qaNotes.slice(at).trim(), open: true };
+  return { text: qaNotesText(qaNotes.slice(at).trim()), open: true };
 }

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { PostClientReview } from "@enmo/shared";
 import { cx } from "@/components/ui/cx";
 import { clientReviewLine, clientReviewTone } from "./review-model";
@@ -27,7 +28,7 @@ export function ClientAnswerLine({
         className,
       )}
     >
-      <span className="font-medium">Client</span> · {line}
+      <span className="font-medium">{t("Client")}</span> · {line}
     </p>
   );
 }

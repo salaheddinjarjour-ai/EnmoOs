@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage, tPlural } from "@/i18n";
 import { ONBOARDING_LIMITS, type ClientDto, type OnboardingProposalDto } from "@enmo/shared";
 import { useRef, useState } from "react";
 import { EditorSection } from "@/components/clients/EditorFrame";
@@ -63,23 +64,25 @@ export function OnboardingPanel({
     );
     setSending(null);
     const failures = uploadFailuresLine(results);
-    if (failures) toast.error("Some files did not arrive", failures);
-    else toast.success("Files added", "The material is read in a moment.");
+    if (failures) toast.error(t("Some files did not arrive"), failures);
+    else toast.success(t("Files added"), t("The material is read in a moment."));
   }
 
   return (
     <EditorSection
-      title="Onboarding"
-      description="The agent reads the client's files and website and proposes the profile. Nothing changes until you accept it."
+      title={t("Onboarding")}
+      description={t(
+        "The agent reads the client's files and website and proposes the profile. Nothing changes until you accept it.",
+      )}
     >
-      <div role="region" aria-label="Onboarding" className="flex flex-col gap-6">
+      <div role="region" aria-label={t("Onboarding")} className="flex flex-col gap-6">
         {proposals.isError ? (
           <div className="flex flex-col items-start gap-4">
             <FormAlert>{errorMessage(proposals.error)}</FormAlert>
-            <Button onClick={() => void proposals.refetch()}>Try again</Button>
+            <Button onClick={() => void proposals.refetch()}>{t("Try again")}</Button>
           </div>
         ) : proposals.isLoading ? (
-          <LoadingRegion label="Loading the onboarding">
+          <LoadingRegion label={t("Loading the onboarding")}>
             <Skeleton className="h-10 w-full rounded-xl" />
           </LoadingRegion>
         ) : (
@@ -99,7 +102,7 @@ export function OnboardingPanel({
               multiple
               accept={CLIENT_FILE_ACCEPT}
               className="sr-only"
-              aria-label="Add client files"
+              aria-label={t("Add client files")}
               tabIndex={-1}
               onChange={(event) => void addFiles(event.target.files)}
             />
@@ -109,7 +112,9 @@ export function OnboardingPanel({
               loading={sending !== null}
               onClick={() => input.current?.click()}
             >
-              {sending ? `Sending ${sending.done} of ${sending.total}…` : "Add files"}
+              {sending
+                ? t("Sending {done} of {total}…", { done: sending.done, total: sending.total })
+                : t("Add files")}
             </Button>
             <Button
               variant="ghost"
@@ -119,13 +124,13 @@ export function OnboardingPanel({
                 request.mutate(undefined, {
                   onSuccess: () =>
                     toast.show({
-                      title: "Reading the material",
-                      description: "The proposal appears here in a minute.",
+                      title: t("Reading the material"),
+                      description: t("The proposal appears here in a minute."),
                     }),
                 })
               }
             >
-              {active ? "Reading" : "Read the material again"}
+              {active ? t("Reading") : t("Read the material again")}
             </Button>
           </div>
         ) : (
@@ -184,7 +189,7 @@ function Questions({
       })
       .then(() => {
         setAnswers({});
-        toast.success("Answers filled in", "Check the fields below, then accept.");
+        toast.success(t("Answers filled in"), t("Check the fields below, then accept."));
       })
       .catch(() => undefined);
   }
@@ -192,18 +197,18 @@ function Questions({
   return (
     <form
       noValidate
-      aria-label="Questions"
+      aria-label={t("Questions")}
       onSubmit={(event) => {
         event.preventDefault();
         if (canWrite && filled.length > 0) send();
       }}
       className="flex flex-col gap-4 rounded-xl border border-line bg-paper/[0.02] p-5"
     >
-      <p className="text-sm text-paper">The material does not say:</p>
+      <p className="text-sm text-paper">{t("The material does not say:")}</p>
       {open.map((question) => (
         <Textarea
           key={question.id}
-          label={question.question}
+          label={<bdi>{question.question}</bdi>}
           rows={2}
           maxLength={ONBOARDING_LIMITS.noteChars}
           value={answers[question.id] ?? ""}
@@ -221,7 +226,7 @@ function Questions({
             loading={answer.isPending}
             disabled={filled.length === 0}
           >
-            Send answers
+            {t("Send answers")}
           </Button>
         </div>
       ) : null}
@@ -234,9 +239,12 @@ function Sources({ proposal }: { proposal: OnboardingProposalDto }) {
   return (
     <details className="rounded-xl border border-line px-4 py-3">
       <summary className="cursor-pointer text-sm text-steel">
-        Details · {proposal.sources.length} {proposal.sources.length === 1 ? "source" : "sources"}
+        {tPlural(proposal.sources.length, {
+          one: "Details · {count} source",
+          other: "Details · {count} sources",
+        })}
       </summary>
-      <ul className="mt-3 flex flex-col divide-y divide-line" aria-label="Sources">
+      <ul className="mt-3 flex flex-col divide-y divide-line" aria-label={t("Sources")}>
         {proposal.sources.map((source) => {
           const words = SOURCE_WORDS[source.status];
           return (
@@ -245,10 +253,10 @@ function Sources({ proposal }: { proposal: OnboardingProposalDto }) {
               className="flex flex-wrap items-center gap-2 py-2"
             >
               <Badge tone={words.tone}>{words.label}</Badge>
-              <span className="truncate text-sm text-paper text-left" dir="auto">
+              <span className="truncate text-sm text-paper text-app-start" dir="auto">
                 {source.label}
               </span>
-              <span className="text-xs text-steel">{source.detail}</span>
+              <span className="text-xs text-steel">{tMessage(source.detail)}</span>
             </li>
           );
         })}

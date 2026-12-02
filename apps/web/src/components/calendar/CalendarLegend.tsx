@@ -1,5 +1,7 @@
+import { t } from "@/i18n";
 import { DryRunTag } from "@/components/post/PublishStatus";
 import { cx } from "@/components/ui/cx";
+import { useScrollsSideways } from "@/hooks/useScrollsSideways";
 import { CALENDAR_LEGEND, STATE_SURFACE } from "./calendar-model";
 import { CalendarStateMark } from "./CalendarStateMark";
 
@@ -14,11 +16,14 @@ import { CalendarStateMark } from "./CalendarStateMark";
  */
 
 export function CalendarLegend({ className }: { className?: string }) {
+  const [row, scrolls] = useScrollsSideways<HTMLUListElement>();
   return (
     <ul
-      aria-label="What the calendar shows"
+      ref={row}
+      tabIndex={scrolls ? 0 : undefined}
+      aria-label={t("What the calendar shows")}
       // One line on a phone, swiped sideways, so the month still starts near the top.
-      className={cx("chip-row gap-x-4 gap-y-2 max-sm:whitespace-nowrap", className)}
+      className={cx("relative chip-row gap-x-4 gap-y-2 max-sm:whitespace-nowrap", className)}
     >
       {CALENDAR_LEGEND.map((entry) => (
         <li key={entry.id} title={entry.note} className="flex items-center gap-1.5">

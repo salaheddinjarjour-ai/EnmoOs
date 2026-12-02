@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ApprovalStep } from "@enmo/shared";
 
 /*
@@ -18,7 +19,7 @@ export function nextStepDefaults(steps: readonly ApprovalStep[]): ApprovalStep {
   const approverUserIds =
     previous && previous.approverRoles.length === 0 ? [...previous.approverUserIds] : [];
   return {
-    name: `Step ${steps.length + 1}`,
+    name: t("Step {count}", { count: steps.length + 1 }),
     approverRoles,
     approverUserIds,
     minApprovals: 1,

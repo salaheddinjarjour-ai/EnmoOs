@@ -1,11 +1,6 @@
-import {
-  AGENT_LABEL,
-  AGENT_PROGRESS_VERB,
-  type AgentName,
-  type CampaignDto,
-  type ChatMessageDto,
-  type ProgressEntry,
-} from "@enmo/shared";
+import { t, tPlural, apart } from "@/i18n";
+import type { AgentName, CampaignDto, ChatMessageDto, ProgressEntry } from "@enmo/shared";
+import { AGENT_LABEL, AGENT_PROGRESS_VERB } from "@/i18n/shared";
 import { managerThinking } from "./thread-model";
 
 /*
@@ -47,7 +42,15 @@ function finished(entry: ProgressEntry | undefined): boolean {
 
 /** "Copywriter writing · Visual Director rendering" */
 function doing(agents: readonly AgentName[]): string {
-  return agents.map((agent) => `${AGENT_LABEL[agent]} ${AGENT_PROGRESS_VERB[agent]}`).join(" · ");
+  return agents
+    .map((agent) =>
+      t("{agent} {activity}", {
+        agent: AGENT_LABEL[agent],
+        activity: AGENT_PROGRESS_VERB[agent],
+      }),
+    )
+    .map(apart)
+    .join(" · ");
 }
 
 export function teamSteps(
@@ -67,23 +70,23 @@ export function teamSteps(
     status === "BRIEFING"
       ? {
           id: "brief",
-          label: "Brief",
+          label: t("Brief"),
           agents: ["MANAGER"],
           busy: thinking ? ["MANAGER"] : [],
           state: thinking ? "active" : "you",
           note: thinking
-            ? "The Manager is reading your brief"
+            ? t("The Manager is reading your brief")
             : lastTurn?.kind === "CLARIFY"
-              ? "The Manager asked you one question"
-              : "Waiting for your brief",
+              ? t("The Manager asked you one question")
+              : t("Waiting for your brief"),
         }
       : {
           id: "brief",
-          label: "Brief",
+          label: t("Brief"),
           agents: ["MANAGER"],
           busy: [],
           state: "done",
-          note: "Brief locked",
+          note: t("Brief locked"),
         };
 
   // Plan: the Manager drafts it with the Strategist's angle, and waits for a human.
@@ -91,48 +94,48 @@ export function teamSteps(
   if (status === "BRIEFING") {
     plan = {
       id: "plan",
-      label: "Plan",
+      label: t("Plan"),
       agents: ["MANAGER", "STRATEGIST"],
       busy: [],
       state: "upcoming",
-      note: "Next: the plan",
+      note: t("Next: the plan"),
     };
   } else if (status === "PLANNING") {
     plan =
       graph?.status === "PROPOSED" && !thinking
         ? {
             id: "plan",
-            label: "Plan",
+            label: t("Plan"),
             agents: ["MANAGER", "STRATEGIST"],
             busy: [],
             state: "you",
-            note: `Plan v${graph.version} is waiting for your approval`,
+            note: t("Plan v{version} is waiting for your approval", { version: graph.version }),
           }
         : thinking
           ? {
               id: "plan",
-              label: "Plan",
+              label: t("Plan"),
               agents: ["MANAGER", "STRATEGIST"],
               busy: ["MANAGER"],
               state: "active",
-              note: "The Manager is drafting the plan",
+              note: t("The Manager is drafting the plan"),
             }
           : {
               id: "plan",
-              label: "Plan",
+              label: t("Plan"),
               agents: ["MANAGER", "STRATEGIST"],
               busy: [],
               state: "you",
-              note: "Tell the Manager what to adjust",
+              note: t("Tell the Manager what to adjust"),
             };
   } else {
     plan = {
       id: "plan",
-      label: "Plan",
+      label: t("Plan"),
       agents: ["MANAGER", "STRATEGIST"],
       busy: inFlight(entryOf(entries, "STRATEGIST")) ? ["STRATEGIST"] : [],
       state: inFlight(entryOf(entries, "STRATEGIST")) ? "active" : "done",
-      note: graph ? `Plan v${graph.version} approved` : "Plan approved",
+      note: graph ? t("Plan v{version} approved", { version: graph.version }) : t("Plan approved"),
     };
   }
 
@@ -144,7 +147,7 @@ export function teamSteps(
     creators.length > 0 && creators.every((agent) => finished(entryOf(entries, agent)));
   const create: TeamStep = {
     id: "create",
-    label: "Create",
+    label: t("Create##step"),
     agents: ["COPYWRITER", "VISUAL_DIRECTOR", "ADAPTER"],
     busy: creating,
     state: !AFTER_PLAN.has(status)
@@ -155,20 +158,20 @@ export function teamSteps(
           ? "active"
           : "done",
     note: !AFTER_PLAN.has(status)
-      ? "Copy, visuals and platform cuts"
+      ? t("Copy, visuals and platform cuts")
       : stuck
-        ? "An agent needs your input"
+        ? t("An agent needs your input")
         : creating.length > 0
           ? doing(creating)
           : created
-            ? "Every post written, rendered and cut"
-            : "Starting work",
+            ? t("Every post written, rendered and cut")
+            : t("Starting work"),
   };
 
   // Approve: the posts wait on a person.
   const approve: TeamStep = {
     id: "approve",
-    label: "Approve",
+    label: t("Approve##step"),
     agents: [],
     busy: [],
     state:
@@ -179,8 +182,11 @@ export function teamSteps(
           : "upcoming",
     note:
       waitingApprovals > 0
-        ? `${waitingApprovals} ${waitingApprovals === 1 ? "post is" : "posts are"} waiting for you`
-        : "Each post is signed off before it goes out",
+        ? tPlural(waitingApprovals, {
+            one: "{count} post is waiting for you",
+            other: "{count} posts are waiting for you",
+          })
+        : t("Each post is signed off before it goes out"),
   };
 
   // Publish and learn: the Publisher slots the posts; the Analyst reads the results each Monday.
@@ -190,7 +196,7 @@ export function teamSteps(
   const releasing = status === "ACTIVE" || (status === "PRODUCING" && approve.state === "done");
   const publish: TeamStep = {
     id: "publish",
-    label: "Publish",
+    label: t("Publish##step"),
     agents: ["PUBLISHER"],
     busy: inFlight(publisher) ? ["PUBLISHER"] : [],
     state: inFlight(publisher)
@@ -203,18 +209,18 @@ export function teamSteps(
     note: inFlight(publisher)
       ? doing(["PUBLISHER"])
       : status === "COMPLETED"
-        ? "Everything has gone out"
+        ? t("Everything has gone out")
         : releasing
-          ? "Approved posts go out in their slots"
-          : "Scheduled at the best times",
+          ? t("Approved posts go out in their slots")
+          : t("Scheduled at the best times"),
   };
   const learn: TeamStep = {
     id: "learn",
-    label: "Learn",
+    label: t("Learn"),
     agents: ["ANALYST"],
     busy: [],
     state: status === "COMPLETED" ? "done" : "upcoming",
-    note: "The Analyst reads the results every Monday",
+    note: t("The Analyst reads the results every Monday"),
   };
 
   return [brief, plan, create, approve, publish, learn];
@@ -224,5 +230,5 @@ export function teamSteps(
 export function teamHeadline(steps: readonly TeamStep[]): string {
   const step =
     steps.find((item) => item.state === "you") ?? steps.find((item) => item.state === "active");
-  return step?.note ?? (steps.every((item) => item.state === "done") ? "All done" : "");
+  return step?.note ?? (steps.every((item) => item.state === "done") ? t("All done") : "");
 }

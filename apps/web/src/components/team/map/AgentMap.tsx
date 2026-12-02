@@ -1,6 +1,8 @@
 "use client";
 
-import { AGENT_LABEL, type AgentName, type TeamSkillDto } from "@enmo/shared";
+import { t } from "@/i18n";
+import type { AgentName, TeamSkillDto } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { AGENT_MONOGRAM } from "@/components/agent/AgentAvatar";
 import { Button } from "@/components/ui/Button";
@@ -39,11 +41,11 @@ import {
  */
 
 const STATE_LABEL: Readonly<Record<NodeState, string>> = {
-  idle: "idle",
-  queued: "queued",
-  running: "working",
-  done: "just finished",
-  stuck: "needs a person",
+  idle: t("idle##agent"),
+  queued: t("queued##agent"),
+  running: t("working##agent"),
+  done: t("just finished"),
+  stuck: t("needs a person"),
 };
 
 /** The map's own styles: the pulse and the flow, both off under prefers-reduced-motion. */
@@ -157,7 +159,7 @@ export function AgentMap({
   return (
     <section aria-labelledby="map-heading" className="flex flex-col gap-4">
       <h2 id="map-heading" className="sr-only">
-        Agent connection map
+        {t("Agent connection map")}
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <p
@@ -169,7 +171,7 @@ export function AgentMap({
         </p>
         <div className="flex flex-wrap items-end gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:col-span-2">
           <Select
-            label="Client"
+            label={t("Client")}
             labelHidden
             value={clientId ?? ""}
             onChange={(event) => {
@@ -177,7 +179,7 @@ export function AgentMap({
               setCampaignId(null);
             }}
             options={[
-              { value: "", label: "All clients" },
+              { value: "", label: t("All clients") },
               ...(clients.data ?? [])
                 .filter((client) => client.archivedAt === null)
                 .map((client) => ({ value: client.id, label: client.name })),
@@ -185,19 +187,19 @@ export function AgentMap({
             selectClassName="h-9 text-xs sm:min-w-40"
           />
           <Select
-            label="Campaign"
+            label={t("Campaign")}
             labelHidden
             value={campaignId ?? ""}
             onChange={(event) => setCampaignId(event.target.value || null)}
             options={[
-              { value: "", label: "All briefs" },
+              { value: "", label: t("All briefs") },
               ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name })),
             ]}
             selectClassName="h-9 text-xs sm:min-w-40"
           />
           {replay ? (
             <Button size="sm" onClick={() => setReplay(null)}>
-              Stop replay
+              {t("Stop replay")}
             </Button>
           ) : (
             <Button
@@ -206,11 +208,11 @@ export function AgentMap({
               disabled={!live?.lastRun}
               title={
                 live?.lastRun
-                  ? `Replay ${live.lastRun.campaignName}`
-                  : "No brief has run for this filter yet"
+                  ? t("Replay {campaignName}", { campaignName: live.lastRun.campaignName })
+                  : t("No brief has run for this filter yet")
               }
             >
-              Replay last brief
+              {t("Replay last brief")}
             </Button>
           )}
         </div>
@@ -219,9 +221,10 @@ export function AgentMap({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="rounded-2xl border border-line bg-panel p-2">
           <svg
+            direction="ltr"
             viewBox={`0 0 ${width} ${MAP_HEIGHT}`}
             role="group"
-            aria-label="Agents and the handoffs between them"
+            aria-label={t("Agents and the handoffs between them")}
             className="h-auto w-full select-none"
           >
             <style>{MAP_CSS}</style>
@@ -256,7 +259,13 @@ export function AgentMap({
                     on && "map-edge-active",
                   )}
                 >
-                  <title>{`${AGENT_LABEL[edge.from]} → ${AGENT_LABEL[edge.to]}: ${edge.label}`}</title>
+                  <title>
+                    {t("{from} → {to}: {handoff}", {
+                      from: AGENT_LABEL[edge.from],
+                      to: AGENT_LABEL[edge.to],
+                      handoff: edge.label,
+                    })}
+                  </title>
                 </line>
               );
             })}
@@ -269,7 +278,10 @@ export function AgentMap({
                   role="button"
                   tabIndex={0}
                   aria-pressed={on}
-                  aria-label={`${node.label}, ${STATE_LABEL[state]}`}
+                  aria-label={t("{agent}, {state}", {
+                    agent: node.label,
+                    state: STATE_LABEL[state],
+                  })}
                   data-agent-node={node.agent}
                   data-state={state}
                   transform={`translate(${node.x} ${node.y})`}

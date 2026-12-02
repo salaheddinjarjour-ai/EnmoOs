@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { newBriefHref } from "@/components/results/insights-model";
 
 /*
@@ -8,22 +9,30 @@ import { newBriefHref } from "@/components/results/insights-model";
  */
 
 /** Under every set's directions: these are ideas, not a brand. */
-export const LOGO_RIGHTS_NOTE =
-  "Illustrative marks only. Final brand use needs a proper design and rights review.";
+export const LOGO_RIGHTS_NOTE = t(
+  "Illustrative marks only. Final brand use needs a proper design and rights review.",
+);
 
 /** "Direction 1", for the idea at `index` (0-based) of a set. */
 export function directionLabel(index: number): string {
-  return `Direction ${index + 1}`;
+  return t("Direction {number}", { number: index + 1 });
 }
 
 /** What a set's ideas are called together: "Three directions" when all three came. */
 export function directionsHeading(count: number): string {
-  return count === 3 ? "Three directions" : count === 1 ? "One direction" : "Directions";
+  return count === 3 ? t("Three directions") : count === 1 ? t("One direction") : t("Directions");
 }
 
 /** The Brief composer's text for taking one direction further, naming the business and concept. */
 export function logoBriefText(businessName: string, concept: string, index: number): string {
-  return `Take logo ${directionLabel(index).toLowerCase()} for ${businessName.trim()} further: “${concept.trim()}”. Keep the idea and suggest how to finish it: the lettering, the colours, and how it reads at a small size.`;
+  return t(
+    "Take logo direction {number} for {businessName} further: “{concept}”. Keep the idea and suggest how to finish it: the lettering, the colours, and how it reads at a small size.",
+    {
+      number: index + 1,
+      businessName: businessName.trim(),
+      concept: concept.trim(),
+    },
+  );
 }
 
 /** Whether a set was made for this client: the same name, trimmed, in any case. */

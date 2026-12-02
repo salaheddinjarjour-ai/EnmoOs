@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tMessage } from "@/i18n";
 import { WhatsAppNumber } from "@enmo/shared";
 import { useState } from "react";
 import { Input } from "@/components/ui/Input";
@@ -13,17 +14,17 @@ import { errorMessage } from "@/lib/api";
  */
 export function WhatsAppNumberField({
   userId,
-  whose,
+  owner,
   phone,
-  label = "WhatsApp number",
+  label = t("WhatsApp number"),
   labelHidden = false,
   hint,
   placeholder = "+20 100 123 4567",
   className,
 }: {
   userId: string;
-  /** Whose number it is, for the saved message: "Sara's", or "your". */
-  whose: string;
+  /** Whose number it is, for the saved message; without a name it is the viewer's own. */
+  owner?: string;
   phone: string;
   label?: string;
   labelHidden?: boolean;
@@ -42,16 +43,23 @@ export function WhatsAppNumberField({
     setValue(phone);
   }
   const parsed = WhatsAppNumber.safeParse(value);
-  const error = parsed.success ? undefined : parsed.error.issues[0]?.message;
+  const error = parsed.success ? undefined : tMessage(parsed.error.issues[0]?.message ?? "");
+
+  const savedNotice = (kept: boolean) => {
+    if (owner === undefined)
+      return kept ? t("Saved your WhatsApp number") : t("Removed your number");
+    return kept
+      ? t("Saved {name}'s WhatsApp number", { name: owner })
+      : t("Removed {name}'s number", { name: owner });
+  };
 
   const save = () => {
     if (!parsed.success || parsed.data === phone) return;
     set.mutate(
       { userId, phone: parsed.data },
       {
-        onSuccess: () =>
-          toast.success(parsed.data ? `Saved ${whose} WhatsApp number` : `Removed ${whose} number`),
-        onError: (failure) => toast.error("The number wasn't saved", errorMessage(failure)),
+        onSuccess: () => toast.success(savedNotice(parsed.data !== "")),
+        onError: (failure) => toast.error(t("The number wasn't saved"), errorMessage(failure)),
       },
     );
   };
@@ -63,6 +71,9 @@ export function WhatsAppNumberField({
       hint={error ? undefined : hint}
       error={value.trim() !== phone ? error : undefined}
       type="tel"
+      // A number keeps its + in front in Arabic too.
+      dir="ltr"
+      inputClassName="text-app-start"
       inputMode="tel"
       autoComplete="tel"
       value={value}

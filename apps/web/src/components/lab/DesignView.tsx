@@ -1,5 +1,6 @@
 "use client";
 
+import { rich, t } from "@/i18n";
 import type { ClientListItem, DesignArtifactDto } from "@enmo/shared";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button, ButtonLink, Spinner } from "@/components/ui/Button";
@@ -151,11 +152,11 @@ export function DesignView({
           ) : null}
           {canReload(state) ? (
             <Button size="sm" onClick={again} disabled={state.kind === "opening"}>
-              Reload
+              {t("Reload")}
             </Button>
           ) : null}
           <Button size="sm" onClick={onClose}>
-            Close
+            {t("Close")}
           </Button>
         </div>
       </div>
@@ -251,11 +252,13 @@ function Body({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-raised px-4 py-3"
         >
           <p className="min-w-0 text-sm text-paper">
-            <span dir="auto">{client?.name}</span> is still being set up. Open its project first,
-            then design for it here.
+            {rich(
+              "{client} is still being set up. Open its project first, then design for it here.",
+              { client: <span dir="auto">{client?.name}</span> },
+            )}
           </p>
           <ButtonLink href={setupPath(state.clientId)} variant="primary" size="sm">
-            Continue setup
+            {t("Continue setup")}
           </ButtonLink>
         </div>
       );
@@ -266,7 +269,9 @@ function Body({
         <div className="flex flex-col items-start gap-4">
           <FormAlert>{state.message}</FormAlert>
           {state.retry ? (
-            <Button onClick={state.of === "clients" ? onRetryClients : onAgain}>Try again</Button>
+            <Button onClick={state.of === "clients" ? onRetryClients : onAgain}>
+              {t("Try again")}
+            </Button>
           ) : null}
         </div>
       );
@@ -325,22 +330,23 @@ function ChooseClient({ clients }: { clients: readonly ClientListItem[] }) {
           id="design-choose-client"
           className="font-display text-lg font-semibold tracking-tight text-paper"
         >
-          Choose a client
+          {t("Choose a client")}
         </h2>
         <p className="text-sm leading-relaxed text-steel">
-          Each client has a design workspace of its own. Choose whose to open, here or in the bar at
-          the top.
+          {t(
+            "Each client has a design workspace of its own. Choose whose to open, here or in the bar at the top.",
+          )}
         </p>
       </div>
       <ul className="flex flex-wrap gap-2">
         {sorted.map((item) => (
           <li key={item.id} className="max-w-full min-w-0">
             <ButtonLink href={designHref(item.id)} className="max-w-full">
-              <span dir="auto" className="truncate text-left">
+              <span dir="auto" className="truncate text-app-start">
                 {item.name}
               </span>
               {item.inSetup ? (
-                <span className="text-xs font-normal text-steel">In setup</span>
+                <span className="text-xs font-normal text-steel">{t("In setup")}</span>
               ) : null}
             </ButtonLink>
           </li>

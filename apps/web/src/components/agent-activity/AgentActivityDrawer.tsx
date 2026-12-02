@@ -1,11 +1,14 @@
 "use client";
 
-import { AGENT_LABEL, type AgentName, type AgentRunDto, type Issue } from "@enmo/shared";
+import { intlLocale, rich, t, tMessage } from "@/i18n";
+import type { AgentName, AgentRunDto, Issue } from "@enmo/shared";
+import { AGENT_LABEL } from "@/i18n/shared";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AgentAvatar } from "@/components/agent/AgentAvatar";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { UserText } from "@/components/ui/UserText";
 import { useAgentRun, useAgentRuns, useLiveAttempts } from "@/hooks/useAgentActivity";
 import { useCampaignTasks } from "@/hooks/useCampaigns";
 import {
@@ -69,9 +72,9 @@ export function AgentActivityDrawer({
         if (event.target === event.currentTarget) onClose();
       }}
       className={cx(
-        "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-4xl overflow-visible bg-transparent p-0 text-paper",
+        "fixed inset-y-0 end-0 start-auto m-0 h-dvh max-h-dvh w-full max-w-4xl overflow-visible bg-transparent p-0 text-paper",
         "backdrop:bg-void/70 backdrop:backdrop-blur-sm",
-        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 max-sm:starting:translate-x-full max-sm:starting:opacity-100",
+        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 rtl:starting:-translate-x-6 max-sm:starting:translate-x-full max-sm:starting:opacity-100 max-sm:rtl:starting:-translate-x-full",
       )}
     >
       {open && agent ? (
@@ -88,13 +91,13 @@ export function AgentActivityDrawer({
 }
 
 const STATE_BADGE: Readonly<Record<WorkState, { tone: BadgeTone; label: string }>> = {
-  live: { tone: "positive", label: "Live" },
-  waiting: { tone: "neutral", label: "Rendering" },
-  queued: { tone: "muted", label: "Queued" },
-  done: { tone: "neutral", label: "Done" },
-  retrying: { tone: "warning", label: "Retrying" },
-  stopped: { tone: "negative", label: "Needs a human" },
-  failed: { tone: "negative", label: "Call failed" },
+  live: { tone: "positive", label: t("Live##agent") },
+  waiting: { tone: "neutral", label: t("Rendering") },
+  queued: { tone: "muted", label: t("Queued") },
+  done: { tone: "neutral", label: t("Done") },
+  retrying: { tone: "warning", label: t("Retrying") },
+  stopped: { tone: "negative", label: t("Needs a human") },
+  failed: { tone: "negative", label: t("Call failed") },
 };
 
 function DrawerBody({
@@ -136,25 +139,25 @@ function DrawerBody({
   const working = items.some((item) => item.state === "live");
 
   return (
-    <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
+    <div className="flex h-full flex-col border-s border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
       <header className="flex items-start justify-between gap-3 border-b border-line px-4 pt-[calc(0.75rem+var(--safe-top))] pb-3 sm:gap-6 sm:px-6 sm:pt-5 sm:pb-4">
         <div className="flex min-w-0 items-center gap-3.5">
           <AgentAvatar agent={agent} size="lg" active={working} />
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-xs text-steel font-medium">Agent activity</p>
+            <p className="text-xs text-steel font-medium">{t("Agent activity")}</p>
             <h2 id={titleId} className="font-display text-xl font-medium tracking-tight">
               {AGENT_LABEL[agent]}
             </h2>
             <p aria-live="polite" className="tabular-nums text-xs text-steel">
-              {loading ? "Loading…" : summaryLine(items)}
+              {loading ? t("Loading…") : summaryLine(items)}
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
-          className="-mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
+          aria-label={t("Close")}
+          className="-me-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition-colors duration-200 hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
         >
           <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor">
             <path d="M3.5 3.5l9 9m0-9l-9 9" strokeWidth="1.5" strokeLinecap="round" />
@@ -164,7 +167,7 @@ function DrawerBody({
 
       {failed ? (
         <p className="px-6 py-8 text-sm text-steel">
-          Couldn&apos;t load this agent&apos;s work. Close the panel and try again.
+          {t("Couldn't load this agent's work. Close the panel and try again.")}
         </p>
       ) : loading ? (
         <div className="flex flex-col gap-3 px-6 py-6">
@@ -174,7 +177,7 @@ function DrawerBody({
         </div>
       ) : items.length === 0 ? (
         <p className="px-6 py-8 text-sm text-steel">
-          {AGENT_LABEL[agent]} has nothing on this campaign yet.
+          {rich("{agent} has nothing on this campaign yet.", { agent: AGENT_LABEL[agent] })}
         </p>
       ) : (
         <div className="grid grid-cols-1 min-h-0 flex-1 grid-rows-[auto_1fr] md:grid-cols-[15rem_1fr] md:grid-rows-1">
@@ -197,8 +200,8 @@ function WorkList({
 }) {
   return (
     <nav
-      aria-label="This agent's work"
-      className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-3 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4"
+      aria-label={t("This agent's work")}
+      className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-3 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-e md:border-b-0 md:px-3 md:py-4"
     >
       {items.map((item) => {
         const selected = item.id === selectedId;
@@ -209,7 +212,7 @@ function WorkList({
             aria-current={selected ? "true" : undefined}
             onClick={() => onPick(item.id)}
             className={cx(
-              "flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-200 md:shrink",
+              "flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2 text-start transition-colors duration-200 md:shrink",
               selected
                 ? "border-paper/15 bg-paper/[0.06] text-paper"
                 : "border-transparent text-paper/75 hover:bg-paper/[0.03] hover:text-paper",
@@ -221,7 +224,7 @@ function WorkList({
             ) : null}
             <span className="truncate text-[13px]">{actionLabel(item.agent, item.action)}</span>
             {item.attempts.length > 1 ? (
-              <span className="ml-auto tabular-nums text-xs text-steel">
+              <span className="ms-auto tabular-nums text-xs text-steel">
                 ×{item.attempts.length}
               </span>
             ) : null}
@@ -271,7 +274,7 @@ function WorkDetail({ item }: { item: WorkItem }) {
       </div>
 
       {item.attempts.length > 1 ? (
-        <div role="tablist" aria-label="Attempts" className="mt-4 flex flex-wrap gap-1.5">
+        <div role="tablist" aria-label={t("Attempts")} className="mt-4 flex flex-wrap gap-1.5">
           {item.attempts.map((attempt) => {
             const outcome = outcomeOf(attempt);
             const selected = attempt.key === current?.key;
@@ -289,11 +292,11 @@ function WorkDetail({ item }: { item: WorkItem }) {
                     : "border-line text-steel hover:text-paper",
                 )}
               >
-                Attempt {attempt.attempt}
-                <span className="text-steel">
-                  {" · "}
-                  {outcome ? OUTCOME_LABEL[outcome] : "writing"}
-                </span>
+                {rich("Attempt {attempt}<quiet> · {outcome}</quiet>", {
+                  attempt: attempt.attempt,
+                  quiet: (text) => <span className="text-steel">{text}</span>,
+                  outcome: outcome ? OUTCOME_LABEL[outcome] : t("writing##attempt"),
+                })}
               </button>
             );
           })}
@@ -309,8 +312,11 @@ function QueuedNote({ item }: { item: WorkItem }) {
   return (
     <p className="mt-6 max-w-prose text-sm leading-relaxed text-steel">
       {item.state === "stopped"
-        ? "This step stopped before the agent wrote anything. Its card in the thread says why."
-        : `${AGENT_LABEL[item.agent]} starts on this once the steps before it are done. What it thinks and writes will stream in here.`}
+        ? t("This step stopped before the agent wrote anything. Its card in the thread says why.")
+        : t(
+            "{agent} starts on this once the steps before it are done. What it thinks and writes will stream in here.",
+            { agent: AGENT_LABEL[item.agent] },
+          )}
     </p>
   );
 }
@@ -337,7 +343,12 @@ function contentOf(attempt: AttemptView, detail: AgentRunDto | undefined): Attem
     };
   }
   const { run } = attempt;
-  const meta = `${run.model} · ${run.inputTokens.toLocaleString()} in · ${run.outputTokens.toLocaleString()} out · ${(run.latencyMs / 1000).toFixed(1)}s`;
+  const meta = t("{model} · {input} in · {output} out · {seconds}s", {
+    model: run.model,
+    input: run.inputTokens.toLocaleString(intlLocale("en-US")),
+    output: run.outputTokens.toLocaleString(intlLocale("en-US")),
+    seconds: (run.latencyMs / 1000).toFixed(1),
+  });
   if (detail) {
     return {
       thinking: detail.thinking ?? "",
@@ -369,7 +380,7 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
 
   if (!content) {
     return detail.isError ? (
-      <p className="mt-6 text-sm text-steel">Couldn&apos;t load this attempt.</p>
+      <p className="mt-6 text-sm text-steel">{t("Couldn't load this attempt.")}</p>
     ) : (
       <div className="mt-6 flex flex-col gap-3">
         <Skeleton className="h-4 w-2/3" />
@@ -382,12 +393,12 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
 
   return (
     <div className="mt-6 flex flex-col gap-7 animate-fade-in">
-      <Block label="Thinking">
+      <Block label={t("Thinking")}>
         {content.thinking ? (
           <StreamingProse text={content.thinking} streaming={content.streaming && !content.text} />
         ) : (
           <p className="text-sm text-steel">
-            {content.streaming ? "Thinking…" : "No thinking was shared for this attempt."}
+            {content.streaming ? t("Thinking…") : t("No thinking was shared for this attempt.")}
           </p>
         )}
       </Block>
@@ -399,10 +410,12 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
               <li key={index} className="flex gap-2.5 leading-relaxed">
                 {issue.path || outcome !== "API_ERROR" ? (
                   <span className="shrink-0 tabular-nums text-[12px] text-amber-200">
-                    {issue.path || "reply"}
+                    {issue.path || t("reply")}
                   </span>
                 ) : null}
-                <span className="text-paper/85">{issue.message}</span>
+                <span className="text-paper/85">
+                  <UserText>{tMessage(issue.message)}</UserText>
+                </span>
               </li>
             ))}
           </ul>
@@ -410,11 +423,11 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
       ) : null}
 
       {result !== null ? (
-        <Block label="Result">
+        <Block label={t("Result")}>
           <JsonView value={result} />
         </Block>
       ) : (
-        <Block label={content.streaming ? "Writing" : "Reply"}>
+        <Block label={content.streaming ? t("Writing##now") : t("Reply")}>
           <StreamingCode text={content.text} streaming={content.streaming} />
         </Block>
       )}
@@ -422,7 +435,7 @@ function AttemptPanel({ attempt }: { attempt: AttemptView }) {
       {content.input !== undefined && content.input !== null ? (
         <details className="group">
           <summary className="cursor-pointer text-xs text-steel transition-colors duration-200 hover:text-paper font-medium">
-            What it was given
+            {t("What it was given")}
           </summary>
           <div className="mt-3">
             <JsonView value={content.input} />
@@ -448,7 +461,7 @@ function Caret() {
   return (
     <span
       aria-hidden
-      className="ml-0.5 inline-block h-[1.05em] w-[0.5ch] translate-y-[0.15em] animate-caret bg-enmo"
+      className="ms-0.5 inline-block h-[1.05em] w-[0.5ch] translate-y-[0.15em] animate-caret bg-enmo"
     />
   );
 }
@@ -483,7 +496,7 @@ function StreamingProse({ text, streaming }: { text: string; streaming: boolean 
           key={index}
           className="text-[14px] leading-relaxed text-paper/85 [&:not(:first-child)]:mt-3"
         >
-          {paragraph}
+          <UserText>{paragraph}</UserText>
           {streaming && index === paragraphs.length - 1 ? <Caret /> : null}
         </p>
       ))}
@@ -496,7 +509,7 @@ function StreamingCode({ text, streaming }: { text: string; streaming: boolean }
   if (!text) {
     return (
       <p className="text-sm text-steel">
-        {streaming ? "Waiting for the first words…" : "Nothing was written."}
+        {streaming ? t("Waiting for the first words…") : t("Nothing was written.")}
       </p>
     );
   }
@@ -506,7 +519,11 @@ function StreamingCode({ text, streaming }: { text: string; streaming: boolean }
       onScroll={onScroll}
       className="max-h-96 overflow-y-auto rounded-lg border border-line bg-void/40 px-4 py-3.5"
     >
-      <pre className="tabular-nums text-[12px] leading-relaxed break-words whitespace-pre-wrap text-paper/80">
+      {/* The reply as the model writes it, JSON: left to right in either language. */}
+      <pre
+        dir="ltr"
+        className="tabular-nums text-[12px] leading-relaxed break-words whitespace-pre-wrap text-paper/80"
+      >
         {text}
         {streaming ? <Caret /> : null}
       </pre>

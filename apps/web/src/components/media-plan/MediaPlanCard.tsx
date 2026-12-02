@@ -1,12 +1,15 @@
 "use client";
 
-import { formatMinor, mediaPlanApprovalBlock, type MediaPlanDto } from "@enmo/shared";
+import { rich, t, tMessage } from "@/i18n";
+import { formatMinor, type MediaPlanDto } from "@enmo/shared";
+import { mediaPlanApprovalBlock } from "@/i18n/shared";
 import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Name } from "@/components/ui/Name";
 import { Textarea } from "@/components/ui/Textarea";
+import { UserText } from "@/components/ui/UserText";
 import { formatDateTime } from "@/components/ui/time";
 import { useApproveMediaPlan, useReviseMediaPlan } from "@/hooks/useMediaPlans";
 import { errorMessage } from "@/lib/api";
@@ -44,7 +47,7 @@ function Decision({ plan }: { plan: MediaPlanDto }) {
   const [feedback, setFeedback] = useState("");
 
   if (!canApprove) {
-    return <p className="text-sm text-steel">A manager or admin approves media plans.</p>;
+    return <p className="text-sm text-steel">{t("A manager or admin approves media plans.")}</p>;
   }
   const blocked = mediaPlanApprovalBlock(plan, me.data?.user.id ?? "");
 
@@ -70,10 +73,10 @@ function Decision({ plan }: { plan: MediaPlanDto }) {
           disabled={blocked !== null}
           onClick={() => approve.mutate(plan.id)}
         >
-          Approve this plan
+          {t("Approve this plan")}
         </Button>
         <Button variant="secondary" onClick={() => setSendingBack((open) => !open)}>
-          Ask for changes
+          {t("Ask for changes")}
         </Button>
       </div>
       {blocked ? <p className="text-sm text-steel">{blocked}</p> : null}
@@ -81,8 +84,10 @@ function Decision({ plan }: { plan: MediaPlanDto }) {
       {sendingBack ? (
         <form onSubmit={sendBack} className="flex flex-col gap-3">
           <Textarea
-            label="What should change?"
-            hint="The Media Buyer drafts the next version from this, and this version is replaced."
+            label={t("What should change?")}
+            hint={t(
+              "The Media Buyer drafts the next version from this, and this version is replaced.",
+            )}
             value={feedback}
             onChange={(event) => setFeedback(event.target.value)}
             maxLength={1500}
@@ -96,7 +101,7 @@ function Decision({ plan }: { plan: MediaPlanDto }) {
               loading={revise.isPending}
               disabled={!feedback.trim()}
             >
-              Send feedback
+              {t("Send feedback")}
             </Button>
           </div>
           {revise.isError ? <FormAlert>{errorMessage(revise.error)}</FormAlert> : null}
@@ -122,26 +127,31 @@ export function MediaPlanCard({
 
   return (
     <article
-      aria-label={`Version ${plan.version}`}
+      aria-label={t("Version {version}", { version: plan.version })}
       className="flex flex-col gap-4 rounded-xl border border-line bg-void/40 p-4"
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="font-display text-base font-medium text-paper">Version {plan.version}</h3>
+        <h3 className="font-display text-base font-medium text-paper">
+          {t("Version {version}", { version: plan.version })}
+        </h3>
         <Badge tone={statusTone(plan)} dot>
           {statusLabel(plan)}
         </Badge>
         <span className="text-sm text-steel">
-          {formatMinor(plan.totalBudgetMinor, plan.currency)}
-          {plan.requestedBy ? (
-            <>
-              , asked for by <Name>{plan.requestedBy.name}</Name>
-            </>
-          ) : null}
-          , {formatDateTime(plan.createdAt)}
+          {plan.requestedBy
+            ? rich("{money}, asked for by {name}, {time}", {
+                money: formatMinor(plan.totalBudgetMinor, plan.currency),
+                name: <Name>{plan.requestedBy.name}</Name>,
+                time: formatDateTime(plan.createdAt),
+              })
+            : t("{money}, {time}", {
+                money: formatMinor(plan.totalBudgetMinor, plan.currency),
+                time: formatDateTime(plan.createdAt),
+              })}
         </span>
         {written ? (
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => downloadCsv(plan)}>
-            Export CSV
+          <Button size="sm" variant="ghost" className="ms-auto" onClick={() => downloadCsv(plan)}>
+            {t("Export CSV")}
           </Button>
         ) : null}
       </header>
@@ -149,18 +159,22 @@ export function MediaPlanCard({
       {plan.status === "DRAFTING" ? (
         <p role="status" className="text-sm leading-relaxed text-steel">
           {stale
-            ? "This is taking longer than it should. Ask for a new version if it does not appear."
-            : "The Media Buyer is drafting this version. It appears here when it is ready."}
+            ? t(
+                "This is taking longer than it should. Ask for a new version if it does not appear.",
+              )
+            : t("The Media Buyer is drafting this version. It appears here when it is ready.")}
         </p>
       ) : null}
 
       {plan.status === "FAILED" ? (
         <div className="flex flex-col gap-3">
-          <FormAlert>{plan.error ?? "This plan could not be drafted."}</FormAlert>
+          <FormAlert>
+            {plan.error ? tMessage(plan.error) : t("This plan could not be drafted.")}
+          </FormAlert>
           {onAskAgain ? (
             <div>
               <Button variant="secondary" size="sm" onClick={onAskAgain}>
-                Ask again
+                {t("Ask again")}
               </Button>
             </div>
           ) : null}
@@ -169,27 +183,39 @@ export function MediaPlanCard({
 
       {written ? (
         <>
-          <p className="text-sm leading-relaxed text-paper/90">{plan.summary}</p>
+          <p className="text-sm leading-relaxed text-paper/90">
+            <UserText>{plan.summary}</UserText>
+          </p>
           {plan.status === "APPROVED" ? (
             <p className="text-sm leading-relaxed text-steel">
-              Approved by {plan.approvedBy?.name ?? "a manager"}
-              {plan.approvedAt ? `, ${formatDateTime(plan.approvedAt)}` : ""}. A person now applies
-              it by hand in the ad accounts.
+              {plan.approvedAt
+                ? t(
+                    "Approved by {name}, {time}. A person now applies it by hand in the ad accounts.",
+                    {
+                      name: plan.approvedBy?.name ?? t("a manager"),
+                      time: formatDateTime(plan.approvedAt),
+                    },
+                  )
+                : t("Approved by {name}. A person now applies it by hand in the ad accounts.", {
+                    name: plan.approvedBy?.name ?? t("a manager"),
+                  })}
             </p>
           ) : null}
           {plan.status === "SUPERSEDED" ? (
-            <p className="text-sm text-steel">A newer version replaced this one.</p>
+            <p className="text-sm text-steel">{t("A newer version replaced this one.")}</p>
           ) : null}
           {plan.request.trim() ? (
             <details className="text-sm text-steel">
-              <summary className="cursor-pointer">What was asked for</summary>
+              <summary className="cursor-pointer">{t("What was asked for")}</summary>
               <p dir="auto" className="mt-2 whitespace-pre-line leading-relaxed text-paper/80">
                 {plan.request}
               </p>
             </details>
           ) : null}
           <details open={defaultOpen}>
-            <summary className="cursor-pointer text-sm font-medium text-paper">The plan</summary>
+            <summary className="cursor-pointer text-sm font-medium text-paper">
+              {t("The plan")}
+            </summary>
             <div className="mt-4">
               <PlanBody plan={plan} />
             </div>

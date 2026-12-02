@@ -48,6 +48,7 @@ export const brandKitExtractProcessor: JobProcessor = async (job, deps) => {
       "MANAGER.profile",
       { brand: brandContextOf(proposal.client), site },
       { taskId: null, campaignId: null, clientId: proposal.clientId },
+      { readerId: proposal.createdById },
     );
     const run = await deps.prisma.agentRun.findFirst({
       where: { clientId: proposal.clientId, agent: "MANAGER", action: "profile" },

@@ -1,4 +1,6 @@
-import { PLATFORM_LABEL, type Platform } from "@enmo/shared";
+import { t } from "@/i18n";
+import type { Platform } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { cx } from "@/components/ui/cx";
 
@@ -16,7 +18,10 @@ export function PlatformChips({
   className?: string;
 }) {
   return (
-    <ul aria-label="Platforms" className={cx("flex flex-wrap items-center gap-1.5", className)}>
+    <ul
+      aria-label={t("Platforms")}
+      className={cx("flex flex-wrap items-center gap-1.5", className)}
+    >
       {platforms.map((platform) =>
         compact ? (
           <li key={platform} title={PLATFORM_LABEL[platform]} className="inline-flex">
@@ -38,11 +43,11 @@ export function PlatformChips({
 }
 
 const POST_TYPE_LABEL = {
-  REEL: "Reel",
-  TIKTOK: "TikTok",
-  CAROUSEL: "Carousel",
-  STATIC: "Static",
-  STORY: "Story",
+  REEL: t("Reel"),
+  TIKTOK: t("TikTok"),
+  CAROUSEL: t("Carousel"),
+  STATIC: t("Static"),
+  STORY: t("Story"),
 } as const;
 
 /** The post format as a small mono tag. */

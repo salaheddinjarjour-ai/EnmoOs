@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tPlural } from "@/i18n";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
@@ -33,48 +34,48 @@ export function OverviewTiles({
 }) {
   return (
     <section
-      aria-label="Overview"
+      aria-label={t("Overview")}
       className="hero-surface mb-8 grid grid-cols-1 rounded-2xl lg:grid-cols-[minmax(0,1fr)_21rem]"
     >
       <div className="flex min-w-0 flex-col justify-between gap-8 p-5 sm:p-7">
         <LeadStat
           href="/clients"
-          label="Active clients"
+          label={t("Active clients")}
           value={clients}
           detail={
             campaigns === undefined
               ? null
-              : `${campaigns} ${campaigns === 1 ? "campaign" : "campaigns"}`
+              : tPlural(campaigns, { one: "{count} campaign", other: "{count} campaigns" })
           }
         />
         <TokensBar />
       </div>
-      <div className="hero-line flex flex-col border-t lg:border-t-0 lg:border-l">
+      <div className="hero-line flex flex-col border-t lg:border-t-0 lg:border-s">
         <Stat
           href="/approvals"
-          label="Waiting for you"
+          label={t("Waiting for you")}
           value={waiting}
           highlight={Boolean(waiting)}
-          detail={waiting ? "Posts to approve" : "Nothing to approve"}
+          detail={waiting ? t("Posts to approve") : t("Nothing to approve")}
         />
         <Stat
           href="/calendar"
-          label="Scheduled · 7 days"
+          label={t("Scheduled · 7 days")}
           value={upcoming === null ? null : upcoming?.scheduled}
           detail={
             !upcoming
               ? null
               : upcoming.planned > 0
-                ? `${upcoming.planned} more planned, not scheduled yet`
-                : "Publishing slots"
+                ? t("{count} more planned, not scheduled yet", { count: upcoming.planned })
+                : t("Publishing slots")
           }
         />
         <Stat
           href="/lab"
-          label="Rendering now"
+          label={t("Rendering now")}
           value={rendering === null ? null : rendering?.count}
           suffix={rendering?.more ? "+" : undefined}
-          detail={rendering?.count ? "Videos and images" : "Nothing rendering"}
+          detail={rendering?.count ? t("Videos and images") : t("Nothing rendering")}
         />
       </div>
     </section>
@@ -112,7 +113,7 @@ function LeadStat({
         >
           <svg
             viewBox="0 0 16 16"
-            className="size-3"
+            className="flip-rtl size-3"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.6}
@@ -136,7 +137,7 @@ function LeadStat({
         </span>
       )}
       <span className="hero-ink-muted min-h-5 text-sm">
-        {failed ? "Couldn't load. Refresh to try again." : detail}
+        {failed ? t("Couldn't load. Refresh to try again.") : detail}
       </span>
     </Link>
   );
@@ -185,7 +186,7 @@ function Stat({
         </span>
       )}
       <span className="hero-ink-muted col-start-1 row-start-2 min-h-lh text-xs leading-snug">
-        {failed ? "Couldn't load. Refresh to try again." : detail}
+        {failed ? t("Couldn't load. Refresh to try again.") : detail}
       </span>
     </Link>
   );
@@ -194,12 +195,12 @@ function Stat({
 /** Today's tokens: used of the cap, a bar, what is left and when it resets (UTC). */
 function TokensBar() {
   const budget = useBudget();
-  const label = <span className="hero-ink-muted text-[13px] font-medium">Tokens today</span>;
+  const label = <span className="hero-ink-muted text-[13px] font-medium">{t("Tokens today")}</span>;
   if (readFailed(budget)) {
     return (
       <div className="flex flex-col gap-2">
         {label}
-        <span className="hero-ink-muted text-sm">Couldn&apos;t load. Refresh to try again.</span>
+        <span className="hero-ink-muted text-sm">{t("Couldn't load. Refresh to try again.")}</span>
       </div>
     );
   }
@@ -242,16 +243,22 @@ function TokensBar() {
         value={use.fraction}
         fillClassName={use.exhausted ? "bg-[#f87171]" : use.tight ? "bg-[#fcd34d]" : undefined}
         meter={{
-          label: "Daily token budget",
+          label: t("Daily token budget"),
           now: Math.min(used, cap),
           max: cap,
-          text: `${formatTokens(used)} of ${formatTokens(cap)} tokens used today`,
+          text: t("{used} of {cap} tokens used today", {
+            used: formatTokens(used),
+            cap: formatTokens(cap),
+          }),
         }}
       />
       <span className="hero-ink-muted text-xs leading-snug">
         {blockedTasks > 0
-          ? `${blockedTasks} ${blockedTasks === 1 ? "task waits" : "tasks wait"} for the reset`
-          : `${formatTokens(remaining)} left · ${resetLabel(resetsAt)}`}
+          ? tPlural(blockedTasks, {
+              one: "{count} task waits for the reset",
+              other: "{count} tasks wait for the reset",
+            })
+          : `${t("{tokens} left", { tokens: formatTokens(remaining) })} · ${resetLabel(resetsAt)}`}
       </span>
     </div>
   );

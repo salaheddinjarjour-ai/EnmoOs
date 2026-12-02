@@ -1,17 +1,14 @@
 "use client";
 
-import {
-  PLATFORM_LABEL,
-  PLATFORM_LIMITS,
-  type Platform,
-  type PostDto,
-  type VisualStyleTokens,
-} from "@enmo/shared";
+import { rich, t, tMessage } from "@/i18n";
+import { PLATFORM_LIMITS, type Platform, type PostDto, type VisualStyleTokens } from "@enmo/shared";
+import { PLATFORM_LABEL } from "@/i18n/shared";
 import { useState } from "react";
 import { PLATFORM_DOT } from "@/components/clients/platforms";
 import { cx } from "@/components/ui/cx";
 import { Tabs } from "@/components/ui/Tabs";
 import { useRuntimeCapabilities } from "@/lib/capabilities";
+import { HashtagLine } from "./HashtagLine";
 import { publishLine } from "./publishing";
 import { DryRunTag, PublishMark } from "./PublishStatus";
 import { FrameThumb, VariantPreview } from "./VariantPreview";
@@ -57,7 +54,7 @@ export function VariantTabs({
   if (tabs.length === 0) return null;
   return (
     <Tabs
-      label="Platform variants"
+      label={t("Platform variants")}
       value={active}
       onValueChange={setActive}
       panelClassName="pt-5"
@@ -92,14 +89,14 @@ function TabLabel({ tab }: { tab: VariantTab }) {
         <span className="tabular-nums text-xs text-steel">{aspectOf(tab.format)}</span>
       ) : null}
       {status === "PUBLISHED" && tab.publish?.dryRun === true ? (
-        <span className="sr-only">, not posted (test)</span>
+        <span className="sr-only">{t(", not posted (test)")}</span>
       ) : status === "PUBLISHED" ? (
-        <span title="Live" className="size-1.5 animate-agent-pulse rounded-full bg-enmo">
-          <span className="sr-only">, live</span>
+        <span title={t("Live")} className="size-1.5 animate-agent-pulse rounded-full bg-enmo">
+          <span className="sr-only">{t(", live")}</span>
         </span>
       ) : status === "FAILED" ? (
-        <span title="Failed" className="size-1.5 rounded-full bg-red-400">
-          <span className="sr-only">, failed</span>
+        <span title={t("Failed##publishing")} className="size-1.5 rounded-full bg-red-400">
+          <span className="sr-only">{t(", failed")}</span>
         </span>
       ) : null}
     </>
@@ -126,8 +123,11 @@ function VariantPanel({
       {tab.format ? (
         <div className="flex min-w-[15rem] flex-1 flex-col gap-5">
           <p className="text-xs text-steel font-medium">
-            {formatFacts(tab.format, tab.kind, frames.length)}
-            {frames.length === 0 ? " · not cut yet" : ""}
+            {frames.length === 0
+              ? t("{facts} · not cut yet", {
+                  facts: formatFacts(tab.format, tab.kind, frames.length),
+                })
+              : formatFacts(tab.format, tab.kind, frames.length)}
           </p>
           <PublishState tab={tab} timeZone={timeZone} />
           {tab.platform === "TIKTOK" ? <TikTokRules /> : null}
@@ -144,7 +144,7 @@ function PublishState({ tab, timeZone }: { tab: VariantTab; timeZone: string }) 
   const line = publishLine(tab.publish, timeZone);
   return (
     <section
-      aria-label={`${PLATFORM_LABEL[tab.platform]} publishing`}
+      aria-label={t("{platform} publishing", { platform: PLATFORM_LABEL[tab.platform] })}
       className="flex flex-col gap-2"
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -159,12 +159,19 @@ function PublishState({ tab, timeZone }: { tab: VariantTab; timeZone: string }) 
           rel="noopener noreferrer"
           className="self-start text-sm text-paper underline decoration-paper/30 underline-offset-4 transition-colors duration-200 hover:decoration-paper"
         >
-          View live post<span aria-hidden> ↗</span>
+          {t("View live post")}
+          <span aria-hidden>
+            {" "}
+            <span className="flip-rtl">↗</span>
+          </span>
         </a>
       ) : null}
       {line.error ? (
-        <p className="rounded-md border border-red-400/25 bg-red-500/[0.06] px-2.5 py-1.5 text-xs text-red-200">
-          {line.error}
+        <p
+          dir="auto"
+          className="rounded-md border border-red-400/25 bg-red-500/[0.06] px-2.5 py-1.5 text-xs text-red-200 text-app-start"
+        >
+          {tMessage(line.error)}
         </p>
       ) : null}
     </section>
@@ -177,19 +184,28 @@ function TikTokRules() {
   const audited = runtime.data?.tiktok.audited;
   return (
     <ul
-      aria-label="TikTok rules"
+      aria-label={t("TikTok rules")}
       className="flex flex-col gap-1.5 text-xs leading-relaxed text-steel"
     >
       {audited === false ? (
         <li>
-          <span className="mr-1.5 tabular-nums text-xs text-amber-200">SELF_ONLY</span>
-          TikTok hasn&apos;t audited the app yet, so this goes out visible to the account alone.
+          {rich(
+            "<span>SELF_ONLY</span>TikTok hasn't audited the app yet, so this goes out visible to the account alone.",
+            {
+              span: (text) => (
+                <span className="me-1.5 tabular-nums text-xs text-amber-200">{text}</span>
+              ),
+            },
+          )}
         </li>
       ) : null}
       {PLATFORM_LIMITS.TIKTOK.aiGeneratedDisclosure ? (
         <li>
-          <span className="mr-1.5 tabular-nums text-xs text-paper/80">AI-GENERATED</span>
-          Labelled as AI-generated content, as TikTok requires.
+          {rich("<span>AI-GENERATED</span>Labelled as AI-generated content, as TikTok requires.", {
+            span: (text) => (
+              <span className="me-1.5 tabular-nums text-xs text-paper/80">{text}</span>
+            ),
+          })}
         </li>
       ) : null}
     </ul>
@@ -202,16 +218,24 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
   const tags = hashtagLine(tab.text.hashtags);
   const over = fit.overChars || fit.overTags;
   return (
-    <section aria-label={`${PLATFORM_LABEL[tab.platform]} caption`} className="flex flex-col gap-2">
+    <section
+      aria-label={t("{platform} caption", { platform: PLATFORM_LABEL[tab.platform] })}
+      className="flex flex-col gap-2"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="text-xs text-steel font-medium">Caption</h4>
+        <h4 className="text-xs text-steel font-medium">{t("Caption")}</h4>
         <p
-          title={`What ${PLATFORM_LABEL[tab.platform]} gets: the caption with its hashtags`}
+          title={t("What {platform} gets: the caption with its hashtags", {
+            platform: PLATFORM_LABEL[tab.platform],
+          })}
           className="tabular-nums text-xs text-steel "
         >
-          <span className={cx(fit.overChars && "text-red-300")}>{fit.chars}</span>
+          {/* "184 / 2,200": what is used comes first, whichever way the line runs. */}
+          <bdi dir="ltr" className={cx(fit.overChars && "text-red-300")}>
+            {fit.chars}
+          </bdi>
           <span aria-hidden> · </span>
-          <span className="sr-only">characters, </span>
+          <span className="sr-only">{t("characters,")} </span>
           <span className={cx(fit.overTags && "text-red-300")}>{fit.tags}</span>
         </p>
       </div>
@@ -219,12 +243,15 @@ function CaptionBlock({ tab }: { tab: VariantTab }) {
         {tab.text.caption}
       </p>
       {tags ? (
-        <p className="tabular-nums text-xs leading-relaxed break-words text-steel">{tags}</p>
+        <p className="tabular-nums text-xs leading-relaxed break-words text-steel">
+          <HashtagLine hashtags={tab.text.hashtags} />
+        </p>
       ) : null}
       {over ? (
         <p role="note" className="text-xs text-red-300">
-          Over {PLATFORM_LABEL[tab.platform]}&apos;s limit: it won&apos;t publish until it&apos;s
-          shorter.
+          {t("Over {platform}'s limit: it won't publish until it's shorter.", {
+            platform: PLATFORM_LABEL[tab.platform],
+          })}
         </p>
       ) : null}
     </section>
@@ -237,8 +264,10 @@ function SceneStrip({ tab }: { tab: VariantTab }) {
   if (!tab.format) return null;
   const pixels = pixelsOf(tab.format);
   return (
-    <section aria-label="Scene frames" className="flex flex-col gap-2">
-      <h4 className="text-xs text-steel font-medium">Scenes · {frames.length}</h4>
+    <section aria-label={t("Scene frames")} className="flex flex-col gap-2">
+      <h4 className="text-xs text-steel font-medium">
+        {t("Scenes · {count}", { count: frames.length })}
+      </h4>
       <ol className="flex flex-wrap gap-2">
         {frames.map((frame, index) => (
           <li
@@ -273,13 +302,13 @@ export function VariantStrip({
   if (!hasCutFrames(post)) return null;
   const tabs = variantTabs(post).filter((tab) => tab.format !== null);
   return (
-    <ul aria-label="Platform cuts" className={cx("flex flex-wrap items-end gap-3", className)}>
+    <ul aria-label={t("Platform cuts")} className={cx("flex flex-wrap items-end gap-3", className)}>
       {tabs.map((tab) => (
         <li key={tab.platform}>
           <button
             type="button"
             onClick={() => onOpen(tab.platform)}
-            aria-label={`Open the ${tabName(tab)} cut`}
+            aria-label={t("Open the {tabName} cut", { tabName: tabName(tab) })}
             className="group flex flex-col items-start gap-1.5 rounded-sm transition duration-200 ease-enmo hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper/60"
           >
             <VariantPreview

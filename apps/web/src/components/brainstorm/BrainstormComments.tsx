@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { BRAINSTORM_COMMENT_MAX_LENGTH, type BrainstormItemDto } from "@enmo/shared";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
@@ -35,13 +36,13 @@ export function BrainstormComments({
   return (
     <div className="mt-3 border-t border-line pt-3">
       {comments.isPending ? (
-        <LoadingRegion label="Loading comments">
+        <LoadingRegion label={t("Loading comments")}>
           <Skeleton className="h-10 w-full rounded-lg" />
         </LoadingRegion>
       ) : comments.isError ? (
         <FormAlert>{errorMessage(comments.error)}</FormAlert>
       ) : comments.data.length === 0 ? (
-        <p className="text-xs text-steel">No comments yet.</p>
+        <p className="text-xs text-steel">{t("No comments yet.")}</p>
       ) : (
         <ul className="flex flex-col gap-2.5">
           {comments.data.map((comment) => (
@@ -63,9 +64,9 @@ export function BrainstormComments({
       {canWrite ? (
         <form onSubmit={submit} className="mt-3 flex flex-col gap-2">
           <Textarea
-            label="Add a comment"
+            label={t("Add a comment")}
             labelHidden
-            placeholder="Add a comment"
+            placeholder={t("Add a comment")}
             dir="auto"
             rows={2}
             textareaClassName="min-h-16"
@@ -82,7 +83,7 @@ export function BrainstormComments({
               loading={add.isPending}
               disabled={text.trim() === ""}
             >
-              Comment
+              {t("Comment")}
             </Button>
           </div>
         </form>

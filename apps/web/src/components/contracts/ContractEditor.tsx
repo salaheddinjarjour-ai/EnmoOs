@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  CONTRACT_BODY_MAX,
-  CONTRACT_TITLE_MAX,
-  TYPED_NAME_NOTICE,
-  type ContractDto,
-} from "@enmo/shared";
+import { rich, t } from "@/i18n";
+import { CONTRACT_BODY_MAX, CONTRACT_TITLE_MAX, type ContractDto } from "@enmo/shared";
+import { TYPED_NAME_NOTICE } from "@/i18n/shared";
 import { useState } from "react";
 import { ShareLinkPanel } from "@/components/share/ShareLinkPanel";
 import { Badge } from "@/components/ui/Badge";
@@ -21,6 +18,7 @@ import {
   type ContractTransition,
 } from "@/hooks/useContracts";
 import { errorMessage } from "@/lib/api";
+import { commaList } from "@/lib/comma-list";
 import {
   CONTRACT_STATE,
   buildUpdateRequest,
@@ -49,36 +47,44 @@ const CONFIRM: Readonly<
   >
 > = {
   send: {
-    title: "Send this agreement?",
-    confirm: "Send",
+    title: t("Send this agreement?"),
+    confirm: t("Send"),
     tone: "primary",
-    text: "Sending freezes the text. To change it afterwards you withdraw it, edit it and send it again as a new version. After sending, make a link for the client.",
+    text: t(
+      "Sending freezes the text. To change it afterwards you withdraw it, edit it and send it again as a new version. After sending, make a link for the client.",
+    ),
   },
   withdraw: {
-    title: "Withdraw this agreement?",
-    confirm: "Withdraw",
+    title: t("Withdraw this agreement?"),
+    confirm: t("Withdraw"),
     tone: "danger",
-    text: "It goes back to a draft and every link to it stops working. If you send it again it is a new version and needs a new link.",
+    text: t(
+      "It goes back to a draft and every link to it stops working. If you send it again it is a new version and needs a new link.",
+    ),
   },
   void: {
-    title: "Void this agreement?",
-    confirm: "Void",
+    title: t("Void this agreement?"),
+    confirm: t("Void"),
     tone: "danger",
-    text: "Voiding ends the agreement for good and its links stop working. The record stays in the list.",
+    text: t(
+      "Voiding ends the agreement for good and its links stop working. The record stays in the list.",
+    ),
   },
   refill: {
-    title: "Write the text again?",
-    confirm: "Write again",
+    title: t("Write the text again?"),
+    confirm: t("Write again"),
     tone: "danger",
-    text: "The text is written again from the template with the fee, the term and the campaign's plan as they are now. Anything you typed into the text is lost.",
+    text: t(
+      "The text is written again from the template with the fee, the term and the campaign's plan as they are now. Anything you typed into the text is lost.",
+    ),
   },
 };
 
 const DONE: Readonly<Record<ContractTransition, string>> = {
-  send: "Agreement sent. Make a link for the client below.",
-  withdraw: "Back to a draft",
-  void: "Agreement voided",
-  refill: "Text written again",
+  send: t("Agreement sent. Make a link for the client below."),
+  withdraw: t("Back to a draft"),
+  void: t("Agreement voided"),
+  refill: t("Text written again"),
 };
 
 export function ContractEditor({
@@ -111,8 +117,8 @@ export function ContractEditor({
     update.mutate(
       { id: contract.id, ...built.request },
       {
-        onSuccess: () => toast.success("Saved"),
-        onError: (error) => toast.error("Couldn't save the agreement", errorMessage(error)),
+        onSuccess: () => toast.success(t("Saved")),
+        onError: (error) => toast.error(t("Couldn't save the agreement"), errorMessage(error)),
       },
     );
   }
@@ -127,7 +133,7 @@ export function ContractEditor({
         },
         onError: (error) => {
           setConfirm(null);
-          toast.error("Couldn't do that", errorMessage(error));
+          toast.error(t("Couldn't do that"), errorMessage(error));
         },
       },
     );
@@ -154,7 +160,7 @@ export function ContractEditor({
       {editable ? (
         <div className="flex flex-col gap-4">
           <Input
-            label="Title"
+            label={t("Title")}
             value={fields.title}
             maxLength={CONTRACT_TITLE_MAX}
             error={errors.title}
@@ -162,28 +168,28 @@ export function ContractEditor({
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <Input
-              label="Currency"
+              label={t("Currency")}
               value={fields.currency}
               maxLength={3}
               error={errors.currency}
               onChange={(event) => set({ currency: event.target.value.toUpperCase() })}
             />
             <Input
-              label="Fee"
+              label={t("Fee")}
               value={fields.amount}
               inputMode="decimal"
-              placeholder="No fee"
+              placeholder={t("No fee")}
               error={errors.amount}
               onChange={(event) => set({ amount: event.target.value })}
             />
             <Input
-              label="Starts"
+              label={t("Starts")}
               type="date"
               value={fields.startsOn}
               onChange={(event) => set({ startsOn: event.target.value })}
             />
             <Input
-              label="Ends"
+              label={t("Ends")}
               type="date"
               value={fields.endsOn}
               error={errors.endsOn}
@@ -191,8 +197,9 @@ export function ContractEditor({
             />
           </div>
           <p className="text-xs text-steel">
-            The fee and the dates are kept with the contract. To put a changed fee or term into the
-            text, write the text again from the template.
+            {t(
+              "The fee and the dates are kept with the contract. To put a changed fee or term into the text, write the text again from the template.",
+            )}
           </p>
           {preview ? (
             <div className="rounded-lg border border-line p-5">
@@ -200,8 +207,10 @@ export function ContractEditor({
             </div>
           ) : (
             <Textarea
-              label="Text"
-              hint="Write it as plain text. A line starting with # is a heading, one starting with - is a list item, and **words between stars** are bold. Parts marked {{like this}} need writing before it can be sent."
+              label={t("Text")}
+              hint={t(
+                "Write it as plain text. A line starting with # is a heading, one starting with - is a list item, and **words between stars** are bold. Parts marked {{like this}} need writing before it can be sent.",
+              )}
               value={fields.body}
               rows={18}
               maxLength={CONTRACT_BODY_MAX}
@@ -217,13 +226,13 @@ export function ContractEditor({
               loading={update.isPending}
               onClick={save}
             >
-              Save
+              {t("Save")}
             </Button>
             <Button variant="secondary" onClick={() => setPreview((value) => !value)}>
-              {preview ? "Edit the text" : "Preview as the client sees it"}
+              {preview ? t("Edit the text") : t("Preview as the client sees it")}
             </Button>
             <Button variant="ghost" onClick={() => setConfirm("refill")}>
-              Write the text again
+              {t("Write the text again")}
             </Button>
           </div>
         </div>
@@ -235,14 +244,14 @@ export function ContractEditor({
 
       {contract.status === "ACCEPTED" ? (
         <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-          <Fact label="Accepted by" value={contract.acceptedName} />
+          <Fact label={t("Accepted by")} value={contract.acceptedName} />
           <Fact
-            label="Accepted on"
+            label={t("Accepted on")}
             value={contract.acceptedAt ? formatDateTime(contract.acceptedAt) : null}
           />
-          <Fact label="From internet address" value={contract.acceptedIp} />
+          <Fact label={t("From internet address")} value={contract.acceptedIp} />
           <Fact
-            label="Fingerprint of the accepted text (SHA-256)"
+            label={t("Fingerprint of the accepted text (SHA-256)")}
             value={contract.acceptedBodyHash ? fingerprint(contract.acceptedBodyHash) : null}
             mono
           />
@@ -251,7 +260,9 @@ export function ContractEditor({
       {contract.status === "DECLINED" ? (
         <div className="flex flex-col gap-1 text-sm">
           <span className="text-xs text-steel">
-            Declined{contract.declinedAt ? ` on ${formatDateTime(contract.declinedAt)}` : ""}
+            {contract.declinedAt
+              ? t("Declined on {dateTime}", { dateTime: formatDateTime(contract.declinedAt) })
+              : t("Declined")}
           </span>
           <p dir="auto" className="whitespace-pre-line text-paper/90">
             {contract.declinedReason}
@@ -259,7 +270,9 @@ export function ContractEditor({
         </div>
       ) : null}
       {contract.sentAt && contract.status !== "VOID" ? (
-        <p className="text-xs text-steel">Sent {formatDateTime(contract.sentAt)}.</p>
+        <p className="text-xs text-steel">
+          {t("Sent {dateTime}.", { dateTime: formatDateTime(contract.sentAt) })}
+        </p>
       ) : null}
 
       {canManage ? (
@@ -270,50 +283,59 @@ export function ContractEditor({
               disabled={dirty || unfilled.length > 0}
               onClick={() => setConfirm("send")}
             >
-              Send to client
+              {t("Send to client")}
             </Button>
           ) : null}
           {actions.withdraw ? (
             <Button variant="secondary" onClick={() => setConfirm("withdraw")}>
-              Withdraw to edit
+              {t("Withdraw to edit")}
             </Button>
           ) : null}
           {actions.void ? (
             <Button variant="ghost" onClick={() => setConfirm("void")}>
-              Void
+              {t("Void")}
             </Button>
           ) : null}
         </div>
       ) : (
-        <p className="text-sm text-steel">A manager or admin drafts, sends and voids contracts.</p>
+        <p className="text-sm text-steel">
+          {t("A manager or admin drafts, sends and voids contracts.")}
+        </p>
       )}
       {actions.send && canManage && (dirty || unfilled.length > 0) ? (
         <p className="-mt-3 text-xs text-steel">
           {unfilled.length > 0
-            ? `Write the parts still marked ${unfilled.join(", ")}, then save, before sending. The fee and dates above only reach the text when it is written again from the template.`
-            : "Save your changes before sending."}
+            ? t(
+                "Write the parts still marked {unfilled}, then save, before sending. The fee and dates above only reach the text when it is written again from the template.",
+                { unfilled: commaList(unfilled) },
+              )
+            : t("Save your changes before sending.")}
         </p>
       ) : null}
 
       <div className="border-t border-line pt-5">
         <h4 className="mb-1 font-display text-base font-medium text-paper">
-          Link for {clientName}
+          {t("Link for {clientName}", { clientName })}
         </h4>
         {actions.link ? (
           <>
             {contract.status === "ACCEPTED" ? (
               <p className="mb-3 text-sm text-steel">
-                {clientName} has accepted. A link shows them the accepted copy again, to read or
-                print. They need no account.
+                {rich(
+                  "{clientName} has accepted. A link shows them the accepted copy again, to read or print. They need no account.",
+                  { clientName },
+                )}
               </p>
             ) : (
               <>
                 <p className="mb-3 text-sm text-steel">
-                  The page shows only this agreement. {clientName} reads it and accepts by typing
-                  their full name, or declines with a reason. They need no account.
+                  {rich(
+                    "The page shows only this agreement. {clientName} reads it and accepts by typing their full name, or declines with a reason. They need no account.",
+                    { clientName },
+                  )}
                 </p>
                 <p className="mb-3 text-xs text-steel">
-                  On the page they also read: {TYPED_NAME_NOTICE}
+                  {rich("On the page they also read: {TYPED_NAME_NOTICE}", { TYPED_NAME_NOTICE })}
                 </p>
               </>
             )}
@@ -326,8 +348,10 @@ export function ContractEditor({
         ) : (
           <p className="text-sm text-steel">
             {contract.status === "DRAFT"
-              ? "Send the agreement first. A draft shows the client nothing, even through a link."
-              : "This agreement can no longer be opened by the client."}
+              ? t(
+                  "Send the agreement first. A draft shows the client nothing, even through a link.",
+                )
+              : t("This agreement can no longer be opened by the client.")}
           </p>
         )}
       </div>
@@ -360,8 +384,11 @@ function Fact({
   return (
     <div className="min-w-0">
       <dt className="text-xs text-steel">{label}</dt>
-      <dd className={mono ? "font-mono text-xs break-all text-paper" : "text-paper"}>
-        {value ?? "Not recorded"}
+      <dd
+        dir={mono && value ? "ltr" : undefined}
+        className={mono ? "font-mono text-xs break-all text-app-start text-paper" : "text-paper"}
+      >
+        {value ?? t("Not recorded")}
       </dd>
     </div>
   );
