@@ -30,6 +30,7 @@ export const clipsPickProcessor: JobProcessor = async (job, deps) => {
       id: true,
       clientId: true,
       campaignId: true,
+      createdById: true,
       kind: true,
       status: true,
       fileName: true,
@@ -82,11 +83,13 @@ export const clipsPickProcessor: JobProcessor = async (job, deps) => {
 
   let output;
   try {
-    ({ output } = await runAgentFor(deps, "VISUAL_DIRECTOR.clips", input, {
-      taskId: null,
-      campaignId: upload.campaignId,
-      clientId: upload.clientId,
-    }));
+    ({ output } = await runAgentFor(
+      deps,
+      "VISUAL_DIRECTOR.clips",
+      input,
+      { taskId: null, campaignId: upload.campaignId, clientId: upload.clientId },
+      { readerId: upload.createdById },
+    ));
   } catch (error) {
     if (!runAttempt(job).isLast && !(error instanceof AgentEscalation)) throw error;
     deps.logger.error({ err: error, uploadId }, "picking clips failed");

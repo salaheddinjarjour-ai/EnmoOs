@@ -63,7 +63,7 @@ export function areaOf(file) {
 
 /** Not shown to anyone: tests, the translation itself, server routes, plumbing. */
 const SKIP = [
-  /^i18n\//,
+  /^i18n\/(?!shared\.ts$)/,
   /\.test\.tsx?$/,
   /\.d\.ts$/,
   /^edge\//,

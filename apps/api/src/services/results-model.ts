@@ -5,6 +5,7 @@ import {
   RESULTS_HIGHLIGHT_COUNT,
   performanceSignal,
   score,
+  type AppLanguage,
   type BaselineSource,
   type MetricsSource,
   type ReportNumbers,
@@ -291,18 +292,57 @@ function lastDayOfMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** A whole calendar month reads "September 2026 report", any other period "Report for 1 Sep to 15 Sep 2026". */
-export function reportTitle(periodStart: string, periodEnd: string): string {
+const MONTHS_AR = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+] as const;
+
+const isWholeMonth = (start: ReturnType<typeof parts>, end: ReturnType<typeof parts>) =>
+  start.year === end.year &&
+  start.month === end.month &&
+  start.day === 1 &&
+  end.day === lastDayOfMonth(end.year, end.month);
+
+/** The period in Arabic: "سبتمبر 2026", or "19 سبتمبر و18 أكتوبر 2026" around `joiner`. */
+function arabicPeriod(
+  start: ReturnType<typeof parts>,
+  end: ReturnType<typeof parts>,
+  joiner: string,
+): string {
+  if (isWholeMonth(start, end)) return `${MONTHS_AR[start.month - 1]} ${start.year}`;
+  const day = (date: { month: number; day: number }) => `${date.day} ${MONTHS_AR[date.month - 1]}`;
+  const from = start.year === end.year ? day(start) : `${day(start)} ${start.year}`;
+  return `${from}${joiner}${day(end)} ${end.year}`;
+}
+
+/**
+ * A whole calendar month reads "September 2026 report", any other period "Report for 1 Sep to
+ * 15 Sep 2026". The title is stored and the team edits it, so it is written once, in the language
+ * of whoever the report is for.
+ */
+export function reportTitle(
+  periodStart: string,
+  periodEnd: string,
+  language: AppLanguage = "en",
+): string {
   const start = parts(periodStart);
   const end = parts(periodEnd);
-  if (
-    start.year === end.year &&
-    start.month === end.month &&
-    start.day === 1 &&
-    end.day === lastDayOfMonth(end.year, end.month)
-  ) {
-    return `${MONTHS[start.month - 1]} ${start.year} report`;
+  if (language === "ar") {
+    return isWholeMonth(start, end)
+      ? `تقرير ${arabicPeriod(start, end, "")}`
+      : `تقرير الفترة من ${arabicPeriod(start, end, " إلى ")}`;
   }
+  if (isWholeMonth(start, end)) return `${MONTHS[start.month - 1]} ${start.year} report`;
   const short = (date: { month: number; day: number }) =>
     `${date.day} ${MONTHS[date.month - 1]!.slice(0, 3)}`;
   return start.year === end.year
@@ -314,7 +354,18 @@ export function reportTitle(periodStart: string, periodEnd: string): string {
  * The period in a sentence, in the title's words: "in September 2026" for a whole calendar month,
  * else "between 19 Sep and 18 Oct 2026" (the client reads it under the title, so not ISO dates).
  */
-export function periodPhrase(periodStart: string, periodEnd: string): string {
+export function periodPhrase(
+  periodStart: string,
+  periodEnd: string,
+  language: AppLanguage = "en",
+): string {
+  if (language === "ar") {
+    const start = parts(periodStart);
+    const end = parts(periodEnd);
+    return isWholeMonth(start, end)
+      ? `في ${arabicPeriod(start, end, "")}`
+      : `بين ${arabicPeriod(start, end, " و")}`;
+  }
   const title = reportTitle(periodStart, periodEnd);
   if (title.endsWith(" report")) return `in ${title.slice(0, -" report".length)}`;
   return `between ${title.slice("Report for ".length).replace(" to ", " and ")}`;

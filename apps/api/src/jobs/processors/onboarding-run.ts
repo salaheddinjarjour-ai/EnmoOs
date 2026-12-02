@@ -109,7 +109,10 @@ export const onboardingRunProcessor: JobProcessor = async (job, deps) => {
       "MANAGER.onboard",
       input,
       { taskId: null, campaignId: null, clientId: proposal.clientId },
-      material.images.length > 0 ? { images: material.images } : {},
+      {
+        readerId: proposal.createdById,
+        ...(material.images.length > 0 ? { images: material.images } : {}),
+      },
     );
     const run = await deps.prisma.agentRun.findFirst({
       where: { clientId: proposal.clientId, agent: "MANAGER", action: "onboard" },

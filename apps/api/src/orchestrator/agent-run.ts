@@ -2,6 +2,7 @@ import {
   getAgentDefinition,
   runAgent,
   withSkills,
+  withTeamLanguage,
   type AgentDefinition,
   type AgentDefinitions,
   type AgentKey,
@@ -13,6 +14,7 @@ import type { Deps } from "../deps";
 import { openAgentStream } from "../realtime/agent-stream";
 import { budgetHooks } from "../services/budget";
 import { withClientSkill } from "../services/client-skill";
+import { readerLanguage } from "../services/reader-language";
 import { skillsForRun } from "../services/team-skills";
 import { jsonOrDbNull } from "./messages";
 
@@ -22,7 +24,8 @@ import { jsonOrDbNull } from "./messages";
  * attempt, the TokenUsage ledger, AgentTask.contractAttempts) and, for a campaign's runs, the live
  * agent.stream (realtime/agent-stream.ts). Each run reads the craft notes the team taught in the
  * Team tab (services/team-skills.ts): withSkills swaps the expertise block and the prompt version's
- * fingerprint, so an AgentRun records the notes the agent really read.
+ * fingerprint, so an AgentRun records the notes the agent really read. What it writes for the team
+ * comes in the language of the person it works for (services/reader-language.ts).
  */
 
 export type AgentInput<K extends AgentKey> =
@@ -40,6 +43,8 @@ export interface RunContext {
 export interface RunAgentForOptions {
   /** Images ahead of the input (VISUAL_DIRECTOR.review's render, via toReviewImage). */
   images?: readonly LlmImageBlock[];
+  /** Who asked for this and reads it; null or left out: whoever started the campaign. */
+  readerId?: string | null;
 }
 
 export async function runAgentFor<K extends AgentKey>(
@@ -53,9 +58,12 @@ export async function runAgentFor<K extends AgentKey>(
     AgentInput<K>,
     AgentOutput<K>
   >;
-  const definition = withSkills(
-    registered,
-    await skillsForRun(deps.prisma, registered.agent, registered.action),
+  const definition = withTeamLanguage(
+    withSkills(registered, await skillsForRun(deps.prisma, registered.agent, registered.action)),
+    await readerLanguage(deps.prisma, {
+      campaignId: context.campaignId,
+      readerId: options.readerId ?? null,
+    }),
   );
   // Every agent that is given the client's brand is given its skill file (when it has one) too.
   const input = await withClientSkill(deps.prisma, agentInput);

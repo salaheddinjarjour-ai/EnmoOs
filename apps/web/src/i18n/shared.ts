@@ -1,5 +1,5 @@
 import * as shared from "@enmo/shared";
-import { tEach, tMessage } from "./index";
+import { t, tEach, tMessage } from "./index";
 
 /*
  * The shared package's words, in the app's language. The server uses the same constants, so they
@@ -30,7 +30,12 @@ export const PROJECT_STAGES = tEach(shared.PROJECT_STAGES);
 export const PROJECT_STATUS_LABEL = tEach(shared.PROJECT_STATUS_LABEL);
 export const PROJECT_TRACK_LABEL = tEach(shared.PROJECT_TRACK_LABEL);
 export const PROVIDER_AREA_LABEL = tEach(shared.PROVIDER_AREA_LABEL);
-export const ROLE_LABEL = tEach(shared.ROLE_LABEL);
+/** Roles, apart from the Admin page and the Manager agent, which share their English words. */
+export const ROLE_LABEL: typeof shared.ROLE_LABEL = {
+  ADMIN: t("Admin##role"),
+  MANAGER: t("Manager##role"),
+  EDITOR: t("Editor##role"),
+};
 export const TEAM_TASK_PRIORITY_LABEL = tEach(shared.TEAM_TASK_PRIORITY_LABEL);
 export const TEAM_TASK_STATUS_HINT = tEach(shared.TEAM_TASK_STATUS_HINT);
 export const TEAM_TASK_STATUS_LABEL = tEach(shared.TEAM_TASK_STATUS_LABEL);

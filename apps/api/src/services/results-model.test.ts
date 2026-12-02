@@ -252,6 +252,17 @@ describe("periods", () => {
     expect(periodPhrase("2025-12-20", "2026-01-15")).toBe("between 20 Dec 2025 and 15 Jan 2026");
   });
 
+  it("writes both in Arabic for someone who works in Arabic", () => {
+    expect(reportTitle("2026-09-01", "2026-09-30", "ar")).toBe("تقرير سبتمبر 2026");
+    expect(reportTitle("2026-09-16", "2026-10-15", "ar")).toBe(
+      "تقرير الفترة من 16 سبتمبر إلى 15 أكتوبر 2026",
+    );
+    expect(periodPhrase("2026-09-01", "2026-09-30", "ar")).toBe("في سبتمبر 2026");
+    expect(periodPhrase("2025-12-20", "2026-01-15", "ar")).toBe(
+      "بين 20 ديسمبر 2025 و15 يناير 2026",
+    );
+  });
+
   it("finds the month before a day, across years and leap days", () => {
     expect(previousMonth("2026-10-11")).toEqual({
       periodStart: "2026-09-01",

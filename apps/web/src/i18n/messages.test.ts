@@ -174,12 +174,13 @@ describe("the engine", () => {
   it("puts elements where the Arabic wants them", () => {
     activate("ar", { "Read <link>the plan</link> first": "اقرأ <link>الخطة</link> أولًا" });
     const seen: unknown[] = [];
-    rich("Read <link>the plan</link> first", {
+    const read = rich("Read <link>the plan</link> first", {
       link: (text) => {
         seen.push(text);
         return text;
       },
     });
+    expect(read).toBeTruthy();
     expect(seen).toEqual(["الخطة"]);
   });
 });
