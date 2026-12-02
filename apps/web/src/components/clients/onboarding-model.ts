@@ -1,4 +1,4 @@
-import { t, tMessage, tPlural } from "@/i18n";
+import { t, tMessage, tPlural, apart } from "@/i18n";
 import {
   ONBOARDING_FIELD_TARGET,
   type AcceptOnboardingInput,
@@ -165,7 +165,7 @@ export function statusLine(proposals: readonly OnboardingProposalDto[]): string 
         : null,
       open > 0 ? tPlural(open, { one: "{count} question", other: "{count} questions" }) : null,
     ].filter((part): part is string => part !== null);
-    return `${parts.join(" · ")}.`;
+    return `${parts.map(apart).join(" · ")}.`;
   }
   const latest = latestProposal(proposals);
   if (!latest) return t("Nothing read yet.");

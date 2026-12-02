@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, apart } from "@/i18n";
 import type { ResultsPostDto, ResultsResponse } from "@enmo/shared";
 import { PLATFORM_LABEL } from "@/i18n/shared";
 import Link from "next/link";
@@ -347,7 +347,7 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
   // With test numbers among the posts, no figure is shown as if it were all real.
   const test = data.testPosts > 0;
   const withTest = (note: string | null) =>
-    test ? [note, TEST_FIGURES_NOTE].filter(Boolean).join(" · ") : note;
+    test ? [note, TEST_FIGURES_NOTE].filter(Boolean).map(apart).join(" · ") : note;
   const testOn = (match: (post: ResultsPostDto) => boolean) =>
     data.posts.some((post) => match(post) && provenanceOf(post).test);
   if (totals.variants === 0) {
@@ -434,6 +434,7 @@ function ResultsBody({ data }: { data: ResultsResponse }) {
               testOn((post) => post.platform === row.platform) ? TEST_FIGURES_NOTE : null,
             ]
               .filter(Boolean)
+              .map(apart)
               .join(" · "),
             figures: row,
           }))}

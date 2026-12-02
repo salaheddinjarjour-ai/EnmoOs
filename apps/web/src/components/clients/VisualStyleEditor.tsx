@@ -352,7 +352,6 @@ const OVERLAY_PLACEMENT: Readonly<Record<OverlayPosition, string>> = {
 function CharacterSheet({ name, style }: { name: string; style: VisualStyleTokens }) {
   const { palette, typography, overlay } = style;
   const mood = style.keywords.slice(0, 3).join(" · ");
-  const inRow = (items: readonly string[]) => commaList(items);
 
   return (
     <figure className="grid grid-cols-1 gap-6 rounded-xl border border-line bg-panel p-5 sm:grid-cols-[11rem_1fr]">
@@ -413,26 +412,39 @@ function CharacterSheet({ name, style }: { name: string; style: VisualStyleToken
           <span className="text-steel"> / </span>
           <span className={FONT_CLASS[typography.body]}>{FONT_LABEL[typography.body]}</span>
         </SheetRow>
-        <SheetRow label={t("Mood")}>
-          {style.keywords.length ? inRow(style.keywords) : <Unset />}
+        <SheetRow label={t("Mood")} typed>
+          {style.keywords.length ? commaList(style.keywords) : <Unset />}
         </SheetRow>
-        <SheetRow label={t("Light##lighting")}>{style.lighting || <Unset />}</SheetRow>
-        <SheetRow label={t("Imagery & lens")}>
+        <SheetRow label={t("Light##lighting")} typed>
+          {style.lighting || <Unset />}
+        </SheetRow>
+        <SheetRow label={t("Imagery & lens")} typed>
           <span className="line-clamp-3">{style.imagery || <Unset />}</span>
         </SheetRow>
-        <SheetRow label={t("Never##show")}>
-          {style.avoid.length ? inRow(style.avoid) : <Unset />}
+        <SheetRow label={t("Never##show")} typed>
+          {style.avoid.length ? commaList(style.avoid) : <Unset />}
         </SheetRow>
       </figcaption>
     </figure>
   );
 }
 
-function SheetRow({ label, children }: { label: string; children: ReactNode }) {
+/** `typed`: the team's own words, which read in their own direction. */
+function SheetRow({
+  label,
+  typed = false,
+  children,
+}: {
+  label: string;
+  typed?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="grid grid-cols-[6.5rem_1fr] gap-3">
       <span className="pt-0.5 text-xs text-steel font-medium">{label}</span>
-      <div className="min-w-0 text-paper/90">{children}</div>
+      <div dir={typed ? "auto" : undefined} className="min-w-0 text-paper/90 text-app-start">
+        {children}
+      </div>
     </div>
   );
 }

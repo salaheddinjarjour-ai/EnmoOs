@@ -1,6 +1,6 @@
 "use client";
 
-import { t, tPlural } from "@/i18n";
+import { t, tPlural, apart } from "@/i18n";
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { cx } from "./cx";
 import { FieldShell, useFieldIds, type FieldProps } from "./Field";
@@ -70,7 +70,7 @@ export function addEntries(
       : null,
     overflow ? t("Limit of {max} reached", { max: limits.max }) : null,
   ].filter(Boolean);
-  return { next, note: notes.length ? notes.join(" · ") : null };
+  return { next, note: notes.length ? notes.map(apart).join(" · ") : null };
 }
 
 export function ChipInput({

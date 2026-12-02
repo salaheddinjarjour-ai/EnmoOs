@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t, tPlural } from "@/i18n";
+import { rich, t, tPlural, apart } from "@/i18n";
 import type { PostDto } from "@enmo/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
@@ -174,7 +174,7 @@ export function DeliverablesPanel({
       </div>
 
       <p className="text-xs font-medium text-steel">
-        {[countLine, picturesLine].filter(Boolean).join(" · ")}
+        {[countLine, picturesLine].filter(Boolean).map(apart).join(" · ")}
       </p>
 
       {shown.length === 0 ? (

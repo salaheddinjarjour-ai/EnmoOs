@@ -1,4 +1,4 @@
-import { t, tPlural } from "@/i18n";
+import { t, tPlural, apart } from "@/i18n";
 import type { ApprovalRequestDto, CampaignDto } from "@enmo/shared";
 import { withClient } from "@/lib/client-param";
 
@@ -52,7 +52,7 @@ export function nextStep({
     return {
       kind: "review",
       count: mine.length,
-      context: `${first.client.name} · ${first.campaign.name}`,
+      context: `${apart(first.client.name)} · ${apart(first.campaign.name)}`,
       href: withClient("/approvals", clientId),
     };
   }
@@ -68,7 +68,7 @@ export function nextStep({
     return {
       kind: "plan",
       campaignName: waitingPlan.name,
-      context: waitingPlan.client ? `${waitingPlan.client.name} · ${version}` : version,
+      context: waitingPlan.client ? `${apart(waitingPlan.client.name)} · ${version}` : version,
       href: `/brief/${encodeURIComponent(waitingPlan.id)}`,
       mine: canApprovePlan,
     };

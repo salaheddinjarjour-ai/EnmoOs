@@ -1,4 +1,4 @@
-import { t, tPlural } from "@/i18n";
+import { t, tPlural, apart } from "@/i18n";
 import type { AgentName, CampaignDto, ChatMessageDto, ProgressEntry } from "@enmo/shared";
 import { AGENT_LABEL, AGENT_PROGRESS_VERB } from "@/i18n/shared";
 import { managerThinking } from "./thread-model";
@@ -49,6 +49,7 @@ function doing(agents: readonly AgentName[]): string {
         activity: AGENT_PROGRESS_VERB[agent],
       }),
     )
+    .map(apart)
     .join(" · ");
 }
 

@@ -40,6 +40,7 @@ const user = {
   role: "ADMIN" as const,
   isActive: true,
   phone: "",
+  language: "ar",
   lastLoginAt: null,
   createdAt: now,
 };

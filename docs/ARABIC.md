@@ -121,6 +121,36 @@ not «لـ{client}».
 ## Adding a text
 
 Write it in English through `t()`, `tPlural()`, `rich()` or `richPlural()` from `@/i18n`, the whole
-sentence in one message, then give it its Arabic in the area's file. `node scripts/i18n.mjs missing`
-(in `apps/web`) lists what has none and `leaks` what skips the translation; `messages.test.ts` fails on
-both. A text that arrives finished from the server goes through `tMessage()`.
+sentence in one message, then give it its Arabic in the area's file (`common.ts` when two areas say
+it). `node scripts/i18n.mjs missing` (in `apps/web`) lists what has none and `leaks` what skips the
+translation; `messages.test.ts` fails on both.
+
+Lines the code puts together have helpers, because right to left turns the parts around:
+
+| For                                           | Use                                       |
+| --------------------------------------------- | ----------------------------------------- |
+| "a, b and c"                                  | `tList(items)`                            |
+| "a, b, c"                                     | `commaList(items)` (`lib/comma-list.ts`)  |
+| "name · date", parts that may be Latin        | `apart(part)` around each                 |
+| A date, a time, a number                      | `Intl` with `intlLocale("en-GB")`         |
+| Dollars                                       | `dollars(amount)` (`lib/dollars.ts`)      |
+| A time zone                                   | `zoneName(zone)` (`lib/zone-name.ts`)     |
+| A name or text somebody typed                 | `<UserText>`, or `dir="auto"` on a block  |
+| Two names on a line that may be cut short     | `names-row truncate`                      |
+| An arrow that means forward or back           | `flip-rtl`                                |
+
+Styles say start and end (`ms-2`, `text-start`, `border-e`), never left and right.
+
+## What the server says
+
+The API writes English. The web shows it through `tMessage()`, which finds the Arabic by the finished
+sentence: `apps/web/src/i18n/ar/server.ts` holds each one as the server makes it, with a `{value}`
+wherever the code puts one in. A new message in `apps/api` or `packages/shared` that a person can read
+needs its entry there; nothing fails without it, the sentence just stays English.
+
+## What the agents write
+
+Each agent run knows who it writes to (`apps/api/src/services/reader-language.ts`): whoever asked for
+the work, else whoever started the campaign, else what most of the team uses. For Arabic the prompt
+gains one block (`packages/agents/src/prompts/team-language.ts`) naming the fields the team reads.
+Posts stay in the client's language, and prompts for image models in English.

@@ -108,7 +108,7 @@ const TEAM_FIELDS: Readonly<Record<string, { fields: string | null; also?: reado
 
 const HOW_TO_WRITE = [
   "- Plain Modern Standard Arabic, the way a colleague writes to a colleague in Damascus, Cairo or Riyadh: short sentences, everyday words, nothing that reads translated from English.",
-  "- Arabic punctuation (، ؛ ؟ and «…»), the digits 0 to 9, no diacritics beyond what a word needs to be read right.",
+  "- Arabic punctuation (، ؛ ؟ and «…»), the digits 0 to 9, no diacritics beyond what a word needs to be read right. A date inside a sentence is written as people say it (4 ديسمبر, with the year only when it isn't this one), never 2026-12-04.",
   "- The team's own words: منشور for a post, ريل, ستوري, كاروسيل, كابشن for a caption, هاشتاغ, بريف, حملة, لقطة for a shot, مشهد for a scene, شريحة for a slide, الافتتاحية for a hook, نبرة العلامة for the brand voice; إنستغرام، فيسبوك، تيك توك. Names of people, brands, files and tools stay as they are written.",
   "- Nobody has a gender here: word it so that no verb or adjective has to agree with the reader or with a teammate.",
   "- Character limits and every other rule above still hold. Ids, refs, dates, colours, enum values and JSON keys stay exactly as the schema gives them, and anything quoted stays word for word.",

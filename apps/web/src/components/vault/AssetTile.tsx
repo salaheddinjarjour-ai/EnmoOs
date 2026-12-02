@@ -73,7 +73,11 @@ export function AssetTile({
         ) : null}
       </TakeFrame>
 
-      <p className="truncate px-1 pb-0.5 text-xs text-paper" title={asset.prompt}>
+      <p
+        dir="auto"
+        className="truncate px-1 pb-0.5 text-xs text-paper text-app-start"
+        title={asset.prompt}
+      >
         {tileLine(heading, asset.campaign?.name ?? asset.client.name, hideCampaign)}
       </p>
 

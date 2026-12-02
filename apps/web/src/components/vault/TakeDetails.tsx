@@ -1,4 +1,4 @@
-import { rich, t, tMessage } from "@/i18n";
+import { rich, t, tMessage, apart } from "@/i18n";
 import {
   VariantFrameParams,
   type AssetDto,
@@ -155,6 +155,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
               shot.aspectRatio,
             ]
               .filter(Boolean)
+              .map(apart)
               .join(" · ")}
           </Fact>
         ) : null}
@@ -224,7 +225,9 @@ function CutBlock({ params }: { params: VariantFrameParams }) {
               OVERLAY_POSITION[overlay.position],
               OVERLAY_ALIGN[overlay.align],
               OVERLAY_SCRIM[overlay.scrim],
-            ].join(" · ")}
+            ]
+              .map(apart)
+              .join(" · ")}
           </span>
         </blockquote>
       ) : (

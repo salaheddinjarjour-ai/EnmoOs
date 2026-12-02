@@ -1,4 +1,4 @@
-import { rich, t } from "@/i18n";
+import { rich, t, apart } from "@/i18n";
 import {
   BrainstormKind,
   brainstormLinkHost,
@@ -117,7 +117,7 @@ export function itemHeading(item: BrainstormItemDto): string {
 export function previewByline(item: BrainstormItemDto): string | null {
   if (!item.provider) return null;
   const parts = [BRAINSTORM_PROVIDER_LABEL[item.provider], item.embed?.authorName];
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).map(apart).join(" · ");
 }
 
 /** The address to open in a new tab: only a plain http(s) link, never anything else. */

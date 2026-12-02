@@ -1,4 +1,4 @@
-import { intlLocale, isArabic, t } from "@/i18n";
+import { intlLocale, isArabic, t, apart } from "@/i18n";
 import {
   DOCUMENT_TYPES,
   type TranscriptSegment,
@@ -355,7 +355,7 @@ export function uploadMeta(upload: UploadDto): string {
     upload.durationSec ? formatClock(upload.durationSec * 1000) : null,
     upload.createdBy?.name ?? null,
   ];
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).map(apart).join(" · ");
 }
 
 /* ── Transcripts ── */

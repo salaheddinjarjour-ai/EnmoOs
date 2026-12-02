@@ -1,4 +1,4 @@
-import { intlLocale, t, tPlural } from "@/i18n";
+import { intlLocale, t, tPlural, apart } from "@/i18n";
 import {
   COPY_SHAPE_BY_POST_TYPE,
   FORMAT_PIXELS,
@@ -118,7 +118,7 @@ export function formatFacts(format: VariantFormat, kind: VariantKind, frames: nu
   const { width, height } = FORMAT_PIXELS[format];
   const parts = [aspectOf(format), formatPixels(width, height)];
   if (frames > 0) parts.push(frameCount(kind, frames));
-  return parts.join(" · ");
+  return parts.map(apart).join(" · ");
 }
 
 /** "Slide 2 of 5", "Scene 1 of 4", "Instagram 4:5 cut". */

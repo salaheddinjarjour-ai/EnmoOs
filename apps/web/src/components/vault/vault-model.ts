@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t, apart } from "@/i18n";
 import {
   ASSET_SEARCH_MAX_LENGTH,
   AssetKind,
@@ -223,6 +223,7 @@ export function framePlaceLabel(
     frame.position === null ? null : t("frame {position}", { position: frame.position + 1 }),
   ]
     .filter(Boolean)
+    .map(apart)
     .join(" · ");
 }
 
@@ -240,7 +241,7 @@ type Placed = Pick<AssetDto, "post" | "shotId">;
 
 /** "p3 · s2": where the take sits; "Take" for one outside any post. */
 export function shotLabel(asset: Placed): string {
-  return [asset.post?.ref, asset.shotId].filter(Boolean).join(" · ") || t("Take");
+  return [asset.post?.ref, asset.shotId].filter(Boolean).map(apart).join(" · ") || t("Take");
 }
 
 /** "p3 · s2 · v2": one version of one shot. */
@@ -265,7 +266,7 @@ const PROVIDER_NAME: Readonly<Record<string, string>> = {
 /** "higgsfield · soul-v2", or the provider alone ("OpenDesign" for a version from Design). */
 export function providerLabel(asset: Pick<AssetDto, "provider" | "providerModel">): string {
   const name = PROVIDER_NAME[asset.provider] ?? asset.provider;
-  return asset.providerModel ? `${name} · ${asset.providerModel}` : name;
+  return asset.providerModel ? `${apart(name)} · ${apart(asset.providerModel)}` : name;
 }
 
 /** A version made in Design: where it came from in OpenDesign, and its exact fingerprint. */
@@ -289,7 +290,7 @@ export function fileLine(
     asset.mimeType ? (asset.mimeType.split("/")[1] ?? asset.mimeType).toUpperCase() : null,
     asset.bytes === null ? null : formatBytes(asset.bytes),
   ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(" · ") : null;
+  return parts.length > 0 ? parts.map(apart).join(" · ") : null;
 }
 
 export function formatBytes(bytes: number): string {

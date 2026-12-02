@@ -549,7 +549,7 @@ const dtoMessages: Dictionary = {
 
   // dto/client-connections.ts
   "Use the ad account id as Meta writes it: act_ and digits":
-    "استخدم معرّف الحساب الإعلاني كما تكتبه ميتا: act_ ثم أرقام",
+    "استخدم معرّف الحساب الإعلاني كما تكتبه ميتا: act_\u200e ثم أرقام",
   "Use the organization's number, or urn:li:organization: and the number":
     "استخدم رقم المؤسسة، أو urn:li:organization: يليها الرقم",
   "Use the advertiser id: digits only": "استخدم معرّف المعلن: أرقام فقط",

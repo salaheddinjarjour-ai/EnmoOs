@@ -1,4 +1,4 @@
-import { t, tMessage } from "@/i18n";
+import { t, tMessage, apart } from "@/i18n";
 import { UPLOAD_TUS_PATH } from "@enmo/shared";
 import { Upload } from "tus-js-client";
 import {
@@ -78,7 +78,10 @@ export async function uploadClientFiles(
 export function uploadFailuresLine(results: readonly ClientFileResult[]): string | null {
   const failed = results.filter((result) => result.error !== null);
   if (failed.length === 0) return null;
-  return failed.map((result) => `${result.name}: ${result.error}`).join(" · ");
+  return failed
+    .map((result) => `${result.name}: ${result.error}`)
+    .map(apart)
+    .join(" · ");
 }
 
 /** The file types the picker offers: everything the shelf and the onboarding readers take. */

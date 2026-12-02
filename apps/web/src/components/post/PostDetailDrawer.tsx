@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t, tMessage, tPlural } from "@/i18n";
+import { rich, t, tMessage, tPlural, apart } from "@/i18n";
 import {
   aspectRatioFor,
   type ApprovalStatus,
@@ -312,7 +312,7 @@ function ShotsStrip({ post }: { post: PostDto }) {
     <Detail label={t("Shots · {count}", { count: shots.length })}>
       <ul aria-label={t("Shots")} className="flex gap-2.5 overflow-x-auto pb-1">
         {shots.map((take) => {
-          const name = [take.shotId, `v${take.version}`].filter(Boolean).join(" · ");
+          const name = [take.shotId, `v${take.version}`].filter(Boolean).map(apart).join(" · ");
           return (
             <li key={take.id} className="shrink-0">
               <Link
@@ -395,6 +395,7 @@ function ApprovalLine({ post }: { post: PostDto }) {
           : null,
       ]
         .filter(Boolean)
+        .map(apart)
         .join(" · ")}
     </p>
   );

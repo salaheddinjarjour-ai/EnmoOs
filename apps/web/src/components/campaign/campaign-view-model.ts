@@ -1,4 +1,4 @@
-import { intlLocale, t, tList, tMessage, tPlural } from "@/i18n";
+import { intlLocale, t, tList, tMessage, tPlural, apart } from "@/i18n";
 import {
   ACTIVITY_MAX_EVENTS,
   Platform,
@@ -219,7 +219,7 @@ export function planHeadline(
   const mix =
     media.videoOutput === "joined" ? outputMix(posts) : outputMix(posts, countPlannedAsVideo);
   const places = deliverables(posts).map((item) => item.label);
-  return [mix, commaList(places)].filter(Boolean).join(" · ");
+  return [mix, commaList(places)].filter(Boolean).map(apart).join(" · ");
 }
 
 /** The note under the plan's title: nothing made yet, or who approved it and when. */
@@ -783,7 +783,7 @@ const PLATFORM_BY_SERVER_NAME = new Map<string, string>(
  */
 export function outputDetail(detail: string): string {
   const names = detail.split(" · ").map((part) => PLATFORM_BY_SERVER_NAME.get(part));
-  return names.every((name) => name !== undefined) ? names.join(" · ") : detail;
+  return names.every((name) => name !== undefined) ? names.map(apart).join(" · ") : detail;
 }
 
 /**

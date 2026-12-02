@@ -1,4 +1,4 @@
-import { t, tPlural } from "@/i18n";
+import { t, tPlural, apart } from "@/i18n";
 import type {
   AgentName,
   AgentRunSummaryDto,
@@ -248,7 +248,7 @@ export function summaryLine(items: readonly WorkItem[]): string {
     parts.push(tPlural(failed, { one: "{count} call failed", other: "{count} calls failed" }));
   const queued = count("queued");
   if (queued > 0) parts.push(t("{count} queued", { count: queued }));
-  return parts.join(" · ") || t("Nothing yet");
+  return parts.map(apart).join(" · ") || t("Nothing yet");
 }
 
 /** The reply as data when it parses (a finished attempt), else null. */

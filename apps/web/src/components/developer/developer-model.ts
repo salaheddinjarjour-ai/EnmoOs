@@ -1,5 +1,6 @@
 import { t, tList } from "@/i18n";
 import type { CapabilitiesResponse } from "@enmo/shared";
+import { utcStamp } from "@/components/health/health-model";
 
 /*
  * The Developer tab (/developer): its sub-tabs, kept in the address as ?tab=, and the plain rows of
@@ -21,6 +22,13 @@ export function developerTabOf(value: string | null): DeveloperTab {
   return DEVELOPER_TABS.find((tab) => tab.id === value)?.id ?? "status";
 }
 
+/** The API writes a build as "<commit> · 13 Nov 2026 06:14 UTC": its date in the app's language. */
+function inThisLanguage(build: string): string {
+  const [commit, time = ""] = build.split(" · ");
+  const at = new Date(time);
+  return Number.isNaN(at.getTime()) ? build : `${commit} · ${utcStamp(at.toISOString())}`;
+}
+
 /**
  * Said above the changelog: which build the API runs, as GET /v1/capabilities reports it. Null
  * (nothing is shown) while the runtime isn't read yet, or when an older API doesn't report one.
@@ -30,7 +38,7 @@ export function runningBuildLine(capabilities: CapabilitiesResponse | undefined)
   if (build === undefined) return null;
   return build === null
     ? t("Running build: not a packaged build")
-    : t("Running build: {build}", { build });
+    : t("Running build: {build}", { build: inThisLanguage(build) });
 }
 
 /** Said under the readiness cards: what this page shows, and what it never does. */

@@ -1,4 +1,4 @@
-import { t, tList, tPlural } from "@/i18n";
+import { t, tList, tPlural, apart } from "@/i18n";
 import type { AgentName, TaskStatus, TeamTaskDto } from "@enmo/shared";
 import { AGENT_LABEL } from "@/i18n/shared";
 import { campaignViewHref } from "@/components/campaign/campaign-view-model";
@@ -154,5 +154,6 @@ export function workLine(
       : null,
   ]
     .filter(Boolean)
+    .map(apart)
     .join(" · ");
 }

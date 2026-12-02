@@ -518,7 +518,7 @@ export const team: Dictionary = {
   // A client's ids at other services.
   "Meta ad account id": "معرّف الحساب الإعلاني في ميتا",
   "In Meta Ads Manager, the account ID shown in the account menu. Write it as act_ and the digits.":
-    "تجده في قائمة الحساب داخل «مدير الإعلانات» في ميتا. اكتب act_ ثم الأرقام.",
+    "تجده في قائمة الحساب داخل «مدير الإعلانات» في ميتا. اكتب act_\u200e ثم الأرقام.",
   "LinkedIn organization id": "معرّف صفحة الشركة في LinkedIn",
   "The number in the address of the company page's admin view.":
     "الرقم الموجود في عنوان صفحة الشركة عند فتحها كمسؤول.",

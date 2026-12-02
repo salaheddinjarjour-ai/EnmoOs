@@ -1,4 +1,4 @@
-import { intlLocale, t, tPlural } from "@/i18n";
+import { intlLocale, t, tPlural, apart } from "@/i18n";
 import type { LearningDto, LearningEvidenceDto } from "@enmo/shared";
 import { formatLift, liftCheck } from "@/components/dashboard/learning-model";
 import { CLIENT_PARAM, withClient } from "@/lib/client-param";
@@ -89,7 +89,7 @@ function dayIn(iso: string, timeZone: string): string {
 export function evidenceLink(evidence: LearningEvidenceDto, timeZone: string): EvidenceLink {
   return {
     key: evidence.postId,
-    label: `${evidence.ref} · ${evidence.title}`,
+    label: `${apart(evidence.ref)} · ${apart(evidence.title)}`,
     campaign: evidence.campaign.name,
     href: `/brief/${encodeURIComponent(evidence.campaign.id)}`,
     liveUrl: evidence.testOnly ? null : evidence.liveUrl,

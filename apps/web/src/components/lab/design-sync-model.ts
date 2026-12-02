@@ -1,4 +1,4 @@
-import { t, tMessage } from "@/i18n";
+import { t, tMessage, apart } from "@/i18n";
 import {
   designFitsAspect,
   type ApplyDesignResponse,
@@ -293,6 +293,7 @@ export function targetLabel(asset: TargetAsset): string {
           : asset.shotId;
     return [asset.post?.ref, place, t("v{version}", { version: asset.version })]
       .filter(Boolean)
+      .map(apart)
       .join(" · ");
   }
   const { version } = asset;
@@ -314,6 +315,7 @@ export function targetNote(asset: Pick<AssetDto, "campaign" | "aspectRatio" | "r
     asset.aspectRatio,
   ]
     .filter(Boolean)
+    .map(apart)
     .join(" · ");
 }
 

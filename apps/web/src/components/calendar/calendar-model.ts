@@ -1,4 +1,4 @@
-import { intlLocale, t, tMessage } from "@/i18n";
+import { intlLocale, t, tMessage, apart } from "@/i18n";
 import {
   CANCELLABLE_PUBLISH_STATUSES,
   RESCHEDULABLE_PUBLISH_STATUSES,
@@ -327,7 +327,7 @@ export function slotReasonText(source: SlotSource, reason: string): string {
  * moved has no time yet (the optimizer picks the hour on the new day).
  */
 export function eventLabel(item: CalendarItemDto, time: string | null): string {
-  const where = `${item.clientName} · ${PLATFORM_LABEL[item.platform]}`;
+  const where = `${apart(item.clientName)} · ${PLATFORM_LABEL[item.platform]}`;
   if (item.kind === "ghost") return t("{where} · planned · {title}", { where, title: item.title });
   if (item.kind === "proposal") {
     return t("{where} · {time} · suggested, waiting for approval · {title}", {
@@ -337,7 +337,7 @@ export function eventLabel(item: CalendarItemDto, time: string | null): string {
     });
   }
   const when = time ?? t("moving");
-  return `${where} · ${when} · ${eventStatus(item).label} · ${item.title}`;
+  return `${where} · ${when} · ${eventStatus(item).label} · ${apart(item.title)}`;
 }
 
 /** An item where the grid draws it: on its own day, or on the day a pending drag moves it to. */

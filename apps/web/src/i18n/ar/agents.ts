@@ -560,7 +560,8 @@ export const agents: Dictionary = {
     "الأذونات: ads_read، ads_management، business_management",
   "App Review and Meta Business Verification (check Meta's current terms before applying)":
     "مراجعة التطبيق وتوثيق النشاط التجاري لدى ميتا (راجع شروط ميتا الحالية قبل تقديم الطلب)",
-  "The client's ad account id (act_ and digits)": "معرّف الحساب الإعلاني للعميل (act_ ثم الأرقام)",
+  "The client's ad account id (act_ and digits)":
+    "معرّف الحساب الإعلاني للعميل (act_\u200e ثم الأرقام)",
   "Meta Ad Library API": "مكتبة إعلانات ميتا (Ad Library API)",
   "Looks up competitors' ads for Brainstorm.": "يبحث عن إعلانات المنافسين من أجل العصف الذهني.",
   "A confirmed identity on the Meta developer account": "هوية مؤكدة على حساب المطوّرين في ميتا",

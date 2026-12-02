@@ -78,6 +78,9 @@ function shown(value: Value): string {
   return `${FSI}${text}${PDI}`;
 }
 
+/** The same for a part of a line the code puts together itself: "{name} · {date}". */
+export const apart = (value: Value | false): string => shown(value === false ? "" : value);
+
 function fill(text: string, values: Readonly<Record<string, Value>> | undefined): string {
   if (!values) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) =>

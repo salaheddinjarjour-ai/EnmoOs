@@ -1,4 +1,4 @@
-import { t, tList, tMessage } from "@/i18n";
+import { t, tList, tMessage, apart } from "@/i18n";
 import type { AssetDto, AssetKind, PostDto, PostType } from "@enmo/shared";
 import type { VaultFilters } from "@/components/vault/vault-model";
 import { onlyDryRun } from "@/components/post/publishing";
@@ -340,7 +340,7 @@ export function tileLine(
   campaignName: string | null,
   hideCampaign: boolean,
 ): string {
-  return hideCampaign || !campaignName ? heading : `${heading} · ${campaignName}`;
+  return hideCampaign || !campaignName ? heading : `${apart(heading)} · ${apart(campaignName)}`;
 }
 
 /* ── Show more ──────────────────────────────────────────────────────────────────────────────── */
@@ -383,7 +383,7 @@ export const DELIVERABLE_KIND: Readonly<Record<PostType, string>> = {
  */
 export function deliverableTitle(post: Pick<PostDto, "hook" | "ref">, kind: string): string {
   const hook = post.hook?.trim();
-  return hook ? hook : `${post.ref} · ${kind}`;
+  return hook ? hook : `${apart(post.ref)} · ${kind}`;
 }
 
 export type DeliverableShelf = "all" | "video" | "carousel" | "static" | "story";

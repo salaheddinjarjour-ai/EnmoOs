@@ -1,4 +1,4 @@
-import { t, tMessage, tPlural } from "@/i18n";
+import { t, tMessage, tPlural, apart } from "@/i18n";
 import { Platform, type ApprovalListQuery, type ApprovalRequestDto } from "@enmo/shared";
 import { CLIENT_PARAM, clientIdFromParams } from "@/lib/client-param";
 
@@ -121,7 +121,10 @@ export function roundLine(request: ApprovalRequestDto): string {
         ? t("step {step} of {steps}: {name}", { step, steps, name })
         : t("step {step} of {steps}", { step, steps })
       : name;
-  return [t("Version {version}", { version: request.round }), place].filter(Boolean).join(" · ");
+  return [t("Version {version}", { version: request.round }), place]
+    .filter(Boolean)
+    .map(apart)
+    .join(" · ");
 }
 
 /** How far the round's current step has come: distinct approvals given, and how many it needs. */

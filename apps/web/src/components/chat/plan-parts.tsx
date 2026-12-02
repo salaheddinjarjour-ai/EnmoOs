@@ -13,6 +13,7 @@ import { budgetUse, formatTokens, useBudget } from "@/hooks/useBudget";
 import type { useApprovePlan, useRequestPlanChanges } from "@/hooks/useTaskGraph";
 import { errorMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { dollars } from "@/lib/dollars";
 
 /*
  * The two parts of a plan that are the same wherever the plan is shown (the plan card in the
@@ -21,12 +22,6 @@ import { useCan } from "@/lib/auth";
  * with the reviewer's words passed to the Manager verbatim).
  */
 
-const USD = new Intl.NumberFormat(intlLocale("en-US"), {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 3,
-});
 const RESET_TIME = new Intl.DateTimeFormat(intlLocale("en-GB"), {
   hour: "2-digit",
   minute: "2-digit",
@@ -50,7 +45,7 @@ export function PlanEstimate({ graph, live }: { graph: TaskGraphDto; live: boole
             calls: estimate.calls,
             input: formatTokens(estimate.inputTokens),
             output: formatTokens(estimate.outputTokens),
-            price: USD.format(estimate.usd),
+            price: dollars(estimate.usd, 3),
           })}
         </p>
       </div>

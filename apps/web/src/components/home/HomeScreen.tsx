@@ -1,6 +1,6 @@
 "use client";
 
-import { rich, t } from "@/i18n";
+import { rich, t, apart } from "@/i18n";
 import { TEAM_TASK_DONE_DAYS_DEFAULT, type CampaignDto, type ClientListItem } from "@enmo/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -243,7 +243,7 @@ function NextStepCard({ step }: { step: NextStep }) {
       <ActionCard
         eyebrow={t("Continue")}
         title={step.mine ? t("A plan is waiting for you") : t("A plan is waiting for a manager")}
-        body={`${step.campaignName} · ${step.context}`}
+        body={`${apart(step.campaignName)} · ${step.context}`}
         action={
           <ButtonLink href={step.href} variant={step.mine ? "primary" : "secondary"}>
             {step.mine ? t("Read the plan") : t("Open the plan")}{" "}
