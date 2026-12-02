@@ -1,7 +1,10 @@
 import {
   AuditListQuery,
   AuditListResponse,
+  CreatePasswordResetRequest,
+  CreatePasswordResetResponse,
   IdParams,
+  PasswordResetListResponse,
   SetWhatsAppRequest,
   TeamDirectoryResponse,
   UpdateUserRequest,
@@ -10,8 +13,15 @@ import {
 } from "@enmo/shared";
 import { currentUser } from "../plugins/auth";
 import { requireCap } from "../plugins/rbac";
+import { rateLimitGuard } from "../plugins/security";
 import { listAuditLogs } from "../services/audit";
+import {
+  cancelPasswordReset,
+  createPasswordReset,
+  listPasswordResets,
+} from "../services/password-resets";
 import { listTeamDirectory, listUsers, setWhatsAppNumber, updateUser } from "../services/users";
+import { MINUTE_MS } from "../lib/clock";
 import type { RouteModule } from "../types";
 
 /*
@@ -21,8 +31,25 @@ import type { RouteModule } from "../types";
  *   GET /users/directory (clients.read)
  * and a person's WhatsApp number, set by them or by an admin (the service checks which):
  *   PUT /users/:id/whatsapp (teamTasks.read)
+ * and, for someone who forgot their password, the one-time link an admin makes them:
+ *   GET /users/password-resets · POST and DELETE /users/:id/password-reset (users.manage)
  */
+
+/** The admin's own password is asked for each link; guessing it is throttled per admin. */
+const RESET_LINK_RATE_LIMIT = { max: 5, timeWindowMs: MINUTE_MS } as const;
+
 export const usersRoutes: RouteModule = (app) => {
+  const resetLinkRateLimit = rateLimitGuard(
+    app,
+    [
+      {
+        ...RESET_LINK_RATE_LIMIT,
+        keyGenerator: (request) => `user:${request.user?.id ?? ""}`,
+      },
+    ],
+    (seconds) => `Too many attempts. Try again in ${seconds}s.`,
+  );
+
   app.get(
     "/users",
     { onRequest: requireCap("users.manage"), schema: { response: { 200: UserListResponse } } },
@@ -63,6 +90,47 @@ export const usersRoutes: RouteModule = (app) => {
         request.body,
         request.clientIp,
       ),
+  );
+
+  app.get(
+    "/users/password-resets",
+    {
+      onRequest: requireCap("users.manage"),
+      schema: { response: { 200: PasswordResetListResponse } },
+    },
+    async () => ({ items: await listPasswordResets(app.deps) }),
+  );
+
+  app.post(
+    "/users/:id/password-reset",
+    {
+      onRequest: requireCap("users.manage"),
+      preHandler: resetLinkRateLimit,
+      schema: {
+        params: IdParams,
+        body: CreatePasswordResetRequest,
+        response: { 201: CreatePasswordResetResponse },
+      },
+    },
+    async (request, reply) =>
+      reply.status(201).send(
+        await createPasswordReset(app.deps, request.params.id, request.body, {
+          actorId: currentUser(request).id,
+          ip: request.clientIp,
+        }),
+      ),
+  );
+
+  app.delete(
+    "/users/:id/password-reset",
+    { onRequest: requireCap("users.manage"), schema: { params: IdParams } },
+    async (request, reply) => {
+      await cancelPasswordReset(app.deps, request.params.id, {
+        actorId: currentUser(request).id,
+        ip: request.clientIp,
+      });
+      return reply.status(204).send();
+    },
   );
 
   app.get(

@@ -69,7 +69,7 @@ function strongest(tones: readonly AlertTone[]): AlertTone | null {
 
 /**
  * What the badge says: every approval waiting on the viewer (green), every client ask and declined
- * agreement (amber: a person outside is waiting), and the current alerts that ask for something.
+ * agreement and, for an admin, every teammate locked out (amber: a person is waiting), and the current alerts that ask for something.
  * Good news ("Beating its usual") and older alerts are listed but don't count, and a held post
  * that is back in approval and waiting on the viewer counts once, as the approval.
  */
@@ -79,6 +79,7 @@ export function bellBadge({
   approvalPostIds = [],
   clientAsks,
   declined,
+  resetRequests = 0,
 }: {
   alerts: readonly Pick<AlertDto, "kind" | "postId">[];
   approvals: number;
@@ -86,6 +87,8 @@ export function bellBadge({
   approvalPostIds?: readonly string[];
   clientAsks: number;
   declined: number;
+  /** Teammates who forgot their password and wait for an admin's link (admins only). */
+  resetRequests?: number;
 }): BellBadge {
   const awaiting = new Set(approvalPostIds);
   const counted = alerts.filter(
@@ -95,8 +98,11 @@ export function bellBadge({
   );
   const tones: AlertTone[] = counted.map((alert) => ALERT_KIND_TONE[alert.kind]);
   if (approvals > 0) tones.push("green");
-  if (clientAsks + declined > 0) tones.push("amber");
-  return { count: counted.length + approvals + clientAsks + declined, tone: strongest(tones) };
+  if (clientAsks + declined + resetRequests > 0) tones.push("amber");
+  return {
+    count: counted.length + approvals + clientAsks + declined + resetRequests,
+    tone: strongest(tones),
+  };
 }
 
 /* ─── dismissed alerts, this browser's ───────────────────────────────────────────────────────── */

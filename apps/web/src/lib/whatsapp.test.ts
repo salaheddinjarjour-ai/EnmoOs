@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { notificationMessage, taskMessage, whatsappDigits, whatsappHref } from "./whatsapp";
+import {
+  notificationMessage,
+  passwordResetMessage,
+  taskMessage,
+  whatsappDigits,
+  whatsappHref,
+} from "./whatsapp";
 
 const ORIGIN = "https://app.enmo.marketing";
 
@@ -18,6 +24,18 @@ describe("whatsapp links", () => {
 });
 
 describe("messages", () => {
+  it("sends a reset link whole, with how long it works and to keep it private", () => {
+    const link = `${ORIGIN}/reset-password#secret_-123`;
+    const text = passwordResetMessage({ name: "Sara Haddad" }, link);
+    expect(text.split("\n")).toEqual([
+      "Hi Sara, here is your link to choose a new ENMO password:",
+      link,
+      "It works once, for 60 minutes. Keep it to yourself.",
+    ]);
+    // The # survives the trip through wa.me, or the person would get a link without its secret.
+    expect(new URL(whatsappHref("", text)).searchParams.get("text")).toBe(text);
+  });
+
   const task = {
     id: "t1",
     number: 12,

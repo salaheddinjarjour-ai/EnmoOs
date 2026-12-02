@@ -40,6 +40,7 @@ export const queryKeys = {
     activity: (query: TeamActivityQuery = {}) => ["team", "activity", query] as const,
   },
   invites: ["invites"] as const,
+  passwordResets: ["password-resets"] as const,
   invitePreview: (token: string) => ["invite-preview", token] as const,
 
   campaigns: {

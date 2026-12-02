@@ -12,6 +12,7 @@ export default defineConfig({
     server: "src/server.ts",
     worker: "src/worker.ts",
     "create-admin": "src/scripts/create-admin.ts",
+    "reset-link": "src/scripts/reset-link.ts",
   },
   format: ["esm"],
   platform: "node",

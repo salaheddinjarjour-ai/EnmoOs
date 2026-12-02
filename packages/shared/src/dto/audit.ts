@@ -7,6 +7,16 @@ export const AUDIT_ACTIONS = {
   authLoginFailed: "auth.login_failed",
   authLogout: "auth.logout",
   authPasswordChange: "auth.password_change",
+  /** Someone asked for a reset link from the sign-in page (data: the email as typed). */
+  authPasswordResetRequest: "auth.password_reset_request",
+  /** A reset link was used: the password changed and every session ended. */
+  authPasswordReset: "auth.password_reset",
+  /** An admin (or, with no actor, the server's reset-link command) made a reset link. */
+  userPasswordResetLink: "user.password_reset_link",
+  /** Making a link was refused: the admin's own password was wrong. */
+  userPasswordResetRefused: "user.password_reset_refused",
+  /** An admin cancelled a link or put a request aside. */
+  userPasswordResetCancel: "user.password_reset_cancel",
   /** An account created outside the invite flow: the create-admin CLI or the SEED_ADMIN_* boot. */
   userCreate: "user.create",
   userInvite: "user.invite",

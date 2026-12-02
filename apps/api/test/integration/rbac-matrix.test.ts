@@ -69,6 +69,25 @@ const ROUTES: readonly RouteCase[] = [
     }),
   },
 
+  {
+    method: "POST",
+    route: "/v1/auth/password/forgot",
+    access: "public",
+    payload: () => ({ email: "matrix-forgot@enmo.test" }),
+  },
+  {
+    method: "POST",
+    route: "/v1/auth/password/reset/preview",
+    access: "public",
+    payload: () => ({ token: MISSING }),
+  },
+  {
+    method: "POST",
+    route: "/v1/auth/password/reset",
+    access: "public",
+    payload: () => ({ token: MISSING, password: "a-long-enough-passphrase" }),
+  },
+
   // ── users and audit ──
   { method: "GET", route: "/v1/users", access: "users.manage" },
   // Read-only team directory for approval-chain editors (names and roles, no emails).
@@ -87,6 +106,20 @@ const ROUTES: readonly RouteCase[] = [
     access: "teamTasks.read",
     url: `/v1/users/${MISSING}/whatsapp`,
     payload: () => ({ phone: "" }),
+  },
+  { method: "GET", route: "/v1/users/password-resets", access: "users.manage" },
+  {
+    method: "POST",
+    route: "/v1/users/:id/password-reset",
+    access: "users.manage",
+    url: `/v1/users/${MISSING}/password-reset`,
+    payload: () => ({ currentPassword: "not-the-current-password" }),
+  },
+  {
+    method: "DELETE",
+    route: "/v1/users/:id/password-reset",
+    access: "users.manage",
+    url: `/v1/users/${MISSING}/password-reset`,
   },
   { method: "GET", route: "/v1/audit", access: "audit.read" },
 

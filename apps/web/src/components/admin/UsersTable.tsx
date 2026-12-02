@@ -1,6 +1,6 @@
 "use client";
 
-import { Role, ROLE_LABEL, type UserDto } from "@enmo/shared";
+import { Role, ROLE_LABEL, type PasswordResetState, type UserDto } from "@enmo/shared";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -11,9 +11,11 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/time";
 import { WhatsAppNumberField } from "@/components/whatsapp/WhatsAppNumberField";
 import { useToast } from "@/components/ui/Toast";
+import { useCancelPasswordReset, usePasswordResets } from "@/hooks/usePasswordReset";
 import { useUpdateUser, useUsers } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
+import { PasswordResetDialog } from "./PasswordResetDialog";
 import { ROW_CLASS, TABLE_CLASS, TBODY_CLASS, TableSection, Td, Th, THEAD_CLASS } from "./Table";
 
 const ROLE_OPTIONS = Role.options.map((role) => ({ value: role, label: ROLE_LABEL[role] }));
@@ -21,11 +23,12 @@ const ROLE_OPTIONS = Role.options.map((role) => ({ value: role, label: ROLE_LABE
 export function UsersTable() {
   const { user: me } = useSession();
   const users = useUsers();
+  const resets = usePasswordResets({ enabled: true });
 
   return (
     <TableSection
       title="Members"
-      description="Deactivating someone ends their sessions at once. The last active admin can't be demoted or deactivated."
+      description="Deactivating someone ends their sessions at once. The last active admin can't be demoted or deactivated. Someone who forgot their password gets a one-time link from Reset password."
     >
       {users.isError ? (
         <div className="flex flex-col items-start gap-3 p-5">
@@ -52,7 +55,12 @@ export function UsersTable() {
           <tbody className={TBODY_CLASS}>
             {users.data
               ? users.data.map((user) => (
-                  <UserRow key={user.id} user={user} isSelf={user.id === me.id} />
+                  <UserRow
+                    key={user.id}
+                    user={user}
+                    isSelf={user.id === me.id}
+                    reset={resets.data?.find((state) => state.userId === user.id) ?? null}
+                  />
                 ))
               : Array.from({ length: 3 }, (_, index) => (
                   <tr key={index} className={ROW_CLASS}>
@@ -68,10 +76,20 @@ export function UsersTable() {
   );
 }
 
-function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
+function UserRow({
+  user,
+  isSelf,
+  reset,
+}: {
+  user: UserDto;
+  isSelf: boolean;
+  /** The person asked for a reset link, or has one that still works. */
+  reset: PasswordResetState | null;
+}) {
   const toast = useToast();
   const update = useUpdateUser();
   const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
 
   // Show the chosen role while the PATCH is in flight instead of snapping back.
   const pendingRole = update.isPending ? update.variables.changes.role : undefined;
@@ -113,6 +131,7 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
             {isSelf ? <Badge tone="muted">You</Badge> : null}
           </span>
           <span className="tabular-nums text-xs text-steel">{user.email}</span>
+          {reset ? <ResetLine user={user} reset={reset} /> : null}
         </div>
       </Td>
       <Td label="Role">
@@ -153,14 +172,24 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
       {/* Your own row has no action: on a phone its empty cell would leave a gap in the card. */}
       <Td className={`text-right max-sm:justify-end${isSelf ? " max-sm:hidden!" : ""}`}>
         {isSelf ? null : user.isActive ? (
-          <Button
-            size="sm"
-            variant="danger"
-            aria-label={`Deactivate ${user.name}`}
-            onClick={() => setConfirmingDeactivate(true)}
-          >
-            Deactivate
-          </Button>
+          <span className="inline-flex flex-wrap justify-end gap-2">
+            <Button
+              size="sm"
+              variant={reset?.requestedAt ? "primary" : "secondary"}
+              aria-label={`Reset password for ${user.name}`}
+              onClick={() => setResettingPassword(true)}
+            >
+              Reset password
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              aria-label={`Deactivate ${user.name}`}
+              onClick={() => setConfirmingDeactivate(true)}
+            >
+              Deactivate
+            </Button>
+          </span>
         ) : (
           <Button
             size="sm"
@@ -171,6 +200,11 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
             Reactivate
           </Button>
         )}
+        <PasswordResetDialog
+          user={user}
+          open={resettingPassword}
+          onClose={() => setResettingPassword(false)}
+        />
         <ConfirmDialog
           open={confirmingDeactivate}
           onClose={() => setConfirmingDeactivate(false)}
@@ -189,3 +223,50 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
     </tr>
   );
 }
+
+/**
+ * Under the person's email: that they asked for a link, or that theirs still works, with the way to
+ * put it aside (a request nobody meant, a link sent to the wrong chat).
+ */
+function ResetLine({ user, reset }: { user: UserDto; reset: PasswordResetState }) {
+  const toast = useToast();
+  const cancel = useCancelPasswordReset(user.id);
+  return (
+    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      {reset.requestedAt ? (
+        <Badge tone="warning">
+          <span>
+            Forgot their password · <RelativeTime iso={reset.requestedAt} />
+          </span>
+        </Badge>
+      ) : reset.link ? (
+        <Badge tone="positive">
+          <span>Reset link works until {clockTime(reset.link.expiresAt)}</span>
+        </Badge>
+      ) : null}
+      <button
+        type="button"
+        disabled={cancel.isPending}
+        aria-label={
+          reset.link
+            ? `Cancel the reset link for ${user.name}`
+            : `Dismiss the request of ${user.name}`
+        }
+        onClick={() =>
+          cancel.mutate(undefined, {
+            onSuccess: () => toast.success(reset.link ? "Link cancelled" : "Request dismissed"),
+            onError: (error) => toast.error("That didn't work", errorMessage(error)),
+          })
+        }
+        className="text-steel underline underline-offset-4 hover:text-paper disabled:opacity-50 pointer-coarse:min-h-10"
+      >
+        {reset.link ? "Cancel link" : "Dismiss"}
+      </button>
+    </span>
+  );
+}
+
+const CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/** "14:30", on the admin's own clock. */
+const clockTime = (iso: string) => CLOCK.format(new Date(iso));

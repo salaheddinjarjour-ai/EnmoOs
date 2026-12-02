@@ -20,7 +20,7 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: "2026-12-02",
-    title: "ENMO OS on the phone",
+    title: "ENMO OS on the phone, and a way back from a forgotten password",
     items: [
       {
         kind: "new",
@@ -45,6 +45,14 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       {
         kind: "improved",
         text: "On a phone's keyboard, Enter starts a new line in a message and the Send button sends it.",
+      },
+      {
+        kind: "new",
+        text: "The sign-in page has Forgot your password. It tells the admins, who see it in the bell and under Admin and send back a one-time link to choose a new one.",
+      },
+      {
+        kind: "security",
+        text: "A reset link works once, for an hour. Only an admin can make one, after typing their own password, and using it signs the person out on every device.",
       },
     ],
   },

@@ -1,4 +1,5 @@
 import {
+  PASSWORD_RESET_TTL_MINUTES,
   PROJECT_STAGES,
   TEAM_TASK_PRIORITY_LABEL,
   type ProjectDto,
@@ -57,6 +58,18 @@ export function taskMessage(
     `#${task.number} ${task.title}`,
     ...(details.length > 0 ? [details.join(" · ")] : []),
     `${origin}/tasks?task=${encodeURIComponent(task.id)}`,
+  ].join("\n");
+}
+
+/**
+ * A reset link for someone who forgot their password. It says what the link does and that nobody
+ * should be sent on to it, because whoever opens it can set the password.
+ */
+export function passwordResetMessage(to: { name: string }, link: string): string {
+  return [
+    `${greeting(to)}here is your link to choose a new ENMO password:`,
+    link,
+    `It works once, for ${PASSWORD_RESET_TTL_MINUTES} minutes. Keep it to yourself.`,
   ].join("\n");
 }
 

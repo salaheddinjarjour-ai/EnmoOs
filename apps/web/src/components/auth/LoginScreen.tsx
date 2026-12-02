@@ -3,7 +3,7 @@
 import { LoginRequest } from "@enmo/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -82,9 +82,14 @@ export function LoginScreen() {
             Sign in
           </Button>
         </form>
-        <p className="mt-6 text-xs leading-relaxed text-steel">
-          New to the team? Ask an admin for an invite link.
-        </p>
+        <div className="mt-5 flex flex-col gap-3">
+          <ButtonLink href="/forgot-password" variant="ghost" className="w-full">
+            Forgot your password?
+          </ButtonLink>
+          <p className="text-center text-xs leading-relaxed text-steel">
+            New to the team? Ask an admin for an invite link.
+          </p>
+        </div>
       </AuthPanel>
     </AuthLayout>
   );

@@ -17,7 +17,8 @@ import { useClientReviews } from "@/hooks/useClientReviews";
 import { useContracts } from "@/hooks/useContracts";
 import { WhatsAppPicker } from "@/components/whatsapp/WhatsAppPicker";
 import { useDashboardAlerts } from "@/hooks/useDashboard";
-import { useSession } from "@/lib/auth";
+import { usePasswordResets } from "@/hooks/usePasswordReset";
+import { useCan, useSession } from "@/lib/auth";
 import { withClient } from "@/lib/client-param";
 import { formatNavCount } from "@/lib/nav";
 import { appOrigin, notificationMessage } from "@/lib/whatsapp";
@@ -58,12 +59,18 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
   const clientAsks = useClientReviews({ unhandled: true }).data ?? [];
   // A declined agreement stays here until someone withdraws or voids it: a person has to answer it.
   const declined = useContracts({ status: "DECLINED" }).data ?? [];
+  // A teammate who can't sign in can't chase anyone in here: their request comes first.
+  const resets = usePasswordResets({ enabled: useCan("users.manage") });
+  const lockedOut = (resets.data ?? []).flatMap((state) =>
+    state.requestedAt ? [{ ...state, requestedAt: state.requestedAt }] : [],
+  );
   const badge = bellBadge({
     alerts: current,
     approvals: approvals.length,
     approvalPostIds: approvals.map((request) => request.post.id),
     clientAsks: clientAsks.length,
     declined: declined.length,
+    resetRequests: lockedOut.length,
   });
   const { count } = badge;
   const listed = count + current.length + older.length > 0;
@@ -163,6 +170,21 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                 client declined show up here.
               </p>
             ) : null}
+            {lockedOut.map((person) => (
+              <Row
+                key={person.userId}
+                href="/admin/users"
+                tone="amber"
+                label="Forgot their password"
+                text={
+                  <>
+                    <Name>{person.name}</Name> asked for a reset link
+                  </>
+                }
+                at={person.requestedAt}
+                onNavigate={() => setOpen(false)}
+              />
+            ))}
             {/* What a client said comes first: a person on the other side is waiting for an answer. */}
             {clientAsks.map((review) => (
               <Row

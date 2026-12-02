@@ -94,6 +94,7 @@ describe("POST /v1/auth/login", () => {
         isActive: true,
         lastLoginAt: now.toISOString(),
         createdAt: user.createdAt.toISOString(),
+        phone: "",
       },
       capabilities: capabilitiesFor("MANAGER"),
       // A new account has not been through the first sign-in prompt yet.

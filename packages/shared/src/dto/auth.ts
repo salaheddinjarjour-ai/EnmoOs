@@ -14,7 +14,7 @@ export const NewPassword = z
   .max(PASSWORD_MAX_LENGTH);
 
 /** A password being checked; no length policy so old or wrong passwords still get a generic 401. */
-const SubmittedPassword = z.string().min(1).max(PASSWORD_MAX_LENGTH);
+export const SubmittedPassword = z.string().min(1).max(PASSWORD_MAX_LENGTH);
 
 /** POST /v1/auth/login */
 export const LoginRequest = z.object({

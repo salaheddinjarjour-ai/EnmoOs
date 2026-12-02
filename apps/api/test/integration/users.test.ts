@@ -68,14 +68,14 @@ describe("GET /v1/users", () => {
       { id: inactive.id, role: "MANAGER", isActive: false },
     ]);
     expect(Object.keys(items[0] ?? {}).sort()).toEqual(
-      ["createdAt", "email", "id", "isActive", "lastLoginAt", "name", "role"].sort(),
+      ["createdAt", "email", "id", "isActive", "lastLoginAt", "name", "phone", "role"].sort(),
     );
     expect(response.body).not.toContain("argon2");
   });
 });
 
 describe("GET /v1/users/directory", () => {
-  it("shows every role the whole team, by name, role and status only", async () => {
+  it("shows every role the whole team, by name, role, status and WhatsApp number only", async () => {
     const manager = await createUser({ role: "MANAGER", name: "Maha Manager" });
     const editor = await createUser({ role: "EDITOR", name: "Eli Editor" });
     const former = await createUser({ role: "MANAGER", name: "Faris Former", isActive: false });
@@ -96,6 +96,7 @@ describe("GET /v1/users/directory", () => {
           name,
           role,
           isActive,
+          phone: "",
         })),
       );
       expect(response.body).not.toContain("@enmo.test");
