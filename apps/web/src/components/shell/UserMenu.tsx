@@ -18,11 +18,13 @@ import { cx } from "@/components/ui/cx";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { useLogout, useSession } from "@/lib/auth";
 import { visibleNavItems } from "@/lib/nav";
+import { applyTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/use-theme";
 
 const LATIN = /\p{Script=Latin}/u;
 
 const MENU_ITEM_CLASS =
-  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-paper/90 transition-colors duration-200 hover:bg-raised hover:text-paper focus-visible:bg-raised focus-visible:outline-none";
+  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm pointer-coarse:min-h-11 text-paper/90 transition-colors duration-200 hover:bg-raised hover:text-paper focus-visible:bg-raised focus-visible:outline-none";
 
 /**
  * "Sara Haddad" → "SH". Words without a letter ("-", "&") are skipped, and only words in the first
@@ -43,12 +45,17 @@ export function initials(name: string): string {
     .slice(0, 2);
 }
 
-/** Account button in the top bar: who is signed in, appearance, change password, sign out. */
-export function UserMenu() {
+/**
+ * Account button in the top bar: who is signed in, change password, sign out. On a phone (`compact`)
+ * it is the initials alone, and the menu also holds the appearance switch, which has no room in the
+ * header there.
+ */
+export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { user, capabilities } = useSession();
   // Admin is not a pill in the top bar; it is here, for those who hold users.manage.
   const systemItems = visibleNavItems(capabilities).filter((item) => item.placement === "menu");
   const logout = useLogout();
+  const dark = useTheme() === "dark";
   const [open, setOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [editingWhatsApp, setEditingWhatsApp] = useState(false);
@@ -99,13 +106,19 @@ export function UserMenu() {
         aria-label="Account menu"
         onClick={() => setOpen((value) => !value)}
         className={cx(
-          "flex h-9 items-center gap-2 rounded-full border border-line-strong bg-raised py-1 pr-2.5 pl-1 text-sm transition duration-200 ease-enmo hover:border-paper/25",
-          open && "border-paper/25",
+          "flex items-center gap-2 rounded-full text-sm transition duration-200 ease-enmo",
+          compact
+            ? "size-11 justify-center"
+            : "h-9 border border-line-strong bg-raised py-1 pr-2.5 pl-1 hover:border-paper/25",
+          open && !compact && "border-paper/25",
         )}
       >
         <span
           aria-hidden
-          className="flex size-7 items-center justify-center rounded-full bg-enmo-soft text-xs font-semibold tabular-nums text-enmo"
+          className={cx(
+            "flex items-center justify-center rounded-full bg-enmo-soft text-xs font-semibold tabular-nums text-enmo",
+            compact ? "size-8" : "size-7",
+          )}
         >
           {initials(user.name) || "·"}
         </span>
@@ -115,7 +128,7 @@ export function UserMenu() {
         <svg
           aria-hidden
           viewBox="0 0 16 16"
-          className="size-3 text-steel"
+          className={cx("size-3 text-steel", compact && "hidden")}
           fill="none"
           stroke="currentColor"
           strokeWidth={1.5}
@@ -170,6 +183,16 @@ export function UserMenu() {
                 ))}
                 <div role="separator" className="my-1 h-px bg-line" />
               </>
+            ) : null}
+            {compact ? (
+              <MenuItem
+                onSelect={() => {
+                  setOpen(false);
+                  applyTheme(dark ? "light" : "dark");
+                }}
+              >
+                {dark ? "Use light appearance" : "Use dark appearance"}
+              </MenuItem>
             ) : null}
             <MenuItem
               onSelect={() => {

@@ -12,6 +12,7 @@ import { useApprovals } from "@/hooks/useApprovals";
 import { useTeamTasks } from "@/hooks/useTeamTasks";
 import { AuthGate, useSession } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
+import { useCompact } from "@/lib/use-compact";
 import { welcomeRedirect } from "@/lib/welcome";
 import { CommandPalette } from "./CommandPalette";
 import { ContextRail } from "./ContextRail";
@@ -19,12 +20,15 @@ import { DryRunBanner } from "./DryRunBanner";
 import { NotificationBell } from "./NotificationBell";
 import { ProjectBar } from "./ProjectBar";
 import { SessionLoading, SessionUnavailable } from "./SessionScreens";
+import { TabBar } from "./TabBar";
 
 /**
- * The authenticated shell: session gate, one top bar (the mark, the eight main destinations, the
+ * The authenticated shell: session gate, one top bar (the mark, the main destinations, the
  * appearance switch, the jump-to search, the bell, the account menu), the client bar, the screen,
- * the right tools rail and toasts. The one realtime stream lives here, so it opens with the
- * session and survives navigation between screens.
+ * the right tools rail and toasts. On a phone (lib/use-compact) the destinations are a bar at the
+ * bottom, the client picker sits in the header and the tools are tabs under it, so the screen keeps
+ * the whole width. The one realtime stream lives here, so it opens with the session and survives
+ * navigation between screens.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -43,6 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function SignedInLayout({ children }: { children: ReactNode }) {
   const { capabilities, welcome, user } = useSession();
+  const compact = useCompact();
   const pathname = usePathname();
   const router = useRouter();
   // The first sign-in prompt (lib/welcome): owed once, from wherever the person landed. The page
@@ -69,7 +74,7 @@ function SignedInLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Topbar capabilities={capabilities} counts={counts}>
+      <Topbar capabilities={capabilities} counts={counts} compact={compact}>
         <CommandPalette />
         <NotificationBell approvals={waitingOnViewer} />
       </Topbar>
@@ -78,15 +83,16 @@ function SignedInLayout({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Inside the work column, so the rail beside it starts right under the top bar. */}
           <DryRunBanner />
-          <ProjectBar />
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:py-8 xl:px-8">
+          {compact ? null : <ProjectBar />}
+          <main className="flex-1 px-4 pt-5 pb-[calc(var(--shell-bottom)+2rem)] sm:px-6 lg:py-8 xl:px-8">
             <div className="mx-auto w-full max-w-7xl">
               {owesWelcome ? <SessionLoading /> : children}
             </div>
           </main>
         </div>
-        <ContextRail capabilities={capabilities} counts={counts} />
+        {compact ? null : <ContextRail capabilities={capabilities} counts={counts} />}
       </div>
+      {compact ? <TabBar capabilities={capabilities} counts={counts} /> : null}
       <HiggsfieldTour />
     </div>
   );

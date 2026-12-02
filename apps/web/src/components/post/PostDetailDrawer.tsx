@@ -85,7 +85,7 @@ export function PostDetailDrawer({
       className={cx(
         "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-2xl overflow-visible bg-transparent p-0 text-paper",
         "backdrop:bg-void/70 backdrop:backdrop-blur-sm",
-        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0",
+        "translate-x-0 opacity-100 transition-[opacity,translate] duration-300 ease-enmo starting:translate-x-6 starting:opacity-0 max-sm:starting:translate-x-full max-sm:starting:opacity-100",
       )}
     >
       {open ? (
@@ -131,7 +131,7 @@ function DrawerBody({
 
   return (
     <div className="flex h-full flex-col border-l border-line bg-panel shadow-[0_40px_120px_-40px_rgb(0_0_0/0.9)]">
-      <header className="flex items-start justify-between gap-6 border-b border-line px-6 pt-5 pb-4">
+      <header className="flex items-start justify-between gap-3 border-b border-line px-4 pt-[calc(0.75rem+var(--safe-top))] pb-3 sm:gap-6 sm:px-6 sm:pt-5 sm:pb-4">
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-xs text-steel font-medium">
             {client.data?.name ?? "Post"}
@@ -168,7 +168,7 @@ function DrawerBody({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-2 rounded-md p-1.5 text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper"
+            className="-mr-2 flex size-9 flex-none items-center justify-center rounded-lg text-steel transition duration-200 hover:bg-paper/[0.06] hover:text-paper pointer-coarse:-my-1 pointer-coarse:size-11"
           >
             <svg
               aria-hidden
@@ -185,7 +185,7 @@ function DrawerBody({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-[calc(1.5rem+var(--safe-bottom))] sm:px-6 sm:pt-6">
         {mode === "edit" && copy ? (
           <CopyEditor
             post={post}
@@ -370,7 +370,10 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
         >
           <ol className="flex flex-col divide-y divide-line rounded-md border border-line">
             {copy.script.scenes.map((scene) => (
-              <li key={scene.index} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[5.5rem_1fr]">
+              <li
+                key={scene.index}
+                className="grid grid-cols-1 gap-1 px-3 py-2.5 sm:grid-cols-[5.5rem_1fr]"
+              >
                 <span className="tabular-nums text-xs text-steel ">
                   {formatSeconds(scene.startSec)}–
                   {formatSeconds(scene.startSec + scene.durationSec)}
@@ -407,7 +410,7 @@ function CopyDetails({ copy }: { copy: CopywriterOutput }) {
           <p className="text-sm text-paper/90">{copy.onScreenText}</p>
         </Detail>
       ) : null}
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <Detail label="Call to action">
           <p className="text-sm text-paper/90">{copy.cta}</p>
         </Detail>

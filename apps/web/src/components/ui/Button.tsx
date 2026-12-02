@@ -13,7 +13,7 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition duration-200 ease-enmo disabled:pointer-events-none aria-disabled:pointer-events-none";
+  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition duration-200 ease-enmo active:scale-[0.98] disabled:pointer-events-none aria-disabled:pointer-events-none";
 
 /** Faded while it can't be used: every variant but the primary, which turns neutral instead. */
 const FADED = "disabled:opacity-40 aria-disabled:opacity-40";
@@ -26,9 +26,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger: `border border-red-400/25 bg-red-500/10 text-red-300 hover:border-red-400/40 hover:bg-red-500/20 ${FADED}`,
 };
 
+/** Under a finger (a coarse pointer) the small sizes grow to something a thumb can hit. */
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs",
-  md: "h-10 px-4 text-sm",
+  sm: "h-8 px-3 text-xs pointer-coarse:h-10 pointer-coarse:px-3.5 pointer-coarse:text-[13px]",
+  md: "h-10 px-4 text-sm pointer-coarse:h-11",
   lg: "h-12 px-6 text-[15px]",
 };
 

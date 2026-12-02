@@ -328,7 +328,7 @@ function StepCard({
         )}
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_12rem]">
         <Input
           label="Step name"
           value={step.name}
@@ -346,7 +346,7 @@ function StepCard({
         />
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-[12rem_1fr]">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-[12rem_1fr]">
         <fieldset disabled={readOnly} className="flex flex-col gap-2.5">
           <legend className="mb-2.5 text-xs font-medium tracking-wide text-steel">
             Approver roles

@@ -154,8 +154,12 @@ export function ResultsScreen() {
         description="How each client's posts did, what needs a look, and the reports that go to the client."
       />
 
-      <div className="mb-6 flex flex-wrap items-end gap-4">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick ranges">
+      <div className="mb-6 flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div
+          className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:gap-1.5 max-sm:[&>button]:px-1"
+          role="group"
+          aria-label="Quick ranges"
+        >
           {RANGE_PRESETS.map((option) => (
             <Button
               key={option.days}
@@ -186,9 +190,9 @@ export function ResultsScreen() {
             { value: "", label: "All campaigns" },
             ...(campaigns.data ?? []).map((item) => ({ value: item.id, label: item.name })),
           ]}
-          className="w-64 max-w-full"
+          className="w-64 max-w-full max-sm:w-full"
         />
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 max-sm:w-full max-sm:[&>div]:min-w-0 max-sm:[&>div]:flex-1">
           <Input
             label="From"
             type="date"

@@ -21,9 +21,23 @@ export function subscribeTheme(onChange: () => void): () => void {
   return () => observer.disconnect();
 }
 
+/**
+ * The colour a phone paints its status bar and browser chrome: the header's own background
+ * (--color-panel in each appearance, globals.css), so the top of the window is one surface.
+ */
+export const THEME_COLOR: Readonly<Record<Theme, string>> = { light: "#ffffff", dark: "#151d19" };
+
+/** Points the page's theme-color at the appearance in use (it is light as served). */
+export function syncThemeColor(): void {
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", THEME_COLOR[currentTheme()]);
+}
+
 export function applyTheme(theme: Theme): void {
   if (theme === "dark") document.documentElement.dataset.theme = "dark";
   else delete document.documentElement.dataset.theme;
+  syncThemeColor();
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {

@@ -112,7 +112,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={count > 0 ? `Notifications, ${count} need attention` : "Notifications"}
-        className="relative flex size-9 items-center justify-center rounded-full text-paper/75 transition-colors hover:bg-paper/[0.06] hover:text-paper"
+        className="relative flex size-9 items-center justify-center rounded-full pointer-coarse:size-11 text-paper/75 transition-colors hover:bg-paper/[0.06] hover:text-paper"
       >
         <svg
           aria-hidden
@@ -130,7 +130,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
           <span
             data-tone={badge.tone}
             className={cx(
-              "absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums",
+              "absolute -top-0.5 -right-0.5 min-w-4 pointer-coarse:top-0.5 pointer-coarse:right-0.5 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums",
               BELL_BADGE_CLASS[badge.tone],
             )}
           >
@@ -143,7 +143,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
           id={panelId}
           role="dialog"
           aria-label="What needs you"
-          className="animate-fade-in fixed inset-x-4 top-[calc(var(--shell-top)+0.25rem)] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
+          className="animate-fade-in fixed inset-x-2 top-[calc(var(--shell-top)+0.25rem)] z-40 flex max-h-[min(32rem,70dvh)] flex-col sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-96 overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)]"
         >
           <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
             <span className="text-sm font-medium text-paper">Notifications</span>
@@ -155,7 +155,7 @@ export function NotificationBell({ approvals }: { approvals: readonly ApprovalRe
                   : "All clear"}
             </span>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto py-1">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
             {!listed ? (
               <p className="px-4 py-8 text-center text-sm text-steel">
                 Nothing needs you right now. Failed renders, questions from the agents, posts held

@@ -353,7 +353,7 @@ function Thread({ campaign }: { campaign: CampaignDto }) {
 
           <div
             data-composer
-            className="sticky bottom-0 z-10 mt-10 flex flex-col gap-3 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6"
+            className="sticky bottom-[var(--shell-bottom)] z-10 mt-8 flex flex-col gap-3 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-3 max-sm:-mx-2 sm:mt-10 sm:pb-6"
           >
             {reviewable ? <ApproveAllBar requests={reviewable} /> : null}
             {messages.data ? <Composer campaign={campaign} messages={messages.data} /> : null}

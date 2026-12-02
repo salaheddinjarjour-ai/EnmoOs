@@ -39,7 +39,7 @@ import {
  * person sends it. The address carries the client and the kind.
  */
 
-const GRID = "grid gap-4 sm:grid-cols-2 2xl:grid-cols-3";
+const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3";
 
 export function BrainstormScreen() {
   const router = useRouter();
@@ -140,7 +140,7 @@ export function BrainstormScreen() {
         }
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {canWrite ? (
             <Card id="capture" title="Capture an idea">
@@ -165,7 +165,7 @@ export function BrainstormScreen() {
               <div
                 role="group"
                 aria-label="Show"
-                className="flex max-w-full flex-wrap gap-1 rounded-[1.25rem] border border-line bg-panel p-1"
+                className="flex max-w-full scrollbar-none gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-line bg-panel p-1"
               >
                 {KIND_FILTERS.map((option) => (
                   <button
@@ -174,7 +174,7 @@ export function BrainstormScreen() {
                     aria-pressed={kind === option.kind}
                     onClick={() => filter(option.kind)}
                     className={cx(
-                      "h-8 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200",
+                      "h-8 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200 pointer-coarse:h-9",
                       kind === option.kind
                         ? "bg-paper text-void"
                         : "text-steel hover:bg-paper/[0.05] hover:text-paper",
@@ -198,7 +198,7 @@ export function BrainstormScreen() {
               <div
                 role="region"
                 aria-label="Chosen ideas"
-                className="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3"
+                className="sticky top-[calc(var(--shell-top)+0.5rem)] z-10 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3"
               >
                 <span className="text-sm text-paper">
                   {picked.length} {picked.length === 1 ? "idea" : "ideas"} chosen

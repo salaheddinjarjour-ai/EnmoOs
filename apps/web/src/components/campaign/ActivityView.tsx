@@ -93,7 +93,10 @@ function WhoIsWorking({
             : "Nobody yet: the agents start once the plan is approved."}
         </p>
       ) : (
-        <ul aria-label="Agents" className="grid gap-2.5 @md:grid-cols-2 @3xl:grid-cols-3">
+        <ul
+          aria-label="Agents"
+          className="grid grid-cols-1 gap-2.5 @md:grid-cols-2 @3xl:grid-cols-3"
+        >
           {results.data.agents.map((agent) => {
             const pill = AGENT_STATE_PILL[agent.state];
             return (
@@ -118,7 +121,7 @@ function WhoIsWorking({
           })}
         </ul>
       )}
-      <dl className="grid gap-x-8 gap-y-3 border-t border-line pt-3 @2xl:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-line pt-3 @2xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
           <dt className="text-xs font-medium text-steel">Order of work</dt>
           <dd className="text-sm leading-relaxed text-paper/90">
@@ -178,7 +181,7 @@ function WhatHappened({ campaignId }: { campaignId: string }) {
   }
 
   return (
-    <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
+    <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
       <Panel
         title="What happened"
         aside={

@@ -41,11 +41,12 @@ export function ApprovalTile({
       <article
         aria-label={name}
         className={cx(
-          "flex h-full gap-3 rounded-xl border p-2.5 transition-colors duration-200 ease-enmo",
+          // The decision runs the whole width of the card on a phone, under the post it is about.
+          "grid h-full grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] gap-x-3 gap-y-2 rounded-xl border p-2.5 transition-colors duration-200 ease-enmo",
           selected ? "border-paper/40 bg-paper/[0.035]" : "border-line bg-panel/50",
         )}
       >
-        <PostCard post={post} variant="thumb" className="shrink-0 self-start" />
+        <PostCard post={post} variant="thumb" className="shrink-0 self-start sm:row-span-2" />
         <div className="flex min-w-0 flex-1 flex-col gap-2 py-1 pr-1">
           <header className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
@@ -81,8 +82,11 @@ export function ApprovalTile({
             <RelativeTime iso={request.createdAt} className="normal-case" />
           </p>
           <ClientAnswerLine review={post.clientReview} />
-          <PostActions post={post} className="mt-auto pt-1" />
         </div>
+        <PostActions
+          post={post}
+          className="col-span-2 sm:col-span-1 sm:col-start-2 max-sm:[&>button]:flex-1"
+        />
       </article>
     </li>
   );

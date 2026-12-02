@@ -176,7 +176,7 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
 
       <div
         ref={composer}
-        className="sticky bottom-0 z-10 mt-10 flex flex-col gap-2 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-6"
+        className="sticky bottom-[var(--shell-bottom)] z-10 mt-8 flex flex-col gap-2 bg-linear-to-t from-void via-void/95 to-void/0 pt-6 pb-3 max-sm:-mx-2 sm:mt-10 sm:pb-6"
       >
         {target ? (
           <p className="flex w-fit max-w-full items-center gap-1 rounded-full border border-enmo bg-panel py-1 pr-1 pl-3 text-xs font-medium text-paper">

@@ -21,11 +21,10 @@ import {
 } from "@/lib/nav";
 
 /*
- * Primary navigation: the eight main destinations, written out, in one horizontal row at every
- * width: Home, Brief, EnmoLab, Tasks, Calendar, Results, Clients, More. On a phone the row sits under the
- * mark and scrolls sideways; nothing hides behind a menu button. A destination's other screens are
- * its tools in the right rail (shell/ContextRail). "G then a letter" (useNavShortcuts, mounted by
- * the top bar) still opens every screen.
+ * Primary navigation on a wide window: the main destinations, written out, in one horizontal row in
+ * the top bar. A phone has the same destinations in the bar at the bottom (shell/TabBar). A
+ * destination's other screens are its tools (shell/ContextRail). "G then a letter"
+ * (useNavShortcuts, mounted by the top bar) still opens every screen.
  *
  * The screens that work on one client open on the client the person is on (lib/current-client):
  * from Audit Co's calendar, EnmoLab opens on Audit Co. Reading the address needs a Suspense
@@ -52,9 +51,8 @@ function TabsOnCurrentClient(props: TopNavProps) {
 }
 
 const TAB_CLASSES =
-  // The ring is drawn inside the tab: the row scrolls sideways on a phone and would clip one
-  // drawn around it.
-  "relative inline-flex h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-200 ease-enmo focus-visible:-outline-offset-2 lg:h-16 lg:px-3.5";
+  // The ring is drawn inside the tab, which is as tall as the bar.
+  "relative inline-flex h-16 shrink-0 items-center gap-1.5 px-3.5 text-sm font-semibold whitespace-nowrap transition-colors duration-200 ease-enmo focus-visible:-outline-offset-2";
 const TAB_ACTIVE =
   "text-enmo after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-enmo";
 const TAB_IDLE = "text-steel hover:text-paper";
@@ -62,22 +60,9 @@ const TAB_IDLE = "text-steel hover:text-paper";
 function Tabs({ capabilities, counts, clientId }: TopNavProps & { clientId: string | null }) {
   const pathname = usePathname();
   const current = activeTab(pathname);
-  const nav = useRef<HTMLElement>(null);
-
-  // On a phone the row scrolls: keep the tab the person is on in view.
-  useEffect(() => {
-    const active = nav.current?.querySelector<HTMLElement>("[aria-current]");
-    if (!active || !nav.current) return;
-    if (nav.current.scrollWidth <= nav.current.clientWidth) return;
-    active.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [current]);
 
   return (
-    <nav
-      ref={nav}
-      aria-label="Primary"
-      className="order-3 -mx-4 flex min-w-0 grow basis-full items-stretch overflow-x-auto border-t border-line px-1 [scrollbar-width:none] sm:-mx-6 sm:px-3 lg:order-none lg:mx-0 lg:grow-0 lg:basis-auto lg:overflow-visible lg:border-t-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
-    >
+    <nav aria-label="Primary" className="flex min-w-0 items-stretch">
       {MAIN_TABS.map((tab) => {
         const primary = tabPrimary(tab.id);
         if (!primary) {
@@ -132,7 +117,7 @@ const MENU_MARGIN = 8;
 
 /**
  * More: the screens about the workspace itself (The Team, Developer, Admin). The list is placed
- * against the window, not the row, because the row scrolls sideways on a phone and would clip it.
+ * against the window, not the row, so it never runs off the edge of a narrow one.
  */
 function MoreMenu({
   tab,

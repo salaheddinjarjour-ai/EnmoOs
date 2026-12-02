@@ -110,7 +110,7 @@ export function ConnectAccountForm({
       autoComplete="off"
       className="flex flex-col gap-5 rounded-xl border border-line bg-panel p-5"
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Select
           label="Platform"
           value={platform}

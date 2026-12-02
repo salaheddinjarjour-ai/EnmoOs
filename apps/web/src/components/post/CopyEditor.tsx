@@ -344,7 +344,7 @@ export function CopyEditor({
         <FormAlert>{errorMessage(update.error)}</FormAlert>
       ) : null}
 
-      <div className="sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-panel px-6 py-4">
+      <div className="sticky bottom-[var(--shell-bottom)] -mx-4 -mb-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-panel px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:px-6 sm:py-4">
         <p className="text-xs text-steel">
           {localHits.length > 0
             ? "Remove the flagged words: the API refuses banned words."

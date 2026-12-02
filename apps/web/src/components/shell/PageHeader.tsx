@@ -7,6 +7,9 @@ import { TodayEyebrow } from "./TodayEyebrow";
  * one-line subtitle, and the actions at the right. Every screen shows it now that the top bar
  * carries the navigation and no longer names the screen. `hidden` marks the main screens that used
  * to hide it; they get today's date as their eyebrow when they pass none.
+ *
+ * On a phone it is compact, so the screen's own content starts near the top: no date (the phone
+ * shows it), a smaller title with the main action beside it when both fit, the subtitle under them.
  */
 export function PageHeader({
   eyebrow,
@@ -28,23 +31,35 @@ export function PageHeader({
 }) {
   return (
     <header
-      className={cx("mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4", className)}
+      className={cx(
+        "mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mb-7",
+        "lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-x-6 lg:gap-y-1.5",
+        className,
+      )}
     >
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1.5">
         {eyebrow ? (
           <div className="text-xs font-medium text-steel">{eyebrow}</div>
         ) : hidden ? (
-          <TodayEyebrow />
+          <div className="max-sm:hidden">
+            <TodayEyebrow />
+          </div>
         ) : null}
-        <h1 className="font-display text-[28px] leading-tight font-semibold tracking-tight text-balance text-paper sm:text-[32px]">
+        <h1 className="font-display text-2xl leading-tight font-semibold tracking-tight text-balance text-paper sm:text-[32px]">
           {title}
         </h1>
         {meta ? <div className="flex flex-wrap items-center gap-2">{meta}</div> : null}
-        {description ? (
-          <p className="max-w-2xl text-sm leading-relaxed text-pretty text-steel">{description}</p>
-        ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex max-w-full flex-wrap items-center gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {actions}
+        </div>
+      ) : null}
+      {description ? (
+        <p className="-mt-1 max-w-2xl basis-full text-sm leading-relaxed text-pretty text-steel lg:col-start-1 lg:mt-0">
+          {description}
+        </p>
+      ) : null}
     </header>
   );
 }

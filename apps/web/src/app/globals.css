@@ -119,15 +119,44 @@
  * grotesk, poppins and tajawal name the client brand fonts for previews (VariantPreview).
  */
 /*
- * The height of the top bar: two rows below 1024px (the mark, then the main destinations), one row
- * from there. The right rail and the sticky bars inside screens hang from it.
+ * What the shell takes from the window. --shell-top is the height of the header (the right rail and
+ * the sticky bars inside screens hang from it); --shell-bottom is the phone's bottom bar (pages, the
+ * pinned composers and toasts keep clear of it). From 1024px the header is one row and there is no
+ * bottom bar. Narrower, the header is one row plus, on a place with several tools, their tabs
+ * ([data-tool-strip], shell/ContextRail). The safe areas are the notch and the home indicator.
+ * Pages without the shell (sign-in, a client's review link) have neither bar.
  */
 :root {
-  --shell-top: calc(6.25rem + 2px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --shell-top: calc(3.5rem + 1px + var(--safe-top));
+  --shell-bottom: 0px;
+}
+:root:has([data-tool-strip]) {
+  --shell-top: calc(6.25rem + 1px + var(--safe-top));
+}
+:root:has([data-tab-bar]) {
+  --shell-bottom: calc(3.5rem + 1px + var(--safe-bottom));
+}
+/* A dialog covers the bar, so what is pinned inside one sits on its own edge. */
+dialog {
+  --shell-bottom: 0px;
 }
 @media (min-width: 64rem) {
   :root {
     --shell-top: calc(4rem + 1px);
+  }
+}
+
+/*
+ * With the on-screen keyboard up (shell/TabBar sets data-keyboard), the bottom bar steps aside: the
+ * room belongs to what is being typed, and the pinned composers sit right above the keys.
+ */
+:root[data-keyboard] {
+  --shell-bottom: 0px;
+
+  [data-tab-bar] {
+    display: none;
   }
 }
 
@@ -280,9 +309,89 @@
   }
 }
 
+/* A row that scrolls sideways without drawing a bar under it. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * Chips or tabs that don't fit one line: on a phone they stay one line and scroll sideways to the
+ * screen's edge (the last one is cut, which says there are more); from 640px they wrap as before.
+ */
+@utility chip-row {
+  display: flex;
+  align-items: center;
+
+  @media (width < 40rem) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    & > * {
+      flex-shrink: 0;
+    }
+  }
+
+  @media (width >= 40rem) {
+    flex-wrap: wrap;
+  }
+}
+
 @layer base {
   :root[data-theme="dark"] {
     color-scheme: dark;
+  }
+
+  /*
+   * What makes a phone treat this as an app rather than a page: no grey flash on a tap (controls
+   * have their own pressed look, below), no text resized in landscape, and no pull-to-refresh
+   * throwing away a half-written message.
+   */
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overscroll-behavior-y: none;
+  }
+
+  /* No wait for a second tap: double-tap never zooms a control. Pinch still zooms the page. */
+  a,
+  button,
+  label,
+  select,
+  summary,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
+  /* A long press on a control is a press, not the start of a text selection. */
+  button,
+  summary,
+  [role="button"],
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Touch has no hover: the control answers the finger the moment it lands. */
+  @media (hover: none) {
+    :is(a, button, summary, [role="button"], [role="tab"]):active {
+      opacity: 0.65;
+    }
   }
 
   html,
@@ -312,6 +421,18 @@
   :focus-visible {
     outline: 2px solid var(--color-enmo);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * iOS zooms the page when a field under 16px takes the focus, and doesn't zoom back. Outside the
+ * layers on purpose: the fields' own text-sm must not win.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  textarea,
+  select {
+    font-size: 1rem;
   }
 }
 

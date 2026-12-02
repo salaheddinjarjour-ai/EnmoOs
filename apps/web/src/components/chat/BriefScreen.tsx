@@ -101,7 +101,7 @@ export function BriefScreen({
       />
       {clients.isPending ? (
         <LoadingRegion label="Loading the Brief">
-          <div className="mb-3 grid gap-2 sm:grid-cols-3">
+          <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-16 w-full rounded-xl" />

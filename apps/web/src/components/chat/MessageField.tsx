@@ -9,8 +9,12 @@ import { FieldError } from "@/components/ui/Field";
 /*
  * The Claude-style input shared by the thread composer, the clarify reply and the new-brief form:
  * Enter sends, Shift+Enter breaks the line, and the text is sent exactly as typed (the API trims
- * brief turns itself; plan feedback must stay verbatim).
+ * brief turns itself; plan feedback must stay verbatim). On a phone's keyboard there is no Shift+Enter,
+ * so Enter breaks the line and the button sends.
  */
+
+/** Typing on glass: the device's main input is a finger. */
+const onTouchKeyboard = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 
 export interface MessageFieldProps {
   label: string;
@@ -71,6 +75,7 @@ export function MessageField({
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (onTouchKeyboard()) return;
     event.preventDefault();
     void send();
   }
@@ -113,8 +118,10 @@ export function MessageField({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           {toolbar}
-          <span id={`${id}-hint`} className="text-xs text-steel font-medium">
-            Enter to send · Shift+Enter for a new line
+          <span id={`${id}-hint`} className="text-xs font-medium text-steel">
+            <span className="pointer-coarse:hidden">
+              Enter to send · Shift+Enter for a new line
+            </span>
           </span>
         </div>
         <Button

@@ -100,7 +100,7 @@ export function NewClientScreen({ welcome }: { welcome: boolean }) {
         description="Give the client a name to start. You can add what you know about it next, or later."
         actions={<Badge tone="muted">Step 1 of 3</Badge>}
       />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <form
           onSubmit={submit}
           noValidate

@@ -119,7 +119,7 @@ function Plan({
         {graph.summary}
       </p>
 
-      <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
+      <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
         <div className="flex min-w-0 flex-col gap-5">
           <Panel
             title="What will be delivered"
@@ -164,7 +164,10 @@ function Plan({
           </Panel>
 
           <Panel title="Production order">
-            <ol aria-label="Production order" className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
+            <ol
+              aria-label="Production order"
+              className="grid grid-cols-1 gap-x-5 gap-y-4 @md:grid-cols-2"
+            >
               {steps.map((step, index) => (
                 <li key={step.action} className="flex min-w-0 items-start gap-3">
                   <span

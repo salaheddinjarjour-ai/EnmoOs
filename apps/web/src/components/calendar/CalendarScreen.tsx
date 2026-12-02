@@ -40,6 +40,7 @@ import {
 import { CalendarLegend } from "./CalendarLegend";
 import { DayDialog } from "./DayDialog";
 import { EventDialog } from "./EventDialog";
+import { MonthDots } from "./MonthDots";
 import { MonthGrid } from "./MonthGrid";
 import { planHref } from "./plan-model";
 import { UpNextCard } from "./UpNextCard";
@@ -168,12 +169,19 @@ export function CalendarScreen() {
       <PageHeader
         hidden
         title="Calendar"
-        description="Scheduled, suggested and planned posts in each client's own time zone. Drag a scheduled post to another day to move it."
+        description={
+          <>
+            Scheduled, suggested and planned posts in each client&apos;s own time zone.
+            <span className="max-md:hidden"> Drag a scheduled post to another day to move it.</span>
+          </>
+        }
         actions={
           <ButtonLink
             href={planLink}
             variant={waiting > 0 ? "primary" : "secondary"}
             size="sm"
+            // On a narrow window it is one of the header's tabs, with the same count.
+            className="max-lg:hidden"
             aria-label={
               waiting > 0
                 ? `Publishing plan, ${waiting} ${waiting === 1 ? "time" : "times"} waiting for approval`
@@ -191,7 +199,7 @@ export function CalendarScreen() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
           <Button
             size="sm"
             variant="ghost"
@@ -227,7 +235,7 @@ export function CalendarScreen() {
           <div
             role="group"
             aria-label="Show"
-            className="flex rounded-full border border-line bg-panel p-1"
+            className="flex rounded-full border border-line bg-panel p-1 max-md:hidden"
           >
             {VIEWS.map((option) => (
               <button
@@ -255,7 +263,7 @@ export function CalendarScreen() {
               : `${jobs} publish ${jobs === 1 ? "job" : "jobs"} · ${suggested} suggested · ${ghosts} planned`}
         </p>
       </div>
-      <CalendarLegend className="mb-4" />
+      <CalendarLegend className="mb-4 max-sm:hidden" />
 
       {calendar.isError ? (
         <div className="mb-5 flex flex-col items-start gap-3">
@@ -266,7 +274,7 @@ export function CalendarScreen() {
         </div>
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div
           aria-busy={calendar.isPending || settling || undefined}
           className={cx(
@@ -288,7 +296,13 @@ export function CalendarScreen() {
               showClient={clientId === null}
             />
           </div>
-          <div className="md:hidden">
+          <div className="flex flex-col gap-5 md:hidden">
+            <MonthDots
+              grid={grid}
+              byDay={byDay}
+              today={today}
+              onShowDay={(day) => setOpenDay({ day, clientId: null })}
+            />
             <AgendaList
               days={agenda}
               today={today}

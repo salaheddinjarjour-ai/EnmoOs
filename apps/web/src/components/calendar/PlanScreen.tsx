@@ -289,7 +289,12 @@ export function PlanScreen() {
         description={planDescription(settingOn)}
         actions={
           <>
-            <ButtonLink href={withClient("/calendar", requested)} variant="secondary" size="sm">
+            <ButtonLink
+              href={withClient("/calendar", requested)}
+              variant="secondary"
+              size="sm"
+              className="max-lg:hidden"
+            >
               Calendar
             </ButtonLink>
             {/* One waiting time is approved on its own row: "Approve all" is for more than one. */}
@@ -308,7 +313,7 @@ export function PlanScreen() {
         }
       />
 
-      <div className="mb-6 flex flex-wrap items-end gap-4">
+      <div className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-2 sm:mb-6">
         <Select
           label="Campaign"
           value={campaignId ?? ""}
@@ -317,10 +322,10 @@ export function PlanScreen() {
             { value: "", label: "All campaigns" },
             ...(campaigns.data ?? []).map((item) => ({ value: item.id, label: item.name })),
           ]}
-          className="w-72 max-w-full"
+          className="w-72 max-w-full max-sm:w-full"
         />
         {data ? (
-          <p className="pb-2.5 text-xs text-steel">{timezoneNote(data.readiness.timezone)}</p>
+          <p className="text-xs text-steel sm:pb-2.5">{timezoneNote(data.readiness.timezone)}</p>
         ) : null}
       </div>
 
@@ -334,7 +339,7 @@ export function PlanScreen() {
       ) : !data ? (
         <PlanSkeleton />
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           {/* On a phone the checks come first: they are read before anyone approves. */}
           <div className="order-first lg:order-none lg:col-start-2 lg:row-start-1">
             <PublishingChecks readiness={data.readiness} />
@@ -454,7 +459,7 @@ export function PlanScreen() {
 function PlanSkeleton() {
   return (
     <LoadingRegion label="Loading the publishing plan">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-3">
           {Array.from({ length: 3 }, (_, index) => (
             <Skeleton key={index} className="h-28 w-full rounded-xl" />
@@ -587,7 +592,7 @@ function ProposalRow({
           {TOO_SOON_NOTE}
         </p>
       ) : null}
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-xs font-medium text-steel">Why this time</dt>
           <dd className="text-paper/90">{proposalSource(proposal)}</dd>

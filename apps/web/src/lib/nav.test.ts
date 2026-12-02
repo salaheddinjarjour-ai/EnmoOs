@@ -8,6 +8,7 @@ import {
   NAV_ITEMS,
   navHref,
   navItemForShortcut,
+  phoneNav,
   tabCount,
   tabItems,
   tabPrimary,
@@ -51,6 +52,31 @@ describe("main tabs", () => {
         tab.id === "more" ? 0 : 1,
       );
     }
+  });
+});
+
+describe("phoneNav", () => {
+  const names = (places: ReturnType<typeof phoneNav>["bar"]) => places.map(({ tab }) => tab.label);
+
+  it("puts the first four places in the bar and every other one behind More", () => {
+    const nav = phoneNav(["teamTasks.read", "integrations.read", "users.manage"]);
+    expect(names(nav.bar)).toEqual(["Home", "Brief", "EnmoLab", "Tasks"]);
+    expect(names(nav.places)).toEqual(["Projects", "Calendar", "Results", "Clients"]);
+    expect(nav.workspace.map((item) => item.label)).toEqual(["The Team", "Developer", "Admin"]);
+  });
+
+  it("leaves nothing out: the bar, More and the tools reach every screen", () => {
+    const capabilities = ["teamTasks.read", "integrations.read", "users.manage"] as const;
+    const nav = phoneNav(capabilities);
+    const tabs = new Set([...nav.bar, ...nav.places].map(({ tab }) => tab.id));
+    for (const item of visibleNavItems(capabilities)) {
+      expect(tabs.has(item.tab) || nav.workspace.includes(item), item.label).toBe(true);
+    }
+  });
+
+  it("fills the bar from the next places when the session can't see the team's board", () => {
+    expect(names(phoneNav([]).bar)).toEqual(["Home", "Brief", "EnmoLab", "Calendar"]);
+    expect(names(phoneNav([]).places)).toEqual(["Results", "Clients"]);
   });
 });
 

@@ -33,7 +33,11 @@ export function ApprovalFilters({
   ];
 
   return (
-    <div role="search" aria-label="Filter approvals" className="flex flex-wrap items-end gap-3">
+    <div
+      role="search"
+      aria-label="Filter approvals"
+      className="flex flex-wrap items-end gap-3 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2"
+    >
       <Select
         label="Platform"
         options={PLATFORM_OPTIONS}
@@ -42,14 +46,14 @@ export function ApprovalFilters({
           const platform = Platform.safeParse(event.target.value);
           onChange({ ...filters, platform: platform.success ? platform.data : null });
         }}
-        className="w-44"
+        className="w-44 max-sm:w-auto"
       />
       <Select
         label="Campaign"
         options={campaignOptions}
         value={filters.campaignId ?? ALL}
         onChange={(event) => onChange({ ...filters, campaignId: event.target.value || null })}
-        className="w-56"
+        className="w-56 max-sm:w-auto"
       />
     </div>
   );

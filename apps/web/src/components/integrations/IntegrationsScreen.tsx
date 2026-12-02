@@ -70,7 +70,7 @@ export function IntegrationsScreen() {
               >
                 {group}
               </h2>
-              <ul className="grid gap-4 lg:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {items.map((item) => (
                   <li key={item.id} className="flex min-w-0">
                     <IntegrationCard
@@ -91,7 +91,7 @@ export function IntegrationsScreen() {
       ) : (
         <LoadingRegion label="Loading integrations">
           <Skeleton className="mb-4 h-6 w-32" />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Skeleton className="h-72 w-full rounded-xl" />
             <Skeleton className="h-72 w-full rounded-xl" />
           </div>

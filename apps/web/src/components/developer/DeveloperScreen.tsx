@@ -81,7 +81,7 @@ export function DeveloperScreen() {
     status: (
       <div className="flex flex-col gap-6">
         <ReadinessCards />
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <SystemCard />
           <RuntimeCard />
         </div>
@@ -129,7 +129,7 @@ function ReadinessCards() {
       </h2>
       {view === "loading" ? (
         <LoadingRegion label="Loading what is ready">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((slot) => (
               <Skeleton key={slot} className="h-28 w-full rounded-2xl" />
             ))}
@@ -149,7 +149,10 @@ function ReadinessCards() {
           </Button>
         </div>
       ) : (
-        <ul aria-label="What is ready" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <ul
+          aria-label="What is ready"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
           {readinessCards(runtime.data).map((card) => (
             <li
               key={card.id}

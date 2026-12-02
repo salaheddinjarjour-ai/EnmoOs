@@ -19,7 +19,10 @@ export interface RailCount {
   label: string;
 }
 
-/** The clients as projects: a column on wide screens, a scrolling row of chips on phones. */
+/**
+ * The clients as projects, a column beside the screen on a wide window. A narrow one has the same
+ * choice in its header (shell/ProjectBar ClientPicker), so it isn't repeated here.
+ */
 export function ClientRail({
   clients,
   loading,
@@ -42,18 +45,18 @@ export function ClientRail({
     })),
   ];
   return (
-    <nav aria-label="Clients" className="min-w-0">
-      <p className="mb-2 hidden px-2 text-xs font-medium text-steel lg:block">Clients</p>
+    <nav aria-label="Clients" className="min-w-0 max-lg:hidden">
+      <p className="mb-2 px-2 text-xs font-medium text-steel">Clients</p>
       {loading ? (
         <LoadingRegion label="Loading clients">
-          <div className="flex gap-2 lg:flex-col">
+          <div className="flex flex-col gap-2">
             {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-9 w-32 rounded-lg lg:w-full" />
+              <Skeleton key={index} className="h-9 w-full rounded-lg" />
             ))}
           </div>
         </LoadingRegion>
       ) : (
-        <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
+        <ul className="flex flex-col gap-0.5">
           {items.map((item) => {
             const active = item.id === picked;
             return (
@@ -63,17 +66,17 @@ export function ClientRail({
                   aria-current={active ? "true" : undefined}
                   onClick={() => onPick(item.id)}
                   className={cx(
-                    "flex w-full items-center justify-between gap-3 rounded-full border px-3.5 py-1.5 text-left text-[13px] transition-colors duration-200 lg:rounded-lg lg:border-transparent lg:px-2.5 lg:py-2",
+                    "flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-200",
                     active
-                      ? "border-paper/30 bg-paper/[0.07] text-paper"
-                      : "border-line text-steel hover:bg-paper/[0.04] hover:text-paper",
+                      ? "bg-paper/[0.07] text-paper"
+                      : "text-steel hover:bg-paper/[0.04] hover:text-paper",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     {item.id ? (
                       <span
                         aria-hidden
-                        className="hidden size-6 flex-none items-center justify-center rounded-md bg-paper/[0.08] text-[11px] font-semibold text-paper lg:flex"
+                        className="flex size-6 flex-none items-center justify-center rounded-md bg-paper/[0.08] text-[11px] font-semibold text-paper"
                       >
                         {initials(item.name)}
                       </span>
@@ -81,10 +84,7 @@ export function ClientRail({
                     <span className="truncate">{item.name}</span>
                   </span>
                   {item.count ? (
-                    <span
-                      className="hidden text-xs tabular-nums text-steel lg:inline"
-                      title={item.count.label}
-                    >
+                    <span className="text-xs tabular-nums text-steel" title={item.count.label}>
                       {item.count.value}
                     </span>
                   ) : null}

@@ -15,7 +15,7 @@ export function EditorForm({ onSubmit, children }: { onSubmit: () => void; child
         event.preventDefault();
         onSubmit();
       }}
-      className="flex flex-col gap-12"
+      className="flex flex-col gap-9 sm:gap-12"
     >
       {children}
     </form>
@@ -34,7 +34,7 @@ export function EditorSection({
   className?: string;
 }) {
   return (
-    <section className={cx("grid gap-6 lg:grid-cols-[16rem_1fr] lg:gap-12", className)}>
+    <section className={cx("grid grid-cols-1 gap-6 lg:grid-cols-[16rem_1fr] lg:gap-12", className)}>
       <div className="flex flex-col gap-2">
         <h2 className="font-display text-lg font-medium tracking-tight text-paper">{title}</h2>
         {description ? (
@@ -75,9 +75,9 @@ export function SaveBar({
   return (
     <div
       className={cx(
-        "-mx-2 flex flex-wrap items-center justify-between gap-4 border-t border-line px-2 py-4",
+        "-mx-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-2 py-4 max-sm:-mx-4 max-sm:px-4 max-sm:py-3",
         // Pinned to the viewport only while there is something to save.
-        dirty && "sticky bottom-0 z-10 bg-void/85 backdrop-blur",
+        dirty && "sticky bottom-[var(--shell-bottom)] z-10 bg-void/95 backdrop-blur",
       )}
     >
       <div aria-live="polite" className="min-h-5">
@@ -96,7 +96,7 @@ export function SaveBar({
           </p>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className={cx("flex items-center gap-2", !dirty && "max-sm:hidden")}>
         <Button variant="ghost" onClick={onDiscard} disabled={!dirty || saving}>
           Discard
         </Button>

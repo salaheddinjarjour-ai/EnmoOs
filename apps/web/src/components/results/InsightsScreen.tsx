@@ -106,7 +106,12 @@ export function InsightsScreen() {
         title="What we learned"
         description="What the Analyst measured in this client's posts, what it suggests trying next, and the posts it rests on. The suggestions are yours to use or leave."
         actions={
-          <ButtonLink href={withClient("/results", requested)} variant="secondary" size="sm">
+          <ButtonLink
+            href={withClient("/results", requested)}
+            variant="secondary"
+            size="sm"
+            className="max-lg:hidden"
+          >
             Metrics
           </ButtonLink>
         }

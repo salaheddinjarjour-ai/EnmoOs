@@ -12,7 +12,7 @@ import { ConversationRail } from "./ConversationRail";
 
 export function BriefLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
       {/* The rail reads the address, so it waits for it like every screen that does. */}
       <Suspense fallback={<div className="hidden lg:block" />}>
         <ConversationRail />

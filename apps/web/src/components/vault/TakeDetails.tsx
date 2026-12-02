@@ -110,7 +110,7 @@ export function TakeDetails({ take }: { take: AssetDto }) {
         </Detail>
       ) : null}
 
-      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
         <Fact label="Provider">{providerLabel(take)}</Fact>
         <Fact label="File">{file ?? "Not rendered yet"}</Fact>
         <Fact label={fromDesign ? "Brought in by" : "Created by"} mono={false}>

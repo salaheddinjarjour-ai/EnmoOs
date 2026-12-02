@@ -291,7 +291,7 @@ export function Queues() {
       <Loaded query={queues} loading="Loading the queues" problem="The queues couldn't be read.">
         {(report) => (
           <>
-            <ul aria-label="Queues" className="grid gap-3 lg:grid-cols-3">
+            <ul aria-label="Queues" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
               {report.queues.map((queue) => (
                 <QueueCard key={queue.name} queue={queue} />
               ))}

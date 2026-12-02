@@ -48,7 +48,7 @@ export function GrowthTiles({ growth }: { growth: GrowthDto }) {
   const live = growth.briefToLiveMedianHours;
   const onTarget = live !== null && live <= BRIEF_TO_LIVE_TARGET_HOURS;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Tile
         label="Brief → Live"
         value={formatDuration(live)}

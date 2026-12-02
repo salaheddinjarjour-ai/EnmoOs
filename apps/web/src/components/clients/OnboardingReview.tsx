@@ -104,7 +104,7 @@ function Row({
 }) {
   const kept = state === "kept";
   return (
-    <div className="grid items-start gap-3 sm:grid-cols-[12rem_1fr]">
+    <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[12rem_1fr]">
       {kept ? (
         <div className="flex flex-col gap-0.5 text-sm text-paper">
           <span>{label}</span>
@@ -385,7 +385,7 @@ export function OnboardingReview({
       ) : null}
 
       {knowledge.length > 0 ? (
-        <div className="grid items-start gap-3 sm:grid-cols-[12rem_1fr]">
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[12rem_1fr]">
           <p className="text-sm text-paper">
             In the skill file
             <span className="block text-xs text-steel">Accepted with it, below.</span>

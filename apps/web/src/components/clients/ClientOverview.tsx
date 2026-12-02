@@ -57,7 +57,7 @@ export function ClientOverview({
   const canSeeTasks = useCan("teamTasks.read");
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-5">
         <section aria-labelledby="overview-profile" className={CARD}>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -68,7 +68,7 @@ export function ClientOverview({
               Open the brand settings
             </Button>
           </div>
-          <dl className="grid gap-5 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {profile.facts.map((fact) => (
               <Fact key={fact.label} fact={fact} />
             ))}

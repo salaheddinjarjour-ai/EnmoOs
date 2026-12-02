@@ -34,7 +34,7 @@ export function OverviewTiles({
   return (
     <section
       aria-label="Overview"
-      className="hero-surface mb-8 grid rounded-2xl lg:grid-cols-[minmax(0,1fr)_21rem]"
+      className="hero-surface mb-8 grid grid-cols-1 rounded-2xl lg:grid-cols-[minmax(0,1fr)_21rem]"
     >
       <div className="flex min-w-0 flex-col justify-between gap-8 p-5 sm:p-7">
         <LeadStat

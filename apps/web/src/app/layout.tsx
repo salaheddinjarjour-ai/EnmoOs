@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { THEME_BOOT_SCRIPT, THEME_COLOR } from "@/lib/theme";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -59,10 +59,22 @@ export const metadata: Metadata = {
   title: { default: "ENMO OS", template: "%s · ENMO OS" },
   description: "ENMO's workspace for planning, making, approving and scheduling client content.",
   robots: { index: false, follow: false },
+  // Added to an iPhone's home screen it opens as an app, with the status bar over our own header.
+  appleWebApp: { capable: true, title: "ENMO OS", statusBarStyle: "default" },
+  // Phone numbers and dates in a brief are text, not links Safari invents.
+  formatDetection: { telephone: false, date: false, address: false, email: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f5f5f7",
+  width: "device-width",
+  initialScale: 1,
+  // Edge to edge on a phone: the header and the bottom bar pad themselves clear of the notch and
+  // the home indicator (--safe-top, --safe-bottom in globals.css). Zooming is never turned off.
+  viewportFit: "cover",
+  // Android shrinks the page for the keyboard, so a pinned composer stays above it.
+  interactiveWidget: "resizes-content",
+  // Light as served; lib/theme syncThemeColor follows the appearance the person chose.
+  themeColor: THEME_COLOR.light,
   colorScheme: "light dark",
 };
 

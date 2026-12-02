@@ -251,6 +251,35 @@ export function tabPrimary(tab: MainTabId): NavItem | undefined {
   return NAV_ITEMS.find((item) => item.tab === tab && item.primary);
 }
 
+/** How many destinations the phone's bottom bar shows before More. */
+export const PHONE_BAR_TABS = 4;
+
+export interface PhoneNav {
+  /** The destinations in the bottom bar, each with the screen it opens. */
+  bar: { tab: MainTab; screen: NavItem }[];
+  /** The other destinations, listed in the More sheet. */
+  places: { tab: MainTab; screen: NavItem }[];
+  /** The screens about the workspace itself (The Team, Developer, Admin), under them. */
+  workspace: NavItem[];
+}
+
+/**
+ * The same destinations on a phone: the first four the session can see sit in the bottom bar, the
+ * rest behind More. Nothing is left out, and the order is the desktop's.
+ */
+export function phoneNav(capabilities: readonly Capability[] | undefined): PhoneNav {
+  const visible = new Set(visibleNavItems(capabilities).map((item) => item.href));
+  const places = MAIN_TABS.flatMap((tab) => {
+    const screen = tabPrimary(tab.id);
+    return screen && visible.has(screen.href) ? [{ tab, screen }] : [];
+  });
+  return {
+    bar: places.slice(0, PHONE_BAR_TABS),
+    places: places.slice(PHONE_BAR_TABS),
+    workspace: tabItems("more", capabilities),
+  };
+}
+
 /** What is waiting behind a tab: the counts of every screen under it, added up. */
 export function tabCount(
   tab: MainTabId,

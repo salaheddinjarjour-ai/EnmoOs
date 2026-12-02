@@ -10,7 +10,7 @@ export function Checkbox({ label, description, className, disabled, ...props }: 
   return (
     <label
       className={cx(
-        "group inline-flex cursor-pointer items-start gap-2.5 text-sm text-paper",
+        "group inline-flex cursor-pointer items-start gap-2.5 text-sm text-paper pointer-coarse:py-2",
         disabled && "cursor-not-allowed opacity-50",
         className,
       )}
@@ -18,7 +18,7 @@ export function Checkbox({ label, description, className, disabled, ...props }: 
       <input
         type="checkbox"
         disabled={disabled}
-        className="mt-0.5 size-4 shrink-0 cursor-[inherit] rounded-sm accent-enmo"
+        className="mt-0.5 size-4 shrink-0 cursor-[inherit] rounded-sm accent-enmo pointer-coarse:mt-0 pointer-coarse:size-5"
         {...props}
       />
       <span className="flex flex-col gap-0.5">

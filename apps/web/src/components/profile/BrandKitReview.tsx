@@ -237,7 +237,7 @@ export function BrandKitReview({
         {PALETTE_SLOTS.map((slot) => {
           const entry = draft.palette[slot];
           return (
-            <div key={slot} className="grid items-start gap-3 sm:grid-cols-[11rem_1fr]">
+            <div key={slot} className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[11rem_1fr]">
               <Checkbox
                 checked={entry.use}
                 onChange={(event) =>
@@ -296,7 +296,7 @@ export function BrandKitReview({
         {TYPE_SLOTS.map((slot) => {
           const entry = draft.typography[slot];
           return (
-            <div key={slot} className="grid items-start gap-3 sm:grid-cols-[11rem_1fr]">
+            <div key={slot} className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[11rem_1fr]">
               <Checkbox
                 checked={entry.use}
                 onChange={(event) =>

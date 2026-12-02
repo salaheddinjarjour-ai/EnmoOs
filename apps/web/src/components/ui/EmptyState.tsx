@@ -31,7 +31,7 @@ export function EmptyState({
   return (
     <section
       className={cx(
-        "relative isolate flex flex-col items-center overflow-hidden rounded-2xl border border-line bg-panel/40 px-8 py-20 text-center card-shadow",
+        "relative isolate flex flex-col items-center overflow-hidden rounded-2xl border border-line bg-panel/40 px-5 py-12 text-center card-shadow sm:px-8 sm:py-20",
         className,
       )}
     >
@@ -45,15 +45,15 @@ export function EmptyState({
       />
       {visual ? <div className="mb-10">{visual}</div> : null}
       {eyebrow ? <p className="mb-4 text-xs text-steel font-medium">{eyebrow}</p> : null}
-      <Heading className="max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance text-paper sm:text-4xl">
+      <Heading className="max-w-2xl font-display text-2xl font-semibold tracking-tight text-balance text-paper sm:text-4xl">
         {title}
       </Heading>
       {description ? (
-        <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-pretty text-steel">
+        <p className="mt-3 max-w-xl text-[15px] sm:mt-4 leading-relaxed text-pretty text-steel">
           {description}
         </p>
       ) : null}
-      {action ? <div className="mt-9">{action}</div> : null}
+      {action ? <div className="mt-6 sm:mt-9">{action}</div> : null}
       {children ? <div className="mt-5 text-sm text-steel">{children}</div> : null}
     </section>
   );

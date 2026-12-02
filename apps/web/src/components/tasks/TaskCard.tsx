@@ -76,7 +76,8 @@ export function TaskCard({ task, today, onOpen, onToggleDone, dragging, overlay 
           aria-label={done ? `Reopen #${task.number}` : `Mark #${task.number} done`}
           title={done ? "Reopen" : "Mark done"}
           className={cx(
-            "relative z-10 mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-200",
+            // The circle is small; what a finger hits is the 44px around it.
+            "relative z-10 mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 before:absolute before:-inset-3 pointer-coarse:size-6",
             done
               ? "border-enmo bg-enmo text-on-enmo"
               : "border-line-strong text-transparent hover:border-enmo hover:text-enmo",
