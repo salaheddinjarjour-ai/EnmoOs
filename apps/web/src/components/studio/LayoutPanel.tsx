@@ -215,7 +215,7 @@ export function LayoutPanel({
                 type="button"
                 disabled={disabled || position === 0}
                 onClick={() => dispatch({ type: "moveSlide", from: position, to: position - 1 })}
-                className="hover:text-paper disabled:opacity-40"
+                className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
               >
                 ← Earlier
               </button>
@@ -223,7 +223,7 @@ export function LayoutPanel({
                 type="button"
                 disabled={disabled || position === slides - 1}
                 onClick={() => dispatch({ type: "moveSlide", from: position, to: position + 1 })}
-                className="hover:text-paper disabled:opacity-40"
+                className="hover:text-paper disabled:opacity-40 pointer-coarse:min-h-10 pointer-coarse:px-1.5"
               >
                 Later →
               </button>
@@ -245,7 +245,7 @@ export function LayoutPanel({
                   <button
                     type="button"
                     onClick={() => patchOverlay(null)}
-                    className="text-xs text-steel hover:text-paper"
+                    className="text-xs text-steel hover:text-paper pointer-coarse:min-h-10 pointer-coarse:px-1 pointer-coarse:text-[13px]"
                   >
                     No words
                   </button>
