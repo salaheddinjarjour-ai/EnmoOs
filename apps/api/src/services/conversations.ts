@@ -162,6 +162,8 @@ interface ParentPicture {
   aspectRatio: AspectRatio;
   /** Brought in from Design: the image model can't change it, only redraw it from words. */
   fromDesign: boolean;
+  /** Its file in our Storage. */
+  storageKey: string | null;
 }
 
 type Route =
@@ -180,6 +182,7 @@ const PICTURE_SELECT = {
   version: true,
   isCurrent: true,
   prompt: true,
+  storageKey: true,
   imageRequest: { select: { subject: true, aspectRatio: true } },
 } as const satisfies Prisma.AssetSelect;
 
@@ -193,6 +196,7 @@ function toParent(row: PictureRow): ParentPicture {
     version: row.version,
     subject: row.imageRequest?.subject ?? row.prompt,
     aspectRatio: AspectRatio.catch("1:1").parse(row.imageRequest?.aspectRatio),
+    storageKey: row.storageKey,
   };
 }
 
@@ -246,7 +250,11 @@ async function readingOf(
     message: content,
     chosen: named ? null : (choice.intent ?? null),
     changing: named,
-    picture: picture && { description: picture.subject, aspectRatio: picture.aspectRatio },
+    picture: picture && {
+      description: picture.subject,
+      aspectRatio: picture.aspectRatio,
+      storageKey: picture.storageKey,
+    },
   });
 }
 

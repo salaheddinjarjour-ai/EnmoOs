@@ -209,14 +209,14 @@ export const chat: Dictionary = {
   "Make an image": "إنشاء صورة",
   "Starts right away": "يبدأ العمل مباشرةً",
   "Plan a campaign": "تخطيط حملة",
-  "You approve the plan before anything is made": "توافق على الخطة قبل إنتاج أي شيء",
+  "A plan comes first, and you approve every post": "خطة أولًا، ثم توافق على كل منشور",
   "Ask about this client": "سؤال عن هذا العميل",
   "Answers say where they come from": "كل إجابة تذكر مصدرها",
   "Plan a campaign about ": "خطّط لحملة عن ",
   "Your next message makes one image right away. Press the button again to let your words decide.":
     "رسالتك التالية تُنشئ صورة واحدة مباشرةً. اضغط الزر مرة أخرى ليتحدد ذلك من كلامك.",
-  "Your next message starts a campaign: you get a plan to approve before anything is made. Press the button again to let your words decide.":
-    "رسالتك التالية تبدأ حملة: تصلك خطة لتوافق عليها قبل إنتاج أي شيء. اضغط الزر مرة أخرى ليتحدد ذلك من كلامك.",
+  "Your next message starts a campaign: a plan comes first, and no post goes out before you approve it. Press the button again to let your words decide.":
+    "رسالتك التالية تبدأ حملة: تُكتب خطة أولًا، ولا يُنشر أي منشور قبل موافقتك عليه. اضغط الزر مرة أخرى ليتحدد ذلك من كلامك.",
   "Your next message is answered as a question: nothing is made. Press the button again to let your words decide.":
     "رسالتك التالية تُعامَل كسؤال ويأتيك جوابه دون إنتاج أي شيء. اضغط الزر مرة أخرى ليتحدد ذلك من كلامك.",
   "Or just type: your words decide. If they could mean either an image or a campaign, you are asked one question first.":

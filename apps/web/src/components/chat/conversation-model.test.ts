@@ -135,7 +135,7 @@ describe("the starters", () => {
   it("offers an image, a campaign and a question, each with what it means", () => {
     expect(STARTERS.map((starter) => [starter.label, starter.note])).toEqual([
       ["Make an image", "Starts right away"],
-      ["Plan a campaign", "You approve the plan before anything is made"],
+      ["Plan a campaign", "A plan comes first, and you approve every post"],
       ["Ask about this client", "Answers say where they come from"],
     ]);
   });
@@ -155,7 +155,7 @@ describe("the starters", () => {
       expect(said).not.toMatch(/\b(intent|thread|payload)\b/i);
     }
     expect(starterLine("image")).toContain("right away");
-    expect(starterLine("campaign")).toContain("plan to approve");
+    expect(starterLine("campaign")).toContain("a plan comes first");
     expect(starterLine(null)).toContain("your words decide");
     expect(composerPlaceholder("question", "Layla Bakery")).toContain("Layla Bakery");
   });

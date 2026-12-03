@@ -100,8 +100,8 @@ export const shell: Dictionary = {
   "Any dialect, English words in between, even typing mistakes. What counts is what you want, not how you spell it.":
     "بأي لهجة، ومع كلمات إنجليزية بين الكلام، وحتى مع أخطاء الكتابة. المهم ما تريده، لا طريقة كتابته.",
   "Start with what you want made": "ابدأ بما تريد إنتاجه",
-  "A picture is made at once. A reel, a post or a carousel comes back as a plan to approve first. When you want movement say “reel” or “video”: a picture never moves.":
-    "الصورة تُنفَّذ فورًا. أما الريل والمنشور والكاروسيل فتصلك أولًا خطة توافق عليها. إن أردت حركة فاكتب «ريل» أو «فيديو»، فالصورة تبقى ثابتة.",
+  "A picture is made at once. A reel, a post or a carousel is planned first: a small plan starts by itself, a bigger one waits for your approval. When you want movement say “reel” or “video”: a picture never moves.":
+    "الصورة تُنفَّذ فورًا. أما الريل والمنشور والكاروسيل فلها خطة أولًا: الخطة الصغيرة تبدأ وحدها، والأكبر تنتظر موافقتك. إن أردت حركة فاكتب «ريل» أو «فيديو»، فالصورة تبقى ثابتة.",
   "Name the product and what must appear": "سمِّ المنتج وما يجب أن يظهر",
   "The product, the price or the offer, the phone number, the branch. Words to be written on the picture go between quotation marks.":
     "المنتج، والسعر أو العرض، ورقم الهاتف، والفرع. وضع الكلمات التي تريدها مكتوبة على الصورة بين «علامتي اقتباس».",

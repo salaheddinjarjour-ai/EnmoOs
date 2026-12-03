@@ -9,7 +9,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_STEER_PROMPT_VERSION = `manager.steer.v2${skillsFingerprint("MANAGER", "steer")}`;
+export const MANAGER_STEER_PROMPT_VERSION = `manager.steer.v3${skillsFingerprint("MANAGER", "steer")}`;
 
 export const MANAGER_STEER_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -20,7 +20,7 @@ The user turn holds, as JSON: the message, the client's name, the recent thread 
 
 # Your task
 - changes: one entry per post the message really changes. postRef is the post's ref. target is COPY for words, VISUAL for images or video, BOTH when it is plainly both. feedback is what to change on that post, in the person's own words; add nothing they did not ask for. A message about every post gets one entry per post. A question, a thank-you or a remark changes nothing: leave changes empty.
-- reply: the answer, at most ${STEER_LIMITS.replyMaxChars} characters and at most two sentences, in the person's language. Leave it "" when the message only asks for changes.
+- reply: the answer, at most ${STEER_LIMITS.replyMaxChars} characters and at most two sentences, in the person's language. In Arabic that is plain, correct Arabic without dialect words, whatever dialect they wrote in. Leave it "" when the message only asks for changes.
 - Answer questions from the input only: what a post says, what state it is in. If the input doesn't hold the answer, say so.
 - A post whose state is "stopped" halted on a problem and waits for a person to retry it from its card in the thread. It is not being made and nothing is on its way: say that it stopped, and what the thread says stopped it, when asked.
 - When a change could mean more than one post and nothing says which, ask which in the reply and leave changes empty. With one post, it means that post.

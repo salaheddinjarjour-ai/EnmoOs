@@ -1,5 +1,6 @@
 import { AgentEscalation, BudgetExceeded } from "@enmo/agents";
 import { defaultVisualStyle, type ReadOutput } from "@enmo/shared";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Deps } from "../deps";
 import { runAgentFor } from "../orchestrator/agent-run";
@@ -25,7 +26,10 @@ const client = {
   archivedAt: null,
 } as unknown as MessageToRead["client"];
 
+const stored = vi.fn();
+
 const deps = {
+  storage: { get: stored },
   config: { READER_MODEL: "claude-haiku-5-5" },
   logger: { warn: vi.fn() },
   prisma: {
@@ -79,7 +83,32 @@ describe("readMessage", () => {
     const [, key, input, , options] = vi.mocked(runAgentFor).mock.calls[0]!;
     expect(key).toBe("MANAGER.read");
     expect(input).toMatchObject({ photos: [{ id: "photo1" }, { id: "photo2" }] });
-    expect(options).toEqual({ model: "claude-haiku-5-5", maxRetries: 1 });
+    expect(options).toEqual({ model: "claude-haiku-5-5", maxRetries: 1, images: [] });
+  });
+
+  it("shows the reader the picture a message may be about, and manages without its file", async () => {
+    answers({ ...output, newPicture: false });
+    const png = await sharp({
+      create: { width: 900, height: 1600, channels: 3, background: "#c8a27a" },
+    })
+      .png()
+      .toBuffer();
+    const picture = {
+      description: "An iced latte.",
+      aspectRatio: "9:16",
+      storageKey: "a.png",
+    } as const;
+    stored.mockResolvedValueOnce({ body: png, mimeType: "image/png" });
+    await readMessage(deps, asked("شيل الزريعة", { picture }));
+    const [, , input, , options] = vi.mocked(runAgentFor).mock.calls[0]!;
+    expect(input).toMatchObject({
+      picture: { description: "An iced latte.", aspectRatio: "9:16" },
+    });
+    expect(options?.images).toMatchObject([{ type: "image", width: 432, height: 768 }]);
+
+    stored.mockRejectedValueOnce(new Error("the storage is away"));
+    await readMessage(deps, asked("شيل الزريعة", { picture }));
+    expect(vi.mocked(runAgentFor).mock.calls[1]![4]?.images).toEqual([]);
   });
 
   it("asks nobody when the person already chose, or plainly wants a logo", async () => {

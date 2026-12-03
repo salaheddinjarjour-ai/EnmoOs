@@ -60,6 +60,12 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
           "A video no longer stops because its client photos have names too alike to tell apart.",
         ),
       },
+      {
+        kind: "fixed",
+        text: t(
+          "Videos finish several minutes sooner, and a campaign stopped halfway no longer holds up everyone's pictures.",
+        ),
+      },
     ],
   },
   {

@@ -172,6 +172,8 @@ describe("a quick image", () => {
       "بلا حجاب",
       "بدون الحجاب",
       "شعرها باين",
+      "صورة بنت وشعرها مفرود",
+      "فستان سهرة قصير",
       "بشورت",
       "ببيكيني",
       "والبيكيني",
@@ -180,6 +182,10 @@ describe("a quick image", () => {
     }
     expect(breaksModesty("a family at the dinner table")).toBe(false);
     expect(breaksModesty("a woman in a hijab pouring coffee")).toBe(false);
+    expect(breaksModesty("a woman in a hijab that covers her hair")).toBe(false);
+    expect(breaksModesty("غطي شعرها")).toBe(false);
+    expect(breaksModesty("ستوري قصير عن الفستان")).toBe(false);
+    expect(breaksModesty("مشاعرها وهي تفتح الهدية")).toBe(false);
     expect(breaksModesty("a short video about the dress collection")).toBe(false);
     expect(breaksModesty("revealing our new menu on a wooden table")).toBe(false);
     expect(breaksModesty("a clip for YouTube Shorts")).toBe(false);

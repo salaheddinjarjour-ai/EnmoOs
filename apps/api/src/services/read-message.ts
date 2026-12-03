@@ -1,5 +1,6 @@
 import { AgentEscalation, BudgetExceeded } from "@enmo/agents";
 import type { Client } from "@enmo/db";
+import { toReviewImage, type ReviewImage } from "@enmo/providers";
 import {
   LOGO_REQUEST,
   READ_LIMITS,
@@ -43,9 +44,12 @@ export interface MessageToRead {
   chosen: CreationIntent | null;
   /** The person named the picture to change. */
   changing: boolean;
-  /** The picture the message may be about. */
-  picture: { description: string; aspectRatio: AspectRatio } | null;
+  /** The picture the message may be about, and its file. */
+  picture: { description: string; aspectRatio: AspectRatio; storageKey: string | null } | null;
 }
+
+/** Large enough to tell what is in it; small enough that looking costs nothing to speak of. */
+const PICTURE_MAX_EDGE = 768;
 
 class TookTooLong extends Error {}
 
@@ -66,8 +70,23 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
 function tidy(text: string): string {
   return text
     .replace(/<\/?\w*\s*\/?>/g, "")
-    .replace(/[\s{}[\]]+$/u, "")
+    .replace(/[\s{}[\]']+$/u, "")
     .trim();
+}
+
+/**
+ * The picture itself, for the reader to look at: the image model adds things nobody described, and
+ * "take the plant away" means the plant that is there. Without the file the description has to do.
+ */
+async function seen(deps: Deps, picture: MessageToRead["picture"]): Promise<ReviewImage[]> {
+  if (!picture?.storageKey) return [];
+  try {
+    const file = await deps.storage.get(picture.storageKey);
+    return file ? [await toReviewImage(file.body, PICTURE_MAX_EDGE)] : [];
+  } catch (error) {
+    deps.logger.warn({ err: error }, "a message is read without seeing the picture it is about");
+    return [];
+  }
 }
 
 /**
@@ -86,8 +105,9 @@ export async function readMessage(deps: Deps, asked: MessageToRead): Promise<Mes
   if (!changing && chosen === null && LOGO_REQUEST.test(message)) return rules();
 
   try {
-    const [offered, thread] = await Promise.all([
+    const [offered, images, thread] = await Promise.all([
       clientReferencePhotos(deps.prisma, asked.client.id),
+      seen(deps, picture),
       asked.threadId
         ? deps.prisma.chatMessage.findMany({
             where: { threadId: asked.threadId },
@@ -105,14 +125,17 @@ export async function readMessage(deps: Deps, asked: MessageToRead): Promise<Mes
         {
           message,
           brand: brandContextOf(asked.client),
-          picture,
+          picture: picture && {
+            description: picture.description,
+            aspectRatio: picture.aspectRatio,
+          },
           chosen,
           changing,
           photos: photos.named,
           thread: thread.reverse(),
         },
         { taskId: null, campaignId: null, clientId: asked.client.id },
-        { model: deps.config.READER_MODEL, maxRetries: 1 },
+        { model: deps.config.READER_MODEL, maxRetries: 1, images },
       ),
       READ_TIMEOUT_MS,
     );

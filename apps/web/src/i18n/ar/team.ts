@@ -554,6 +554,8 @@ export const team: Dictionary = {
     "في المساعدة صفحة عن كتابة الطلب الواضح، فيها الطلب نفسه غامضًا ثم واضحًا.",
   "A video no longer stops because its client photos have names too alike to tell apart.":
     "لم يعد الفيديو يتوقف بسبب تشابه أسماء صور العميل.",
+  "Videos finish several minutes sooner, and a campaign stopped halfway no longer holds up everyone's pictures.":
+    "تنتهي الفيديوهات أسرع بعدة دقائق، ولم تعد الحملة الموقوفة في منتصفها تؤخر صور الجميع.",
 
   // Updates: 2 December 2026.
   "ENMO OS in Arabic, on the phone, and a way back from a forgotten password":

@@ -25,6 +25,10 @@ describe("the visual loop's jobs", () => {
     expect(jobIds.renderSubmit(asset)).toBe("render-cmasset1-submit");
     expect(jobIds.renderSubmit(asset, "stall-1")).toBe("render-cmasset1-submit-stall-1");
     expect(jobIds.renderPoll({ ...asset, attempt: 3 })).toBe("render-cmasset1-poll3");
+    // A clip being animated starts its count over under names of its own.
+    expect(jobIds.renderPoll({ ...asset, attempt: 1, stage: 2 })).toBe(
+      "render-cmasset1-stage2-poll1",
+    );
     expect(jobIds.visualReview(asset)).toBe("review-cmasset1");
     expect(jobIds.visualReview(asset, null)).toBe("review-cmasset1");
     expect(jobIds.visualRegenerate(asset)).toBe("regenerate-cmasset1");

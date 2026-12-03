@@ -227,7 +227,7 @@ export function NewConversation({
                   { value: "", label: t("Language: the client's usual") },
                   ...POST_LANGUAGES.map((value) => ({ value, label: POST_LANGUAGE_LABEL[value] })),
                 ]}
-                selectClassName="h-8 text-xs font-medium pointer-coarse:h-10 pointer-coarse:text-base"
+                selectClassName="h-8! text-xs font-medium pointer-coarse:h-10! pointer-coarse:text-base"
               />
             ) : null}
           </>

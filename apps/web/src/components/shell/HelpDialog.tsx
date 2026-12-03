@@ -52,7 +52,7 @@ const TIPS: readonly { title: string; body: string }[] = [
   {
     title: t("Start with what you want made"),
     body: t(
-      "A picture is made at once. A reel, a post or a carousel comes back as a plan to approve first. When you want movement say “reel” or “video”: a picture never moves.",
+      "A picture is made at once. A reel, a post or a carousel is planned first: a small plan starts by itself, a bigger one waits for your approval. When you want movement say “reel” or “video”: a picture never moves.",
     ),
   },
   {

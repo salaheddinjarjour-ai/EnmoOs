@@ -10,7 +10,7 @@ import { BrandContext } from "./common";
 import type { Issue } from "./issues";
 import { LOGO_REQUEST } from "./logo";
 import { IntakeMessage } from "./manager";
-import { aspectFromText, quickImageSubject } from "./quick-image";
+import { aspectFromText, breaksModesty, quickImageSubject } from "./quick-image";
 import { REFERENCE_PHOTOS_PER_SHOT_MAX, ReferencePhoto } from "./visual-director";
 
 /*
@@ -80,6 +80,13 @@ export function validateRead(output: ReadOutput, input: ReadInput): Issue[] {
   const picture = output.picture.trim();
   if (output.intent === "image" && output.modest && !picture) {
     issues.push({ path: "picture", message: "Describe the picture for the image model." });
+  }
+  if (output.modest && breaksModesty(picture)) {
+    issues.push({
+      path: "modest",
+      message:
+        "The picture shows a woman's hair or revealing clothes. If the message asks for that, return false; if it doesn't, describe her in a hijab and long, loose clothes.",
+    });
   }
   if (picture.length > READ_LIMITS.pictureMaxChars) {
     issues.push({

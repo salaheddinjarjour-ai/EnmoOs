@@ -127,7 +127,7 @@ export const STARTERS: readonly Starter[] = [
   {
     intent: "campaign",
     label: t("Plan a campaign"),
-    note: t("You approve the plan before anything is made"),
+    note: t("A plan comes first, and you approve every post"),
   },
   {
     intent: "question",
@@ -155,7 +155,7 @@ export function starterLine(intent: CreationIntent | null): string {
       );
     case "campaign":
       return t(
-        "Your next message starts a campaign: you get a plan to approve before anything is made. Press the button again to let your words decide.",
+        "Your next message starts a campaign: a plan comes first, and no post goes out before you approve it. Press the button again to let your words decide.",
       );
     case "question":
       return t(

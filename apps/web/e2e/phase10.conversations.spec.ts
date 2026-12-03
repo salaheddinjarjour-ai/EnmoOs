@@ -151,7 +151,7 @@ test("the Brief starts a conversation for the client chosen in the client bar", 
   const starters = page.getByRole("group", { name: "Ways to start" });
   for (const [name, note] of [
     ["Make an image", "Starts right away"],
-    ["Plan a campaign", "You approve the plan before anything is made"],
+    ["Plan a campaign", "A plan comes first, and you approve every post"],
     ["Ask about this client", "Answers say where they come from"],
   ] as const) {
     const starter = starters.getByRole("button", { name, exact: true });
