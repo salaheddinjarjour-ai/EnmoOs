@@ -1,6 +1,12 @@
 import type { DbClient, DbTransaction } from "@enmo/db";
 import { openFootage } from "@enmo/providers";
-import { REFERENCE_PHOTOS_OFFERED_MAX, type ReferencePhoto } from "@enmo/shared";
+import {
+  REFERENCE_PHOTOS_OFFERED_MAX,
+  type ReferencePhoto,
+  type Shot,
+  type VisualDirectInput,
+  type VisualDirectOutput,
+} from "@enmo/shared";
 import sharp from "sharp";
 import type { Deps } from "../deps";
 
@@ -43,6 +49,33 @@ export async function clientReferencePhotos(db: Db, clientId: string): Promise<R
     id: row.id,
     label: `${row.note.trim()} (${row.fileName})`.replace(/\s+/g, " ").slice(0, 300),
   }));
+}
+
+/**
+ * The input as the Visual Director reads it, with the photos called photo1, photo2, … instead of by
+ * their upload ids, and the way back for the shots it returns. Files uploaded together have ids that
+ * differ in a few characters, and on 3 Dec 2026 a reel stopped because the model put the start of one
+ * id on the end of another, three attempts running. Stored inputs, outputs and shots keep the ids.
+ */
+export function withPhotoNames(input: VisualDirectInput): {
+  input: VisualDirectInput;
+  restore(output: VisualDirectOutput): VisualDirectOutput;
+} {
+  const nameOf = new Map(input.references.map((photo, i) => [photo.id, `photo${i + 1}`]));
+  const idOf = new Map([...nameOf].map(([id, name]) => [name, id]));
+  // A photo no longer on file has no name; the shot that used it is planned without it.
+  const through = (shot: Shot, names: ReadonlyMap<string, string>): Shot => ({
+    ...shot,
+    referenceIds: shot.referenceIds.flatMap((id) => names.get(id) ?? []),
+  });
+  return {
+    input: {
+      ...input,
+      references: input.references.map((photo) => ({ ...photo, id: nameOf.get(photo.id)! })),
+      previousShots: input.previousShots?.map((shot) => through(shot, nameOf)) ?? null,
+    },
+    restore: (output) => ({ ...output, shots: output.shots.map((shot) => through(shot, idOf)) }),
+  };
 }
 
 /** The chosen photos as JPEG bytes, in order; ids of other clients or unreadable files drop out. */
