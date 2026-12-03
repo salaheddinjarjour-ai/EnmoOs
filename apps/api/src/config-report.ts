@@ -32,6 +32,7 @@ const SHOWN: ReadonlySet<string> = new Set([
   "BULLMQ_DRAIN_DELAY_SEC",
   "LLM_PROVIDER",
   "ANTHROPIC_MODEL",
+  "READER_MODEL",
   "DAILY_TOKEN_CAP",
   "AGENT_CONCURRENCY",
   "MEDIA_CONCURRENCY",
@@ -82,7 +83,10 @@ const SHOWN: ReadonlySet<string> = new Set([
 ]);
 
 const GROUPS: readonly [RegExp, string][] = [
-  [/^(LLM_|ANTHROPIC_|ENMO_ANTHROPIC_|AGENT_|DAILY_TOKEN_|MOCK_LLM_|PIPELINE_|MAX_QA_)/, "Agents"],
+  [
+    /^(LLM_|ANTHROPIC_|ENMO_ANTHROPIC_|AGENT_|READER_|DAILY_TOKEN_|MOCK_LLM_|PIPELINE_|MAX_QA_)/,
+    "Agents",
+  ],
   [
     /^(VISUAL_|HIGGSFIELD_|FFMPEG_|VIDEO_|REMOTION_|ADAPT_|MAX_VISUAL_|MAX_DESIGN_|RENDER_|MEDIA_)/,
     "Pictures and video",

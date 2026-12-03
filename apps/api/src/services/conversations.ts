@@ -1,13 +1,10 @@
 import type { DbClient, Prisma } from "@enmo/db";
 import {
   AspectRatio,
-  asksForNewImage,
-  aspectFromText,
   breaksModesty,
   CHAT_MESSAGE_PAYLOAD,
   conversationTitle,
   INTENT_QUESTION,
-  LOGO_REQUEST,
   QUICK_IMAGE_LIMITS,
   DESIGN_ASSET_PROVIDER,
   QUICK_IMAGE_DESIGN_NOTE,
@@ -15,8 +12,6 @@ import {
   QUICK_IMAGE_NOT_MODEST_NOTE,
   quickImageNegativePrompt,
   quickImagePrompt,
-  quickImageSubject,
-  resolveIntent,
   VisualStyleTokens,
   type ChatMessageDto,
   type ChooseIntentRequest,
@@ -51,6 +46,7 @@ import {
 import type { ServiceUser } from "./actor";
 import { createCampaignFromMessage, postUserMessage } from "./campaigns";
 import { assertClientOpen } from "./client-setup";
+import { readMessage, type MessageReading } from "./read-message";
 
 /*
  * A client's conversations. A campaign's chat is created with its campaign and stays with
@@ -58,8 +54,8 @@ import { assertClientOpen } from "./client-setup";
  * quick conversation (ChatThread.kind QUICK) has no campaign. In it, one picture is made straight
  * away, a question is answered, and a request for a campaign starts a campaign with a conversation
  * of its own, which then goes through its plan like any other. What a message asks for is decided
- * by the person's own choice when they made one, else by the words (resolveIntent); when the words
- * could mean either, one question is asked and nothing is made.
+ * by the person's own choice when they made one, else by what the Manager reads in the words
+ * (services/read-message.ts); when they could mean either, one question is asked and nothing is made.
  */
 
 type Tx = Prisma.TransactionClient;
@@ -227,6 +223,34 @@ async function namedPicture(db: Db, threadId: string, assetId: string): Promise<
 }
 
 /**
+ * Reads a message before its turn is written: the model takes about a second, which is no time to
+ * hold a transaction open for. The picture it may be about is looked up again when the turn is.
+ */
+async function readingOf(
+  deps: Deps,
+  clientId: string,
+  threadId: string | null,
+  content: string,
+  choice: Choice,
+): Promise<MessageReading> {
+  const client = await deps.prisma.client.findUniqueOrThrow({ where: { id: clientId } });
+  const named = choice.assetId !== undefined && threadId !== null;
+  const picture = !threadId
+    ? null
+    : choice.assetId
+      ? await namedPicture(deps.prisma, threadId, choice.assetId)
+      : await latestPicture(deps.prisma, threadId);
+  return readMessage(deps, {
+    client,
+    threadId,
+    message: content,
+    chosen: named ? null : (choice.intent ?? null),
+    changing: named,
+    picture: picture && { description: picture.subject, aspectRatio: picture.aspectRatio },
+  });
+}
+
+/**
  * What a message in a quick conversation leads to. `threadId` is null for the first message of a
  * conversation that doesn't exist yet. The person's own choice wins over the words; a choice of
  * "image" is always a new picture, and only a named picture or plain words change an existing one.
@@ -236,24 +260,24 @@ async function routeOf(
   threadId: string | null,
   content: string,
   choice: Choice,
+  reading: MessageReading,
 ): Promise<Route> {
+  const immodest = breaksModesty(content) || !reading.modest;
   if (choice.assetId && threadId) {
-    if (breaksModesty(content)) return { kind: "note", content: QUICK_IMAGE_NOT_MODEST_NOTE };
+    if (immodest) return { kind: "note", content: QUICK_IMAGE_NOT_MODEST_NOTE };
     const named = await namedPicture(db, threadId, choice.assetId);
     if (named.fromDesign) return { kind: "note", content: QUICK_IMAGE_DESIGN_NOTE };
     return { kind: "image", parent: named };
   }
-  if (!choice.intent && LOGO_REQUEST.test(content)) {
-    return { kind: "note", content: QUICK_IMAGE_LOGO_NOTE };
-  }
-  const latest = threadId ? await latestPicture(db, threadId) : null;
-  const intent = choice.intent ?? resolveIntent(content, { hasImage: latest !== null });
+  const intent = choice.intent ?? reading.intent;
+  if (intent === "logo") return { kind: "note", content: QUICK_IMAGE_LOGO_NOTE };
   if (intent === "unclear") return { kind: "ask" };
   // Nothing was asked for. A conversation that doesn't exist yet has nothing to stay quiet in.
   if (intent === "none") return threadId ? { kind: "silent" } : { kind: "ask" };
   if (intent !== "image") return { kind: intent };
-  if (breaksModesty(content)) return { kind: "note", content: QUICK_IMAGE_NOT_MODEST_NOTE };
-  const change = !choice.intent && latest !== null && !asksForNewImage(content);
+  if (immodest) return { kind: "note", content: QUICK_IMAGE_NOT_MODEST_NOTE };
+  const latest = threadId ? await latestPicture(db, threadId) : null;
+  const change = !choice.intent && latest !== null && !reading.newPicture;
   if (change && latest.fromDesign) return { kind: "note", content: QUICK_IMAGE_DESIGN_NOTE };
   return { kind: "image", parent: change ? latest : null };
 }
@@ -272,6 +296,7 @@ async function requestImage(
   thread: QuickThread,
   said: string,
   parent: ParentPicture | null,
+  reading: MessageReading,
 ): Promise<{ requestId: string; message: ChatMessageDto }> {
   const now = deps.clock.now();
   // The conversation first, then the person, always in that order: two teammates in one
@@ -321,7 +346,7 @@ async function requestImage(
       `This picture has had ${QUICK_IMAGE_LIMITS.versionsMax} versions. Ask for a new picture instead.`,
     );
   }
-  const subject = quickImageSubject(said, parent?.subject ?? null);
+  const subject = reading.picture.trim();
   if (subject.length > QUICK_IMAGE_LIMITS.subjectMaxChars) {
     throw conflict(
       parent
@@ -346,7 +371,10 @@ async function requestImage(
       subject,
       prompt: quickImagePrompt(subject, style),
       negativePrompt: quickImageNegativePrompt(style),
-      aspectRatio: aspectFromText(said, parent?.aspectRatio ?? "1:1"),
+      understood: reading.understood || null,
+      referenceIds: reading.referenceIds,
+      aspectRatio:
+        reading.aspectRatio === "keep" ? (parent?.aspectRatio ?? "1:1") : reading.aspectRatio,
       provider: deps.visual.name,
       parentAssetId: parent?.assetId ?? null,
       version,
@@ -388,6 +416,7 @@ async function writeTurn(
   thread: QuickThread,
   said: string,
   route: Route,
+  reading: MessageReading,
   stored: ChatMessageDto | null,
 ): Promise<Turn> {
   const question =
@@ -398,12 +427,20 @@ async function writeTurn(
       kind: "TEXT",
       userId: user.id,
       content: said,
-      payload: null,
+      payload: { readAs: route.kind === "question" ? "question" : reading.intent },
     }));
   const messages = stored ? [] : [question];
   switch (route.kind) {
     case "image": {
-      const { requestId, message } = await requestImage(tx, deps, user, thread, said, route.parent);
+      const { requestId, message } = await requestImage(
+        tx,
+        deps,
+        user,
+        thread,
+        said,
+        route.parent,
+        reading,
+      );
       return { messages: [...messages, message], after: { kind: "image", requestId } };
     }
     case "note":
@@ -553,7 +590,9 @@ export async function startConversation(
   await failStaleImages(deps);
 
   const said = body.message.trim();
-  const route = await routeOf(deps.prisma, null, said, { intent: body.intent });
+  const choice = { intent: body.intent };
+  const reading = await readingOf(deps, body.clientId, null, said, choice);
+  const route = await routeOf(deps.prisma, null, said, choice, reading);
   if (route.kind === "ask") {
     return { conversation: null, ask: { question: INTENT_QUESTION, options: INTENT_OPTIONS } };
   }
@@ -594,7 +633,8 @@ export async function startConversation(
       select: { id: true },
     });
     const quick = { id: thread.id, clientId: body.clientId };
-    return { threadId: thread.id, turn: await writeTurn(tx, deps, user, quick, said, route, null) };
+    const turn = await writeTurn(tx, deps, user, quick, said, route, reading, null);
+    return { threadId: thread.id, turn };
   });
   if (started.turn) {
     await finishTurn(
@@ -670,14 +710,33 @@ export async function postMessage(
   await failStaleImages(deps);
 
   const said = body.content.trim();
+  const choice = { intent: body.intent, assetId: body.assetId };
+  const reading = await readingOf(deps, quick.clientId, quick.id, said, choice);
   const turn = await deps.prisma.$transaction(async (tx) => {
-    const route = await routeOf(tx, quick.id, said, { intent: body.intent, assetId: body.assetId });
-    return writeTurn(tx, deps, user, quick, said, route, null);
+    const route = await routeOf(tx, quick.id, said, choice, reading);
+    return writeTurn(tx, deps, user, quick, said, route, reading, null);
   });
   await finishTurn(deps, user, quick, turn, () => deleteMessages(deps, turn));
   const [message] = turn.messages;
   if (!message) throw new Error(`Thread ${threadId}: the turn stored no message`);
   return message;
+}
+
+/** The one question and the message it is about; NOT_FOUND for either, CONFLICT once answered. */
+async function questionOf(db: Db, threadId: string, messageId: string) {
+  const asked = await db.chatMessage.findFirst({
+    where: { id: messageId, threadId, kind: "INTENT" },
+    select: CHAT_MESSAGE_SELECT,
+  });
+  if (!asked) throw notFound("Question");
+  const payload = CHAT_MESSAGE_PAYLOAD.INTENT.parse(asked.payload);
+  if (payload.chosen !== null) throw conflict("You already answered this.");
+  const about = await db.chatMessage.findFirst({
+    where: { id: payload.messageId, threadId, role: "USER" },
+    select: CHAT_MESSAGE_SELECT,
+  });
+  if (!about) throw notFound("Message");
+  return { asked, payload, about: toChatMessageDto(about) };
 }
 
 /**
@@ -704,24 +763,17 @@ export async function chooseIntent(
   await workingClient(deps, quick.clientId);
   await failStaleImages(deps);
 
+  const choice = { intent: body.intent };
+  // Read before the transaction, as any message is; the checks are made again under the lock.
+  const before = await questionOf(deps.prisma, quick.id, body.messageId);
+  const reading = await readingOf(deps, quick.clientId, quick.id, before.about.content, choice);
+
   const answered = await deps.prisma.$transaction(async (tx) => {
     // The question's row is locked, so two clicks can't both answer it.
     await tx.$queryRaw`SELECT "id" FROM "ChatMessage" WHERE "id" = ${body.messageId} FOR UPDATE`;
-    const asked = await tx.chatMessage.findFirst({
-      where: { id: body.messageId, threadId: quick.id, kind: "INTENT" },
-      select: CHAT_MESSAGE_SELECT,
-    });
-    if (!asked) throw notFound("Question");
-    const payload = CHAT_MESSAGE_PAYLOAD.INTENT.parse(asked.payload);
-    if (payload.chosen !== null) throw conflict("You already answered this.");
-    const about = await tx.chatMessage.findFirst({
-      where: { id: payload.messageId, threadId: quick.id, role: "USER" },
-      select: CHAT_MESSAGE_SELECT,
-    });
-    if (!about) throw notFound("Message");
-    const original = toChatMessageDto(about);
-    const route = await routeOf(tx, quick.id, original.content, { intent: body.intent });
-    const turn = await writeTurn(tx, deps, user, quick, original.content, route, original);
+    const { asked, payload, about: original } = await questionOf(tx, quick.id, body.messageId);
+    const route = await routeOf(tx, quick.id, original.content, choice, reading);
+    const turn = await writeTurn(tx, deps, user, quick, original.content, route, reading, original);
     const question = await tx.chatMessage.update({
       where: { id: asked.id },
       data: { payload: { ...payload, chosen: body.intent } },

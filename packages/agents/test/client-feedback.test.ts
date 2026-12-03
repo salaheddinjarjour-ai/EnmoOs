@@ -157,7 +157,7 @@ describe("a client's comment, in the system prompts", () => {
   });
 
   it("changes each prompt's version", () => {
-    expect(COPYWRITER_PROMPT_VERSION).toMatch(/^copywriter\.write\.v11\./);
+    expect(COPYWRITER_PROMPT_VERSION).toMatch(/^copywriter\.write\.v12\./);
     expect(ADAPTER_PROMPT_VERSION).toMatch(/^adapter\.adapt\.v6\./);
     expect(VISUAL_DIRECTOR_DIRECT_PROMPT_VERSION).toMatch(/^visual-director\.direct\.v6\./);
   });

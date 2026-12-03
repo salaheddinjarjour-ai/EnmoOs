@@ -21,6 +21,48 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-12-03",
+    title: t("Write your requests in everyday Arabic"),
+    items: [
+      {
+        kind: "new",
+        text: t(
+          "The Manager understands everyday Arabic in any dialect, mixed with English, typing mistakes and all. It asks back only when a message could really mean two things.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "A picture asked for in a conversation is described for the image service the way a photographer would, and can be made from the client's own photos. Each one says what the Manager understood from your words.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "Improve the request, under the message box, turns a rough note into a clear request to read and change before you send it, and asks for what is missing.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "Ready requests for a reel, a post, a carousel, a story, a picture or a week of posts: fill in the lines you know and send. For a campaign you can also choose the language or dialect of the posts.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "Help has a page on writing a clear request, with the same request said vaguely and clearly.",
+        ),
+      },
+      {
+        kind: "fixed",
+        text: t(
+          "A video no longer stops because its client photos have names too alike to tell apart.",
+        ),
+      },
+    ],
+  },
+  {
     date: "2026-12-02",
     title: t("ENMO OS in Arabic, on the phone, and a way back from a forgotten password"),
     items: [

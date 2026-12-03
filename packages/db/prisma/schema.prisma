@@ -1677,8 +1677,13 @@ model ImageRequest {
   client         Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
   /// What the person typed, word for word.
   request        String
-  /// What the picture is: the first request, then each change in order.
+  /// What the picture is: the Manager's description of it (contracts/read.ts), or the first request
+  /// and then each change in order when the words were taken as they are.
   subject        String
+  /// What the Manager understood, in the person's language; null when the words were taken as they are.
+  understood     String?
+  /// The client's own photos it is made from (Upload ids).
+  referenceIds   String[]   @default([])
   /// What the image model is told.
   prompt         String
   negativePrompt String

@@ -986,6 +986,19 @@ const chatErrors: Dictionary = {
     }),
   ),
 
+  // services/read-message.ts, routes/conversations.ts
+  "The request couldn't be improved just now. Send it as it is, or try again.":
+    "تعذّر تحسين الطلب الآن. أرسله كما هو، أو أعد المحاولة.",
+  "The team has used up today's AI allowance, so the request can't be improved now. Send it as it is.":
+    "استهلك الفريق حصة الذكاء الاصطناعي لهذا اليوم، فلا يمكن تحسين الطلب الآن. أرسله كما هو.",
+  "You've improved a lot of requests this hour. Try again in {seconds}s.": {
+    by: "seconds",
+    one: "حسّنت طلبات كثيرة خلال هذه الساعة. أعد المحاولة بعد ثانية واحدة.",
+    two: "حسّنت طلبات كثيرة خلال هذه الساعة. أعد المحاولة بعد ثانيتين.",
+    few: "حسّنت طلبات كثيرة خلال هذه الساعة. أعد المحاولة بعد {seconds} ثوانٍ.",
+    other: "حسّنت طلبات كثيرة خلال هذه الساعة. أعد المحاولة بعد {seconds} ثانية.",
+  },
+
   // services/conversations.ts
   "New conversation": "محادثة جديدة",
   "New campaign": "حملة جديدة",

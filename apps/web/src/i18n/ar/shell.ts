@@ -90,6 +90,51 @@ export const shell: Dictionary = {
   "The tabs across the top are the main places. The tools on the right change with the place you are in. For the keyboard shortcuts, close this and press {kbd}.":
     "الأقسام الرئيسية هي التبويبات في الأعلى، والأدوات الجانبية تتغيّر حسب القسم المفتوح. لعرض اختصارات لوحة المفاتيح، أغلق هذه النافذة واضغط {kbd}.",
 
+  // Help with writing a request (shell/HelpDialog). The examples are in the dialects people here
+  // write in, one to a pair: Levantine, Egyptian, Levantine, Gulf.
+  "The steps": "خطوات العمل",
+  "Writing a request": "كتابة الطلب",
+  "The clearer the request, the closer the first result.":
+    "كلما كان الطلب أوضح، جاءت النتيجة الأولى أقرب إلى ما تريد.",
+  "Write the way you talk": "اكتب كما تتكلم",
+  "Any dialect, English words in between, even typing mistakes. What counts is what you want, not how you spell it.":
+    "بأي لهجة، ومع كلمات إنجليزية بين الكلام، وحتى مع أخطاء الكتابة. المهم ما تريده، لا طريقة كتابته.",
+  "Start with what you want made": "ابدأ بما تريد إنتاجه",
+  "A picture is made at once. A reel, a post or a carousel comes back as a plan to approve first. When you want movement say “reel” or “video”: a picture never moves.":
+    "الصورة تُنفَّذ فورًا. أما الريل والمنشور والكاروسيل فتصلك أولًا خطة توافق عليها. إن أردت حركة فاكتب «ريل» أو «فيديو»، فالصورة تبقى ثابتة.",
+  "Name the product and what must appear": "سمِّ المنتج وما يجب أن يظهر",
+  "The product, the price or the offer, the phone number, the branch. Words to be written on the picture go between quotation marks.":
+    "المنتج، والسعر أو العرض، ورقم الهاتف، والفرع. وضع الكلمات التي تريدها مكتوبة على الصورة بين «علامتي اقتباس».",
+  "Say where and when it is posted": "اذكر أين ومتى يُنشر",
+  "Instagram or TikTok, on Thursday or next week. The client's voice, colours and logo are already known: there is no need to repeat them.":
+    "إنستغرام أو تيك توك، يوم الخميس أو الأسبوع القادم. أما أسلوب العميل وألوانه وشعاره فمعروفة، ولا داعي لتكرارها.",
+  "For a change, say only what changes": "في التعديل، اذكر ما يتغيّر فقط",
+  "Everything you don't mention stays as it is.": "كل ما لا تذكره يبقى كما هو.",
+  "The same request, vague and clear": "الطلب نفسه، غامضًا ثم واضحًا",
+  "Vague##request": "غامض",
+  "Clear##request": "واضح",
+  "I want a reel for the rolls": "بدي ريل للرولات",
+  "I want a 15-second reel about the clear PET rolls. Show the four finishes and end with the WhatsApp number. For Instagram, on Thursday.":
+    "بدي ريل 15 ثانية عن رولات PET الشفافة. بيّنوا الأشكال الأربعة، وبالآخر رقم الواتساب. لإنستغرام، يوم الخميس.",
+  "It says which rolls, what must be seen, how it ends and when it is posted.":
+    "يذكر أي رولات، وماذا يظهر، وكيف ينتهي، ومتى يُنشر.",
+  "I need a nice coffee picture": "عايز صورة حلوة للقهوة",
+  "I need a picture of an iced latte in a glass on a wooden table, morning light, vertical for a story.":
+    "عايز صورة آيس لاتيه في كوباية إزاز على ترابيزة خشب، نور الصبح، طولية عشان الستوري.",
+  "The picture is made from these words: the place, the light and the shape.":
+    "من هذه الكلمات تُنفَّذ الصورة: المكان والإضاءة والشكل.",
+  "I don't like it": "ما عجبتني",
+  "The same picture, but closer to the glass and with a beige background.":
+    "نفس الصورة، بس قرّب على الكاسة وخلّي الخلفية بيج.",
+  "It says what to change, so the rest is kept.": "يذكر ما يتغيّر، فيبقى الباقي كما هو.",
+  "Post something about the offer": "نزّلوا شي عن العرض",
+  "A four-slide carousel about Friday's offer: 20% off the boxes until the 15th. The last slide says “Order now”.":
+    "أبغى كاروسيل 4 شرائح عن عرض الجمعة: خصم 20% على العلب لين يوم 15. وآخر شريحة مكتوب فيها «اطلب الآن».",
+  "The offer, its last day and the words on the slide are all there. Nothing is guessed.":
+    "العرض وآخر يوم فيه والكلمات المكتوبة على الشريحة كلها مذكورة، فلا شيء متروك للتخمين.",
+  "In a hurry? Write it roughly and press “Improve the request” under the message box. You get a clear version to read and change before you send it.":
+    "مستعجل؟ اكتب طلبك كيفما كان واضغط «تحسين الطلب» تحت مربع الكتابة. تظهر لك صيغة واضحة تقرؤها وتعدّلها قبل الإرسال.",
+
   // Keyboard shortcuts (shell/ShortcutsDialog).
   "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
   "They work anywhere except while you are typing.": "تعمل في أي مكان، إلا أثناء الكتابة.",

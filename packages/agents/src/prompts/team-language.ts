@@ -9,8 +9,8 @@ import { LOGO_REFERRAL, WEBSITE_REFERRAL } from "./manager-intake";
  * the prompts are written, so only Arabic adds anything: one block after the client's brand, which
  * leaves the frozen prompt (and its cache) alone.
  *
- * MANAGER.steer, MANAGER.answer and MANAGER.logo aren't here: they already reply in the language the
- * person wrote in.
+ * MANAGER.steer, MANAGER.answer, MANAGER.read, MANAGER.improve and MANAGER.logo aren't here: they
+ * already reply in the language the person wrote in.
  */
 
 /** The intake's two fixed sentences, as the Manager says them in Arabic. */

@@ -367,6 +367,12 @@ const ROUTES: readonly RouteCase[] = [
   },
   // An empty body is refused by validation (400) once past the guard: nothing is started.
   { method: "POST", route: "/v1/conversations", access: "campaigns.create" },
+  {
+    method: "POST",
+    route: "/v1/conversations/improve",
+    access: "campaigns.create",
+    payload: () => ({ clientId: MISSING, text: "a reel for the new branch" }),
+  },
 
   // ── plans and tasks (Phase 2) ──
   {

@@ -3,8 +3,10 @@ import {
   ChooseIntentResponse,
   ConversationDto,
   ConversationListResponse,
+  ImproveResponse,
   StartConversationResponse,
   type ChooseIntentRequest,
+  type ImproveRequest,
   type PostMessageRequest,
   type StartConversationRequest,
 } from "@enmo/shared";
@@ -135,6 +137,17 @@ export function useChooseIntent(threadId: string) {
           : []),
       ]);
     },
+  });
+}
+
+/**
+ * POST /conversations/improve: a rough note as a clear request, with what is still missing from it.
+ * Nothing is stored or sent; the person reads it and changes it in the message box.
+ */
+export function useImproveRequest() {
+  return useMutation({
+    mutationFn: (body: ImproveRequest) =>
+      api("/conversations/improve", { method: "POST", body, schema: ImproveResponse }),
   });
 }
 

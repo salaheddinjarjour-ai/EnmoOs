@@ -176,6 +176,58 @@ test("the Brief starts a conversation for the client chosen in the client bar", 
   );
 });
 
+test("a ready request is filled in line by line, and a rough one is made clear", async ({
+  browser,
+}) => {
+  const { context, page } = await open(browser);
+  try {
+    await page.goto(`/brief?client=${shared.clientId}`);
+    const composer = page.getByLabel(BRIEF_COMPOSER);
+    const ready = page.getByRole("group", { name: "Not sure how to put it?" });
+    const starters = page.getByRole("group", { name: "Ways to start" });
+
+    // A reel: its lines to fill in, the campaign starter chosen, and nothing to send yet.
+    await ready.getByRole("button", { name: "Reel", exact: true }).click();
+    await expect(composer).toHaveValue(
+      "A reel about: \nThe goal: \nWhat must appear: \nHow it ends: \nWhere and when it is posted: ",
+    );
+    await expect(
+      starters.getByRole("button", { name: "Plan a campaign", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Language of the posts")).toBeVisible();
+
+    // Enter goes to the next line instead of sending; what is filled in stays when the kind changes.
+    await page.keyboard.type("the iced line");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("more orders");
+    await ready.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(composer).toHaveValue(
+      "A post about: the iced line\nThe goal: more orders\nWhat must appear: \nWhere and when it is posted: ",
+    );
+
+    // Made clear: only the lines that say something, a question to answer, and a way back.
+    await page.getByRole("button", { name: "Improve the request" }).click();
+    await expect(composer).toHaveValue(
+      "Request: A post about: the iced line\nThe goal: more orders",
+    );
+    await page.getByRole("button", { name: "When should it go out?" }).click();
+    await page.keyboard.type("Thursday");
+    await expect(composer).toHaveValue(/\nWhen should it go out\? Thursday$/);
+    await page.getByRole("button", { name: "Back to my words" }).click();
+    await expect(composer).toHaveValue(/^A post about: the iced line\n/);
+
+    // How to write one, from the box itself.
+    await page.getByRole("button", { name: "How to write a clear request" }).click();
+    const help = page.getByRole("dialog", { name: "How to write a clear request" });
+    await expect(help.getByText("The same request, vague and clear")).toBeVisible();
+    await help.getByRole("tab", { name: "The steps" }).click();
+    await expect(page.getByRole("dialog", { name: "How ENMO OS works" })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test("a picture asked for in plain words is made at once, labelled as a test picture, and kept in EnmoLab", async ({
   browser,
 }) => {
@@ -192,7 +244,7 @@ test("a picture asked for in plain words is made at once, labelled as a test pic
     shared.picturePath = new URL(page.url()).pathname;
     await expect(page.getByRole("heading", { level: 1, name: PICTURE })).toBeVisible();
     await expect(page.getByText("Quick conversation", { exact: true })).toBeVisible();
-    await expect(conversation(page).getByText(PICTURE)).toBeVisible();
+    await expect(conversation(page).getByText(PICTURE, { exact: true })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Making it now." })).toBeVisible();
     // A picture is on its way, not an answer: nothing claims to be thinking.
     await expect(page.getByText("Thinking…")).toHaveCount(0);
@@ -203,6 +255,9 @@ test("a picture asked for in plain words is made at once, labelled as a test pic
     await expectLoaded(picture);
     await expect(conversation(page).getByText("Here it is.")).toBeVisible();
     await expect(conversation(page).getByText("Version 1", { exact: true })).toBeVisible();
+    await expect(
+      conversation(page).getByText(`What I understood: A picture: ${PICTURE}`),
+    ).toBeVisible();
     await expect(
       conversation(page).getByText(
         "This is a test picture drawn by the test server, not a real render.",
@@ -290,7 +345,7 @@ test("a change asked of a picture becomes its next version", async ({ browser })
 
     await composer.fill(CHANGE);
     await composer.press("Enter");
-    await expect(conversation(page).getByText(CHANGE)).toBeVisible();
+    await expect(conversation(page).getByText(CHANGE, { exact: true })).toBeVisible();
     await expect(page.getByText("Changing version 1", { exact: true })).toHaveCount(0);
 
     const second = conversation(page).getByRole("img", { name: "Picture, version 2" });

@@ -10,6 +10,7 @@ import {
   type AgentRunRecord,
   type LlmImageBlock,
 } from "@enmo/agents";
+import type { AgentName } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { openAgentStream } from "../realtime/agent-stream";
 import { budgetHooks } from "../services/budget";
@@ -45,6 +46,10 @@ export interface RunAgentForOptions {
   images?: readonly LlmImageBlock[];
   /** Who asked for this and reads it; null or left out: whoever started the campaign. */
   readerId?: string | null;
+  /** The model for this action, over the agent's own (the reader runs on READER_MODEL). */
+  model?: string;
+  /** Contract retries after the first attempt; a person waiting gets fewer. */
+  maxRetries?: number;
 }
 
 export async function runAgentFor<K extends AgentKey>(
@@ -79,15 +84,21 @@ export async function runAgentFor<K extends AgentKey>(
       budget: budgetHooks(deps),
       recorder: { recordRun: (run) => recordAgentRun(deps, run, context) },
       effort: deps.config.AGENT_EFFORT[definition.agent],
-      ...(deps.config.AGENT_MODEL[definition.agent]
-        ? { model: deps.config.AGENT_MODEL[definition.agent] }
-        : {}),
+      ...modelFor(deps, definition.agent, options.model),
+      ...(options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
       ...(options.images ? { images: options.images } : {}),
       ...(stream ? { observer: stream.observer } : {}),
     });
   } finally {
     await stream?.close();
   }
+}
+
+function modelFor(deps: Deps, agent: AgentName, asked: string | undefined): { model?: string } {
+  // The mock answers under its own name, whatever model an action would run on.
+  const own = deps.llm.provider === "mock" ? undefined : asked;
+  const model = own ?? deps.config.AGENT_MODEL[agent];
+  return model ? { model } : {};
 }
 
 export async function recordAgentRun(

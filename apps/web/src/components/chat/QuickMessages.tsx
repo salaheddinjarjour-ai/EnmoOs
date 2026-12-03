@@ -174,6 +174,20 @@ function PersonMessage({ message }: { message: ChatMessageDto }) {
   );
 }
 
+/**
+ * What the Manager took the message for, in its own sentence: a picture made from a misread request
+ * is told apart from one that only came out badly. Nothing for a picture the word rules decided.
+ */
+function Understood({ children, className }: { children: string | null; className?: string }) {
+  if (!children) return null;
+  return (
+    <p className={cx("text-xs leading-relaxed text-steel", className)}>
+      <span className="font-semibold text-paper/90">{t("What I understood:")}</span>{" "}
+      <bdi>{children}</bdi>
+    </p>
+  );
+}
+
 /** One picture: being made, made, or not made and why. */
 function PictureCard({
   message,
@@ -201,6 +215,7 @@ function PictureCard({
         <p dir="auto" className="px-1 text-sm text-paper/90">
           {tMessage(message.content)}
         </p>
+        <Understood className="px-1">{picture.understood}</Understood>
         <div aria-hidden style={frame} className="shimmer w-full rounded-xl bg-raised" />
       </div>
     );
@@ -213,6 +228,7 @@ function PictureCard({
         <p dir="auto" className="text-sm leading-relaxed text-paper/90">
           {tMessage(picture.error ?? message.content)}
         </p>
+        <Understood>{picture.understood}</Understood>
       </div>
     );
   }
@@ -247,6 +263,7 @@ function PictureCard({
         <p className="text-xs font-semibold text-paper">
           {rich("Version {version}", { version: picture.version })}
         </p>
+        <Understood>{picture.understood}</Understood>
         {picture.standIn ? (
           <p className="text-xs leading-relaxed text-paper/90">
             {t("This is a test picture drawn by the test server, not a real render.")}

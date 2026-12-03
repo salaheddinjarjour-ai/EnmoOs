@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CreationIntent } from "../creation-intent";
+import { ImproveOutput } from "../contracts/read";
 import { CampaignStatus, ThreadKind } from "../enums";
 import { Id, IsoDateTime, NamedRef, listResponse } from "./common";
 import { CHAT_MESSAGE_MAX_LENGTH } from "./thread";
@@ -47,6 +48,24 @@ export const StartConversationRequest = z.strictObject({
   intent: CreationIntent.optional(),
 });
 export type StartConversationRequest = z.infer<typeof StartConversationRequest>;
+
+/**
+ * POST /v1/conversations/improve. What someone has typed so far, made clear: their request in plain
+ * words, for them to read and change before sending, and what is still missing. Nothing is stored.
+ */
+export const ImproveRequest = z.strictObject({
+  clientId: Id,
+  text: z
+    .string()
+    .max(CHAT_MESSAGE_MAX_LENGTH)
+    .refine((text) => text.trim().length > 0, "Can't be blank"),
+  /** The kind of work they chose, when they did. */
+  intent: CreationIntent.optional(),
+});
+export type ImproveRequest = z.infer<typeof ImproveRequest>;
+
+export const ImproveResponse = ImproveOutput;
+export type ImproveResponse = z.infer<typeof ImproveResponse>;
 
 export const IntentQuestion = z.object({
   question: z.string(),

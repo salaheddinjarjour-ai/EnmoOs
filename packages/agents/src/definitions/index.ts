@@ -35,6 +35,10 @@ import type {
   SteerOutput,
   AnswerInput,
   AnswerOutput,
+  ImproveInput,
+  ImproveOutput,
+  ReadInput,
+  ReadOutput,
   TeachInput,
   TeachOutput,
   VisualDirectInput,
@@ -57,6 +61,7 @@ import { strategistPlan } from "./strategist";
 import { managerTeach } from "./teach";
 import { managerSteer } from "./steer";
 import { managerAnswer } from "./answer";
+import { managerImprove, managerRead } from "./read";
 import { managerLogo } from "./logo";
 import { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
@@ -81,6 +86,7 @@ export { strategistPlan } from "./strategist";
 export { managerTeach } from "./teach";
 export { managerSteer } from "./steer";
 export { managerAnswer } from "./answer";
+export { managerImprove, managerRead } from "./read";
 export { managerLogo } from "./logo";
 export { visualDirectorDirect, visualDirectorReview } from "./visual-director";
 
@@ -111,6 +117,9 @@ export interface AgentDefinitions {
   "MANAGER.steer": AgentDefinition<SteerInput, SteerOutput>;
   // A question about a client, asked outside any campaign.
   "MANAGER.answer": AgentDefinition<AnswerInput, AnswerOutput>;
+  // What a message asks for, and a rough note made clear before it is sent.
+  "MANAGER.read": AgentDefinition<ReadInput, ReadOutput>;
+  "MANAGER.improve": AgentDefinition<ImproveInput, ImproveOutput>;
   // Logo ideas: three concept marks for a business that may not be a client yet.
   "MANAGER.logo": AgentDefinition<LogoInput, LogoOutput>;
 }
@@ -140,6 +149,8 @@ export const AGENT_DEFINITIONS: AgentRegistry = {
   "MANAGER.teach": managerTeach,
   "MANAGER.steer": managerSteer,
   "MANAGER.answer": managerAnswer,
+  "MANAGER.read": managerRead,
+  "MANAGER.improve": managerImprove,
   "MANAGER.logo": managerLogo,
 };
 

@@ -19,7 +19,7 @@ import {
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const COPYWRITER_PROMPT_VERSION = `copywriter.write.v11${skillsFingerprint("COPYWRITER", "write")}`;
+export const COPYWRITER_PROMPT_VERSION = `copywriter.write.v12${skillsFingerprint("COPYWRITER", "write")}`;
 
 /** Scene 0 may go out alone as the whole video (no ffmpeg): no platform takes a shorter one. */
 const FIRST_SCENE_MIN_SEC = Math.max(
@@ -44,7 +44,7 @@ Write the complete copy for the post described in the request, in the brand's vo
 - Write number ranges with words, never with a dash, slash or bar between the numbers: in Arabic "من 150 لـ 1500", in English "from 150 to 1500". In right-to-left text a dash or bar flips the numbers.
 - Write for the platform: Instagram rewards a strong first line and a considered caption; Facebook reads more conversational and can carry a little more context; TikTok captions are short (under 150 characters) and native, never corporate.
 - End with one clear call to action; "cta" holds it on its own as well.
-- Respect every constraint in the brief.
+- Respect every constraint in the brief. One that names the language or dialect of the posts outranks the language of the brand's voice: every word the audience reads or hears is in it, with the brand's tone kept.
 
 ## Shape by post type
 - REEL and TIKTOK: "script" is required; "slides" and "onScreenText" are null.

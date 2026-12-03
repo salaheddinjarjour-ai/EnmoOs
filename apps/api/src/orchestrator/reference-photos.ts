@@ -3,7 +3,6 @@ import { openFootage } from "@enmo/providers";
 import {
   REFERENCE_PHOTOS_OFFERED_MAX,
   type ReferencePhoto,
-  type Shot,
   type VisualDirectInput,
   type VisualDirectOutput,
 } from "@enmo/shared";
@@ -52,29 +51,53 @@ export async function clientReferencePhotos(db: Db, clientId: string): Promise<R
 }
 
 /**
- * The input as the Visual Director reads it, with the photos called photo1, photo2, … instead of by
- * their upload ids, and the way back for the shots it returns. Files uploaded together have ids that
- * differ in a few characters, and on 3 Dec 2026 a reel stopped because the model put the start of one
- * id on the end of another, three attempts running. Stored inputs, outputs and shots keep the ids.
+ * The photos as a model is told of them: photo1, photo2, … instead of their upload ids, and the way
+ * back for the names it returns. Files uploaded together have ids that differ in a few characters,
+ * and on 3 Dec 2026 a reel stopped because the model put the start of one id on the end of another,
+ * three attempts running.
+ */
+export function namedPhotos(photos: readonly ReferencePhoto[]): {
+  named: ReferencePhoto[];
+  nameOf: ReadonlyMap<string, string>;
+  /** The photos' own ids, in order; a name that isn't one of them drops out. */
+  idsOf(names: readonly string[]): string[];
+} {
+  const nameOf = new Map(photos.map((photo, i) => [photo.id, `photo${i + 1}`]));
+  const idOf = new Map([...nameOf].map(([id, name]) => [name, id]));
+  return {
+    named: photos.map((photo, i) => ({ ...photo, id: `photo${i + 1}` })),
+    nameOf,
+    idsOf: (names) => names.flatMap((name) => idOf.get(name) ?? []),
+  };
+}
+
+/**
+ * The input as the Visual Director reads it, with its photos by name (namedPhotos), and the way back
+ * for the shots it returns. Stored inputs, outputs and shots keep the ids.
  */
 export function withPhotoNames(input: VisualDirectInput): {
   input: VisualDirectInput;
   restore(output: VisualDirectOutput): VisualDirectOutput;
 } {
-  const nameOf = new Map(input.references.map((photo, i) => [photo.id, `photo${i + 1}`]));
-  const idOf = new Map([...nameOf].map(([id, name]) => [name, id]));
-  // A photo no longer on file has no name; the shot that used it is planned without it.
-  const through = (shot: Shot, names: ReadonlyMap<string, string>): Shot => ({
-    ...shot,
-    referenceIds: shot.referenceIds.flatMap((id) => names.get(id) ?? []),
-  });
+  const photos = namedPhotos(input.references);
   return {
     input: {
       ...input,
-      references: input.references.map((photo) => ({ ...photo, id: nameOf.get(photo.id)! })),
-      previousShots: input.previousShots?.map((shot) => through(shot, nameOf)) ?? null,
+      references: photos.named,
+      previousShots:
+        input.previousShots?.map((shot) => ({
+          ...shot,
+          // A photo no longer on file has no name; the shot that used it is planned without it.
+          referenceIds: shot.referenceIds.flatMap((id) => photos.nameOf.get(id) ?? []),
+        })) ?? null,
     },
-    restore: (output) => ({ ...output, shots: output.shots.map((shot) => through(shot, idOf)) }),
+    restore: (output) => ({
+      ...output,
+      shots: output.shots.map((shot) => ({
+        ...shot,
+        referenceIds: photos.idsOf(shot.referenceIds),
+      })),
+    }),
   };
 }
 

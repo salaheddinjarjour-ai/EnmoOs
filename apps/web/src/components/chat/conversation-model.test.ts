@@ -330,6 +330,14 @@ describe("waiting for an answer", () => {
     expect(awaitedSince([])).toBeNull();
   });
 
+  it("goes by what the API read a message as, whatever its words look like", () => {
+    const read = (content: string, readAs: "question" | "image" | "none") =>
+      ({ ...said(content), payload: { readAs } }) as ChatMessageDto;
+    expect(awaitedSince([read("شو ألوانهم", "question")])).toBe(sent);
+    expect(awaitedSince([read("What about a picture of the shop?", "image")])).toBeNull();
+    expect(awaitedSince([read("يعطيك العافية", "none")])).toBeNull();
+  });
+
   it("stops waiting once the Manager has answered, or said why it couldn't", () => {
     const question = said("What is their tone of voice?", "q1");
     expect(

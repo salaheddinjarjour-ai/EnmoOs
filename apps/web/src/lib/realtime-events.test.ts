@@ -87,6 +87,7 @@ describe("effectsOf", () => {
         standIn: true,
         change: false,
         error: null,
+        understood: null,
       },
     };
     const event: RealtimeEvent = {
