@@ -49,6 +49,8 @@ test("someone who forgot their password gets back in with an admin's one-time li
     // Asking, from the sign-in page. The answer never says whether the account exists.
     await theirs.goto("/login");
     await theirs.getByRole("link", { name: "Forgot your password?" }).click();
+    // The sign-in page has an Email field too: wait for the page that asks for the link.
+    await expect(theirs.getByRole("button", { name: "Ask for a link" })).toBeVisible();
     await theirs.getByLabel("Email").fill(TEAMMATE.email);
     await theirs.getByRole("button", { name: "Ask for a link" }).click();
     await expect(theirs.getByText("If that email has an account")).toBeVisible();
