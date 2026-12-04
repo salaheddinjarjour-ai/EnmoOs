@@ -8,6 +8,7 @@ import {
   defaultVisualStyle,
   QUICK_IMAGE_LIMITS,
   QUICK_IMAGE_MODESTY_RULE,
+  quickImageEditPrompt,
   quickImageNegativePrompt,
   quickImagePrompt,
   quickImageSubject,
@@ -172,6 +173,8 @@ describe("a quick image", () => {
       "بلا حجاب",
       "بدون الحجاب",
       "شعرها باين",
+      "صورة بنت وشعرها مفرود",
+      "فستان سهرة قصير",
       "بشورت",
       "ببيكيني",
       "والبيكيني",
@@ -180,6 +183,10 @@ describe("a quick image", () => {
     }
     expect(breaksModesty("a family at the dinner table")).toBe(false);
     expect(breaksModesty("a woman in a hijab pouring coffee")).toBe(false);
+    expect(breaksModesty("a woman in a hijab that covers her hair")).toBe(false);
+    expect(breaksModesty("غطي شعرها")).toBe(false);
+    expect(breaksModesty("ستوري قصير عن الفستان")).toBe(false);
+    expect(breaksModesty("مشاعرها وهي تفتح الهدية")).toBe(false);
     expect(breaksModesty("a short video about the dress collection")).toBe(false);
     expect(breaksModesty("revealing our new menu on a wooden table")).toBe(false);
     expect(breaksModesty("a clip for YouTube Shorts")).toBe(false);
@@ -203,6 +210,17 @@ describe("a quick image", () => {
     expect(negative).toContain("women with uncovered hair");
     expect(negative).toContain("revealing clothing");
     expect(negative).toContain("alcohol");
+  });
+
+  it("orders a change to the picture itself, with nothing about the look it already has", () => {
+    const prompt = quickImageEditPrompt("Remove the plant on the windowsill.\n", false);
+    expect(prompt).toContain(
+      "Make this change and nothing else: Remove the plant on the windowsill.",
+    );
+    expect(prompt).toContain("stays exactly as it is");
+    expect(prompt).toContain(QUICK_IMAGE_MODESTY_RULE);
+    expect(prompt).not.toContain("other attached images");
+    expect(quickImageEditPrompt("Make the roll white.", true)).toContain("other attached images");
   });
 
   it("keeps every change in the description, in order", () => {

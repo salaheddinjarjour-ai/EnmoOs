@@ -154,3 +154,15 @@ Each agent run knows who it writes to (`apps/api/src/services/reader-language.ts
 the work, else whoever started the campaign, else what most of the team uses. For Arabic the prompt
 gains one block (`packages/agents/src/prompts/team-language.ts`) naming the fields the team reads.
 Posts stay in the client's language, and prompts for image models in English.
+
+## What people write
+
+People ask for work the way they talk: any dialect, Arabic in Latin letters, English words in between.
+Before a conversation does anything, `MANAGER.read` says what a message asks for and, for a picture,
+describes it in English for the image model (`apps/api/src/services/read-message.ts`, prompts in
+`packages/agents/src/prompts/manager-read.ts`). It runs on `READER_MODEL` while the person waits; when it
+can't answer in time the word rules of `packages/shared/src/creation-intent.ts` decide. Words it gets
+wrong go in the Manager's skill "Everyday Arabic" (`packages/shared/src/agent-skills.ts`).
+
+What it says back to the person is plain Modern Standard Arabic, like the rest of the app. The examples
+in Help (`shell/HelpDialog.tsx`) are the exception: they are in dialect on purpose.

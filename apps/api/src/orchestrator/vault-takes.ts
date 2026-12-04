@@ -51,7 +51,7 @@ import type { TaskWithContext } from "./tasks";
 import { holdApprovalForReCut } from "./variant-approval";
 import { CURRENT_FRAME_WHERE } from "./variant-frames";
 import { requestReAdapt } from "./variants";
-import { clientReferencePhotos } from "./reference-photos";
+import { clientReferencePhotos, withPhotoNames } from "./reference-photos";
 
 /*
  * The Vault's regenerate (DESIGN §F, services/assets.ts): one QUEUED take waiting for direction
@@ -172,7 +172,9 @@ export async function directVaultTake(
   const context: RunContext = task
     ? runContextOf(task)
     : { taskId: null, campaignId: take.campaignId, clientId: take.clientId };
-  const { output } = await runAgentFor(deps, "VISUAL_DIRECTOR.direct", input, context);
+  const named = withPhotoNames(input);
+  const answer = await runAgentFor(deps, "VISUAL_DIRECTOR.direct", named.input, context);
+  const output = named.restore(answer.output);
 
   // The validator holds the list to the copy's places, and regenerateAsset to a place the copy
   // has, so the take's own place is always in it; another place's shot would mislabel the take.

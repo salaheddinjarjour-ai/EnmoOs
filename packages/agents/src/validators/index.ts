@@ -36,6 +36,7 @@ export { validateStrategistOutput } from "./strategist";
 export { validateTeach } from "./teach";
 export { validateSteer } from "./steer";
 export { validateAnswer } from "./answer";
+export { validateImprove, validateRead } from "./read";
 export { validateLogo } from "./logo";
 export {
   SHOTS_CHECK,

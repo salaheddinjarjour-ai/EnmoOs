@@ -111,6 +111,16 @@ export const AGENT_PROFILES: Readonly<Record<AgentName, AgentProfile>> = {
         label: "Answer",
         what: "An answer about a client, with the parts of its profile it rests on.",
       },
+      {
+        key: "MANAGER.read",
+        label: "Read a message",
+        what: "What a message asks for, whatever dialect it is in, and the picture it describes.",
+      },
+      {
+        key: "MANAGER.improve",
+        label: "Improve a request",
+        what: "A rough note as a clear request, for its writer to read before sending.",
+      },
     ],
   },
   STRATEGIST: {
@@ -336,6 +346,19 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [
 - A gap is an answer too: "the profile doesn't say" tells the team what to ask the client next.
 - Keep what the client told us apart from what is generally true in marketing, and say which is which.
 - No numbers from memory. Reach, sales and spend live in Results, with their dates.`,
+  },
+  {
+    id: "everyday-arabic",
+    title: "Everyday Arabic",
+    summary: "The words people really use when they ask for work, in every dialect on the team.",
+    version: "v1",
+    for: ["MANAGER.read", "MANAGER.improve"],
+    body: `- People write as they talk. "بدي", "بدنا", "عايز", "محتاجين", "أبغى", "نبي" all mean "I want"; "اعمللي", "سويلي", "ساويلي", "جهزلي", "حضّر", "نزّل" all ask for work.
+- Asking: "شو", "ايش", "وش", "ايه" (what), "وين", "فين" (where), "ليش", "ليه" (why), "إمتى", "ايمتى" (when), "مين" (who), "قديش", "بكام" (how much).
+- Changing a picture: "خليها", "كبّر", "قرّب", "افتح", "غمّق", "شيل", "ضيف", "بدّل", "مش حلوة، جرب مرة تانية".
+- Spelling is loose: ه for ة, ا for أ and إ, ى for ي, doubled letters, no punctuation, Arabic in Latin letters ("3ayez", "bde", "7elwe"). Read the meaning.
+- The team's own words: ريل, بوست, ستوري, كاروسيل, كابشن, ترند, هوك, لاندينج, براند. "اعلان" is an ad, so it is planned; "بوستر" is a picture.
+- "نزّل بوست" and "انشر" ask for a post to be made and published, not for a download.`,
   },
   {
     id: "client-onboarding",

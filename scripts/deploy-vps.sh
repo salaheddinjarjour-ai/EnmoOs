@@ -25,11 +25,19 @@ git archive --format=tar HEAD | gzip -1 | "${SSH[@]}" "set -e
   echo $SHA > \$d/.commit && echo $BRANCH > \$d/.branch
   chown -R enmo:enmo \$d"
 
-echo "Building on the server (about two minutes)…"
-"${SSH[@]}" "su - enmo -c '/srv/enmo/bin/build $SHA'"
-
-echo "Switching to $SHA…"
-"${SSH[@]}" "/srv/enmo/bin/activate $SHA"
+echo "Building on the server and switching to $SHA (about five minutes)…"
+# The server does both on its own, so a laptop that sleeps or loses its network meanwhile doesn't
+# leave it half done; this only waits for the result.
+UNIT="enmo-deploy-$SHA"
+LOG="/tmp/$UNIT.log"
+"${SSH[@]}" "rm -f $LOG && systemd-run --quiet --collect --unit=$UNIT bash -c 'su - enmo -c \"/srv/enmo/bin/build $SHA\" >$LOG 2>&1 && /srv/enmo/bin/activate $SHA >>$LOG 2>&1; echo exit \$? >>$LOG'"
+until RESULT="$("${SSH[@]}" "grep -h '^exit ' $LOG" 2>/dev/null)"; do sleep 5; done
+if [ "$RESULT" != "exit 0" ]; then
+  "${SSH[@]}" "tail -n 60 $LOG" >&2
+  echo "The deploy failed ($RESULT); the version before is still live. Log on the server: $LOG" >&2
+  exit 1
+fi
+"${SSH[@]}" "tail -n 3 $LOG; rm -f $LOG"
 
 for _ in $(seq 1 30); do
   if curl -fsS -o /dev/null https://api.enmo.marketing/readyz; then

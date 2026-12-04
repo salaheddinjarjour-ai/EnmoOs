@@ -38,6 +38,7 @@ export * from "./contracts/logo";
 export * from "./contracts/steer";
 export * from "./contracts/quick-image";
 export * from "./contracts/answer";
+export * from "./contracts/read";
 
 export * from "./dto/common";
 export * from "./dto/user";

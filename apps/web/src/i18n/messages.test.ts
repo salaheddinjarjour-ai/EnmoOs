@@ -131,7 +131,8 @@ describe("what doesn't come from a t() call", () => {
 
   it("is nowhere in the code as a bare text", () => {
     expect(collectLeaks().map(({ file, line, text }) => `${file}:${line}  ${text}`)).toEqual([]);
-  });
+    // It reads every file of the app, which takes a busy machine more than the usual five seconds.
+  }, 30_000);
 });
 
 describe("the engine", () => {

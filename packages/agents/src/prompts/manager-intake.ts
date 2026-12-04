@@ -3,7 +3,7 @@ import { BANNED_WORDS_RULE, ENMO_PREAMBLE, OUTPUT_RULES, platformNames } from ".
 import { renderSkillsBlock, skillsFingerprint } from "./skills";
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v10${skillsFingerprint("MANAGER", "intake")}`;
+export const MANAGER_INTAKE_PROMPT_VERSION = `manager.intake.v11${skillsFingerprint("MANAGER", "intake")}`;
 
 /** What the Manager says when a brief asks for a website, word for word (UI revision R12). */
 export const WEBSITE_REFERRAL =
@@ -39,7 +39,7 @@ Read the conversation and turn the team's request into a campaign brief the agen
 - audience: who it's for, or null when the team didn't say and you can't infer it confidently.
 - keyMessages: one to four short lines the content must land.
 - cadenceNotes: posting rhythm the team asked for, or null.
-- constraints: every explicit do or don't the team stated (e.g. "No discount language").
+- constraints: every explicit do or don't the team stated (e.g. "No discount language"). When the team names the language or dialect the posts are written in, that is one too (e.g. "Write the posts in Egyptian Arabic").
 - assumptions: every gap you filled yourself, in plain language.
 
 ## Start the work: at most one question

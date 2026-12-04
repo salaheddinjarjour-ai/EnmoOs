@@ -212,7 +212,9 @@ export async function pollRender(deps: Deps, job: RenderPollJob): Promise<void> 
       where: { id: asset.id, status: "RENDERING", providerJobId: asset.providerJobId },
       data: { providerJobId: status.continueAs },
     });
-    if (count > 0) await enqueuePoll(deps, { assetId: asset.id, attempt: 1 });
+    if (count > 0) {
+      await enqueuePoll(deps, { assetId: asset.id, attempt: 1, stage: (job.stage ?? 1) + 1 });
+    }
     return;
   }
   switch (status.state) {
@@ -227,7 +229,7 @@ export async function pollRender(deps: Deps, job: RenderPollJob): Promise<void> 
         );
         return;
       }
-      await enqueuePoll(deps, { assetId: asset.id, attempt: job.attempt + 1 });
+      await enqueuePoll(deps, { ...job, attempt: job.attempt + 1 });
       return;
     case "failed":
       await failTake(deps, asset.id, "FAILED", status.error ?? "the provider reported a failure");

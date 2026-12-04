@@ -127,7 +127,7 @@ export const STARTERS: readonly Starter[] = [
   {
     intent: "campaign",
     label: t("Plan a campaign"),
-    note: t("You approve the plan before anything is made"),
+    note: t("A plan comes first, and you approve every post"),
   },
   {
     intent: "question",
@@ -155,7 +155,7 @@ export function starterLine(intent: CreationIntent | null): string {
       );
     case "campaign":
       return t(
-        "Your next message starts a campaign: you get a plan to approve before anything is made. Press the button again to let your words decide.",
+        "Your next message starts a campaign: a plan comes first, and no post goes out before you approve it. Press the button again to let your words decide.",
       );
     case "question":
       return t(
@@ -296,8 +296,8 @@ export const REPLY_WINDOW_MS = 2 * 60_000;
  * and gets no reply at all, a request for a picture gets the picture, and words that could mean
  * either get the one question. So a wait begins only when the message was sent as a question by
  * choice (`firstSentAsQuestion`: the first message, sent with "Ask about this client" or "Just
- * answer me"), when the one question about it was answered "Just answer me", or when its words
- * are a question by the rules the API itself uses (resolveIntent).
+ * answer me"), when the one question about it was answered "Just answer me", or when the API read
+ * it as a question (`readAs`; a message from before that was stored goes by the word rules).
  */
 export function awaitedSince(
   messages: readonly ChatMessageDto[],
@@ -316,6 +316,9 @@ export function awaitedSince(
   }
   // Anything else the Manager wrote after it is its reply: an answer, a note, a picture.
   if (replies.length > 0) return null;
+  if (mine.kind === "TEXT" && mine.payload) {
+    return mine.payload.readAs === "question" ? new Date(mine.createdAt).getTime() : null;
+  }
   const isFirst = messages.findIndex((message) => message.role === "USER") === index;
   const hasImage = messages
     .slice(0, index)

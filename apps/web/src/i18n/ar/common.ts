@@ -318,6 +318,7 @@ export const common: Dictionary = {
   "{size} MB": "{size} ميغابايت",
   Files: "الملفات",
   "Play video": "تشغيل الفيديو",
+  "How to write a clear request": "كيف تكتب طلبًا واضحًا",
 
   // Time zones, by their city (lib/zone-name.ts).
   "Africa/Algiers": "الجزائر",

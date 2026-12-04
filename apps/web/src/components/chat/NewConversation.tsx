@@ -5,9 +5,11 @@ import type { ClientListItem, CreationIntent, IntentQuestion } from "@enmo/share
 import { INTENT_LABEL } from "@/i18n/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { HelpDialog } from "@/components/shell/HelpDialog";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { FormAlert } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
 import { VoiceNoteButton } from "@/components/uploads/VoiceNoteButton";
 import { useStartConversation } from "@/hooks/useConversations";
 import { errorMessage } from "@/lib/api";
@@ -19,7 +21,19 @@ import {
   STARTERS,
   starterLine,
 } from "./conversation-model";
-import { MessageField } from "./MessageField";
+import { MessageField, typeInto } from "./MessageField";
+import {
+  asRequest,
+  isUntouched,
+  kindOfRequest,
+  nextOpenLine,
+  POST_LANGUAGE_LABEL,
+  POST_LANGUAGES,
+  READY_REQUESTS,
+  withPostLanguage,
+  type PostLanguage,
+  type ReadyRequest,
+} from "./request-model";
 
 /*
  * The start of a conversation for one client: three starters (an image now, a campaign with a
@@ -27,6 +41,10 @@ import { MessageField } from "./MessageField";
  * with none chosen the words decide, and when they could mean an image or a campaign the API
  * creates nothing and sends one question back. It is shown under the composer with its answers as
  * buttons, the typed text stays where it is, and the answer sends the same message again.
+ *
+ * Under the composer are ready requests (a reel, a post, a picture…): pressing one puts its lines
+ * in the box to fill in and chooses what the message does. A campaign can also say which language
+ * or dialect its posts are written in, when that isn't the client's usual one.
  */
 
 /** The composer's name, for assistive tech and the browser tests. */
@@ -59,7 +77,11 @@ export function NewConversation({
   const start = useStartConversation();
   const id = useId();
   const [intent, setIntent] = useState<CreationIntent | null>(initialIntent);
-  const [voiceNote, setVoiceNote] = useState<{ key: string; text: string } | null>(null);
+  const [text, setText] = useState(initialText ?? "");
+  const [insertedKey, setInsertedKey] = useState<string | null>(null);
+  const [language, setLanguage] = useState<PostLanguage | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
   const [question, setQuestion] = useState<Asked | null>(null);
   // Where the last send came from, so its error shows next to the control that was used.
   const [sentFrom, setSentFrom] = useState<"composer" | "question">("composer");
@@ -70,6 +92,29 @@ export function NewConversation({
   useEffect(() => {
     if (asked) questionBox.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [asked]);
+
+  // A starter's opening words join the typed text once (React's way of reacting to a changed prop).
+  if (insert && insert.key !== insertedKey) {
+    setInsertedKey(insert.key);
+    setText(joined(text, insert.text));
+  }
+  const kind = kindOfRequest(text);
+
+  function choose(request: ReadyRequest) {
+    if (kind !== request.kind) {
+      setIntent(request.intent);
+      typeInto(field.current, setText, asRequest(text, request.kind));
+    } else if (isUntouched(text)) {
+      // Pressed again with nothing filled in: the box as it was.
+      setIntent(null);
+      typeInto(field.current, setText, { text: "", caret: 0 });
+    } else {
+      typeInto(field.current, setText, {
+        text,
+        caret: nextOpenLine(text, 0, [], true) ?? text.length,
+      });
+    }
+  }
 
   async function send(
     message: string,
@@ -151,16 +196,41 @@ export function NewConversation({
         submitLabel={t("Send")}
         pending={start.isPending}
         error={start.isError && sentFrom === "composer" ? errorMessage(start.error) : null}
-        onSubmit={(text) => send(text, intent, "composer")}
+        onSubmit={(message) =>
+          send(
+            intent === "campaign" ? withPostLanguage(message, language) : message,
+            intent,
+            "composer",
+          )
+        }
         rows={3}
         autoFocus={autoFocus}
-        initialText={initialText}
-        insert={voiceNote ?? insert}
+        value={text}
+        onValueChange={setText}
+        fieldRef={field}
+        improve={intent === "question" ? null : { clientId: client.id, intent }}
         toolbar={
-          <VoiceNoteButton
-            clientId={client.id}
-            onUse={(text) => setVoiceNote({ key: `${Date.now()}`, text })}
-          />
+          <>
+            <VoiceNoteButton
+              clientId={client.id}
+              onUse={(note) => setText((typed) => joined(typed, note))}
+            />
+            {intent === "campaign" ? (
+              <Select
+                label={t("Language of the posts")}
+                labelHidden
+                value={language ?? ""}
+                onChange={(event) =>
+                  setLanguage((event.target.value || null) as PostLanguage | null)
+                }
+                options={[
+                  { value: "", label: t("Language: the client's usual") },
+                  ...POST_LANGUAGES.map((value) => ({ value, label: POST_LANGUAGE_LABEL[value] })),
+                ]}
+                selectClassName="h-8! text-xs font-medium pointer-coarse:h-10! pointer-coarse:text-base"
+              />
+            ) : null}
+          </>
         }
         className="w-full text-start"
       />
@@ -202,6 +272,50 @@ export function NewConversation({
           </div>
         ) : null}
       </div>
+
+      <div role="group" aria-labelledby={`${id}-ready`} className="flex flex-col gap-2 px-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p id={`${id}-ready`} className="text-xs font-medium text-steel">
+            {t("Not sure how to put it? Fill in a ready request:")}
+          </p>
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="text-xs font-medium text-paper underline underline-offset-4 pointer-coarse:py-2"
+          >
+            {t("How to write a clear request")}
+          </button>
+        </div>
+        <ul className="flex flex-wrap gap-2">
+          {READY_REQUESTS.map((request) => {
+            const pressed = kind === request.kind;
+            return (
+              <li key={request.kind}>
+                <button
+                  type="button"
+                  aria-pressed={pressed}
+                  disabled={start.isPending}
+                  onClick={() => choose(request)}
+                  className={cx(
+                    "h-9 rounded-full border px-3.5 text-[13px] font-medium text-paper transition duration-200 ease-enmo active:scale-[0.98] disabled:opacity-40 pointer-coarse:h-10",
+                    pressed
+                      ? "border-enmo bg-enmo-soft"
+                      : "border-line-strong bg-panel hover:border-paper/25 hover:bg-raised",
+                  )}
+                >
+                  {request.name}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} about="requests" />
     </div>
   );
+}
+
+/** Words added after what is already typed (a starter's, a voice note's transcript). */
+function joined(typed: string, added: string): string {
+  return typed.trim() ? `${typed.trimEnd()}\n\n${added}` : added;
 }

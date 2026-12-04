@@ -93,16 +93,23 @@ const NOT_MODEST_PATTERNS: readonly RegExp[] = [
   /\b(?:dress|skirt)\s+(?:\w+\s+){0,2}shorter\b/i,
   /(?:بدون|بلا|من\s+غير|بلاش|شيل|شيلي|اخلع|اخلعي)\s+(?:ال)?(?:حجاب|طرحة|طرحه)/u,
   /بيكيني|مايوه|شورت/u,
-  /شعرها\s+(?:باين|ظاهر|مكشوف)/u,
+  /(?:فستان|تنور[ةه]|جيب[ةه])\S*\s+(?:\S+\s+){0,2}قصير/u,
+  // "her hair", as in the list above: however it is worn, it shows. Covering it is fine.
+  /(?<!غط\S*\s+)شعر(?:ها|هن)(?!\s+(?:مغط|مستور|تحت\s+ال))/u,
 ];
+
+/** "a hijab covering her hair" asks for what the rule wants, not for what it forbids. */
+const HAIR_COVERED =
+  /\b(?:cover(?:s|ing|ed)?|hid(?:es|ing)|conceal(?:s|ing)?)\s+(?:all\s+(?:of\s+)?)?(?:her|their)\s+hair\b|\b(?:her|their)\s+hair\s+(?:is\s+)?(?:fully\s+|completely\s+)?(?:covered|hidden|tucked)\b/gi;
 
 /**
  * Whether the words ask for what the modest-visuals rule forbids. It errs towards refusing: a
  * refusal costs the person a rewording, a miss puts the wrong picture in front of a client.
  */
 export function breaksModesty(text: string): boolean {
+  const said = text.replace(HAIR_COVERED, "a covered head");
   return (
-    NOT_MODEST.find(text).length > 0 || NOT_MODEST_PATTERNS.some((pattern) => pattern.test(text))
+    NOT_MODEST.find(said).length > 0 || NOT_MODEST_PATTERNS.some((pattern) => pattern.test(said))
   );
 }
 
@@ -184,6 +191,21 @@ export function quickImagePrompt(subject: string, style: VisualStyleTokens): str
     style.imagery ? `Art direction: ${oneLine(style.imagery)}.` : "",
   ].filter(Boolean);
   return [QUICK_IMAGE_MODESTY_RULE, subject.trim(), ...look].join("\n");
+}
+
+/**
+ * What a model that edits pictures is told for a change: the order, with the picture itself attached
+ * first. A description of the finished picture isn't enough there. On 3 Dec 2026 a plant left out of
+ * one was still in the next version, because the model keeps what it sees in the image. The client's
+ * look is left out too: the picture has it already, and it argues with "make it darker".
+ */
+export function quickImageEditPrompt(change: string, withPhotos: boolean): string {
+  return [
+    `The first attached image is the picture to edit. Make this change and nothing else: ${oneLine(change)}`,
+    "Everything the change does not name stays exactly as it is in that image: the subject, the place, the light, the camera angle and the framing.",
+    ...(withPhotos ? ["The other attached images show the product as it really looks."] : []),
+    QUICK_IMAGE_MODESTY_RULE,
+  ].join("\n");
 }
 
 export function quickImageNegativePrompt(style: VisualStyleTokens): string {

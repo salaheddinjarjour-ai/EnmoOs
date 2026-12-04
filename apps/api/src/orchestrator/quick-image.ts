@@ -23,6 +23,7 @@ import { hasBudgetToday } from "../services/budget";
 import { EventBatch } from "./events";
 import { CHAT_MESSAGE_SELECT, messageUpdated, toChatMessageDto } from "./messages";
 import { providerInFlight } from "./provider-load";
+import { referenceImagesFor } from "./reference-photos";
 import { imageSize, RENDER_POLL_MAX_ATTEMPTS } from "./renders";
 import { assetUpdated, lineageRootId, lineageWhere } from "./takes";
 
@@ -58,7 +59,14 @@ function plainReason(raw: string): string {
 
 type RequestRow = Pick<
   ImageRequest,
-  "id" | "status" | "provider" | "aspectRatio" | "version" | "parentAssetId" | "error"
+  | "id"
+  | "status"
+  | "provider"
+  | "aspectRatio"
+  | "version"
+  | "parentAssetId"
+  | "error"
+  | "understood"
 >;
 
 /** What the conversation shows for a request, as it stands. */
@@ -78,6 +86,7 @@ export function imagePayloadOf(
     standIn: rendersPlaceholders(request.provider),
     change: request.parentAssetId !== null,
     error: state === "failed" ? (request.error ?? LOST) : null,
+    understood: request.understood,
   };
 }
 
@@ -226,6 +235,7 @@ async function step(deps: Deps, job: ImageRenderJob): Promise<void> {
         durationSec: null,
         seed: null,
         referenceImageUrl: request.parentAsset?.url ?? null,
+        referenceImages: await referenceImagesFor(deps, request.clientId, request.referenceIds),
         brand: {
           name: request.client.name,
           tokens: parseStored(

@@ -3,6 +3,7 @@ import {
   AgentName,
   BASELINE_WINDOW_DAYS as DEFAULT_BASELINE_WINDOW_DAYS,
   DEFAULT_LLM_MODEL,
+  DEFAULT_READER_MODEL,
   Email,
   LlmProviderName,
   MAX_DESIGN_ITERATIONS as DEFAULT_MAX_DESIGN_ITERATIONS,
@@ -270,6 +271,11 @@ const EnvSchema = z.object({
   /** Deliberately not ANTHROPIC_BASE_URL, so a developer shell's value is never picked up. */
   ENMO_ANTHROPIC_BASE_URL: HttpUrl.default("https://api.anthropic.com"),
   ANTHROPIC_MODEL: z.string().trim().min(1).default(DEFAULT_LLM_MODEL),
+  /**
+   * The model that reads each message in a conversation and improves a request (MANAGER.read and
+   * MANAGER.improve), while the person waits for it.
+   */
+  READER_MODEL: z.string().trim().min(1).default(DEFAULT_READER_MODEL),
   /** Daily input+output token budget across all agents (UTC day). */
   DAILY_TOKEN_CAP: int(0, Number.MAX_SAFE_INTEGER).default(2_000_000),
   AGENT_CONCURRENCY: int(1, 64).default(4),

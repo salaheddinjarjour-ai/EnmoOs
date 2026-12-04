@@ -102,6 +102,11 @@ export interface VisualProvider {
    * holds further takes back until one settles; undefined means no limit (MockProvider).
    */
   readonly maxInFlight?: number | undefined;
+  /**
+   * Whether its image model is given `referenceImageUrl` and edits it when told what to change;
+   * one that isn't needs the whole picture described again.
+   */
+  readonly editsPictures?: boolean | undefined;
   submit(request: VisualRequest): Promise<VisualSubmitResult>;
   status(jobId: string): Promise<VisualJobStatus>;
   /** Best effort; providers without cancellation leave it out. */

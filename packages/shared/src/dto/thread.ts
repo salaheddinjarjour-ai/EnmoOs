@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AnswerBasis } from "../contracts/answer";
+import { MessageIntent } from "../contracts/read";
 import { CreationIntent } from "../creation-intent";
 import { AgentName, MessageRole } from "../enums";
 import { AspectRatio } from "../platform-rules";
@@ -82,6 +83,11 @@ export const ImagePayload = z.object({
   change: z.boolean(),
   /** Why it failed, in plain words. */
   error: z.string().nullable(),
+  /**
+   * What the Manager understood, in the language the person wrote in; null when their words went to
+   * the image model as they were, and on pictures from before it was kept.
+   */
+  understood: z.string().nullable().default(null),
 });
 export type ImagePayload = z.infer<typeof ImagePayload>;
 
@@ -111,6 +117,13 @@ export const AnswerPayload = z.object({
 });
 export type AnswerPayload = z.infer<typeof AnswerPayload>;
 
+/**
+ * What a person's message in a quick conversation was read as, so the page knows whether an answer
+ * is on its way. Null on every other text: a campaign's chat, an agent's note, an older message.
+ */
+export const TextPayload = z.object({ readAs: MessageIntent }).nullable();
+export type TextPayload = z.infer<typeof TextPayload>;
+
 const ChatMessageBase = z.object({
   id: Id,
   threadId: Id,
@@ -125,7 +138,7 @@ const ChatMessageBase = z.object({
 });
 
 export const ChatMessageDto = z.discriminatedUnion("kind", [
-  ChatMessageBase.extend({ kind: z.literal("TEXT"), payload: z.null() }),
+  ChatMessageBase.extend({ kind: z.literal("TEXT"), payload: TextPayload }),
   ChatMessageBase.extend({ kind: z.literal("CLARIFY"), payload: ClarifyPayload }),
   ChatMessageBase.extend({ kind: z.literal("BRIEF"), payload: BriefPayload }),
   ChatMessageBase.extend({ kind: z.literal("PLAN"), payload: PlanPayload }),
@@ -141,7 +154,7 @@ export type ChatMessageDto = z.infer<typeof ChatMessageDto>;
 
 /** The payload schema per MessageKind, for writers that build a message before storing it. */
 export const CHAT_MESSAGE_PAYLOAD = {
-  TEXT: z.null(),
+  TEXT: TextPayload,
   CLARIFY: ClarifyPayload,
   BRIEF: BriefPayload,
   PLAN: PlanPayload,

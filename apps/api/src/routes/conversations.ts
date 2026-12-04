@@ -3,11 +3,15 @@ import {
   ConversationListQuery,
   ConversationListResponse,
   IdParams,
+  ImproveRequest,
+  ImproveResponse,
   StartConversationRequest,
   StartConversationResponse,
 } from "@enmo/shared";
 import { requireCap } from "../plugins/rbac";
+import { rateLimitGuard } from "../plugins/security";
 import { getConversation, listConversations, startConversation } from "../services/conversations";
+import { improveRequest } from "../services/read-message";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
 
@@ -18,11 +22,38 @@ import { serviceUserOf } from "./context";
  *   POST /conversations            campaigns.create  the first message of a new one. 201 with the
  *                                                    conversation, or 200 with the one question to
  *                                                    ask when the words could mean either
+ *   POST /conversations/improve    campaigns.create  a rough note as a clear request, to read and
+ *                                                    change before sending; nothing is stored
  * Starting one can spend the agents' budget and render credit, so it takes the capability that
  * starts a brief.
  */
+
+/** A person rewriting a note several times over is fine; a script isn't. */
+const IMPROVES_PER_HOUR = 60;
+
 export const conversationsRoutes: RouteModule = (app) => {
   const { deps } = app;
+  const improveRateLimit = rateLimitGuard(
+    app,
+    [
+      {
+        max: IMPROVES_PER_HOUR,
+        timeWindowMs: 60 * 60_000,
+        keyGenerator: (request) => `improve:${request.user?.id ?? ""}`,
+      },
+    ],
+    (seconds) => `You've improved a lot of requests this hour. Try again in ${seconds}s.`,
+  );
+
+  app.post(
+    "/conversations/improve",
+    {
+      onRequest: requireCap("campaigns.create"),
+      preHandler: improveRateLimit,
+      schema: { body: ImproveRequest, response: { 200: ImproveResponse } },
+    },
+    (request) => improveRequest(deps, serviceUserOf(request), request.body),
+  );
 
   app.get(
     "/conversations",

@@ -14,7 +14,14 @@ import { z } from "zod";
 const KEYS = Object.keys(AGENT_DEFINITIONS) as AgentKey[];
 
 /** They already reply in the language the person wrote in, or write nothing the team reads. */
-const WITHOUT = ["ADAPTER.adapt", "MANAGER.answer", "MANAGER.logo", "MANAGER.steer"];
+const WITHOUT = [
+  "ADAPTER.adapt",
+  "MANAGER.answer",
+  "MANAGER.improve",
+  "MANAGER.logo",
+  "MANAGER.read",
+  "MANAGER.steer",
+];
 
 /** Every property name anywhere in a JSON schema. */
 function fieldsOf(schema: unknown, found = new Set<string>()): Set<string> {

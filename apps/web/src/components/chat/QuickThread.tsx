@@ -207,6 +207,11 @@ function Conversation({ conversation }: { conversation: ConversationDto }) {
           pending={post.isPending}
           error={post.isError ? errorMessage(post.error) : null}
           onSubmit={send}
+          improve={
+            conversation.client && !target
+              ? { clientId: conversation.client.id, intent: null }
+              : null
+          }
           rows={1}
           className="shadow-[0_24px_60px_-30px_rgb(0_0_0/0.9)] max-sm:shadow-[0_2px_16px_-4px_rgb(0_0_0/0.18)]"
         />

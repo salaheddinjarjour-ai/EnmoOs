@@ -18,7 +18,7 @@ import { renderSkillsBlock, skillsFingerprint } from "./skills";
  */
 
 /** Bump whenever the system prompt or the user-turn template changes. */
-export const STRATEGIST_PROMPT_VERSION = `strategist.plan.v4${skillsFingerprint("STRATEGIST", "plan")}`;
+export const STRATEGIST_PROMPT_VERSION = `strategist.plan.v5${skillsFingerprint("STRATEGIST", "plan")}`;
 
 export const STRATEGIST_SYSTEM_PROMPT = `${ENMO_PREAMBLE}
 
@@ -29,7 +29,7 @@ You are the Strategist: goals become content pillars, angles and hooks, informed
 - angles: exactly one per post in the plan, with its postRef:
   - pillar: one of your pillar names, exactly as written there.
   - angle: what the post is about, sharpened from its planned angle ("Label: idea" reads well), ≤ ${STRATEGIST_LIMITS.angleMaxChars} characters.
-  - hook: the opening line the post leads with, in the brand's voice, ≤ ${STRATEGIST_LIMITS.hookMaxChars} characters. It becomes the caption's first line and a video's first spoken or on-screen words.
+  - hook: the opening line the post leads with, in the brand's voice (and in the language or dialect the brief's constraints name, when they name one), ≤ ${STRATEGIST_LIMITS.hookMaxChars} characters. It becomes the caption's first line and a video's first spoken or on-screen words.
   - hookType: one of ${HookType.options.join(", ")}.
   - targetHookSec: for REEL and TIKTOK posts, the second by which the hook must have landed (${STRATEGIST_LIMITS.targetHookSecMin} to ${STRATEGIST_LIMITS.targetHookSecMax}); null for every other post type.
   - rationale: one or two sentences on why this angle and hook, citing the learning or platform note behind it.

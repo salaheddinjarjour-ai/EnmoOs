@@ -675,6 +675,46 @@ describe("a question about the client", () => {
   });
 });
 
+describe("reading what was typed", () => {
+  it("keeps what was understood with the picture, and what each message was read as", async () => {
+    const conversation = await started("A picture of a latte on a marble table");
+    await runRenders(conversation.threadId);
+    expect((await say(conversation.threadId, "What is their tone?")).statusCode).toBe(201);
+    const [asked, picture, question] = await messages(conversation.threadId);
+    expect(asked).toMatchObject({ role: "USER", payload: { readAs: "image" } });
+    expect(imageOf(picture).understood).toBe("A picture: A picture of a latte on a marble table");
+    expect(question).toMatchObject({ role: "USER", payload: { readAs: "question" } });
+  });
+
+  it("goes by the word rules when the day's allowance has run out", async () => {
+    await testDb().tokenUsage.create({
+      data: { day: utcDayStart(t.deps.clock.now()), inputTokens: 10_000_000, outputTokens: 0 },
+    });
+    const { conversation } = await start("A picture of a latte on a marble table");
+    const [, picture] = await messages(conversation!.threadId);
+    expect(imageOf(picture)).toMatchObject({ understood: null });
+    expect((await start("latte")).ask).not.toBeNull();
+  });
+
+  it("makes a rough note clear without storing or making anything", async () => {
+    const response = await send("POST", "/v1/conversations/improve", team.cookies.editor, {
+      clientId: client.id,
+      text: "  reel for   the new branch ",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      text: "Request: reel for the new branch",
+      missing: ["When should it go out?"],
+    });
+    expect(await testDb().chatThread.count({ where: { clientId: client.id } })).toBe(0);
+    const unknown = await send("POST", "/v1/conversations/improve", team.cookies.editor, {
+      clientId: "nobody",
+      text: "a reel",
+    });
+    expect(unknown.statusCode).toBe(404);
+  });
+});
+
 describe("a client's list of conversations", () => {
   it("holds its quick conversations and its campaigns, the one written in last first", async () => {
     const picture = await started("A picture of a latte on a marble table");

@@ -101,6 +101,14 @@ export {
   renderAnswerUserMessage,
 } from "./manager-answer";
 export {
+  MANAGER_IMPROVE_PROMPT_VERSION,
+  MANAGER_IMPROVE_SYSTEM_PROMPT,
+  MANAGER_READ_PROMPT_VERSION,
+  MANAGER_READ_SYSTEM_PROMPT,
+  renderImproveUserMessage,
+  renderReadUserMessage,
+} from "./manager-read";
+export {
   MANAGER_TEACH_PROMPT_VERSION,
   MANAGER_TEACH_SYSTEM_PROMPT,
   renderTeachUserMessage,

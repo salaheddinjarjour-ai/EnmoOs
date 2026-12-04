@@ -1,6 +1,11 @@
 import type { DbClient, DbTransaction } from "@enmo/db";
 import { openFootage } from "@enmo/providers";
-import { REFERENCE_PHOTOS_OFFERED_MAX, type ReferencePhoto } from "@enmo/shared";
+import {
+  REFERENCE_PHOTOS_OFFERED_MAX,
+  type ReferencePhoto,
+  type VisualDirectInput,
+  type VisualDirectOutput,
+} from "@enmo/shared";
 import sharp from "sharp";
 import type { Deps } from "../deps";
 
@@ -43,6 +48,57 @@ export async function clientReferencePhotos(db: Db, clientId: string): Promise<R
     id: row.id,
     label: `${row.note.trim()} (${row.fileName})`.replace(/\s+/g, " ").slice(0, 300),
   }));
+}
+
+/**
+ * The photos as a model is told of them: photo1, photo2, … instead of their upload ids, and the way
+ * back for the names it returns. Files uploaded together have ids that differ in a few characters,
+ * and on 3 Dec 2026 a reel stopped because the model put the start of one id on the end of another,
+ * three attempts running.
+ */
+export function namedPhotos(photos: readonly ReferencePhoto[]): {
+  named: ReferencePhoto[];
+  nameOf: ReadonlyMap<string, string>;
+  /** The photos' own ids, in order; a name that isn't one of them drops out. */
+  idsOf(names: readonly string[]): string[];
+} {
+  const nameOf = new Map(photos.map((photo, i) => [photo.id, `photo${i + 1}`]));
+  const idOf = new Map([...nameOf].map(([id, name]) => [name, id]));
+  return {
+    named: photos.map((photo, i) => ({ ...photo, id: `photo${i + 1}` })),
+    nameOf,
+    idsOf: (names) => names.flatMap((name) => idOf.get(name) ?? []),
+  };
+}
+
+/**
+ * The input as the Visual Director reads it, with its photos by name (namedPhotos), and the way back
+ * for the shots it returns. Stored inputs, outputs and shots keep the ids.
+ */
+export function withPhotoNames(input: VisualDirectInput): {
+  input: VisualDirectInput;
+  restore(output: VisualDirectOutput): VisualDirectOutput;
+} {
+  const photos = namedPhotos(input.references);
+  return {
+    input: {
+      ...input,
+      references: photos.named,
+      previousShots:
+        input.previousShots?.map((shot) => ({
+          ...shot,
+          // A photo no longer on file has no name; the shot that used it is planned without it.
+          referenceIds: shot.referenceIds.flatMap((id) => photos.nameOf.get(id) ?? []),
+        })) ?? null,
+    },
+    restore: (output) => ({
+      ...output,
+      shots: output.shots.map((shot) => ({
+        ...shot,
+        referenceIds: photos.idsOf(shot.referenceIds),
+      })),
+    }),
+  };
 }
 
 /** The chosen photos as JPEG bytes, in order; ids of other clients or unreadable files drop out. */

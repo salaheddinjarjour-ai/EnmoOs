@@ -46,7 +46,7 @@ import {
 } from "./takes";
 import { loadTask, type TaskWithContext } from "./tasks";
 import { promoteVaultTake, redirectVaultTask } from "./vault-takes";
-import { clientReferencePhotos } from "./reference-photos";
+import { clientReferencePhotos, withPhotoNames } from "./reference-photos";
 
 export { onRenderReady } from "./render-outcomes";
 export { driveStaleRenders } from "./visual-sweep";
@@ -145,7 +145,14 @@ export async function planShots(deps: Deps, task: TaskWithContext): Promise<void
   };
   await deps.prisma.agentTask.update({ where: { id: task.id }, data: { input } });
 
-  const { output } = await runAgentFor(deps, "VISUAL_DIRECTOR.direct", input, runContextOf(task));
+  const named = withPhotoNames(input);
+  const planned = await runAgentFor(
+    deps,
+    "VISUAL_DIRECTOR.direct",
+    named.input,
+    runContextOf(task),
+  );
+  const output = named.restore(planned.output);
 
   const events = new EventBatch();
   const takes = await deps.prisma.$transaction(async (tx) => {

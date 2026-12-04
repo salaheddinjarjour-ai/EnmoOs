@@ -252,6 +252,13 @@ export const RenderPollJob = z.object({
   assetId: Id,
   /** 1 for the first poll after submit; each re-enqueue adds one (and backs off, see below). */
   attempt: z.int().positive(),
+  /**
+   * 2 once a clip's still is done and it is being animated. The count starts over there, and a
+   * finished job keeps its id for a day: without the stage in the name, the second stage's first
+   * poll was taken for the first stage's and dropped, and the clip sat finished at the provider
+   * until the sweeper looked five minutes later.
+   */
+  stage: z.int().positive().optional(),
 });
 export type RenderPollJob = z.infer<typeof RenderPollJob>;
 
@@ -481,7 +488,8 @@ export const jobIds = {
   /** DESIGN's render:<assetId>:submit; a requeue token lets the sweeper submit a lost job again. */
   renderSubmit: ({ assetId }: RenderSubmitJob, requeue?: RequeueToken | null) =>
     `render-${assetId}-submit${requeueSuffix(requeue)}`,
-  renderPoll: ({ assetId, attempt }: RenderPollJob) => `render-${assetId}-poll${attempt}`,
+  renderPoll: ({ assetId, attempt, stage = 1 }: RenderPollJob) =>
+    `render-${assetId}-${stage > 1 ? `stage${stage}-` : ""}poll${attempt}`,
   /** DESIGN's review:<assetId>. */
   visualReview: ({ assetId }: VisualReviewJob, requeue?: RequeueToken | null) =>
     `review-${assetId}${requeueSuffix(requeue)}`,
