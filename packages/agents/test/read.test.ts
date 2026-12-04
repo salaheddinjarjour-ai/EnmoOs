@@ -42,6 +42,7 @@ const reading = (over: Partial<ReadOutput> = {}): ReadOutput => ({
   intent: "image",
   newPicture: true,
   picture: "A large clear PET roll on a wooden table in soft daylight.",
+  change: "",
   aspectRatio: "keep",
   photoIds: ["photo1"],
   modest: true,
@@ -70,10 +71,23 @@ describe("reading a message", () => {
   });
 
   it("holds a change to a picture that is there, and a named one to being changed", () => {
-    expect(paths(reading({ newPicture: false }), input("خليها افتح"))).toEqual(["newPicture"]);
+    const change = "Make the light brighter.";
+    expect(paths(reading({ newPicture: false, change }), input("خليها افتح"))).toEqual([
+      "newPicture",
+    ]);
     const named = input("خليها افتح", { picture: PICTURE, changing: true });
     expect(paths(reading({ newPicture: true }), named)).toEqual(["newPicture"]);
-    expect(paths(reading({ newPicture: false }), named)).toEqual([]);
+    expect(paths(reading({ newPicture: false, change }), named)).toEqual([]);
+    // The model keeps what it sees in the picture, so a change without its order changes nothing.
+    expect(paths(reading({ newPicture: false }), named)).toEqual(["change"]);
+  });
+
+  it("sends back a woman's hair described as modest, but not a hijab that covers it", () => {
+    const given = input("صورة ست بتشتري قهوة");
+    const shown = "A young woman with long hair holding a clear box.";
+    expect(paths(reading({ picture: shown }), given)).toEqual(["modest"]);
+    const covered = "A woman in a hijab that covers her hair, holding a clear box.";
+    expect(paths(reading({ picture: covered }), given)).toEqual([]);
   });
 
   it("tells the model that dialect, a short wish and a video are none of them unclear", () => {
@@ -106,6 +120,7 @@ describe("the rules it falls back on", () => {
       intent: "image",
       newPicture: false,
       picture: "A clear roll on a table.\nThen changed: make it warmer",
+      change: "make it warmer",
       aspectRatio: "9:16",
     });
     expect(readByRules(input("design me a logo")).intent).toBe("logo");

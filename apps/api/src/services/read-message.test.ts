@@ -53,6 +53,7 @@ const output: ReadOutput = {
   intent: "image",
   newPicture: true,
   picture: "A clear PET roll on a wooden table.",
+  change: "",
   aspectRatio: "9:16",
   photoIds: ["photo2"],
   modest: true,

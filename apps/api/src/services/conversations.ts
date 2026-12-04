@@ -11,6 +11,7 @@ import {
   QUICK_IMAGE_LOGO_NOTE,
   QUICK_IMAGE_NOT_MODEST_NOTE,
   quickImageNegativePrompt,
+  quickImageEditPrompt,
   quickImagePrompt,
   VisualStyleTokens,
   type ChatMessageDto,
@@ -377,7 +378,10 @@ async function requestImage(
       clientId: thread.clientId,
       request: said,
       subject,
-      prompt: quickImagePrompt(subject, style),
+      prompt:
+        parent && deps.visual.editsPictures
+          ? quickImageEditPrompt(reading.change || said, reading.referenceIds.length > 0)
+          : quickImagePrompt(subject, style),
       negativePrompt: quickImageNegativePrompt(style),
       understood: reading.understood || null,
       referenceIds: reading.referenceIds,

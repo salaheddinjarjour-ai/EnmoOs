@@ -193,6 +193,21 @@ export function quickImagePrompt(subject: string, style: VisualStyleTokens): str
   return [QUICK_IMAGE_MODESTY_RULE, subject.trim(), ...look].join("\n");
 }
 
+/**
+ * What a model that edits pictures is told for a change: the order, with the picture itself attached
+ * first. A description of the finished picture isn't enough there. On 3 Dec 2026 a plant left out of
+ * one was still in the next version, because the model keeps what it sees in the image. The client's
+ * look is left out too: the picture has it already, and it argues with "make it darker".
+ */
+export function quickImageEditPrompt(change: string, withPhotos: boolean): string {
+  return [
+    `The first attached image is the picture to edit. Make this change and nothing else: ${oneLine(change)}`,
+    "Everything the change does not name stays exactly as it is in that image: the subject, the place, the light, the camera angle and the framing.",
+    ...(withPhotos ? ["The other attached images show the product as it really looks."] : []),
+    QUICK_IMAGE_MODESTY_RULE,
+  ].join("\n");
+}
+
 export function quickImageNegativePrompt(style: VisualStyleTokens): string {
   return [...AI_LOOK_NEGATIVE_TERMS, ...MODESTY_NEGATIVE_TERMS, ...style.avoid].join(", ");
 }

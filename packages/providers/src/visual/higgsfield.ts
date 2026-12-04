@@ -89,10 +89,12 @@ export class HiggsfieldProvider implements VisualProvider {
   readonly name = "higgsfield" as const;
   readonly options: HiggsfieldProviderOptions;
   readonly maxInFlight: number | undefined;
+  readonly editsPictures: boolean;
 
   constructor(options: HiggsfieldProviderOptions) {
     this.options = options;
     this.maxInFlight = options.maxInFlight ?? undefined;
+    this.editsPictures = options.imageModel ? readsReferences(options.imageModel) : false;
   }
 
   /** What it can render: nothing without credentials, else what its configured models render. */
@@ -140,8 +142,7 @@ export class HiggsfieldProvider implements VisualProvider {
    */
   async #withUploadedReferences(model: string, request: VisualRequest): Promise<VisualRequest> {
     const images = request.referenceImages ?? [];
-    const family = modelFamily(model);
-    if (images.length === 0 || (family !== "marketing-studio" && family !== "grok")) return request;
+    if (images.length === 0 || !readsReferences(model)) return request;
     const urls: string[] = [];
     for (const image of images) {
       const response = await this.#call("upload", "POST", "files/generate-upload-url", {
@@ -451,6 +452,12 @@ export function modelFamily(model: string): ModelFamily {
   if (id.startsWith("xai/grok-imagine-image")) return "grok";
   if (isImageToVideo(id)) return "image-to-video";
   return "generic";
+}
+
+/** The image models that are given reference pictures (image_urls) and work from them. */
+function readsReferences(model: string): boolean {
+  const family = modelFamily(model);
+  return family === "marketing-studio" || family === "grok";
 }
 
 function isImageToVideo(model: string): boolean {

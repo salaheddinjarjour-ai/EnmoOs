@@ -32,6 +32,7 @@ export const READ_LIMITS = {
   /** The conversation's last turns the reader is given: enough for "make it warmer". */
   threadMaxMessages: 8,
   pictureMaxChars: 1200,
+  changeMaxChars: 400,
   understoodMaxChars: 220,
 } as const;
 
@@ -65,6 +66,8 @@ export const ReadOutput = z.object({
   newPicture: z.boolean(),
   /** What the image model is told, in English; "" for anything but a picture. */
   picture: z.string(),
+  /** For a change: the order to a picture editor, in English; else "". */
+  change: z.string(),
   aspectRatio: ReadAspect,
   /** The client's photos the picture is made from; [] when it shows nothing of theirs. */
   photoIds: z.array(z.string()),
@@ -80,6 +83,16 @@ export function validateRead(output: ReadOutput, input: ReadInput): Issue[] {
   const picture = output.picture.trim();
   if (output.intent === "image" && output.modest && !picture) {
     issues.push({ path: "picture", message: "Describe the picture for the image model." });
+  }
+  const change = output.change.trim();
+  if (output.intent === "image" && output.modest && !output.newPicture && !change) {
+    issues.push({ path: "change", message: "Say in one order what to change in the picture." });
+  }
+  if (change.length > READ_LIMITS.changeMaxChars) {
+    issues.push({
+      path: "change",
+      message: `Give the order in under ${READ_LIMITS.changeMaxChars} characters.`,
+    });
   }
   if (output.modest && breaksModesty(picture)) {
     issues.push({
@@ -150,6 +163,7 @@ export function readByRules(
     intent,
     newPicture: image && !change,
     picture: image ? quickImageSubject(said, change ? input.picture!.description : null) : "",
+    change: change ? said.slice(0, READ_LIMITS.changeMaxChars) : "",
     aspectRatio: image ? aspectFromText(said, change ? input.picture!.aspectRatio : "1:1") : "keep",
     photoIds: [],
     modest: true,

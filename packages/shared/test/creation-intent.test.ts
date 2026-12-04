@@ -8,6 +8,7 @@ import {
   defaultVisualStyle,
   QUICK_IMAGE_LIMITS,
   QUICK_IMAGE_MODESTY_RULE,
+  quickImageEditPrompt,
   quickImageNegativePrompt,
   quickImagePrompt,
   quickImageSubject,
@@ -209,6 +210,17 @@ describe("a quick image", () => {
     expect(negative).toContain("women with uncovered hair");
     expect(negative).toContain("revealing clothing");
     expect(negative).toContain("alcohol");
+  });
+
+  it("orders a change to the picture itself, with nothing about the look it already has", () => {
+    const prompt = quickImageEditPrompt("Remove the plant on the windowsill.\n", false);
+    expect(prompt).toContain(
+      "Make this change and nothing else: Remove the plant on the windowsill.",
+    );
+    expect(prompt).toContain("stays exactly as it is");
+    expect(prompt).toContain(QUICK_IMAGE_MODESTY_RULE);
+    expect(prompt).not.toContain("other attached images");
+    expect(quickImageEditPrompt("Make the roll white.", true)).toContain("other attached images");
   });
 
   it("keeps every change in the description, in order", () => {

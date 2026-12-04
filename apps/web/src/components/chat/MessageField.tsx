@@ -199,9 +199,10 @@ export function MessageField({
         }}
         onKeyDown={onKeyDown}
         rows={rows}
-        // In Arabic an English message still reads left to right as it is typed; an empty field
-        // keeps the page's direction, for its placeholder.
-        dir={isArabic() && text ? "auto" : undefined}
+        // In Arabic an English message still reads left to right as it is typed; an empty field has
+        // the page's direction, for its placeholder. It is said outright: left out, Chrome puts the
+        // cursor on the wrong side once a message is sent.
+        dir={isArabic() ? (text ? "auto" : "rtl") : undefined}
         maxLength={CHAT_MESSAGE_MAX_LENGTH}
         placeholder={placeholder}
         disabled={disabled}
