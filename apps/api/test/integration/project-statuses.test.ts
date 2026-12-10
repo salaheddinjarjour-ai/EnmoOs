@@ -87,28 +87,38 @@ describe("a project's status in its stage", () => {
     ).toMatchObject({ stageStatus: "build.developing", status: "RUNNING" });
   });
 
-  it("takes a kind alone as the stage's first of it, keeping one of that kind already chosen", async () => {
+  it("keeps the status shown for a kind alone when it is of that kind, else shows the kind", async () => {
     const project = await create({ stage: "build" });
-    expect(await update(project.id, { status: "RUNNING" })).toMatchObject({
-      stageStatus: "build.design",
-      status: "RUNNING",
-    });
     await update(project.id, { stageStatus: "build.testing" });
     expect(await update(project.id, { status: "RUNNING", health: "ATTENTION" })).toMatchObject({
       stageStatus: "build.testing",
+      status: "RUNNING",
+    });
+    expect(await update(project.id, { status: "PAUSED" })).toMatchObject({
+      stageStatus: null,
+      status: "PAUSED",
     });
   });
 
-  it("shows a project from before its stage's first status of its kind", async () => {
-    const project = await create({ stage: "trial" });
+  it("shows a project from before its general status, with no guess", async () => {
+    const project = await create({ stage: "discover" });
     await testDb().project.update({
       where: { id: project.id },
-      data: { stageStatus: null, status: "WAITING_CLIENT" },
+      data: { stageStatus: null, status: "DONE" },
     });
     const list = (await send("GET", "/v1/projects")).json<{ items: ProjectDto[] }>();
     expect(list.items.find((item) => item.id === project.id)).toMatchObject({
-      stageStatus: "trial.trying",
-      status: "WAITING_CLIENT",
+      stageStatus: null,
+      status: "DONE",
+    });
+    // Choosing one from the stage's list replaces it, and the history says what it was.
+    await update(project.id, { stageStatus: "discover.writing" });
+    const notes = (
+      await send("GET", `/v1/projects/${project.id}/notes`)
+    ).json<ProjectNoteListResponse>();
+    expect(notes.items.find((note) => note.kind === "status")?.change).toEqual({
+      from: "DONE",
+      to: "discover.writing",
     });
   });
 });

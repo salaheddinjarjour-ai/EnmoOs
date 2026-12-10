@@ -13,6 +13,7 @@ import {
 import {
   PROJECT_HEALTH_LABEL,
   PROJECT_STAGES,
+  PROJECT_STATUS_LABEL,
   PROJECT_TRACK_LABEL,
   nextProjectStage,
   projectStageStatus,
@@ -96,6 +97,12 @@ function PanelBody({
   const index = stages.findIndex((stage) => stage.key === project.stage);
   const current = stages[index] ?? stages[0]!;
   const next = nextProjectStage(project.track, project.stage);
+  const chosenStatus = projectStageStatus(
+    project.track,
+    project.stage,
+    project.stageStatus,
+    project.status,
+  );
   const mayDelete = me.role !== "EDITOR" || project.createdBy?.id === me.id;
   const people = team.filter((member) => member.isActive || member.id === project.owner?.id);
 
@@ -158,18 +165,19 @@ function PanelBody({
 
       <Section title={t("Where it stands")}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {/* The stage's own statuses: making an offer and building a system aren't alike. */}
+          {/* The stage's own statuses: making an offer and building a system aren't alike. A
+              project from before them shows its general status until someone picks one. */}
           <Select
             label={t("Status")}
-            value={
-              projectStageStatus(project.track, project.stage, project.stageStatus, project.status)
-                ?.key ?? ""
-            }
-            options={projectStageStatuses(project.track, project.stage).map((status) => ({
-              value: status.key,
-              label: status.label,
-            }))}
-            onChange={(e) => save({ stageStatus: e.target.value })}
+            value={chosenStatus?.key ?? ""}
+            options={[
+              ...(chosenStatus ? [] : [{ value: "", label: PROJECT_STATUS_LABEL[project.status] }]),
+              ...projectStageStatuses(project.track, project.stage).map((status) => ({
+                value: status.key,
+                label: status.label,
+              })),
+            ]}
+            onChange={(e) => e.target.value && save({ stageStatus: e.target.value })}
           />
           <Select
             label={t("Health##project")}

@@ -197,10 +197,14 @@ export async function createProject(
   body: CreateProjectRequest,
 ): Promise<ProjectDto> {
   const stage = stageFor(body.track, body.stage);
+  // Where the stage starts, unless a status says otherwise.
+  const first = projectStageStatuses(body.track, stage)[0];
   const chosen =
     body.stageStatus !== undefined
       ? stageStatusIn(body.track, stage, body.stageStatus)
-      : projectStageStatus(body.track, stage, null, body.status);
+      : first?.status === body.status
+        ? first
+        : null;
   await Promise.all([owner(deps, body.ownerId), client(deps, body.clientId)]);
   const row = await deps.prisma.$transaction(async (tx) => {
     const created = await tx.project.create({
@@ -259,7 +263,8 @@ export async function updateProject(
   const stageMoved = stage !== current.stage;
 
   // Statuses belong to stages: one asked for has to be the stage's, a kind alone (`status`) keeps
-  // the status shown when it is of that kind, and a new stage starts at its first.
+  // the one shown when it is of that kind (else the general status shows), and a new stage starts
+  // at its first.
   const was = projectStageStatus(current.track, current.stage, current.stageStatus, current.status);
   let status = current.status;
   let stageStatus = current.stageStatus;
@@ -268,12 +273,8 @@ export async function updateProject(
     status = chosen.status;
     stageStatus = chosen.key;
   } else if (body.status !== undefined) {
-    const kind = body.status;
-    const kept = !stageMoved && was?.status === kind ? was : undefined;
-    status = kind;
-    stageStatus =
-      (kept ?? projectStageStatuses(track, stage).find((candidate) => candidate.status === kind))
-        ?.key ?? null;
+    status = body.status;
+    stageStatus = !stageMoved && was?.status === body.status ? was.key : null;
   } else if (stageMoved) {
     const first = projectStageStatuses(track, stage)[0];
     if (first) {

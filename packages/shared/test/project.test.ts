@@ -78,14 +78,13 @@ describe("each stage's own statuses", () => {
     expect(projectStageStatuses("SYSTEM", "plan")).toEqual([]);
   });
 
-  it("shows the stored status of the stage, else the stage's first of the same kind", () => {
+  it("shows the stage's status chosen, and none for one from before or one saying otherwise", () => {
     expect(projectStageStatus("SYSTEM", "offer", "offer.meeting", "RUNNING")?.key).toBe(
       "offer.meeting",
     );
-    expect(projectStageStatus("SYSTEM", "build", null, "WAITING_CLIENT")?.key).toBe("build.client");
-    expect(projectStageStatus("SYSTEM", "build", "offer.sent", "PAUSED")?.key).toBe(
-      "build.on-hold",
-    );
+    expect(projectStageStatus("SYSTEM", "discover", null, "DONE")).toBeNull();
+    expect(projectStageStatus("SYSTEM", "build", "offer.sent", "WAITING_CLIENT")).toBeNull();
+    expect(projectStageStatus("SYSTEM", "build", "build.design", "PAUSED")).toBeNull();
     expect(findProjectStageStatus("report.sent")?.label).toBe("Report sent");
     expect(findProjectStageStatus("nowhere")).toBeNull();
   });

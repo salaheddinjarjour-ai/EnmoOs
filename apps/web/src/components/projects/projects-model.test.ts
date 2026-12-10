@@ -183,14 +183,15 @@ describe("statusOf", () => {
     });
   });
 
-  it("gives a project from before its stage's first status of the same kind", () => {
-    expect(statusOf(project({ stage: "build", status: "WAITING_CLIENT" })).label).toBe(
-      "Waiting for content or access from the client",
-    );
-    // A status kept from another stage doesn't show in this one.
+  it("shows a project from before its general status, with no guess", () => {
+    expect(statusOf(project({ stage: "discover", status: "DONE" }))).toEqual({
+      label: "Done",
+      lost: false,
+    });
+    // A status kept from another stage, or one saying something else, doesn't show.
     expect(
       statusOf(project({ stage: "build", stageStatus: "offer.sent", status: "RUNNING" })),
-    ).toEqual({ label: "Designing", lost: false });
+    ).toEqual({ label: "Running", lost: false });
   });
 });
 

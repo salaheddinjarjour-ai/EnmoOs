@@ -276,9 +276,10 @@ export function projectStageStatuses(
 }
 
 /**
- * The status a project shows in its stage: the one stored when it belongs to the stage, else the
- * stage's first of the same kind (a project from before stages had their own statuses, or one
- * changed through `status` alone).
+ * The status a project shows in its stage: the one chosen, while it is the stage's own and still
+ * says what `status` says. Null otherwise: a project from before stages had their own statuses,
+ * or one changed through `status` alone, shows its general status until someone picks one. No
+ * guess: "Done" in the middle of a project isn't "Project cancelled".
  */
 export function projectStageStatus(
   track: ProjectTrack,
@@ -286,12 +287,8 @@ export function projectStageStatus(
   stored: string | null,
   status: ProjectStatus,
 ): ProjectStageStatus | null {
-  const statuses = projectStageStatuses(track, stage);
-  return (
-    statuses.find((candidate) => candidate.key === stored) ??
-    statuses.find((candidate) => candidate.status === status) ??
-    null
-  );
+  const found = projectStageStatuses(track, stage).find((candidate) => candidate.key === stored);
+  return found?.status === status ? found : null;
 }
 
 /** A stage status by its key, in whichever stage it is (for history written in other stages). */
@@ -371,7 +368,7 @@ export const CreateProjectRequest = z.object({
   clientName: Text.default(""),
   ownerId: Id.nullable().default(null),
   status: ProjectStatus.default("WAITING_START"),
-  /** A status of its stage; sets `status` too. Without one, the stage's first of `status`'s kind. */
+  /** A status of its stage, which sets `status`. Without one: the stage's first, if of that kind. */
   stageStatus: z.string().optional(),
   health: ProjectHealth.default("GOOD"),
   nextStep: Text.default(""),
