@@ -343,6 +343,41 @@ export const shell: Dictionary = {
   "The link for {email} stops working immediately.": "سيتوقف رابط {email} عن العمل فورًا.",
   "Invite for {email} revoked": "تم إلغاء دعوة {email}",
   "Invite a teammate": "دعوة زميل",
+
+  // Which client projects an Editor sees (admin/ClientAccessFields, ClientAccessDialog).
+  "Client projects for {user}": "مشاريع العملاء المتاحة للزميل {user}",
+  "Admins and managers see every project. This is for an Editor.":
+    "يرى المشرفون والمديرون كل المشاريع. هذا الإعداد للمحرّرين.",
+  "{user} sees every client project": "تم الحفظ: تظهر للزميل {user} كل مشاريع العملاء",
+  "{user} sees only their own client projects":
+    "تم الحفظ: لن تظهر للزميل {user} إلا المشاريع المحددة له",
+  "Client projects they see": "مشاريع العملاء المتاحة",
+  "All client projects": "كل مشاريع العملاء",
+  "Every project, the ones there now and the ones started later.":
+    "كل المشاريع، الموجودة الآن والتي تبدأ لاحقًا.",
+  "Only their own": "مشاريع محددة فقط",
+  "The ones you tick below, and any they start themselves.":
+    "المشاريع التي تحددها أدناه، وأي مشروع يبدؤه هذا الزميل.",
+  "There are no client projects yet. They will see the ones they start.":
+    "لا توجد مشاريع عملاء بعد. ستظهر لهذا الزميل المشاريع التي يبدؤها.",
+  "None ticked: they start with only the projects they create.":
+    "لم تحدد أي مشروع: لن تظهر لهذا الزميل إلا المشاريع التي ينشئها.",
+  "{count} projects ticked.": {
+    one: "تم تحديد مشروع واحد.",
+    two: "تم تحديد مشروعين.",
+    few: "تم تحديد {count} مشاريع.",
+    many: "تم تحديد {count} مشروعًا.",
+    other: "تم تحديد {count} مشروع.",
+  },
+  "Their own projects only": "مشاريع محددة فقط",
+  "Their own · {count} projects": {
+    one: "مشاريع محددة · مشروع واحد",
+    two: "مشاريع محددة · مشروعان",
+    few: "مشاريع محددة · {count} مشاريع",
+    many: "مشاريع محددة · {count} مشروعًا",
+    other: "مشاريع محددة · {count} مشروع",
+  },
+  "All, as {role}": "كل المشاريع (الدور: {role})",
   "They get a one-time link that expires in {count} days.": {
     one: "يصل الزميل رابط يعمل مرة واحدة وتنتهي صلاحيته بعد يوم واحد.",
     two: "يصل الزميل رابط يعمل مرة واحدة وتنتهي صلاحيته بعد يومين.",

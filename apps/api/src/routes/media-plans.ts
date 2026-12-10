@@ -16,6 +16,7 @@ import {
 } from "../services/media-plans";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * The Media Buyer's advisory media plans (Phase 2, unit H):
@@ -30,10 +31,13 @@ export const mediaPlansRoutes: RouteModule = (app) => {
   app.get(
     "/media-plans",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("mediaPlans.read"),
       schema: { querystring: MediaPlanListQuery, response: { 200: MediaPlanListResponse } },
     },
-    async (request) => ({ items: await listMediaPlans(app.deps, request.query) }),
+    async (request) => ({
+      items: await listMediaPlans(app.deps, request.query, await viewer(request)),
+    }),
   );
 
   app.get(
@@ -48,6 +52,7 @@ export const mediaPlansRoutes: RouteModule = (app) => {
   app.post(
     "/media-plans",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("mediaPlans.request"),
       schema: { body: CreateMediaPlanRequest, response: { 202: MediaPlanDto } },
     },

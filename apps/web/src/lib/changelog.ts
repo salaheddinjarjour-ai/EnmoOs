@@ -21,6 +21,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-12-10",
+    title: t("Each person sees their own client projects"),
+    items: [
+      {
+        kind: "new",
+        text: t(
+          "An Editor can be limited to their own client projects: the ones they start and the ones an admin gives them. Admins and managers still see every project.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "When inviting someone, choose whether they see every client project or start with only their own. Change it any time under Admin, in the Client projects column.",
+        ),
+      },
+      {
+        kind: "security",
+        text: t(
+          "Someone limited sees only their projects' work everywhere: lists, Home, the calendar, EnmoLab, tasks and live updates. A link to another project answers as if it didn't exist.",
+        ),
+      },
+    ],
+  },
+  {
     date: "2026-12-03",
     title: t("Write your requests in everyday Arabic"),
     items: [

@@ -29,6 +29,7 @@ import { cancelScheduledWhere } from "../orchestrator/publishing";
 import { UNFINISHED_STATUSES } from "../orchestrator/tasks";
 import type { ServiceUser } from "./actor";
 import { assertClientOpen } from "./client-setup";
+import { ANYONE, type Viewer } from "./client-access";
 
 /*
  * Campaigns and their chat thread (DESIGN §B "Campaigns and chat", §D, §E). Every stored message
@@ -279,9 +280,26 @@ async function withThreads(
 }
 
 /** GET /campaigns: newest first, filtered by client and status. */
-export async function listCampaigns(deps: Deps, query: CampaignListQuery): Promise<CampaignDto[]> {
+export async function listCampaigns(
+  deps: Deps,
+  query: CampaignListQuery,
+  viewer: Viewer = ANYONE,
+): Promise<CampaignDto[]> {
   const rows = await deps.prisma.campaign.findMany({
-    where: { clientId: query.clientId, status: query.status },
+    where: {
+      clientId: query.clientId,
+      status: query.status,
+      // Someone limited to their own client projects: theirs, and the briefs they started that
+      // name no client yet.
+      ...(viewer.scope.all
+        ? {}
+        : {
+            OR: [
+              { clientId: { in: [...viewer.scope.ids] } },
+              { clientId: null, createdById: viewer.userId },
+            ],
+          }),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: CAMPAIGN_INCLUDE,
   });

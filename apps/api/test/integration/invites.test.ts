@@ -96,6 +96,8 @@ describe("POST /v1/invites", () => {
       id: expect.any(String) as string,
       email: "new.editor@enmo.test",
       role: "MANAGER",
+      clientAccess: "ALL",
+      clientCount: 0,
       status: "PENDING",
       invitedBy: { id: admin.id, name: "Ada Admin", email: admin.email },
       expiresAt: new Date(now.getTime() + INVITE_TTL_DAYS * DAY_MS).toISOString(),
@@ -239,6 +241,8 @@ describe("POST /v1/invites/:token/accept", () => {
         createdAt: expect.any(String) as string,
         phone: "",
         language: null,
+        clientAccess: "ALL",
+        clientIds: [],
       },
       capabilities: capabilitiesFor("MANAGER"),
       // A new account is met by the first sign-in prompt.

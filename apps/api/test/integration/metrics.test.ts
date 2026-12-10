@@ -971,6 +971,10 @@ describe("live accounts", () => {
       caption: null,
       permalink: "https://www.instagram.com/reel/x/",
     });
+    // Dated in the test's time, not the machine's: it went out "now", 73 hours on, too new for the
+    // account's history. The fake's own "now" put it inside the window once the real date came
+    // within 90 days of PUBLISHED.
+    graph.state.mediaTimes.set(media, new Date(publishedAt.getTime() + 73 * HOUR_MS).toISOString());
     graph.state.insights.set(media, {
       views: 9000,
       reach: 4000,

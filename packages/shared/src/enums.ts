@@ -8,6 +8,18 @@ import { z } from "zod";
 export const Role = z.enum(["ADMIN", "MANAGER", "EDITOR"]);
 export type Role = z.infer<typeof Role>;
 
+/**
+ * Which client projects an Editor sees: ALL of them, or only their own (CHOSEN): the ones they
+ * started and the ones an admin gave them. Admins and managers see every one whatever this says.
+ */
+export const ClientAccess = z.enum(["ALL", "CHOSEN"]);
+export type ClientAccess = z.infer<typeof ClientAccess>;
+
+/** Whether a person sees every client project. */
+export function seesEveryClient(person: { role: Role; clientAccess: ClientAccess }): boolean {
+  return person.role !== "EDITOR" || person.clientAccess === "ALL";
+}
+
 export const Platform = z.enum(["INSTAGRAM", "FACEBOOK", "TIKTOK"]);
 export type Platform = z.infer<typeof Platform>;
 
@@ -246,6 +258,7 @@ export type MediaPlanStatus = z.infer<typeof MediaPlanStatus>;
 /** Name → schema for every Prisma-mirrored enum; the db drift test iterates this. */
 export const PRISMA_ENUMS = {
   Role,
+  ClientAccess,
   Platform,
   PostType,
   PostStatus,

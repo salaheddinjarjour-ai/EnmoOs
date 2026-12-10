@@ -31,6 +31,7 @@ import {
 } from "./contract-template";
 import { activeClient } from "./results";
 import { invalidShareLink, resolveShareLink, type ResolvedShareLink } from "./share-links";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * Contracts, the team's side and the page a client opens (Phase 2, unit F; docs/PHASE_2_PLAN.md).
@@ -122,13 +123,14 @@ async function changed(deps: Pick<Deps, "realtime">, row: ContractRow): Promise<
 export async function listContracts(
   deps: Pick<Deps, "prisma">,
   query: ContractListQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<ContractDto[]> {
   const rows = await deps.prisma.contract.findMany({
-    where: {
+    where: withinScope(viewer, {
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.campaignId ? { campaignId: query.campaignId } : {}),
       ...(query.status ? { status: query.status } : {}),
-    },
+    } satisfies Prisma.ContractWhereInput),
     include: CONTRACT_INCLUDE,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,

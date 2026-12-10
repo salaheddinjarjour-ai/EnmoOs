@@ -21,6 +21,8 @@ import { parseStored } from "../../lib/stored";
 import type { ServiceUser } from "../actor";
 import { clientScope, postHistoryScope } from "./scope";
 import { measuredJobs, readableBaselines } from "../../learning/measured";
+import { viewerOf } from "../client-access";
+import type { ScopedQuery } from "./scope";
 
 /*
  * GET /v1/dashboard/growth (DESIGN §F "Growth dashboard v1"; Phase 6 unit U3): the North Star
@@ -290,9 +292,10 @@ async function currentBaselines(deps: Deps, query: DashboardQuery): Promise<Grow
 
 export async function getGrowth(
   deps: Deps,
-  _user: ServiceUser,
-  query: DashboardQuery,
+  user: ServiceUser,
+  query: DashboardQuery & ScopedQuery,
 ): Promise<GrowthDto> {
+  query = { ...query, viewer: await viewerOf(deps.prisma, user) };
   const clients = await deps.prisma.client.findMany({
     where: clientScope(query),
     select: { id: true, timezone: true },

@@ -13,6 +13,8 @@ import { parseStored } from "../../lib/stored";
 import { isoDate } from "../../orchestrator/context";
 import type { ServiceUser } from "../actor";
 import { clientScope } from "./scope";
+import { viewerOf } from "../client-access";
+import type { ScopedQuery } from "./scope";
 
 /*
  * GET /v1/dashboard/learnings (DESIGN §G "LearningsFeed"; Phase 6 unit U3): the LearningLog feed,
@@ -119,9 +121,10 @@ function toLearningDto(
 
 export async function listLearnings(
   deps: Deps,
-  _user: ServiceUser,
-  query: LearningListQuery,
+  user: ServiceUser,
+  query: LearningListQuery & ScopedQuery,
 ): Promise<LearningListResponse> {
+  query = { ...query, viewer: await viewerOf(deps.prisma, user) };
   const rows = await deps.prisma.learningLog.findMany({
     where: {
       client: clientScope(query),

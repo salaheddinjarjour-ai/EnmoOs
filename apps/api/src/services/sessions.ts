@@ -1,5 +1,5 @@
 import type { DbClient, DbTransaction } from "@enmo/db";
-import type { Role } from "@enmo/shared";
+import type { ClientAccess, Role } from "@enmo/shared";
 import type { CookieSerializeOptions } from "@fastify/cookie";
 import type { Config } from "../config";
 import { DAY_MS, MINUTE_MS } from "../lib/clock";
@@ -84,7 +84,7 @@ export async function createSession(
 
 export interface ResolvedSession {
   id: string;
-  user: { id: string; email: string; name: string; role: Role };
+  user: { id: string; email: string; name: string; role: Role; clientAccess: ClientAccess };
   /** The expiry moved forward on this request, so the cookie should be re-issued. */
   refreshed: boolean;
 }
@@ -111,7 +111,16 @@ export async function resolveSession(
       id: true,
       expiresAt: true,
       lastSeenAt: true,
-      user: { select: { id: true, email: true, name: true, role: true, isActive: true } },
+      user: {
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          isActive: true,
+          clientAccess: true,
+        },
+      },
     },
   });
   if (!session) return null;

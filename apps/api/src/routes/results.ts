@@ -12,6 +12,7 @@ export const resultsRoutes: RouteModule = (app) => {
   app.get(
     "/results",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("reports.read"),
       schema: { querystring: ResultsQuery, response: { 200: ResultsResponse } },
     },

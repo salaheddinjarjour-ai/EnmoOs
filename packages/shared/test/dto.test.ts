@@ -41,6 +41,8 @@ const user = {
   isActive: true,
   phone: "",
   language: "ar",
+  clientAccess: "ALL" as const,
+  clientIds: [],
   lastLoginAt: null,
   createdAt: now,
 };
@@ -256,6 +258,8 @@ describe("response schemas are encodable", () => {
           id: "i1",
           email: "new@enmo.marketing",
           role: "EDITOR",
+          clientAccess: "CHOSEN",
+          clientCount: 2,
           status: "PENDING",
           invitedBy: { id: user.id, name: user.name, email: user.email },
           expiresAt: now,

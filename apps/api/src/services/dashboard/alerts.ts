@@ -30,6 +30,8 @@ import { baselinesOf, PUBLISHED_VARIANT_SELECT, publishedVariantOf } from "../re
 import { postRowOf } from "../results-model";
 import { briefInFlightScope, campaignInFlightScope, clientScope, postInFlightScope } from "./scope";
 import { measuredJobs } from "../../learning/measured";
+import { viewerOf } from "../client-access";
+import type { ScopedQuery } from "./scope";
 
 /*
  * GET /v1/dashboard/alerts (DESIGN §G "AlertsPanel"; Phase 6 unit U3): what needs a person now,
@@ -701,9 +703,10 @@ async function performanceAlerts(deps: Deps, query: DashboardQuery): Promise<Ale
 
 export async function listAlerts(
   deps: Deps,
-  _user: ServiceUser,
-  query: DashboardQuery,
+  user: ServiceUser,
+  query: DashboardQuery & ScopedQuery,
 ): Promise<AlertListResponse> {
+  query = { ...query, viewer: await viewerOf(deps.prisma, user) };
   const [tasks, manager, jobs, held, flagged, metrics, analyses, budget, accounts, performance] =
     await Promise.all([
       taskAlerts(deps, query),

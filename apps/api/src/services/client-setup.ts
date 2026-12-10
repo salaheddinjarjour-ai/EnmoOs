@@ -4,6 +4,7 @@ import { AppError, conflict, forbidden, notFound } from "../lib/errors";
 import { newestEventId } from "../realtime/sse";
 import { auditChange, clientEntity, toClientDto, type Actor } from "./clients";
 import { toSessionResponse, USER_DTO_SELECT } from "./users";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * Client setup (full experience plan, milestone 2). Every signed-in member may create a client.
@@ -53,9 +54,9 @@ export async function assertClientOpen(db: Db, clientId: string): Promise<void> 
  * The clients a brief may be for: active, and out of setup. The Manager chooses among these when
  * a brief names no client, so a client in setup can never be picked for it.
  */
-export function briefableClients(db: Db) {
+export function briefableClients(db: Db, viewer: Viewer = ANYONE) {
   return db.client.findMany({
-    where: { archivedAt: null, inSetup: false },
+    where: withinScope(viewer, { archivedAt: null, inSetup: false }, "id"),
     orderBy: { name: "asc" },
     select: { id: true, name: true, enabledPlatforms: true },
   });

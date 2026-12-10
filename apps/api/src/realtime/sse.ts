@@ -68,6 +68,11 @@ export interface EventStreamOptions {
   signal?: AbortSignal;
   /** Ends the stream once the session it was opened with is no longer valid. */
   session?: SessionCheck;
+  /**
+   * Whether the person may see an event: someone limited to their own client projects is sent
+   * only theirs (services/client-access.ts eventVisible). Every event without it.
+   */
+  allows?: (event: { channel: string; type: string; payload: unknown }) => boolean;
 }
 
 /**
@@ -167,13 +172,14 @@ async function replay(
   channels: readonly RealtimeChannel[],
   after: bigint,
   write: (chunk: string) => void,
+  allows: NonNullable<EventStreamOptions["allows"]>,
 ): Promise<ReplayResult> {
   const where = { channel: { in: [...channels] } };
   const rows = await prisma.realtimeEvent.findMany({
     where: { ...where, id: { gt: after } },
     orderBy: { id: "asc" },
     take: SSE_REPLAY_LIMIT + 1,
-    select: { id: true, type: true, payload: true },
+    select: { id: true, channel: true, type: true, payload: true },
   });
 
   if (rows.length > SSE_REPLAY_LIMIT) {
@@ -195,7 +201,7 @@ async function replay(
   for (const row of rows) {
     const id = row.id.toString();
     replayed.add(id);
-    write(formatSseFrame({ id, type: row.type, payload: row.payload }));
+    if (allows(row)) write(formatSseFrame({ id, type: row.type, payload: row.payload }));
   }
   return { replayed };
 }
@@ -209,6 +215,7 @@ export function streamEvents(
 ): Promise<void> {
   const { prisma } = request.server.deps;
   const { channels, lastEventId, signal, session, heartbeatMs = SSE_HEARTBEAT_MS } = options;
+  const allows = options.allows ?? (() => true);
   const raw = reply.raw;
   const log = request.log;
 
@@ -232,7 +239,7 @@ export function streamEvents(
     const send = (event: RealtimeEnvelope) => {
       // Each replayed id can come back live at most once (a PUBLISH that lagged its insert).
       if (replayed.delete(event.id)) return;
-      write(formatSseFrame(event));
+      if (allows(event)) write(formatSseFrame(event));
     };
 
     const end = () => {
@@ -284,7 +291,7 @@ export function streamEvents(
     const replayDone =
       lastEventId === null
         ? Promise.resolve({ replayed: new Set<string>() })
-        : replay(prisma, channels, lastEventId, write);
+        : replay(prisma, channels, lastEventId, write, allows);
     replayDone.then(
       (result) => {
         if (finished) return;

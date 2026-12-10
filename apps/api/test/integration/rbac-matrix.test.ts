@@ -108,6 +108,13 @@ const ROUTES: readonly RouteCase[] = [
   // Anyone on the team may set their own number; the service lets only admins set someone else's.
   {
     method: "PUT",
+    route: "/v1/users/:id/clients",
+    access: "users.manage",
+    url: `/v1/users/${MISSING}/clients`,
+    payload: () => ({ clientAccess: "ALL" }),
+  },
+  {
+    method: "PUT",
     route: "/v1/users/:id/whatsapp",
     access: "teamTasks.read",
     url: `/v1/users/${MISSING}/whatsapp`,

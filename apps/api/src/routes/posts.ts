@@ -33,6 +33,7 @@ export const postsRoutes: RouteModule = (app) => {
   app.get(
     "/posts",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("posts.read"),
       schema: { querystring: PostListQuery, response: { 200: PostListResponse } },
     },

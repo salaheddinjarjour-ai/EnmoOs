@@ -18,6 +18,7 @@ import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { resolveEmbed } from "./oembed";
 import { activeClient } from "./results";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * A client's Brainstorm notebook (Phase 2, unit C): links with a preview, notes, images and voice
@@ -77,15 +78,16 @@ async function findItemRow(deps: Deps, id: string, clientId?: string): Promise<I
 export async function listBrainstorm(
   deps: Deps,
   query: BrainstormListQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<BrainstormListResponse> {
   if (query.clientId) await activeClient(deps, query.clientId);
   const rows = await deps.prisma.brainstormItem.findMany({
-    where: {
+    where: withinScope(viewer, {
       ...(query.clientId ? { clientId: query.clientId } : {}),
       client: { archivedAt: null },
       ...(query.kind ? { kind: query.kind } : {}),
       ...(query.includeArchived ? {} : { archivedAt: null }),
-    },
+    } satisfies Prisma.BrainstormItemWhereInput),
     include: INCLUDE,
     orderBy: [{ pinned: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     take: query.limit + 1,

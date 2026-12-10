@@ -45,6 +45,7 @@ export const systemRoutes: RouteModule = (app) => {
   app.get(
     "/system/health",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("dashboard.read"),
       schema: { querystring: HealthQuery, response: { 200: HealthListResponse } },
     },

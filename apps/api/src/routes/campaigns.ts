@@ -17,6 +17,7 @@ import {
 import { getCampaignActivity, getCampaignResults } from "../services/campaign-record";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * Campaigns (DESIGN §E "campaigns and chat"):
@@ -34,15 +35,19 @@ export const campaignsRoutes: RouteModule = (app) => {
   app.get(
     "/campaigns",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("campaigns.read"),
       schema: { querystring: CampaignListQuery, response: { 200: CampaignListResponse } },
     },
-    async (request) => ({ items: await listCampaigns(deps, request.query) }),
+    async (request) => ({
+      items: await listCampaigns(deps, request.query, await viewer(request)),
+    }),
   );
 
   app.post(
     "/campaigns",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("campaigns.create"),
       schema: { body: CreateCampaignRequest, response: { 201: CampaignDto } },
     },

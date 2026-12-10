@@ -21,6 +21,7 @@ import {
 } from "../services/team-tasks";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * Team tasks: the team's own board.
@@ -38,15 +39,17 @@ export const teamTaskRoutes: RouteModule = (app) => {
   app.get(
     "/team-tasks",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("teamTasks.read"),
       schema: { querystring: TeamTaskListQuery, response: { 200: TeamTaskListResponse } },
     },
-    (request) => listTeamTasks(deps, request.query),
+    async (request) => listTeamTasks(deps, request.query, await viewer(request)),
   );
 
   app.post(
     "/team-tasks",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("teamTasks.write"),
       schema: { body: CreateTeamTaskRequest, response: { 201: TeamTaskCardDto } },
     },

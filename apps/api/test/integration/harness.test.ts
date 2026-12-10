@@ -17,7 +17,7 @@ import { createClient, createUser } from "../helpers/factories";
  */
 
 const probeRoutes: RouteModule = (app) => {
-  app.get("/_probe/me", { onRequest: authenticate }, (request) => ({
+  app.get("/_probe/me", { onRequest: authenticate, config: { clients: "none" } }, (request) => ({
     id: currentUser(request).id,
   }));
   app.get("/_probe/users", { onRequest: requireCap("users.manage") }, () => ({ ok: true }));

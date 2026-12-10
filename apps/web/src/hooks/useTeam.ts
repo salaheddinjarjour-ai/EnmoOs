@@ -5,6 +5,7 @@ import {
   UserDto,
   UserListResponse,
   type CreateInviteRequest,
+  type SetClientAccessRequest,
   type SetWhatsAppRequest,
   type UpdateUserRequest,
 } from "@enmo/shared";
@@ -72,6 +73,22 @@ export function useUpdateUser() {
       );
       // Roles and deactivations decide who can complete each client's approval chain.
       void queryClient.invalidateQueries({ queryKey: queryKeys.teamDirectory });
+    },
+  });
+}
+
+/** Which client projects an Editor sees (PUT /users/:id/clients). */
+export function useSetClientAccess() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, access }: { userId: string; access: SetClientAccessRequest }) =>
+      api(apiPath("users", userId, "clients"), { method: "PUT", body: access, schema: UserDto }),
+    onSuccess: (user) => {
+      queryClient.setQueryData<UserListResponse>(queryKeys.users, (current) =>
+        current
+          ? { items: current.items.map((item) => (item.id === user.id ? user : item)) }
+          : current,
+      );
     },
   });
 }

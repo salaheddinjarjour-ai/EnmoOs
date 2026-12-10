@@ -1,6 +1,6 @@
 "use client";
 
-import { intlLocale, rich, t } from "@/i18n";
+import { intlLocale, rich, t, tPlural } from "@/i18n";
 import { Role, type PasswordResetState, type UserDto } from "@enmo/shared";
 import { ROLE_LABEL } from "@/i18n/shared";
 import { useState } from "react";
@@ -17,6 +17,7 @@ import { useCancelPasswordReset, usePasswordResets } from "@/hooks/usePasswordRe
 import { useUpdateUser, useUsers } from "@/hooks/useTeam";
 import { errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
+import { ClientAccessDialog } from "./ClientAccessDialog";
 import { PasswordResetDialog } from "./PasswordResetDialog";
 import { ROW_CLASS, TABLE_CLASS, TBODY_CLASS, TableSection, Td, Th, THEAD_CLASS } from "./Table";
 
@@ -48,6 +49,7 @@ export function UsersTable() {
             <tr>
               <Th>{t("Member")}</Th>
               <Th className="w-44">{t("Role")}</Th>
+              <Th>{t("Client projects")}</Th>
               <Th className="w-48">{t("WhatsApp")}</Th>
               <Th>{t("Status")}</Th>
               <Th>{t("Last sign-in")}</Th>
@@ -68,7 +70,7 @@ export function UsersTable() {
                 ))
               : Array.from({ length: 3 }, (_, index) => (
                   <tr key={index} className={ROW_CLASS}>
-                    <Td colSpan={6}>
+                    <Td colSpan={7}>
                       <Skeleton className="h-8 w-full" />
                     </Td>
                   </tr>
@@ -94,6 +96,7 @@ function UserRow({
   const update = useUpdateUser();
   const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
+  const [choosingProjects, setChoosingProjects] = useState(false);
 
   // Show the chosen role while the PATCH is in flight instead of snapping back.
   const pendingRole = update.isPending ? update.variables.changes.role : undefined;
@@ -154,6 +157,38 @@ function UserRow({
           selectClassName="h-9"
           title={isSelf ? t("You can't change your own role") : undefined}
         />
+      </Td>
+      <Td label={t("Client projects")}>
+        {user.role === "EDITOR" ? (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="-ms-3"
+              onClick={() => setChoosingProjects(true)}
+            >
+              {/* Heard first, and the words on the button stay part of its name. */}
+              <span className="sr-only">
+                {t("Client projects for {user}", { user: user.name })}:{" "}
+              </span>
+              {user.clientAccess === "ALL"
+                ? t("All projects")
+                : tPlural(user.clientIds.length, {
+                    one: "Their own · {count} project",
+                    other: "Their own · {count} projects",
+                  })}
+            </Button>
+            <ClientAccessDialog
+              user={user}
+              open={choosingProjects}
+              onClose={() => setChoosingProjects(false)}
+            />
+          </>
+        ) : (
+          <span className="text-xs text-steel">
+            {t("All, as {role}", { role: ROLE_LABEL[user.role] })}
+          </span>
+        )}
       </Td>
       <Td label={t("WhatsApp")}>
         <WhatsAppNumberField

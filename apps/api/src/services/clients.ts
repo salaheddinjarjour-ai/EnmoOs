@@ -28,6 +28,7 @@ import { cancelScheduledWhere, NOT_YET_OUT } from "../orchestrator/publishing";
 import { holdForClientIn } from "../publishing/client-hold";
 import { recordAudit } from "./audit";
 import { clientGateOf } from "./client-gate";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * Clients (DESIGN §B "Clients", §E routes). Request bodies arrive already validated by the shared
@@ -136,9 +137,13 @@ export function slugCandidate(base: string, n: number): string {
 
 // ── Queries ─────────────────────────────────────────────────────────────────
 
-export async function listClients(db: DbClient, query: ClientListQuery): Promise<ClientListItem[]> {
+export async function listClients(
+  db: DbClient,
+  query: ClientListQuery,
+  viewer: Viewer = ANYONE,
+): Promise<ClientListItem[]> {
   const rows = await db.client.findMany({
-    where: query.includeArchived ? {} : { archivedAt: null },
+    where: withinScope(viewer, query.includeArchived ? {} : { archivedAt: null }, "id"),
     orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { name: "asc" }, { id: "asc" }],
     include: {
       _count: {
@@ -195,6 +200,8 @@ export async function createClient(
             discovery: jsonOrDbNull(discovery),
             createdById: actor.id,
             inSetup: guidedSetup,
+            // A project someone starts is theirs, also once they are limited to their own.
+            members: { create: { userId: actor.id } },
           },
         });
         await auditChange(tx, actor, AUDIT_ACTIONS.clientCreate, clientEntity(row.id), {

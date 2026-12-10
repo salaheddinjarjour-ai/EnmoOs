@@ -9,6 +9,7 @@ import { requireCap } from "../plugins/rbac";
 import { handleClientReview, listClientReviews } from "../services/client-reviews";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * What clients answered through their review links, the team's side (Phase 2, unit A):
@@ -20,10 +21,13 @@ export const clientReviewsRoutes: RouteModule = (app) => {
   app.get(
     "/client-reviews",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("clientReviews.handle"),
       schema: { querystring: ClientReviewListQuery, response: { 200: ClientReviewListResponse } },
     },
-    async (request) => ({ items: await listClientReviews(app.deps, request.query) }),
+    async (request) => ({
+      items: await listClientReviews(app.deps, request.query, await viewer(request)),
+    }),
   );
 
   app.post(

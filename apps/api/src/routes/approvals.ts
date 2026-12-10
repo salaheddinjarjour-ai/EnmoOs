@@ -25,6 +25,7 @@ export const approvalsRoutes: RouteModule = (app) => {
   app.get(
     "/approvals",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("posts.read"),
       schema: { querystring: ApprovalListQuery, response: { 200: ApprovalListResponse } },
     },

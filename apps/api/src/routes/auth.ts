@@ -111,20 +111,29 @@ export const authRoutes: RouteModule = (app) => {
 
   app.get(
     "/auth/me",
-    { onRequest: authenticate, schema: { response: { 200: SessionResponse } } },
+    {
+      config: { clients: "none" },
+      onRequest: authenticate,
+      schema: { response: { 200: SessionResponse } },
+    },
     (request) => currentSession(app.deps.prisma, currentUser(request).id),
   );
 
   // The person has been through the first sign-in prompt; it is not shown again.
   app.post(
     "/auth/welcomed",
-    { onRequest: authenticate, schema: { response: { 200: SessionResponse } } },
+    {
+      config: { clients: "none" },
+      onRequest: authenticate,
+      schema: { response: { 200: SessionResponse } },
+    },
     (request) => markWelcomed(app.deps.prisma, currentUser(request).id, app.deps.clock.now()),
   );
 
   app.put(
     "/auth/language",
     {
+      config: { clients: "none" },
       onRequest: authenticate,
       schema: { body: SetLanguageRequest, response: { 200: SessionResponse } },
     },
@@ -134,6 +143,7 @@ export const authRoutes: RouteModule = (app) => {
   app.post(
     "/auth/password",
     {
+      config: { clients: "none" },
       onRequest: authenticate,
       preHandler: passwordRateLimit,
       schema: { body: ChangePasswordRequest },

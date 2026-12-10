@@ -37,6 +37,7 @@ import { AUDIT_ENTITY, recordAudit } from "./audit";
 import { createSkillVersion, currentSkillContent } from "./client-skill";
 import { isPrismaError } from "./clients";
 import { extractMaterial } from "./team-material";
+import { ANYONE, type Viewer } from "./client-access";
 
 /*
  * Teach the team (roadmap item 6). The agents' craft notes are the house catalogue
@@ -168,10 +169,14 @@ function toSkillDto(skill: AgentSkill, row: SkillRow | undefined): TeamSkillDto 
 }
 
 /** GET /team/skills: the catalogue the agents read, and the recent uploads, newest first. */
-export async function listTeamSkills(db: Db): Promise<TeamSkillsResponse> {
+export async function listTeamSkills(db: Db, viewer: Viewer = ANYONE): Promise<TeamSkillsResponse> {
   const [rows, uploads] = await Promise.all([
     activeRows(db),
     db.teamUpload.findMany({
+      // What was taught about another client's project stays with the people who see it.
+      where: viewer.scope.all
+        ? {}
+        : { OR: [{ routedClientId: null }, { routedClientId: { in: [...viewer.scope.ids] } }] },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: TEAM_UPLOAD_LIST_MAX,
       include: UPLOAD_INCLUDE,

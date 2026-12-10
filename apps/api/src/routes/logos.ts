@@ -17,6 +17,7 @@ export const logoRoutes: RouteModule = (app) => {
   app.get(
     "/logos",
     {
+      config: { clients: "none" },
       onRequest: requireCap("assets.read"),
       schema: { response: { 200: LogoSetListResponse } },
     },
@@ -26,6 +27,7 @@ export const logoRoutes: RouteModule = (app) => {
   app.post(
     "/logos",
     {
+      config: { clients: "none" },
       onRequest: requireCap("campaigns.create"),
       schema: { body: CreateLogoSetRequest, response: { 201: LogoSetDto } },
     },

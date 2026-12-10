@@ -21,6 +21,7 @@ import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
 import { isPrismaError } from "./clients";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * The Media Buyer's advisory media plans, the team's side (Phase 2, unit H; docs/PHASE_2_PLAN.md).
@@ -87,14 +88,15 @@ export function toMediaPlanDto(row: PlanRow): MediaPlanDto {
 export async function listMediaPlans(
   deps: Pick<Deps, "prisma">,
   query: MediaPlanListQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<MediaPlanDto[]> {
   const rows = await deps.prisma.mediaPlan.findMany({
-    where: {
+    where: withinScope(viewer, {
       client: { archivedAt: null },
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.campaignId ? { campaignId: query.campaignId } : {}),
       ...(query.status ? { status: query.status } : {}),
-    },
+    } satisfies Prisma.MediaPlanWhereInput),
     include: PLAN_INCLUDE,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,

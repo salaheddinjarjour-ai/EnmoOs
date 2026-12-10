@@ -13,6 +13,7 @@ import { teamActivity } from "../services/team-activity";
 import { applyUpload, listTeamSkills, teach, undoUpload } from "../services/team-skills";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * The Team tab (roadmap items 5 and 6).
@@ -30,19 +31,21 @@ export const teamRoutes: RouteModule = (app) => {
   app.get(
     "/team/skills",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("clients.read"),
       schema: { response: { 200: TeamSkillsResponse } },
     },
-    () => listTeamSkills(deps.prisma),
+    async (request) => listTeamSkills(deps.prisma, await viewer(request)),
   );
 
   app.get(
     "/team/activity",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("campaigns.read"),
       schema: { querystring: TeamActivityQuery, response: { 200: TeamActivityResponse } },
     },
-    (request) => teamActivity(deps, request.query),
+    async (request) => teamActivity(deps, request.query, await viewer(request)),
   );
 
   app.post(

@@ -2,6 +2,7 @@ import { CalendarQuery, CalendarResponse } from "@enmo/shared";
 import { requireCap } from "../plugins/rbac";
 import { listCalendar } from "../services/publishing";
 import type { RouteModule } from "../types";
+import { viewer } from "../plugins/client-access";
 
 /*
  * The calendar (DESIGN §E "calendar", §G MonthGrid):
@@ -15,9 +16,10 @@ export const calendarRoutes: RouteModule = (app) => {
   app.get(
     "/calendar",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("calendar.read"),
       schema: { querystring: CalendarQuery, response: { 200: CalendarResponse } },
     },
-    (request) => listCalendar(deps, request.query),
+    async (request) => listCalendar(deps, request.query, await viewer(request)),
   );
 };

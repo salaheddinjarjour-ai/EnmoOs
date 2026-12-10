@@ -32,6 +32,7 @@ import {
   type Actor,
 } from "../services/clients";
 import type { RouteModule } from "../types";
+import { viewer } from "../plugins/client-access";
 
 /*
  * Clients (DESIGN §E):
@@ -51,10 +52,13 @@ export const clientsRoutes: RouteModule = (app) => {
   app.get(
     "/clients",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("clients.read"),
       schema: { querystring: ClientListQuery, response: { 200: ClientListResponse } },
     },
-    async (request) => ({ items: await listClients(prisma, request.query) }),
+    async (request) => ({
+      items: await listClients(prisma, request.query, await viewer(request)),
+    }),
   );
 
   app.get(
@@ -69,6 +73,7 @@ export const clientsRoutes: RouteModule = (app) => {
   app.post(
     "/clients",
     {
+      config: { clients: "none" },
       onRequest: requireCap("clients.create"),
       schema: { body: CreateClientRequest, response: { 201: ClientDto } },
     },

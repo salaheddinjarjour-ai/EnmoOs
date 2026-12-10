@@ -69,6 +69,8 @@ describe("GET /v1/users", () => {
     ]);
     expect(Object.keys(items[0] ?? {}).sort()).toEqual(
       [
+        "clientAccess",
+        "clientIds",
         "createdAt",
         "email",
         "id",

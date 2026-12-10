@@ -19,6 +19,14 @@ enum Role {
   EDITOR
 }
 
+/// Which client projects an Editor works on. Admins and managers always see every one.
+enum ClientAccess {
+  /// Every client project, the ones started later included.
+  ALL
+  /// Only their own: the ones they started and the ones an admin gave them (ClientMember).
+  CHOSEN
+}
+
 enum Platform {
   INSTAGRAM
   FACEBOOK
@@ -216,6 +224,11 @@ model User {
   /// "en" or "ar": the language they chose for the app; null until they choose.
   language String?
 
+  /// For an Editor, which client projects they see; an admin or manager sees all of them.
+  clientAccess       ClientAccess   @default(ALL)
+  clientMemberships  ClientMember[] @relation("ClientMemberUser")
+  clientMembersAdded ClientMember[] @relation("ClientMemberAdder")
+
   passwordResets     PasswordReset[] @relation("PasswordResetSubject")
   passwordResetsMade PasswordReset[] @relation("PasswordResetIssuer")
 
@@ -294,18 +307,22 @@ model Session {
 }
 
 model Invite {
-  id          String    @id @default(cuid())
-  email       String
-  role        Role
+  id           String       @id @default(cuid())
+  email        String
+  role         Role
+  /// What the person will see once they accept (User.clientAccess), and the client projects they
+  /// start with when it is CHOSEN.
+  clientAccess ClientAccess @default(ALL)
+  clientIds    String[]     @default([])
   /// sha256 of the one-time token in the /invite/<token> link.
-  tokenHash   String    @unique
-  invitedById String
-  invitedBy   User      @relation("InviteSender", fields: [invitedById], references: [id])
-  expiresAt   DateTime
-  acceptedAt  DateTime?
-  revokedAt   DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  tokenHash    String       @unique
+  invitedById  String
+  invitedBy    User         @relation("InviteSender", fields: [invitedById], references: [id])
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   @@index([email])
 }
@@ -403,10 +420,28 @@ model Client {
   // Projects for this client.
   projects Project[]
 
+  // The editors limited to their own client projects who have this one.
+  members ClientMember[]
+
   // Milestone 7: suggested publishing times.
   scheduleProposals ScheduleProposal[]
 
   @@index([archivedAt])
+}
+
+/// A client project an Editor with clientAccess CHOSEN works on.
+model ClientMember {
+  userId    String
+  user      User     @relation("ClientMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// Who gave it; null when they started the project themselves or the giver is gone.
+  addedById String?
+  addedBy   User?    @relation("ClientMemberAdder", fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@id([userId, clientId])
+  @@index([clientId])
 }
 
 model SocialAccount {

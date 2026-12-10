@@ -20,6 +20,7 @@ import {
 } from "../services/brainstorm";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * The Brainstorm notebook (Phase 2, unit C): one team notebook per client.
@@ -39,15 +40,17 @@ export const brainstormRoutes: RouteModule = (app) => {
   app.get(
     "/brainstorm",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("brainstorm.read"),
       schema: { querystring: BrainstormListQuery, response: { 200: BrainstormListResponse } },
     },
-    (request) => listBrainstorm(deps, request.query),
+    async (request) => listBrainstorm(deps, request.query, await viewer(request)),
   );
 
   app.post(
     "/brainstorm",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("brainstorm.write"),
       schema: { body: CreateBrainstormItemRequest, response: { 201: BrainstormItemDto } },
     },

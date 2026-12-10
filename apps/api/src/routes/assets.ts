@@ -10,6 +10,7 @@ import { requireCap } from "../plugins/rbac";
 import { getAsset, listAssets, regenerateAsset } from "../services/assets";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * The Vault (DESIGN §E "vault"):
@@ -27,11 +28,17 @@ export const assetsRoutes: RouteModule = (app) => {
   app.get(
     "/assets",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("assets.read"),
       schema: { querystring: AssetListQuery, response: { 200: AssetListResponse } },
     },
     // `?q=` (or only spaces) is a search box left empty, not a search for nothing.
-    (request) => listAssets(deps, { ...request.query, q: request.query.q || undefined }),
+    async (request) =>
+      listAssets(
+        deps,
+        { ...request.query, q: request.query.q || undefined },
+        await viewer(request),
+      ),
   );
 
   app.get(

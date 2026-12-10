@@ -48,6 +48,7 @@ export const conversationsRoutes: RouteModule = (app) => {
   app.post(
     "/conversations/improve",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("campaigns.create"),
       preHandler: improveRateLimit,
       schema: { body: ImproveRequest, response: { 200: ImproveResponse } },
@@ -58,6 +59,7 @@ export const conversationsRoutes: RouteModule = (app) => {
   app.get(
     "/conversations",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("campaigns.read"),
       schema: { querystring: ConversationListQuery, response: { 200: ConversationListResponse } },
     },
@@ -76,6 +78,7 @@ export const conversationsRoutes: RouteModule = (app) => {
   app.post(
     "/conversations",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("campaigns.create"),
       schema: {
         body: StartConversationRequest,

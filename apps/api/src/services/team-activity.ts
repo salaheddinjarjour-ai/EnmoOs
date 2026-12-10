@@ -14,6 +14,7 @@ import {
 } from "@enmo/shared";
 import type { Deps } from "../deps";
 import { nodeKeyOrder } from "./agent-tasks";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * What the agent map draws (roadmap item 5): the tasks that are live right now (or just finished),
@@ -55,12 +56,12 @@ const TASK_SELECT = {
 
 type TaskRow = Prisma.AgentTaskGetPayload<{ select: typeof TASK_SELECT }>;
 
-function campaignFilter(query: TeamActivityQuery): Prisma.CampaignWhereInput {
-  return {
+function campaignFilter(query: TeamActivityQuery, viewer: Viewer): Prisma.CampaignWhereInput {
+  return withinScope(viewer, {
     status: { not: "ARCHIVED" },
     ...(query.campaignId ? { id: query.campaignId } : {}),
     ...(query.clientId ? { clientId: query.clientId } : {}),
-  };
+  } satisfies Prisma.CampaignWhereInput);
 }
 
 function toTaskDto(row: TaskRow): TeamTaskDto {
@@ -160,9 +161,10 @@ function orderSteps(rows: readonly TaskRow[]): TaskRow[] {
 async function lastRunOf(
   deps: Pick<Deps, "prisma">,
   query: TeamActivityQuery,
+  viewer: Viewer,
 ): Promise<TeamLastRunDto | null> {
   const graph = await deps.prisma.taskGraph.findFirst({
-    where: { status: { in: ["APPROVED", "COMPLETED"] }, campaign: campaignFilter(query) },
+    where: { status: { in: ["APPROVED", "COMPLETED"] }, campaign: campaignFilter(query, viewer) },
     orderBy: [{ approvedAt: "desc" }, { createdAt: "desc" }],
     select: {
       id: true,
@@ -217,11 +219,12 @@ async function lastRunOf(
 export async function teamActivity(
   deps: Pick<Deps, "prisma" | "clock">,
   query: TeamActivityQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<TeamActivityResponse> {
   const now = deps.clock.now();
   const recentSince = new Date(now.getTime() - TEAM_ACTIVITY_RECENT_MS);
   const handoffSince = new Date(now.getTime() - TEAM_HANDOFF_WINDOW_MS);
-  const campaign = campaignFilter(query);
+  const campaign = campaignFilter(query, viewer);
 
   const [rows, lastRun, campaigns] = await Promise.all([
     deps.prisma.agentTask.findMany({
@@ -237,12 +240,12 @@ export async function teamActivity(
       take: TEAM_ACTIVITY_TASK_LIMIT,
       select: TASK_SELECT,
     }),
-    lastRunOf(deps, query),
+    lastRunOf(deps, query, viewer),
     deps.prisma.campaign.findMany({
-      where: {
+      where: withinScope(viewer, {
         status: { in: ["PLANNING", "PRODUCING", "ACTIVE"] },
         ...(query.clientId ? { clientId: query.clientId } : {}),
-      },
+      } satisfies Prisma.CampaignWhereInput),
       orderBy: { updatedAt: "desc" },
       take: 30,
       select: { id: true, name: true, clientId: true, client: { select: { name: true } } },

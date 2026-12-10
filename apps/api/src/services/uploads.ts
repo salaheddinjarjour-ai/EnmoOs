@@ -27,6 +27,7 @@ import type { ServiceUser } from "./actor";
 import { queueOnboardingRun } from "./onboarding";
 import { documentKindOf } from "./onboarding-readers";
 import { activeClient } from "./results";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * Uploads (Phase 2, unit B). The tus endpoint (routes/uploads.ts) creates the row on the first
@@ -106,17 +107,21 @@ async function findUploadRow(deps: Deps, id: string, clientId?: string): Promise
 /* ── Reading ── */
 
 /** Newest first. Archived uploads are left out unless asked for. */
-export async function listUploads(deps: Deps, query: UploadListQuery): Promise<UploadListResponse> {
+export async function listUploads(
+  deps: Deps,
+  query: UploadListQuery,
+  viewer: Viewer = ANYONE,
+): Promise<UploadListResponse> {
   if (query.clientId) await activeClient(deps, query.clientId);
   const rows = await deps.prisma.upload.findMany({
-    where: {
+    where: withinScope(viewer, {
       client: { archivedAt: null },
       clientId: query.clientId,
       campaignId: query.campaignId,
       kind: query.kind,
       status: query.status,
       ...(query.includeArchived ? {} : { archivedAt: null }),
-    },
+    } satisfies Prisma.UploadWhereInput),
     include: INCLUDE,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: query.limit,

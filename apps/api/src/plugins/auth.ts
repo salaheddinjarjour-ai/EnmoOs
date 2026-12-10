@@ -1,4 +1,4 @@
-import { SESSION_COOKIE_NAME, type Role } from "@enmo/shared";
+import { SESSION_COOKIE_NAME, type ClientAccess, type Role } from "@enmo/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import { unauthenticated } from "../lib/errors";
@@ -23,6 +23,8 @@ export interface AuthUser {
   email: string;
   name: string;
   role: Role;
+  /** Which client projects they see (services/client-access.ts). */
+  clientAccess: ClientAccess;
   sessionId: string;
 }
 

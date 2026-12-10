@@ -34,6 +34,7 @@ export const dashboardRoutes: RouteModule = (app) => {
   app.get(
     "/dashboard/pipeline",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("dashboard.read"),
       schema: { querystring: DashboardQuery, response: { 200: PipelineDto } },
     },
@@ -43,6 +44,7 @@ export const dashboardRoutes: RouteModule = (app) => {
   app.get(
     "/dashboard/alerts",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("dashboard.read"),
       schema: { querystring: DashboardQuery, response: { 200: AlertListResponse } },
     },
@@ -52,6 +54,7 @@ export const dashboardRoutes: RouteModule = (app) => {
   app.get(
     "/dashboard/learnings",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("dashboard.read"),
       schema: { querystring: LearningListQuery, response: { 200: LearningListResponse } },
     },
@@ -61,6 +64,7 @@ export const dashboardRoutes: RouteModule = (app) => {
   app.get(
     "/dashboard/growth",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("dashboard.read"),
       schema: { querystring: DashboardQuery, response: { 200: GrowthDto } },
     },

@@ -11,6 +11,7 @@ import {
   capabilitiesFor,
   type Role,
   type SessionResponse,
+  type SetClientAccessRequest,
   type SetWhatsAppRequest,
   type TeamMember,
   type UpdateUserRequest,
@@ -21,6 +22,7 @@ import { z } from "zod";
 import { conflict, forbidden, notFound } from "../lib/errors";
 import { randomToken } from "../lib/tokens";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
+import { givableClients } from "./client-access";
 import { revokeResetLinksBy, revokeResetLinksFor } from "./password-reset-links";
 import { deleteUserSessions } from "./sessions";
 
@@ -72,6 +74,8 @@ export const USER_DTO_SELECT = {
   welcomedAt: true,
   phone: true,
   language: true,
+  clientAccess: true,
+  clientMemberships: { select: { clientId: true }, orderBy: { createdAt: "asc" } },
 } as const satisfies Prisma.UserSelect;
 
 export type UserDtoRow = Prisma.UserGetPayload<{ select: typeof USER_DTO_SELECT }>;
@@ -87,6 +91,9 @@ export function toUserDto(user: UserDtoRow): UserDto {
     createdAt: user.createdAt.toISOString(),
     phone: user.phone,
     language: AppLanguage.nullable().catch(null).parse(user.language),
+    clientAccess: user.clientAccess,
+    clientIds:
+      user.clientAccess === "CHOSEN" ? user.clientMemberships.map((member) => member.clientId) : [],
   };
 }
 
@@ -396,4 +403,58 @@ export async function createFirstAdmin(
     if (isUniqueViolation(error)) return null;
     throw error;
   }
+}
+
+// ── Which client projects a person sees ─────────────────────────────────────
+
+/**
+ * PUT /users/:id/clients (users.manage): an Editor sees every client project, or only their own,
+ * which are exactly `clientIds` then. With ALL the list they had is kept, so switching back gives
+ * the same projects. An admin or manager sees every project whatever this says; it is stored all
+ * the same, for the day their role changes. NOT_FOUND for an unknown person or project.
+ */
+export async function setClientAccess(
+  prisma: DbClient,
+  userId: string,
+  request: SetClientAccessRequest,
+  context: { actorId: string; ip: string | null },
+): Promise<UserDto> {
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({ where: { id: userId }, select: USER_DTO_SELECT });
+    if (!target) throw notFound("User");
+    const had = new Set(target.clientMemberships.map((member) => member.clientId));
+    const wanted =
+      request.clientAccess === "CHOSEN"
+        ? new Set(await givableClients(tx, request.clientIds))
+        : had;
+    const given = [...wanted].filter((id) => !had.has(id));
+    const taken = [...had].filter((id) => !wanted.has(id));
+    if (taken.length > 0) {
+      await tx.clientMember.deleteMany({ where: { userId, clientId: { in: taken } } });
+    }
+    if (given.length > 0) {
+      await tx.clientMember.createMany({
+        data: given.map((clientId) => ({ userId, clientId, addedById: context.actorId })),
+        skipDuplicates: true,
+      });
+    }
+    await tx.user.update({ where: { id: userId }, data: { clientAccess: request.clientAccess } });
+    if (target.clientAccess !== request.clientAccess || given.length > 0 || taken.length > 0) {
+      await recordAudit(tx, {
+        actorId: context.actorId,
+        action: AUDIT_ACTIONS.userClientAccess,
+        entityType: AUDIT_ENTITY.user,
+        entityId: userId,
+        data: {
+          clientAccess: { from: target.clientAccess, to: request.clientAccess },
+          ...(given.length > 0 ? { given } : {}),
+          ...(taken.length > 0 ? { taken } : {}),
+        },
+        ip: context.ip,
+      });
+    }
+    return toUserDto(
+      await tx.user.findUniqueOrThrow({ where: { id: userId }, select: USER_DTO_SELECT }),
+    );
+  });
 }
