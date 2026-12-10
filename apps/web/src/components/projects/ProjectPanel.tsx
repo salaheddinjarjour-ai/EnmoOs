@@ -3,7 +3,6 @@
 import { rich, t } from "@/i18n";
 import {
   ProjectHealth,
-  ProjectStatus,
   ProjectTrack,
   TEAM_TASK_DONE_DAYS_DEFAULT,
   type ClientListItem,
@@ -14,9 +13,10 @@ import {
 import {
   PROJECT_HEALTH_LABEL,
   PROJECT_STAGES,
-  PROJECT_STATUS_LABEL,
   PROJECT_TRACK_LABEL,
   nextProjectStage,
+  projectStageStatus,
+  projectStageStatuses,
 } from "@/i18n/shared";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -158,14 +158,18 @@ function PanelBody({
 
       <Section title={t("Where it stands")}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* The stage's own statuses: making an offer and building a system aren't alike. */}
           <Select
             label={t("Status")}
-            value={project.status}
-            options={ProjectStatus.options.map((s) => ({
-              value: s,
-              label: PROJECT_STATUS_LABEL[s],
+            value={
+              projectStageStatus(project.track, project.stage, project.stageStatus, project.status)
+                ?.key ?? ""
+            }
+            options={projectStageStatuses(project.track, project.stage).map((status) => ({
+              value: status.key,
+              label: status.label,
             }))}
-            onChange={(e) => save({ status: e.target.value as ProjectStatus })}
+            onChange={(e) => save({ stageStatus: e.target.value })}
           />
           <Select
             label={t("Health##project")}

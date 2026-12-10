@@ -51,6 +51,12 @@ export const mediaPlanApprovalBlock: typeof shared.mediaPlanApprovalBlock = (...
   tEach(shared.mediaPlanApprovalBlock(...args));
 export const nextProjectStage: typeof shared.nextProjectStage = (...args) =>
   tEach(shared.nextProjectStage(...args));
+export const projectStageStatus: typeof shared.projectStageStatus = (...args) =>
+  tEach(shared.projectStageStatus(...args));
+export const projectStageStatuses: typeof shared.projectStageStatuses = (...args) =>
+  tEach(shared.projectStageStatuses(...args));
+export const findProjectStageStatus: typeof shared.findProjectStageStatus = (...args) =>
+  tEach(shared.findProjectStageStatus(...args));
 export const refuseUpload: typeof shared.refuseUpload = (...args) =>
   tEach(shared.refuseUpload(...args));
 export const uploadKindLabel: typeof shared.uploadKindLabel = (...args) =>

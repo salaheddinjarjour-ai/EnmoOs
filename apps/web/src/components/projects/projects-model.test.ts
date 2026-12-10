@@ -11,6 +11,7 @@ import {
   noteSentence,
   projectsNeedingMe,
   stageLabel,
+  statusOf,
   summaryOf,
 } from "./projects-model";
 
@@ -26,6 +27,7 @@ function project(fields: Partial<ProjectDto> = {}): ProjectDto {
     track: "SYSTEM",
     stage: "offer",
     status: "RUNNING",
+    stageStatus: null,
     health: "GOOD",
     client: null,
     clientName: "Barada Pack",
@@ -169,6 +171,29 @@ describe("projectsNeedingMe", () => {
   });
 });
 
+describe("statusOf", () => {
+  it("says the stage's own status, and marks an end without the work going ahead", () => {
+    expect(statusOf(project({ stageStatus: "offer.sent", status: "WAITING_CLIENT" }))).toEqual({
+      label: "Offer sent, waiting for an answer",
+      lost: false,
+    });
+    expect(statusOf(project({ stageStatus: "offer.lost", status: "DONE" }))).toEqual({
+      label: "Not going ahead",
+      lost: true,
+    });
+  });
+
+  it("gives a project from before its stage's first status of the same kind", () => {
+    expect(statusOf(project({ stage: "build", status: "WAITING_CLIENT" })).label).toBe(
+      "Waiting for content or access from the client",
+    );
+    // A status kept from another stage doesn't show in this one.
+    expect(
+      statusOf(project({ stage: "build", stageStatus: "offer.sent", status: "RUNNING" })),
+    ).toEqual({ label: "Designing", lost: false });
+  });
+});
+
 describe("noteSentence", () => {
   const note = (fields: Partial<ProjectNoteDto>): ProjectNoteDto => ({
     id: "n1",
@@ -188,6 +213,9 @@ describe("noteSentence", () => {
     expect(
       noteSentence(note({ kind: "status", change: { from: "RUNNING", to: "WAITING_CLIENT" } })),
     ).toBe("set the status to Waiting on the client");
+    expect(
+      noteSentence(note({ kind: "status", change: { from: "offer.new", to: "offer.sent" } })),
+    ).toBe("set the status to Offer sent, waiting for an answer");
     expect(noteSentence(note({ kind: "owner", change: { from: null, to: "Sara Haddad" } }))).toBe(
       "made Sara Haddad the owner",
     );

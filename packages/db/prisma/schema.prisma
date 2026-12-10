@@ -2017,6 +2017,9 @@ model Project {
   /// A key of PROJECT_STAGES[track] (@enmo/shared).
   stage        String
   status       ProjectStatus @default(WAITING_START)
+  /// A status of its stage ("offer.sent"; PROJECT_STAGES in @enmo/shared), which sets `status`.
+  /// Null before stages had their own statuses: the stage's first of `status`'s kind is shown.
+  stageStatus  String?
   health       ProjectHealth @default(GOOD)
   /// The ENMO client it is for; null for a prospect, named in clientName.
   clientId     String?

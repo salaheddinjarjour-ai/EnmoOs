@@ -363,6 +363,31 @@ dialog {
 }
 
 /*
+ * Date and time boxes on an iPhone. Drawn as a native button, one ran past the panel's edge: the
+ * button's own padding comes on top of the full width. And the date, written in the phone's
+ * language ("11 Dec 2026"), came out as "Dec 2026 11" in the Arabic app: it now reads in its own
+ * direction, at the start of the box.
+ */
+@layer base {
+  input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) {
+    min-width: 0;
+  }
+  @supports (-webkit-touch-callout: none) {
+    input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+  }
+  input::-webkit-date-and-time-value {
+    unicode-bidi: plaintext;
+    text-align: left;
+  }
+  :root[dir="rtl"] input::-webkit-date-and-time-value {
+    text-align: right;
+  }
+}
+
+/*
  * With truncate, on a line of names side by side ("client · campaign"). Cut at the line's end, an
  * English name in the Arabic app would lose its first letters; here each name is cut at its own end.
  */

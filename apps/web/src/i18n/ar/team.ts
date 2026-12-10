@@ -548,6 +548,10 @@ export const team: Dictionary = {
     "عند دعوة شخص جديد، اختر إن كان يرى كل مشاريع العملاء أو يبدأ بمشاريع محددة فقط. ويمكن تغيير ذلك في أي وقت من صفحة الإدارة، في عمود «مشاريع العملاء».",
   "Someone limited sees only their projects' work everywhere: lists, Home, the calendar, EnmoLab, tasks and live updates. A link to another project answers as if it didn't exist.":
     "من حُصر في مشاريع محددة لا يرى إلا أعمالها في كل مكان: القوائم والرئيسية والتقويم وإنمو لاب والمهام والتحديثات المباشرة. ورابط أي مشروع آخر يظهر له كأنه غير موجود.",
+  "A project's Status list changes with its stage: an offer has “Offer sent, waiting for an answer”, development has “In development”. Moving to the next stage starts it at “Not started yet”.":
+    "أصبحت قائمة «الحالة» في المشروع تتغير مع مرحلته: في العرض تجد «أُرسل العرض، بانتظار الرد»، وفي التطوير «قيد التطوير». وعند الانتقال إلى المرحلة التالية تبدأ الحالة من «لم تبدأ بعد».",
+  "On a phone, a project's date boxes fit the panel, and a date reads in the right order in Arabic.":
+    "على الهاتف، صارت خانات التاريخ في المشروع ضمن حدود اللوحة، ويظهر التاريخ بترتيبه الصحيح في الواجهة العربية.",
 
   // Updates: 3 December 2026.
   "Write your requests in everyday Arabic": "اكتب طلباتك بالعربية اليومية",
