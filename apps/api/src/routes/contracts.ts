@@ -19,6 +19,7 @@ import {
 } from "../services/contracts";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * Contracts, the team's side (Phase 2, unit F):
@@ -38,10 +39,13 @@ export const contractsRoutes: RouteModule = (app) => {
   app.get(
     "/contracts",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("contracts.read"),
       schema: { querystring: ContractListQuery, response: { 200: ContractListResponse } },
     },
-    async (request) => ({ items: await listContracts(app.deps, request.query) }),
+    async (request) => ({
+      items: await listContracts(app.deps, request.query, await viewer(request)),
+    }),
   );
 
   app.get(

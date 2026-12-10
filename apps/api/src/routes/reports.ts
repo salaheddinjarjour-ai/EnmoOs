@@ -10,6 +10,7 @@ import { requireCap } from "../plugins/rbac";
 import { getReport, listReports, requestReport, updateReport } from "../services/reports";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * Client reports, the team's side (Phase 2, unit E):
@@ -24,10 +25,13 @@ export const reportsRoutes: RouteModule = (app) => {
   app.get(
     "/reports",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("reports.read"),
       schema: { querystring: ReportListQuery, response: { 200: ReportListResponse } },
     },
-    async (request) => ({ items: await listReports(app.deps, request.query) }),
+    async (request) => ({
+      items: await listReports(app.deps, request.query, await viewer(request)),
+    }),
   );
 
   app.get(

@@ -540,6 +540,15 @@ export const team: Dictionary = {
   "In ElevenLabs, the voice's ID in its details in the voice library.":
     "تجده في تفاصيل الصوت داخل مكتبة الأصوات في ElevenLabs.",
 
+  // Updates: 10 December 2026.
+  "Each person sees their own client projects": "لكل شخص مشاريع العملاء الخاصة به",
+  "An Editor can be limited to their own client projects: the ones they start and the ones an admin gives them. Admins and managers still see every project.":
+    "يمكن حصر المحرّر في مشاريع عملاء محددة: المشاريع التي يبدؤها، والتي يتيحها له أحد المشرفين. أما المشرفون والمديرون فيرون كل المشاريع كما كانوا.",
+  "When inviting someone, choose whether they see every client project or start with only their own. Change it any time under Admin, in the Client projects column.":
+    "عند دعوة شخص جديد، اختر إن كان يرى كل مشاريع العملاء أو يبدأ بمشاريع محددة فقط. ويمكن تغيير ذلك في أي وقت من صفحة الإدارة، في عمود «مشاريع العملاء».",
+  "Someone limited sees only their projects' work everywhere: lists, Home, the calendar, EnmoLab, tasks and live updates. A link to another project answers as if it didn't exist.":
+    "من حُصر في مشاريع محددة لا يرى إلا أعمالها في كل مكان: القوائم والرئيسية والتقويم وإنمو لاب والمهام والتحديثات المباشرة. ورابط أي مشروع آخر يظهر له كأنه غير موجود.",
+
   // Updates: 3 December 2026.
   "Write your requests in everyday Arabic": "اكتب طلباتك بالعربية اليومية",
   "The Manager understands everyday Arabic in any dialect, mixed with English, typing mistakes and all. It asks back only when a message could really mean two things.":

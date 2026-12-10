@@ -36,6 +36,7 @@ import {
 } from "./client-review-model";
 import { POST_INCLUDE, postViewOf, type PostRow } from "./posts";
 import { invalidShareLink, resolveShareLink, type ResolvedShareLink } from "./share-links";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * Approval by link (Phase 2, unit A; docs/PHASE_2_PLAN.md). A client opens /review/<token> with no
@@ -407,11 +408,12 @@ async function toDtos(
 export async function listClientReviews(
   deps: Pick<Deps, "prisma">,
   query: ClientReviewListQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<ClientReviewDto[]> {
   const rows = await deps.prisma.clientReview.findMany({
     where: {
       postId: query.postId,
-      post: { clientId: query.clientId, campaignId: query.campaignId },
+      post: withinScope(viewer, { clientId: query.clientId, campaignId: query.campaignId }),
       ...(query.unhandled ? { decision: "CHANGES_REQUESTED", handledAt: null } : {}),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

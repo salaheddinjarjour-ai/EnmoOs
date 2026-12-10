@@ -21,6 +21,8 @@ export const AUDIT_ACTIONS = {
   userCreate: "user.create",
   userInvite: "user.invite",
   userUpdate: "user.update",
+  /** Which client projects an Editor sees (data: clientAccess, the projects given and taken). */
+  userClientAccess: "user.client_access",
   inviteRevoke: "invite.revoke",
   inviteAccept: "invite.accept",
   clientCreate: "client.create",

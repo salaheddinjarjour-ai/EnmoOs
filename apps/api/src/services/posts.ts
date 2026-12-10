@@ -55,6 +55,7 @@ import type { ServiceUser } from "./actor";
 import { postClientReviewOf, reviewVersion, type ReviewSource } from "./client-review-model";
 import { clipSourceOf } from "./clip-post-refs";
 import { cutVersionDtos, framesPlanOf } from "./cut-versions";
+import { viewerOf, withinScope } from "./client-access";
 
 /*
  * Posts (DESIGN §B "Posts and assets", §E). A PostDto's `currentApproval.canDecide` depends on the
@@ -398,14 +399,15 @@ export async function listPosts(
   user: ServiceUser,
   query: PostListQuery,
 ): Promise<PostDto[]> {
+  const viewer = await viewerOf(deps.prisma, user);
   const rows = await deps.prisma.post.findMany({
-    where: {
+    where: withinScope(viewer, {
       clientId: query.clientId,
       campaignId: query.campaignId,
       status: query.status,
       ...(query.platform ? { platforms: { has: query.platform } } : {}),
       ...(query.campaignId ? {} : { campaign: { status: { not: "ARCHIVED" } } }),
-    },
+    } satisfies Prisma.PostWhereInput),
     include: { ...POST_INCLUDE, campaign: { select: { status: true, createdAt: true } } },
   });
   rows.sort(

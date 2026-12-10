@@ -15,6 +15,8 @@ import type { Deps } from "../../deps";
 import type { ServiceUser } from "../actor";
 import { POST_INCLUDE, toPostDto } from "../posts";
 import { postInFlightScope } from "./scope";
+import { viewerOf } from "../client-access";
+import type { ScopedQuery } from "./scope";
 
 /*
  * GET /v1/dashboard/pipeline (DESIGN §G "PipelineKanban"; Phase 6 unit U3): the seven kanban
@@ -69,8 +71,9 @@ function columnWhere(
 export async function getPipeline(
   deps: Deps,
   user: ServiceUser,
-  query: DashboardQuery,
+  query: DashboardQuery & ScopedQuery,
 ): Promise<PipelineDto> {
+  query = { ...query, viewer: await viewerOf(deps.prisma, user) };
   const scope = postInFlightScope(query);
   const [byStatus, failed, needsAttention] = await Promise.all([
     deps.prisma.post.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),

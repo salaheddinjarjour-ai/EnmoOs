@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest, RouteOptions } from "fastify";
 import fp from "fastify-plugin";
 import { AppError } from "../lib/errors";
 import { authenticate, authenticateWithoutRefresh, currentUser } from "./auth";
+import { guardClients, type ClientAccessDeclaration } from "./client-access";
 
 /*
  * RBAC (DESIGN §E, matrix in @enmo/shared rbac.ts).
@@ -88,6 +89,8 @@ export const rbacPlugin = fp(
   (app: FastifyInstance, _options, done) => {
     const entries: RouteAccessEntry[] = [];
     app.decorate("routeAccess", entries);
+    const clientRules: ClientAccessDeclaration[] = [];
+    app.decorate("clientAccessRules", clientRules);
 
     app.addHook("onRoute", (route) => {
       // CORS preflights are answered by @fastify/cors before any guard could run.
@@ -111,6 +114,19 @@ export const rbacPlugin = fp(
       for (const method of methods) {
         if (method !== "HEAD") entries.push({ method, url: route.url, access });
       }
+      // Which client projects it touches, for an Editor limited to their own.
+      guardClients(route, access, clientRules);
+    });
+    app.addHook("onReady", (ready) => {
+      const missing = clientRules.filter((rule) => rule.rule === "missing");
+      if (missing.length === 0) return ready();
+      ready(
+        new Error(
+          `${missing.length} routes an Editor can call don't say which client projects they touch ` +
+            '(add config: { clients: "none" | "scoped" | "fields" | resolver }, ' +
+            `plugins/client-access.ts): ${missing.map((rule) => `${rule.method} ${rule.url}`).join(", ")}`,
+        ),
+      );
     });
     done();
   },

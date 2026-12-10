@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { formatDate } from "@/components/ui/time";
 import { useCreateInvite } from "@/hooks/useTeam";
+import { ClientAccessFields, type ClientAccessValue } from "./ClientAccessFields";
 import { errorMessage, fieldErrors } from "@/lib/api";
 
 /*
@@ -59,12 +60,17 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
   const create = useCreateInvite();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("EDITOR");
+  const [access, setAccess] = useState<ClientAccessValue>({ clientAccess: "ALL", clientIds: [] });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<CreatedInvite | null>(null);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = CreateInviteRequest.safeParse({ email, role });
+    const parsed = CreateInviteRequest.safeParse({
+      email,
+      role,
+      ...(role === "EDITOR" ? { ...access, clientIds: [...access.clientIds] } : {}),
+    });
     if (!parsed.success) {
       const issues = fieldErrors(parsed.error);
       setErrors(issues.email ? { ...issues, email: t("Enter a valid email address") } : issues);
@@ -150,6 +156,9 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
         hint={ROLE_HINT[role]}
         error={errors.role}
       />
+      {role === "EDITOR" ? (
+        <ClientAccessFields value={access} onChange={setAccess} disabled={create.isPending} />
+      ) : null}
       {formError ? <FormAlert>{formError}</FormAlert> : null}
       <DialogActions>
         <Button variant="ghost" onClick={onClose} disabled={create.isPending}>

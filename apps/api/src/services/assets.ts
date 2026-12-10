@@ -36,6 +36,7 @@ import {
 } from "../orchestrator/takes";
 import { UNFINISHED_STATUSES } from "../orchestrator/tasks";
 import type { ServiceUser } from "./actor";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * The Vault (DESIGN §E "vault", §F): every generated asset, versioned and searchable, and the
@@ -102,9 +103,13 @@ export function toAssetDto(row: AssetRow): AssetDto {
  * Visual Director's takes unless `role` names the Adapter's frames. `inFlight` keeps the takes
  * still queued or rendering, current or not.
  */
-export async function listAssets(deps: Deps, query: AssetListQuery): Promise<AssetListResponse> {
+export async function listAssets(
+  deps: Deps,
+  query: AssetListQuery,
+  viewer: Viewer = ANYONE,
+): Promise<AssetListResponse> {
   const q = query.q?.trim();
-  const where: Prisma.AssetWhereInput = {
+  const where: Prisma.AssetWhereInput = withinScope(viewer, {
     clientId: query.clientId,
     campaignId: query.campaignId,
     postId: query.postId,
@@ -130,7 +135,7 @@ export async function listAssets(deps: Deps, query: AssetListQuery): Promise<Ass
           ],
         }
       : {}),
-  };
+  } satisfies Prisma.AssetWhereInput);
   let after: Prisma.AssetWhereInput | null = null;
   if (query.cursor) {
     const cursor = await deps.prisma.asset.findUnique({

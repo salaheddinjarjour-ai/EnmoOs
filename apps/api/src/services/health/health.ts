@@ -30,6 +30,7 @@ import { conflict, forbidden, notFound } from "../../lib/errors";
 import type { ServiceUser } from "../actor";
 import { recordAudit } from "../audit";
 import { listAlerts } from "../dashboard/alerts";
+import { viewerOf, type Viewer } from "../client-access";
 import { postInFlightScope } from "../dashboard/scope";
 import { skillsForRun } from "../team-skills";
 import { describeBuild } from "./build";
@@ -371,6 +372,8 @@ const LIVE_TASK_STATUSES = [
 ] as const;
 
 interface Scope {
+  /** Who reads it, held to their own client projects. */
+  viewer?: Viewer;
   clientId: string | undefined;
   campaignId: string | undefined;
 }
@@ -389,7 +392,7 @@ async function strandedPosts(deps: Pick<Deps, "prisma" | "clock">, scope: Scope)
   const cutoff = new Date(deps.clock.now().getTime() - STRANDED_AFTER_MS);
   const posts = await deps.prisma.post.findMany({
     where: {
-      ...postInFlightScope({ clientId: scope.clientId }),
+      ...postInFlightScope({ clientId: scope.clientId, viewer: scope.viewer }),
       ...(scope.campaignId ? { campaignId: scope.campaignId } : {}),
       status: { in: [...IN_PRODUCTION] },
       needsAttention: false,
@@ -571,8 +574,9 @@ async function scopeOf(deps: Pick<Deps, "prisma">, query: HealthQuery): Promise<
 }
 
 async function drafts(deps: Deps, user: ServiceUser, query: HealthQuery): Promise<Draft[]> {
-  const scope = await scopeOf(deps, query);
-  if (!scope) return [];
+  const found = await scopeOf(deps, query);
+  if (!found) return [];
+  const scope: Scope = { ...found, viewer: await viewerOf(deps.prisma, user) };
   const scoped = Boolean(scope.clientId ?? scope.campaignId);
   const [alerts, stranded, system] = await Promise.all([
     listAlerts(deps, user, { clientId: scope.clientId }),

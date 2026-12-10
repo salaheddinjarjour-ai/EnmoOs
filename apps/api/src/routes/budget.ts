@@ -13,7 +13,11 @@ export const budgetRoutes: RouteModule = (app) => {
 
   app.get(
     "/budget",
-    { onRequest: requireCap("budget.read"), schema: { response: { 200: BudgetDto } } },
+    {
+      config: { clients: "none" },
+      onRequest: requireCap("budget.read"),
+      schema: { response: { 200: BudgetDto } },
+    },
     () => getBudget(deps),
   );
 };

@@ -30,6 +30,7 @@ export const scheduleProposalsRoutes: RouteModule = (app) => {
   app.get(
     "/schedule-proposals",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("calendar.read"),
       schema: { querystring: SchedulePlanQuery, response: { 200: SchedulePlanResponse } },
     },

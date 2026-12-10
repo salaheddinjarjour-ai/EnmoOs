@@ -23,6 +23,7 @@ import { readerLanguage } from "./reader-language";
 import { activeClient, type ResultsClient } from "./results";
 import { emptyReportNumbers, reportTitle } from "./results-model";
 import { invalidShareLink, resolveShareLink } from "./share-links";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * Client reports, the team's side and the page a client opens (Phase 2, unit E; docs/PHASE_2_PLAN.md).
@@ -75,13 +76,14 @@ export function toReportDto(row: ReportRow): ReportDto {
 export async function listReports(
   deps: Pick<Deps, "prisma" | "config">,
   query: ReportListQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<ReportDto[]> {
   const rows = await deps.prisma.clientReport.findMany({
-    where: {
+    where: withinScope(viewer, {
       client: { archivedAt: null },
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.status ? { status: query.status } : {}),
-    },
+    } satisfies Prisma.ClientReportWhereInput),
     include: REPORT_INCLUDE,
     orderBy: [{ periodEnd: "desc" }, { periodStart: "desc" }, { id: "asc" }],
     // Each row carries its whole data snapshot: without a limit a year of drafts is one huge reply.

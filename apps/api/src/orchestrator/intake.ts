@@ -18,6 +18,7 @@ import { EventBatch } from "./events";
 import { briefableClients } from "../services/client-setup";
 import { lockCampaign } from "./locks";
 import { createAgentMessage, messageCreated } from "./messages";
+import { viewerOf } from "../services/client-access";
 
 /**
  * What the Manager says when the provider refused its request (AgentEscalation API_ERROR): our
@@ -106,6 +107,7 @@ async function readThread(deps: Deps, job: ManagerIntakeJob): Promise<void> {
     where: { id: job.campaignId },
     include: {
       client: true,
+      createdBy: { select: { id: true, role: true, clientAccess: true } },
       thread: {
         select: {
           id: true,
@@ -129,7 +131,11 @@ async function readThread(deps: Deps, job: ManagerIntakeJob): Promise<void> {
 
   // Active clients out of setup only: the Manager can pick no other (the validator holds it to
   // this list), so a brief that names no client cannot land on one still being set up.
-  const clients = await briefableClients(deps.prisma);
+  // Someone limited to their own client projects gets a brief for one of theirs.
+  const clients = await briefableClients(
+    deps.prisma,
+    await viewerOf(deps.prisma, campaign.createdBy),
+  );
   const input: ManagerIntakeInput = {
     thread: messages.map(({ role, kind, agent, content }) => ({ role, kind, agent, content })),
     clients,

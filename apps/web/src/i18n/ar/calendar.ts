@@ -409,7 +409,6 @@ export const calendar: Dictionary = {
   "All {count} of yours": "كل مشاريعك ({count})",
   "Nothing late and no next step in the next two weeks.":
     "لا شيء متأخر، ولا خطوات قادمة خلال الأسبوعين المقبلين.",
-  "Client projects": "مشاريع العملاء",
   "Show all clients": "عرض كل العملاء",
   "Add client": "إضافة عميل",
   "Recent work": "أحدث الأعمال",

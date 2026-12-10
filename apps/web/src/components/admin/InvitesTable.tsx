@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { t, tPlural } from "@/i18n";
 import type { InviteDto, InviteStatus } from "@enmo/shared";
 import { ROLE_LABEL } from "@/i18n/shared";
 import { useState } from "react";
@@ -66,7 +66,19 @@ export function InvitesTable() {
                   <tr key={invite.id} className={ROW_CLASS}>
                     <Td className="tabular-nums text-[12px] text-paper">{invite.email}</Td>
                     <Td label={t("Role")} className="text-paper/90">
-                      {ROLE_LABEL[invite.role]}
+                      <span className="flex flex-col">
+                        <span>{ROLE_LABEL[invite.role]}</span>
+                        {invite.clientAccess === "CHOSEN" ? (
+                          <span className="text-xs text-steel">
+                            {invite.clientCount === 0
+                              ? t("Their own projects only")
+                              : tPlural(invite.clientCount, {
+                                  one: "Their own · {count} project",
+                                  other: "Their own · {count} projects",
+                                })}
+                          </span>
+                        ) : null}
+                      </span>
                     </Td>
                     <Td label={t("Status")}>
                       <Badge tone={STATUS[invite.status].tone}>{STATUS[invite.status].label}</Badge>

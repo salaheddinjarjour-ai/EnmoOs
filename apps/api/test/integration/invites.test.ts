@@ -239,6 +239,8 @@ describe("POST /v1/invites/:token/accept", () => {
         createdAt: expect.any(String) as string,
         phone: "",
         language: null,
+        clientAccess: "ALL",
+        clientIds: [],
       },
       capabilities: capabilitiesFor("MANAGER"),
       // A new account is met by the first sign-in prompt.

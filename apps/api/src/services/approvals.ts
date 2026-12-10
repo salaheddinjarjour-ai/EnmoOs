@@ -29,6 +29,7 @@ import { onPostApproved, type ApprovedPost } from "../orchestrator/publishing";
 import type { ServiceUser } from "./actor";
 import { recordAudit } from "./audit";
 import { POST_INCLUDE, toPostDto } from "./posts";
+import { viewerOf, withinScope } from "./client-access";
 
 /*
  * Approval rounds (DESIGN §D "Request Changes", §E "Approval chain"). Chain rules come from
@@ -118,14 +119,15 @@ export async function listPendingApprovals(
   user: ServiceUser,
   filters: ApprovalListQuery,
 ): Promise<ApprovalRequestDto[]> {
+  const viewer = await viewerOf(deps.prisma, user);
   const rows = await deps.prisma.approvalRequest.findMany({
     where: {
       status: "PENDING",
-      post: {
+      post: withinScope(viewer, {
         clientId: filters.clientId,
         campaignId: filters.campaignId,
         ...(filters.platform ? { platforms: { has: filters.platform } } : {}),
-      },
+      } satisfies Prisma.PostWhereInput),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: REQUEST_INCLUDE,

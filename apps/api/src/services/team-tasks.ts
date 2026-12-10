@@ -18,6 +18,7 @@ import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { activeClient } from "./results";
+import { ANYONE, type Viewer } from "./client-access";
 
 /*
  * Team tasks: the team's own board of who does what, by when. Anyone on the team adds a task,
@@ -186,22 +187,41 @@ async function published(deps: Deps, row: TaskRow): Promise<TeamTaskCardDto> {
 export async function listTeamTasks(
   deps: Deps,
   query: TeamTaskListQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<TeamTaskListResponse> {
   const cutoff = new Date(deps.clock.now().getTime() - query.doneDays * DAY_MS);
+  const mine = tasksOf(viewer);
   const [rows, olderDoneCount] = await Promise.all([
     deps.prisma.teamTask.findMany({
       where: {
         archivedAt: null,
-        OR: [{ status: { not: "DONE" } }, { completedAt: { gte: cutoff } }],
+        AND: [{ OR: [{ status: { not: "DONE" } }, { completedAt: { gte: cutoff } }] }, mine],
       },
       include: INCLUDE,
       orderBy: [{ position: "asc" }, { createdAt: "desc" }, { id: "asc" }],
     }),
     deps.prisma.teamTask.count({
-      where: { archivedAt: null, status: "DONE", completedAt: { lt: cutoff } },
+      where: { archivedAt: null, status: "DONE", completedAt: { lt: cutoff }, ...mine },
     }),
   ]);
   return { items: rows.map(toTeamTaskCardDto), olderDoneCount };
+}
+
+/**
+ * The tasks someone limited to their own client projects sees: those of their projects, and any
+ * given to them or made by them, whatever project they are about.
+ */
+function tasksOf(viewer: Viewer): Prisma.TeamTaskWhereInput {
+  if (viewer.scope.all) return {};
+  const me = viewer.userId;
+  return {
+    OR: [
+      { clientId: { in: [...viewer.scope.ids] } },
+      { createdById: me },
+      { assigneeId: me },
+      { assignees: { some: { userId: me } } },
+    ],
+  };
 }
 
 /* ── Changing ── */

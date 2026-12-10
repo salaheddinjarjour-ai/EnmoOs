@@ -18,6 +18,7 @@ import {
 } from "../services/projects";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import { viewer } from "../plugins/client-access";
 
 /*
  * Projects: what ENMO is doing for a client, stage by stage.
@@ -36,15 +37,17 @@ export const projectRoutes: RouteModule = (app) => {
   app.get(
     "/projects",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("teamTasks.read"),
       schema: { response: { 200: ProjectListResponse } },
     },
-    () => listProjects(deps),
+    async (request) => listProjects(deps, await viewer(request)),
   );
 
   app.post(
     "/projects",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("teamTasks.write"),
       schema: { body: CreateProjectRequest, response: { 201: ProjectDto } },
     },

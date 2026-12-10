@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Role } from "../enums";
+import { ClientAccess, Role } from "../enums";
 import { Email, Id, IsoDateTime, listResponse } from "./common";
 
 export const PersonName = z.string().trim().min(1).max(120);
@@ -41,6 +41,10 @@ export const UserDto = z.object({
   phone: z.string().default(""),
   /** The language they chose for the app; null until they choose, or from an older API. */
   language: AppLanguage.nullable().default(null),
+  /** Which client projects they see (seesEveryClient); ALL from an older API. */
+  clientAccess: ClientAccess.default("ALL"),
+  /** Their own client projects when clientAccess is CHOSEN, by id; else []. */
+  clientIds: z.array(Id).default([]),
 });
 export type UserDto = z.infer<typeof UserDto>;
 
@@ -83,6 +87,20 @@ export const UpdateUserRequest = z
     message: "Provide role and/or isActive",
   });
 export type UpdateUserRequest = z.infer<typeof UpdateUserRequest>;
+
+/** How many client projects one person can be given at once; more is every project. */
+export const CLIENT_ACCESS_MAX = 200;
+
+/**
+ * PUT /v1/users/:id/clients → UserDto (users.manage): which client projects an Editor sees. With
+ * CHOSEN, `clientIds` is the whole list of their projects; with ALL it is ignored and kept, so
+ * switching back restores it.
+ */
+export const SetClientAccessRequest = z.object({
+  clientAccess: ClientAccess,
+  clientIds: z.array(Id).max(CLIENT_ACCESS_MAX).default([]),
+});
+export type SetClientAccessRequest = z.infer<typeof SetClientAccessRequest>;
 
 /**
  * PUT /v1/users/:id/whatsapp → UserDto. The person sets their own number; an admin

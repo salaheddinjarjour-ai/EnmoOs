@@ -12,6 +12,7 @@ export const providerUsageRoutes: RouteModule = (app) => {
   app.get(
     "/provider-usage",
     {
+      config: { clients: "none" },
       onRequest: requireCap("budget.read"),
       schema: { querystring: ProviderUsageQuery, response: { 200: ProviderUsageDto } },
     },

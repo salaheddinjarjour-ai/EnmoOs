@@ -12,7 +12,11 @@ export const capabilitiesRoutes: RouteModule = (app) => {
 
   app.get(
     "/capabilities",
-    { onRequest: authenticate, schema: { response: { 200: CapabilitiesResponse } } },
+    {
+      config: { clients: "none" },
+      onRequest: authenticate,
+      schema: { response: { 200: CapabilitiesResponse } },
+    },
     () => capabilities,
   );
 };

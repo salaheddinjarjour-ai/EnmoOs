@@ -19,6 +19,7 @@ import { parseStored } from "../lib/stored";
 import { entityUpdated } from "../realtime/entity";
 import type { ServiceUser } from "./actor";
 import { activeClient } from "./results";
+import { ANYONE, type Viewer } from "./client-access";
 
 /*
  * Projects: what ENMO is doing for a client, followed stage by stage (a system project from the
@@ -154,9 +155,19 @@ async function published(deps: Deps, row: ProjectRow): Promise<ProjectDto> {
 
 /* ── Reading ── */
 
-export async function listProjects(deps: Deps): Promise<ProjectListResponse> {
+export async function listProjects(
+  deps: Deps,
+  viewer: Viewer = ANYONE,
+): Promise<ProjectListResponse> {
+  const me = viewer.userId;
   const rows = await deps.prisma.project.findMany({
-    where: { archivedAt: null },
+    // Someone limited to their own client projects sees those, and the ones they own or started.
+    where: viewer.scope.all
+      ? { archivedAt: null }
+      : {
+          archivedAt: null,
+          OR: [{ clientId: { in: [...viewer.scope.ids] } }, { ownerId: me }, { createdById: me }],
+        },
     include: INCLUDE,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });

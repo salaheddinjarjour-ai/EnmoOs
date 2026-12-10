@@ -18,6 +18,7 @@ import { randomToken, sha256 } from "../lib/tokens";
 import { newestEventId } from "../realtime/sse";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
 import type { LoginResult } from "./auth";
+import { givableClients } from "./client-access";
 import { createSession, deleteSessionByToken, type RequestMeta } from "./sessions";
 import { USER_DTO_SELECT, hashPassword, isUniqueViolation, toSessionResponse } from "./users";
 
@@ -42,6 +43,8 @@ const INVITE_SELECT = {
   id: true,
   email: true,
   role: true,
+  clientAccess: true,
+  clientIds: true,
   expiresAt: true,
   acceptedAt: true,
   revokedAt: true,
@@ -56,6 +59,8 @@ export function toInviteDto(row: InviteRow, now: Date): InviteDto {
     id: row.id,
     email: row.email,
     role: row.role,
+    clientAccess: row.clientAccess,
+    clientCount: row.clientIds.length,
     status: inviteStatus(row, now),
     invitedBy: row.invitedBy,
     expiresAt: row.expiresAt.toISOString(),
@@ -104,10 +109,15 @@ export async function createInvite(
       });
     }
 
+    // Only an Editor can be limited; an admin or manager sees every client project.
+    const limited = input.role === "EDITOR" && input.clientAccess === "CHOSEN";
+    const clientIds = limited ? await givableClients(tx, input.clientIds) : [];
     const invite = await tx.invite.create({
       data: {
         email: input.email,
         role: input.role,
+        clientAccess: limited ? "CHOSEN" : "ALL",
+        clientIds,
         tokenHash: sha256(token),
         invitedById: context.actorId,
         // From the injected clock, so createdAt and expiresAt are exactly INVITE_TTL_DAYS apart.
@@ -121,7 +131,13 @@ export async function createInvite(
       action: AUDIT_ACTIONS.userInvite,
       entityType: AUDIT_ENTITY.invite,
       entityId: invite.id,
-      data: { email: invite.email, role: invite.role, supersededInviteIds },
+      data: {
+        email: invite.email,
+        role: invite.role,
+        clientAccess: invite.clientAccess,
+        clientIds: invite.clientIds,
+        supersededInviteIds,
+      },
       ip: context.ip,
     });
     return { invite: toInviteDto(invite, now), token, acceptPath: inviteAcceptPath(token) };
@@ -182,6 +198,9 @@ async function findPendingInvite(prisma: DbClient, token: string, now: Date) {
       id: true,
       email: true,
       role: true,
+      clientAccess: true,
+      clientIds: true,
+      invitedById: true,
       expiresAt: true,
       acceptedAt: true,
       revokedAt: true,
@@ -233,14 +252,34 @@ export async function acceptInvite(
         throw accountExists();
       }
 
-      const user = await tx.user.create({
+      const created = await tx.user.create({
         data: {
           email: invite.email,
           name: input.name,
           role: invite.role,
+          clientAccess: invite.clientAccess,
           passwordHash,
           lastLoginAt: now,
         },
+        select: { id: true },
+      });
+      // The projects they were given, less any archived since the invite was made.
+      if (invite.clientAccess === "CHOSEN" && invite.clientIds.length > 0) {
+        const open = await tx.client.findMany({
+          where: { id: { in: invite.clientIds }, archivedAt: null },
+          select: { id: true },
+        });
+        await tx.clientMember.createMany({
+          data: open.map((client) => ({
+            userId: created.id,
+            clientId: client.id,
+            addedById: invite.invitedById,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: created.id },
         select: USER_DTO_SELECT,
       });
       if (previousToken) await deleteSessionByToken(tx, previousToken);

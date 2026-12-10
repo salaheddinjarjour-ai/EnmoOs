@@ -12,6 +12,8 @@ import {
   streamEvents,
 } from "../realtime/sse";
 import type { RouteModule } from "../types";
+import { viewer } from "../plugins/client-access";
+import { eventVisible, viewerOf } from "../services/client-access";
 
 /*
  * Realtime (DESIGN §D "Endpoint"):
@@ -61,13 +63,20 @@ export function createEventsRoutes(options: EventsRoutesOptions = {}): RouteModu
 
     app.get(
       "/events",
-      { onRequest: authenticateWithoutRefresh, schema: { querystring: EventsQuery } },
+      {
+        config: { clients: "scoped" },
+        onRequest: authenticateWithoutRefresh,
+        schema: { querystring: EventsQuery },
+      },
       async (request, reply) => {
         const lastEventId = resolveLastEventId(
           request.headers["last-event-id"],
           request.query.lastEventId,
         );
         const channels = await resolveChannels(prisma, request.query.threadId);
+        // Who may see what is read again with each session check, so a change an admin makes
+        // reaches a stream that is already open within a minute or so.
+        let seen = await viewer(request);
         try {
           await hub.start();
         } catch (error) {
@@ -83,8 +92,13 @@ export function createEventsRoutes(options: EventsRoutesOptions = {}): RouteModu
           signal: shutdown.signal,
           session: {
             everyMs: options.sessionCheckMs ?? SSE_SESSION_CHECK_MS,
-            isValid: async () => (await resolveSessionUser(request, { refresh: false })) !== null,
+            isValid: async () => {
+              const user = await resolveSessionUser(request, { refresh: false });
+              if (user) seen = await viewerOf(prisma, user);
+              return user !== null;
+            },
           },
+          allows: (event) => eventVisible(seen, event),
         });
       },
     );

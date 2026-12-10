@@ -21,6 +21,7 @@ import { notFound } from "../lib/errors";
 import { parseStored } from "../lib/stored";
 import { dateFromIsoDate, isoDate } from "../orchestrator/context";
 import { refNumber } from "../orchestrator/progress";
+import { ANYONE, withinScope, type Viewer } from "./client-access";
 
 /*
  * The calendar read model (DESIGN §E "calendar", §G MonthGrid). Each client's items sit on its own
@@ -90,9 +91,14 @@ function baseOf(
 }
 
 /** The name and zone of every client the range can show (archived ones keep their jobs), by id. */
-async function clientsOf(db: DbClient, query: CalendarQuery): Promise<Map<string, CalendarClient>> {
+async function clientsOf(
+  db: DbClient,
+  query: CalendarQuery,
+  viewer: Viewer,
+): Promise<Map<string, CalendarClient>> {
   const clients = await db.client.findMany({
-    where: query.clientId ? { id: query.clientId } : {},
+    // Every item is placed by its client: one the person doesn't see is left out with it.
+    where: withinScope(viewer, query.clientId ? { id: query.clientId } : {}, "id"),
     select: { id: true, name: true, timezone: true },
   });
   return new Map(clients.map(({ id, ...client }) => [id, client]));
@@ -319,10 +325,11 @@ function compareItems({ item: a, ref: refA }: Placed, { item: b, ref: refB }: Pl
 export async function listCalendar(
   deps: Pick<Deps, "prisma">,
   query: CalendarQuery,
+  viewer: Viewer = ANYONE,
 ): Promise<CalendarResponse> {
   const db = deps.prisma;
   const [clients, jobs, proposals, posts, thumbs] = await Promise.all([
-    clientsOf(db, query),
+    clientsOf(db, query, viewer),
     jobsNearRange(db, query),
     proposalsNearRange(db, query),
     postsPlannedInRange(db, query),

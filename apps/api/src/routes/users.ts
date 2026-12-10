@@ -5,6 +5,7 @@ import {
   CreatePasswordResetResponse,
   IdParams,
   PasswordResetListResponse,
+  SetClientAccessRequest,
   SetWhatsAppRequest,
   TeamDirectoryResponse,
   UpdateUserRequest,
@@ -20,7 +21,13 @@ import {
   createPasswordReset,
   listPasswordResets,
 } from "../services/password-resets";
-import { listTeamDirectory, listUsers, setWhatsAppNumber, updateUser } from "../services/users";
+import {
+  listTeamDirectory,
+  listUsers,
+  setClientAccess,
+  setWhatsAppNumber,
+  updateUser,
+} from "../services/users";
 import { MINUTE_MS } from "../lib/clock";
 import type { RouteModule } from "../types";
 
@@ -33,6 +40,8 @@ import type { RouteModule } from "../types";
  *   PUT /users/:id/whatsapp (teamTasks.read)
  * and, for someone who forgot their password, the one-time link an admin makes them:
  *   GET /users/password-resets · POST and DELETE /users/:id/password-reset (users.manage)
+ * and which client projects an Editor sees:
+ *   PUT /users/:id/clients (users.manage)
  */
 
 /** The admin's own password is asked for each link; guessing it is throttled per admin. */
@@ -58,7 +67,11 @@ export const usersRoutes: RouteModule = (app) => {
 
   app.get(
     "/users/directory",
-    { onRequest: requireCap("clients.read"), schema: { response: { 200: TeamDirectoryResponse } } },
+    {
+      config: { clients: "none" },
+      onRequest: requireCap("clients.read"),
+      schema: { response: { 200: TeamDirectoryResponse } },
+    },
     async () => ({ items: await listTeamDirectory(app.deps.prisma) }),
   );
 
@@ -77,8 +90,22 @@ export const usersRoutes: RouteModule = (app) => {
   );
 
   app.put(
+    "/users/:id/clients",
+    {
+      onRequest: requireCap("users.manage"),
+      schema: { params: IdParams, body: SetClientAccessRequest, response: { 200: UserDto } },
+    },
+    (request) =>
+      setClientAccess(app.deps.prisma, request.params.id, request.body, {
+        actorId: currentUser(request).id,
+        ip: request.clientIp,
+      }),
+  );
+
+  app.put(
     "/users/:id/whatsapp",
     {
+      config: { clients: "none" },
       onRequest: requireCap("teamTasks.read"),
       schema: { params: IdParams, body: SetWhatsAppRequest, response: { 200: UserDto } },
     },

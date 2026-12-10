@@ -49,6 +49,7 @@ export const clipsRoutes: RouteModule = (app) => {
   app.get(
     "/clips",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("uploads.read"),
       schema: { querystring: ClipListQuery, response: { 200: ClipListResponse } },
     },
@@ -77,6 +78,7 @@ export const clipsRoutes: RouteModule = (app) => {
   app.post(
     "/clips/find",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("clips.manage"),
       schema: { body: ClipUploadBody, response: { 202: ClipListResponse } },
     },
@@ -87,6 +89,7 @@ export const clipsRoutes: RouteModule = (app) => {
   app.post(
     "/clips/render",
     {
+      config: { clients: "fields" },
       onRequest: requireCap("clips.manage"),
       schema: { body: ClipUploadBody, response: { 202: ClipListResponse } },
     },

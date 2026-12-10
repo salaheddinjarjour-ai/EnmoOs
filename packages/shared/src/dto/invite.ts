@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { Role } from "../enums";
+import { ClientAccess, Role } from "../enums";
 import { NewPassword } from "./auth";
 import { Email, Id, IsoDateTime, UserRef, listResponse } from "./common";
-import { PersonName } from "./user";
+import { CLIENT_ACCESS_MAX, PersonName } from "./user";
 
 export const INVITE_TTL_DAYS = 7;
 
@@ -29,6 +29,9 @@ export const InviteDto = z.object({
   id: Id,
   email: Email,
   role: Role,
+  /** What they will see once they accept, and how many client projects they start with. */
+  clientAccess: ClientAccess.default("ALL"),
+  clientCount: z.int().nonnegative().default(0),
   status: InviteStatus,
   invitedBy: UserRef,
   expiresAt: IsoDateTime,
@@ -42,6 +45,12 @@ export type InviteDto = z.infer<typeof InviteDto>;
 export const CreateInviteRequest = z.object({
   email: Email,
   role: Role,
+  /**
+   * For an Editor: every client project (ALL, the ones that exist and the ones to come), or only
+   * their own (CHOSEN): the ones they start, and `clientIds` from today. Ignored for other roles.
+   */
+  clientAccess: ClientAccess.default("ALL"),
+  clientIds: z.array(Id).max(CLIENT_ACCESS_MAX).default([]),
 });
 export type CreateInviteRequest = z.infer<typeof CreateInviteRequest>;
 

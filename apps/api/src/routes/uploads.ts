@@ -40,6 +40,8 @@ import {
 } from "../services/uploads";
 import type { RouteModule } from "../types";
 import { serviceUserOf } from "./context";
+import type { ClientRule, ClientTouch } from "../plugins/client-access";
+import { viewer } from "../plugins/client-access";
 
 /*
  * Uploads, voice notes and transcripts (Phase 2, unit B):
@@ -196,11 +198,13 @@ export const uploadsRoutes: RouteModule = async (app) => {
     (seconds) => `You are starting uploads too fast. Try again in ${seconds}s.`,
   );
 
-  const tusAccess = { onRequest: requireCap("uploads.write"), config: { rawUploadBody: true } };
+  const tusAccess = { onRequest: requireCap("uploads.write") } as const;
   app.route({
     method: "POST",
     url: "/uploads/tus",
     ...tusAccess,
+    // The client project (and campaign) a new upload is for are in its Upload-Metadata header.
+    config: { rawUploadBody: true, clients: tusTouches },
     preHandler: createRateLimit,
     handler: handleTus,
   });
@@ -208,6 +212,8 @@ export const uploadsRoutes: RouteModule = async (app) => {
     method: ["HEAD", "PATCH", "DELETE"],
     url: "/uploads/tus/:id",
     ...tusAccess,
+    // Only the person who started an upload goes on with it (requireOwnTusUpload).
+    config: { rawUploadBody: true, clients: "none" },
     handler: handleTus,
   });
 
@@ -216,10 +222,11 @@ export const uploadsRoutes: RouteModule = async (app) => {
   app.get(
     "/uploads",
     {
+      config: { clients: "scoped" },
       onRequest: requireCap("uploads.read"),
       schema: { querystring: UploadListQuery, response: { 200: UploadListResponse } },
     },
-    (request) => listUploads(deps, request.query),
+    async (request) => listUploads(deps, request.query, await viewer(request)),
   );
 
   app.get(
@@ -308,4 +315,43 @@ export const uploadsRoutes: RouteModule = async (app) => {
       return reply.status(202).send(upload);
     },
   );
+};
+
+/** tus's Upload-Metadata: "key base64value,key base64value". */
+function tusMetadata(header: string | string[] | undefined): Map<string, string> {
+  const entries = [header ?? ""]
+    .flat()
+    .join(",")
+    .split(",")
+    .map((pair) => pair.trim().split(/\s+/))
+    .filter(([key]) => key);
+  return new Map(
+    entries.map(([key, value]) => [
+      key!,
+      value ? Buffer.from(value, "base64").toString("utf8") : "",
+    ]),
+  );
+}
+
+/** The client project and campaign a new upload names, for plugins/client-access.ts. */
+const tusTouches: ClientRule = async (request) => {
+  const metadata = tusMetadata(request.headers["upload-metadata"]);
+  const touches: ClientTouch[] = [];
+  const clientId = metadata.get("clientId");
+  if (clientId) touches.push({ clientId, what: "Client" });
+  const campaignId = metadata.get("campaignId");
+  if (campaignId) {
+    const campaign = await request.server.deps.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { clientId: true, createdById: true },
+    });
+    if (campaign) {
+      touches.push({
+        clientId: campaign.clientId,
+        people: [campaign.createdById],
+        what: "Campaign",
+      });
+    }
+  }
+  return touches;
 };
