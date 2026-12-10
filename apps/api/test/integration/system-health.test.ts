@@ -56,9 +56,13 @@ beforeAll(async () => {
   t = await buildTestApp({
     // A route that fails, to see what a server error leaves behind.
     routes: (app) => {
-      app.get("/boom", { onRequest: requireCap("dashboard.read") }, () => {
-        throw new Error("the client's words: launch the secret flavour on Friday");
-      });
+      app.get(
+        "/boom",
+        { onRequest: requireCap("dashboard.read"), config: { clients: "none" } },
+        () => {
+          throw new Error("the client's words: launch the secret flavour on Friday");
+        },
+      );
     },
   });
 });

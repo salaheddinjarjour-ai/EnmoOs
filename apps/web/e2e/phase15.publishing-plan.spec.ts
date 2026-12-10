@@ -823,7 +823,8 @@ test("Results say where the numbers come from, and no figure that counts test nu
     const [shown] = (await apiGet<ResultsResponse>(page, "/results", { clientId, campaignId }))
       .posts;
     await page.setViewportSize(PHONE);
-    expect(await sideways(page)).toBe(0);
+    // The layout settles a moment after the resize.
+    await expect.poll(() => sideways(page)).toBe(0);
     expect(await figureHeaders()).toEqual(["Posts", expect.stringMatching(/^Instagram/)]);
     for (const name of ["By platform", "By post type", "Every post"]) {
       const scroller = page.getByRole("region", { name }).locator(".overflow-x-auto");

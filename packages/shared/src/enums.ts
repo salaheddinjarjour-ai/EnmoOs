@@ -258,6 +258,7 @@ export type MediaPlanStatus = z.infer<typeof MediaPlanStatus>;
 /** Name → schema for every Prisma-mirrored enum; the db drift test iterates this. */
 export const PRISMA_ENUMS = {
   Role,
+  ClientAccess,
   Platform,
   PostType,
   PostStatus,

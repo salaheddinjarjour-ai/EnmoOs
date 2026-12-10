@@ -165,9 +165,12 @@ function UserRow({
               size="sm"
               variant="ghost"
               className="-ms-3"
-              aria-label={t("Client projects for {user}", { user: user.name })}
               onClick={() => setChoosingProjects(true)}
             >
+              {/* Heard first, and the words on the button stay part of its name. */}
+              <span className="sr-only">
+                {t("Client projects for {user}", { user: user.name })}:{" "}
+              </span>
               {user.clientAccess === "ALL"
                 ? t("All projects")
                 : tPlural(user.clientIds.length, {
