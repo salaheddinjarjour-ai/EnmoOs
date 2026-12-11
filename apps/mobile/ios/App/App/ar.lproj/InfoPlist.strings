@@ -1,0 +1,5 @@
+/* ما يعرضه iOS عندما يطلب ENMO OS الكاميرا أو الصور أو الميكروفون أول مرة (Info.plist). */
+"NSCameraUsageDescription" = "يستخدم ENMO OS الكاميرا عندما تلتقط صورة أو فيديو لرفعه، مثل لقطات لأحد العملاء.";
+"NSPhotoLibraryUsageDescription" = "يفتح ENMO OS صورك عندما تختار صورًا أو مقاطع فيديو لرفعها.";
+"NSPhotoLibraryAddUsageDescription" = "يحفظ ENMO OS في صورك ما تختار حفظه من صور ومقاطع فيديو.";
+"NSMicrophoneUsageDescription" = "يستخدم ENMO OS الميكروفون عندما تسجّل فيديو لرفعه.";

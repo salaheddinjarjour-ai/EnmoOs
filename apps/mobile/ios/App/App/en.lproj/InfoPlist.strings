@@ -1,0 +1,5 @@
+/* What iOS shows when ENMO OS first asks for the camera, photos or microphone (Info.plist). */
+"NSCameraUsageDescription" = "ENMO OS uses the camera when you take a photo or video to upload, such as footage for a client.";
+"NSPhotoLibraryUsageDescription" = "ENMO OS opens your photos when you choose pictures or videos to upload.";
+"NSPhotoLibraryAddUsageDescription" = "ENMO OS saves the pictures and videos you choose to keep in your photos.";
+"NSMicrophoneUsageDescription" = "ENMO OS uses the microphone when you record a video to upload.";
