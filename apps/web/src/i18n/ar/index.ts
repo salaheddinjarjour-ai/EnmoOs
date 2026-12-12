@@ -5,6 +5,7 @@ import { chat } from "./chat";
 import { clients } from "./clients";
 import { common } from "./common";
 import { lab } from "./lab";
+import { legal } from "./legal";
 import { post } from "./post";
 import { server } from "./server";
 import { shell } from "./shell";
@@ -23,6 +24,7 @@ export const PARTS = {
   lab,
   post,
   team,
+  legal,
   agents,
   server,
 } as const;

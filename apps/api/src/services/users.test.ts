@@ -31,7 +31,7 @@ describe("planUserUpdate", () => {
   const editor = { id: "editor", role: "EDITOR" as Role, isActive: true };
 
   function plan(
-    target: { id: string; role: Role; isActive: boolean },
+    target: { id: string; role: Role; isActive: boolean; deletedAt?: Date | null },
     request: { role?: Role; isActive?: boolean },
     activeAdminCount = 2,
   ): UserChanges {
@@ -76,6 +76,16 @@ describe("planUserUpdate", () => {
     expect(plan(admin("other"), { role: "MANAGER" }, 2)).toEqual({
       role: { from: "ADMIN", to: "MANAGER" },
     });
+  });
+
+  it("never reactivates or changes a deleted account, but allows a no-op on it", () => {
+    const deleted = { id: "gone", role: "EDITOR" as Role, isActive: false, deletedAt: new Date() };
+    expect(rejection(() => plan(deleted, { isActive: true }))).toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringMatching(/Deleted accounts can't be reactivated/) as string,
+    });
+    expect(rejection(() => plan(deleted, { role: "MANAGER" })).code).toBe("CONFLICT");
+    expect(plan(deleted, { isActive: false })).toEqual({});
   });
 
   it("lets an inactive admin be changed freely (they are not counted)", () => {

@@ -56,3 +56,10 @@ export const ChangePasswordRequest = z
     path: ["newPassword"],
   });
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
+
+/**
+ * POST /v1/auth/delete-account → 204: the signed-in person deletes their own account. Their
+ * password confirms it is them; a wrong one is a field error on `password`, as for a change.
+ */
+export const DeleteAccountRequest = z.object({ password: SubmittedPassword });
+export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequest>;

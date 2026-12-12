@@ -3,9 +3,13 @@ import {
   CreateProjectNoteRequest,
   CreateProjectRequest,
   PROJECT_STAGES,
+  ProjectStatus,
   UpdateProjectRequest,
+  findProjectStageStatus,
   isProjectStage,
   nextProjectStage,
+  projectStageStatus,
+  projectStageStatuses,
 } from "../src";
 
 describe("project stages", () => {
@@ -39,6 +43,50 @@ describe("project stages", () => {
   it("knows a track's own stages", () => {
     expect(isProjectStage("SYSTEM", "build")).toBe(true);
     expect(isProjectStage("MONTHLY", "build")).toBe(false);
+  });
+});
+
+describe("each stage's own statuses", () => {
+  const stages = [...PROJECT_STAGES.SYSTEM, ...PROJECT_STAGES.MONTHLY];
+
+  it("gives every stage one of each kind, under keys of its own", () => {
+    const keys = stages.flatMap((stage) => stage.statuses.map((status) => status.key));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const stage of stages) {
+      for (const status of stage.statuses)
+        expect(status.key.startsWith(`${stage.key}.`)).toBe(true);
+      expect(new Set(stage.statuses.map((status) => status.status))).toEqual(
+        new Set(ProjectStatus.options),
+      );
+    }
+  });
+
+  it("starts each stage where nothing has begun", () => {
+    expect(PROJECT_STAGES.SYSTEM[0]!.statuses[0]).toMatchObject({
+      key: "offer.new",
+      status: "WAITING_START",
+    });
+    for (const stage of stages) expect(stage.statuses[0]!.status).toBe("WAITING_START");
+  });
+
+  it("differs from stage to stage", () => {
+    const labels = (stage: string) =>
+      projectStageStatuses("SYSTEM", stage).map((status) => status.label);
+    expect(labels("offer")).toContain("Offer sent, waiting for an answer");
+    expect(labels("offer")).not.toContain("In development");
+    expect(labels("build")).toContain("In development");
+    expect(projectStageStatuses("SYSTEM", "plan")).toEqual([]);
+  });
+
+  it("shows the stage's status chosen, and none for one from before or one saying otherwise", () => {
+    expect(projectStageStatus("SYSTEM", "offer", "offer.meeting", "RUNNING")?.key).toBe(
+      "offer.meeting",
+    );
+    expect(projectStageStatus("SYSTEM", "discover", null, "DONE")).toBeNull();
+    expect(projectStageStatus("SYSTEM", "build", "offer.sent", "WAITING_CLIENT")).toBeNull();
+    expect(projectStageStatus("SYSTEM", "build", "build.design", "PAUSED")).toBeNull();
+    expect(findProjectStageStatus("report.sent")?.label).toBe("Report sent");
+    expect(findProjectStageStatus("nowhere")).toBeNull();
   });
 });
 

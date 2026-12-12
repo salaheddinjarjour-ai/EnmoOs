@@ -6,3 +6,5 @@ docs/*.md
 apps/api/test/fixtures/site
 # Generated engineering plans: kept as delivered, their provenance digests cover the text.
 docs/plans/*-gitnexus-plan-*.md
+# The iPhone app's Xcode project: Xcode writes these files in its own style.
+apps/mobile/ios

@@ -74,6 +74,13 @@ const ROUTES: readonly RouteCase[] = [
       newPassword: "a-different-passphrase",
     }),
   },
+  // A wrong password: refused before anything is erased.
+  {
+    method: "POST",
+    route: "/v1/auth/delete-account",
+    access: "session",
+    payload: () => ({ password: "not-the-current-password" }),
+  },
 
   {
     method: "POST",

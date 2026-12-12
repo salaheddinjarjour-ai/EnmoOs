@@ -9,6 +9,7 @@ import {
   PersonName,
   can,
   capabilitiesFor,
+  type DeleteAccountRequest,
   type Role,
   type SessionResponse,
   type SetClientAccessRequest,
@@ -19,7 +20,7 @@ import {
 } from "@enmo/shared";
 import { hash, verify } from "@node-rs/argon2";
 import { z } from "zod";
-import { conflict, forbidden, notFound } from "../lib/errors";
+import { AppError, conflict, forbidden, notFound } from "../lib/errors";
 import { randomToken } from "../lib/tokens";
 import { AUDIT_ENTITY, recordAudit } from "./audit";
 import { givableClients } from "./client-access";
@@ -27,8 +28,9 @@ import { revokeResetLinksBy, revokeResetLinksFor } from "./password-reset-links"
 import { deleteUserSessions } from "./sessions";
 
 /*
- * User accounts: DTO mapping, password hashing, ADMIN user management (DESIGN §E) and the two ways
- * an ADMIN is created without an invite (create-admin CLI, SEED_ADMIN_* on boot).
+ * User accounts: DTO mapping, password hashing, ADMIN user management (DESIGN §E), a person
+ * deleting their own account, and the two ways an ADMIN is created without an invite (create-admin
+ * CLI, SEED_ADMIN_* on boot).
  */
 
 type Db = DbClient | DbTransaction;
@@ -109,9 +111,13 @@ export function toSessionResponse(user: UserDtoRow, lastEventId: string): Sessio
 
 // ── ADMIN user management ───────────────────────────────────────────────────
 
-/** Every account, active or not, oldest first (the admin users screen). */
+/**
+ * Every account, active or not, oldest first (the admin users screen). A deleted one is left out:
+ * nothing about it is left to manage, and it can't be reactivated.
+ */
 export async function listUsers(db: Db): Promise<UserDto[]> {
   const users = await db.user.findMany({
+    where: { deletedAt: null },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: USER_DTO_SELECT,
   });
@@ -175,12 +181,12 @@ export interface UserChanges {
 
 /**
  * The guard rails on PATCH /users/:id, as a pure function: nobody may demote or deactivate
- * themself, and the last active ADMIN can never be demoted or deactivated. Returns only the fields
- * that actually change (empty for a no-op request).
+ * themself, the last active ADMIN can never be demoted or deactivated, and a deleted account can't
+ * be changed at all. Returns only the fields that actually change (empty for a no-op request).
  */
 export function planUserUpdate(input: {
   actorId: string;
-  target: UserState;
+  target: UserState & { deletedAt?: Date | null };
   request: UpdateUserRequest;
   activeAdminCount: number;
 }): UserChanges {
@@ -193,6 +199,9 @@ export function planUserUpdate(input: {
   if (isActive !== target.isActive) changes.isActive = { from: target.isActive, to: isActive };
   if (!changes.role && !changes.isActive) return changes;
 
+  // Its name, email and password are gone for good: reactivated, it would be an account nobody
+  // can sign in to, under a name that is no one's.
+  if (target.deletedAt) throw conflict("Deleted accounts can't be reactivated or changed");
   if (target.id === actorId) {
     throw conflict("You can't change your own role or deactivate yourself");
   }
@@ -242,7 +251,10 @@ export async function updateUser(
     });
     if (!actor?.isActive || !can(actor.role, "users.manage")) throw forbidden();
 
-    const target = await tx.user.findUnique({ where: { id: userId }, select: USER_DTO_SELECT });
+    const target = await tx.user.findUnique({
+      where: { id: userId },
+      select: { ...USER_DTO_SELECT, deletedAt: true },
+    });
     if (!target) throw notFound("User");
 
     const changes = planUserUpdate({
@@ -328,6 +340,113 @@ async function revokePendingInvitesFrom(
     select: { id: true },
   });
   return revoked.map(({ id }) => id);
+}
+
+// ── Deleting one's own account ──────────────────────────────────────────────
+
+/** What a deleted account is called wherever its work is shown. */
+export const DELETED_USER_NAME = "Deleted user";
+
+/** Unique per account, and nobody can receive mail there: .invalid is reserved (RFC 2606). */
+export function deletedUserEmail(userId: string): string {
+  return `deleted-${userId}@deleted.invalid`;
+}
+
+/** Not an argon2 hash, so verifyPassword() is false for every password typed against it. */
+const DELETED_PASSWORD_HASH = "!deleted";
+
+export interface DeleteAccountContext {
+  now: Date;
+}
+
+/**
+ * POST /auth/delete-account: the signed-in person deletes their own account (the App Store asks
+ * that it can be done in the app). Their password confirms it; a wrong one is a field error (400),
+ * not a 401, because a 401 tells the web client the session itself is gone.
+ *
+ * The row stays, so the tasks, posts and comments they made stay with the team under "Deleted
+ * user". What said who they were goes: name, email (the old one is free for a new account), WhatsApp
+ * number, password, language, every session, their reset links and the invites sent to them. As
+ * when an admin deactivates someone, the invites and reset links they made for others stop working
+ * too. Runs under the same lock as updateUser, so the last active admin can't leave the workspace
+ * without one by deleting themself while another admin is being demoted.
+ */
+export async function deleteOwnAccount(
+  prisma: DbClient,
+  userId: string,
+  input: DeleteAccountRequest,
+  context: DeleteAccountContext,
+): Promise<void> {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { passwordHash: true },
+  });
+  if (!(await verifyPassword(user.passwordHash, input.password))) {
+    const message = "That isn't your password";
+    throw new AppError("VALIDATION_FAILED", message, {
+      details: { issues: [{ path: "password", message }] },
+    });
+  }
+
+  const { now } = context;
+  await prisma.$transaction(async (tx) => {
+    const activeAdmins = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "User" WHERE role = 'ADMIN' AND "isActive" = true FOR UPDATE`;
+    if (activeAdmins.length === 1 && activeAdmins[0]?.id === userId) {
+      throw conflict(
+        "You're the only admin. Make someone else an admin first, then delete your account.",
+      );
+    }
+
+    const before = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, email: true, role: true, isActive: true },
+    });
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        name: DELETED_USER_NAME,
+        email: deletedUserEmail(userId),
+        phone: "",
+        passwordHash: DELETED_PASSWORD_HASH,
+        passwordResetRequestedAt: null,
+        language: null,
+        isActive: false,
+        deletedAt: now,
+      },
+    });
+
+    const sessionsRevoked = await deleteUserSessions(tx, userId);
+    await tx.passwordReset.deleteMany({ where: { userId } });
+    const resetLinksRevoked = await revokeResetLinksBy(tx, userId, now);
+    const invitesRevoked = await revokePendingInvitesFrom(tx, userId, now);
+    // Invites sent to the old address: a pending one can't be used any more, and none keeps the
+    // address on the admin's invites list.
+    const { count: invitesToThemRevoked } = await tx.invite.updateMany({
+      where: { email: before.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+      data: { revokedAt: now },
+    });
+    await tx.invite.updateMany({
+      where: { email: before.email },
+      data: { email: deletedUserEmail(userId) },
+    });
+    const stalled = await chainsStalledBy(tx, before);
+
+    await recordAudit(tx, {
+      actorId: userId,
+      action: AUDIT_ACTIONS.userDeletedSelf,
+      entityType: AUDIT_ENTITY.user,
+      entityId: userId,
+      // What was stopped, never who they were. No IP either: it would point back to the person.
+      data: {
+        sessionsRevoked,
+        ...(invitesRevoked.length > 0 ? { invitesRevoked } : {}),
+        ...(invitesToThemRevoked > 0 ? { invitesToThemRevoked } : {}),
+        ...(resetLinksRevoked > 0 ? { resetLinksRevoked } : {}),
+        ...(stalled.length > 0 ? { approvalChainsStalled: stalled } : {}),
+      },
+    });
+  });
 }
 
 // ── Accounts created without an invite ──────────────────────────────────────

@@ -3,12 +3,12 @@
 import { t } from "@/i18n";
 import { LoginRequest } from "@enmo/shared";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { ApiError, errorMessage } from "@/lib/api";
-import { postLoginPath, useLogin, useMe } from "@/lib/auth";
+import { ACCOUNT_DELETED_PARAM, postLoginPath, useLogin, useMe } from "@/lib/auth";
 import { AuthLayout, AuthPanel } from "./AuthLayout";
 
 function loginErrorMessage(error: unknown): string {
@@ -18,7 +18,16 @@ function loginErrorMessage(error: unknown): string {
   return errorMessage(error);
 }
 
+// Where the account menu sends someone who just deleted their account (DeleteAccountDialog). Read
+// through useSyncExternalStore: only the browser knows the address, and it doesn't change while the
+// page is open, so there is nothing to subscribe to.
+const keepStill = () => () => {};
+const accountDeletedNow = () =>
+  new URLSearchParams(window.location.search).get(ACCOUNT_DELETED_PARAM) === "1";
+const accountDeletedOnServer = () => false;
+
 export function LoginScreen() {
+  const accountDeleted = useSyncExternalStore(keepStill, accountDeletedNow, accountDeletedOnServer);
   const me = useMe();
   const router = useRouter();
   const login = useLogin();
@@ -48,6 +57,14 @@ export function LoginScreen() {
   return (
     <AuthLayout>
       <AuthPanel title={t("Sign in")} description={t("Internal access for the Enmo team.")}>
+        {accountDeleted ? (
+          <p
+            role="status"
+            className="mb-5 rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-sm leading-relaxed text-paper"
+          >
+            {t("Your account has been deleted.")}
+          </p>
+        ) : null}
         <form onSubmit={submit} noValidate className="flex flex-col gap-5">
           <Input
             label={t("Email")}

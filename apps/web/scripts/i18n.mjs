@@ -54,6 +54,7 @@ const AREAS = [
       "lib/changelog",
     ],
   ],
+  ["legal", ["components/legal/"]],
   ["shell", [""]],
 ];
 

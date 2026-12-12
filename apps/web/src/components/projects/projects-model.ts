@@ -8,7 +8,13 @@ import {
   type ProjectNoteDto,
   type ProjectStage,
 } from "@enmo/shared";
-import { PROJECT_HEALTH_LABEL, PROJECT_STAGES, PROJECT_STATUS_LABEL } from "@/i18n/shared";
+import {
+  PROJECT_HEALTH_LABEL,
+  PROJECT_STAGES,
+  PROJECT_STATUS_LABEL,
+  findProjectStageStatus,
+  projectStageStatus,
+} from "@/i18n/shared";
 import { formatDay, localDay } from "@/components/tasks/tasks-model";
 
 /*
@@ -113,6 +119,18 @@ export function stageLabel(project: Pick<ProjectDto, "track" | "stage">): string
   return PROJECT_STAGES[project.track].find((stage) => stage.key === project.stage)?.label ?? "—";
 }
 
+/**
+ * What a project's status says: its stage's own, or one of the five for a stage without it.
+ * `lost` is an end without the work going ahead (an offer turned down, a cancelled project).
+ */
+export function statusOf(project: Pick<ProjectDto, "track" | "stage" | "stageStatus" | "status">): {
+  label: string;
+  lost: boolean;
+} {
+  const own = projectStageStatus(project.track, project.stage, project.stageStatus, project.status);
+  return { label: own?.label ?? PROJECT_STATUS_LABEL[project.status], lost: own?.lost === true };
+}
+
 export interface ClientGroup {
   name: string;
   contact: { name: string; phone: string; email: string } | null;
@@ -179,9 +197,10 @@ const valueOf = (note: ProjectNoteDto, value: string | null, track: ProjectTrack
         value
       );
     case "status":
+      // A stage's own status since they have them; one of the five before.
       return ProjectStatus.safeParse(value).success
         ? PROJECT_STATUS_LABEL[value as ProjectStatus]
-        : value;
+        : (findProjectStageStatus(value)?.label ?? value);
     case "health":
       return ProjectHealth.safeParse(value).success
         ? PROJECT_HEALTH_LABEL[value as ProjectHealth]

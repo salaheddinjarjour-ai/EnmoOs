@@ -3,7 +3,6 @@
 import { rich, t } from "@/i18n";
 import {
   ProjectHealth,
-  ProjectStatus,
   ProjectTrack,
   TEAM_TASK_DONE_DAYS_DEFAULT,
   type ClientListItem,
@@ -17,6 +16,8 @@ import {
   PROJECT_STATUS_LABEL,
   PROJECT_TRACK_LABEL,
   nextProjectStage,
+  projectStageStatus,
+  projectStageStatuses,
 } from "@/i18n/shared";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -96,6 +97,12 @@ function PanelBody({
   const index = stages.findIndex((stage) => stage.key === project.stage);
   const current = stages[index] ?? stages[0]!;
   const next = nextProjectStage(project.track, project.stage);
+  const chosenStatus = projectStageStatus(
+    project.track,
+    project.stage,
+    project.stageStatus,
+    project.status,
+  );
   const mayDelete = me.role !== "EDITOR" || project.createdBy?.id === me.id;
   const people = team.filter((member) => member.isActive || member.id === project.owner?.id);
 
@@ -158,14 +165,19 @@ function PanelBody({
 
       <Section title={t("Where it stands")}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* The stage's own statuses: making an offer and building a system aren't alike. A
+              project from before them shows its general status until someone picks one. */}
           <Select
             label={t("Status")}
-            value={project.status}
-            options={ProjectStatus.options.map((s) => ({
-              value: s,
-              label: PROJECT_STATUS_LABEL[s],
-            }))}
-            onChange={(e) => save({ status: e.target.value as ProjectStatus })}
+            value={chosenStatus?.key ?? ""}
+            options={[
+              ...(chosenStatus ? [] : [{ value: "", label: PROJECT_STATUS_LABEL[project.status] }]),
+              ...projectStageStatuses(project.track, project.stage).map((status) => ({
+                value: status.key,
+                label: status.label,
+              })),
+            ]}
+            onChange={(e) => e.target.value && save({ stageStatus: e.target.value })}
           />
           <Select
             label={t("Health##project")}

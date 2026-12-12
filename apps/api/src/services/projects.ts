@@ -3,6 +3,9 @@ import {
   PROJECT_STAGES,
   ProjectChange,
   isProjectStage,
+  projectStageStatus,
+  projectStageStatuses,
+  type ProjectStageStatus,
   type CreateProjectNoteRequest,
   type CreateProjectRequest,
   type ProjectDto,
@@ -54,6 +57,7 @@ function toProjectDto(row: ProjectRow, openTasks: number): ProjectDto {
     track: row.track,
     stage: row.stage,
     status: row.status,
+    stageStatus: projectStageStatus(row.track, row.stage, row.stageStatus, row.status)?.key ?? null,
     health: row.health,
     client: row.client,
     clientName: row.client ? "" : row.clientName,
@@ -125,6 +129,13 @@ function stageFor(track: ProjectTrack, stage: string | undefined): string {
   return stage;
 }
 
+/** The status asked for, which has to be one of the stage's own. */
+function stageStatusIn(track: ProjectTrack, stage: string, key: string): ProjectStageStatus {
+  const found = projectStageStatuses(track, stage).find((candidate) => candidate.key === key);
+  if (!found) throw unprocessable(`"${key}" is not a status of this stage`);
+  return found;
+}
+
 const change = (kind: ProjectNoteKind, from: string | null, to: string | null) => ({
   kind,
   data: { from, to } satisfies ProjectChange,
@@ -186,6 +197,14 @@ export async function createProject(
   body: CreateProjectRequest,
 ): Promise<ProjectDto> {
   const stage = stageFor(body.track, body.stage);
+  // Where the stage starts, unless a status says otherwise.
+  const first = projectStageStatuses(body.track, stage)[0];
+  const chosen =
+    body.stageStatus !== undefined
+      ? stageStatusIn(body.track, stage, body.stageStatus)
+      : first?.status === body.status
+        ? first
+        : null;
   await Promise.all([owner(deps, body.ownerId), client(deps, body.clientId)]);
   const row = await deps.prisma.$transaction(async (tx) => {
     const created = await tx.project.create({
@@ -193,7 +212,8 @@ export async function createProject(
         name: body.name,
         track: body.track,
         stage,
-        status: body.status,
+        status: chosen?.status ?? body.status,
+        stageStatus: chosen?.key ?? null,
         health: body.health,
         clientId: body.clientId,
         clientName: body.clientId ? "" : body.clientName,
@@ -240,6 +260,28 @@ export async function updateProject(
   // A new track starts at its first stage unless a stage of it comes too.
   const stage =
     body.stage !== undefined || trackChanged ? stageFor(track, body.stage) : current.stage;
+  const stageMoved = stage !== current.stage;
+
+  // Statuses belong to stages: one asked for has to be the stage's, a kind alone (`status`) keeps
+  // the one shown when it is of that kind (else the general status shows), and a new stage starts
+  // at its first.
+  const was = projectStageStatus(current.track, current.stage, current.stageStatus, current.status);
+  let status = current.status;
+  let stageStatus = current.stageStatus;
+  if (body.stageStatus !== undefined) {
+    const chosen = stageStatusIn(track, stage, body.stageStatus);
+    status = chosen.status;
+    stageStatus = chosen.key;
+  } else if (body.status !== undefined) {
+    status = body.status;
+    stageStatus = !stageMoved && was?.status === body.status ? was.key : null;
+  } else if (stageMoved) {
+    const first = projectStageStatuses(track, stage)[0];
+    if (first) {
+      status = first.status;
+      stageStatus = first.key;
+    }
+  }
 
   const nextOwner =
     body.ownerId === undefined || body.ownerId === current.ownerId
@@ -255,9 +297,12 @@ export async function updateProject(
 
   const entries: { kind: ProjectNoteKind; data: ProjectChange }[] = [];
   if (trackChanged) entries.push(change("track", current.track, track));
-  if (stage !== current.stage) entries.push(change("stage", current.stage, stage));
-  if (body.status !== undefined && body.status !== current.status) {
-    entries.push(change("status", current.status, body.status));
+  if (stageMoved) entries.push(change("stage", current.stage, stage));
+  // A status someone chose; the one a new stage starts at goes without saying.
+  const shownBefore = was?.key ?? current.status;
+  const shownAfter = projectStageStatus(track, stage, stageStatus, status)?.key ?? status;
+  if ((body.stageStatus !== undefined || body.status !== undefined) && shownAfter !== shownBefore) {
+    entries.push(change("status", shownBefore, shownAfter));
   }
   if (body.health !== undefined && body.health !== current.health) {
     entries.push(change("health", current.health, body.health));
@@ -281,7 +326,8 @@ export async function updateProject(
         ...(body.name !== undefined ? { name: body.name } : {}),
         track,
         stage,
-        ...(body.status !== undefined ? { status: body.status } : {}),
+        status,
+        stageStatus,
         ...(body.health !== undefined ? { health: body.health } : {}),
         clientId,
         clientName,

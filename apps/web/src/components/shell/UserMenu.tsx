@@ -11,6 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { ChangePasswordDialog } from "@/components/auth/ChangePasswordDialog";
+import { DeleteAccountDialog } from "@/components/auth/DeleteAccountDialog";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogActions } from "@/components/ui/Dialog";
 import { WhatsAppNumberField } from "@/components/whatsapp/WhatsAppNumberField";
@@ -25,8 +26,11 @@ import { useTheme } from "@/lib/use-theme";
 
 const LATIN = /\p{Script=Latin}/u;
 
-const MENU_ITEM_CLASS =
-  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm pointer-coarse:min-h-11 text-paper/90 transition-colors duration-200 hover:bg-raised hover:text-paper focus-visible:bg-raised focus-visible:outline-none";
+const MENU_ITEM_BASE =
+  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm pointer-coarse:min-h-11 transition-colors duration-200 focus-visible:outline-none";
+const MENU_ITEM_CLASS = `${MENU_ITEM_BASE} text-paper/90 hover:bg-raised hover:text-paper focus-visible:bg-raised`;
+/** Deleting the account is red, so it reads as nothing like the items around it. */
+const DANGER_ITEM_CLASS = `${MENU_ITEM_BASE} text-red-300 hover:bg-red-500/10 hover:text-red-200 focus-visible:bg-red-500/10 focus-visible:text-red-200`;
 
 /**
  * "Sara Haddad" → "SH". Words without a letter ("-", "&") are skipped, and only words in the first
@@ -48,9 +52,9 @@ export function initials(name: string): string {
 }
 
 /**
- * Account button in the top bar: who is signed in, change password, sign out. On a phone (`compact`)
- * it is the initials alone, and the menu also holds the appearance switch, which has no room in the
- * header there.
+ * Account button in the top bar: who is signed in, change password, delete the account, the privacy
+ * policy, sign out. On a phone (`compact`) it is the initials alone, and the menu also holds the
+ * appearance switch, which has no room in the header there.
  */
 export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { user, capabilities } = useSession();
@@ -62,6 +66,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
   const other = OTHER_LANGUAGE();
   const [open, setOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [editingWhatsApp, setEditingWhatsApp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -219,6 +224,15 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
               {t("Change password")}
             </MenuItem>
             <MenuItem
+              danger
+              onSelect={() => {
+                setOpen(false);
+                setDeletingAccount(true);
+              }}
+            >
+              {t("Delete my account")}
+            </MenuItem>
+            <MenuItem
               onSelect={() => {
                 setOpen(false);
                 setEditingWhatsApp(true);
@@ -226,6 +240,15 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             >
               {t("WhatsApp number")}
             </MenuItem>
+            <Link
+              href="/privacy"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => setOpen(false)}
+              className={MENU_ITEM_CLASS}
+            >
+              {t("Privacy policy")}
+            </Link>
             <MenuItem onSelect={() => logout.mutate()} disabled={logout.isPending}>
               {logout.isPending ? t("Signing out…") : t("Sign out")}
             </MenuItem>
@@ -234,6 +257,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
       ) : null}
 
       <ChangePasswordDialog open={changingPassword} onClose={() => setChangingPassword(false)} />
+      <DeleteAccountDialog open={deletingAccount} onClose={() => setDeletingAccount(false)} />
       <Dialog
         open={editingWhatsApp}
         onClose={() => setEditingWhatsApp(false)}
@@ -260,10 +284,12 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 function MenuItem({
   onSelect,
   disabled,
+  danger = false,
   children,
 }: {
   onSelect: () => void;
   disabled?: boolean;
+  danger?: boolean;
   children: string;
 }) {
   return (
@@ -273,7 +299,7 @@ function MenuItem({
       tabIndex={-1}
       disabled={disabled}
       onClick={onSelect}
-      className={cx(MENU_ITEM_CLASS, "text-start disabled:opacity-50")}
+      className={cx(danger ? DANGER_ITEM_CLASS : MENU_ITEM_CLASS, "text-start disabled:opacity-50")}
     >
       {children}
     </button>

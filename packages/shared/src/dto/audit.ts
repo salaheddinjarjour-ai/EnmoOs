@@ -21,6 +21,11 @@ export const AUDIT_ACTIONS = {
   userCreate: "user.create",
   userInvite: "user.invite",
   userUpdate: "user.update",
+  /**
+   * Someone deleted their own account: its personal data erased and every session ended. The row
+   * says only what was stopped (counts, stalled approval chains), never who they were.
+   */
+  userDeletedSelf: "user.deleted_self",
   /** Which client projects an Editor sees (data: clientAccess, the projects given and taken). */
   userClientAccess: "user.client_access",
   inviteRevoke: "invite.revoke",

@@ -8,7 +8,7 @@ import {
   type ProjectHealth,
   type ProjectStatus,
 } from "@enmo/shared";
-import { PROJECT_HEALTH_LABEL, PROJECT_STATUS_LABEL, PROJECT_TRACK_LABEL } from "@/i18n/shared";
+import { PROJECT_HEALTH_LABEL, PROJECT_TRACK_LABEL } from "@/i18n/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -40,6 +40,7 @@ import {
   filterProjects,
   nextDateLabel,
   stageLabel,
+  statusOf,
   summaryOf,
   type ProjectView,
 } from "./projects-model";
@@ -57,6 +58,12 @@ const STATUS_TONE: Readonly<Record<ProjectStatus, BadgeTone>> = {
   PAUSED: "negative",
   DONE: "positive",
 };
+
+/** The project's status in its stage's own words; an end without the work going ahead is muted. */
+function StatusBadge({ project }: { project: ProjectDto }) {
+  const { label, lost } = statusOf(project);
+  return <Badge tone={lost ? "muted" : STATUS_TONE[project.status]}>{label}</Badge>;
+}
 
 const HEALTH_DOT: Readonly<Record<ProjectHealth, string>> = {
   GOOD: "bg-enmo",
@@ -357,7 +364,7 @@ function ProjectCardButton({
           <span>{t("No date")}</span>
         )}
         <span className="flex-1" />
-        <Badge tone={STATUS_TONE[project.status]}>{PROJECT_STATUS_LABEL[project.status]}</Badge>
+        <StatusBadge project={project} />
       </span>
       {project.taskCount > 0 ? (
         <span className="text-[11px] text-steel">
@@ -486,9 +493,7 @@ function Table({
                   </td>
                   <td className="px-4 py-3 align-top">{stageLabel(project)}</td>
                   <td className="px-4 py-3 align-top">
-                    <Badge tone={STATUS_TONE[project.status]}>
-                      {PROJECT_STATUS_LABEL[project.status]}
-                    </Badge>
+                    <StatusBadge project={project} />
                   </td>
                   <td className="px-4 py-3 align-top">
                     {project.nextStep ? <UserText>{project.nextStep}</UserText> : "—"}

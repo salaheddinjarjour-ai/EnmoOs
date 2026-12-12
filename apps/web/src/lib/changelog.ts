@@ -21,6 +21,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-12-12",
+    title: t("Delete your account, and the privacy policy"),
+    items: [
+      {
+        kind: "new",
+        text: t(
+          "Delete your own account from the account menu. Your name, email, WhatsApp number and password are erased, you're signed out everywhere, and your work stays with the team under “Deleted user”.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "A privacy policy and a support page anyone can open, in English and Arabic, at app.enmo.marketing/privacy and /support. The account menu links to the policy.",
+        ),
+      },
+    ],
+  },
+  {
     date: "2026-12-10",
     title: t("Each person sees their own client projects"),
     items: [
@@ -40,6 +58,18 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
         kind: "security",
         text: t(
           "Someone limited sees only their projects' work everywhere: lists, Home, the calendar, EnmoLab, tasks and live updates. A link to another project answers as if it didn't exist.",
+        ),
+      },
+      {
+        kind: "improved",
+        text: t(
+          "A project's Status list changes with its stage: an offer has “Offer sent, waiting for an answer”, development has “In development”. Moving to the next stage starts it at “Not started yet”.",
+        ),
+      },
+      {
+        kind: "fixed",
+        text: t(
+          "On a phone, a project's date boxes fit the panel, and a date reads in the right order in Arabic.",
         ),
       },
     ],
