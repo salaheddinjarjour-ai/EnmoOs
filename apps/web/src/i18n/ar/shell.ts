@@ -37,6 +37,7 @@ export const shell: Dictionary = {
   "Account menu": "قائمة الحساب",
   "Sign out": "تسجيل الخروج",
   "Signing out…": "جارٍ تسجيل الخروج…",
+  "Delete my account": "حذف حسابي",
   "Your WhatsApp number": "رقمك على واتساب",
   "Teammates use it to send you tasks and notifications on WhatsApp. Only the team sees it.":
     "يستخدمه الزملاء لإرسال المهام والإشعارات إليك على واتساب. لا يراه أحد خارج الفريق.",
@@ -239,6 +240,18 @@ export const shell: Dictionary = {
   "Forgot it? <link>Ask an admin for a reset link</link>":
     "هل نسيتها؟ <link>اطلب رابطًا من أحد المشرفين</link>",
   "Password changed": "تم تغيير كلمة المرور",
+
+  // Deleting one's own account from the account menu (auth/DeleteAccountDialog), and the sign-in
+  // page after it (auth/LoginScreen).
+  "Delete your account?": "حذف حسابك؟",
+  "This can't be undone.": "لا يمكن التراجع عن ذلك.",
+  "Your name, email, WhatsApp number and password are erased, and you're signed out on every device.":
+    "يُمحى اسمك وبريدك الإلكتروني ورقمك على واتساب وكلمة المرور، ويُسجَّل خروجك من كل الأجهزة.",
+  "The work you did, like tasks, posts, comments and uploads, stays with the team under the name “Deleted user”.":
+    "يبقى ما أنجزته من مهام ومنشورات وتعليقات وملفات مرفوعة مع الفريق، باسم «Deleted user».",
+  "To confirm it's you.": "للتأكد من أنك صاحب الحساب.",
+  "Enter your password": "اكتب كلمة المرور",
+  "Your account has been deleted.": "تم حذف حسابك.",
 
   // Joining from an invite (auth/InviteAcceptScreen).
   "Checking your invitation": "التحقق من الدعوة",

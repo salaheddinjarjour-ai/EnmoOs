@@ -795,6 +795,9 @@ const accountErrors: Dictionary = {
     "لا يمكنك تغيير دورك أو تعطيل حسابك بنفسك",
   "There must always be at least one active admin": "يجب أن يبقى مشرف نشط واحد على الأقل",
   "A user with the email {email} already exists": "يوجد مستخدم بالبريد {email} من قبل",
+  "You're the only admin. Make someone else an admin first, then delete your account.":
+    "أنت المشرف الوحيد. اجعل أحد أعضاء الفريق مشرفًا أولًا، ثم احذف حسابك.",
+  "Deleted accounts can't be reactivated or changed": "لا يمكن إعادة تفعيل حساب محذوف أو تعديله",
 
   // services/invites.ts
   "This invite link is invalid or has expired": "رابط الدعوة هذا غير صالح أو انتهت صلاحيته",

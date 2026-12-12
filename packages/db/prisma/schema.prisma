@@ -224,6 +224,11 @@ model User {
   /// "en" or "ar": the language they chose for the app; null until they choose.
   language String?
 
+  /// When the person deleted their own account; null for every other one. The row stays, its
+  /// personal data erased, so the work they did keeps an author ("Deleted user"). It can never be
+  /// reactivated.
+  deletedAt DateTime?
+
   /// For an Editor, which client projects they see; an admin or manager sees all of them.
   clientAccess       ClientAccess   @default(ALL)
   clientMemberships  ClientMember[] @relation("ClientMemberUser")

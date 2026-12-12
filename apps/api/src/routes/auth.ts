@@ -1,5 +1,6 @@
 import {
   ChangePasswordRequest,
+  DeleteAccountRequest,
   ForgotPasswordRequest,
   LoginRequest,
   PasswordResetPreviewRequest,
@@ -26,13 +27,15 @@ import {
   requestPasswordReset,
   resetPassword,
 } from "../services/password-resets";
+import { deleteOwnAccount } from "../services/users";
 import type { RouteModule } from "../types";
 
 /*
- * POST /auth/login · POST /auth/logout · GET /auth/me · POST /auth/password (DESIGN §E), and the
- * public half of a forgotten password (services/password-resets.ts): POST /auth/password/forgot
- * asks the admins for a link, /auth/password/reset/preview and /auth/password/reset use one. The
- * link's secret travels in the body, never in the URL, so no log ever holds it.
+ * POST /auth/login · POST /auth/logout · GET /auth/me · POST /auth/password (DESIGN §E), POST
+ * /auth/delete-account for a person deleting their own account, and the public half of a forgotten
+ * password (services/password-resets.ts): POST /auth/password/forgot asks the admins for a link,
+ * /auth/password/reset/preview and /auth/password/reset use one. The link's secret travels in the
+ * body, never in the URL, so no log ever holds it.
  */
 
 /** Login throttles: per client IP and per target account, each over one minute. */
@@ -41,7 +44,10 @@ const LOGIN_RATE_LIMITS = {
   perEmail: { max: 5, timeWindowMs: MINUTE_MS },
 } as const;
 
-/** Guessing the current password from a hijacked session is throttled per user. */
+/**
+ * Guessing the current password from a hijacked session is throttled per user, on both routes that
+ * ask for it (change password, delete account) together.
+ */
 const PASSWORD_CHANGE_RATE_LIMIT = { max: 5, timeWindowMs: MINUTE_MS } as const;
 
 /** Asking for a link: a few times an hour per place and per account is plenty. */
@@ -156,6 +162,24 @@ export const authRoutes: RouteModule = (app) => {
         requestMeta(request),
         app.deps.clock.now(),
       );
+      return reply.status(204).send();
+    },
+  );
+
+  // The account is gone, and with it every session; this browser's cookie goes as on sign-out.
+  app.post(
+    "/auth/delete-account",
+    {
+      config: { clients: "none" },
+      onRequest: authenticate,
+      preHandler: passwordRateLimit,
+      schema: { body: DeleteAccountRequest },
+    },
+    async (request, reply) => {
+      await deleteOwnAccount(app.deps.prisma, currentUser(request).id, request.body, {
+        now: app.deps.clock.now(),
+      });
+      clearSessionCookie(reply);
       return reply.status(204).send();
     },
   );

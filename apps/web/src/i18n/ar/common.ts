@@ -247,6 +247,7 @@ export const common: Dictionary = {
   "Join ENMO OS": "الانضمام إلى ENMO OS",
   "New client": "عميل جديد",
   "Posts to review": "منشورات للمراجعة",
+  "Privacy policy": "سياسة الخصوصية",
   Projects: "المشاريع",
   Report: "تقرير",
   "Sign in": "تسجيل الدخول",

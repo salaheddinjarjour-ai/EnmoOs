@@ -653,7 +653,7 @@ Models, fields and relations (every model has `id String @id @default(cuid())`, 
 | publish.reschedule, publish.cancel, publish.retry, analyst.run | ✓ | ✓ | – |
 
 **API routes** (all under `/v1`; each route declares its required capability):
-- **auth:** `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` · `POST /auth/password` · `GET /invites/:token` (public) · `POST /invites/:token/accept` (public)
+- **auth:** `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` · `POST /auth/password` · `POST /auth/delete-account {password}` (the person's own: name, email, number and password erased, every session ended, their work kept under "Deleted user"; refused for the last active ADMIN; never reactivated) · `GET /invites/:token` (public) · `POST /invites/:token/accept` (public)
 - **users:** `GET /users` · `PATCH /users/:id {role?, isActive?}` (you can't demote or deactivate the last active ADMIN, or yourself) · `POST /invites {email, role}` · `GET /invites` · `DELETE /invites/:id` · `GET /users/directory` (clients.read: every account's id, name, role and isActive, no emails; for naming approvers and checking chains)
 - **system:** `GET /capabilities` (LLM/visual/publish modes, which integrations are configured) · `GET /budget` · `GET /audit` · `GET /healthz` · `GET /readyz`
 - **clients:**

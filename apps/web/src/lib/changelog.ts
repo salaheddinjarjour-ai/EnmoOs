@@ -21,6 +21,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-12-12",
+    title: t("Delete your account, and the privacy policy"),
+    items: [
+      {
+        kind: "new",
+        text: t(
+          "Delete your own account from the account menu. Your name, email, WhatsApp number and password are erased, you're signed out everywhere, and your work stays with the team under “Deleted user”.",
+        ),
+      },
+      {
+        kind: "new",
+        text: t(
+          "A privacy policy and a support page anyone can open, in English and Arabic, at app.enmo.marketing/privacy and /support. The account menu links to the policy.",
+        ),
+      },
+    ],
+  },
+  {
     date: "2026-12-10",
     title: t("Each person sees their own client projects"),
     items: [

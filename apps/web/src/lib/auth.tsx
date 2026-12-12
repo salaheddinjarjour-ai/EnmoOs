@@ -6,6 +6,7 @@ import {
   type AppLanguage,
   type Capability,
   type ChangePasswordRequest,
+  type DeleteAccountRequest,
   type LoginRequest,
 } from "@enmo/shared";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -129,5 +130,21 @@ export function useSetLanguage() {
 export function useChangePassword() {
   return useMutation({
     mutationFn: (body: ChangePasswordRequest) => api("/auth/password", { method: "POST", body }),
+  });
+}
+
+/** Put on /login once an account is deleted, so the sign-in page can say so (LoginScreen). */
+export const ACCOUNT_DELETED_PARAM = "deleted";
+
+/**
+ * Deletes the signed-in person's own account (DeleteAccountDialog). The API ends every session and
+ * clears the cookie; a full navigation drops everything cached for them, and the sign-in page says
+ * the account is gone.
+ */
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: (body: DeleteAccountRequest) =>
+      api("/auth/delete-account", { method: "POST", body }),
+    onSuccess: () => window.location.replace(`/login?${ACCOUNT_DELETED_PARAM}=1`),
   });
 }

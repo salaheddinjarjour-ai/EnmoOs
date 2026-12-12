@@ -541,6 +541,11 @@ export const team: Dictionary = {
     "تجده في تفاصيل الصوت داخل مكتبة الأصوات في ElevenLabs.",
 
   // Updates: 10 December 2026.
+  "Delete your account, and the privacy policy": "حذف حسابك، وسياسة الخصوصية",
+  "Delete your own account from the account menu. Your name, email, WhatsApp number and password are erased, you're signed out everywhere, and your work stays with the team under “Deleted user”.":
+    "يمكنك حذف حسابك بنفسك من قائمة الحساب. يُمسح اسمك وبريدك الإلكتروني ورقم واتساب وكلمة المرور، ويُسجَّل خروجك من كل مكان، ويبقى عملك لدى الفريق باسم «Deleted user».",
+  "A privacy policy and a support page anyone can open, in English and Arabic, at app.enmo.marketing/privacy and /support. The account menu links to the policy.":
+    "سياسة خصوصية وصفحة دعم يستطيع أي شخص فتحهما، بالعربية والإنجليزية، على app.enmo.marketing/privacy و/support. وتجد رابط السياسة في قائمة الحساب.",
   "Each person sees their own client projects": "لكل شخص مشاريع العملاء الخاصة به",
   "An Editor can be limited to their own client projects: the ones they start and the ones an admin gives them. Admins and managers still see every project.":
     "يمكن حصر المحرّر في مشاريع عملاء محددة: المشاريع التي يبدؤها، والتي يتيحها له أحد المشرفين. أما المشرفون والمديرون فيرون كل المشاريع كما كانوا.",
